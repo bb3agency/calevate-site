@@ -279,10 +279,10 @@ async def test_an_outage_the_platform_still_reports_keeps_its_lines_held(
     async def restore_platform(_incident: Any, **_kw: Any) -> None:
         restores.append(1)
 
-    async def quiet(_minutes: int) -> int:
+    async def quiet(_minutes: int, _engine: str) -> int:
         return 0
 
-    async def says_down() -> PlatformStatus:
+    async def says_down(_engine: str) -> PlatformStatus:
         return PlatformStatus(reachable=True, calls_operational=False, reported="major")
 
     monkeypatch.setattr(healer, "_platform_tenants", no_tenants)
@@ -296,6 +296,9 @@ async def test_an_outage_the_platform_still_reports_keeps_its_lines_held(
     # No platform errors because every line is held, but the platform says calls are down.
     assert restores == []
     assert after is not None and after.state == "mitigated" and after.last_outcome == "held"
+    async with untenanted_session() as session:
+        # An open outage holds every agent on its engine from the other tests' healers.
+        await incidents.close_by_person(session, incident_id)
 
 
 # --- the health score from real calls -------------------------------------------------------

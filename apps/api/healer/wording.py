@@ -87,12 +87,12 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         "cause (often the agent's script) and turn the line back on.",
     ),
     ENGINE_PLATFORM_OUTAGE: IncidentKind(
-        title="The voice platform is down",
-        meaning="Several clients' lines broke at once, or the voice platform failed many "
-        "requests in ten minutes or says calls are down. Every line is held, every campaign "
-        "paused, and the status page posted.",
-        next_step="Confirm with the voice platform. Do not mark it handled while it still "
-        "fails: the healer gives lines back after 15 quiet minutes.",
+        title="A voice engine is down",
+        meaning="Several clients' lines on one voice engine broke at once, or that engine "
+        "failed many requests in ten minutes or says calls are down. Every line on it is "
+        "held, their campaigns paused, and the status page posted.",
+        next_step="Confirm with that engine. Do not mark it handled while it still fails: "
+        "the healer gives its lines back after 15 quiet minutes.",
     ),
     "engine_charge_mismatch": IncidentKind(
         title="Call charges don't match our records",

@@ -13,9 +13,11 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
+from calevate_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 
 Scope = Literal["agent", "tenant", "platform"]
@@ -313,8 +315,65 @@ async def resolved_since(session: AsyncSession, key: str, since: datetime) -> bo
     return row is not None
 
 
+#: The voice-engine outage playbook. One incident per engine (D-1097): agents stay on the
+#: engine that made them, so an engine still carrying agents can fail while the selected one
+#: is healthy, and the other way round.
+OUTAGE_PLAYBOOK = "engine_outage"
+
+
+def outage_key(engine: str) -> str:
+    """The dedupe key of `engine`'s outage incident."""
+    return dedupe_key(OUTAGE_PLAYBOOK, engine)
+
+
+async def selected_engine_at(session: AsyncSession, at: datetime) -> str:
+    """The engine that was selected at `at`. A switch run is opened in the transaction that
+    selects its engine (`ops/engine_switch.open_run`), so the newest run before `at` names it,
+    else the oldest run after names the one it switched away from, else none ever ran."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT engine FROM ((SELECT to_engine AS engine, 0 AS rank FROM "
+                "engine_switch_runs WHERE created_at <= :at ORDER BY created_at DESC LIMIT 1) "
+                "UNION ALL (SELECT from_engine, 1 FROM engine_switch_runs WHERE created_at > :at "
+                "ORDER BY created_at LIMIT 1)) runs ORDER BY rank LIMIT 1"
+            ),
+            {"at": at},
+        )
+    ).first()
+    return str(row[0]) if row else get_settings().engine
+
+
+async def outage_engine(session: AsyncSession, incident: Incident) -> str:
+    """The engine an outage incident is about. One opened before outages were kept per engine
+    names none in its key (`engine_outage:platform`): it watched the engine selected then."""
+    named = incident.dedupe_key.removeprefix(f"{OUTAGE_PLAYBOOK}:")
+    if named in SELECTABLE_ENGINES:
+        return named
+    return await selected_engine_at(session, incident.opened_at)
+
+
+async def open_outages(session: AsyncSession) -> dict[str, Incident]:
+    """Every open outage incident, by the engine it is about."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM heal_incidents WHERE playbook = :p "
+                "AND resolved_at IS NULL ORDER BY opened_at"
+            ),
+            {"p": OUTAGE_PLAYBOOK},
+        )
+    ).all()
+    found: dict[str, Incident] = {}
+    for row in rows:
+        incident = _incident(row)
+        found.setdefault(await outage_engine(session, incident), incident)
+    return found
+
+
 __all__ = [
     "CLAIM_LEASE_S",
+    "OUTAGE_PLAYBOOK",
     "Component",
     "Incident",
     "Scope",
@@ -327,9 +386,13 @@ __all__ = [
     "list_incidents",
     "open_for",
     "open_incident",
+    "open_outages",
+    "outage_engine",
+    "outage_key",
     "read_incident",
     "resolved_since",
     "retry_now",
+    "selected_engine_at",
     "set_public",
     "short_ref",
 ]

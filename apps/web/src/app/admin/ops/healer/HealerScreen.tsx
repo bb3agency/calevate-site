@@ -325,7 +325,10 @@ function IncidentRow({
     <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1 basis-56">
-          <p className="text-meta text-ink-muted">{incident.group}</p>
+          <p className="text-meta text-ink-muted">
+            {incident.group}
+            {incident.engine_label && <> · {incident.engine_label}</>}
+          </p>
           <div className="flex items-center gap-1">
             <p className="min-w-0 text-body font-semibold text-ink">{kind.title}</p>
             <InfoTip label={kind.title}>

@@ -490,8 +490,8 @@ async def test_the_outage_check_says_whose_fault_it_looks_like(
                 reachable=True, calls_operational=False, data_operational=True, reported="v"
             )
 
-    monkeypatch.setattr(healer, "get_engine", lambda: Down())
-    status = await healer.platform_status()
+    monkeypatch.setattr(healer, "known_engine", lambda _name: Down())
+    status = await healer.platform_status("thinnest")
     assert status is not None and status.calls_operational is False
     assert "reports a fault" in healer._status_words(status)
     up = PlatformStatus(reachable=True, calls_operational=True, data_operational=True, reported="v")

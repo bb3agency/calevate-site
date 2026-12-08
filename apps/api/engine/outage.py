@@ -149,11 +149,12 @@ async def note_dial_failure() -> None:
             "CORE_LOGIC",
             "engine_dial_hold",
             detail=(
-                f"{TRIP_AFTER_FAILURES} dials in a row got no answer (or a 5xx) from the voice "
-                "platform, so every outbound dial is held. Contacts wait with their attempts "
+                f"{TRIP_AFTER_FAILURES} dials in a row got no answer (or a 5xx) from this voice "
+                "engine, so every outbound dial on it is held. Contacts wait with their attempts "
                 f"refunded; a read probe every {int(PROBE_INTERVAL_S)}s lifts the hold"
             ),
             engine=acting_engine_name(),
+            episode=acting_engine_name(),
         )
 
 
@@ -215,7 +216,7 @@ async def _lift() -> None:
     await redis.delete(_key("hold"), _key("failures"))
     await redis.set(_key("resumed"), "1", px=int(RESUME_RAMP_S * 1000))
     log.warning("engine_dial_hold_lifted", extra={"engine": acting_engine_name()})
-    resolve_alert("CORE_LOGIC", "engine_dial_hold")
+    resolve_alert("CORE_LOGIC", "engine_dial_hold", episode=acting_engine_name())
 
 
 async def dial_hold_refusal() -> ProblemError | None:
