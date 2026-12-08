@@ -104,6 +104,11 @@ DRILL_ENV_KEYS: dict[str, str] = {
         "`Settings.object_store_endpoint` is the application's and is deliberately not "
         "reused, because a drill must be able to point somewhere the app cannot."
     ),
+    "COVERAGE_FILE": (
+        "scripts/check_coverage_ratchet.py's pytest plugin — coverage.py's own variable for "
+        "where its data file goes, read so a run's manifest lands beside that file. "
+        "`scripts/ratchet_shards.py` sets it per shard; no deployable reads it."
+    ),
 }
 
 # Variables a THIRD-PARTY SDK resolves for itself, which our code may only observe.

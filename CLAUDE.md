@@ -234,6 +234,16 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
                                    #   uv run python -m scripts.check_coverage_ratchet
     ```
 
+    **Where the serial run does not fit** (it takes hours, and a job limit kills it), the
+    equivalent invocation is `make db-reset && make coverage-ratchet-sharded SHARDS=4`
+    (D-1099). It is the same gate: each shard runs the measuring command above over its
+    own files, with its own clone of the database and its own empty Redis db
+    (`REDIS_DBS=` picks them; never 0), then `coverage combine` and the same checker
+    scores it with the same baseline. The checker refuses the set unless the shards
+    provably add up to the whole suite and every one passed and saved its data, so a
+    crashed, killed or empty shard is a REFUSAL. Everything below applies to it unchanged:
+    it is a target, not a pytest to retype, and its status is `make`'s own.
+
     **RUN THE TARGET, NOT A PYTEST YOU TYPED YOURSELF**, and the reason is the trap that
     has now caught this rule's own author. A plain `uv run pytest tests packages -q`
     produces NO coverage data and does NOT load the `-p scripts.check_coverage_ratchet`

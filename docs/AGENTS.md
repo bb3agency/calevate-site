@@ -247,6 +247,13 @@ make redis-reset       # flush AND rewrite the snapshot
 make coverage-ratchet  # THE ONLY invocation
 ```
 
+Where the serial run does not fit (it takes hours, and a job limit kills it), the
+equivalent invocation is `make db-reset && make coverage-ratchet-sharded SHARDS=4`
+(D-1099): the same measuring command per shard, each with its own clone of the database
+and its own empty Redis db (`REDIS_DBS=`; never 0), combined and scored by the same
+checker against the same baseline. A crashed, killed, empty or partial shard set is a
+REFUSAL. Everything below applies to it unchanged.
+
 **Run the make target, not a pytest you typed yourself.** This section used to print
 `uv run pytest tests packages -q` followed by the checker, and that pair is the trap, not
 the recipe: a plain pytest produces NO coverage data and does not load the
