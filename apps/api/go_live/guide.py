@@ -88,7 +88,7 @@ class GoLive:
     marker: GuideMarker | None
     move: MoveProgress
     verify: VerifyState
-    #: The agreements every publish needs (`assert_agreements_accepted`).
+    #: The agreements going live needs (`assert_agreements_accepted`).
     agreements: AcceptState
     #: The no-cold-calls pledge every outbound call needs; inbound never waits on it.
     pledge: AcceptState

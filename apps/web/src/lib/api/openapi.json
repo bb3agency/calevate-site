@@ -15053,6 +15053,13 @@
               }
             ]
           },
+          "confirmed_clis": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confirmed Clis",
+            "type": "array"
+          },
           "declared_clis": {
             "items": {
               "type": "string"
@@ -15107,6 +15114,13 @@
             ],
             "title": "State"
           },
+          "unconfirmed_rented": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unconfirmed Rented",
+            "type": "array"
+          },
           "undeclared_clis": {
             "items": {
               "type": "string"
@@ -15124,6 +15138,8 @@
           "attested_version",
           "effective",
           "rented_numbers",
+          "confirmed_clis",
+          "unconfirmed_rented",
           "undeclared_clis",
           "applies",
           "enforced_from",
@@ -15134,6 +15150,38 @@
           "attestation_sha256"
         ],
         "title": "CallingNumberDeclarationOut",
+        "type": "object"
+      },
+      "CallingNumbersAtPurchaseIn": {
+        "additionalProperties": false,
+        "description": "The calling-numbers confirmation ticked on the purchase (D-941, D-1116): the same\nstatement as the calling-numbers screen, over the numbers it listed, which are those\nalready confirmed plus the one being bought.",
+        "properties": {
+          "attestation_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Attestation Sha256",
+            "type": "string"
+          },
+          "attestation_version": {
+            "title": "Attestation Version",
+            "type": "integer"
+          },
+          "declared_clis": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Declared Clis",
+            "type": "array"
+          }
+        },
+        "required": [
+          "declared_clis",
+          "attestation_version",
+          "attestation_sha256"
+        ],
+        "title": "CallingNumbersAtPurchaseIn",
         "type": "object"
       },
       "CallsKeptOut": {
@@ -56281,6 +56329,16 @@
             ],
             "title": "Agent Id"
           },
+          "calling_numbers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallingNumbersAtPurchaseIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "direction": {
             "default": "both",
             "enum": [
@@ -56335,6 +56393,11 @@
           "attachment": {
             "title": "Attachment",
             "type": "string"
+          },
+          "calling_number_confirmed": {
+            "default": false,
+            "title": "Calling Number Confirmed",
+            "type": "boolean"
           },
           "e164": {
             "title": "E164",

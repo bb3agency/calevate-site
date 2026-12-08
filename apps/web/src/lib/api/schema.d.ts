@@ -22499,6 +22499,8 @@ export interface components {
             /** Attested Version */
             attested_version: number | null;
             blocker: components["schemas"]["DeclarationBlockerOut"] | null;
+            /** Confirmed Clis */
+            confirmed_clis: string[];
             /** Declared Clis */
             declared_clis: string[];
             /** Effective */
@@ -22518,8 +22520,24 @@ export interface components {
             rented_numbers: string[];
             /** State */
             state: string | null;
+            /** Unconfirmed Rented */
+            unconfirmed_rented: string[];
             /** Undeclared Clis */
             undeclared_clis: string[];
+        };
+        /**
+         * CallingNumbersAtPurchaseIn
+         * @description The calling-numbers confirmation ticked on the purchase (D-941, D-1116): the same
+         *     statement as the calling-numbers screen, over the numbers it listed, which are those
+         *     already confirmed plus the one being bought.
+         */
+        CallingNumbersAtPurchaseIn: {
+            /** Attestation Sha256 */
+            attestation_sha256: string;
+            /** Attestation Version */
+            attestation_version: number;
+            /** Declared Clis */
+            declared_clis: string[];
         };
         /**
          * CallsKeptOut
@@ -37447,6 +37465,7 @@ export interface components {
         PurchaseOwnNumberIn: {
             /** Agent Id */
             agent_id?: string | null;
+            calling_numbers?: components["schemas"]["CallingNumbersAtPurchaseIn"] | null;
             /**
              * Direction
              * @default both
@@ -37464,6 +37483,11 @@ export interface components {
         PurchasedOwnNumberOut: {
             /** Attachment */
             attachment: string;
+            /**
+             * Calling Number Confirmed
+             * @default false
+             */
+            calling_number_confirmed: boolean;
             /** E164 */
             e164: string;
             /** First Period */

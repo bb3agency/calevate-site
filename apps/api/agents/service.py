@@ -3603,6 +3603,7 @@ async def publish_agent(
     business_only: bool = ...,
     first_publish: bool = ...,
     in_client: bool = ...,
+    for_chat: bool = ...,
 ) -> str:
     """Typing only: a test copy is always made, so its handle is always returned."""
 
@@ -3618,6 +3619,7 @@ async def publish_agent(
     business_only: bool = ...,
     first_publish: bool = ...,
     in_client: bool = ...,
+    for_chat: bool = ...,
 ) -> str | None:
     """Typing only: None for an agent published without an engine agent of its own."""
 
@@ -3633,6 +3635,7 @@ async def publish_agent(
     business_only: bool = False,
     first_publish: bool = False,
     in_client: bool = False,
+    for_chat: bool = False,
 ) -> str | None:
     """Create or update the agent on the engine, VERIFY it, then record the mapping.
 
@@ -3663,6 +3666,10 @@ async def publish_agent(
     workspace's few engine agents, so it is refused `engine_agent_allowance_full` when none is
     free. A copy found in the other workspace than the one asked for is made again in the
     right one and the old one retired, so one agent never has two.
+
+    `for_chat` (with `onto_test_copy`) says the copy is refreshed for a typed chat, which
+    places no call, so the agreements are not asked of it (D-1116). The next test call through
+    the same copy republishes it without this flag and is asked them then.
 
     The routing row is written HERE, in the same transaction as `engine_agent_ref`,
     because the alternative — writing it from a webhook handler on first sight — means
@@ -3802,7 +3809,16 @@ async def publish_agent(
     # call rules and notices included — while it carries on taking calls. A document
     # re-accepted at a new version still gates going live, a test copy and outbound
     # dialling (`agreements_blocker`).
-    if onto_test_copy or agent["status"] != "live":
+    #
+    # Nor of a publish that leaves the agent off the phone (D-1116): getting a draft ready
+    # (`take_calls=False`, D-838) and every republish of a ready agent, and a test copy
+    # refreshed for a typed chat (`for_chat`). The agent then answers no number and the dial
+    # gate places calls only for `live`, so the Try it chat holds what the owner typed and
+    # nothing of any caller's, which is what the DPA is about. Going live is `take_calls`
+    # on an agent not yet live, and a test call republishes its copy without `for_chat`, so
+    # both are still refused here; every dial, test calls included, is refused again by
+    # `compliance.service.account_dial_blockers`.
+    if (onto_test_copy and not for_chat) or (take_calls and agent["status"] != "live"):
         await assert_agreements_accepted(session, tenant_id=tenant_id)
     # A FREE-TRIAL ACCOUNT'S AGENT PLACES TEST CALLS AND ANSWERS NOTHING (D-697): it has no
     # number until it pays, so an answer-only agent is refused with the step that unlocks it.

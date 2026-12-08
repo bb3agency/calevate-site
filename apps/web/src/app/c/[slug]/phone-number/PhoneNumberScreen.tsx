@@ -14,6 +14,7 @@ import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { EXISTING_SECTION, FROM_CALEVATE_SECTION } from "@/lib/phoneNumbersSection";
 
+import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SpamLabels } from "./SpamLabels";
 import { CallsAtOnce, ExistingNumberSection, SaveNumber } from "./ExistingNumber";
 import { NumberAssignment } from "./NumberAssignment";
@@ -217,6 +218,7 @@ function NumberCard({
         <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
       <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />
+      <ConfirmCallingNumber e164={number.e164} />
       <NumberAssignment
         numberId={number.id}
         currentAgentId={number.agent_id ?? null}
