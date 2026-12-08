@@ -10,9 +10,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from apps.api.core.context import Principal
@@ -160,6 +162,18 @@ async def test_another_account_reads_none_of_the_feed_or_its_cursors() -> None:
             await feed.ack(session, tenant_id=other, consumer_id=uuid.uuid4(), event_id=event.id)
 
 
+async def _once_visible(session: Any, *, count: int) -> list[Any]:
+    """The feed shows an event only once every older transaction has finished (`VISIBLE_SQL`),
+    so a transaction another test left open can hide a fresh one for a moment: wait for it,
+    within a bound, rather than read before it can be seen."""
+    for _ in range(100):
+        events = await feed.list_events(session)
+        if len(events) >= count:
+            return events
+        await asyncio.sleep(0.1)
+    return await feed.list_events(session)
+
+
 async def test_an_erasure_removes_the_persons_events_and_the_sweep_old_ones() -> None:
     tenant_id, _, _ = await _make_tenant()
     lead_id = uuid7()
@@ -169,7 +183,7 @@ async def test_an_erasure_removes_the_persons_events_and_the_sweep_old_ones() ->
             session, phone=PHONE, lead_ids=[lead_id], call_ids=[]
         )
         assert removed == 1
-        (left,) = await feed.list_events(session)
+        (left,) = await _once_visible(session, count=1)
         assert left.data["phone"] == "+919000000001"
         await session.execute(
             text("DELETE FROM integration_events WHERE id = :id"),
