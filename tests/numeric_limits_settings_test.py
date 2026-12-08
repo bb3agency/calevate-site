@@ -223,7 +223,8 @@ async def test_the_top_up_band_is_the_consoles_and_cannot_be_inverted(
 
 async def test_a_floor_and_a_ceiling_saved_at_once_cannot_invert_the_band() -> None:
     """Two operators: one raises the floor to ₹5,000 while the other lowers the ceiling to
-    ₹1,000. Each save's check used to read the other limit's old value and both landed."""
+    ₹1,000. The console's lock is per key, so without one lock for the band each save's
+    check reads the other limit's old value and both land."""
     admin_id = uuid.uuid4()
     async with untenanted_session() as session:
         await session.execute(

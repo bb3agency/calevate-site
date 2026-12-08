@@ -290,8 +290,8 @@ def test_hygiene_reports_a_step_failure_rather_than_swallowing_it() -> None:
 @requires_posix_shell
 def test_a_failed_prune_in_tier_0_is_reported_to_a_caller_that_asks() -> None:
     """The hygiene job calls `reclaim_routine` inside `run_step`'s `if`, where bash
-    suspends errexit for the whole body: a container prune that failed used to be hidden
-    behind a build-cache prune that succeeded, and the step reported clean."""
+    suspends errexit for the whole body, so a container prune that failed can be hidden
+    behind a build-cache prune that succeeded and the step report clean."""
     out = _sourced(
         RECLAIM,
         script="""

@@ -506,8 +506,9 @@ async def test_one_number_saved_to_both_platform_lines_at_once_is_refused_once(
     vendor: FakeVendor,
 ) -> None:
     """Two operators give the same number, one as the trial number and one as the second
-    number. The console's lock is per key, so each save used to read the other key's old
-    value and both landed, leaving the forwarding test ringing twice from one number."""
+    number. The console's lock is per key, so without one lock for the pair each save reads
+    the other key's old value and both land, leaving the forwarding test ringing twice from
+    one number."""
     import asyncio
 
     from apps.api.ops import config_service

@@ -111,9 +111,9 @@ def _install_all() -> str:
 
 def test_a_failed_install_of_any_file_reaches_the_restore_path() -> None:
     """`install_all` runs inside `if ! { install_all && nginx -t; }`, where bash suspends
-    errexit for the whole function body. A failure on the first of two files used to be
-    masked by the second succeeding: the function returned 0, `nginx -t` passed against
-    the old copy still on disk, and nginx reloaded a half-installed set."""
+    errexit for the whole function body. A failure on the first of two files can be
+    masked by the second succeeding: the function returns 0, `nginx -t` passes against
+    the old copy still on disk, and nginx reloads a half-installed set."""
     assert BASH is not None
     script = (
         "set -Eeuo pipefail\n"
