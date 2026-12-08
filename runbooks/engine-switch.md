@@ -32,7 +32,8 @@ secret is ours: **Make one** on its row, copy it, and put it on the loop's serve
 7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
    speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 
-Then press **Check now**: it asks each account whether it answers.
+Then press **Check now**: it asks each account whether it answers, and on Bolna it also names which of our
+Sarvam, Google and Cartesia keys Bolna holds as ours (`bolna.md`, step 3).
 
 **The rate card** (Billing and pricing) is judged at the engine in use, so look again after the switch.
 Published parts put Clear on Bolna near ₹3.85 a minute before our model. **How many calls at once** is the
@@ -96,5 +97,8 @@ own console first. Removing its key alone also stops the number charges, but lea
 ## 8. If the engine in use goes down
 
 There is no automatic switch, because moving every client on a vendor's ten-minute outage does more
-harm than the outage. The outage alarm names the engine. Check the vendor's status page, and if it
-will be hours, do section 4 with the engine you kept ready.
+harm than the outage. Each engine has its own outage: the healer judges every engine an agent, line or
+campaign is still on, opens one incident per engine (`engine_outage:<engine>`) and holds only the
+answering agents on the engine that failed, so agents still on another engine keep answering. The admin
+healer screen names the engine. Check the vendor's status page, and if it will be hours, do section 4
+with the engine you kept ready.

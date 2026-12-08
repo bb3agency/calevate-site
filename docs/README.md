@@ -103,7 +103,8 @@ Method & evidence:
     from this tree). Every vendor sentence in the blueprint is now expected to cite a page
     and a line in that mirror — evidence class **VERIFIED-VENDOR-DOCS**. The decisions
     they produced are ROADMAP §6 D-414…D-424 and OPERATIONS §2 gates 9v, 21–27. Bolna was
-    deleted by D-639, so those reports are now the record of a withdrawn engine. ThinnestAI's
+    deleted by D-639 and built again by D-1097; the engine of today cites the later snapshot
+    `bolna-findings/snapshots/2026-12-02/`, so those reports record the docs of Aug 2026. ThinnestAI's
     docs are mirrored the same way at `thinnest-findings/mirror/`. Neither mirror is ever
     edited.
 11c. **`runbooks/`** — incident and first-time procedures; `alarm-index.md` maps every
@@ -131,8 +132,8 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
 
 1. **A new engine before 31 Dec 2026**, when ThinnestAI switches off: the accounts, KYC, keys,
    prices and first real calls of `runbooks/new-engine-go-live.md` (OPERATIONS §2, E-1 to E-11).
-2. **Backups.** The continuous backups have never run on the VPS (DEPLOYMENT §7); the hand
-   `pg_dump` before a migration is the only copy.
+2. **Backups.** The continuous backups have never run on the VPS (DEPLOYMENT §7); the dump
+   `calevate-predeploy-backup` takes before a deploy is the only copy.
 3. **Online payment.** Razorpay's live keys and the attended first payment (gate 44); until
    then credit reaches a client through a super admin's grant (D-890).
 4. **Outbound eligibility per client.** Outbound needs a verified KYC record and an accepted

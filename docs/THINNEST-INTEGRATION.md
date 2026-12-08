@@ -389,7 +389,7 @@ ThinnestAI's `costMicro` (millionths of the currency, on `call.analysed` and `GE
 
 | Key | Where | Notes |
 |---|---|---|
-| `ENGINE=thinnest` | console-managed (needs republish) | Deployment-wide switch |
+| `ENGINE=thinnest` | console-managed | Where new work goes; a switch run moves agents one at a time, and what already exists stays on the engine that made it (`runbooks/engine-switch.md`, D-1097) |
 | `THINNEST_API_KEY` | env-only secret | `ta_live_…`, full access (calls need it) |
 | `THINNEST_API_BASE_URL` | env-only, default `https://app.thinnest.ai/api/v1` | Tests point it at a fake |
 | `ENGINE_INTAKE_KEK` | env-only, same value on api, workers and voice-runtime | Seals the per-agent webhook signing secrets and the verified delivery bodies |
