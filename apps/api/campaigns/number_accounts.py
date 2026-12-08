@@ -152,6 +152,13 @@ async def price_from_today(
     return ClientPrice(inr_per_month=price.inr_per_month, first_period=outcome)
 
 
+@dataclass(frozen=True, slots=True)
+class HeldNumberRecorded:
+    number_id: UUID
+    #: What the client is charged for it; None for a number somebody else rents.
+    price: ClientPrice | None
+
+
 async def record_held_number(
     session: AsyncSession,
     *,
@@ -162,7 +169,7 @@ async def record_held_number(
     direction: str,
     agent_id: UUID | None,
     purpose: str | None,
-) -> UUID:
+) -> HeldNumberRecorded:
     """Give this client a number our account already holds.
 
     The handle and the rent are read from the account's own list: a hand-typed handle is the
@@ -198,13 +205,14 @@ async def record_held_number(
         engine_owned=ours,
         monthly_rental_usd=held.monthly_rental_usd,
     )
-    if ours:
-        await price_from_today(session, tenant_id=tenant_id, number_id=number_id)
+    price = (
+        await price_from_today(session, tenant_id=tenant_id, number_id=number_id) if ours else None
+    )
     log.info(
         "account_number_recorded",
         extra={"tenant_id": str(tenant_id), "number_id": str(number_id), "engine": engine},
     )
-    return number_id
+    return HeldNumberRecorded(number_id=number_id, price=price)
 
 
 async def put_on_first_line(
@@ -243,6 +251,7 @@ async def put_on_first_line(
 
 __all__ = [
     "ClientPrice",
+    "HeldNumberRecorded",
     "NumberAccount",
     "account_of",
     "free_numbers",

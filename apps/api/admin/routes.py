@@ -2310,16 +2310,18 @@ async def provision_number(
                     )
                 ).number_id
         elif holder is not None:
-            number_id = await number_accounts.record_held_number(
-                scoped,
-                tenant_id=tenant_id,
-                provider=payload.provider,
-                e164=payload.e164,
-                series=payload.series,
-                direction=payload.direction,
-                agent_id=payload.agent_id,
-                purpose=payload.purpose,
-            )
+            number_id = (
+                await number_accounts.record_held_number(
+                    scoped,
+                    tenant_id=tenant_id,
+                    provider=payload.provider,
+                    e164=payload.e164,
+                    series=payload.series,
+                    direction=payload.direction,
+                    agent_id=payload.agent_id,
+                    purpose=payload.purpose,
+                )
+            ).number_id
         else:
             number_id = await agents_service.provision_number(
                 scoped,

@@ -757,6 +757,7 @@ export const OWN_NUMBERS_OFF = {
   business_status: null,
   business_review_note: null,
   business_submitted_at: null,
+  business_details_by: "client",
   can_send_business_details: false,
   inr_per_month: null,
 } satisfies OwnNumbersStatus;

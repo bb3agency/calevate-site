@@ -34,7 +34,7 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
    With Plivo, save the same Plivo account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` in our console:
    they are what ends a connected call from the screen and forwards a held line. A different Plivo
    account there reaches none of Bolna's calls.
-   An Indian number needs the business's documents approved first.
+   An Indian number needs the business's documents approved first; see A client buys its own number.
 5. Set **Simultaneous calls on the Bolna account** to the total concurrency on Bolna's Account page.
 6. Set **Tell us when the Bolna wallet is low**, in dollars. It is read every hour; 0 switches it off.
    Press **Check now** on the set-up page: it shows the wallet and how many calls Bolna runs at once.
@@ -64,6 +64,32 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 
 Make the new key in Bolna, save it in our console, press Test, then delete the old one in Bolna. The next
 request uses the new one. Nothing is restarted.
+
+## A client buys its own number
+
+The client's Your phone number screen sells numbers on Bolna as it does on ThinnestAI: verify the
+business, have its business details approved, pick a region, see our monthly price, buy. It is
+offered only while **Phone carrier Bolna uses** is `plivo`, `vobiz` or `twilio` (not `trunk`), the
+written permission to supply numbers is recorded (OPERATIONS gate 47) and a monthly number price is
+attested; until then the screen says "Contact us".
+
+- **The business details are ours to send.** Bolna sells an Indian number only under an accepted
+  compliance application (`compliance-application/introduction.md`), and the client's verified
+  record holds one business certificate where Bolna wants a CIN certificate and a GST certificate,
+  PDFs of at most 10 MB, with a GST number that matches the certificate (`api-reference/compliance/
+  create.md`). Once a client is verified, submit its application in Bolna (Account, Compliance, or
+  `POST /compliance/create`) with its legal name, its GSTIN exactly as on its verified record, and
+  both certificates. Review takes 12-24 business hours (`compliance-application/how-to-submit-guide.md`).
+- **The screen reads the answer from Bolna** (`GET /compliance/list`), matching the application whose
+  `gst_number` is the client's verified GSTIN: "being checked" while `submitted`, "approved" once
+  `accepted`, Bolna's `rejection_reason` when `rejected`. A client with no GSTIN on record is told it
+  needs one. The number is bought under that application's id (`compliance_application_id`,
+  `api-reference/phone-numbers/buy.md`), never under ours or another client's.
+- **Money.** The client pays the attested monthly price, its first month at purchase and each month
+  after through the rental job (`apps/workers/number_rental.py`). Our cost is the number's price in
+  Bolna's search, metered every month.
+- **Giving it up.** The client may release a number it bought itself; one an operator gave it stays
+  the operator's.
 
 ## Ending a call from the screen
 
@@ -156,5 +182,23 @@ Only a real account can prove:
   writing;
 - whether Bolna fills in, or rewrites, any setting we send so that the drift check reports it every half
   hour (`engine_agent_settings_repaired` naming the same agent each time).
+
+- that one account may hold accepted compliance applications for several different businesses, and
+  that a number bought under a client's application is registered to that business at the phone
+  company. The buy page speaks of "multiple approved compliance applications" (`phone-numbers/buy.md`)
+  and does not say for whom. Until both are confirmed in writing, numbers stay on our permission to
+  supply them (gate 47);
+- whether a business without a CIN (a proprietorship, a partnership) can be accepted at all: the
+  application requires `cin_file` (`api-reference/compliance/create.md`);
+- that `gst_number` in `GET /compliance/list` comes back as it was submitted, so it matches the
+  client's GSTIN; and whether `status` ever takes a word beyond `submitted`, `accepted` and `rejected`
+  (the screen says "status unclear" for any other);
+- whether the number search lists all free numbers or a sample, and whether one number it listed is
+  still bought a minute later: the page names no page size (`phone-numbers/search.md`), and a client
+  is refused "taken" when the number is no longer in the search at purchase;
+- what `region` the search gives an Indian number (the console shows Karnataka (80) and Maharashtra
+  (22), `buying-phone-numbers.md`), since the screen lists numbers by it;
+- whether Bolna refuses a purchase it cannot pay from the wallet with a 400 (nothing bought) or some
+  other status; a 5xx is treated as unclear and read back from `GET /phone-numbers/all`.
 
 Check each on the first test calls (`engine-switch.md`, Try one agent).

@@ -104,6 +104,19 @@ class BolnaDouble:
         self.saturated = saturated
         if saturated:
             self.agents[SATURATED_AGENT] = {"id": SATURATED_AGENT, "agent_name": "Busy"}
+        #: The compliance applications on the account (`compliance/list.md`): ours first.
+        self.applications: list[dict[str, Any]] = [
+            {
+                "id": "0d1f6c7e-0000-4000-8000-0000000000c0",
+                "status": "accepted",
+                "company_name": "Calevate",
+                "gst_number": "36AAAAA0000A1Z5",
+            }
+        ]
+        #: What the number search answers (`phone-numbers/search.md`); a bought one leaves it.
+        self.offers: list[dict[str, Any]] = [
+            {"phone_number": "+918035739299", "price": 5, "region": "Karnataka"}
+        ]
         #: The number the suite binds (`contract_test.LINKED_NUMBER`).
         self.number = "0d1f6c7e-0000-4000-8000-0000000000aa"
         self.numbers[self.number] = {
@@ -484,13 +497,14 @@ class BolnaDouble:
                 200, json=[{**row, "id": uuid.UUID(row["id"]).hex} for row in rows]
             )
         if path == "/phone-numbers/search":
-            row = {"phone_number": "+918035739299", "price": 5, "region": "Karnataka"}
-            return httpx.Response(200, json=[row])
+            return httpx.Response(200, json=copy.deepcopy(self.offers))
         if path == "/compliance/list":
-            return httpx.Response(200, json=[{"id": str(uuid.uuid4()), "status": "accepted"}])
+            return httpx.Response(200, json=copy.deepcopy(self.applications))
         if path == "/phone-numbers/buy":
-            if body["country"] == "IN" and not body.get("compliance_application_id"):
-                return _error(400, "A compliance application is required")
+            accepted = {a["id"] for a in self.applications if a["status"] == "accepted"}
+            if body["country"] == "IN" and body.get("compliance_application_id") not in accepted:
+                return _error(400, "An approved compliance application is required")
+            self.offers = [o for o in self.offers if o["phone_number"] != body["phone_number"]]
             number = str(uuid.uuid4())
             self.numbers[number] = {
                 "id": number,

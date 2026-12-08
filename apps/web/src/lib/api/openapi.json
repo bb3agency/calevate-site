@@ -49451,6 +49451,15 @@
             ],
             "title": "Blocker"
           },
+          "business_details_by": {
+            "default": "client",
+            "enum": [
+              "client",
+              "us"
+            ],
+            "title": "Business Details By",
+            "type": "string"
+          },
           "business_review_note": {
             "anyOf": [
               {

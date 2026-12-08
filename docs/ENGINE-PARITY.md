@@ -29,7 +29,7 @@ shapes and our own stub servers.
 | A placed call recapping the last talk after hello | yes | absent | absent | ThinnestAI's own recap; elsewhere the agent brings an earlier call up only when the person does, and the screen promises no recap (`caller_memory_recaps`, `apps/api/agents/roster.py`) |
 | Knowledge and company training | yes | yes | yes | ThinnestAI holds the documents; on the others the agent asks our store (`search_knowledge`) |
 | Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |
-| The client buying a number on its own screen | yes | absent | absent | in the client's own workspace, `apps/api/campaigns/engine_number_routes.py`; elsewhere the screen asks the client to contact us and an operator adds one from the admin console |
+| The client buying a number on its own screen | yes | yes | absent | `apps/api/campaigns/engine_number_routes.py`, one flow and one set of gates (`apps/api/campaigns/engine_number_purchase.py`). ThinnestAI rents it in the client's own workspace; Bolna buys it into our account under the client's own compliance application, which our team submits and the screen shows as Bolna reports it (`apps/api/campaigns/bolna_own_numbers.py`). On Bolna only once our written permission to supply numbers is recorded and Bolna sells them (not on a SIP trunk); otherwise, and on our own loop, the screen asks the client to contact us and an operator adds one from the admin console |
 | Numbers: buy, record, attach, hold, release | yes | yes | yes | `apps/api/campaigns/engine_numbers.py`, `apps/api/campaigns/number_accounts.py`, `apps/api/admin/number_routes.py` |
 | Someone ringing the shared test number back hears that it only places test calls | yes | absent | absent | ThinnestAI's never-answering line agent (`converge_trial_line`, `apps/api/campaigns/engine_numbers.py`). Bolna has no such agent and its documentation does not say what a number with no agent does; our own loop hangs up, without an alarm (`apps/api/worker/voice_service.py`) |
 | Do-not-call | yes | yes | yes | our gate stops the dial on every engine; only ThinnestAI also keeps a copy (`apps/api/compliance/engine_dnc.py`) |
@@ -69,6 +69,7 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 | Ability | ThinnestAI | Bolna | Own loop | Without it |
 |---|---|---|---|---|
 | `FindsPlacedCalls` | yes | yes | yes | Bolna has no search by our id: the agent's calls created around the dial are read, and each gives our id back |
+| `BuysUnderApplications` | no | yes | no | a number is bought in the client's own workspace, or not by the client at all |
 | `EndsSomeCalls` | no | yes | no | every call it can hang up, it can hang up whatever the line |
 | `ForwardsLine` | no | yes | yes | ThinnestAI forwards the number itself |
 | `HangsUpCalls` | yes | yes | yes | no End call button |

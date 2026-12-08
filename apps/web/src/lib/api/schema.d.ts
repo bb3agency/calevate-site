@@ -35136,6 +35136,12 @@ export interface components {
             available: boolean;
             /** Blocker */
             blocker: string | null;
+            /**
+             * Business Details By
+             * @default client
+             * @enum {string}
+             */
+            business_details_by: "client" | "us";
             /** Business Review Note */
             business_review_note: string | null;
             /** Business Status */

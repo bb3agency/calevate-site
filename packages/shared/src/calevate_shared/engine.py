@@ -6155,6 +6155,27 @@ class NumberSpec(BaseModel):
     provider: str | None = None
     region: str | None = None
     purpose: str | None = None
+    #: The engine's id of the business application an Indian number is bought under, so it is
+    #: bought for that business rather than whichever application the account holds first.
+    #: An engine without such applications ignores it.
+    application_ref: str | None = None
+
+
+class NumberApplication(BaseModel):
+    """One business's application to an engine for Indian numbers, as the engine reports it.
+
+    `status` is ours: `submitted` (being checked), `accepted` (numbers may be bought under it),
+    `rejected` (see `rejection_reason`) or `unknown` for a word the engine did not document.
+    `gst_number` is how an application is matched to a client's verified record."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ref: str
+    status: Literal["submitted", "accepted", "rejected", "unknown"]
+    business_name: str | None = None
+    gst_number: str | None = None
+    rejection_reason: str | None = None
+    submitted_at: datetime | None = None
 
 
 class ProvisionedNumber(BaseModel):
@@ -7583,6 +7604,7 @@ __all__ = [
     "LlmTier",
     "ModelBinding",
     "ModelConfig",
+    "NumberApplication",
     "NumberSearch",
     "NumberSeries",
     "NumberSpec",

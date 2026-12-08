@@ -1177,6 +1177,10 @@ async def _own(session: AsyncSession, tenant_id: UUID) -> str:
 
 
 async def available_cities(session: AsyncSession, tenant_id: UUID) -> list[AvailableCity]:
+    from apps.api.campaigns import bolna_own_numbers
+
+    if bolna_own_numbers.on_bolna():
+        return await bolna_own_numbers.available_cities()
     workspace = await _own(session, tenant_id)
     return await thinnest_numbers().cities(workspace)
 
@@ -1189,6 +1193,10 @@ async def search_available(
     pattern: str | None,
     cursor: str | None,
 ) -> AvailablePage:
+    from apps.api.campaigns import bolna_own_numbers
+
+    if bolna_own_numbers.on_bolna():
+        return await bolna_own_numbers.search_available(city=city, pattern=pattern)
     workspace = await _own(session, tenant_id)
     return await thinnest_numbers().search(workspace, city=city, pattern=pattern, cursor=cursor)
 

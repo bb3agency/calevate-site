@@ -48,6 +48,7 @@ function status(over: Partial<OwnNumbersStatus> = {}): OwnNumbersStatus {
     business_status: "accepted",
     business_review_note: null,
     business_submitted_at: "2026-10-08T09:41:12Z",
+    business_details_by: "client",
     can_send_business_details: false,
     inr_per_month: "499.00",
     ...over,
@@ -265,6 +266,39 @@ describe("the three steps, as the server names them", () => {
       expect(calls.filter((call) => call.method === "POST" && call.path === OWN_NUMBERS_PATHS.businessDetails))
         .toHaveLength(1),
     );
+  });
+
+  it("where our team sends the details, waits on us and offers no send", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ step: "business_details", business_status: "none", business_details_by: "us" })),
+    );
+    expect(await screen.findByText(/Our team sends them for approval/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    expect(screen.queryByText("Not sent yet.")).toBeNull();
+  });
+
+  it("where our team sends the details, says a review takes about a day", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ step: "business_details", business_status: "submitted", business_details_by: "us" })),
+    );
+    expect(await screen.findByText("Being checked. Usually within a day.")).toBeTruthy();
+  });
+
+  it("asks a business with no GST registration to contact us", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ step: "business_details", business_status: "needs_gst", business_details_by: "us" })),
+    );
+    expect(await screen.findByText(/Needs your GST registration/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
+  });
+
+  it("offers the buy flow where our team sent the details and they are approved", async () => {
+    await renderClientPage(<PhoneNumberPage />, routes(status({ business_details_by: "us" })));
+    await search();
+    expect(screen.getByRole("button", { name: "Buy +91 80123 45671" })).toBeTruthy();
   });
 
   it("says the details are being checked", async () => {

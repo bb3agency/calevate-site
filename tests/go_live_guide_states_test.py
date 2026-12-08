@@ -6,6 +6,7 @@ here without a database. The route and its reads are covered in `go_live_test.py
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -53,6 +54,25 @@ def test_each_purchase_gate_has_its_own_number_state(
     """A verified business held by the trial, the set-up or the price is never told to
     verify first, and a rejected application is never told it is being approved."""
     assert number_state(_readiness(step, status), numbers=0) == expected
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("none", "waiting_approval"),
+        ("submitted", "waiting_approval"),
+        ("unknown", "waiting_approval"),
+        ("rejected", "needs_attention"),
+        ("needs_gst", "needs_attention"),
+    ],
+)
+def test_details_our_team_sends_are_never_the_owners_to_send(
+    status: str, expected: NumberState
+) -> None:
+    """On Bolna our team sends the application, so the owner is never told to send it."""
+    readiness = _readiness("business_details", status)
+    sent_by_us = replace(readiness, business_details_by="us")
+    assert number_state(sent_by_us, numbers=0) == expected
 
 
 def test_an_owned_number_is_done_whatever_the_gates_say() -> None:
