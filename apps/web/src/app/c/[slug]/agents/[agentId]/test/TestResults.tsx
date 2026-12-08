@@ -21,11 +21,12 @@ import { useId, useState } from "react";
 import { BookOpen } from "lucide-react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
+import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { InfoTip } from "@/components/console/infoTip";
 import { StatusPill } from "@/components/console/statusPill";
 import { PipMark } from "@/components/illustration/pip";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
-import type { TestResult, TestRun } from "@/lib/api/script";
+import type { TestResult, TestRun, TestSetting } from "@/lib/api/script";
 import { lookup } from "@/lib/lookup";
 
 import { TriesAndConversation } from "./TestConversation";
@@ -53,9 +54,35 @@ const PROBE_TAG = "A rule every agent keeps";
 export interface ResultLinks {
   script: string;
   handover: string;
-  agreements: string;
   /** What the business's agents know, where a missing answer is taught. */
   knowledge: string;
+}
+
+/**
+ * The way to the setting a result points at. The agreements are accepted in place rather than
+ * on their screen, which the trial sidebar hides.
+ */
+export function SettingAction({
+  area,
+  links,
+  className,
+}: {
+  area: TestSetting["area"];
+  links: ResultLinks;
+  className: string;
+}) {
+  if (area === "agreements") {
+    return (
+      <PaperworkButton rule="agreements_not_accepted" className={className}>
+        {SETTING_LINK.agreements.label}
+      </PaperworkButton>
+    );
+  }
+  return (
+    <Link href={links.handover} className={className}>
+      {SETTING_LINK.handover.label}
+    </Link>
+  );
 }
 
 export interface RowActions {
@@ -192,11 +219,7 @@ function TestCard({ result, actions, compact = false }: { result: TestResult; ac
             Add answer
           </Link>
         )}
-        {setting && (
-          <Link href={actions.links[setting.area]} className={CARD_BUTTON}>
-            {SETTING_LINK[setting.area].label}
-          </Link>
-        )}
+        {setting && <SettingAction area={setting.area} links={actions.links} className={CARD_BUTTON} />}
         <button
           type="button"
           className={CARD_BUTTON}

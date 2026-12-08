@@ -124,7 +124,6 @@ export const TRIAL = {
   noAgents: "No agent yet",
   buildFirst: "Build your first agent",
   agentsFailed: "Agents didn't load. Reload the page.",
-  ownNumber: "This is my own number (rings any hour)",
   editAgents: "Edit agents",
   goLive: "Ready to go live?",
   goLiveAction: "Add credit",

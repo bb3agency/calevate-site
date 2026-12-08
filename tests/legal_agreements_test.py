@@ -434,6 +434,12 @@ async def test_publishing_an_agent_is_refused_until_the_agreements_are_accepted(
             await legal_service.assert_agreements_accepted(session, tenant_id=org["tenant_id"])
     assert raised.value.code == legal_service.AGREEMENTS_RULE
     assert raised.value.kind == "conflict", raised.value.kind
+    # The console accepts in place of the refused action, so neither sentence sends the
+    # owner to a screen (the trial sidebar hides the Agreements screen).
+    body = raised.value.as_problem()
+    assert body["type"].endswith("/agreements_not_accepted")
+    for sentence in (body["detail"], body["remediation"], legal_service.AGREEMENTS_REASON):
+        assert "screen" not in sentence, sentence
 
     await accept_agreements(org["tenant_id"], user_id)
     async with tenant_session(org["tenant_id"]) as session:

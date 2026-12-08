@@ -37,6 +37,8 @@ const SHARED = [
   "src/components/callHandlingVoiceRows.tsx",
   "src/components/callHandlingDefaults.tsx",
   "src/components/voiceButton.tsx",
+  "src/components/ownNumberTick.tsx",
+  "src/components/paperwork",
   "src/components/giveCallersTimeRow.tsx",
   "src/app/c/[slug]/TestCallStatus.tsx",
   "src/app/c/[slug]/TrialLockNotice.tsx",
@@ -76,7 +78,7 @@ const HIDDEN: Hidden = {
  */
 const KEPT_VERBATIM = new Set([
   "This number belongs to my business. Calevate may ring it to test the forward.",
-  "This number is my own. Test calls to it can ring at any hour.",
+  "This number is my own",
 ]);
 
 const improvement = (labels: string[], script_fixes: Improvement["script_fixes"] = "drafted"): Improvement => ({

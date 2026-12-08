@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import BillingPage from "@/app/c/[slug]/billing/page";
 import { WALLET_LOTS_PATH } from "@/app/c/[slug]/billing/lots";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { ClientRealmProvider } from "@/lib/api/session";
 
 import { hubUsageIdle } from "./billingHub";
@@ -48,7 +49,9 @@ function tree(client: QueryClient) {
   return (
     <QueryClientProvider client={client}>
       <ClientRealmProvider slug="acme">
-        <BillingPage params={PARAMS} />
+        <PaperworkProvider>
+          <BillingPage params={PARAMS} />
+        </PaperworkProvider>
       </ClientRealmProvider>
     </QueryClientProvider>
   );

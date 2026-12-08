@@ -1,16 +1,17 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { LifecycleError } from "@/app/c/[slug]/agents/AgentLifecycle";
 import { ApiProblem } from "@/lib/api/client";
 
+import { LEGAL_READY } from "./fixtures/sharedReads";
 import { renderClientPage } from "./harness";
 
 /**
- * A refused "Get it ready" / "Switch on" names the screen that clears it.
+ * A refused "Get it ready" / "Switch on" offers the way on.
  *
- * On a new account the first press is refused for unaccepted agreements, and the notice
- * used to say where to go ("the Agreements & readiness screen") with nothing to press.
+ * On a new account the first press is refused for unaccepted agreements. They are accepted in
+ * place, because the Agreements screen is one the trial sidebar hides.
  */
 
 function refusal(code: string, detail: string): ApiProblem {
@@ -23,7 +24,7 @@ function refusal(code: string, detail: string): ApiProblem {
 }
 
 describe("LifecycleError", () => {
-  it("links an unaccepted-agreements refusal to the agreements screen", async () => {
+  it("opens an unaccepted-agreements refusal's acceptance in place, with no link away", async () => {
     await renderClientPage(
       <LifecycleError
         error={refusal(
@@ -31,12 +32,13 @@ describe("LifecycleError", () => {
           "This account has not accepted its agreements, so its agents cannot be published.",
         )}
       />,
-      {},
+      { "/v1/legal/readiness": { ...LEGAL_READY, documents: [] } },
       "sunrise-homes",
     );
     expect(screen.getByText(/has not accepted its agreements/)).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Read and accept" });
-    expect(link.getAttribute("href")).toBe("/c/sunrise-homes/agreements");
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read and accept" }));
+    expect(await screen.findByRole("dialog", { name: "Accept the agreements first" })).toBeTruthy();
   });
 
   it("shows only the notice when the refusal has no screen to send the owner to", async () => {

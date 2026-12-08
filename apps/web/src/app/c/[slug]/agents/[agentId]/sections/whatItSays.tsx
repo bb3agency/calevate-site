@@ -26,6 +26,7 @@ import { RotateCw } from "lucide-react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatINR } from "@/components/ui";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
+import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { TEXT_ACTION } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
 import { useAgentJobs } from "@/lib/api/agentJobs";
@@ -293,7 +294,12 @@ function SetupChecklist({
       id: "agreements",
       label: "Accept the agreements",
       state: accepted ? "done" : "todo",
-      link: accepted ? undefined : { href: href(`/c/${slug}/agreements`), label: "Review" },
+      // Accepted in place: the Agreements screen is one the trial sidebar hides.
+      action: accepted ? undefined : (
+        <PaperworkButton rule="agreements_not_accepted" className={TEXT_ACTION}>
+          Review
+        </PaperworkButton>
+      ),
     });
   } else {
     items.push(unknown("agreements", "Accept the agreements", agreements));

@@ -19,6 +19,12 @@ vi.mock("@/lib/api/phoneService", async (original) => ({
   usePhoneServiceDown: () => false,
   useRefreshPhoneService: () => () => undefined,
 }));
+// The own-number tick asks the server through a mutation, and its subject is
+// paperworkResolver.test.tsx; here it is simply ticked.
+vi.mock("@/components/ownNumberTick", async (original) => ({
+  ...(await original<typeof import("@/components/ownNumberTick")>()),
+  useOwnNumberTick: () => ({ mine: true, setMine: () => undefined }),
+}));
 // Hearing the first words is its own subject (firstAgent.test.tsx) and reads through a query.
 vi.mock("@/app/c/[slug]/agents/first/FirstWordsPlayer", () => ({ FirstWordsPlayer: () => null }));
 /** What `GET /v1/trial/rings-from` answered; undefined while it has not. */

@@ -24,7 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.paid_test_calls import rings_from
 from apps.api.agents.test_call_reads import TestCallOut, read_test_call, recent_test_calls
-from apps.api.agents.trial_calls import attest_own_number, place_trial_call
+from apps.api.agents.trial_calls import (
+    attest_own_number,
+    number_attested_before,
+    place_trial_call,
+)
 from apps.api.agents.trial_panel import TrialPanelOut
 from apps.api.agents.trial_panel import read_trial_panel as build_trial_panel
 from apps.api.core.auth import client_request_ip, requires
@@ -160,6 +164,36 @@ async def create_trial_call(
         call_id=result.call_id,
         caller_number=result.caller_number,
         shared_fallback=result.shared_fallback,
+    )
+
+
+class OwnNumberIn(Strict):
+    #: The number as typed. In the body rather than the query string, so it never reaches an
+    #: access log (hard rule 6).
+    number: str = Field(min_length=8, max_length=20)
+
+
+class OwnNumberOut(Strict):
+    #: Someone at this account already ticked "this number is my own" for it.
+    attested: bool
+
+
+@router.post(
+    "/own-number",
+    response_model=OwnNumberOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="Whether this account already said a number is its own, so the tick starts ticked",
+)
+async def read_own_number(
+    payload: OwnNumberIn, session: Session, principal: TrialReader
+) -> OwnNumberOut:
+    """A read sent as a POST for the reason the body gives. Answers only for this account's
+    own attestations, by keyed reference; a number it cannot read is simply not attested."""
+    assert principal.tenant_id is not None
+    return OwnNumberOut(
+        attested=await number_attested_before(
+            session, tenant_id=principal.tenant_id, number=payload.number
+        )
     )
 
 

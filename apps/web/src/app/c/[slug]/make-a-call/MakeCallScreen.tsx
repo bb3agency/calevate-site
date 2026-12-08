@@ -10,6 +10,8 @@ import { useCallbackWhen } from "@/components/calls/followUpActions";
 import { PageHeader } from "@/components/console/pageHeader";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
+import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
+import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
 import {
   FIELD,
   FIELD_HINT,
@@ -127,9 +129,16 @@ export function MakeCallScreen({
     return at ? { ...base, at } : base;
   };
 
+  const offerPaperwork = usePaperwork();
   const send = (body: OneCallInput) => {
     setResult(null);
-    make.mutate(body, { onSuccess: (out) => setResult(out) });
+    make.mutate(body, {
+      onSuccess: (out) => {
+        setResult(out);
+        // Refused for paperwork: accept it in place, then this same call is asked again.
+        offerPaperwork(out, () => send(body));
+      },
+    });
   };
 
   const submit = (event?: FormEvent) => {
@@ -327,6 +336,7 @@ export function MakeCallScreen({
               {result?.status === "blocked" ? (
                 <Refusal
                   result={result}
+                  onRetry={() => make.variables && send(make.variables)}
                   agentId={fromCall ? (call.data?.agent_id ?? null) : (agent?.id ?? null)}
                   busy={busy}
                   onBookAt={(at) => {
@@ -420,17 +430,22 @@ function Refusal({
   agentId,
   busy,
   onBookAt,
+  onRetry,
 }: {
   result: OneCallResult;
+  /** Asks the refused call again, once a paperwork refusal is accepted in place. */
+  onRetry: () => void;
   /** The agent the call was asked of, for a refusal fixed on that agent's page. */
   agentId: string | null;
   busy: boolean;
   onBookAt: (at: string) => void;
 }) {
   const { session, href } = useClientRealm();
-  const fix = result.blocked_rule
-    ? fixDestination(result.blocked_rule, (path) => href(`/c/${session.orgSlug}${path}`), agentId)
-    : undefined;
+  const paperwork = paperworkKinds(result).length > 0;
+  const fix =
+    result.blocked_rule && !paperwork
+      ? fixDestination(result.blocked_rule, (path) => href(`/c/${session.orgSlug}${path}`), agentId)
+      : undefined;
   return (
     <NoticeBox tone="warn" role="status">
       <span className="block">{result.blocked_reason ?? "This call was not allowed."}</span>
@@ -444,6 +459,11 @@ function Refusal({
           <CalendarClock aria-hidden className="h-3.5 w-3.5" />
           Book it for {formatIST(result.opens_at)}
         </ActionButton>
+      ) : null}
+      {paperwork && result.blocked_rule ? (
+        <PaperworkButton rule={result.blocked_rule} retry={onRetry} className={`${SECONDARY_BUTTON_SM} mt-2`}>
+          Read and accept
+        </PaperworkButton>
       ) : null}
       {fix ? (
         <Link href={fix.href} className={`${SECONDARY_BUTTON_SM} mt-2`}>

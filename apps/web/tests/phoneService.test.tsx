@@ -92,6 +92,8 @@ describe("the test-call button", () => {
     const view = await renderClientPage(testForm(), { "/v1/phone-service": UP });
     const button = await view.findByRole("button", { name: /Call me/ });
     await waitFor(() => expect(view.calls.some((c) => c.path === "/v1/phone-service")).toBe(true));
+    // A test call rings only the caller's own phone, so the box is ticked first.
+    fireEvent.click(view.getByRole("checkbox", { name: /This number is my own/ }));
     expect(button.getAttribute("aria-disabled")).not.toBe("true");
     expect(view.queryByText(TEST_CALLS_PAUSED)).toBeNull();
   });

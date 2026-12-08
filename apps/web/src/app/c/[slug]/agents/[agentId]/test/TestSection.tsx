@@ -17,11 +17,11 @@
  * outside the score: the owner cannot change it, so it never sinks their result (D-828).
  */
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
+import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
@@ -166,7 +166,6 @@ export function TestSection({
   const links = {
     script: href(scriptsHome(slug, agent.direction)),
     handover: href(`/c/${slug}/agents/${agent.id}?section=${SETTING_LINK.handover.section}#${CALL_HANDLING_ANCHOR}`),
-    agreements: href(`/c/${slug}/agreements`),
     knowledge: href(`/c/${slug}/knowledge`),
   };
   const canRun = data?.available === true && write.allowed && !testing;
@@ -180,9 +179,9 @@ export function TestSection({
             tone="warn"
             title={data.waiting_update}
             action={
-              <Link href={links.agreements} className={TEXT_ACTION}>
+              <PaperworkButton rule="agreements_not_accepted" className={TEXT_ACTION}>
                 Open agreements
-              </Link>
+              </PaperworkButton>
             }
           />
         </div>

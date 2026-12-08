@@ -692,8 +692,8 @@ def failure_detail(exc: BaseException) -> dict[str, Any]:
 HELD_BACK_MESSAGES: Final[dict[str, str]] = {
     "agreements_not_accepted": (
         "Your agent is still using its previous settings because this account's agreements "
-        "are not accepted. The account owner accepts them on the Agreements & readiness "
-        "screen; the update then goes live by itself."
+        "are not accepted. Once the account owner accepts them, the update goes live by "
+        "itself."
     ),
     "engine_greeting_too_long": (
         "Your agent is still using its previous settings because what it says first is too "
