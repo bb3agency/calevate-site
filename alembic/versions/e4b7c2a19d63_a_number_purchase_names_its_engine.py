@@ -43,7 +43,11 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '3s'")
+    # The owner is subject to FORCEd RLS, so without the bracket this matches no rows (see
+    # d3b71c9a5e08); DDL is transactional, so FORCE is back before the downgrade commits.
+    op.execute("ALTER TABLE engine_number_purchases NO FORCE ROW LEVEL SECURITY")
     op.execute("DELETE FROM engine_number_purchases WHERE engine <> 'thinnest'")
+    op.execute("ALTER TABLE engine_number_purchases FORCE ROW LEVEL SECURITY")
     op.execute(
         "ALTER TABLE engine_number_purchases "
         "DROP CONSTRAINT ck_engine_number_purchases_workspace_on_thinnest, "
