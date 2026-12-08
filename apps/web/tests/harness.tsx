@@ -257,6 +257,8 @@ export const CALLING_NUMBERS_NOT_APPLICABLE = {
   attested_version: null,
   effective: false,
   rented_numbers: [],
+  confirmed_clis: [],
+  unconfirmed_rented: [],
   undeclared_clis: [],
   applies: false,
   enforced_from: "2026-11-17",

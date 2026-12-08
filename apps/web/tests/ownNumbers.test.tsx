@@ -9,7 +9,14 @@ import { OWN_NUMBERS_PATHS, type OwnNumbersStatus } from "@/lib/api/ownNumbers";
 
 import { expectNoA11yViolations } from "./a11y";
 import { DLT_NOT_RECORDED, KYC_NOT_STARTED } from "./fixtures/sharedReads";
-import { problem, renderClientPage, type ApiCall, type Routes } from "./harness";
+import {
+  CALLING_NUMBERS_NOT_APPLICABLE,
+  CALLING_NUMBERS_PATH,
+  problem,
+  renderClientPage,
+  type ApiCall,
+  type Routes,
+} from "./harness";
 import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES } from "./fixtures/forwarding";
 
 /**
@@ -925,5 +932,108 @@ describe("the step card on Verify your business", () => {
       [OWN_NUMBERS_PATHS.status]: onTrial(),
     });
     expect(await screen.findByText("Add credit first to get your own number.")).toBeTruthy();
+  });
+});
+
+describe("calling numbers confirmed where the number is got (D-1116)", () => {
+  const confirmedSoFar = {
+    ...CALLING_NUMBERS_NOT_APPLICABLE,
+    recorded: true,
+    state: "notified",
+    notified_on: "2026-11-20",
+    declared_clis: ["+919848022338"],
+    attested: true,
+    attested_version: 2,
+    effective: true,
+    applies: true,
+    confirmed_clis: ["+919848022338"],
+  };
+  const statement = CALLING_NUMBERS_NOT_APPLICABLE.attestation_text;
+  const bought = (confirmed: boolean) => ({
+    number_id: NUMBER_ID,
+    e164: "+918012345671",
+    inr_per_month: "499.00",
+    attachment: "not_applicable",
+    replayed: false,
+    first_period: "charged",
+    calling_number_confirmed: confirmed,
+  });
+
+  it("buys with the statement ticked, over the confirmed numbers plus the new one", async () => {
+    const { calls } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        [CALLING_NUMBERS_PATH]: confirmedSoFar,
+        [`POST ${OWN_NUMBERS_PATHS.purchase}`]: bought(true),
+      }),
+    );
+    await search();
+    fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
+    const dialog = await screen.findByRole("dialog");
+    const tick = (await within(dialog).findByRole("checkbox", { name: statement })) as HTMLInputElement;
+    // The authorisation is pressed, never assumed.
+    expect(tick.checked).toBe(false);
+    expect(within(dialog).getByText(/Numbers listed: \+91 98480 22338, \+91 80123 45671/)).toBeTruthy();
+    fireEvent.click(tick);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Buy this number" }));
+    expect(await screen.findByText("Confirmed as a calling number.")).toBeTruthy();
+    const [sent] = bodies(calls, OWN_NUMBERS_PATHS.purchase);
+    expect(sent.calling_numbers).toEqual({
+      declared_clis: ["+919848022338", "+918012345671"],
+      attestation_version: CALLING_NUMBERS_NOT_APPLICABLE.attestation_version,
+      attestation_sha256: CALLING_NUMBERS_NOT_APPLICABLE.attestation_sha256,
+    });
+  });
+
+  it("buys without a confirmation when the statement is left unticked", async () => {
+    const { calls } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        [CALLING_NUMBERS_PATH]: confirmedSoFar,
+        [`POST ${OWN_NUMBERS_PATHS.purchase}`]: bought(false),
+      }),
+    );
+    await search();
+    fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Buy this number" }));
+    await waitFor(() => expect(bodies(calls, OWN_NUMBERS_PATHS.purchase)).toHaveLength(1));
+    expect(bodies(calls, OWN_NUMBERS_PATHS.purchase)[0]).not.toHaveProperty("calling_numbers");
+  });
+
+  it("offers a number our team recorded a one-tick confirm on the calling-numbers route", async () => {
+    const recorded = {
+      id: NUMBER_ID,
+      e164: "+918012345671",
+      series: "standard",
+      dlt_status: "registered",
+      supplied_by_us: true,
+      answerable: true,
+      agent_id: null,
+      direction: "both",
+      releasable: false,
+    };
+    const { calls } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        "/v1/campaigns/numbers": [recorded],
+        [CALLING_NUMBERS_PATH]: { ...confirmedSoFar, unconfirmed_rented: ["+918012345671"] },
+        [`POST ${CALLING_NUMBERS_PATH}`]: {
+          ...confirmedSoFar,
+          confirmed_clis: ["+919848022338", "+918012345671"],
+        },
+      }),
+    );
+    expect(await screen.findByText("Not confirmed as a calling number")).toBeTruthy();
+    const confirm = (await screen.findByRole("button", { name: "Confirm this number" })) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole("checkbox", { name: statement }));
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(bodies(calls, CALLING_NUMBERS_PATH)).toHaveLength(1));
+    expect(bodies(calls, CALLING_NUMBERS_PATH)[0]).toEqual({
+      declared_clis: ["+919848022338", "+918012345671"],
+      attestation_version: CALLING_NUMBERS_NOT_APPLICABLE.attestation_version,
+      attestation_sha256: CALLING_NUMBERS_NOT_APPLICABLE.attestation_sha256,
+      withdraw: false,
+    });
   });
 });

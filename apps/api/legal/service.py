@@ -133,6 +133,9 @@ async def agreements_blocker(session: AsyncSession, *, tenant_id: UUID) -> tuple
 async def assert_agreements_accepted(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Refuse to PUBLISH an agent for an organisation that has not accepted its agreements.
 
+    Asked of a publish that can reach a caller: going live and a test call's copy. A publish
+    that leaves the agent off the phone, for the typed Try it chat, is not (D-1116).
+
     The launch/dispatch gates return a blocker because they render a to-do list; publish
     raises, because it is a single action with a single answer — the shape
     `tenancy.lifecycle.assert_account_open` uses, called from the same place in

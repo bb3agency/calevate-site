@@ -41,6 +41,8 @@ function declaration(over: Partial<CallingNumberDeclaration> = {}): CallingNumbe
     attested_version: null,
     effective: false,
     rented_numbers: ["+919848022338", "+914049001234"],
+    confirmed_clis: [],
+    unconfirmed_rented: ["+919848022338", "+914049001234"],
     undeclared_clis: ["+919848022338"],
     applies: true,
     enforced_from: "2026-11-17",

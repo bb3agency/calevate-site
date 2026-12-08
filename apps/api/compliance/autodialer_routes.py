@@ -32,6 +32,7 @@ from apps.api.compliance.autodialer import (
     DECLARATION_VERSION,
     MAX_DECLARED_CLIS,
     a2p_declaration_blocker,
+    covered_clis,
     enforced_from,
     enforcement_active,
     outbound_in_use,
@@ -82,6 +83,14 @@ class CallingNumberDeclarationOut(BaseModel):
     effective: bool
     #: Every number rented for this account, to prefill the form.
     rented_numbers: list[str]
+    #: The numbers a current confirmation covers: `declared_clis` of a notified row on the
+    #: current attestation, else none. A confirmation made elsewhere (the purchase, the
+    #: phone-number screen) lists these plus the number being added (D-1116).
+    confirmed_clis: list[str]
+    #: Rented numbers no current confirmation covers, for the phone-number screen to offer
+    #: confirming one by one: a number bought without the tick, or one our team recorded
+    #: for the account, which only the business itself may confirm.
+    unconfirmed_rented: list[str]
     #: Numbers the account's outbound calls present (an agent's own, one lent to an agent with
     #: none, a campaign's chosen one) not covered by a current confirmation: a call from one is
     #: refused once the rule is in force.
@@ -123,7 +132,8 @@ async def _out(session: AsyncSession, *, tenant_id: UUID) -> CallingNumberDeclar
         if applies
         else None
     )
-    covered = declaration.declared_clis if declaration.attested else ()
+    covered = covered_clis(declaration)
+    rented = await tenant_rented_numbers(session)
     return CallingNumberDeclarationOut(
         recorded=declaration.recorded,
         state=declaration.state,
@@ -132,7 +142,9 @@ async def _out(session: AsyncSession, *, tenant_id: UUID) -> CallingNumberDeclar
         attested=declaration.attested,
         attested_version=declaration.attested_version,
         effective=declaration.is_effective(),
-        rented_numbers=await tenant_rented_numbers(session),
+        rented_numbers=rented,
+        confirmed_clis=list(covered),
+        unconfirmed_rented=[n for n in rented if n not in covered],
         undeclared_clis=[n for n in presented if n not in covered],
         applies=applies,
         enforced_from=enforced_from(),

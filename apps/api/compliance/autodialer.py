@@ -413,6 +413,51 @@ def _declared_clis(raw: Sequence[str], *, required: bool) -> list[str]:
     return numbers
 
 
+def assert_current_attestation(attestation_version: int, attestation_sha256: str) -> None:
+    """Refuse a screen that showed an older attestation than the one in force."""
+    if attestation_version != DECLARATION_VERSION or attestation_sha256 != DECLARATION_TEXT_SHA256:
+        raise ProblemError.business_rule(
+            "a2p_declaration_version_stale",
+            "The confirmation on your screen has changed.",
+            remediation="Reload the page, read the confirmation again and confirm.",
+        )
+
+
+def covered_clis(declaration: Declaration) -> tuple[str, ...]:
+    """The numbers a declaration authorises: the list of a current, notified one, else none."""
+    if declaration.recorded and declaration.state == "notified" and declaration.attested:
+        return declaration.declared_clis
+    return ()
+
+
+A2P_DECLARATION_NUMBERS_CHANGED_RULE: Final = "a2p_declaration_numbers_changed"
+
+
+async def acquisition_declaration(
+    session: AsyncSession, *, tenant_id: UUID, acquired: str, shown: Sequence[str]
+) -> list[str] | None:
+    """The list to record when the client confirms a number as it acquires it (D-1116), or
+    None when the confirmation on file already covers it.
+
+    A declaration row is the whole set, not a delta, so the new row is the numbers already
+    confirmed plus the acquired one. The attestation covers "the numbers listed", so the
+    list the screen showed must be that set: a list that differs (another confirmation or a
+    withdrawal landed since the screen loaded) is refused rather than recorded over what the
+    person did not see.
+    """
+    covered = list(covered_clis(await read_declaration(session, tenant_id=tenant_id)))
+    if acquired in covered:
+        return None
+    wanted = [*covered, acquired]
+    if set(_declared_clis(shown, required=True)) != set(wanted):
+        raise ProblemError.conflict(
+            A2P_DECLARATION_NUMBERS_CHANGED_RULE,
+            "Your calling numbers changed since this page loaded.",
+            remediation="Reload the page and confirm again.",
+        )
+    return wanted
+
+
 async def record_declaration(
     session: AsyncSession,
     *,
@@ -431,12 +476,7 @@ async def record_declaration(
     rows for the same reason. The parameter exists for the gate's tests of a dated row.
     A withdrawal need not list numbers, since it retracts the confirmation whole.
     """
-    if attestation_version != DECLARATION_VERSION or attestation_sha256 != DECLARATION_TEXT_SHA256:
-        raise ProblemError.business_rule(
-            "a2p_declaration_version_stale",
-            "The confirmation on your screen has changed.",
-            remediation="Reload the page, read the confirmation again and confirm.",
-        )
+    assert_current_attestation(attestation_version, attestation_sha256)
     numbers = _declared_clis(declared_clis, required=not withdraw)
     row_id = uuid7()
     await session.execute(
@@ -464,6 +504,7 @@ __all__ = [
     "A2P_DECLARATION_MISSING_REASON",
     "A2P_DECLARATION_MISSING_RULE",
     "A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE",
+    "A2P_DECLARATION_NUMBERS_CHANGED_RULE",
     "A2P_NUMBER_UNDECLARED_REASON",
     "A2P_NUMBER_UNDECLARED_RULE",
     "A2P_TEST_CALL_OWN_NUMBER_REASON",
@@ -478,7 +519,10 @@ __all__ = [
     "a2p_declaration_blocker",
     "a2p_declaration_not_yet_effective_reason",
     "a2p_dial_blocker",
+    "acquisition_declaration",
     "agent_calling_numbers",
+    "assert_current_attestation",
+    "covered_clis",
     "declared_cli",
     "enforced_from",
     "enforcement_active",

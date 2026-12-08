@@ -41,16 +41,27 @@ from apps.api.campaigns.engine_number_purchase import (
 )
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.autodialer import (
+    MAX_DECLARED_CLIS,
+    acquisition_declaration,
+    assert_current_attestation,
+    covered_clis,
+    read_declaration,
+    record_declaration,
+)
 from apps.api.compliance.trial_access import read_trial_access
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest_numbers import BusinessDetails
+from apps.api.engine.thinnest_numbers import BusinessDetails, digits
 from apps.api.tenancy.engine_workspace import engine_has_workspaces
+
+log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/numbers/own", tags=["campaigns"])
 
@@ -295,6 +306,18 @@ async def own_numbers_available(
     )
 
 
+class CallingNumbersAtPurchaseIn(BaseModel):
+    """The calling-numbers confirmation ticked on the purchase (D-941, D-1116): the same
+    statement as the calling-numbers screen, over the numbers it listed, which are those
+    already confirmed plus the one being bought."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    declared_clis: list[str] = Field(min_length=1, max_length=MAX_DECLARED_CLIS)
+    attestation_version: int
+    attestation_sha256: str = Field(min_length=64, max_length=64)
+
+
 class PurchaseOwnNumberIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -308,6 +331,10 @@ class PurchaseOwnNumberIn(BaseModel):
     #: string. A purchase is refused (`number_price_changed`) when it is no longer the
     #: price, so nobody is charged a rate changed after they looked.
     inr_per_month: Decimal | None = Field(default=None, max_digits=12, decimal_places=2, gt=0)
+
+    #: Set when the buyer ticked the calling-numbers confirmation on the purchase. Absent,
+    #: the number is bought unconfirmed and the phone-number screen asks for it.
+    calling_numbers: CallingNumbersAtPurchaseIn | None = None
 
     @field_validator("inr_per_month", mode="before")
     @classmethod
@@ -333,6 +360,10 @@ class PurchasedOwnNumberOut(BaseModel):
     #: The inbound line that answers the new number (D-997): the account's first line. Null
     #: when the account has none yet, and the screen asks the owner to make one.
     inbound_line_id: UUID | None = None
+    #: Whether the number is now among the confirmed calling numbers: confirmed with this
+    #: purchase, or already. False when the confirmation was not ticked, or the confirmed
+    #: numbers changed between the check before the purchase and the one after it.
+    calling_number_confirmed: bool = False
 
 
 @router.post(
@@ -360,6 +391,18 @@ async def purchase_own_number(
     assert principal.tenant_id is not None
     if not clients_buy_numbers():
         raise _off()
+    declaring = payload.calling_numbers
+    if declaring is not None:
+        # Every refusal of the confirmation before anything is rented, so a stale screen
+        # costs nothing.
+        assert_current_attestation(declaring.attestation_version, declaring.attestation_sha256)
+        async with tenant_session(principal.tenant_id) as session:
+            await acquisition_declaration(
+                session,
+                tenant_id=principal.tenant_id,
+                acquired=_purchased_e164(payload.number),
+                shown=declaring.declared_clis,
+            )
     bought = await purchase_engine_number(
         tenant_id=principal.tenant_id,
         number=payload.number,
@@ -369,8 +412,8 @@ async def purchase_own_number(
         requested_by="client",
         quoted_inr_per_month=payload.inr_per_month,
     )
-    if not bought.replayed:
-        async with tenant_session(principal.tenant_id) as session:
+    async with tenant_session(principal.tenant_id) as session:
+        if not bought.replayed:
             await write_audit(
                 session,
                 action="number.bought",
@@ -384,6 +427,9 @@ async def purchase_own_number(
                     "attachment": bought.attachment,
                 },
             )
+        confirmed = await _confirm_bought_number(
+            session, principal=principal, request=request, e164=bought.e164, declaring=declaring
+        )
     from apps.api.inbound.publish import onto_first_line
 
     # A number bought to take calls is answered by a line; one bought only to call out is not.
@@ -402,7 +448,72 @@ async def purchase_own_number(
         replayed=bought.replayed,
         first_period=bought.first_period,
         inbound_line_id=line_id,
+        calling_number_confirmed=confirmed,
     )
+
+
+def _purchased_e164(number: str) -> str:
+    """The number as the purchase records it in `phone_numbers.e164`."""
+    return "+" + digits(number)
+
+
+async def _confirm_bought_number(
+    session: AsyncSession,
+    *,
+    principal: Principal,
+    request: Request,
+    e164: str,
+    declaring: CallingNumbersAtPurchaseIn | None,
+) -> bool:
+    """Record the confirmation ticked on the purchase, once the number is ours. True when the
+    number is confirmed now, by this or an earlier row.
+
+    Never raises for the confirmation: the number is bought and charged, so a confirmation
+    that no longer fits (the confirmed numbers changed since the check before the purchase)
+    is left for the phone-number screen to ask again, not turned into a failed purchase.
+    """
+    assert principal.tenant_id is not None
+    if declaring is None:
+        return e164 in covered_clis(await read_declaration(session, tenant_id=principal.tenant_id))
+    try:
+        numbers = await acquisition_declaration(
+            session, tenant_id=principal.tenant_id, acquired=e164, shown=declaring.declared_clis
+        )
+    except ProblemError as exc:
+        log.info(
+            "number_purchase_declaration_not_recorded",
+            extra={"tenant_id": str(principal.tenant_id), "code": exc.code},
+        )
+        return False
+    if numbers is None:
+        return True
+    # A client-realm route (`NumberOwner`), so a client user is behind it: the authorisation
+    # is the business's own act, as on the calling-numbers screen.
+    assert principal.client_user_id is not None
+    row_id = await record_declaration(
+        session,
+        tenant_id=principal.tenant_id,
+        recorded_by=principal.client_user_id,
+        attestation_version=declaring.attestation_version,
+        attestation_sha256=declaring.attestation_sha256,
+        declared_clis=numbers,
+    )
+    # Counts, never the numbers (hard rule 6).
+    await write_audit(
+        session,
+        action="a2p_declaration.recorded",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="autodialer_notice",
+        object_id=str(row_id),
+        ip=client_request_ip(request),
+        summary={
+            "numbers": len(numbers),
+            "attestation_version": declaring.attestation_version,
+            "with": "number_purchase",
+        },
+    )
+    return True
 
 
 class ReleaseOwnNumberIn(BaseModel):

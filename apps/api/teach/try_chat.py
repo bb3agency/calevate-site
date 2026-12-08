@@ -180,7 +180,9 @@ async def _business_copy(
             return str(row.engine_agent_ref), chat_session
         if await copy_call_live(session, agent_id):
             return str(row.engine_agent_ref), None
-    ref = await refresh_test_copy(tenant_id=tenant_id, agent_id=agent_id, business=True)
+    ref = await refresh_test_copy(
+        tenant_id=tenant_id, agent_id=agent_id, business=True, for_chat=True
+    )
     return ref, None
 
 

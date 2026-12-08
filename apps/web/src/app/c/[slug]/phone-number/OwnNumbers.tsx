@@ -57,6 +57,7 @@ import {
   numberStage,
   type FirstPeriod,
   type OwnAvailableNumber,
+  type CallingNumbersAtPurchase,
   type OwnNumberDirection,
   type OwnNumbersStatus,
   type PurchasedOwnNumber,
@@ -67,6 +68,7 @@ import { lookup } from "@/lib/lookup";
 
 import { StatusPill } from "@/components/console/statusPill";
 import { PutLineLive } from "../inbound/PutLineLive";
+import { PurchaseCallingNumberTick } from "./CallingNumberConfirm";
 import type { NoticeTone } from "@/components/ui";
 
 /** The refusals this journey can meet, each in the words of what to do next. */
@@ -85,6 +87,9 @@ const REFUSALS: Record<string, string> = {
   engine_number_purchase_unconfirmed: "Not confirmed. Press Buy again. You won't pay twice.",
   engine_number_agent_not_moved: "That agent isn't published. Pick no agent, or publish.",
   number_insufficient_credit: "Not enough credit for the first month. Top up first.",
+  // The tick on the purchase listed numbers that are no longer the confirmed ones (D-1116).
+  a2p_declaration_numbers_changed: "Your calling numbers changed. Reload. Nothing charged.",
+  a2p_declaration_version_stale: "The statement changed. Reload. Nothing charged.",
 };
 
 /** A refusal in plain words where we know the code, and the server's own sentence where not. */
@@ -409,11 +414,15 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
   const [bought, setBought] = useState<PurchasedOwnNumber | null>(null);
   // A number bought to take calls is answered by a line (D-997); one bought only to call out is not.
   const [boughtTakesCalls, setBoughtTakesCalls] = useState(false);
+  // The calling-numbers statement ticked on this purchase (D-1116), or null.
+  const [declaring, setDeclaring] = useState<CallingNumbersAtPurchase | null>(null);
+  const [boughtDeclaring, setBoughtDeclaring] = useState(false);
 
   const creditsHref = href(`/c/${session.orgSlug}/billing?tab=credits`);
 
   function open(offer: OwnAvailableNumber) {
     purchase.reset();
+    setDeclaring(null);
     setAgentId(NO_AGENT);
     setRequestKey(newRequestKey());
     setChosen(offer);
@@ -450,6 +459,11 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
           )}
           {bought.attachment === "other_workspace" && (
             <p className="mt-1">Publish the agent again, then pick it below.</p>
+          )}
+          {bought.calling_number_confirmed ? (
+            <p className="mt-1">Confirmed as a calling number.</p>
+          ) : (
+            boughtDeclaring && <p className="mt-1">Not confirmed as a calling number. Confirm it below.</p>
           )}
           {boughtTakesCalls && <BoughtNumberLine lineId={bought.inbound_line_id ?? null} />}
         </NoticeBox>
@@ -582,11 +596,13 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
                 request_key: requestKey,
                 // The price this dialog showed: a rate changed since is refused, not charged.
                 inr_per_month: chosen.inr_per_month,
+                ...(declaring !== null ? { calling_numbers: declaring } : {}),
               },
               {
                 onSuccess: (result) => {
                   setBought(result);
                   setBoughtTakesCalls(direction !== "outbound");
+                  setBoughtDeclaring(declaring !== null);
                   setChosen(null);
                 },
               },
@@ -624,6 +640,7 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
                 : `Calls to it reach ${chosenAgent.name}.`}
             </p>
           )}
+          <PurchaseCallingNumberTick e164={chosen.e164} value={declaring} onChange={setDeclaring} />
           <OwnNumberProblem error={purchase.error} />
           {codeOf(purchase.error) === "number_insufficient_credit" && (
             <Link href={creditsHref} className={SECONDARY_BUTTON_SM}>
