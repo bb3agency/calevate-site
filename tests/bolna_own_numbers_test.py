@@ -1,0 +1,546 @@
+"""A client buying its own number on Bolna (D-1097): the same screen, gates and money as in a
+ThinnestAI workspace, under the client's own compliance application.
+
+The vendor is `tests/engine_subjects/bolna.py`, checked against `bolna-findings/snapshots/
+2026-12-02/pages/docs/api-reference/` (`phone-numbers/search.md`, `buy.md`, `get_all.md`,
+`delete.md`, `compliance/list.md`).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from collections.abc import Iterator
+from datetime import timedelta
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import httpx
+import pytest
+from apps.api.campaigns.engine_number_purchase import (
+    purchase_engine_number,
+    purchase_readiness,
+)
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.db.session import tenant_session
+from apps.workers import number_rental
+from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.engine_number_purchase_test import _attested, _balance
+from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.engine_workspace_routes_test import _buy_headers, _client_headers, _http
+
+pytestmark = [pytest.mark.rls]
+
+GSTIN = "29ABCDE1234F1Z5"
+APPLICATION = "a3f1c2d4-5e6b-4c7d-8e9f-0a1b2c3d4e5f"
+#: What no answer to a client may say (D-679).
+VENDOR_WORDS = ("bolna", "Bolna", "plivo", "compliance", "$")
+
+
+@pytest.fixture
+def vendor(monkeypatch: pytest.MonkeyPatch) -> Iterator[BolnaDouble]:
+    """Bolna in use, selling numbers, and our written permission to buy them recorded."""
+    import apps.api.engine as engine_module
+
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "engine", "bolna")
+    monkeypatch.setattr(cfg, "bolna_api_key", "bn-test")
+    monkeypatch.setattr(cfg, "bolna_telephony_provider", "plivo")
+    monkeypatch.setattr(cfg, "number_resale_authorization", "Reseller letter, test")
+    double = BolnaDouble()
+    # Fresh numbers each test: a number bought by an earlier test stays recorded.
+    double.offers = [
+        {"phone_number": _fresh("80"), "price": 5, "region": "Karnataka"},
+        {"phone_number": _fresh("22"), "price": 5, "region": "Maharashtra", "provider": "plivo"},
+    ]
+    monkeypatch.setitem(engine_module._instances, "bolna", over(double))
+    monkeypatch.setitem(engine_module._built_with, "bolna", "bn-test")
+    yield double
+
+
+def _fresh(region: str) -> str:
+    return f"+91{region}{uuid.uuid4().int % 10**8:08d}"
+
+
+def _offered(vendor: BolnaDouble) -> str:
+    return str(vendor.offers[0]["phone_number"])
+
+
+def _apply(vendor: BolnaDouble, status: str, *, gst: str = GSTIN, **extra: Any) -> None:
+    vendor.applications.append(
+        {
+            "id": APPLICATION,
+            "status": status,
+            "company_name": "Own Numbers Clinic",
+            "gst_number": gst,
+            "created_at": "2026-12-07T09:15:42.123456",
+            **extra,
+        }
+    )
+
+
+async def _client(*, verified: bool = True, gstin: str | None = GSTIN) -> UUID:
+    created = await create_org_with_receptionist(
+        name="Own Numbers Clinic",
+        slug=f"bown-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    tenant_id = UUID(str(created["id"]))
+    await accept_agreements(tenant_id, kyc_and_pledge=verified)
+    from apps.api.billing.service import record_entry
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE kyc_records SET gst_registered = :reg, gstin = :g WHERE tenant_id = :t"),
+            {"reg": gstin is not None, "g": gstin, "t": tenant_id},
+        )
+        await record_entry(
+            session,
+            tenant_id=tenant_id,
+            delta=Decimal("5000.00"),
+            reason="topup",
+            ref=f"UTR-{uuid.uuid4().hex[:10]}",
+        )
+    return tenant_id
+
+
+def _white_label(body: Any) -> None:
+    said = json.dumps(body)
+    for word in VENDOR_WORDS:
+        assert word not in said, f"a client answer names the platform or its price: {word}"
+
+
+def _bought(vendor: BolnaDouble) -> list[Any]:
+    return vendor.sent("POST", "/phone-numbers/buy")
+
+
+async def _buy(tenant_id: UUID, number: str, **kwargs: Any) -> Any:
+    return await purchase_engine_number(
+        tenant_id=tenant_id,
+        number=number,
+        agent_id=None,
+        direction=kwargs.pop("direction", "both"),
+        idempotency_key=kwargs.pop("key", f"key-{uuid.uuid4().hex}"),
+        requested_by="client",
+        **kwargs,
+    )
+
+
+# --- the screen's walk -------------------------------------------------------------------
+
+
+async def test_a_client_searches_buys_in_its_own_name_and_releases_on_bolna(
+    vendor: BolnaDouble,
+) -> None:
+    price = await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    offered = _offered(vendor)
+    before = await _balance(tenant_id)
+    headers = await _client_headers(tenant_id)
+    async with _http() as http:
+        status = (await http.get("/v1/numbers/own/status", headers=headers)).json()
+        assert (status["available"], status["step"]) == (True, "ready")
+        assert (status["business_status"], status["business_details_by"]) == ("accepted", "us")
+        assert status["inr_per_month"] == str(price)
+        assert status["can_send_business_details"] is False, "our team sends them on Bolna"
+        _white_label(status)
+
+        cities = (await http.get("/v1/numbers/own/cities", headers=headers)).json()
+        assert cities == [
+            {"name": "Karnataka", "available": 1},
+            {"name": "Maharashtra", "available": 1},
+        ]
+        page = (await http.get("/v1/numbers/own/available?city=Karnataka", headers=headers)).json()
+        assert page == {
+            "numbers": [
+                {
+                    "number": offered[1:],
+                    "e164": offered,
+                    "city": "Karnataka",
+                    "inr_per_month": str(price),
+                }
+            ],
+            "next_cursor": None,
+        }
+        none = (
+            await http.get(
+                f"/v1/numbers/own/available?city=Karnataka&pattern={offered[-5:]}",
+                headers=headers,
+            )
+        ).json()
+        assert [n["e164"] for n in none["numbers"]] == [offered], "digits anywhere in it"
+        _white_label(page)
+
+        body = {
+            "number": offered[1:],
+            "request_key": f"key-{uuid.uuid4().hex}",
+            "inr_per_month": str(price),
+        }
+        bought = await http.post(
+            "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
+        )
+        assert bought.status_code == 201, bought.text
+        assert (bought.json()["first_period"], bought.json()["e164"]) == ("charged", offered)
+        _white_label(bought.json())
+        again = await http.post(
+            "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
+        )
+        assert (again.json()["replayed"], again.json()["first_period"]) == (True, "replayed")
+
+        (sent,) = _bought(vendor)
+        assert sent["compliance_application_id"] == APPLICATION, "bought in the client's name"
+        assert await _balance(tenant_id) == before - price, "our price, once"
+
+        number_id = bought.json()["number_id"]
+        listed = (await http.get("/v1/campaigns/numbers", headers=headers)).json()
+        assert [n["releasable"] for n in listed if n["id"] == number_id] == [True]
+        released = await http.post(
+            f"/v1/numbers/own/{number_id}/release", json={"confirm": True}, headers=headers
+        )
+        assert released.json() == {"number_id": number_id, "released": True}
+    assert [n["phone_number"] for n in vendor.numbers.values()] == ["+918035739222"]
+
+
+async def test_the_number_is_recorded_at_our_cost_and_its_rent_renews_through_the_rental_job(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    price = await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    bought = await _buy(tenant_id, _offered(vendor))
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT provider, engine_owned, monthly_rental_usd, client_inr_per_month, "
+                    "engine_number_ref FROM phone_numbers WHERE id = :id"
+                ),
+                {"id": bought.number_id},
+            )
+        ).one()
+        cost = (
+            await session.execute(
+                text("SELECT count(*) FROM usage_events WHERE unit_type = 'number_rental'")
+            )
+        ).scalar_one()
+    assert tuple(row[:4]) == ("bolna", True, Decimal("5.0000"), price)
+    assert str(row[4]).startswith("bolna:")
+    assert cost == 1, "this month's cost to us is metered at purchase"
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET created_at = created_at - :age WHERE id = :id"),
+            {"age": timedelta(days=40), "id": bought.number_id},
+        )
+
+    async def only_this_client() -> list[UUID]:
+        return [tenant_id]
+
+    monkeypatch.setattr(number_rental, "_directory", only_this_client)
+    after_first = await _balance(tenant_id)
+    assert "charged" in await number_rental.renew_number_rentals({})
+    assert await _balance(tenant_id) == after_first - price
+    await number_rental.renew_number_rentals({})
+    assert await _balance(tenant_id) == after_first - price, "one charge per month"
+
+
+# --- the gates ---------------------------------------------------------------------------
+
+
+async def test_an_unverified_business_is_refused_and_bolna_is_not_asked(
+    vendor: BolnaDouble,
+) -> None:
+    await _attested()
+    tenant_id = await _client(verified=False)
+    _apply(vendor, "accepted")
+    async with tenant_session(tenant_id) as session:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert (readiness.step, readiness.business_status) == ("verify_business", None)
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, _offered(vendor))
+    assert refused.value.code == "kyc_not_verified"
+    assert _bought(vendor) == []
+    assert vendor.sent("GET", "/compliance/list") == []
+
+
+@pytest.mark.parametrize(
+    ("applied", "status", "note"),
+    [
+        (None, "none", None),
+        ({"status": "submitted"}, "submitted", None),
+        (
+            {"status": "rejected", "rejection_reason": "GST certificate unclear"},
+            "rejected",
+            "GST certificate unclear",
+        ),
+        ({"status": "accepted", "gst": "07ZZZZZ9999Z1Z9"}, "none", None),
+    ],
+)
+async def test_the_approval_step_is_what_bolna_reports_for_this_business(
+    vendor: BolnaDouble, applied: dict[str, str] | None, status: str, note: str | None
+) -> None:
+    await _attested()
+    tenant_id = await _client()
+    if applied is not None:
+        _apply(vendor, applied.pop("status"), **applied)
+    headers = await _client_headers(tenant_id)
+    async with _http() as http:
+        seen = (await http.get("/v1/numbers/own/status", headers=headers)).json()
+        buy = await http.post(
+            "/v1/numbers/own/purchase",
+            json={"number": _offered(vendor)[1:], "request_key": f"key-{uuid.uuid4().hex}"},
+            headers=_buy_headers(headers),
+        )
+    assert (seen["step"], seen["business_status"], seen["business_review_note"]) == (
+        "business_details",
+        status,
+        note,
+    )
+    assert (seen["business_submitted_at"] is not None) == (status in ("submitted", "rejected"))
+    assert buy.status_code == 422 and "business_details_not_approved" in buy.text
+    assert _bought(vendor) == [], "another business's approval is never borrowed"
+
+
+async def test_a_business_with_no_gst_registration_is_told_so(vendor: BolnaDouble) -> None:
+    await _attested()
+    tenant_id = await _client(gstin=None)
+    async with tenant_session(tenant_id) as session:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert (readiness.step, readiness.business_status) == ("business_details", "needs_gst")
+
+
+async def test_a_price_changed_since_the_screen_loaded_is_refused(vendor: BolnaDouble) -> None:
+    price = await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    with pytest.raises(ProblemError) as changed:
+        await _buy(tenant_id, _offered(vendor), quoted_inr_per_month=price + 1)
+    assert changed.value.code == "number_price_changed"
+    assert _bought(vendor) == []
+
+
+async def test_with_no_attested_price_nothing_is_on_sale(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.campaigns import engine_number_purchase
+
+    async def unattested(_session: Any) -> None:
+        return None
+
+    monkeypatch.setattr(engine_number_purchase, "attested_price_inr", unattested)
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    async with tenant_session(tenant_id) as session:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert (readiness.step, readiness.client_inr_per_month) == ("price", None)
+    with pytest.raises(ProblemError) as unpriced:
+        await _buy(tenant_id, _offered(vendor))
+    assert unpriced.value.code == "number_price_not_attested"
+    assert _bought(vendor) == []
+
+
+async def test_a_trial_account_buys_nothing(vendor: BolnaDouble) -> None:
+    from apps.api.billing.trials import start_trial
+    from tests.engine_workspace_test import _tenant
+
+    await _attested()
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await start_trial(
+            session, tenant_id=tenant_id, days=14, actor_user_id=None, free_minutes=30
+        )
+    async with tenant_session(tenant_id) as session:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert readiness.step == "add_credit"
+    with pytest.raises(ProblemError):
+        await _buy(tenant_id, _offered(vendor))
+    assert _bought(vendor) == []
+
+
+async def test_without_our_permission_to_buy_the_screen_says_contact_us(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "number_resale_authorization", None)
+    tenant_id = await _client()
+    headers = await _client_headers(tenant_id)
+    async with _http() as http:
+        status = (await http.get("/v1/numbers/own/status", headers=headers)).json()
+        cities = await http.get("/v1/numbers/own/cities", headers=headers)
+    assert status["available"] is False
+    assert cities.status_code == 404
+    assert vendor.requests == []
+
+
+# --- one number per click ----------------------------------------------------------------
+
+
+async def test_a_lost_answer_is_finished_by_reading_the_number_back_not_by_buying_again(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import apps.api.engine as engine_module
+
+    price = await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    lost = [True]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        reply = vendor(request)
+        if request.url.path == "/phone-numbers/buy" and lost:
+            lost.clear()
+            return httpx.Response(502, json={"error": 502, "message": "Bad gateway"})
+        return reply
+
+    monkeypatch.setitem(engine_module._instances, "bolna", over(answer))
+    offered = _offered(vendor)
+    before = await _balance(tenant_id)
+    key = f"key-{uuid.uuid4().hex}"
+    with pytest.raises(ProblemError) as unclear:
+        await _buy(tenant_id, offered, key=key)
+    assert unclear.value.code == "engine_number_purchase_unconfirmed"
+    assert await _balance(tenant_id) == before, "nothing charged for a purchase not confirmed"
+
+    finished = await _buy(tenant_id, offered, key=key)
+    assert (finished.e164, finished.first_period) == (offered, "charged")
+    assert len(_bought(vendor)) == 1, "read back, never bought twice"
+    assert await _balance(tenant_id) == before - price
+
+
+async def test_a_number_somebody_else_took_is_refused_with_nothing_charged(
+    vendor: BolnaDouble,
+) -> None:
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    before = await _balance(tenant_id)
+    key = f"key-{uuid.uuid4().hex}"
+    taken = _fresh("80")
+    with pytest.raises(ProblemError) as gone:
+        await _buy(tenant_id, taken, key=key)
+    assert gone.value.code == "engine_number_unavailable"
+    with pytest.raises(ProblemError) as again:
+        await _buy(tenant_id, taken, key=key)
+    assert again.value.code == "engine_number_unavailable", "the refusal is kept"
+    assert _bought(vendor) == []
+    assert await _balance(tenant_id) == before
+
+
+async def test_a_refused_buy_settles_the_purchase_as_refused(vendor: BolnaDouble) -> None:
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    vendor.next_answers["/phone-numbers/buy"] = [
+        httpx.Response(400, json={"error": 400, "message": "unexpected error"})
+    ]
+    key = f"key-{uuid.uuid4().hex}"
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, _offered(vendor), key=key)
+    assert refused.value.code == "engine_number_purchase_refused"
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT status, engine, workspace_id FROM engine_number_purchases "
+                    "WHERE idempotency_key = :k"
+                ),
+                {"k": key},
+            )
+        ).one()
+    assert tuple(row) == ("refused", "bolna", None)
+
+
+async def test_only_a_number_the_client_bought_is_its_to_release(vendor: BolnaDouble) -> None:
+    from apps.api.campaigns.engine_number_purchase import release_engine_number
+
+    tenant_id = await _client()
+    async with tenant_session(tenant_id) as session:
+        given = (
+            await session.execute(
+                text(
+                    "INSERT INTO phone_numbers (id, tenant_id, e164, series, provider, direction, "
+                    "dlt_status, engine_number_ref, engine_owned, created_at, updated_at) VALUES "
+                    "(gen_random_uuid(), :t, :e, 'standard', 'bolna', 'both', "
+                    "'pending', :ref, true, now(), now()) RETURNING id"
+                ),
+                {"t": tenant_id, "e": _fresh("80"), "ref": f"bolna:{vendor.number}"},
+            )
+        ).scalar_one()
+    async with tenant_session(tenant_id) as session:
+        with pytest.raises(ProblemError) as refused:
+            await release_engine_number(
+                session, tenant_id=tenant_id, number_id=given, by_admin=False
+            )
+    assert refused.value.code == "not_found"
+    assert vendor.number in vendor.numbers, "an operator's number stays with the operator"
+
+
+# --- the edges ---------------------------------------------------------------------------
+
+
+async def test_an_unreadable_bolna_reads_as_unclear_not_as_approved(vendor: BolnaDouble) -> None:
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    vendor.next_answers["/compliance/list"] = [
+        httpx.Response(500, json={"error": 500, "message": "unexpected error"})
+    ]
+    async with tenant_session(tenant_id) as session:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert (readiness.step, readiness.business_status) == ("business_details", "unknown")
+
+
+async def test_a_number_in_no_region_is_listed_and_found_without_a_city(
+    vendor: BolnaDouble,
+) -> None:
+    from apps.api.campaigns import engine_numbers
+
+    tenant_id = await _client()
+    loose = _fresh("80")
+    vendor.offers.append({"phone_number": loose, "price": 5})
+    async with tenant_session(tenant_id) as session:
+        cities = await engine_numbers.available_cities(session, tenant_id)
+        page = await engine_numbers.search_available(
+            session, tenant_id, city=None, pattern=None, cursor=None
+        )
+    assert {c.name for c in cities} == {"Karnataka", "Maharashtra", "Other areas"}
+    assert [n.city for n in page.numbers if n.e164 == loose] == ["Other areas"]
+    assert len(page.numbers) == 3
+
+
+async def test_a_number_our_own_rules_refuse_is_never_bought(vendor: BolnaDouble) -> None:
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    promotional = f"+91140{uuid.uuid4().int % 10**7:07d}"
+    vendor.offers.append({"phone_number": promotional, "price": 5, "region": "Karnataka"})
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, promotional)
+    assert refused.value.code == "number_series_not_purchasable"
+    assert _bought(vendor) == []
+
+
+async def test_releasing_a_number_twice_changes_nothing_the_second_time(
+    vendor: BolnaDouble,
+) -> None:
+    from apps.api.campaigns.engine_number_purchase import release_engine_number
+
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    bought = await _buy(tenant_id, _offered(vendor))
+    outcomes = []
+    for _ in range(2):
+        async with tenant_session(tenant_id) as session:
+            outcomes.append(
+                await release_engine_number(
+                    session, tenant_id=tenant_id, number_id=bought.number_id, by_admin=False
+                )
+            )
+    assert outcomes == [True, False]

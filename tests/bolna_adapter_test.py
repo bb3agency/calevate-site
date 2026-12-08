@@ -1068,3 +1068,35 @@ def test_the_webhook_address_carries_the_secret_the_receiver_checks() -> None:
     address = webhook_address("https://hooks.calevate.example/hooks/v1/engine/bolna")
     assert address is not None and address.endswith(engine_callback_secret("bolna"))
     assert webhook_address(None) is None
+
+
+async def test_compliance_applications_are_read_in_our_words() -> None:
+    vendor = BolnaDouble()
+    vendor.applications += [
+        {"status": "accepted"},
+        {"id": "0d1f6c7e-0000-4000-8000-0000000000c1", "status": "on_hold"},
+        {
+            "id": "0d1f6c7e-0000-4000-8000-0000000000c2",
+            "status": "rejected",
+            "rejection_reason": "Illegible",
+            "created_at": "2026-10-10T09:15:42.123456",
+        },
+    ]
+    found = await over(vendor).number_applications()
+    assert [(a.ref[-2:], a.status, a.rejection_reason) for a in found] == [
+        ("c0", "accepted", None),
+        ("c1", "unknown", None),
+        ("c2", "rejected", "Illegible"),
+    ]
+    assert found[2].submitted_at is not None and found[2].submitted_at.tzinfo is not None
+
+
+async def test_a_number_is_bought_under_the_application_it_names() -> None:
+    chosen = "0d1f6c7e-0000-4000-8000-0000000000c3"
+    vendor = BolnaDouble()
+    vendor.applications.append({"id": chosen, "status": "accepted"})
+    await over(vendor).provision_number(
+        NumberSpec(country="IN", e164="+918035739299", application_ref=chosen)
+    )
+    (sent,) = vendor.sent("POST", "/phone-numbers/buy")
+    assert sent["compliance_application_id"] == chosen

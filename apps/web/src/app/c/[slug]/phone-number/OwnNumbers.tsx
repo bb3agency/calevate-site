@@ -186,6 +186,25 @@ const DETAILS_COPY: Record<string, string> = {
 };
 
 /**
+ * The same application where our team sends it (`business_details_by: "us"`): nothing for the
+ * owner to send, and its review takes about a day rather than minutes.
+ */
+const DETAILS_BY_US_COPY: Record<string, string> = {
+  none: "Our team sends them for approval. Nothing for you to do.",
+  submitted: "Being checked. Usually within a day.",
+  accepted: "Approved.",
+  rejected: "Not approved.",
+  needs_gst: "Needs your GST registration. Please contact us.",
+  unknown: "Status unclear. We keep checking.",
+};
+
+/** The business-details sentence, worded for whoever sends them. */
+export function detailsSentence(status: OwnNumbersStatus): string {
+  const copy = status.business_details_by === "us" ? DETAILS_BY_US_COPY : DETAILS_COPY;
+  return lookup(copy, status.business_status ?? "none") ?? copy.unknown;
+}
+
+/**
  * Before the first payment: say where the account stands, offer the one action that moves
  * it (adding credit), and list the three steps as what comes after, with no step marked
  * next. Work already done (a verified business) is said, so it does not read as lost.
@@ -299,7 +318,7 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
               <p>Starts after step 1.</p>
             ) : (
               <>
-                <p>{lookup(DETAILS_COPY, detailsStatus) ?? DETAILS_COPY.unknown}</p>
+                <p>{detailsSentence(status)}</p>
                 {status.business_submitted_at && detailsStatus === "submitted" && (
                   <p className={FIELD_HINT}>Sent {formatIST(status.business_submitted_at)}.</p>
                 )}
@@ -321,7 +340,7 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
                     Ask us to correct them
                   </a>
                 )}
-                {detailsStatus === "suspended" && (
+                {(detailsStatus === "suspended" || detailsStatus === "needs_gst") && (
                   <a
                     className={SECONDARY_BUTTON_SM}
                     href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our phone number approval was withdrawn")}`}

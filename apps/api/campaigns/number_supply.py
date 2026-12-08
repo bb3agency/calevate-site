@@ -130,6 +130,7 @@ async def buy_number(
     agent_id: UUID | None,
     purpose: str | None,
     direction: str = "inbound",
+    application_ref: str | None = None,
 ) -> BoughtNumber:
     """Buy `e164` for this tenant, then record it. **Irreversible at step two.**
 
@@ -145,6 +146,9 @@ async def buy_number(
     makes it a 140 or a 160 is REFUSED: this product does not claim a DLT class it cannot
     show the vendor can issue, and a misclassified header is the ₹2/₹5/₹10 lakh ladder
     under the 2025 TCCCPR amendments.
+
+    `application_ref` names the business application an Indian number is bought under
+    (`NumberSpec.application_ref`): a client buying its own number passes its own.
     """
     assert_number_supply_authorized()
     await refuse_trial_numbers(session, tenant_id=tenant_id)
@@ -205,6 +209,7 @@ async def buy_number(
             e164=e164,
             provider=provider,
             purpose=purpose,
+            application_ref=application_ref,
         )
     )
     ref = bought.engine_number_ref

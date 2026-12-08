@@ -33,6 +33,7 @@ from apps.api.agents.service import outbound_number_provider
 from apps.api.agents.workspace_slots import SLOTS_FULL_RESPONSES, SlotHolder
 from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import (
+    bolna_own_numbers,
     brief,
     controls,
     engine_numbers,
@@ -952,6 +953,11 @@ async def list_numbers(
     if any(engine_holding(r[9]) in WORKSPACE_ENGINES for r in rows):
         own_workspace = (await read_workspace_state(session, principal.tenant_id)).workspace_id
     held = await number_holds.held_numbers(session)
+    bought_on_bolna = (
+        await bolna_own_numbers.bought_by_client(session)
+        if any(r[9] == bolna_own_numbers.BOLNA for r in rows)
+        else frozenset()
+    )
     out: list[NumberOut] = []
     for r in rows:
         on_hold = r[0] in held
@@ -992,7 +998,8 @@ async def list_numbers(
                     and engine_numbers.releasable_by(
                         str(r[10]), own_workspace=own_workspace, by_admin=False
                     )
-                ),
+                )
+                or r[0] in bought_on_bolna,
             )
         )
     return out

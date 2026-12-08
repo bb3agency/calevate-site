@@ -1,10 +1,10 @@
 """The client's own phone numbers on the voice platform: verify, details, buy, release (D-693).
 
-On a deployment where each client has its own voice workspace, a client buys its numbers
-here, in its own business name: verify the business (KYC, D-692), have its business details
-approved, then pick a city, search, see OUR monthly price, buy, and point the number at an
-agent. Every gate is `engine_number_purchase.purchase_readiness`, the same one the admin
-console reads.
+On a deployment where each client has its own voice workspace, or on Bolna (D-1097), a client
+buys its numbers here, in its own business name: verify the business (KYC, D-692), have its
+business details approved, then pick a city, search, see OUR monthly price, buy, and point the
+number at an agent. Every gate is `engine_number_purchase.purchase_readiness`, the same one the
+admin console reads. On Bolna our team sends the business details (`bolna_own_numbers`).
 
 WHITE-LABEL. Nothing a client reads here names the voice platform, its plans or its
 prices: the price is the attested Calevate rate, never the vendor's `monthlyPrice`.
@@ -34,6 +34,7 @@ from apps.api.campaigns.engine_business_details import (
 )
 from apps.api.campaigns.engine_number_purchase import (
     PurchaseStep,
+    clients_buy_numbers,
     purchase_engine_number,
     purchase_readiness,
     release_engine_number,
@@ -106,8 +107,12 @@ class OwnNumbersStatusOut(BaseModel):
     account_setup: str | None
     kyc_status: str | None
     #: The business-details application: `none`, `submitted`, `accepted`, `rejected`,
-    #: `suspended`, `expired`, `draft` or `unknown`; None before anything was sent.
+    #: `suspended`, `expired`, `draft` or `unknown`; None before anything was sent. Also
+    #: `needs_gst` where our team sends them: the business has no GST registration on record,
+    #: which that application needs.
     business_status: str | None
+    #: Who sends the business details: `client` (the button below) or `us` (our team).
+    business_details_by: Literal["client", "us"] = "client"
     #: On a rejected application, what to correct.
     business_review_note: str | None
     business_submitted_at: datetime | None
@@ -127,7 +132,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
     assert principal.tenant_id is not None
     paid = await has_paid(session, tenant_id=principal.tenant_id)
     trial = await _trial_stage(session, principal.tenant_id)
-    if not engine_has_workspaces():
+    if not clients_buy_numbers():
         return OwnNumbersStatusOut(
             available=False,
             paid=paid,
@@ -146,6 +151,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
     from apps.api.tenancy.engine_workspace import read_workspace_state
 
     state = await read_workspace_state(session, principal.tenant_id)
+    sends = readiness.business_details_by == "client"
     return OwnNumbersStatusOut(
         available=True,
         paid=paid,
@@ -156,9 +162,11 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
         kyc_status=readiness.kyc_status,
         business_status=readiness.business_status,
         business_review_note=readiness.business_review_note,
-        business_submitted_at=state.business_submitted_at,
+        business_submitted_at=readiness.business_submitted_at,
+        business_details_by=readiness.business_details_by,
         can_send_business_details=(
-            state.active
+            sends
+            and state.active
             and readiness.kyc_verified
             and (readiness.business_status is None or readiness.business_status in RESUBMITTABLE)
         ),
@@ -228,7 +236,7 @@ class CityOut(BaseModel):
 )
 async def own_number_cities(session: Session, principal: NumberViewer) -> list[CityOut]:
     assert principal.tenant_id is not None
-    if not engine_has_workspaces():
+    if not clients_buy_numbers():
         raise _off()
     return [
         CityOut(name=c.name, available=c.available)
@@ -269,7 +277,7 @@ async def own_numbers_available(
     cursor: Annotated[str | None, Query(pattern=r"^[0-9]{1,9}$")] = None,
 ) -> AvailableOwnNumbersOut:
     assert principal.tenant_id is not None
-    if not engine_has_workspaces():
+    if not clients_buy_numbers():
         raise _off()
     readiness = await purchase_readiness(session, tenant_id=principal.tenant_id)
     page = await engine_numbers.search_available(
@@ -350,7 +358,7 @@ async def purchase_own_number(
 ) -> PurchasedOwnNumberOut:
     await code.require(x_confirm_action, client_confirmation(request, BUY_ACTION))
     assert principal.tenant_id is not None
-    if not engine_has_workspaces():
+    if not clients_buy_numbers():
         raise _off()
     bought = await purchase_engine_number(
         tenant_id=principal.tenant_id,

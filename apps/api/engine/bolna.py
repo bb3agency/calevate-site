@@ -75,6 +75,7 @@ from calevate_shared.engine import (
     ListingIncompleteReason,
     LlmCredentialPlacement,
     LlmProvider,
+    NumberApplication,
     NumberSearch,
     NumberSpec,
     ProvisionedNumber,
@@ -372,6 +373,9 @@ _BUSY_WAITS_S: Final = (1.0, 2.0, 4.0)
 #: `provider`). A number on any other is bought from the company itself and listed by Bolna once
 #: the account is connected.
 _SOLD_BY_BOLNA: Final = frozenset({"twilio", "plivo", "vobiz"})
+
+#: A compliance application's review states (`compliance/get.md`, `status`).
+_APPLICATION_STATUSES: Final = frozenset({"submitted", "accepted", "rejected"})
 
 #: A number on our own carrier's trunk, told apart in our handle because its routes differ.
 _TRUNK_NUMBER: Final = "trunk-"
@@ -2069,8 +2073,9 @@ class BolnaEngine:
 
     async def provision_number(self, spec: NumberSpec) -> ProvisionedNumber:
         """`POST /phone-numbers/buy`. An Indian number is bought under an accepted compliance
-        application (`compliance/create.md`); Bolna picks the account's own when none is
-        named, so the first accepted one is sent rather than left to it."""
+        application (`compliance/create.md`): the one the spec names (the client's own, so the
+        number is bought for that business), else the account's first accepted one rather than
+        leaving the choice to Bolna (`phone-numbers/buy.md`, `compliance_application_id`)."""
         require_capability("numbers", engine=self)
         if not self.capabilities.provisions(spec.series):
             raise engine_lacks("numbers", engine=self.name)
@@ -2086,7 +2091,7 @@ class BolnaEngine:
             "provider": self._number_seller(spec.provider),
         }
         if spec.country == "IN":
-            application = await self._accepted_application()
+            application = spec.application_ref or await self._accepted_application()
             if application is None:
                 raise ProblemError.business_rule(
                     "number_application_not_accepted",
@@ -2138,11 +2143,33 @@ class BolnaEngine:
         )
 
     async def _accepted_application(self) -> str | None:
+        return next(
+            (a.ref for a in await self.number_applications() if a.status == "accepted"), None
+        )
+
+    async def number_applications(self) -> list[NumberApplication]:
+        """Every compliance application on the account (`compliance/list.md`): its id, the
+        business and GST number it was made for, and whether it is `submitted`, `accepted` or
+        `rejected`."""
+        require_capability("numbers", engine=self)
         payload = await self.request("GET", "/compliance/list", route="/compliance/list")
+        found: list[NumberApplication] = []
         for row in _rows(payload, "applications", "compliance_applications"):
-            if row.get("status") == "accepted":
-                return _text(row.get("id"))
-        return None
+            ref = _text(row.get("id"))
+            if ref is None:
+                continue
+            status = row.get("status")
+            found.append(
+                NumberApplication(
+                    ref=ref,
+                    status=status if status in _APPLICATION_STATUSES else "unknown",
+                    business_name=_text(row.get("company_name")),
+                    gst_number=_text(row.get("gst_number")),
+                    rejection_reason=_text(row.get("rejection_reason")),
+                    submitted_at=_when(row.get("created_at")),
+                )
+            )
+        return found
 
     async def release_number(self, number: ProvisionedNumber) -> None:
         if self._number_id(number).startswith(_TRUNK_NUMBER):
