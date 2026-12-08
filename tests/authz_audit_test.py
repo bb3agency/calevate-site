@@ -340,6 +340,10 @@ READS_SHAPED_AS_POSTS: dict[str, str] = {
         "the public API's twin of `/v1/dnc/check`: it writes nothing, and the number travels "
         "in the body for the same reason"
     ),
+    "/v1/trial/own-number": (
+        "'Did this account already say this number is its own?' — it writes nothing, and "
+        "the number travels in the body because a query string lands in access logs"
+    ),
     "/v1/dnc/check": (
         "'Is this number suppressed?' — it writes nothing, and the number travels in "
         "the body because a query string lands in access logs, referrers and history"

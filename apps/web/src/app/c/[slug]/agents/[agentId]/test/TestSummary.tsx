@@ -30,7 +30,6 @@ import type { TestConversations, TestRun } from "@/lib/api/script";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import {
-  SETTING_LINK,
   countsOf,
   fixGroups,
   headlineOf,
@@ -43,7 +42,7 @@ import {
   type NextStep,
   type RunCounts,
 } from "./testCopy";
-import type { ResultLinks } from "./TestResults";
+import { SettingAction, type ResultLinks } from "./TestResults";
 
 /** The verdict's mark: a shape per tone as well as a colour, so colour is never the only cue. */
 const HEADLINE_MARK: Record<Headline["tone"], LucideIcon> = {
@@ -350,9 +349,7 @@ export function Verdict(props: NextStepProps) {
               </button>
             )}
             {step === "setting" && firstSetting && (
-              <Link href={props.links[firstSetting.area]} className={PRIMARY_WIDE}>
-                {SETTING_LINK[firstSetting.area].label}
-              </Link>
+              <SettingAction area={firstSetting.area} links={props.links} className={PRIMARY_WIDE} />
             )}
             {retestLeads && (
               <ActionButton

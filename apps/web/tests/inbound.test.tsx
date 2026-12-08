@@ -383,14 +383,18 @@ describe("one inbound line", () => {
     await waitFor(() => expect(box.value).toBe("+919876543210"));
     // The saved numbers are the account's, kept by the campaigns; a line only uses them.
     expect(within(fold).queryByRole("button", { name: /Remove/ })).toBeNull();
-    // Vouching for the number is the owner's own tick (D-855): never sent unasked.
+    // Vouching for the number is the owner's own tick (D-855): never assumed, and required,
+    // since a test call rings only the owner's own phone.
     const mine = within(fold).getByRole("checkbox", { name: /This number is my own/ }) as HTMLInputElement;
     expect(mine.checked).toBe(false);
+    expect(within(fold).getByRole("button", { name: "Call me" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(mine);
     fireEvent.click(within(fold).getByRole("button", { name: "Call me" }));
-    await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
-    expect(bodyOf(rendered.calls, "POST", `/v1/inbound-lines/${LINE_ID}/test-call`)).toEqual({
+    const testCall = `/v1/inbound-lines/${LINE_ID}/test-call`;
+    await waitFor(() => expect(writes(rendered.calls).filter((c) => c.path === testCall)).toHaveLength(1));
+    expect(bodyOf(rendered.calls, "POST", testCall)).toEqual({
       number: "+919876543210",
-      number_is_mine: false,
+      number_is_mine: true,
     });
     expect(await within(fold).findByText(/Calling you now/)).toBeTruthy();
     expect(within(fold).getByText("Your test calls")).toBeTruthy();

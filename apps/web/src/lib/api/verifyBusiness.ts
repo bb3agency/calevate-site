@@ -184,10 +184,11 @@ export function useCompleteDigiLocker(session: Session) {
   });
 }
 
-export function useOutboundPledge(session: Session): UseQueryResult<OutboundPledge> {
+export function useOutboundPledge(session: Session, enabled = true): UseQueryResult<OutboundPledge> {
   return useQuery({
     queryKey: ["outbound-pledge", session.orgSlug],
     queryFn: () => apiRequest<OutboundPledge>(session, PLEDGE_PATH),
+    enabled,
   });
 }
 

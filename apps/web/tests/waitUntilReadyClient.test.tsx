@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LaunchConfirm } from "@/app/c/[slug]/campaigns/LaunchConfirm";
 import { TrialCallCard, callWait } from "@/app/c/[slug]/TrialCallPanel";
+import { OWN_NUMBER_WAIT } from "@/components/ownNumberTick";
 import type { TestCall, TrialPanel } from "@/lib/api/trialCalls";
 
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
@@ -58,7 +59,6 @@ describe("Launch waits for the launch check it relies on", () => {
 describe("a test call waits for the one still ringing", () => {
   const HREFS = {
     creditsHref: "/c/acme/billing?tab=credits",
-    verifyHref: "/c/acme/verify-business",
     agentsHref: "/c/acme/agents",
     newAgentHref: "/c/acme/agents/first",
   };
@@ -107,6 +107,7 @@ describe("a test call waits for the one still ringing", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
       target: { value: "9876543210" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     return page;
   }
 
@@ -116,7 +117,7 @@ describe("a test call waits for the one still ringing", () => {
     await act(async () => {
       fireEvent.click(button("Make a test call"));
     });
-    expect(page.calls.some((c) => c.method === "POST")).toBe(false);
+    expect(page.calls.some((c) => c.method === "POST" && c.path === "/v1/trial/calls")).toBe(false);
   });
 
   it("is ready once that call has ended", async () => {
@@ -132,10 +133,16 @@ describe("a test call waits for the one still ringing", () => {
   });
 
   it("says what is missing before a number is typed", () => {
-    expect(callWait({ onCall: false, agentsLoading: false, number: " ", canCall: true })).toBe("Type a number to call");
-    expect(callWait({ onCall: false, agentsLoading: true, number: "", canCall: true })).toBe(
+    expect(callWait({ onCall: false, agentsLoading: false, number: " ", canCall: true, mine: false })).toBe(
+      "Type a number to call",
+    );
+    expect(callWait({ onCall: false, agentsLoading: true, number: "", canCall: true, mine: false })).toBe(
       "Waiting for your agents to load",
     );
-    expect(callWait({ onCall: false, agentsLoading: false, number: "98765", canCall: true })).toBeNull();
+    // A test call rings only the caller's own phone, so the tick is asked for before it.
+    expect(callWait({ onCall: false, agentsLoading: false, number: "98765", canCall: true, mine: false })).toBe(
+      OWN_NUMBER_WAIT,
+    );
+    expect(callWait({ onCall: false, agentsLoading: false, number: "98765", canCall: true, mine: true })).toBeNull();
   });
 });

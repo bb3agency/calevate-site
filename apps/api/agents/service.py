@@ -238,6 +238,8 @@ from apps.api.billing.engine_minutes import (
     record_engine_rate_key,
 )
 from apps.api.compliance.autodialer import (
+    A2P_CONFIRM_REMEDIATION,
+    A2P_CONFIRMABLE_RULES,
     A2P_DECLARATION_MISSING_RULE,
     A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE,
     A2P_NUMBER_UNDECLARED_RULE,
@@ -6791,7 +6793,11 @@ async def _refuse_undeclared_caller(
     if undeclared is not None:
         rule, reason = undeclared
         log.info("dial_refused_undeclared_number", extra={"agent_id": str(agent_id), "rule": rule})
-        raise ProblemError.business_rule(rule, reason)
+        raise ProblemError.business_rule(
+            rule,
+            reason,
+            remediation=A2P_CONFIRM_REMEDIATION if rule in A2P_CONFIRMABLE_RULES else None,
+        )
 
 
 async def _holder_caller(

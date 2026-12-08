@@ -17442,6 +17442,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trial/own-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whether this account already said a number is its own, so the tick starts ticked
+         * @description A read sent as a POST for the reason the body gives. Answers only for this account's
+         *     own attestations, by keyed reference; a number it cannot read is simply not attested.
+         */
+        post: operations["read_own_number_v1_trial_own_number_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trial/rings-from": {
         parameters: {
             query?: never;
@@ -35162,6 +35183,16 @@ export interface components {
             switched_on: boolean;
             /** Workspaces */
             workspaces: components["schemas"]["StudioWorkspaceOut"][];
+        };
+        /** OwnNumberIn */
+        OwnNumberIn: {
+            /** Number */
+            number: string;
+        };
+        /** OwnNumberOut */
+        OwnNumberOut: {
+            /** Attested */
+            attested: boolean;
         };
         /**
          * OwnNumbersStatusOut
@@ -79339,6 +79370,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCallOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_own_number_v1_trial_own_number_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnNumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnNumberOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

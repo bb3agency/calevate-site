@@ -49469,6 +49469,36 @@
         "title": "OwnModelOut",
         "type": "object"
       },
+      "OwnNumberIn": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "maxLength": 20,
+            "minLength": 8,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "OwnNumberIn",
+        "type": "object"
+      },
+      "OwnNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attested"
+        ],
+        "title": "OwnNumberOut",
+        "type": "object"
+      },
       "OwnNumbersStatusOut": {
         "additionalProperties": false,
         "description": "Where this account stands on the way to buying a number, in the screen's order.",
@@ -128370,6 +128400,45 @@
           "billing"
         ],
         "x-calevate-permission": "calls:read"
+      }
+    },
+    "/v1/trial/own-number": {
+      "post": {
+        "description": "A read sent as a POST for the reason the body gives. Answers only for this account's\nown attestations, by keyed reference; a number it cannot read is simply not attested.",
+        "operationId": "read_own_number_v1_trial_own_number_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnNumberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnNumberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this account already said a number is its own, so the tick starts ticked",
+        "tags": [
+          "billing"
+        ],
+        "x-calevate-permission": "org:read"
       }
     },
     "/v1/trial/rings-from": {

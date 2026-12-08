@@ -94,6 +94,12 @@ A2P_NUMBER_UNDECLARED_REASON: Final = (
     "This agent calls from a number you have not confirmed. Add it to your calling numbers. "
     "Incoming calls still work."
 )
+#: The next step on a refused dial the owner clears by confirming the numbers; neutral about
+#: where, because the console offers the confirmation in place of the refused action.
+A2P_CONFIRM_REMEDIATION: Final = (
+    "The account owner confirms the calling numbers, then the call can go ahead."
+)
+A2P_CONFIRMABLE_RULES: Final = frozenset({A2P_DECLARATION_MISSING_RULE, A2P_NUMBER_UNDECLARED_RULE})
 A2P_TEST_CALL_OWN_NUMBER_REASON: Final = (
     "Test calls can ring only your own phone. Tick that the number is your own to place it."
 )
@@ -501,6 +507,8 @@ async def record_declaration(
 
 
 __all__ = [
+    "A2P_CONFIRMABLE_RULES",
+    "A2P_CONFIRM_REMEDIATION",
     "A2P_DECLARATION_MISSING_REASON",
     "A2P_DECLARATION_MISSING_RULE",
     "A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE",

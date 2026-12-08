@@ -9,6 +9,7 @@ import { clearImpersonationGrants } from "@/lib/api/admin";
 import { DEFAULT_CAMPAIGN_LIMITS } from "@/lib/api/campaigns";
 import { dismissStepUpPrompt } from "@/lib/authn/stepUpPrompt";
 import { API_BASE } from "@/lib/api/client";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
@@ -441,6 +442,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHERE A TEST CALL RINGS FROM (D-1020), answered "our test number" by default: every
         // test-call form reads it. A test about the account's own number names the route.
         if (scoped.startsWith("GET /v1/trial/rings-from?")) return jsonResponse({ own_number: null });
+        // WHETHER A TYPED NUMBER WAS ATTESTED BEFORE, answered "no" by default: every test-call
+        // form asks once a number is typed. A test about the pre-tick names the route itself.
+        if (scoped === "POST /v1/trial/own-number") return jsonResponse({ attested: false });
         // WHETHER A SIGNUP'S WEB ADDRESS IS FREE (W1.8), answered "free" by default: the signup
         // form asks once typing pauses. A test about a taken address names the route itself.
         if (scoped === "POST /v1/auth/signup/slug-availability") {
@@ -736,7 +740,9 @@ export async function renderClientPage(
   await act(async () => {
     result = render(
       <QueryClientProvider client={client}>
-        <ClientRealmProvider slug={slug}>{ui}</ClientRealmProvider>
+        <ClientRealmProvider slug={slug}>
+          <PaperworkProvider>{ui}</PaperworkProvider>
+        </ClientRealmProvider>
       </QueryClientProvider>,
     );
   });

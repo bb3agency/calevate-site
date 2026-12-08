@@ -36,8 +36,7 @@ log = get_logger(__name__)
 AGREEMENTS_RULE = "agreements_not_accepted"
 
 AGREEMENTS_REASON = (
-    "This account has not accepted its agreements yet. Only the account owner can do it, "
-    "on the Agreements & readiness screen."
+    "This account has not accepted its agreements yet. Only the account owner can accept them."
 )
 
 
@@ -153,10 +152,7 @@ async def assert_agreements_accepted(session: AsyncSession, *, tenant_id: UUID) 
     raise ProblemError.conflict(
         blocker[0],
         "This account has not accepted its agreements, so its agents cannot be published.",
-        remediation=(
-            "The account owner accepts them on the Agreements & readiness screen in their "
-            "own console. Nobody else can accept on their behalf."
-        ),
+        remediation="The account owner reads and accepts them. Nobody else can accept for them.",
     )
 
 

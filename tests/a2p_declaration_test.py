@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -26,6 +27,7 @@ from apps.api.announcements.service import active_for
 from apps.api.campaigns import service as campaigns
 from apps.api.compliance import autodialer
 from apps.api.compliance.autodialer import (
+    A2P_CONFIRM_REMEDIATION,
     A2P_DECLARATION_MISSING_REASON,
     A2P_DECLARATION_MISSING_RULE,
     A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE,
@@ -345,6 +347,10 @@ async def test_a_campaigns_chosen_number_is_the_one_asked_at_launch_and_at_the_d
                 number_id=chosen_id,
             )
     assert excinfo.value.code == A2P_NUMBER_UNDECLARED_RULE
+    # The next step names the owner's act, not a screen the trial sidebar may hide.
+    body = excinfo.value.as_problem()
+    assert body["remediation"] == A2P_CONFIRM_REMEDIATION
+    assert "screen" not in body["remediation"] and "+91" not in json.dumps(body)
     assert agents_service.dial_was_not_placed(excinfo.value)
     async with tenant_session(tenant_id) as session:
         assert (await session.execute(text("SELECT count(*) FROM calls"))).scalar_one() == 0

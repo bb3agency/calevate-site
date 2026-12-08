@@ -219,8 +219,6 @@ describe("a refusal is the gate's answer", () => {
 
   it.each([
     ["kyc_not_verified", "Verify your business", "/c/acme/verify-business"],
-    ["outbound_pledge_missing", "Verify your business", "/c/acme/verify-business"],
-    ["agreements_not_accepted", "Read and accept", "/c/acme/agreements"],
     ["platform_fee_overdue", "Pay in Billing", "/c/acme/billing"],
     ["truthful_answer_drift", "Open the agent", "/c/acme/agents/agent-out"],
   ])("gives a %s refusal the button that fixes it", async (rule, label, target) => {

@@ -68,6 +68,8 @@ import { useClientRealm } from "@/lib/api/session";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import { ApiProblem } from "@/lib/api/client";
 import { ProfileBlockers, blockersFromProblem } from "@/components/businessProfile/ProfileBlockers";
+import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
+import { paperworkKinds } from "@/components/paperwork/context";
 import { fixDestination } from "../campaigns/blockerCopy";
 
 interface MoveCopy {
@@ -294,8 +296,9 @@ export function AgentLifecycle({
  * A refused lifecycle move, as the screen shows it. A go-live refused for missing business
  * facts (`business_profile_incomplete`) becomes a list with a link to each setup step;
  * anything else is the server's own problem notice, with a button to the screen that clears
- * it when the rule has one (`fixDestination`, the map a refused dial uses), so a refusal such
- * as unaccepted agreements is not a dead end. One component so the header switch and this
+ * it when the rule has one (`fixDestination`, the map a refused dial uses). Paperwork (such as
+ * unaccepted agreements) is accepted in place instead (`PaperworkButton`), since its screen
+ * may be one the trial sidebar hides. One component so the header switch and this
  * panel cannot word the same refusal two ways.
  */
 export function LifecycleError({ error }: { error: Error | null }) {
@@ -303,13 +306,19 @@ export function LifecycleError({ error }: { error: Error | null }) {
   if (!error) return null;
   const blockers = error instanceof ApiProblem ? blockersFromProblem(error.code, error.fields) : [];
   if (blockers.length === 0) {
+    const paperwork = error instanceof ApiProblem && paperworkKinds(error).length > 0;
     const fix =
-      error instanceof ApiProblem && error.code
+      error instanceof ApiProblem && error.code && !paperwork
         ? fixDestination(error.code, (path) => realmHref(`/c/${session.orgSlug}${path}`))
         : undefined;
     return (
       <div className="space-y-2">
         <ProblemNotice error={error} />
+        {paperwork ? (
+          <PaperworkButton rule={error.code} className={SECONDARY_BUTTON}>
+            Read and accept
+          </PaperworkButton>
+        ) : null}
         {fix ? (
           <Link href={fix.href} className={SECONDARY_BUTTON}>
             {fix.label}

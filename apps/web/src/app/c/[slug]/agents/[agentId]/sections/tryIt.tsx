@@ -25,11 +25,11 @@
  */
 
 import Link from "next/link";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { DefaultCheckbox } from "@/components/callHandlingRows";
+import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import { Section } from "@/components/console/section";
 import { TryPart } from "@/components/improvement/TryPart";
 import {
@@ -232,7 +232,7 @@ function TrialTestCall({
   const place = usePlaceTrialCall(session);
   // The outcome is said under the form (calling now, the server's refusal, or the problem).
   const placeFeedback = useActionFeedback(place, { errorDisplay: "inline" });
-  const [numberIsMine, setNumberIsMine] = useState(false);
+  const { mine: numberIsMine, setMine: setNumberIsMine } = useOwnNumberTick(number);
 
   let body;
   if (panel.isPending)
@@ -243,7 +243,7 @@ function TrialTestCall({
     );
   else {
     const trial = panel.data;
-    const ready = trial.can_call && number.trim() !== "";
+    const ready = trial.can_call && number.trim() !== "" && numberIsMine;
     // A refused call is an answer said below, not a tick on the button.
     const callStatus =
       placeFeedback.status === "success" && place.data?.status === "blocked"
@@ -290,15 +290,15 @@ function TrialTestCall({
             status={callStatus}
             pendingLabel="Calling…"
             successLabel="Calling"
-            disabled={!ready}
+            disabled={!trial.can_call || number.trim() === ""}
+            waitingFor={trial.can_call && number.trim() !== "" && !numberIsMine ? OWN_NUMBER_WAIT : null}
           >
             <PhoneOutgoing aria-hidden className="h-4 w-4" />
             Ring my phone
           </ActionButton>
         </div>
-        <DefaultCheckbox
-          label="This number is my own. Test calls to it can ring at any hour."
-          checked={numberIsMine}
+        <OwnNumberTick
+          mine={numberIsMine}
           onChange={(on) => {
             setNumberIsMine(on);
             place.reset();

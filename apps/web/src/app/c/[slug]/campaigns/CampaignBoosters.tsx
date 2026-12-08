@@ -27,6 +27,7 @@ import { ImproveCard as Card } from "@/components/improve/ImproveCard";
 import { OpeningTestCard } from "@/components/improve/OpeningTestCard";
 import { RetrySpreadCard } from "@/components/improve/RetrySpreadCard";
 import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneService";
+import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import {
   FIELD,
   ProblemNotice,
@@ -184,13 +185,10 @@ export function TestCallForm({
   const loaded = saved.data !== undefined;
   const numbers = saved.data?.numbers ?? [];
   const [number, setNumber] = useState("");
-  // The owner's own tick, never assumed (D-855): it lifts the calling-hours limit for this
-  // number and is recorded as their word, so it starts off and clears when the number changes.
-  const [mine, setMine] = useState(false);
-  const choose = (value: string) => {
-    setNumber(value);
-    setMine(false);
-  };
+  // The owner's own word (D-855), required: a test call rings only their own phone. It clears
+  // when the number changes, unless this account already said the new number is its own.
+  const { mine, setMine } = useOwnNumberTick(number);
+  const choose = (value: string) => setNumber(value);
   const result = call.data;
   const digits = number.replace(/\D/g, "");
   const typed = digits.length >= 10;
@@ -324,7 +322,7 @@ export function TestCallForm({
           // offered; the note under the box says why, in the server's words (W1.7).
           disabled={!canWrite || !typed || Boolean(from.data?.unavailable)}
           title={refusal}
-          waitingFor={paused ? TEST_CALLS_PAUSED : null}
+          waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT : null}
           onClick={() => call.mutate({ number, numberIsMine: mine })}
         >
           Call me
@@ -335,15 +333,9 @@ export function TestCallForm({
         A number you call is saved for next time. Up to 10.
       </p>
       <RingsFromNote from={from.data} />
-      <label className="mt-2 flex w-fit items-center gap-2 text-meta text-ink-muted touch:min-h-11">
-        <input
-          type="checkbox"
-          className="h-4 w-4 accent-brand-strong touch:h-5 touch:w-5"
-          checked={mine}
-          onChange={(e) => setMine(e.target.checked)}
-        />
-        This number is my own. Test calls to it can ring at any hour.
-      </label>
+      <div className="mt-2">
+        <OwnNumberTick mine={mine} onChange={setMine} />
+      </div>
       {saveNumbers?.error != null && (
         <p role="alert" className="mt-2 text-meta text-danger">
           {errorText(saveNumbers.error, "The number did not save")}

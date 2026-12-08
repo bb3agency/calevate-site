@@ -193,7 +193,7 @@ def test_a_refused_update_reads_as_a_sentence_for_each_code() -> None:
     )
     assert too_long.longest == (("Objections", 900),)
     agreements = live_apply.held_back_from({"code": "agreements_not_accepted"}, None)
-    assert "agreements" in agreements.message and "Agreements & readiness" in agreements.message
+    assert "agreements" in agreements.message and "account owner accepts" in agreements.message
     other = live_apply.held_back_from({"code": "engine_rejected"}, None)
     assert other.message == live_apply.HELD_BACK_GENERIC
 

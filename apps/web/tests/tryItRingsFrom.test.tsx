@@ -142,6 +142,7 @@ describe("an agent's test call on a paying account", () => {
       },
     });
     const ring = await screen.findByRole("button", { name: /Ring my phone/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     fireEvent.click(ring);
     expect(
       await screen.findByText(

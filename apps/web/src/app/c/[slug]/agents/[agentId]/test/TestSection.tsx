@@ -164,7 +164,6 @@ export function TestSection({
   const links = {
     script: href(scriptsHome(slug, agent.direction)),
     handover: href(`/c/${slug}/agents/${agent.id}?section=${SETTING_LINK.handover.section}#${CALL_HANDLING_ANCHOR}`),
-    agreements: href(`/c/${slug}/agreements`),
     knowledge: href(`/c/${slug}/knowledge`),
   };
   const canRun = data?.available === true && write.allowed && !testing;

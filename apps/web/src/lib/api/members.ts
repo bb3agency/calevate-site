@@ -48,10 +48,11 @@ export const teamKeys = {
   invitations: (org: string) => ["invitations", org] as const,
 };
 
-export function useMembers(session: Session): UseQueryResult<Member[]> {
+export function useMembers(session: Session, options: { enabled?: boolean } = {}): UseQueryResult<Member[]> {
   return useQuery({
     queryKey: teamKeys.members(session.orgSlug),
     queryFn: () => apiRequest<Member[]>(session, "/v1/members"),
+    enabled: options.enabled ?? true,
     // A team changes when somebody on this screen changes it; the mutations below
     // invalidate the key when they do.
     staleTime: 60_000,
