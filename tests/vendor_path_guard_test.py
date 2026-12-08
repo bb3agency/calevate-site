@@ -56,13 +56,14 @@ def test_ids_that_would_reach_another_endpoint_are_refused(path: str) -> None:
     assert refused.value.code == "engine_path_refused"
 
 
-async def test_a_contact_id_with_a_dot_segment_is_never_sent() -> None:
+async def test_a_contact_id_with_a_dot_segment_stays_inside_contacts() -> None:
     """The erasure deletes the contact the vendor named. An id that climbs out of
-    `/contacts/` must not become a DELETE on some other object of the client's workspace."""
+    `/contacts/` must not become a DELETE on some other object of the client's workspace:
+    the id is escaped into one segment, so its slashes cannot open another route."""
     sent: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        sent.append(f"{request.method} {request.url.path}")
+        sent.append(f"{request.method} {request.url.raw_path.decode()}")
         return httpx.Response(204)
 
     client = ThinnestCustomerData(
@@ -71,10 +72,8 @@ async def test_a_contact_id_with_a_dot_segment_is_never_sent() -> None:
             transport=httpx.MockTransport(handler), base_url="https://app.thinnest.ai/api/v1"
         ),
     )
-    with pytest.raises(ProblemError) as refused:
-        await client.delete_contact(WORKSPACE, "../agents/agt_1")
-    assert refused.value.code == "engine_path_refused"
-    assert sent == []
+    await client.delete_contact(WORKSPACE, "../agents/agt_1")
+    assert sent == ["DELETE /api/v1/contacts/..%2Fagents%2Fagt_1"]
 
     assert await client.delete_contact(WORKSPACE, "cust_1") == 0
-    assert sent == ["DELETE /api/v1/contacts/cust_1"]
+    assert sent[-1] == "DELETE /api/v1/contacts/cust_1"
