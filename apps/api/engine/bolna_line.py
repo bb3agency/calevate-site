@@ -26,6 +26,11 @@ the agent itself told to hand every caller over at once, with Bolna's transfer t
 owner's phone: a model that is what is broken may not do it, which is why the screens call this
 best effort. Numbers on our own Plivo account are forwarded by the phone company instead
 (`healer/carrier_forwards.py`), which does not depend on the agent at all.
+
+**Answering Calevate's test numbers** (`campaigns/platform_line_answer.py`). The agent is written
+from our composed document like every other, without the caller lookup: it asks us nothing,
+because its calls are no client's, and it has no webhook for the same reason. It places no call,
+so it has no placed version.
 """
 
 from __future__ import annotations
@@ -33,13 +38,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final
 
-from calevate_shared.engine import EngineAgentRef, HandoffSpec
-from calevate_shared.engine_scope import vendor_id
+from calevate_shared.engine import AgentConfig, EngineAgentRef, HandoffSpec
+from calevate_shared.engine_scope import named_handle, vendor_id
 from calevate_shared.voice_session import CarrierName
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.engine.agent_lock import writing_agent
+from apps.api.engine.capabilities import require_call_compliance_floor
 from apps.api.engine.carriers import carrier
 from apps.api.engine.vendor_http import EngineRejectedError
 
@@ -164,10 +170,34 @@ async def forward_line(
     log.info("engine_line_forwarded_by_agent", extra={"engine": engine.name})
 
 
+async def converge_line_answerer(engine: BolnaEngine, cfg: AgentConfig) -> str:
+    """Make or rewrite the agent that answers Calevate's test numbers; its handle."""
+    from apps.api.engine.bolna import _bad_response, _text, name_tag
+
+    body = engine._agent_body(cfg, placed=False, voice=await engine._agent_voice(cfg), tools=None)
+    require_call_compliance_floor(
+        engine=engine, prompt_on_the_wire=body["agent_prompts"]["task_1"]["system_prompt"]
+    )
+    body["agent_config"].pop("ingest_source_config", None)
+    async with writing_agent("bolna", name_tag(cfg)):
+        raw = await engine._find_agent(cfg)
+        if raw is not None:
+            async with writing_agent("bolna", raw):
+                await engine._put("PUT", f"/v2/agent/{raw}", route="/v2/agent/{id}", body=body)
+            return named_handle("bolna", raw)
+        created = await engine._put("POST", "/v2/agent", route="/v2/agent", body=body)
+        raw = _text(created.get("agent_id"))
+        if raw is None:
+            raise _bad_response("The voice platform did not return an agent id.")
+        log.info("engine_line_answerer_created", extra={"engine": engine.name})
+        return named_handle("bolna", raw)
+
+
 __all__ = [
     "FORWARD_TRIGGER",
     "NOT_ENDABLE",
     "NOT_ENDABLE_YET",
+    "converge_line_answerer",
     "ends_calls_from",
     "forward_line",
     "hang_up_call",

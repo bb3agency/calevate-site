@@ -157,6 +157,7 @@ from apps.api.billing.tts_volume import (
     bump_cartesia_volume,
 )
 from apps.api.campaigns.notes import CALL_JOB_FIELDS_SQL, CALL_JOB_JOINS
+from apps.api.campaigns.platform_line_answer import answered_by_platform_line
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.consent import record_recording_notice
 from apps.api.compliance.deletion import refile_erasure_for_late_records
@@ -656,6 +657,13 @@ async def _ingest_stages(
                 async with untenanted_session() as session:
                     await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
             return "forwarding_test_leg"
+        # Somebody ringing one of our test numbers back, answered by our own agent: no
+        # client's call, so nobody is billed and nothing is filed.
+        if await answered_by_platform_line(engine_name, agent_ref):
+            if inbox_row_id:
+                async with untenanted_session() as session:
+                    await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
+            return "platform_line_call"
         # An event for an agent we do not know: never invent a tenant, never drop it
         # silently. This is how a mis-provisioned agent gets noticed on day one.
         #

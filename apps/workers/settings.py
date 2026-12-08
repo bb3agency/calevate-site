@@ -138,6 +138,7 @@ from apps.workers.api_requests import flush_api_requests, sweep_api_requests
 from apps.workers.auth_email import deliver_auth_email
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
+from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
 from apps.workers.business_copy import (
     generate_business_copy,
     queue_upgrade_on_start,
@@ -774,6 +775,9 @@ FUNCTIONS: list[Any] = [
         push_voice_comparison_key,
         # A key saved in the console, put in Bolna's account (D-1097).
         push_bolna_keys,
+        # The agent that answers our test numbers on Bolna, after a save of its switch or of
+        # a test number; published by `ops/config_service`.
+        converge_bolna_trial_line,
         # D-764. A rotated Google key, fanned out to every client workspace on our model,
         # one outbox job each; published by `ops/secret_routes.set_secret_route`.
         push_own_model_key,
@@ -1504,6 +1508,14 @@ CRON_JOBS = [
         walk=bounded("one vendor GET, and two requests for each key that is not ours"),
         minute={47},
         second={50},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # The agent on our test numbers on Bolna, as the console says; nothing without a Bolna key.
+    _cron(
+        traced_job(check_bolna_trial_line),
+        walk=bounded("two vendor GETs, and one write per test number or agent out of place"),
+        minute={53},
+        second={20},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-798. Every workspace's call retention read back and set again where it drifted from

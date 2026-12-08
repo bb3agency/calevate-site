@@ -60,6 +60,25 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 | Calls wait before dialling | Account page, ongoing calls against the limit | Bolna queues what is above its limit and dials it as calls finish. Lower our setting to its figure |
 | The bill is higher than our cost | One call's cost breakdown in Bolna | A charge on the transcriber, model or voice line means that leg ran on Bolna's key. See step 3 of the set-up |
 
+## Someone rings a test number back
+
+With **Answer callers who ring our test numbers back** off (the default), nothing answers the shared
+trial number or the forwarding test's second number on Bolna, and Bolna's documents do not say what a
+caller then hears. On, an agent of ours named "Calevate test number (automated reply)" is mapped to each
+of them our Bolna account holds (`inbound/agent.md`). It says the fixed line (`platform_line.callback`
+in `packages/shared/src/calevate_shared/spoken_lines.json`), answers truthfully if asked whether it is
+an AI or the call is recorded, and the call ends: after the line, after 6 seconds of silence, or at 60
+seconds. Each such call is billed by Bolna per minute (`pricing/call-pricing.md`, "Bolna platform fee")
+and runs on our keys; no client pays for it and none sees it.
+
+- Saving the switch or a test number puts it right within a minute; the hourly check does the same, and
+  puts back a mapping changed in Bolna's console. Off, or with no test number held there, the agent is
+  unmapped and deleted. Deleting it deletes its calls at Bolna too (`agent/v2/delete.md`).
+- `bolna_trial_line_failed`: Bolna refused one of those steps. Check the numbers and that agent in
+  Bolna's console; the hourly check tries again.
+- Do not edit that agent in Bolna's console: the next check writes it back.
+- The Telugu and Hindi lines are drafts until the founder approves them, so callers hear English only.
+
 ## Changing the key
 
 Make the new key in Bolna, save it in our console, press Test, then delete the old one in Bolna. The next
