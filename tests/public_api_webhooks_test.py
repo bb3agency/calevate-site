@@ -5,7 +5,9 @@ destinations a key made; a key without the scope is refused."""
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from apps.api.db.base import uuid7
@@ -36,10 +38,24 @@ async def _emit(tenant_id: object) -> None:
         )
 
 
+async def _visible(tenant_id: Any, count: int) -> None:
+    """Wait, within a bound, until the feed can show `count` events: it shows one only once
+    every older transaction has finished (`feed.VISIBLE_SQL`), so a transaction another test
+    left open can hide a fresh one for a moment."""
+    from apps.api.integrations import feed
+
+    for _ in range(100):
+        async with tenant_session(tenant_id) as session:
+            if len(await feed.list_events(session)) >= count:
+                return
+        await asyncio.sleep(0.1)
+
+
 async def test_a_key_reads_the_feed_masked_and_acks_its_own_cursor() -> None:
     tenant_id, _agent, slug, headers = await _dialable_tenant()
     key = bearer(await make_key(headers, slug, scopes=["org:read"]))
     await _emit(tenant_id)
+    await _visible(tenant_id, 1)
     async with _client() as http:
         page = await http.get("/api/v1/events/next", headers=key)
         assert page.status_code == 200, page.text
@@ -118,6 +134,7 @@ async def test_a_key_bound_to_one_agent_reads_only_its_agents_events() -> None:
         await make_key(headers, slug, scopes=["org:read", "org:manage"], agent_ids=[str(agent_id)])
     )
     everyone = bearer(await make_key(headers, slug, scopes=["org:read"]))
+    await _visible(tenant_id, 2)
     async with _client() as http:
         listed = await http.get("/api/v1/events", headers=bound)
         pulled = await http.get("/api/v1/events/next", headers=bound)

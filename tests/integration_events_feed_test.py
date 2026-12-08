@@ -83,13 +83,25 @@ async def _emit(tenant_id: uuid.UUID, *rows: dict[str, object]) -> None:
         )
 
 
+async def _once_visible(session: Any, *, count: int) -> list[Any]:
+    """The feed shows an event only once every older transaction has finished (`VISIBLE_SQL`),
+    so a transaction another test left open can hide a fresh one for a moment: wait for it,
+    within a bound, rather than read before it can be seen."""
+    for _ in range(100):
+        events = await feed.list_events(session)
+        if len(events) >= count:
+            return events
+        await asyncio.sleep(0.1)
+    return await feed.list_events(session)
+
+
 async def test_the_webhook_and_the_feed_carry_one_event_id() -> None:
     tenant_id, _, _ = await _make_tenant()
     endpoint_id = await _endpoint(tenant_id)
     await _emit(tenant_id, _lead())
 
     async with tenant_session(tenant_id) as session:
-        (row,) = await feed.list_events(session)
+        (row,) = await _once_visible(session, count=1)
         payload = (
             await session.execute(
                 text("SELECT payload FROM outbox_messages WHERE payload->>'endpoint_id' = :e"),
@@ -118,6 +130,7 @@ async def test_a_cursor_moves_on_ack_only_and_never_backwards() -> None:
     await _emit(tenant_id, _lead(), _lead(), _lead())
 
     async with tenant_session(tenant_id) as session:
+        await _once_visible(session, count=3)
         first = await feed.next_events(session, consumer_id=key, limit=2)
         assert len(first) == 2
         # Reading again without an ack reads the same events.
@@ -151,7 +164,7 @@ async def test_another_account_reads_none_of_the_feed_or_its_cursors() -> None:
     key = await _api_key(owner)
     await _emit(owner, _lead())
     async with tenant_session(owner) as session:
-        (event,) = await feed.list_events(session)
+        (event,) = await _once_visible(session, count=1)
         await feed.ack(session, tenant_id=owner, consumer_id=key, event_id=event.id)
 
     async with tenant_session(other) as session:
@@ -160,18 +173,6 @@ async def test_another_account_reads_none_of_the_feed_or_its_cursors() -> None:
         assert await feed.list_events(session) == []
         with pytest.raises(ProblemError):
             await feed.ack(session, tenant_id=other, consumer_id=uuid.uuid4(), event_id=event.id)
-
-
-async def _once_visible(session: Any, *, count: int) -> list[Any]:
-    """The feed shows an event only once every older transaction has finished (`VISIBLE_SQL`),
-    so a transaction another test left open can hide a fresh one for a moment: wait for it,
-    within a bound, rather than read before it can be seen."""
-    for _ in range(100):
-        events = await feed.list_events(session)
-        if len(events) >= count:
-            return events
-        await asyncio.sleep(0.1)
-    return await feed.list_events(session)
 
 
 async def test_an_erasure_removes_the_persons_events_and_the_sweep_old_ones() -> None:
