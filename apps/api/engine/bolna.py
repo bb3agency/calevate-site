@@ -134,6 +134,7 @@ from apps.api.engine.own_stack import (
     CLEAR_EVERY_LANGUAGE_MODEL,
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
+    KeyHeld,
     KeysInstalled,
     SpokenVoice,
     call_variables,
@@ -2278,6 +2279,33 @@ class BolnaEngine:
             if (name := _text(row.get("provider_name"))) in _PROVIDER_KEYS and name is not None
         }
 
+    async def own_keys_held(
+        self, values: Mapping[str, str] | None = None
+    ) -> dict[str, tuple[str, KeyHeld]]:
+        """Our three keys as Bolna holds them now, by Bolna's provider name: our value for each
+        (empty when none is saved here) and whether Bolna holds it. A held key is judged ours by
+        its visible end, all Bolna shows of it; one shown entirely masked is taken as ours, as
+        nothing visible says otherwise.
+
+        `values` are the keys by setting name, for a caller that read them newer than this
+        process's settings."""
+        settings = get_settings()
+        shown = await self.installed_keys()
+        held: dict[str, tuple[str, KeyHeld]] = {}
+        for name, setting in _PROVIDER_KEYS.items():
+            stored = values.get(setting) if values is not None else None
+            value = (stored or getattr(settings, setting) or "").strip()
+            state: KeyHeld
+            if not value:
+                state = "unsaved"
+            elif name not in shown:
+                state = "absent"
+            else:
+                end = shown[name].lstrip("x*")
+                state = "ours" if not end or value.endswith(end) else "another"
+            held[name] = (value, state)
+        return held
+
     async def install_own_keys(
         self,
         values: Mapping[str, str] | None = None,
@@ -2288,25 +2316,20 @@ class BolnaEngine:
         billed at Bolna's own rates on top of its fee, so a gap is reported rather than passed
         over.
 
-        `values` are the keys by setting name, for a caller that read them newer than this
-        process's settings. `replace_settings` names the ones to replace whatever is there; a
-        key outside it whose visible end is ours is left, because replacing one is a delete and
-        an add and a call between the two runs on Bolna's. None replaces all three."""
-        settings = get_settings()
-        held = await self.installed_keys()
+        `replace_settings` names the ones to replace whatever is there; a key outside it that is
+        ours is left, because replacing one is a delete and an add and a call between the two
+        runs on Bolna's. None replaces all three."""
         installed: list[str] = []
         missing: list[str] = []
-        for name, setting in _PROVIDER_KEYS.items():
-            stored = values.get(setting) if values is not None else None
-            value = (stored or getattr(settings, setting) or "").strip()
-            if not value:
+        for name, (value, state) in (await self.own_keys_held(values)).items():
+            setting = _PROVIDER_KEYS[name]
+            if state == "unsaved":
                 missing.append(setting)
                 continue
-            if name in held:
-                end = held[name].lstrip("x*")
-                asked = replace_settings is None or setting in replace_settings
-                if not asked and (not end or value.endswith(end)):
-                    continue
+            asked = replace_settings is None or setting in replace_settings
+            if state == "ours" and not asked:
+                continue
+            if state != "absent":
                 await self.request(
                     "DELETE",
                     f"/providers/{name}",

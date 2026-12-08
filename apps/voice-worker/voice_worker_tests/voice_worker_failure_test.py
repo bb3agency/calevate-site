@@ -4,13 +4,28 @@ closes with its reason."""
 from __future__ import annotations
 
 import asyncio
+import re
+import signal
 import time
+from pathlib import Path
 
 import httpx
 import pytest
+import serve
+import uvicorn
+from voice_worker import api_client
+from voice_worker import call as call_module
+from voice_worker.call import RECORDING_PATIENCE_S, SETTLE_BUDGET_S
 from voice_worker.lines import line_for
 
-from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, start_stand
+from voice_worker_tests.conftest import (
+    OPENING,
+    Stand,
+    report_of,
+    said_by,
+    start_stand,
+    worker_settings,
+)
 from voice_worker_tests.doubles import Reply
 
 SAY_AGAIN = line_for("say_again", "te-IN")
@@ -238,3 +253,83 @@ async def test_stopping_lets_calls_finish_and_delivers_their_reports() -> None:
     assert said_by(report, "agent")[-1].endswith(TROUBLE)
     behind.should_exit = True
     await behind_task
+
+
+async def test_a_stopping_process_waits_for_a_report_our_api_is_not_taking_yet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A deploy of the API and of the loop at once: the report outlasts the drain."""
+    monkeypatch.setattr(api_client, "REPORT_WAITS_S", (1.0,) * 6)
+    stand, running = await start_stand(drain_seconds=0)
+    (behind, behind_task), (server, server_task) = running
+    key, call = stand.call()
+    call.report_failures = 4
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    while not stand.board.settling:  # noqa: ASYNC110 - the board counts, it does not signal
+        await asyncio.sleep(0.01)
+    server.handle_exit(signal.SIGTERM, None)
+    await asyncio.wait_for(server_task, 30)
+    assert call.report_failures == 0 and len(call.reports) == 1
+    behind.should_exit = True
+    await behind_task
+
+
+def test_a_stopping_process_waits_out_every_report_it_still_owes() -> None:
+    assert SETTLE_BUDGET_S >= RECORDING_PATIENCE_S + api_client.REPORT_BUDGET_S
+    assert serve.SETTLE_BUDGET_S is SETTLE_BUDGET_S
+    assert not hasattr(serve, "_LAST_REPORTS_S"), "one limit on the reports, the settle's own"
+
+
+def test_docker_waits_longer_than_the_drain_and_the_reports_behind_it() -> None:
+    compose = (Path(serve.__file__).parents[2] / "compose.voice.yml").read_text(encoding="utf-8")
+    defaults = dict(re.findall(r"\$\{([A-Z_]+):-([^}]+)\}", compose))
+    grace = float(defaults["VOICE_STOP_GRACE"].removesuffix("s"))
+    uvicorn_s = serve.make_server(
+        worker_settings("http://api.test")
+    ).config.timeout_graceful_shutdown
+    assert uvicorn_s is not None
+    needed = float(defaults["VOICE_DRAIN_SECONDS"]) + serve._LAST_CALLS_S + SETTLE_BUDGET_S
+    assert grace > needed + uvicorn_s
+
+
+async def test_a_second_sigterm_leaves_a_draining_process_to_finish(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`docker compose up` stopping a loop that a deploy before has already told to drain. A
+    second SIGINT is a person at a terminal, and it is passed to uvicorn."""
+    passed: list[int] = []
+    # Recorded rather than run: uvicorn raises a signal it was handed again once it has stopped.
+    monkeypatch.setattr(uvicorn.Server, "handle_exit", lambda _s, sig, _f: passed.append(sig))
+    stand, running = await start_stand(drain_seconds=30)
+    (behind, behind_task), (server, server_task) = running
+    key, _ = stand.call()
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    server.handle_exit(signal.SIGTERM, None)
+    server.handle_exit(signal.SIGTERM, None)
+    await asyncio.sleep(0.5)
+    assert not passed and not phone.closed.is_set(), "the call is still on"
+    server.handle_exit(signal.SIGINT, None)
+    assert passed == [signal.SIGINT]
+    await phone.hang_up()
+    await asyncio.wait_for(server_task, 15)
+    behind.should_exit = True
+    await behind_task
+
+
+async def test_a_store_that_will_not_take_the_audio_costs_the_recording_not_the_report(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*_args: object) -> bool:
+        await asyncio.sleep(3600)
+        return True
+
+    monkeypatch.setattr(api_client.ApiClient, "put_recording", never)
+    monkeypatch.setattr(call_module, "RECORDING_PATIENCE_S", 0.5)
+    key, call = stand.call()
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    assert (await report_of(call, 5))["recorded"] is False

@@ -36,8 +36,10 @@ x-voice-worker: &voice-worker
   mem_limit: ${VOICE_MEM_LIMIT:-512m}
   restart: unless-stopped
   init: true
-  # Longer than DRAIN_SECONDS and the last reports after it, or Docker cuts the calls off.
-  stop_grace_period: ${VOICE_STOP_GRACE:-720s}
+  # Longer than DRAIN_SECONDS, the goodbye and the last reports after it (`serve.py`), or Docker
+  # cuts the calls off and the reports still being tried are lost. Only a second deploy inside the
+  # drain waits on it: the first sends SIGTERM and does not wait.
+  stop_grace_period: ${VOICE_STOP_GRACE:-1380s}
   healthcheck:
     test:
       - CMD

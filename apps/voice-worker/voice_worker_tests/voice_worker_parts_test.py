@@ -84,6 +84,45 @@ async def test_a_call_outlasts_an_api_that_is_restarting(
     assert sum(waited) <= api_client.OPEN_PATIENCE_S
 
 
+@pytest.mark.parametrize(("busy", "away_for"), [(502, 3), (429, 2), (503, 99)])
+async def test_a_hand_over_outlasts_an_api_that_is_restarting(
+    busy: int, away_for: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waited: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waited.append(seconds)
+
+    monkeypatch.setattr(api_client.asyncio, "sleep", wait)
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        if len(asked) <= away_for:
+            return httpx.Response(busy)
+        return httpx.Response(200, json={"status": "connecting", "close": True})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    api = api_client.ApiClient(worker_settings("http://api"), client=client)
+    got = await api.hand_over("pipecat:t:1")
+    assert got.connecting is (away_for < 5) and got.close is (away_for < 5)
+    assert len(asked) == min(away_for + 1, 5)
+    assert sum(waited) <= api_client.HAND_OVER_PATIENCE_S
+
+
+async def test_a_hand_over_nobody_can_take_is_not_asked_again() -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(409, json={"status": "unavailable", "say": "Call back later."})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    api = api_client.ApiClient(worker_settings("http://api"), client=client)
+    got = await api.hand_over("pipecat:t:1")
+    assert (got.connecting, got.say, len(asked)) == (False, "Call back later.", 1)
+
+
 # -- the guard ---------------------------------------------------------------------------------
 
 

@@ -24,8 +24,11 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 2. Settings, Developers: make an API key. In our ops console, Keys and secrets, save it as
    `bolna_api_key` and press Test.
 3. Save `sarvam_voice_api_key`, `gemini_api_key` and `cartesia_api_key` in our console. We put them into
-   Bolna. **Check** Settings, Integrations in Bolna: Sarvam, Google and Cartesia must all be listed. With
-   one missing, Bolna uses and bills its own.
+   Bolna. Press **Check now** on the set-up page: **Our keys in Bolna** names which of Sarvam, Google
+   and Cartesia Bolna holds as ours, read from its list of integrations (`GET /providers`,
+   `api-reference/providers/get.md`), judged by the end of each key, the only part Bolna shows. With
+   one missing or not ours, Bolna uses and bills its own; the hourly check puts ours back, and saving
+   the key again does it at once.
 4. The phone line. Either connect our Plivo or Exotel account under Integrations in Bolna
    (`carriers.md`), or let Bolna rent numbers. Set **Phone carrier Bolna uses** in our console to match.
    With Plivo, save the same Plivo account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` in our console:
@@ -46,11 +49,11 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 | Nothing is dialled; `engine_dial_setup_refused` | The reason in the alarm | `insufficient_balance`: add money in Bolna. `caller_id_rejected`: the number is not on this account. `account_suspended`: write to support@bolna.ai |
 | `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
 | `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
-| `engine_own_key_not_used` | Settings, Integrations in Bolna | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
+| `engine_own_key_not_used` | **Our keys in Bolna** under Check now on the set-up page | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
 | `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
 | `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops/vendor-deletions` | `processor-erasure.md` §3 |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen, or who takes the calls changed. Ours was put back within half an hour. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
-| Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then check Bolna's Integrations page |
+| Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then press Check now on the set-up page |
 | Calls finish but no result arrives | voice-runtime's logs for refused events | Bolna signs nothing. An event must come from an address in **Where Bolna's call events come from** and carry the secret in the address we gave the agent. If Bolna announced new addresses, put them in that setting. Results are also read back on a schedule, so none is lost while you look |
 | An agent cannot book, look up or opt someone out | The agent's tools in Bolna | Publish the agent again. Our tools are put back on every publish |
 | Publishing says the voice is not offered | Whether Bolna lists the voice for the agent's language | Choose another voice. A Bulbul v4 voice speaks one language only |

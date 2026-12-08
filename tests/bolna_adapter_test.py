@@ -839,6 +839,39 @@ async def test_our_keys_are_put_in_place_and_a_right_one_is_left_alone() -> None
     assert vendor.providers["CARTESIA"] == "new-value"
 
 
+async def test_check_now_says_which_of_our_keys_bolna_holds_by_company_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Settings, Integrations in Bolna, read for the operator: the same judgement the hourly
+    repair makes, and never a key's value, masked or not."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    monkeypatch.setattr(get_settings(), "bolna_api_key", "bn-test")
+    monkeypatch.setattr("apps.api.engine.bolna.BolnaEngine", lambda **_kw: engine)
+    await engine.install_own_keys()
+    told = await engine_setup_routes._bolna_keys()
+    assert (told.label, told.ok) == ("Our keys in Bolna", True)
+    assert told.said == "Bolna holds ours for Sarvam, Google and Cartesia."
+
+    vendor.providers["GOOGLE"] = "someone-elses-key-zz"
+    del vendor.providers["CARTESIA"]
+    monkeypatch.setattr(get_settings(), "sarvam_voice_api_key", None)
+    told = await engine_setup_routes._bolna_keys()
+    assert not told.ok
+    assert told.said.startswith(
+        "It holds none for Cartesia. It holds somebody else's for Google. Calls there use"
+    )
+    assert told.said.endswith("Nothing is saved here for Sarvam: save it in Keys and secrets.")
+    assert "zz" not in told.said and "value" not in told.said
+
+    async def unreachable() -> dict[str, str]:
+        raise httpx.ConnectError("no")
+
+    monkeypatch.setattr(engine, "installed_keys", unreachable)
+    told = await engine_setup_routes._bolna_keys()
+    assert (told.ok, told.said) == (False, "They could not be read.")
+
+
 async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

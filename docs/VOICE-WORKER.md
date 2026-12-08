@@ -92,8 +92,9 @@ before a release", says what it covers.
 | A tool fails or takes over 6 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
+| Our API is down or busy during a hand-over | Asked again for up to 9 seconds after the first try; then the agent says nobody could be reached |
 | Our API is down when it ends | The report is tried for about five minutes |
-| The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
+| The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye. Their reports are waited for as long as each is tried, so one still being tried while our API restarts is not lost |
 | The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
 

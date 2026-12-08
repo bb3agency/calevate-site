@@ -25,7 +25,7 @@ which would move it again behind the operator's back.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, Final
 from uuid import UUID
 
 import httpx
@@ -57,7 +57,7 @@ from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.loop_health import read_loop_health
-from apps.api.engine.own_stack import read_bolna_account
+from apps.api.engine.own_stack import KeyHeld, read_bolna_account, read_bolna_keys
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.engine_gone import close_records, what_is_left
 
@@ -445,6 +445,50 @@ async def _bolna_account(cfg: Settings) -> list[SetupProbeOut]:
     return results
 
 
+#: Bolna's provider names for our three keys, as an operator knows the companies.
+_BOLNA_KEY_COMPANIES: Final[dict[str, str]] = {
+    "SARVAM": "Sarvam",
+    "GOOGLE": "Google",
+    "CARTESIA": "Cartesia",
+}
+
+
+def _named(companies: list[str]) -> str:
+    if len(companies) == 1:
+        return companies[0]
+    return f"{', '.join(companies[:-1])} and {companies[-1]}"
+
+
+async def _bolna_keys() -> SetupProbeOut:
+    """Which of our keys Bolna's integrations hold, by company only, judged as the hourly repair
+    judges them (`workers/bolna_keys`). A call whose key is not ours there still runs, on Bolna's
+    account and at its rates, so nothing else shows it before the bill."""
+    label = "Our keys in Bolna"
+    try:
+        read = await read_bolna_keys({})
+    except (ProblemError, httpx.HTTPError, OSError):
+        return SetupProbeOut(label=label, ok=False, said="They could not be read.")
+    by_state: dict[KeyHeld, list[str]] = {}
+    for name, state in (read or {}).items():
+        by_state.setdefault(state, []).append(_BOLNA_KEY_COMPANIES[name])
+    said = []
+    if ours := by_state.get("ours"):
+        said.append(f"Bolna holds ours for {_named(ours)}.")
+    if absent := by_state.get("absent"):
+        said.append(f"It holds none for {_named(absent)}.")
+    if another := by_state.get("another"):
+        said.append(f"It holds somebody else's for {_named(another)}.")
+    if absent or another:
+        said.append(
+            "Calls there use Bolna's own and it bills them. Ours are put back within the hour, "
+            "or at once when the key is saved again in Keys and secrets."
+        )
+    if unsaved := by_state.get("unsaved"):
+        said.append(f"Nothing is saved here for {_named(unsaved)}: save it in Keys and secrets.")
+    ok = len(ours or ()) == len(_BOLNA_KEY_COMPANIES)
+    return SetupProbeOut(label=label, ok=ok, said=" ".join(said))
+
+
 @router.post(
     "/{engine}/check",
     response_model=SetupCheckOut,
@@ -482,7 +526,7 @@ async def check_engine_setup(
         answered = await _answers(label, engine_named(engine).list_engine_numbers)
     if engine != "bolna" or not answered.ok:
         return SetupCheckOut(results=[answered])
-    return SetupCheckOut(results=[answered, *await _bolna_account(cfg)])
+    return SetupCheckOut(results=[answered, *await _bolna_account(cfg), await _bolna_keys()])
 
 
 # --- trying one agent -------------------------------------------------------------------
