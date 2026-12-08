@@ -1340,6 +1340,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "one per organisation-level rule `legal.readiness.readiness_rows` asks."
         )
     ),
+    "GET /v1/public/signup-terms": BoundedByConstruction(
+        by="one row per `legal.catalogue.ACCEPTABLE_SLUGS` document (the blocking set), a constant."
+    ),
     "POST /v1/legal/acceptances": BoundedByConstruction(
         by="the same `LegalReadinessOut` the readiness GET returns, bounded identically."
     ),
