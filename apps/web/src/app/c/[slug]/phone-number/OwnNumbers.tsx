@@ -186,7 +186,7 @@ const DETAILS_COPY: Record<string, string> = {
 };
 
 /**
- * The same application where our team sends it (`business_details_by: "us"`): nothing for the
+ * The same application where our team sends it (`business_details_by: "our_team"`): nothing for the
  * owner to send, and its review takes about a day rather than minutes.
  */
 const DETAILS_BY_US_COPY: Record<string, string> = {
@@ -200,7 +200,7 @@ const DETAILS_BY_US_COPY: Record<string, string> = {
 
 /** The business-details sentence, worded for whoever sends them. */
 export function detailsSentence(status: OwnNumbersStatus): string {
-  const copy = status.business_details_by === "us" ? DETAILS_BY_US_COPY : DETAILS_COPY;
+  const copy = status.business_details_by === "our_team" ? DETAILS_BY_US_COPY : DETAILS_COPY;
   return lookup(copy, status.business_status ?? "none") ?? copy.unknown;
 }
 

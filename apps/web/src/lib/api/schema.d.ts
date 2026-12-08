@@ -35141,7 +35141,7 @@ export interface components {
              * @default client
              * @enum {string}
              */
-            business_details_by: "client" | "us";
+            business_details_by: "client" | "our_team";
             /** Business Review Note */
             business_review_note: string | null;
             /** Business Status */

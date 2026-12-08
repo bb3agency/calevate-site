@@ -131,7 +131,7 @@ def number_state(readiness: PurchaseReadiness, *, numbers: int) -> NumberState:
         case "price":
             return "not_on_sale"
         case "business_details":
-            if readiness.business_details_by == "us":
+            if readiness.business_details_by == "our_team":
                 return _sent_by_us_state(readiness.business_status)
             return _details_state(readiness.business_status)
 

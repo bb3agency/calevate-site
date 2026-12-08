@@ -49455,7 +49455,7 @@
             "default": "client",
             "enum": [
               "client",
-              "us"
+              "our_team"
             ],
             "title": "Business Details By",
             "type": "string"

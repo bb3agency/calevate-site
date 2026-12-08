@@ -271,7 +271,7 @@ describe("the three steps, as the server names them", () => {
   it("where our team sends the details, waits on us and offers no send", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "none", business_details_by: "us" })),
+      routes(status({ step: "business_details", business_status: "none", business_details_by: "our_team" })),
     );
     expect(await screen.findByText(/Our team sends them for approval/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
@@ -281,7 +281,7 @@ describe("the three steps, as the server names them", () => {
   it("where our team sends the details, says a review takes about a day", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "submitted", business_details_by: "us" })),
+      routes(status({ step: "business_details", business_status: "submitted", business_details_by: "our_team" })),
     );
     expect(await screen.findByText("Being checked. Usually within a day.")).toBeTruthy();
   });
@@ -289,14 +289,14 @@ describe("the three steps, as the server names them", () => {
   it("asks a business with no GST registration to contact us", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "needs_gst", business_details_by: "us" })),
+      routes(status({ step: "business_details", business_status: "needs_gst", business_details_by: "our_team" })),
     );
     expect(await screen.findByText(/Needs your GST registration/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
   });
 
   it("offers the buy flow where our team sent the details and they are approved", async () => {
-    await renderClientPage(<PhoneNumberPage />, routes(status({ business_details_by: "us" })));
+    await renderClientPage(<PhoneNumberPage />, routes(status({ business_details_by: "our_team" })));
     await search();
     expect(screen.getByRole("button", { name: "Buy +91 80123 45671" })).toBeTruthy();
   });

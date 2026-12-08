@@ -71,7 +71,7 @@ def test_details_our_team_sends_are_never_the_owners_to_send(
 ) -> None:
     """On Bolna our team sends the application, so the owner is never told to send it."""
     readiness = _readiness("business_details", status)
-    sent_by_us = replace(readiness, business_details_by="us")
+    sent_by_us = replace(readiness, business_details_by="our_team")
     assert number_state(sent_by_us, numbers=0) == expected
 
 

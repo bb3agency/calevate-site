@@ -147,7 +147,10 @@ async def test_a_client_searches_buys_in_its_own_name_and_releases_on_bolna(
     async with _http() as http:
         status = (await http.get("/v1/numbers/own/status", headers=headers)).json()
         assert (status["available"], status["step"]) == (True, "ready")
-        assert (status["business_status"], status["business_details_by"]) == ("accepted", "us")
+        assert (status["business_status"], status["business_details_by"]) == (
+            "accepted",
+            "our_team",
+        )
         assert status["inr_per_month"] == str(price)
         assert status["can_send_business_details"] is False, "our team sends them on Bolna"
         _white_label(status)

@@ -112,7 +112,7 @@ class OwnNumbersStatusOut(BaseModel):
     #: which that application needs.
     business_status: str | None
     #: Who sends the business details: `client` (the button below) or `us` (our team).
-    business_details_by: Literal["client", "us"] = "client"
+    business_details_by: Literal["client", "our_team"] = "client"
     #: On a rejected application, what to correct.
     business_review_note: str | None
     business_submitted_at: datetime | None

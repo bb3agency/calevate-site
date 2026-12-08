@@ -124,7 +124,7 @@ class PurchaseReadiness:
     business_submitted_at: datetime | None = None
     #: Who sends the business details for approval: the client, from its screen
     #: (ThinnestAI), or our team (Bolna, `bolna_own_numbers`).
-    business_details_by: Literal["client", "us"] = "client"
+    business_details_by: Literal["client", "our_team"] = "client"
 
 
 async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> PurchaseReadiness:
@@ -199,7 +199,7 @@ async def _bolna_readiness(session: AsyncSession, *, tenant_id: UUID) -> Purchas
         business_submitted_at=submitted.submitted_at if submitted is not None else None,
         client_inr_per_month=price.inr_per_month if price is not None else None,
         blockers=blockers,
-        business_details_by="us",
+        business_details_by="our_team",
     )
 
 
