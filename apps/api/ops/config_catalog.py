@@ -316,6 +316,17 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="With nothing left, Bolna places no call and answers none. Set it to a few days of "
         "calls, so there is time to add money.",
     ),
+    "bolna_trial_line_answers": _m(
+        "voice-engine",
+        "bolna",
+        "Answer callers who ring our test numbers back",
+        "A caller ringing a test number back on Bolna hears it only places test calls, "
+        "then it ends.",
+        _BOLNA,
+        details="Covers the shared trial number and the forwarding test's second number. Every "
+        "call answered costs Bolna's per-minute fee and the phone line, plus our speech and "
+        "model keys, and no client pays for it. Off, nothing answers those numbers on Bolna.",
+    ),
     "bolna_webhook_source_ips": _m(
         "voice-engine",
         "bolna",
@@ -752,7 +763,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Shared trial number",
         "The number free-trial test calls ring from, held in our own account on the engine in use.",
-        details="No AI answers it; a caller ringing back hears that it only places test calls.",
+        details="A caller ringing back hears that it only places test calls: on ThinnestAI "
+        "always, on Bolna while Answer callers who ring our test numbers back is on.",
     ),
     "trial_daily_call_cap": _m(
         "calling-limits",
@@ -2476,6 +2488,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "voice_worker_stream_url": "Calls connect to silence if this address is wrong.",
     "voice_worker_service_host": "Calls connect to silence if this name is wrong.",
     "bolna_webhook_source_ips": "Call events from an address not listed here are refused.",
+    "bolna_trial_line_answers": "Changes what a caller ringing our test numbers back on Bolna "
+    "hears. On, every such call is answered and paid for by us.",
     "own_stack_stt_model": "Every agent on our own keys hears callers with the model you name, "
     "from its next call. A wrong name leaves them deaf.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "

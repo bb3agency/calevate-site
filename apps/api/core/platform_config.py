@@ -320,6 +320,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
     "bolna_max_concurrent_calls": AppliesRule(LIVE),
     "bolna_low_wallet_usd": AppliesRule(LIVE),
+    # Saving it queues the line's convergence in the save's transaction, and the job reads the
+    # value as committed (`campaigns/platform_line_answer`).
+    "bolna_trial_line_answers": AppliesRule(LIVE),
     "pipecat_max_concurrent_calls": AppliesRule(LIVE),
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
     "hand_over_max_minutes": AppliesRule(LIVE),

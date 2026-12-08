@@ -489,6 +489,12 @@ class Settings(BaseSettings):
     #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
     #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
     bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
+    #: Whether Calevate's test lines (`trial_caller_number`, `forwarding_test_second_number`)
+    #: held in our Bolna account answer a caller with a short fixed message and hang up
+    #: (`apps/api/campaigns/platform_line_answer.py`). Off by default because every answered
+    #: call is billed by Bolna per minute and runs on our speech and model keys, and no client
+    #: pays for it.
+    bolna_trial_line_answers: bool = False
     #: The phone carrier our own call loop (`ENGINE=pipecat`) searches and rents NEW numbers on.
     #: A number already held stays on its own carrier, which its handle names, and everything
     #: done with it goes there (`apps/api/engine/carriers.py`).

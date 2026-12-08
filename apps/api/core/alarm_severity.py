@@ -592,6 +592,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "bolna_wallet_low": "attention",
     "bolna_call_limit_lower": "attention",
     "bolna_keys_repaired": "attention",
+    # No client's call is affected: only what a stranger ringing our test number back hears,
+    # or a few minutes of ours paid for while the agent is not removed.
+    "bolna_trial_line_failed": "attention",
     # An engine stopped saying which call a tool request is about, so no opt-out and no booking
     # is done on any of its calls.
     "engine_action_call_unnamed": "page",

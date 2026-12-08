@@ -1739,6 +1739,17 @@ class BolnaEngine:
         ends at the agent's own limit (`call_terminate`, `TEST_CALL_MAX_SECONDS`)."""
         await self.end_call(handle)
 
+    # --- Calevate's test numbers (`campaigns/platform_line_answer.py`) ------------------
+
+    async def read_platform_line_answerer(self, cfg: AgentConfig) -> str | None:
+        raw = await self._find_agent(cfg)
+        return named_handle("bolna", raw) if raw is not None else None
+
+    async def converge_platform_line_answerer(self, cfg: AgentConfig) -> str:
+        from apps.api.engine.bolna_line import converge_line_answerer
+
+        return await converge_line_answerer(self, cfg)
+
     async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
         raise engine_lacks("transfer", engine=self.name)
 
