@@ -95,6 +95,7 @@ _BLOCKER_STEP: Final[dict[str, PurchaseStep]] = {
     "engine_workspace_not_provisioned": "workspace",
     "kyc_not_verified": "verify_business",
     "business_details_not_approved": "business_details",
+    "number_application_unread": "business_details",
     "number_price_not_attested": "price",
     "number_purchase_not_offered": "price",
 }
@@ -179,7 +180,9 @@ async def _bolna_readiness(session: AsyncSession, *, tenant_id: UUID) -> Purchas
         blockers.append(TRIAL_NUMBERS_RULE)
     if not kyc.is_verified:
         blockers.append("kyc_not_verified")
-    if application is not None and application.status != "accepted":
+    if application is not None and application.status == "unknown":
+        blockers.append("number_application_unread")
+    elif application is not None and application.status != "accepted":
         blockers.append("business_details_not_approved")
     if not offered:
         blockers.append("number_purchase_not_offered")
@@ -217,6 +220,10 @@ _REFUSALS: Final[dict[str, tuple[str, str]]] = {
     "business_details_not_approved": (
         "Your business details have not been approved for phone numbers yet.",
         "Wait for the approval shown on this page, or fix and resend them if they were rejected.",
+    ),
+    "number_application_unread": (
+        "Your business approval could not be checked just now. Nothing was charged.",
+        "Try again in a few minutes.",
     ),
     "number_price_not_attested": (
         "Numbers are not on sale yet.",
@@ -556,6 +563,8 @@ async def _purchase_on_bolna(
             kyc=kyc,
         )
     except bolna_own_numbers.NotBoughtError as refused:
+        if (done := await _recorded_meanwhile(tenant_id, purchase_id)) is not None:
+            return done
         await _settle(tenant_id, purchase_id, status="refused", code=refused.problem.code)
         log.info(
             "engine_number_purchase_refused",
@@ -563,6 +572,8 @@ async def _purchase_on_bolna(
         )
         raise refused.problem from refused
     except ProblemError as exc:
+        if (done := await _recorded_meanwhile(tenant_id, purchase_id)) is not None:
+            return done
         log.error(
             "engine_number_purchase_unfinished",
             extra={"tenant_id": str(tenant_id), "purchase_id": str(purchase_id), "code": exc.code},
@@ -579,6 +590,32 @@ async def _purchase_on_bolna(
         # The number is routed by recording it (`agents/service.provision_number`).
         attachment="applied" if agent_id is not None else "not_applicable",
         first_period=bought.first_period,
+    )
+
+
+async def _recorded_meanwhile(tenant_id: UUID, purchase_id: UUID) -> PurchasedEngineNumber | None:
+    """A failed press of a purchase another press of it has just recorded answers with that
+    number: both presses of one purchase see the one number."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT n.id, n.e164, n.client_inr_per_month FROM engine_number_purchases p "
+                    "JOIN phone_numbers n ON n.id = p.number_id "
+                    "WHERE p.id = :id AND p.status = 'recorded'"
+                ),
+                {"id": purchase_id},
+            )
+        ).first()
+    if row is None:
+        return None
+    return PurchasedEngineNumber(
+        number_id=UUID(str(row[0])),
+        e164=str(row[1]),
+        client_inr_per_month=row[2],
+        attachment="unchanged",
+        replayed=True,
+        first_period="replayed",
     )
 
 
