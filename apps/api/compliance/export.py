@@ -243,6 +243,26 @@ async def _erasure_summary(session: AsyncSession, *, phone_e164: str) -> dict[st
     }
 
 
+def subject_calls_where(alias: str = "") -> str:
+    """The calls a number is the person on the other end of, as one SQL predicate over
+    `:phone`. The erasure and the export share it, so the two reach the same calls.
+
+    A forwarded call that showed the business's own number (`caller_id_hidden`, D-746) is
+    not matched by that `from_e164`: it reaches its caller only through their lead. And a
+    number the account has held with us (`phone_numbers`, released rows too) is matched only
+    as the call's other party, inbound from it or outbound to it: as `to_e164` of an inbound
+    call or `from_e164` of a placed one it was the business's line, on every caller's call.
+    A released number is accepted because it may be a person's now.
+    """
+    c = f"{alias}." if alias else ""
+    held = "EXISTS (SELECT 1 FROM phone_numbers held WHERE held.e164 = :phone)"
+    return (
+        f"(({c}from_e164 = :phone AND NOT {c}caller_id_hidden "
+        f"AND ({c}direction = 'inbound' OR NOT {held})) "
+        f"OR ({c}to_e164 = :phone AND ({c}direction <> 'inbound' OR NOT {held})))"
+    )
+
+
 async def build_subject_export(
     session: AsyncSession, *, tenant_id: UUID, phone_e164: str
 ) -> dict[str, Any]:
@@ -265,8 +285,7 @@ async def build_subject_export(
                 # conversation is the forwarded caller's, and the number shown is the
                 # business's (often the owner's own mobile). It reaches its caller only
                 # through the lead filed under the number they gave, as the erasure finds it.
-                "WHERE (c.from_e164 = :phone AND NOT c.caller_id_hidden) "
-                "OR c.to_e164 = :phone "
+                f"WHERE {subject_calls_where('c')} "
                 "OR c.lead_id IN (SELECT l.id FROM leads l WHERE l.phone_e164 = :phone "
                 "AND l.deleted_at IS NULL) "
                 "ORDER BY c.started_at ASC NULLS LAST, c.id ASC"
@@ -617,5 +636,6 @@ __all__ = [
     "REDACTION_PENDING",
     "build_subject_export",
     "mask_foreign_numbers",
+    "subject_calls_where",
     "subject_ref",
 ]

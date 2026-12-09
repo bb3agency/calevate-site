@@ -119,6 +119,7 @@ from apps.api.compliance.engine_tenant_erasure import (
     owed_tenant_engine_erasures,
     queue_engine_tenant_erasure,
 )
+from apps.api.compliance.export import subject_calls_where
 from apps.api.compliance.processor_erasure import (
     CONTACT_NOT_ASKED,
     MANUAL_ERASURE_ENGINES,
@@ -3069,13 +3070,13 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # `from_e164` and reaches this person only through the lead the pipeline filed
         # under the call-back number they gave. For the same reason such a call is not
         # matched by that `from_e164`: an erasure of the business's own number (often the
-        # owner's mobile) would otherwise destroy every forwarded caller's conversation.
+        # owner's mobile) would otherwise destroy every forwarded caller's conversation. A
+        # number the account has held is matched only as the other party (`subject_calls_where`).
         calls = (
             (
                 await session.execute(
                     text(
-                        "SELECT id FROM calls WHERE (from_e164 = :phone AND NOT caller_id_hidden) "
-                        "OR to_e164 = :phone "
+                        f"SELECT id FROM calls WHERE {subject_calls_where()} "
                         "OR erased_subject_ref = :ref OR lead_id = ANY(:leads)"
                     ),
                     {"phone": phone, "ref": subject_handle, "leads": list(leads)},

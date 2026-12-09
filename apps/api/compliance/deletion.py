@@ -1208,7 +1208,10 @@ async def refile_erasure_for_late_records(
             {"cid": call_id},
         )
     ).scalar()
-    candidates = sorted({phone for phone in (*phones, lead_phone) if phone})
+    # The business's own lines are never a subject (D-1103): an erasure of one completed
+    # before intake refused them must not be filed again by every call it was under way on.
+    own = await own_business_numbers(session)
+    candidates = sorted({phone for phone in (*phones, lead_phone) if phone and phone not in own})
     if not candidates:
         return None
     # ONE ROUND TRIP, AND THE REF COMES BACK WITH THE ROW. This used to select only
