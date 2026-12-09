@@ -75,7 +75,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
   const dashboard = useDashboard(session);
   // This month's spend is owners' (`billing:read`); staff see the credit left, not the bill.
   const me = useMe(session);
-  const seesSpend = me.data?.permissions.includes("billing:read") ?? false;
+  const seesSpend = useWriteAccess(session, "billing:read", "see this month's spend").allowed;
   const usage = useUsage(session, seesSpend);
   // A held number (D-860): calls to it have stopped and it is released on a date.
   const numbers = useCampaignNumbers(session);

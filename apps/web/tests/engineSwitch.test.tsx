@@ -135,14 +135,18 @@ describe("the engine switch screen", () => {
       [PATH]: ENGINE_SWITCH,
       ...NUMBERS,
       [`${PATH}/preview?to=thinnest`]: SWITCH_PREVIEW,
-      [`POST ${PATH}`]: { ...ENGINE_SWITCH, selected: "thinnest" },
+      [`POST ${PATH}`]: {
+        ...ENGINE_SWITCH,
+        selected: "thinnest",
+        engines: ENGINE_SWITCH.engines.map((e) => ({ ...e, selected: e.engine === "thinnest" })),
+      },
     });
-    await screen.findByRole("region", { name: "1 number to replace" });
+    await screen.findByRole("region", { name: "2 clients not on a new number" });
     const reads = () => calls.filter((r) => r.method === "GET" && r.path === `${PATH}/numbers`).length;
     const before = reads();
     fireEvent.click(await screen.findByRole("button", { name: "Go back to ThinnestAI" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch to ThinnestAI" });
-    await within(dialog).findByText("1 number ThinnestAI cannot use");
+    await within(dialog).findByText("2 clients with a number ThinnestAI cannot use");
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch to ThinnestAI" }));
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
