@@ -111,6 +111,34 @@ through it, whose findings were fixed (D-1123).
 - **Watching (admin).** The Bolna key and call-limit alarms close when the problem is over, and only
   then.
 
+Six more audits went through campaigns, money, what happens after a call, who can do what, Pip,
+and the day every client moves to Bolna, and what they found was fixed.
+
+- **Campaigns** keep to their "calls at once" setting; before, each round of dialling added calls
+  while earlier ones were still going. People you switched off or left out are no longer counted,
+  and someone not rung yet shows why (called recently, outside calling hours, lines busy) and when
+  they will be tried. A call-back that could not be placed because the number may no longer be
+  called no longer leaves its call saying "Call back booked".
+- **Moving to the new calling platform.** An agent's page and voice panel name the voice callers
+  really hear. Knowledge or hours edited while a script change waits reach callers at once. Pausing
+  and resuming a switch never moves or counts an agent twice, and a switch starts within seconds.
+- **Rent.** A business moving to a new number no longer gets a month free when its old number is
+  given up after its platform went: only a month actually paid for covers the new one.
+- **After a call.** A paying owner's test call files a test lead and never makes the next real caller
+  a repeat caller. A Follow-up that moves a lead's stage or owner, and a call that fills in a lead's
+  name or details, tell your connected systems. A refused campaign call reaches only the API keys of
+  that campaign's agent.
+- **Pip** can rename knowledge again, and Undo puts the old name back; Undo works on saved views
+  with numbers in their names and on a request asked twice. Declining a bulk plan cancels it
+  everywhere, approving it on its card clears its waiting approval, the screen says when nothing ran,
+  and an approval for a deleted agent shows as no longer applying.
+- **Who can do what.** Every change our staff make while viewing your account is recorded under their
+  name. "Make a call", starting a Follow-up and a company training rewrite have the tighter limit
+  other costly actions have. Only the owner can change a lead note with no writer on record. An API
+  key limited to one agent can book a later follow-up of that agent's call again.
+- **Admin.** The daily number of calls API keys may place is a setting (20 a day on a trial, 500 for
+  a paying account).
+
 ## 0.10.1 — 03-Dec-2026
 
 Whole calls were run on both new engines with stand-ins for the outside companies, and what did
