@@ -58,6 +58,20 @@ export function useTestRingsFrom(
   });
 }
 
+export type OwnNumberAnswer = Schemas["OwnNumberOut"];
+
+/**
+ * Did someone at this account already tick "this number is my own" for this number? A
+ * mutation rather than a query, the rule `dnc.useCheckDncNumber` follows: the number travels
+ * in a body, and a query would keep it in a cache key after the screen is gone.
+ */
+export function useOwnNumberCheck(session: Session) {
+  return useMutation({
+    mutationFn: (number: string) =>
+      apiRequest<OwnNumberAnswer>(session, "/v1/trial/own-number", { method: "POST", body: { number } }),
+  });
+}
+
 /** Said after a test call that fell back to our test number (D-1020). */
 export const FALLBACK_TO_TEST_NUMBER = "Rang from our test number: both your calling slots were busy.";
 

@@ -63,7 +63,7 @@ from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION, statement_is_current
 from apps.api.compliance.disclosure import truthful_answer_promise
 from apps.api.engine import engine_named
-from apps.api.engine.hosted_platform import remembers_callers
+from apps.api.engine.hosted_platform import hosted_agent_limits, remembers_callers
 
 #: The roster query, spelled once and reached from every reader (D-302).
 #:
@@ -211,6 +211,7 @@ def agent_out(r: Any) -> AgentOut:
         caller_memory_enabled=bool(r[18]),
         caller_memory_paused=paused,
         caller_memory_available=remembers_callers(engine),
+        caller_memory_recaps=hosted_agent_limits(engine).remembers_callers,
         caller_memory_statement=CALLER_MEMORY_ATTESTATION if paused else None,
         caller_has_screen=bool(r[25]),
         purpose=r[27],

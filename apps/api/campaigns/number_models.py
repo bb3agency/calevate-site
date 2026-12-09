@@ -106,7 +106,7 @@ class NumberPriceAttestation(PKMixin, Base):
 
 
 class EngineNumberPurchase(PKMixin, Base):
-    """One request to rent a number in a client's own ThinnestAI workspace (D-693).
+    """One client request to buy a number: in its own ThinnestAI workspace (D-693) or on Bolna.
 
     Keyed by the caller's idempotency key, per tenant, so a double-click or a retried request
     buys one number. The row is committed in `renting` BEFORE the vendor is asked, and moved
@@ -127,6 +127,10 @@ class EngineNumberPurchase(PKMixin, Base):
         CheckConstraint(
             "status <> 'recorded' OR number_id IS NOT NULL", name="recorded_has_number"
         ),
+        CheckConstraint("engine IN ('thinnest', 'bolna')", name="engine_enum"),
+        CheckConstraint(
+            "engine <> 'thinnest' OR workspace_id IS NOT NULL", name="workspace_on_thinnest"
+        ),
         UniqueConstraint("tenant_id", "idempotency_key"),
     )
 
@@ -135,7 +139,11 @@ class EngineNumberPurchase(PKMixin, Base):
     )
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
     vendor_number: Mapped[str] = mapped_column(Text, nullable=False)
-    workspace_id: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The engine the number is bought on; an unfinished purchase is resumed there.
+    engine: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'thinnest'"))
+    #: The client's own workspace a ThinnestAI number is rented in; None on Bolna, whose
+    #: numbers are bought into our one account.
+    workspace_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     agent_id: Mapped[UUID | None] = mapped_column(nullable=True)
     direction: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'renting'"))

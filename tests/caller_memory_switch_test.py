@@ -36,6 +36,8 @@ from apps.api.compliance.caller_memory import (
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import attention_queue
 from apps.api.db.session import tenant_session
+from apps.api.engine.acting import on_engine
+from calevate_shared.config import EngineName
 from calevate_shared.engine import (
     ENGINE_MEMORY_RULE,
     AgentConfig,
@@ -242,6 +244,23 @@ async def test_an_account_on_the_current_statement_is_not_asked() -> None:
     assert shown.caller_memory_paused is False
     assert shown.caller_memory_statement is None
     assert await _paused_item(tenant_id) is None
+
+
+@pytest.mark.parametrize(("engine", "recaps"), [("thinnest", True), ("bolna", False)])
+async def test_only_an_engine_keeping_the_memory_is_shown_as_recapping(
+    engine: EngineName, recaps: bool
+) -> None:
+    """ThinnestAI recaps an earlier talk after the person's hello on its own. On Bolna the
+    agent is told our earlier calls and brings them up only when the person does
+    (`ENGINE_MEMORY_RULE`), so the screen must not promise the recap there."""
+    tenant_id, agent_id, owner = await _tenant()
+    await set_caller_memory(tenant_id=tenant_id, agent_id=agent_id, enabled=True, attested_by=owner)
+    with on_engine(engine):
+        async with tenant_session(tenant_id) as session:
+            shown = await agent_by_id(session, agent_id)
+    assert shown is not None
+    assert shown.caller_memory_available is True
+    assert shown.caller_memory_recaps is recaps
 
 
 async def test_re_accepting_records_the_new_version_and_resumes_every_agent() -> None:

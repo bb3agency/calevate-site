@@ -31,6 +31,7 @@ import {
   useCampaignSettings,
   useCampaignWorkspace,
   useClearCampaignProposal,
+  useReloadCampaignWorkspace,
   useRequestCampaignScript,
   useRestoreCampaignScript,
   useRewriteStepOutcomes,
@@ -42,13 +43,14 @@ import {
 } from "@/lib/api/campaignWorkspace";
 import type { AgentDirection } from "@/lib/api/agents";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
-import { useScriptVersions } from "@/lib/api/scriptVersions";
+import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
 import { ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
+import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import {
   SHOW_FINDING_EVENT,
   findingWarnings,
@@ -357,7 +359,19 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
   const ask = useRequestCampaignScript(session, campaignId);
   const askFeedback = useActionFeedback(ask, { errorDisplay: "inline" });
+  const reload = useReloadCampaignWorkspace(session, campaignId);
   const [editing, setEditing] = useState(false);
+  // The script Edit script opened, which its Save sends back: a refetch while the owner edits
+  // must not move it, or a save landed meanwhile would be written over.
+  const [openedDigest, setOpenedDigest] = useState(space.script_digest);
+  const openEditor = () => {
+    setOpenedDigest(space.script_digest);
+    setEditing(true);
+  };
+  // Remounts the call flow on Reload, so its unsaved draft gives way to the newer script.
+  const [flowKey, setFlowKey] = useState(0);
+  // The call flow offers its own Reload beside its Save, which full screen keeps in view.
+  const [savedFromFlow, setSavedFromFlow] = useState(false);
   const [asking, setAsking] = useState<Asking>({ tone: "", note: "" });
   //: The draft the owner chose to review part by part instead of in the live view.
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -379,12 +393,13 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       const request = showRequestOf(event);
       setReveal((n) => n + 1);
       if (!script || request.stageId || isOpeningFinding(request)) return;
+      setOpenedDigest(space.script_digest);
       setEditing(true);
       setShowing({ stageId: null });
     };
     window.addEventListener(SHOW_FINDING_EVENT, show);
     return () => window.removeEventListener(SHOW_FINDING_EVENT, show);
-  }, [script]);
+  }, [script, space.script_digest]);
   const hasTask = space.main_task.trim() !== "";
   // Pip rewrites one part in a chosen language; the draft then comes back for review here.
   const settings = useCampaignSettings(session, campaignId, space.agent_id).data;
@@ -442,11 +457,25 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     try {
       // The draft is settled by the save itself, so a save whose put-live is refused does not
       // leave it standing over the script it kept.
-      await save.mutateAsync({ script: next, editedFrom, ...(proposal ? { proposalId: proposal.id } : {}) });
+      setSavedFromFlow(false);
+      // A reviewed draft is kept over the script shown beside it, so it sends that one's digest.
+      await save.mutateAsync(
+        proposal
+          ? { script: next, editedFrom, proposalId: proposal.id, expectedDigest: space.script_digest }
+          : { script: next, editedFrom, expectedDigest: openedDigest },
+      );
       closeEditor();
     } catch {
       // A refused save is `save.error`, rendered above.
     }
+  };
+
+  const reloadScript = async () => {
+    save.reset();
+    setEditing(false);
+    setShowing(null);
+    await reload();
+    setFlowKey((n) => n + 1);
   };
 
   // Pip's written draft, part by part: what the live view falls back to, and what "Review
@@ -513,7 +542,9 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
 
       {save.error != null && (
         <div className="mb-3">
-          {isScriptNeedsFix(save.error) ? (
+          {isScriptChangedElsewhere(save.error) && !savedFromFlow ? (
+            <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
+          ) : isScriptNeedsFix(save.error) ? (
             <ScriptNeedsFix holder={{ kind: "campaign", id: campaignId }} canWrite={canWrite} refusal={refusal} />
           ) : proposal?.status === "ready" && isPromptTooLong(save.error) ? (
             <TooLongDraft
@@ -612,7 +643,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                   className={SECONDARY_BUTTON_SM}
                   disabled={!canWrite}
                   title={refusal}
-                  onClick={() => setEditing(true)}
+                  onClick={openEditor}
                 >
                   Edit script
                 </button>
@@ -626,6 +657,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                 />
               </div>
               <CampaignFlow
+                key={flowKey}
                 campaignId={campaignId}
                 agentId={space.agent_id}
                 languages={flowLanguages}
@@ -634,9 +666,12 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                 refusal={refusal}
                 saving={save.isPending}
                 saveError={save.error}
-                onSave={async (next, editedFrom) => {
-                  await save.mutateAsync({ script: next, editedFrom });
+                stamp={space.script_digest}
+                onSave={async (next, opened) => {
+                  setSavedFromFlow(true);
+                  await save.mutateAsync({ script: next, ...opened });
                 }}
+                onReload={reloadScript}
                 mapping={ask.isPending}
                 versions={versions.data}
                 outcomesPending={space.step_outcomes_pending}

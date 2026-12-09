@@ -32,6 +32,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.engine_content import deletes_call_content
 from apps.api.compliance.processor_erasure import (
+    MANUAL_ERASURE_ASK_AGENTS,
+    MANUAL_ERASURE_ASK_CALLS,
     OVERDUE_AFTER_DAYS,
     record_answer,
     record_request_sent,
@@ -63,21 +65,18 @@ class _Ask:
     everything: str
 
 
-_CALLS: Final = (
-    "Please permanently delete all data for the calls listed below: recordings, call records, "
-    "transcripts and anything extracted from them. Confirm in writing, with the date."
-)
+_CALLS: Final = MANUAL_ERASURE_ASK_CALLS
 _ALL: Final = (
     "Please permanently delete everything you hold for this customer of ours. Confirm in "
     "writing, with the date."
 )
-_AGENTS: Final = (
-    "Please permanently delete the agents listed below with every call they ran: "
-    "recordings, transcripts and call data. Confirm in writing, with the date."
-)
 _ASKS: Final[dict[str, _Ask]] = {
-    "voice_engine": _Ask(holder="ThinnestAI", one_person=_CALLS, everything=_AGENTS),
-    "voice_engine_manual": _Ask(holder="Bolna", one_person=_CALLS, everything=_AGENTS),
+    "voice_engine": _Ask(
+        holder="ThinnestAI", one_person=_CALLS, everything=MANUAL_ERASURE_ASK_AGENTS
+    ),
+    "voice_engine_manual": _Ask(
+        holder="Bolna", one_person=_CALLS, everything=MANUAL_ERASURE_ASK_AGENTS
+    ),
     "telephony": _Ask(
         holder="The phone company",
         one_person=_CALLS,
@@ -123,6 +122,12 @@ class VendorDeletionOut(BaseModel):
     #: The day an unanswered task raises an alarm.
     due_at: datetime
     requested_at: datetime | None
+    #: Where the erasure job emailed the request itself, and when; `None` while it has not.
+    emailed_to: str | None
+    emailed_at: datetime | None
+    #: The erasure job began to email the request and cannot say whether it went: check the
+    #: sender's mailbox, then send it by hand or record it as sent.
+    email_unconfirmed: bool
     #: The vendor's ticket id, where it gave one.
     vendor_reference: str | None
     answered_at: datetime | None
@@ -158,7 +163,8 @@ class AnsweredIn(BaseModel):
 _DIRECTORY: Final = text("SELECT id, name FROM organizations ORDER BY id")
 _TASKS: Final = text(
     "SELECT id, processor, request_kind, status, vendor_refs, vendor_reference, note, "
-    "opened_at, requested_at, answered_at FROM processor_erasure_tasks "
+    "opened_at, requested_at, answered_at, email_claimed_at, emailed_at, emailed_to "
+    "FROM processor_erasure_tasks "
     "WHERE processor = ANY(:by_hand) AND (status IN ('open', 'requested') "
     "OR answered_at > now() - make_interval(days => :shown)) "
     # Unanswered first, so answers never push out a request somebody still has to send.
@@ -202,6 +208,11 @@ async def read_vendor_deletions(directory: AdminSession, _: Operator) -> VendorD
                     opened_at=row.opened_at,
                     due_at=row.opened_at + timedelta(days=OVERDUE_AFTER_DAYS),
                     requested_at=row.requested_at,
+                    emailed_to=row.emailed_to if row.emailed_at else None,
+                    emailed_at=row.emailed_at,
+                    email_unconfirmed=row.email_claimed_at is not None
+                    and row.emailed_at is None
+                    and row.status == "open",
                     vendor_reference=row.vendor_reference,
                     answered_at=row.answered_at,
                     note=row.note,

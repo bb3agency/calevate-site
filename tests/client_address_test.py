@@ -26,6 +26,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+from typing import Any
 
 import pytest
 from apps.api.core.auth import client_request_ip
@@ -39,6 +40,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from starlette.datastructures import Headers
 from starlette.requests import Request
+from tests.signup_support import signup_terms_body
 
 # RFC 5737 documentation ranges: unroutable, so a copy-paste into a real config is inert.
 CALLER_IP = "203.0.113.44"  # the browser
@@ -155,11 +157,12 @@ async def _signed_up_user() -> str:
     return f"dev:client:{user_id}"
 
 
-def _signup_body() -> dict[str, str]:
+def _signup_body() -> dict[str, Any]:
     return {
         "business_name": "Sunrise Dental",
         "slug": f"ip-{uuid.uuid4().hex[:8]}",
         "vertical_template": "clinic",
+        **signup_terms_body(),
     }
 
 

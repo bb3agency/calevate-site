@@ -2,7 +2,9 @@
 
 What a client is shown comes from the dial hold (`engine/outage.hold_is_on`), the same fact
 the dialler acts on, so the banner, the paused test-call button and a waiting campaign can
-never disagree with whether calls are actually going out. The client is told that one fact
+never disagree with whether calls are actually going out. The hold is per engine, so it is
+read on the engines this client's agents run on (D-1097): one engine failing shows no banner
+to a client whose calls go out on another. The client is told that one fact
 and when it began; not the route, the error class or the counts, which they cannot act on,
 and never the provider's name (D-679).
 

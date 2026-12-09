@@ -509,7 +509,15 @@ class Settings(BaseSettings):
     #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
     #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
     bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
-    #: The phone carrier our own call loop (`ENGINE=pipecat`) dials and answers on.
+    #: Whether Calevate's test lines (`trial_caller_number`, `forwarding_test_second_number`)
+    #: held in our Bolna account answer a caller with a short fixed message and hang up
+    #: (`apps/api/campaigns/platform_line_answer.py`). Off by default because every answered
+    #: call is billed by Bolna per minute and runs on our speech and model keys, and no client
+    #: pays for it.
+    bolna_trial_line_answers: bool = False
+    #: The phone carrier our own call loop (`ENGINE=pipecat`) searches and rents NEW numbers on.
+    #: A number already held stays on its own carrier, which its handle names, and everything
+    #: done with it goes there (`apps/api/engine/carriers.py`).
     carrier: Literal["plivo", "exotel"] = "plivo"
     plivo_auth_id: str | None = Field(default=None, max_length=64)
     plivo_auth_token: str | None = Field(default=None, max_length=128)
@@ -2103,28 +2111,38 @@ class Settings(BaseSettings):
     # off, nobody is. It is never per plan or per client. The amount is the founder's
     # decision, so it has no default figure: switching the fee on without one issues
     # nothing and alarms (`apps/workers/billing.issue_platform_fees`). Bounded like the list
-    # price above, to catch a misplaced decimal point before it reaches a client.
+    # price above, to catch a misplaced decimal point before it reaches a client. Whole
+    # paise, like every rupee amount a client pays here: the order is made for the amount
+    # rounded to paise and `platform_fee.record_payment` requires the payment to equal the
+    # fee, so a sub-paisa fee could never be settled and would pause outbound for good.
     platform_fee_enabled: bool = False
-    platform_fee_inr: Decimal | None = Field(default=None, gt=0, le=1_000_000)
+    platform_fee_inr: Decimal | None = Field(default=None, gt=0, le=1_000_000, decimal_places=2)
     #: THE PARTNER REFERRAL REWARD (D-1055), in rupees of calling credit, credited to the
     #: referring account when an account it referred makes its first payment. The founder's
     #: figure, so it has no default: unset, no amount is published anywhere and a reward that
     #: falls due raises `partner_reward_unpriced` for an operator. Capped below
     #: `billing/service.LARGE_GRANT_INR` so an automatic grant never needs the typed-twice
     #: confirmation a person's grant does.
-    partner_referral_reward_inr: Decimal | None = Field(default=None, ge=1, le=50_000)
+    partner_referral_reward_inr: Decimal | None = Field(
+        default=None, ge=1, le=50_000, decimal_places=2
+    )
 
     # THE PRICE OF ONE MORE CALL AT ONCE beyond what a client adds itself, in rupees a month
     # (W6.6). The founder's figure: ThinnestAI has not stated what concurrency above our
     # account's ceiling costs us (OPERATIONS question Q7), so there is no default, and the
     # Phone number screen says "not available yet" until it is set.
-    extra_call_line_inr_per_month: Decimal | None = Field(default=None, gt=0, le=100_000)
+    extra_call_line_inr_per_month: Decimal | None = Field(
+        default=None, gt=0, le=100_000, decimal_places=2
+    )
 
     # THE EXTRA BLOCK OF DASHBOARD AI a client may buy once a month from calling credit, in
     # rupees (`billing/ai_quota`). A client-facing price, so the founder's console setting
     # rather than a code constant (audit of 5 Nov 2026, G8-1); ₹500 is the figure the founder
-    # set. A block already bought keeps the amount it was bought at (its ledger row).
-    ai_overage_block_inr: Decimal = Field(default=Decimal("500.00"), gt=0, le=100_000)
+    # set. A block already bought keeps the amount it was bought at (its ledger row). Whole
+    # paise: the screen publishes it rounded and the purchase must echo it exactly.
+    ai_overage_block_inr: Decimal = Field(
+        default=Decimal("500.00"), gt=0, le=100_000, decimal_places=2
+    )
 
     # HOW OLD A LIST'S CONSENT MAY BE BEFORE A CAMPAIGN OVER IT IS REFUSED, in days.
     #

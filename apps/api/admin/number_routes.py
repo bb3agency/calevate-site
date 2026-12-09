@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from functools import partial
-from typing import Annotated, Any, Final, Literal, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, NumberProvider, engine_holding
@@ -68,6 +68,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.platform_config import committed_value
 from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
@@ -75,7 +76,12 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, get_engine, known_engine
 from apps.api.engine.hosted_platform import engine_number_console, engine_platform_label
 from apps.api.engine.thinnest_numbers import digits
-from apps.api.ops.config_service import current_revision, propagate, set_value
+from apps.api.ops.config_service import (
+    audit_config_write,
+    current_revision,
+    propagate,
+    set_value,
+)
 from apps.api.ops.trial_number import recorded_number_digits
 from apps.api.tenancy.engine_workspace import engine_has_workspaces, resolve_workspace
 
@@ -954,13 +960,12 @@ async def tenant_engine_numbers(
     # calls ring from (`engine_numbers.platform_lines`) is offered too, marked `test_line`.
     elsewhere = await recorded_number_digits() - set(recorded)
     line_agent = await engine_numbers.platform_line_agent()
+    lines = await engine_numbers.platform_lines(session)
     numbers: list[EngineNumberOut] = []
     other = 0
     answering: set[str] = set()
     for number, platform_held in held:
-        test_line = platform_held and engine_numbers.is_platform_line(
-            number.engine_number_ref or number.e164
-        )
+        test_line = platform_held and digits(number.engine_number_ref or number.e164) in lines
         if platform_held and digits(number.e164) in elsewhere:
             other += 1
             continue
@@ -1081,16 +1086,15 @@ async def record_tenant_engine_number(
     async with tenant_session(tenant_id) as scoped:
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
+        test_line = await engine_numbers.is_platform_line(scoped, payload.e164)
     cleared: list[_ClearedLine] = []
-    released = False
-    if engine_numbers.is_platform_line(payload.e164):
+    if test_line:
         # ANY NUMBER MAY BE GIVEN TO A CLIENT, the one Calevate's test calls ring from too
         # (founder, 3 Nov 2026). Giving it takes it off that use first, committed before
         # the record, so it is never both a client's line and a test line: free trials
         # place no test call until another number is set.
         cleared = await _release_platform_line(request, principal, payload.e164)
         tasks.add_task(propagate)
-        released = True
     try:
         async with tenant_session(tenant_id) as scoped:
             if not await service.tenant_exists(scoped, tenant_id):
@@ -1102,7 +1106,6 @@ async def record_tenant_engine_number(
                 direction=payload.direction,
                 agent_id=payload.agent_id,
                 purpose=payload.purpose,
-                platform_line_released=released,
             )
             await write_audit(
                 scoped,
@@ -1140,10 +1143,6 @@ async def record_tenant_engine_number(
         move_refusal=recorded.move_refusal,
         awaiting_price=recorded.awaiting_price,
     )
-
-
-#: The console settings that name a number Calevate's own test calls ring from.
-_PLATFORM_LINE_KEYS: Final = ("trial_caller_number", "forwarding_test_second_number")
 
 
 async def calls_on_platform_lines(session: AsyncSession) -> int:
@@ -1189,14 +1188,13 @@ async def _restore_platform_line(
                 expected_revision=line.revision,
             )
             if result.recorded:
-                await write_audit(
+                await audit_config_write(
                     glob,
-                    action="platform.config_set",
+                    result,
                     actor=principal,
-                    object_type="platform_settings",
-                    object_id=line.key,
                     ip=client_request_ip(request),
-                    summary={"config_key": line.key, "reason": "Restored: not given"},
+                    action="platform.config_set",
+                    reason="Restored: the number was not given",
                 )
 
 
@@ -1216,10 +1214,11 @@ async def _release_platform_line(
                 "A free-trial test call is on this number right now.",
                 remediation="Try again in a few minutes, once it ends.",
             )
-        settings = get_settings()
         cleared: list[_ClearedLine] = []
-        for key in _PLATFORM_LINE_KEYS:
-            named = getattr(settings, key)
+        for key in engine_numbers.PLATFORM_LINE_KEYS:
+            # Committed, not this process's cached settings: a line set on another
+            # process a moment ago must still be cleared before its number goes to a client.
+            named = await committed_value(glob, key)
             if not named or digits(named) != digits(e164):
                 continue
             result = await set_value(
@@ -1231,14 +1230,13 @@ async def _release_platform_line(
                 expected_revision=await current_revision(glob, key),
             )
             if result.recorded:
-                await write_audit(
+                await audit_config_write(
                     glob,
-                    action="platform.config_set",
+                    result,
                     actor=principal,
-                    object_type="platform_settings",
-                    object_id=key,
                     ip=client_request_ip(request),
-                    summary={"config_key": key, "reason": "Given to a client"},
+                    action="platform.config_set",
+                    reason="Given to a client",
                 )
                 cleared.append(_ClearedLine(key=key, value=named, revision=result.revision))
     return cleared

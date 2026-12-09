@@ -475,6 +475,7 @@ export function agentRow(over: Partial<Agent> = {}): Agent {
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
     caller_memory_available: true,
+    caller_memory_recaps: false,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -758,6 +759,7 @@ export const OWN_NUMBERS_OFF = {
   business_status: null,
   business_review_note: null,
   business_submitted_at: null,
+  business_details_by: "client",
   can_send_business_details: false,
   inr_per_month: null,
 } satisfies OwnNumbersStatus;

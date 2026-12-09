@@ -188,28 +188,43 @@ export function useSetLineActions(session: Session, lineId: string) {
   );
 }
 
-/** Save the script and put it live; `proposalId` settles the Pip draft it came from, and
- *  `editedFrom` is the script it was edited from: what Pip or a colleague saved since is kept. */
+/**
+ * A script to save. `expectedVersion` is the line's `version` the editor opened and
+ * `editedFrom` the script it showed then: what Pip or a colleague saved since is kept, and the
+ * save is refused (`script_changed_elsewhere`) only where a person changed the same words.
+ * `proposalId` settles the Pip draft it came from.
+ */
+export type LineScriptSave = {
+  script: CallScript;
+  expectedVersion: number;
+  editedFrom: CallScript;
+  proposalId?: string;
+};
+
+/** Save the script and put it live. */
 export function useSaveLineScript(session: Session, lineId: string) {
   return useLineMutation(
     session,
     lineId,
-    ({
-      script,
-      editedFrom,
-      proposalId,
-    }: {
-      script: CallScript;
-      editedFrom: CallScript;
-      proposalId?: string;
-    }) =>
+    ({ script, expectedVersion, editedFrom, proposalId }: LineScriptSave) =>
       apiRequest<InboundLine>(session, `${linePath(lineId)}/script`, {
         method: "PUT",
-        body: { script, edited_from: editedFrom, ...(proposalId ? { proposal_id: proposalId } : {}) },
+        body: {
+          script,
+          expected_version: expectedVersion,
+          edited_from: editedFrom,
+          ...(proposalId ? { proposal_id: proposalId } : {}),
+        },
       }),
     [],
     () => true,
   );
+}
+
+/** Read the line again, as a refused stale save asks; resolves once the newer copy is in. */
+export function useReloadInboundLine(session: Session, lineId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: inboundLineKeys.one(session.orgSlug, lineId) });
 }
 
 /** Put back one saved version, or the owner's own last one, and put the line live. */

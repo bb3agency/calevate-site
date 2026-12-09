@@ -228,7 +228,10 @@ class ThinnestCustomerData:
         """Erase one contact. Returns the recordings still queued (0 when all are gone)."""
         try:
             payload = await self._request(
-                workspace, "DELETE", f"/contacts/{contact_id}", route="/contacts/{id}"
+                workspace,
+                "DELETE",
+                f"/contacts/{quote(contact_id, safe='')}",
+                route="/contacts/{id}",
             )
         except EngineRejectedError as exc:
             # A 404 for the CONTACT (`not_found`) is the erasure's postcondition: it is

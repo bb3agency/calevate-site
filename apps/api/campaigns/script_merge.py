@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.campaigns.script_history import HolderKind
+from apps.api.campaigns.script_history import HolderKind, script_changed_elsewhere
 from apps.api.core.errors import ProblemError
 
 #: What names one entry of a list, so entries are matched by it and not by position.
@@ -166,11 +166,7 @@ async def onto_current(
         return script
     merged, clash = three_way(edited_from, script, current)
     if clash and await _person_since(session, kind, holder_id, edited_from, saved_by):
-        raise ProblemError.conflict(
-            "script_changed",
-            "The same part of this script was changed while you were editing it.",
-            remediation="Copy your words, reload the page, then make your change again.",
-        )
+        raise script_changed_elsewhere()
     return script if merged is None else merged
 
 

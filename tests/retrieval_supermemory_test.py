@@ -88,6 +88,19 @@ def attested_price() -> Any:
     install_llm_price_attestations(None)
 
 
+#: Tenants whose owner has NOT turned Pip on, for the one test that needs one. Every other
+#: test here drives the adapter with no session, so consent is answered without one.
+_WITHOUT_CONSENT: set[uuid.UUID] = set()
+
+
+@pytest.fixture(autouse=True)
+def _consent(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def may_reach(_session: Any, *, tenant_id: uuid.UUID) -> bool:
+        return tenant_id not in _WITHOUT_CONSENT
+
+    monkeypatch.setattr(supermemory_module, "account_content_may_reach_models", may_reach)
+
+
 class FakeTransport:
     """Box 3, without a socket. Records what was sent; answers what it was told to.
 
@@ -298,6 +311,23 @@ async def test_the_query_that_goes_out_carries_the_asking_tenants_tag() -> None:
     ((path, payload),) = transport.sent
     assert path == ASSUMED_CONTRACT.search_path
     assert payload[ASSUMED_CONTRACT.container_tags_key] == [f"tenant:{tenant_id}"]
+
+
+async def test_an_account_without_pip_on_is_never_searched_in_box_three() -> None:
+    """Box 3 embeds the question on a model provider; before the owner turns Pip on, the
+    question stays with our own store, as the dense arm's question vector does."""
+    tenant_id = uuid.uuid4()
+    _WITHOUT_CONSENT.add(tenant_id)
+    try:
+        transport = FakeTransport({ASSUMED_CONTRACT.results_key: []})
+        fallback = RecordingFallback()
+        result = await _retriever(transport, fallback=fallback).retrieve(
+            RetrievalRequest(tenant_id=tenant_id, question="do you deliver", tier="t3")
+        )
+    finally:
+        _WITHOUT_CONSENT.discard(tenant_id)
+    assert transport.sent == []
+    assert len(fallback.retrieved) == 1 and result.provider == "fallback-store"
 
 
 # --- degradation: box 3 is down, the dashboard still answers ---------------------------

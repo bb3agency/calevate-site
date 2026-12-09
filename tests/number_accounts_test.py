@@ -270,7 +270,7 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
 
 
 async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account(
-    engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+    engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch, platform_line: Any
 ) -> None:
     monkeypatch.setattr(get_settings(), "trial_caller_number", None)
     assert not trial_calling_ready()
@@ -280,6 +280,7 @@ async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account
     # Nothing to lend: any of our agents there may call out on it.
     assert await lend_trial_line("bolna:agent")
     # And it is never offered to a client.
+    await platform_line("trial_caller_number", number)
     _hold(monkeypatch, engines["bolna"], number)
     assert await number_accounts.free_numbers("bolna") == []
 

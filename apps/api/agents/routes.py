@@ -832,7 +832,9 @@ async def update_agent_route(
     # BEFORE the write, so an unavailable tier costs a 422 and no republish.
     llm_model: str | None = None
     if payload.set_llm_tier:
-        llm_model = await resolve_agent_tier(session, agent_id, payload.llm_tier)
+        llm_model = await resolve_agent_tier(
+            session, agent_id, payload.llm_tier, tenant_id=principal.tenant_id
+        )
     engine_model_id = (
         await engine_model_from_client(payload.engine_model_id)
         if payload.set_engine_model_id
@@ -1009,9 +1011,10 @@ async def archive_agent_route(
     openapi_extra=permission_meta("org:manage"),
     summary="Bring an agent back out of the archive (archived -> inactive)",
     description=(
-        "It comes back INACTIVE, not active. Nothing can prove the voice platform still "
-        "holds a retired agent's configuration, and the only thing that establishes it is "
-        "a publish — so activate it afterwards, deliberately."
+        "It comes back INACTIVE, not active: ready, not taking calls. The restore republishes "
+        "it, the account's knowledge included, and answers only once that publish has "
+        "succeeded; a refused publish leaves the agent archived and its problem is the "
+        "answer. Activate it afterwards, deliberately."
     ),
 )
 async def restore_agent_route(

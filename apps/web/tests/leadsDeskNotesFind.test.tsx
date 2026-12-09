@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
 import { ClientFind } from "@/app/c/[slug]/ClientFind";
@@ -6,8 +7,9 @@ import LeadDetailPage from "@/app/c/[slug]/leads/[leadId]/page";
 import LeadsPage from "@/app/c/[slug]/leads/page";
 import type { Me } from "@/lib/api/client";
 import type { Lead, LeadList, LeadTimelineEvent } from "@/lib/api/leads";
+import { leadStagesKeys } from "@/lib/api/leadStages";
 
-import { lensOf, renderClientPage, type ApiCall } from "./harness";
+import { PLATFORM_LEAD_STAGES, lensOf, renderClientPage, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 
 /**
@@ -227,5 +229,39 @@ describe("Find", () => {
     expect(find.method).toBe("POST");
     expect(JSON.parse(find.body ?? "{}")).toEqual({ q: "7345" });
     expect(calls.every((c) => !c.url.includes("7345"))).toBe(true);
+  });
+
+  it("names a person's stage by the business's own name once the names arrive", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await renderClientPage(
+      <ClientFind slug="acme" />,
+      {
+        "/v1/me": ME,
+        "/v1/agents": [],
+        "/v1/campaigns": [],
+        "/v1/inbound-lines": { lines: [] },
+        "/v1/lead-stages": PLATFORM_LEAD_STAGES,
+        "POST /v1/find": FOUND,
+      },
+      "acme",
+      client,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Find a person, call or screen" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Find a person, call or screen" }), {
+      target: { value: "7345" },
+    });
+    const dialog = screen.getByRole("dialog");
+    await within(dialog).findByText("శ్రీనివాస్");
+    await waitFor(() => expect(dialog.textContent).toContain("ends 7345 · Goal reached"));
+
+    // The owner names the stage (another tab, or the stages read landing late).
+    act(() => {
+      client.setQueryData(leadStagesKeys.client("acme"), {
+        stages: PLATFORM_LEAD_STAGES.stages.map((stage) =>
+          stage.key === "hot" ? { ...stage, label: "Site visit booked", named: true } : stage,
+        ),
+      });
+    });
+    await waitFor(() => expect(dialog.textContent).toContain("ends 7345 · Site visit booked"));
   });
 });

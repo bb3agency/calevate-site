@@ -455,6 +455,9 @@ describe("steps on the thread", () => {
     expect(consoleHref("//evil.example/x")).toBeNull();
     expect(consoleHref("https://evil.example")).toBeNull();
     expect(consoleHref("/c\\evil")).toBeNull();
+    // The URL parser strips tab and newline, so these would read as `//evil.example`.
+    expect(consoleHref("/\t/evil.example")).toBeNull();
+    expect(consoleHref("/\n/evil.example", "acme")).toBeNull();
     expect(consoleHref(null)).toBeNull();
     // The server's links are templates; the account fills them, and without one there is no link.
     expect(consoleHref("/c/{slug}/campaigns/c-1", "acme")).toBe("/c/acme/campaigns/c-1");

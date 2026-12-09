@@ -245,6 +245,8 @@ from apps.api.billing.engine_minutes import (
     record_engine_rate_key,
 )
 from apps.api.compliance.autodialer import (
+    A2P_CONFIRM_REMEDIATION,
+    A2P_CONFIRMABLE_RULES,
     A2P_DECLARATION_MISSING_RULE,
     A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE,
     A2P_NUMBER_UNDECLARED_RULE,
@@ -2440,10 +2442,12 @@ HealerHold = Literal["paused", "forwarded", "unsupported", "not_answering", "gon
 
 @runtime_checkable
 class ForwardsLine(Protocol):
-    """An adapter that can put every caller of an agent through to another phone, on a carrier
-    that moves a live call (`can_forward_line`). ThinnestAI forwards the number instead
-    (`apply_healer_silence`, D-743), and Bolna moves a call only when the agent's model decides
-    to, which is not a forward while the agent is what is broken."""
+    """An adapter that can put every caller of an agent through to another phone
+    (`can_forward_line`). Our own loop has the phone company move each call as it opens.
+    ThinnestAI forwards the number instead (`apply_healer_silence`, D-743). Bolna tells the agent
+    to hand every caller over with its transfer tool, which a broken model may not do
+    (`line_forward_best_effort`), and its numbers on our own Plivo account are forwarded by the
+    phone company as well (`healer/carrier_forwards.py`)."""
 
     async def forward_line(
         self,
@@ -2463,6 +2467,12 @@ def can_forward_line(engine: VoiceEngine) -> bool:
     return numbers_can_forward() or (
         isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
     )
+
+
+def line_forward_best_effort(engine: VoiceEngine) -> bool:
+    """Is the forward the agent's own hand-over rather than the phone company's? Then it works
+    only while the agent can still follow an instruction, and the screens say so."""
+    return getattr(engine, "forwards_line_by_agent", False) is True and can_forward_line(engine)
 
 
 def healer_forward_greeting(posture: DisclosurePosture, *, call_is_recorded: bool) -> str:
@@ -2540,6 +2550,13 @@ async def apply_healer_silence(
                 await speaker.override_call_script(target, **_credit_stop_words(speaker, row))
 
         await _tell_answering(session, row=row, tell=forward)
+        from apps.api.healer.carrier_forwards import forward_own_numbers
+
+        # The agent's hand-over depends on the agent; a number the phone company forwards does
+        # not, so each one that can be is forwarded there too.
+        await forward_own_numbers(
+            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=forward_to
+        )
         held = "forwarded"
     elif engine.capabilities.has("script_override"):
         await _override_answering(session, engine, row=row, **_credit_stop_words(engine, row))
@@ -2562,7 +2579,11 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
     whose wallet emptied meanwhile keeps a credit silence: the stamp is handed over rather
     than cleared, so the publish's own settle re-applies the credit stop."""
     from apps.api.compliance.service import credits_exhausted
+    from apps.api.healer.carrier_forwards import restore_own_numbers
 
+    # Before the stamp is read: a hold whose stamp was rolled back after the phone company moved
+    # the number is still given back, and a failure here raises before anything is changed.
+    await restore_own_numbers(session, tenant_id=tenant_id, agent_id=agent_id)
     next_reason = (
         INBOUND_SILENCE_CREDITS if await credits_exhausted(session, tenant_id=tenant_id) else None
     )
@@ -3527,6 +3548,7 @@ async def publish_agent(
     business_only: bool = ...,
     first_publish: bool = ...,
     in_client: bool = ...,
+    for_chat: bool = ...,
 ) -> str:
     """Typing only: a test copy is always made, so its handle is always returned."""
 
@@ -3542,6 +3564,7 @@ async def publish_agent(
     business_only: bool = ...,
     first_publish: bool = ...,
     in_client: bool = ...,
+    for_chat: bool = ...,
 ) -> str | None:
     """Typing only: None for an agent published without an engine agent of its own."""
 
@@ -3557,6 +3580,7 @@ async def publish_agent(
     business_only: bool = False,
     first_publish: bool = False,
     in_client: bool = False,
+    for_chat: bool = False,
 ) -> str | None:
     """Create or update the agent on the engine, VERIFY it, then record the mapping.
 
@@ -3587,6 +3611,10 @@ async def publish_agent(
     workspace's few engine agents, so it is refused `engine_agent_allowance_full` when none is
     free. A copy found in the other workspace than the one asked for is made again in the
     right one and the old one retired, so one agent never has two.
+
+    `for_chat` (with `onto_test_copy`) says the copy is refreshed for a typed chat, which
+    places no call, so the agreements are not asked of it (D-1116). The next test call through
+    the same copy republishes it without this flag and is asked them then.
 
     The routing row is written HERE, in the same transaction as `engine_agent_ref`,
     because the alternative — writing it from a webhook handler on first sight — means
@@ -3726,7 +3754,16 @@ async def publish_agent(
     # call rules and notices included — while it carries on taking calls. A document
     # re-accepted at a new version still gates going live, a test copy and outbound
     # dialling (`agreements_blocker`).
-    if onto_test_copy or agent["status"] != "live":
+    #
+    # Nor of a publish that leaves the agent off the phone (D-1116): getting a draft ready
+    # (`take_calls=False`, D-838) and every republish of a ready agent, and a test copy
+    # refreshed for a typed chat (`for_chat`). The agent then answers no number and the dial
+    # gate places calls only for `live`, so the Try it chat holds what the owner typed and
+    # nothing of any caller's, which is what the DPA is about. Going live is `take_calls`
+    # on an agent not yet live, and a test call republishes its copy without `for_chat`, so
+    # both are still refused here; every dial, test calls included, is refused again by
+    # `compliance.service.account_dial_blockers`.
+    if (onto_test_copy and not for_chat) or (take_calls and agent["status"] != "live"):
         await assert_agreements_accepted(session, tenant_id=tenant_id)
     # A FREE-TRIAL ACCOUNT'S AGENT PLACES TEST CALLS AND ANSWERS NOTHING (D-697): it has no
     # number until it pays, so an answer-only agent is refused with the step that unlocks it.
@@ -4448,6 +4485,7 @@ def _variant_config(
         update={
             "agent_id": str(variant_id),
             "name": f"{agent['name']} [variant {label}]",
+            "speaker_name": str(agent["name"]),
             "system_prompt": _script_for(engine, _arm_script(agent, body)),
             # The arm's body keeps its own outline; the agent's steps are not the arm's.
             "script_steps": (),
@@ -4837,6 +4875,7 @@ async def line_config(
         holder_fields={
             "holder": str(line_id),
             "name": f"{agent['name']} · {line.name}",
+            "speaker_name": str(agent["name"]),
             "direction": "inbound",
             # It also places its voice's call-backs and lead calls (D-1019 D2).
             "places_call_backs": True,
@@ -5380,7 +5419,13 @@ async def campaign_agent_row(
     if script is not None:
         collect = await campaign_collect_fields(session, campaign_id)
         script = asking_only_noted(script, collect)
-        body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+        # The campaign's languages, not the agent's: the compile keeps only the step examples
+        # in the call's languages, so a campaign set to speak another language would lose
+        # the examples written in it.
+        speaks = _call_languages(
+            cast(AgentRow, apply_overrides(dict(agent), camp.settings_overrides))
+        )
+        body = compile_call_script(script, collect=collect, languages=speaks)
         row = _line_agent_row(agent, script, body)
     held = cast(
         AgentRow,
@@ -5394,7 +5439,46 @@ async def campaign_agent_row(
     # holds none of its own and calls out on one lent to it for each call (`dispatch_call`).
     held["direction"] = "outbound"
     held["has_phone_number"] = False
+    if held["language_primary"] != agent["language_primary"]:
+        held = await _notices_in(session, held, language=str(held["language_primary"]))
     return held
+
+
+async def _notices_in(session: AsyncSession, row: AgentRow, *, language: str) -> AgentRow:
+    """`row` with its notice sentences in `language`, for a campaign whose script language is
+    not its agent's: the agent's own are written in the agent's language and would open a
+    call in another. From the templates a new agent in that language is born with, as an
+    agent's own language change rewrites them (`lifecycle._rewrite_notices`)."""
+    # Imported here: both reach this module (`voice_pick` through the voice catalogue,
+    # `compliance.disclosure` through `optout` and ingest).
+    from apps.api.agents.voice_pick import voice_gender
+    from apps.api.compliance.disclosure import (
+        ai_disclosure_for,
+        bundled_disclosure_line,
+        caller_memory_notice_for,
+        recording_notice_for,
+    )
+
+    ai_line = ai_disclosure_for(
+        language=language,
+        business=str(row.get("business_name") or ""),
+        name=str(row["name"]),
+        gender=await voice_gender(session, row["engine_voice_id"]),
+        body=row["prompt"],
+    )
+    recording_line = recording_notice_for(language=language)
+    return cast(
+        AgentRow,
+        {
+            **row,
+            "ai_disclosure_line": ai_line,
+            "recording_notice_line": recording_line,
+            "caller_memory_notice_line": caller_memory_notice_for(language=language),
+            "disclosure_line": bundled_disclosure_line(
+                ai_disclosure_line=ai_line, recording_notice_line=recording_line
+            ),
+        },
+    )
 
 
 async def campaign_config(
@@ -5432,6 +5516,7 @@ async def campaign_config(
         holder_fields={
             "holder": f"campaign:{campaign_id}",
             "name": f"{agent['name']} · {holder.name}"[:200],
+            "speaker_name": str(agent["name"]),
             "action_tools": tools,
         },
     )
@@ -5585,6 +5670,9 @@ async def _campaign_publishable(
     config = await campaign_config(
         session, tenant_id=tenant_id, campaign_id=holder.campaign_id, agent=agent
     )
+    # The campaign may speak a language of its own (`campaigns/settings`), which is the one
+    # its calls and notices are in.
+    refuse_unoffered_language(config.language_primary, tenant_id=tenant_id)
     refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
     return agent, engine, config
@@ -6674,7 +6762,11 @@ async def _refuse_undeclared_caller(
     if undeclared is not None:
         rule, reason = undeclared
         log.info("dial_refused_undeclared_number", extra={"agent_id": str(agent_id), "rule": rule})
-        raise ProblemError.business_rule(rule, reason)
+        raise ProblemError.business_rule(
+            rule,
+            reason,
+            remediation=A2P_CONFIRM_REMEDIATION if rule in A2P_CONFIRMABLE_RULES else None,
+        )
 
 
 async def _holder_caller(
@@ -8694,6 +8786,7 @@ __all__ = [
     "in_call_model",
     "lift_healer_silence",
     "line_config",
+    "line_forward_best_effort",
     "number_inbound_line",
     "number_on_inbound_line",
     "number_stayed_behind",

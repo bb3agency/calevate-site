@@ -911,6 +911,83 @@ async def test_a_call_nobody_was_rung_for_starts_no_follow_up() -> None:
     assert len(started) == 1
 
 
+async def test_a_call_step_of_a_run_with_no_lead_keeps_its_retries() -> None:
+    """A run started from a call that filed no lead still has the number it rings; the
+    step's retries are booked for it as for any other run."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id, retries=1, retry_minutes=30)
+    async with tenant_session(tenant_id) as session:
+        version_id = (await service.get(session, follow_up_id)).live_version_id
+        assert version_id is not None
+        live = await runner.version(session, version_id)
+        started = await runner.start_run(
+            session,
+            tenant_id=tenant_id,
+            follow_up=live,
+            lead_id=None,
+            phone_e164=_phone(),
+            trigger_ref="manual:no-lead",
+        )
+    assert started.run is not None
+    run_id = started.run.id
+    await runner.drive(tenant_id, run_id)
+    outcome = await _tick(tenant_id)
+    assert outcome["dialled"] == 1, outcome
+    assert (runner.callback_key(run_id, "s1", 1), "scheduled") in await _callbacks_of(
+        tenant_id, run_id
+    ), "the next try is booked when this one is dialled"
+
+
+async def test_results_count_each_lead_once_per_step() -> None:
+    """A step's "reached" is every lead that got to it, and each lead leaves it by one exit:
+    a call answered on its retry is answered, not also not reached."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id, retries=1)
+    run_ids = []
+    for _ in range(3):
+        lead_id, _p = await _lead(tenant_id, agent_id)
+        run_ids.append(await _start_another(tenant_id, follow_up_id, lead_id))
+    async with tenant_session(tenant_id) as session:
+        runs = [await runner.load_run(session, r) for r in run_ids]
+        assert all(runs)
+        first, second, third = runs
+        assert first is not None and second is not None and third is not None
+        # One answered at once, one answered on its retry, one never reached.
+        await runner.record(session, first, step_id="s1", kind="call", result="answered")
+        await runner.record(session, second, step_id="s1", kind="call", result="no_answer")
+        await runner.record(
+            session, second, step_id="s1", kind="call", result="answered", attempt=1
+        )
+        await runner.record(session, third, step_id="s1", kind="call", result="no_answer")
+        await runner.record(
+            session, third, step_id="s1", kind="call", result="no_answer", attempt=1
+        )
+        found = await service.results(session, follow_up_id)
+    s1 = next(s for s in found.steps if s.step_id == "s1")
+    assert s1.reached == 3
+    assert s1.exits == {"answered": 2, "not_reached": 1}
+
+
+async def _start_another(tenant_id: UUID, follow_up_id: UUID, lead_id: UUID) -> UUID:
+    async with tenant_session(tenant_id) as session:
+        outcome = await service.start_leads(
+            session, follow_up_id, tenant_id=tenant_id, lead_ids=[lead_id]
+        )
+        assert outcome.started == 1
+        return UUID(
+            str(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT id FROM follow_up_runs WHERE follow_up_id = :f AND lead_id = :l"
+                        ),
+                        {"f": follow_up_id, "l": lead_id},
+                    )
+                ).scalar_one()
+            )
+        )
+
+
 async def test_a_booked_call_names_the_follow_up_that_booked_it() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _call_follow_up(tenant_id, agent_id)
@@ -947,6 +1024,49 @@ async def test_an_answered_call_takes_the_answered_exit_and_calls_off_the_retry(
     assert (runner.callback_key(run_id, "s1", 1), "cancelled") in await _callbacks_of(
         tenant_id, run_id
     )
+
+
+async def test_a_repeated_call_ended_never_moves_the_next_call_step() -> None:
+    """The call-ended job can run twice for one call (a retry after its commit). The second
+    pass must not read the first step's call as an outcome of the call step it moved to."""
+    tenant_id, agent_id = await _dialable_tenant()
+    steps = [
+        {
+            "id": "s1",
+            "kind": "call",
+            "agent_id": str(agent_id),
+            "next": {"answered": "s2", "not_reached": None},
+        },
+        {
+            "id": "s2",
+            "kind": "call",
+            "agent_id": str(agent_id),
+            "next": {"answered": "s3", "not_reached": None},
+        },
+        {"id": "s3", "kind": "end", "goal": True},
+    ]
+    follow_up_id = await publish(tenant_id, steps=steps)
+    lead_id, _ = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    await _tick(tenant_id)
+    call_id = (await _run(tenant_id, follow_up_id))["waiting_call_id"]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'completed' WHERE id = :c"), {"c": call_id}
+        )
+        assert await runner.on_call_ended(session, call_id=call_id) == [run_id]
+    await runner.drive(tenant_id, run_id)
+    assert (runner.callback_key(run_id, "s2", 0), "scheduled") in await _callbacks_of(
+        tenant_id, run_id
+    )
+    async with tenant_session(tenant_id) as session:
+        assert await runner.on_call_ended(session, call_id=call_id) == []
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"]) == ("waiting", "s2")
+    assert (runner.callback_key(run_id, "s2", 0), "scheduled") in await _callbacks_of(
+        tenant_id, run_id
+    ), "the second step's call is still booked"
 
 
 async def test_a_retry_after_they_answered_elsewhere_is_answered() -> None:
@@ -1516,6 +1636,41 @@ async def test_a_queued_new_lead_run_keeps_the_after_hours_hold() -> None:
     assert [k for k, _s in await _callbacks_of(tenant_id, run_id)] == [
         runner.callback_key(run_id, "s2", 0)
     ]
+
+
+async def test_a_released_lead_paused_before_its_call_is_called_on_resume() -> None:
+    """A held lead the client released has its call booked under the run's key. A pause
+    calls that booking off; the resume must book it again, as it does for any other run,
+    rather than leave the run waiting for a release that already happened."""
+    from apps.api.ingest import lead_policy
+
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id)
+    lead_id, _p = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    async with tenant_session(tenant_id) as session:
+        run = await runner.load_run(session, run_id)
+        assert run is not None
+        await session.execute(
+            text("UPDATE follow_up_runs SET wake_at = NULL WHERE id = :r"), {"r": run_id}
+        )
+        await runner.record(session, run, step_id="s1", kind="held", result="held_for_release")
+        hold_id = await lead_policy.hold_lead(
+            session, tenant_id=tenant_id, lead_id=lead_id, agent_id=agent_id, source="webhook"
+        )
+    assert hold_id is not None
+    async with tenant_session(tenant_id) as session:
+        await lead_policy.release_held(session, tenant_id=tenant_id, hold_id=hold_id, user_id=None)
+        await service.pause(session, follow_up_id)
+    assert await _callbacks_of(tenant_id, run_id) == [
+        (runner.callback_key(run_id, "s1", 0), "cancelled")
+    ]
+    async with tenant_session(tenant_id) as session:
+        await service.resume(session, follow_up_id, tenant_id=tenant_id)
+    await runner.drive(tenant_id, run_id)
+    booked = await _callbacks_of(tenant_id, run_id)
+    assert booked[-1][1] == "scheduled", booked
+    assert booked[-1][0].startswith(runner.callback_key(run_id, "s1", 0) + ":")
 
 
 async def test_a_lead_source_condition_needs_a_new_lead_trigger() -> None:

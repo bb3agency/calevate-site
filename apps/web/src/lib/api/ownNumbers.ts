@@ -24,6 +24,7 @@ import { asciiDigits } from "@/lib/phoneNumber";
 
 import { accountAction, withAccountCode } from "./accountCode";
 import { agentKeys } from "./agents";
+import { callingNumbersKey } from "./autodialerNotice";
 import { apiRequest, type Session } from "./client";
 import { goLiveKey } from "./goLive";
 import type { components } from "./schema";
@@ -35,6 +36,8 @@ export type OwnNumberCity = Schemas["CityOut"];
 export type OwnAvailableNumber = Schemas["AvailableOwnNumberOut"];
 export type OwnAvailableNumbers = Schemas["AvailableOwnNumbersOut"];
 export type PurchaseOwnNumberIn = Schemas["PurchaseOwnNumberIn"];
+/** The calling-numbers statement ticked on a purchase (D-1116). */
+export type CallingNumbersAtPurchase = Schemas["CallingNumbersAtPurchaseIn"];
 export type PurchasedOwnNumber = Schemas["PurchasedOwnNumberOut"];
 export type ReleasedOwnNumber = Schemas["ReleasedOwnNumberOut"];
 export type BusinessDetailsSent = Schemas["BusinessDetailsSentOut"];
@@ -187,6 +190,8 @@ export function usePurchaseOwnNumber(session: Session) {
       void client.invalidateQueries({ queryKey: agentKeys.allDetails(session.orgSlug) });
       // The go-live guide's number step; it is on no live topic.
       void client.invalidateQueries({ queryKey: goLiveKey(session.orgSlug) });
+      // A new number is unconfirmed, or confirmed with the purchase (D-1116).
+      void client.invalidateQueries({ queryKey: callingNumbersKey(session.orgSlug) });
     },
   });
 }
@@ -207,6 +212,8 @@ export function useReleaseOwnNumber(session: Session) {
       void client.invalidateQueries({ queryKey: agentKeys.allDetails(session.orgSlug) });
       // Releasing the last number undoes the go-live guide's number step.
       void client.invalidateQueries({ queryKey: goLiveKey(session.orgSlug) });
+      // A released number is no longer one to confirm.
+      void client.invalidateQueries({ queryKey: callingNumbersKey(session.orgSlug) });
     },
   });
 }

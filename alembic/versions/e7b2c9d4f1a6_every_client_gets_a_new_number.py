@@ -1,7 +1,7 @@
 """Every client gets a new number: its papers, its place in line, and one rent (D-1117)
 
 Revision ID: e7b2c9d4f1a6
-Revises: a6d1f8b3e5c7
+Revises: e4b7c2a19d63
 Create Date: 2026-12-03 23:00:00.000000
 
 * `number_applications`: one business's documents at one account a number is rented from. One row
@@ -27,7 +27,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e7b2c9d4f1a6"
-down_revision: str | None = "a6d1f8b3e5c7"
+down_revision: str | None = "e4b7c2a19d63"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -5310,7 +5310,7 @@ export interface paths {
         put?: never;
         /**
          * Bring an agent back out of the archive (archived -> inactive)
-         * @description It comes back INACTIVE, not active. Nothing can prove the voice platform still holds a retired agent's configuration, and the only thing that establishes it is a publish — so activate it afterwards, deliberately.
+         * @description It comes back INACTIVE, not active: ready, not taking calls. The restore republishes it, the account's knowledge included, and answers only once that publish has succeeded; a refused publish leaves the agent archived and its problem is the answer. Activate it afterwards, deliberately.
          */
         post: operations["restore_agent_route_v1_agents__agent_id__restore_post"];
         delete?: never;
@@ -6854,7 +6854,7 @@ export interface paths {
         put?: never;
         /**
          * Create a self-serve tenant for the signed-in user (D-34, FLOWS §2)
-         * @description The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853).
+         * @description The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853). The agreements and the no-cold-calls pledge the form showed (`GET /v1/public/signup-terms`) are recorded in the same transaction, accepted by the new owner; a version that is no longer current is refused and no account is made.
          */
         post: operations["signup_v1_auth_signup_post"];
         delete?: never;
@@ -8622,7 +8622,8 @@ export interface paths {
         put?: never;
         /**
          * Put back the opening the test's winner replaced
-         * @description Saved in its own transaction, then put on the calls as any script save is.
+         * @description Saved in its own transaction, then put on the calls through the script Save's own
+         *     put-live: past the script checks, and queued while the engine is not answering.
          */
         post: operations["undo_opening_v1_campaigns__campaign_id__opening_test_undo_post"];
         delete?: never;
@@ -9373,7 +9374,7 @@ export interface paths {
         put?: never;
         /**
          * End one of this campaign's test calls that is still ringing or connected
-         * @description Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the engine cannot end calls.
+         * @description Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the call's engine or line cannot end it, `call_not_endable_yet` when it cannot be ended until it connects.
          */
         post: operations["end_campaign_test_call_v1_campaigns__campaign_id__test_calls__call_id__end_post"];
         delete?: never;
@@ -17395,6 +17396,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/signup-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The agreements and the no-cold-calls pledge the signup form asks for
+         * @description The four agreements with their current versions and the wording the owner agrees to, and the current no-cold-calls pledge. `POST /v1/auth/signup` records both against the new account's owner and refuses a version that is no longer current.
+         */
+        get: operations["read_signup_terms_v1_public_signup_terms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/status": {
         parameters: {
             query?: never;
@@ -17644,6 +17665,27 @@ export interface paths {
         get: operations["get_test_call_v1_trial_calls__call_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trial/own-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whether this account already said a number is its own, so the tick starts ticked
+         * @description A read sent as a POST for the reason the body gives. Answers only for this account's
+         *     own attestations, by keyed reference; a number it cannot read is simply not attested.
+         */
+        post: operations["read_own_number_v1_trial_own_number_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19112,6 +19154,11 @@ export interface components {
              * @default false
              */
             caller_memory_paused: boolean;
+            /**
+             * Caller Memory Recaps
+             * @default false
+             */
+            caller_memory_recaps: boolean;
             /** Caller Memory Statement */
             caller_memory_statement?: string | null;
             /**
@@ -22728,6 +22775,8 @@ export interface components {
             /** Attested Version */
             attested_version: number | null;
             blocker: components["schemas"]["DeclarationBlockerOut"] | null;
+            /** Confirmed Clis */
+            confirmed_clis: string[];
             /** Declared Clis */
             declared_clis: string[];
             /** Effective */
@@ -22747,8 +22796,24 @@ export interface components {
             rented_numbers: string[];
             /** State */
             state: string | null;
+            /** Unconfirmed Rented */
+            unconfirmed_rented: string[];
             /** Undeclared Clis */
             undeclared_clis: string[];
+        };
+        /**
+         * CallingNumbersAtPurchaseIn
+         * @description The calling-numbers confirmation ticked on the purchase (D-941, D-1116): the same
+         *     statement as the calling-numbers screen, over the numbers it listed, which are those
+         *     already confirmed plus the one being bought.
+         */
+        CallingNumbersAtPurchaseIn: {
+            /** Attestation Sha256 */
+            attestation_sha256: string;
+            /** Attestation Version */
+            attestation_version: number;
+            /** Declared Clis */
+            declared_clis: string[];
         };
         /**
          * CallsKeptOut
@@ -28613,6 +28678,8 @@ export interface components {
         };
         /** FallbackPhoneOut */
         FallbackPhoneOut: {
+            /** Forwarding Best Effort */
+            forwarding_best_effort: boolean;
             /** Forwarding Supported */
             forwarding_supported: boolean;
             /** Phone E164 */
@@ -30224,6 +30291,11 @@ export interface components {
             enabled: boolean;
             /** Escalated Incidents */
             escalated_incidents: number;
+            /**
+             * Line Forwarding
+             * @enum {string}
+             */
+            line_forwarding: "forwarded" | "best_effort" | "message";
             metrics: components["schemas"]["HealerMetricsOut"];
             /** Open Incidents */
             open_incidents: number;
@@ -30943,6 +31015,8 @@ export interface components {
         /** InboundLineScriptIn */
         InboundLineScriptIn: {
             edited_from?: components["schemas"]["CallScript"] | null;
+            /** Expected Version */
+            expected_version: number;
             /** Proposal Id */
             proposal_id?: string | null;
             script: components["schemas"]["CallScript"];
@@ -30991,6 +31065,8 @@ export interface components {
             automatic: boolean;
             /** Component */
             component: ("calls" | "dashboard" | "numbers" | "assistant") | null;
+            /** Engine Label */
+            engine_label?: string | null;
             /** Escalated At */
             escalated_at: string | null;
             /** Finding */
@@ -35510,6 +35586,16 @@ export interface components {
             /** Workspaces */
             workspaces: components["schemas"]["StudioWorkspaceOut"][];
         };
+        /** OwnNumberIn */
+        OwnNumberIn: {
+            /** Number */
+            number: string;
+        };
+        /** OwnNumberOut */
+        OwnNumberOut: {
+            /** Attested */
+            attested: boolean;
+        };
         /**
          * OwnNumbersStatusOut
          * @description Where this account stands on the way to buying a number, in the screen's order.
@@ -35521,6 +35607,12 @@ export interface components {
             available: boolean;
             /** Blocker */
             blocker: string | null;
+            /**
+             * Business Details By
+             * @default client
+             * @enum {string}
+             */
+            business_details_by: "client" | "our_team";
             /** Business Review Note */
             business_review_note: string | null;
             /** Business Status */
@@ -37843,6 +37935,7 @@ export interface components {
         PurchaseOwnNumberIn: {
             /** Agent Id */
             agent_id?: string | null;
+            calling_numbers?: components["schemas"]["CallingNumbersAtPurchaseIn"] | null;
             /**
              * Direction
              * @default both
@@ -37860,6 +37953,11 @@ export interface components {
         PurchasedOwnNumberOut: {
             /** Attachment */
             attachment: string;
+            /**
+             * Calling Number Confirmed
+             * @default false
+             */
+            calling_number_confirmed: boolean;
             /** E164 */
             e164: string;
             /** First Period */
@@ -40198,6 +40296,8 @@ export interface components {
         /** ScriptIn */
         ScriptIn: {
             edited_from?: components["schemas"]["CallScript"] | null;
+            /** Expected Digest */
+            expected_digest: string;
             /** Proposal Id */
             proposal_id?: string | null;
             script: components["schemas"]["CallScript"];
@@ -40921,6 +41021,16 @@ export interface components {
             /** Self Serve Signup */
             self_serve_signup: boolean;
         };
+        /**
+         * SignupAgreementsIn
+         * @description The first tick: every agreement, at the version the form was served.
+         */
+        SignupAgreementsIn: {
+            /** Documents */
+            documents: components["schemas"]["SignupDocumentIn"][];
+            /** Statement Version */
+            statement_version: string;
+        };
         /** SignupCompleteIn */
         SignupCompleteIn: {
             /** Code */
@@ -40940,8 +41050,30 @@ export interface components {
             /** Subject Id */
             subject_id: string;
         };
+        /** SignupDocumentIn */
+        SignupDocumentIn: {
+            /** Slug */
+            slug: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * SignupDocumentOut
+         * @description One agreement the signup form asks for, at the version a signup must echo.
+         */
+        SignupDocumentOut: {
+            /** Href */
+            href: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
         /** SignupIn */
         SignupIn: {
+            agreements: components["schemas"]["SignupAgreementsIn"];
             /** Billing Email */
             billing_email?: string | null;
             /** Business Name */
@@ -40954,6 +41086,7 @@ export interface components {
              * @enum {string}
              */
             plan_tier: "self_serve" | "trial";
+            pledge: components["schemas"]["SignupPledgeIn"];
             /** Slug */
             slug?: string | null;
             /** Vertical Template */
@@ -40979,6 +41112,16 @@ export interface components {
              */
             tenant_id: string;
         };
+        /**
+         * SignupPledgeIn
+         * @description The second tick: the no-cold-calls pledge, as the form was served it.
+         */
+        SignupPledgeIn: {
+            /** Text Sha256 */
+            text_sha256: string;
+            /** Version */
+            version: number;
+        };
         /** SignupStartIn */
         SignupStartIn: {
             /**
@@ -40986,6 +41129,27 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /**
+         * SignupTermsOut
+         * @description What the signup form's two ticks agree to (D-855: two promises, two ticks).
+         *
+         *     Every string is the server's, so the versions a signup echoes are the ones the person
+         *     was shown, and a form left open across a publication is refused rather than recorded.
+         */
+        SignupTermsOut: {
+            /** Acceptance Statement */
+            acceptance_statement: string;
+            /** Acceptance Statement Version */
+            acceptance_statement_version: string;
+            /** Documents */
+            documents: components["schemas"]["SignupDocumentOut"][];
+            /** Pledge Text */
+            pledge_text: string;
+            /** Pledge Text Sha256 */
+            pledge_text_sha256: string;
+            /** Pledge Version */
+            pledge_version: number;
         };
         /** SizeOut */
         SizeOut: {
@@ -43559,8 +43723,6 @@ export interface components {
              * @default 0
              */
             waiting_tests: number;
-            /** Waiting Update */
-            waiting_update?: string | null;
         };
         /**
          * TestFixHolderOut
@@ -45497,6 +45659,12 @@ export interface components {
              * Format: date-time
              */
             due_at: string;
+            /** Email Unconfirmed */
+            email_unconfirmed: boolean;
+            /** Emailed At */
+            emailed_at: string | null;
+            /** Emailed To */
+            emailed_to: string | null;
             /** Holder */
             holder: string;
             /** Note */
@@ -46934,6 +47102,8 @@ export interface components {
             script: components["schemas"]["CallScript"] | null;
             /** Script Details */
             script_details?: string[];
+            /** Script Digest */
+            script_digest: string;
             /** Script Live Version */
             script_live_version: number | null;
             /** Source Ids */
@@ -63591,6 +63761,13 @@ export interface operations {
                     "application/json": components["schemas"]["WorkspaceOut"];
                 };
             };
+            /** @description The script changed since the editor opened it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description RFC-9457 problem+json */
             default: {
                 headers: {
@@ -70168,6 +70345,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InboundLineOut"];
                 };
+            };
+            /** @description The script changed since the editor opened it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC 9457 problem+json */
             422: {
@@ -79584,6 +79768,35 @@ export interface operations {
             };
         };
     };
+    read_signup_terms_v1_public_signup_terms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupTermsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_status_v1_public_status_get: {
         parameters: {
             query?: never;
@@ -80073,6 +80286,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCallOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_own_number_v1_trial_own_number_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnNumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnNumberOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

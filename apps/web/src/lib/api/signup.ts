@@ -138,3 +138,44 @@ export function useSignup() {
       }),
   });
 }
+
+export type SignupTerms = Schemas["SignupTermsOut"];
+
+export const SIGNUP_TERMS_PATH = "/v1/public/signup-terms";
+export const SIGNUP_TERMS_QUERY_KEY = ["public", "signup-terms"] as const;
+
+/**
+ * The agreements and the no-cold-calls pledge the form's two ticks accept, at the versions
+ * the signup must echo. Read as nobody: the route reads nothing about its caller.
+ */
+export function useSignupTerms(): UseQueryResult<SignupTerms> {
+  return useQuery({
+    queryKey: SIGNUP_TERMS_QUERY_KEY,
+    queryFn: () => apiRequest<SignupTerms>({ orgSlug: "" }, SIGNUP_TERMS_PATH),
+    staleTime: Infinity,
+  });
+}
+
+/** The refusals that mean a document or the pledge changed while the form was open. */
+const STALE_TERMS_CODES: ReadonlySet<string> = new Set([
+  "legal_version_not_current",
+  "legal_statement_not_current",
+  "outbound_pledge_version_stale",
+]);
+
+/** Did the signup fail because what the form showed is no longer current? Then the form
+ * reads the texts again and asks for the ticks again. */
+export function isSignupTermsStale(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && STALE_TERMS_CODES.has(error.code);
+}
+
+/** What the two ticks put in the request: the server's own versions, echoed. */
+export function signupTermsPayload(terms: SignupTerms): Pick<SignupIn, "agreements" | "pledge"> {
+  return {
+    agreements: {
+      documents: terms.documents.map((doc) => ({ slug: doc.slug, version: doc.version })),
+      statement_version: terms.acceptance_statement_version,
+    },
+    pledge: { version: terms.pledge_version, text_sha256: terms.pledge_text_sha256 },
+  };
+}

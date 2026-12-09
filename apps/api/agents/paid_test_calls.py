@@ -413,7 +413,12 @@ async def copy_call_live(session: AsyncSession, agent_id: UUID) -> bool:
 
 
 async def refresh_test_copy(
-    *, tenant_id: UUID, agent_id: UUID, business: bool = False, in_client: bool | None = None
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    business: bool = False,
+    in_client: bool | None = None,
+    for_chat: bool = False,
 ) -> str:
     """Republish the agent's current config onto its test copy (made again if it is gone) and
     mark it used, in its own committed transaction, before the call or chat that goes through
@@ -424,6 +429,9 @@ async def refresh_test_copy(
     call from the client's own number (D-1020); False in our developer workspace, for one on
     the shared test line; None wherever it already is (a chat, which places no call), and in
     ours when there is none.
+
+    `for_chat` is a refresh for a typed chat, which is not asked the agreements (D-1116,
+    `publish_agent`); a test call's refresh never passes it.
 
     Refused as `trial_line_busy` while a test call may be on the copy (`copy_call_live`);
     that call would hold the shared line anyway, so the dial behind this could not ring."""
@@ -449,6 +457,7 @@ async def refresh_test_copy(
             onto_test_copy=True,
             business_only=business,
             in_client=in_client,
+            for_chat=for_chat,
         )
         await session.execute(
             text(
@@ -479,7 +488,9 @@ async def business_copy_ref(*, tenant_id: UUID, agent_id: UUID) -> str:
         ).first()
         if row is not None and row.business_only and await copy_call_live(session, agent_id):
             return str(row.engine_agent_ref)
-    return await refresh_test_copy(tenant_id=tenant_id, agent_id=agent_id, business=True)
+    return await refresh_test_copy(
+        tenant_id=tenant_id, agent_id=agent_id, business=True, for_chat=True
+    )
 
 
 async def agent_test_ref(*, tenant_id: UUID, agent_id: UUID, own_ref: str | None) -> str:

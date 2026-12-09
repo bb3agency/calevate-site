@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageHeader } from "@/components/console/pageHeader";
 import {
@@ -148,6 +148,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
   const create = useCreateInboundLine(session);
   useActionFeedback(create, { errorDisplay: "inline" });
   const [agentId, setAgentId] = useState("");
+  const onePress = useOnePress();
 
   if (agents.isLoading) return <Skeleton rows={1} label="Loading your agents" />;
   if (!agents.data) {
@@ -172,9 +173,11 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
       className="space-y-3 rounded-card border border-line p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        create.mutate(
-          { agent_id: chosen },
-          { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)) },
+        onePress((release) =>
+          create.mutate(
+            { agent_id: chosen },
+            { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)), onError: release },
+          ),
         );
       }}
     >
@@ -199,12 +202,12 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
         <ActionButton
           type="submit"
           variant="primary-sm"
-          status={create.isPending ? "pending" : "idle"}
+          status={create.isPending || create.isSuccess ? "pending" : "idle"}
           pendingLabel="Starting…"
         >
           Start the line
         </ActionButton>
-        <ActionButton variant="secondary-sm" disabled={create.isPending} onClick={onCancel}>
+        <ActionButton variant="secondary-sm" disabled={create.isPending || create.isSuccess} onClick={onCancel}>
           Cancel
         </ActionButton>
       </div>

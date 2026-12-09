@@ -36,8 +36,7 @@ log = get_logger(__name__)
 AGREEMENTS_RULE = "agreements_not_accepted"
 
 AGREEMENTS_REASON = (
-    "This account has not accepted its agreements yet. Only the account owner can do it, "
-    "on the Agreements & readiness screen."
+    "This account has not accepted its agreements yet. Only the account owner can accept them."
 )
 
 
@@ -133,6 +132,9 @@ async def agreements_blocker(session: AsyncSession, *, tenant_id: UUID) -> tuple
 async def assert_agreements_accepted(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Refuse to PUBLISH an agent for an organisation that has not accepted its agreements.
 
+    Asked of a publish that can reach a caller: going live and a test call's copy. A publish
+    that leaves the agent off the phone, for the typed Try it chat, is not (D-1116).
+
     The launch/dispatch gates return a blocker because they render a to-do list; publish
     raises, because it is a single action with a single answer — the shape
     `tenancy.lifecycle.assert_account_open` uses, called from the same place in
@@ -150,10 +152,7 @@ async def assert_agreements_accepted(session: AsyncSession, *, tenant_id: UUID) 
     raise ProblemError.conflict(
         blocker[0],
         "This account has not accepted its agreements, so its agents cannot be published.",
-        remediation=(
-            "The account owner accepts them on the Agreements & readiness screen in their "
-            "own console. Nobody else can accept on their behalf."
-        ),
+        remediation="The account owner reads and accepts them. Nobody else can accept for them.",
     )
 
 

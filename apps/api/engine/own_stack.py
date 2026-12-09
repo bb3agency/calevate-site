@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from calevate_shared import spoken_lines
@@ -71,6 +71,23 @@ class KeysInstalled:
     installed: tuple[str, ...]
     #: Not saved on our side, so the engine's own is used and billed.
     missing: tuple[str, ...]
+
+
+#: One of our keys in an engine's account: there and ours, there and somebody else's, not there,
+#: or not saved on our side at all.
+KeyHeld = Literal["ours", "another", "absent", "unsaved"]
+
+
+async def read_bolna_keys(values: Mapping[str, str]) -> dict[str, KeyHeld] | None:
+    """`BolnaEngine.own_keys_held` without our values, by Bolna's provider name, for a screen.
+    None on a deployment with no Bolna key."""
+    from apps.api.engine.bolna import BolnaEngine
+
+    key = values.get("bolna_api_key") or get_settings().bolna_api_key
+    if not (key or "").strip():
+        return None
+    held = await BolnaEngine(api_key=key).own_keys_held(values)
+    return {name: state for name, (_value, state) in held.items()}
 
 
 async def install_bolna_keys(
@@ -252,7 +269,7 @@ def hearing_terms(cfg: AgentConfig) -> list[str]:
     """The names a caller says and a general model mishears: the business's and the agent's,
     each also as the owner taught the voice to say it, because the recogniser writes a
     caller's words in the call's own script."""
-    names = introduction_names(name=cfg.name, business=cfg.business, body=cfg.system_prompt)
+    names = introduction_names(name=cfg.spoken_name, business=cfg.business, body=cfg.system_prompt)
     terms: dict[str, None] = {}
     for name in names:
         term = " ".join(name.replace(",", " ").split())
@@ -317,6 +334,7 @@ __all__ = [
     "HEARING_TERMS_MAX",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
+    "KeyHeld",
     "KeysInstalled",
     "SpokenVoice",
     "call_variables",
@@ -330,6 +348,7 @@ __all__ = [
     "own_key_state",
     "preview_line",
     "ran_on",
+    "read_bolna_keys",
     "spoken_voice",
     "with_call_frame",
 ]

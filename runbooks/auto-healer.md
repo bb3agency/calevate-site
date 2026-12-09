@@ -163,17 +163,23 @@ kind and mark it fixed on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists
 block). Pause it with `healer_paused_playbooks=speech_habit_fix`; a paused playbook leaves
 blocks already in force as they are.
 
-## 3. Every line at once (`engine_platform_outage`)
+## 3. Every line on one engine (`engine_platform_outage`)
 
-Several clients' lines broke together, or the voice platform failed twice its spike
-threshold of requests in ten minutes. Calls are never moved to another engine by themselves
-(`engine-switch.md` §8). The playbook
-`engine_outage` posts "Calls are not connecting for some customers" on the status page,
-holds every client's answering line, pauses every running campaign and pages. Every five
-minutes it retries the holds the platform refused and checks for fifteen quiet minutes;
-then it gives every line back and marks the status post resolved.
+Several clients' lines on one engine broke together, that engine failed twice its spike
+threshold of requests in ten minutes, or (ThinnestAI only) its own status reports calls down.
+Each engine is judged apart: the selected one, every engine an agent, line or campaign has not
+been moved off yet (D-1097), and any engine that failed a request in the window. Calls are
+never moved to another engine by themselves (`engine-switch.md` §8). The playbook
+`engine_outage` opens one incident per engine (`engine_outage:<engine>`; the healer screen
+names the engine beside the problem), posts "Calls are not connecting for some customers" on
+the status page, holds the answering lines of the agents on that engine only, pauses their
+running campaigns and pages. Every five minutes it retries the holds the engine refused and
+checks that same engine for fifteen quiet minutes; then it gives back the lines it held and
+marks the status post resolved. Dials are held per engine too (`engine/outage.py`), so
+campaigns on a healthy engine keep dialling. An incident opened before outages were kept per
+engine (`engine_outage:platform`) is read as the engine selected when it opened.
 
-What you do: confirm with the voice platform's own status, and keep the status page title
+What you do: confirm with that engine's own status, and keep the status page title
 honest: on `/admin/ops/healer`, the outage problem's **Change what the public reads** (or **Take it off the status page**). Do not resolve it by hand while the
 platform is still failing: the holds would be lifted onto a dead platform.
 

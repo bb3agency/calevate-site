@@ -1163,3 +1163,56 @@ async def test_open_subject_requests_close_with_the_account_and_the_roster_goes(
         assert completed_at is not None, "an open request keeps the overdue alarm paging"
         assert subject_hash == ref
     assert contacts == 0
+
+
+@pytest.mark.anyio
+async def test_the_team_alert_addresses_go_with_the_account() -> None:
+    """The team addresses that hear about calls (D-904) are staff emails and WhatsApp
+    numbers, the roster's shape. They outlived the erasure, with the rules and the delivery
+    records that point at them."""
+    tenant_id, agent_id, _ = await _tenant()
+    call_id, _ = await _seed(tenant_id, agent_id, phone=_phone())
+    await _churn(tenant_id)
+    contact_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO team_alert_contacts (id, tenant_id, channel, address, verified_at) "
+                "VALUES (:id, :tid, 'email', 'frontdesk@example.in', now())"
+            ),
+            {"id": contact_id, "tid": tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO team_alert_rules (id, tenant_id, agent_id, contact_id) "
+                "VALUES (:id, :tid, :aid, :cid)"
+            ),
+            {"id": uuid.uuid4(), "tid": tenant_id, "aid": agent_id, "cid": contact_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO team_alerts (id, tenant_id, agent_id, call_id, contact_id, trigger, "
+                "status) VALUES (:id, :tid, :aid, :call, :cid, 'after_call', 'sent')"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "tid": tenant_id,
+                "aid": agent_id,
+                "call": call_id,
+                "cid": contact_id,
+            },
+        )
+    token = await _admin()
+    filed = await _post(token, tenant_id, confirm=_confirm(tenant_id))
+    assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
+
+    async with tenant_session(tenant_id) as session:
+        left = (
+            await session.execute(
+                text(
+                    "SELECT (SELECT count(*) FROM team_alert_contacts), "
+                    "(SELECT count(*) FROM team_alert_rules), (SELECT count(*) FROM team_alerts)"
+                )
+            )
+        ).one()
+    assert tuple(left) == (0, 0, 0)

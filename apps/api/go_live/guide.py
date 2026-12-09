@@ -99,7 +99,7 @@ class GoLive:
     marker: GuideMarker | None
     move: MoveProgress
     verify: VerifyState
-    #: The agreements every publish needs (`assert_agreements_accepted`).
+    #: The agreements going live needs (`assert_agreements_accepted`).
     agreements: AcceptState
     #: The no-cold-calls pledge every outbound call needs; inbound never waits on it.
     pledge: AcceptState
@@ -142,7 +142,15 @@ def number_state(readiness: PurchaseReadiness, *, numbers: int) -> NumberState:
         case "price":
             return "not_on_sale"
         case "business_details":
+            if readiness.business_details_by == "our_team":
+                return _sent_by_us_state(readiness.business_status)
             return _details_state(readiness.business_status)
+
+
+def _sent_by_us_state(status: str | None) -> NumberState:
+    """Where our team sends the business details (Bolna): nothing for the owner to send, so
+    it waits on us, unless they were rejected or the business has no GST registration."""
+    return "needs_attention" if status in ("rejected", "needs_gst") else "waiting_approval"
 
 
 def _details_state(status: str | None) -> NumberState:

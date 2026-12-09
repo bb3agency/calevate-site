@@ -24,13 +24,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import service as agents_service
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.number_rental import RentalOutcome, collect_number_rental, ist_date
-from apps.api.campaigns.engine_numbers import is_platform_line
+from apps.api.campaigns.engine_numbers import is_platform_line, platform_lines
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provisioning_capability
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.db.session import number_is_held, tenant_session
+from apps.api.db.session import number_is_held, tenant_session, untenanted_session
 from apps.api.engine import acting_on, engine_named, engines_holding_credentials
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
@@ -108,7 +108,9 @@ async def free_numbers(engine: EngineName) -> list[ProvisionedNumber]:
     """What the account holds that no client has and our own test calls do not ring from."""
     held = await engine_named(engine).list_engine_numbers()
     taken = await recorded_number_digits()
-    return [n for n in held if digits(n.e164) not in taken and not is_platform_line(n.e164)]
+    async with untenanted_session() as glob:
+        taken |= await platform_lines(glob)
+    return [n for n in held if digits(n.e164) not in taken]
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +153,13 @@ async def price_from_today(
     return ClientPrice(inr_per_month=price.inr_per_month, first_period=outcome)
 
 
+@dataclass(frozen=True, slots=True)
+class HeldNumberRecorded:
+    number_id: UUID
+    #: What the client is charged for it; None for a number somebody else rents.
+    price: ClientPrice | None
+
+
 async def record_held_number(
     session: AsyncSession,
     *,
@@ -161,17 +170,21 @@ async def record_held_number(
     direction: str,
     agent_id: UUID | None,
     purpose: str | None,
-) -> UUID:
+    under_own_application: bool = False,
+) -> HeldNumberRecorded:
     """Give this client a number our account already holds.
 
     The handle and the rent are read from the account's own list: a hand-typed handle is the
-    value most likely to be wrong, and a number the account does not hold answers nobody."""
+    value most likely to be wrong, and a number the account does not hold answers nobody.
+    `under_own_application`: the client bought it under its own application (a purchase whose
+    answer was lost, finished by reading it back), so it is in the client's name already and is
+    not put under that application again."""
     # Both read this module.
     from apps.api.campaigns import new_number_papers, new_numbers
 
     engine = engine_holding(provider)
     assert engine is not None
-    if is_platform_line(e164):
+    if await is_platform_line(session, e164):
         raise ProblemError.conflict(
             "engine_number_is_platform_line",
             "Calevate's own test calls ring from this number, so it cannot be given to a client.",
@@ -189,9 +202,10 @@ async def record_held_number(
         # Recording it would be refused too, but only after the client that has it had seen its
         # number put under this one's documents at the phone company.
         raise agents_service.number_taken()
-    await new_number_papers.put_in_own_name(
-        session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164
-    )
+    if not under_own_application:
+        await new_number_papers.put_in_own_name(
+            session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164
+        )
     # Every number in our account bills us unless the platform says somebody else rents it.
     ours = held.engine_owned is not False
     number_id = await agents_service.provision_number(
@@ -208,13 +222,14 @@ async def record_held_number(
         monthly_rental_usd=held.monthly_rental_usd,
     )
     await new_numbers.given(session, tenant_id=tenant_id, number_id=number_id, engine=engine)
-    if ours:
-        await price_from_today(session, tenant_id=tenant_id, number_id=number_id)
+    price = (
+        await price_from_today(session, tenant_id=tenant_id, number_id=number_id) if ours else None
+    )
     log.info(
         "account_number_recorded",
         extra={"tenant_id": str(tenant_id), "number_id": str(number_id), "engine": engine},
     )
-    return number_id
+    return HeldNumberRecorded(number_id=number_id, price=price)
 
 
 async def put_on_first_line(
@@ -253,6 +268,7 @@ async def put_on_first_line(
 
 __all__ = [
     "ClientPrice",
+    "HeldNumberRecorded",
     "NumberAccount",
     "account_of",
     "free_numbers",

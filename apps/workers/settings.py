@@ -138,6 +138,7 @@ from apps.workers.api_requests import flush_api_requests, sweep_api_requests
 from apps.workers.auth_email import deliver_auth_email
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
+from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
 from apps.workers.business_copy import (
     generate_business_copy,
     queue_upgrade_on_start,
@@ -195,6 +196,7 @@ from apps.workers.engine_customer_data import (
     push_engine_dnc,
     remove_engine_dnc,
 )
+from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
 from apps.workers.engine_retention import sweep_engine_retention, sync_engine_retention
 from apps.workers.engine_signals import (
@@ -754,6 +756,9 @@ FUNCTIONS: list[Any] = [
         # Every operator's email when a client asks for more calls at once, from the outbox
         # (`tenancy/call_line_requests.ask_for_more`).
         notify_call_lines_request,
+        # The written erasure request to a voice platform that deletes no single call, from
+        # the outbox the erasure job writes (`compliance/processor_erasure`).
+        send_engine_erasure_request,
         # D-932. The client's email after a KYC review is decided, promised through the
         # outbox by `compliance/kyc_review.decide_kyc_review`.
         notify_kyc_decision,
@@ -776,6 +781,9 @@ FUNCTIONS: list[Any] = [
         push_voice_comparison_key,
         # A key saved in the console, put in Bolna's account (D-1097).
         push_bolna_keys,
+        # The agent that answers our test numbers on Bolna, after a save of its switch or of
+        # a test number; published by `ops/config_service`.
+        converge_bolna_trial_line,
         # D-764. A rotated Google key, fanned out to every client workspace on our model,
         # one outbox job each; published by `ops/secret_routes.set_secret_route`.
         push_own_model_key,
@@ -857,6 +865,14 @@ FUNCTIONS: list[Any] = [
 #:   re-send of that event (`webhook_claimed_without_job`: claimed, never run) and every
 #:   poller re-drive of the call, while the listing window moved past it. Duplicate
 #:   deliveries are refused by the inbox claim, not by this id.
+#: * The other signed-event jobs keep nothing, for that reason and a sharper one: no poller
+#:   re-reads an opt-out, a notice, a call problem or a workspace event, so the vendor's
+#:   re-send after a run that gave up (what `engine_optout_abandoned` asks an operator for) is
+#:   the only recovery, and a kept result refused it for an hour.
+#: * `settle_carrier_event` keeps nothing, for the same reason. Its id is the carrier's call
+#:   and what the callback says, and a run that gave up marks the inbox row failed, so the
+#:   phone company's re-send is re-claimed and must be allowed to run. The carrier sweep
+#:   settles a call whose callback never ran; it does not replay the callback.
 OUTBOX_RESULT_WINDOW_S: Final[int] = int(
     (OUTBOX_CLAIM_LEASE + timedelta(minutes=3)).total_seconds()
 )
@@ -868,6 +884,11 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     deliver_team_alert.__name__: OUTBOX_RESULT_WINDOW_S,
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
+    ingest_engine_opt_out.__name__: 0,
+    ingest_engine_notice.__name__: 0,
+    ingest_engine_problem.__name__: 0,
+    ingest_engine_workspace_event.__name__: 0,
+    settle_carrier_event.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,
@@ -1500,6 +1521,14 @@ CRON_JOBS = [
         second={50},
         max_tries=WORKER_MAX_TRIES,
     ),
+    # The agent on our test numbers on Bolna, as the console says; nothing without a Bolna key.
+    _cron(
+        traced_job(check_bolna_trial_line),
+        walk=bounded("two vendor GETs, and one write per test number or agent out of place"),
+        minute={53},
+        second={20},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # D-798. Every workspace's call retention read back and set again where it drifted from
     # the client's policy. One GET per workspace (a PATCH only on drift), resumed from a
     # cursor.
@@ -1559,7 +1588,8 @@ CRON_JOBS = [
     ),
     # ALERTS THAT WAITED (D-1048): what quiet hours held or the daily cap folded goes out as one
     # message once due. Every five minutes, so quiet hours end within five minutes of the hour.
-    # Bounded: one read of the due rows' accounts, at most RELEASE_TENANTS_PER_TICK of them.
+    # Bounded: at most RELEASE_TENANTS_PER_TICK accounts a tick, starting after the last one
+    # a previous tick reached (`fleet_walk.rotating_page`).
     # PHONE ALERTS (D-1054): every minute at :45s, the new hot leads, failed calls, low credit
     # and silent lines of each account holding a phone subscription go to the alert gate and,
     # when it says send, to `send_push`. Keyed per item, so a doubled tick queues nothing twice.

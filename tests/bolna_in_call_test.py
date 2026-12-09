@@ -226,6 +226,29 @@ async def test_a_caller_on_bolna_is_taken_off_the_list_by_their_own_number(
         assert held == "inbound"
 
 
+async def test_an_opt_out_names_the_caller_when_the_account_masks_numbers(
+    vendor: BolnaDouble,
+) -> None:
+    """With phone number masking on, `user_number` is `+919*******10` (`agnost.md`); the phone
+    company's own number is the caller's."""
+    tenant_id, _agent, ref, secret = await _published(vendor)
+    call = _on_the_line(
+        vendor,
+        ref,
+        "+919*******04",
+        telephony_data={"call_type": "inbound", "from_number": "+919876512204"},
+    )
+    answer = await _post("opt-out", ref, secret, {"call_id": call})
+    assert answer.json()["status"] == "recorded"
+    async with tenant_session(tenant_id) as session:
+        numbers = (
+            await session.execute(
+                text("SELECT phone_e164 FROM dnc_list WHERE tenant_id = :t"), {"t": tenant_id}
+            )
+        ).scalars()
+        assert list(numbers) == ["+919876512204"]
+
+
 async def test_one_agents_secret_cannot_act_on_another_agents_call(vendor: BolnaDouble) -> None:
     _ta, _aa, ref_a, secret_a = await _published(vendor)
     _tb, _ab, ref_b, _secret_b = await _published(vendor)
@@ -309,6 +332,44 @@ async def test_a_slow_meaning_search_is_answered_by_the_words_in_about_a_second(
     assert asyncio.get_running_loop().time() - started < 2.5
 
 
+async def test_a_meaning_search_that_fails_after_the_caller_was_answered_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The caller hears the words' answer; the meaning search that broke later is not lost."""
+    from calevate_shared.retrieval import RetrievalResult
+
+    released = asyncio.Event()
+
+    async def late_failure(*_args: object, **_kwargs: object) -> Any:
+        await released.wait()
+        raise RuntimeError("store went away")
+
+    async def words(*_args: object, **_kwargs: object) -> RetrievalResult:
+        return RetrievalResult(
+            passages=(), requested_tier="t3", served_tier="t3", provider="pgvector"
+        )
+
+    monkeypatch.setattr(in_call_knowledge, "_full", late_failure)
+    monkeypatch.setattr(in_call_knowledge, "_words", words)
+    monkeypatch.setattr(in_call_knowledge, "FULL_SEARCH_S", 0.05)
+    caplog.set_level("WARNING", logger=in_call_knowledge.__name__)
+    answer = await in_call_knowledge.search_knowledge(tenant_id=uuid.uuid4(), question="hours")
+    assert answer["status"] == "nothing_found"
+
+    released.set()
+    loop = asyncio.get_running_loop()
+    ours = [t for t in in_call_knowledge._finishing if t.get_loop() is loop]
+    await asyncio.gather(*ours, return_exceptions=True)
+    # Other tests' abandoned searches may finish inside this one: only ours is counted.
+    failed = [
+        r
+        for r in caplog.records
+        if r.getMessage() == "in_call_knowledge_failed"
+        and r.__dict__.get("error") == "RuntimeError"
+    ]
+    assert [r.__dict__.get("search") for r in failed] == ["full"]
+
+
 async def test_a_store_that_is_down_is_said_plainly(
     vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -366,6 +427,24 @@ async def test_an_agent_we_do_not_hold_gets_blanks_and_the_call_goes_ahead(
 ) -> None:
     answer = await _ask("bolna:not-ours", "+919876512209")
     assert answer.status_code == 200 and answer.json()["lead_name"] == ""
+
+
+async def test_an_id_already_carrying_our_prefix_gets_blanks_not_a_500(
+    vendor: BolnaDouble,
+) -> None:
+    tenant_id, agent_id, ref, _secret = await _published(vendor)
+    # `_ask` strips one prefix, so this sends `bolna:<id>` as the agent id.
+    answer = await _ask(f"bolna:{ref}", "+919876512210")
+    assert answer.status_code == 200 and answer.json()["lead_name"] == ""
+    transport = httpx.ASGITransport(app=api_app, client=("127.0.0.1", 44444))
+    async with httpx.AsyncClient(transport=transport, base_url="http://api") as raw:
+        doubled_call = await raw.get(
+            f"/v1/worker/engine-lookups/bolna?contact_number=+919876512210"
+            f"&agent_id={vendor_id(ref)}&execution_id=bolna:x",
+            headers={"Authorization": f"Bearer {engine_callback_secret('bolna')}"},
+        )
+    assert doubled_call.status_code == 200
+    _ = (tenant_id, agent_id)
 
 
 # --- what Bolna posts ----------------------------------------------------------------------

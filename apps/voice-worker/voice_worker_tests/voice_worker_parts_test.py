@@ -18,6 +18,8 @@ from calevate_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
+    START_OF_CALL_HEADER,
+    quoted_client_words,
 )
 from calevate_shared.languages import offered_language_tags, staged_language_tags
 from calevate_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
@@ -87,6 +89,45 @@ async def test_a_call_outlasts_an_api_that_is_restarting_or_busy(
     assert sum(waited) <= api_client.OPEN_PATIENCE_S
 
 
+@pytest.mark.parametrize(("busy", "away_for"), [(502, 3), (429, 2), (503, 99)])
+async def test_a_hand_over_outlasts_an_api_that_is_restarting(
+    busy: int, away_for: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waited: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waited.append(seconds)
+
+    monkeypatch.setattr(api_client.asyncio, "sleep", wait)
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        if len(asked) <= away_for:
+            return httpx.Response(busy)
+        return httpx.Response(200, json={"status": "connecting", "close": True})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    api = api_client.ApiClient(worker_settings("http://api"), client=client)
+    got = await api.hand_over("pipecat:t:1")
+    assert got.connecting is (away_for < 5) and got.close is (away_for < 5)
+    assert len(asked) == min(away_for + 1, 5)
+    assert sum(waited) <= api_client.HAND_OVER_PATIENCE_S
+
+
+async def test_a_hand_over_nobody_can_take_is_not_asked_again() -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(409, json={"status": "unavailable", "say": "Call back later."})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    api = api_client.ApiClient(worker_settings("http://api"), client=client)
+    got = await api.hand_over("pipecat:t:1")
+    assert (got.connecting, got.say, len(asked)) == (False, "Call back later.", 1)
+
+
 # -- the guard ---------------------------------------------------------------------------------
 
 
@@ -134,16 +175,21 @@ def test_the_rules_are_not_recited_and_the_business_and_the_truth_may_be() -> No
     assert not leak.names_our_parts("Write to us at my_shop@mail.in about it.")
 
 
-def test_an_action_named_with_an_everyday_word_silences_nobody() -> None:
-    leak = LeakCheck("", "", ["menu", "check_price"])
-    assert not leak.names_our_parts("Our menu has idli and dosa.")
-    assert leak.names_our_parts("ఇప్పుడు check_priceని వాడతాను.")
+def test_an_action_named_with_an_everyday_word_does_not_silence_the_word() -> None:
+    leak = LeakCheck(HELD, "Hello.", ["book", "menu", "book_visit"])
+    assert not leak.names_our_parts("I can book a visit and read you the menu.")
+    assert leak.names_our_parts("I will use book_visit for that.")
 
 
-def test_an_agent_may_say_its_opening_again_though_its_instructions_quote_it() -> None:
-    line = "Sorry, we are not able to take your call right now, please try again later."
-    leak = LeakCheck(f'Say this and nothing else: "{line}"\n{RULES}', f"Namaste. {line}", [])
-    assert not leak.recites(line)
+def test_the_opening_and_its_notices_may_be_said_again_as_the_prompt_quotes_them() -> None:
+    notice = "I am an AI assistant and this call is recorded so that we can serve you better."
+    written = f'Namaste {{{{lead_name}}}}, this is "Priya" from Sri Homes.\n{notice}'
+    held = (
+        f"{RULES}\n{START_OF_CALL_HEADER}\nAlready said for you as your first turn: "
+        f'"{quoted_client_words(written)}".\n{PLATFORM_RULES_TAIL_HEADER}\n{TRUTH}'
+    )
+    leak = LeakCheck(held, f'Namaste Ravi, this is "Priya" from Sri Homes.\n{notice}', [])
+    assert not leak.recites(notice)
     assert leak.recites(RULES)
 
 

@@ -17,7 +17,8 @@ import {
   formatCount,
   formatIST,
 } from "@/components/ui";
-import { DefaultCheckbox } from "@/components/callHandlingRows";
+import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
+import { usePaperwork } from "@/components/paperwork/context";
 import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneService";
 import { RowLink } from "@/components/console/checklist";
 import { canTestCall, isDeleted } from "@/lib/agentState";
@@ -65,7 +66,6 @@ export function TrialCallPanel({ slug, trial }: { slug: string; trial: TrialPane
     <TrialCallCard
       trial={trial}
       creditsHref={href(`/c/${slug}/billing?tab=credits`)}
-      verifyHref={href(`/c/${slug}/verify-business`)}
       agentsHref={href(`/c/${slug}/agents`)}
       newAgentHref={href(`/c/${slug}/agents/first`)}
     />
@@ -81,16 +81,20 @@ export function callWait({
   agentsLoading,
   number,
   canCall,
+  mine,
 }: {
   onCall: boolean;
   agentsLoading: boolean;
   number: string;
   canCall: boolean;
+  /** "This number is my own" is ticked: a test call rings only the caller's own phone. */
+  mine: boolean;
 }): string | null {
   if (!canCall) return null;
   if (onCall) return "Wait for this call to end";
   if (agentsLoading) return "Waiting for your agents to load";
   if (number.trim() === "") return "Type a number to call";
+  if (!mine) return OWN_NUMBER_WAIT;
   return null;
 }
 
@@ -162,13 +166,11 @@ export const STUDIO_MINUTES_USED = "trial_studio_minutes_used";
 export function TrialCallCard({
   trial,
   creditsHref,
-  verifyHref,
   agentsHref,
   newAgentHref,
 }: {
   trial: TrialPanel;
   creditsHref: string;
-  verifyHref: string;
   agentsHref: string;
   newAgentHref: string;
 }) {
@@ -177,7 +179,8 @@ export function TrialCallCard({
   const place = usePlaceTrialCall(session);
   const [agentId, setAgentId] = useState("");
   const [number, setNumber] = useState("");
-  const [numberIsMine, setNumberIsMine] = useState(false);
+  const { mine: numberIsMine, setMine: setNumberIsMine } = useOwnNumberTick(number);
+  const offerPaperwork = usePaperwork();
 
   // Every agent can be test-called, including a draft and one that only answers calls: a
   // draft is got ready first (the same `/prepare` the first run uses), and the server says in
@@ -190,7 +193,7 @@ export function TrialCallCard({
   const prepareFeedback = useActionFeedback(prepare, { errorDisplay: "inline" });
   const placeFeedback = useActionFeedback(place, { errorDisplay: "inline" });
   const { paused, errorIsPause } = useTestCallsPaused(place.error);
-  const ready = trial.can_call && chosen !== "" && number.trim() !== "";
+  const ready = trial.can_call && chosen !== "" && number.trim() !== "" && numberIsMine;
   /* One button runs both steps, so it shows the step in flight. A refusal (`blocked`) is an
      answer the status line gives, not a success to tick. */
   const callStatus: FeedbackStatus =
@@ -200,8 +203,17 @@ export function TrialCallCard({
         ? "idle"
         : placeFeedback.status;
 
-  const call = async () => {
-    if (chosenAgent && !canTestCall(chosenAgent)) await prepare.mutateAsync("prepare");
+  const call = async (): Promise<void> => {
+    if (chosenAgent && !canTestCall(chosenAgent)) {
+      try {
+        await prepare.mutateAsync("prepare");
+      } catch (refused) {
+        // Getting the agent ready can be refused for paperwork; once it is accepted, the
+        // whole press runs again, the ready step and the call.
+        offerPaperwork(refused, () => void call().catch(() => undefined));
+        throw refused;
+      }
+    }
     placeFeedback.run({ agentId: chosen, number: number.trim(), numberIsMine });
   };
 
@@ -245,9 +257,13 @@ export function TrialCallCard({
             tone="warn"
             title={TRIAL.pledgeTitle}
             action={
-              <Link href={verifyHref} className={PRIMARY_BUTTON_SM}>
+              <button
+                type="button"
+                className={PRIMARY_BUTTON_SM}
+                onClick={() => offerPaperwork("outbound_pledge_missing")}
+              >
                 {TRIAL.pledgeAction}
-              </Link>
+              </button>
             }
           />
         )}
@@ -320,7 +336,13 @@ export function TrialCallCard({
             {(onCall) => {
               const wait = paused
                 ? TEST_CALLS_PAUSED
-                : callWait({ onCall, agentsLoading: agents.isPending, number, canCall: trial.can_call });
+                : callWait({
+                    onCall,
+                    agentsLoading: agents.isPending,
+                    number,
+                    canCall: trial.can_call,
+                    mine: numberIsMine,
+                  });
               return (
                 <div className="flex flex-col gap-1">
                   <ActionButton
@@ -340,9 +362,8 @@ export function TrialCallCard({
             }}
           </LiveCallGate>
           <div className="basis-full">
-            <DefaultCheckbox
-              label={TRIAL.ownNumber}
-              checked={numberIsMine}
+            <OwnNumberTick
+              mine={numberIsMine}
               onChange={(on) => {
                 setNumberIsMine(on);
                 place.reset();

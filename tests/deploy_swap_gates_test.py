@@ -617,3 +617,98 @@ def test_only_a_server_with_the_call_loop_renders_its_public_name() -> None:
     before = body[: body.index(line)]
     assert before.rindex("if voice_worker_here; then") > before.rindex("origin-trust.conf.template")
     assert body.count("voice.conf.template") == 1
+
+
+# --- a release that changes no component ---------------------------------------------------------
+
+
+def _resolve_nothing(
+    tmp_path: Path, *, dry_run: int
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    root = tmp_path / "srv"
+    root.mkdir()
+    (root / "deployed-sha").write_text("old\n", encoding="utf-8")
+    result = _run(
+        _LOOP_PLAN
+        + _GIT_STUB
+        + f"""
+git() {{ case "$*" in *cat-file*) return 0 ;; *diff*) printf 'docs/DEPLOYMENT.md\\n' ;; esac }}
+rm -rf "$STATE_DIR"
+ROOT='{root.as_posix()}'
+STATE_DIR="$ROOT"
+MODE=changed
+DRY_RUN={dry_run}
+SELECTED=()
+PLAN=()
+resolve_plan
+echo "NOT REACHED"
+"""
+    )
+    return result, root
+
+
+def test_a_release_that_changes_no_component_moves_the_pointer_to_it(tmp_path: Path) -> None:
+    """Left at the older commit, the pointer kept a docs-only release looking undeployed,
+    and `scripts/deploy/auto-deploy.sh` took a full pre-deploy backup every two minutes
+    until the next code push, rotating the pre-migration dump out of its keep-10 window."""
+    result, root = _resolve_nothing(tmp_path, dry_run=0)
+    assert result.returncode == 0, result.stderr
+    assert "nothing to deploy" in result.stdout
+    assert "NOT REACHED" not in result.stdout
+    assert (root / "deployed-sha").read_text(encoding="utf-8").strip() == "new"
+    assert "nothing to deploy" in (root / "history").read_text(encoding="utf-8")
+
+
+def test_a_dry_run_that_finds_nothing_records_nothing(tmp_path: Path) -> None:
+    result, root = _resolve_nothing(tmp_path, dry_run=1)
+    assert result.returncode == 0, result.stderr
+    assert (root / "deployed-sha").read_text(encoding="utf-8").strip() == "old"
+    assert not (root / "history").exists()
+
+
+def test_the_deploy_is_recorded_before_the_housekeeping_prune() -> None:
+    """A prune that fails after every swap succeeded must not leave the release recorded
+    as undeployed, so the record is written first."""
+    source = SCRIPT.read_text(encoding="utf-8")
+    main = source[source.index("\npreflight\nsync_checkout\n") :]
+    assert main.index("\nrecord_deploy\n") < main.index("\npost_deploy_prune\n")
+
+
+@pytest.mark.skipif(shutil.which("envsubst") is None, reason="needs envsubst")
+def test_the_rendered_nginx_config_outlives_a_private_tmp(tmp_path: Path) -> None:
+    """With NGINX_AUTO_RELOAD unset the nginx step fails by printing `sudo install <file>`
+    for a human. `calevate-autodeploy.service` runs with PrivateTmp=yes, so a render under
+    /tmp named files that vanished with the unit. It renders under the state directory, and
+    keeps only the newest render."""
+    state = tmp_path / "state"
+    stale = state / "nginx-render.old"
+    stale.mkdir(parents=True)
+    repo = SCRIPT.parents[1]
+    result = _run(
+        _functions("render_nginx")
+        + f"""
+ROOT='{repo.as_posix()}'
+STATE_DIR='{state.as_posix()}'
+ROOT_DOMAIN=example.test TLS_LIVE_DIR='{(tmp_path / "no-tls").as_posix()}'
+ORIGIN_CERT_PATH=/x.pem ORIGIN_KEY_PATH=/x.key
+voice_worker_here() {{ return 1; }}
+render_nginx
+echo "STAGED $NGINX_STAGING"
+"""
+    )
+    assert result.returncode == 0, result.stderr
+    staged = Path(result.stdout.strip().splitlines()[-1].removeprefix("STAGED "))
+    assert staged.parent == state
+    assert (staged / "calevate-site.conf").is_file()
+    assert not stale.exists()
+
+
+def test_the_deploy_swallows_no_failure_with_or_true() -> None:
+    """The script's header promises no `|| true`, and an operator reads that promise as
+    "every failure here is loud". Two had crept into the web step."""
+    code = [
+        line
+        for line in SCRIPT.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    ]
+    assert not [line for line in code if re.search(r"\|\|\s*true\b", line)]

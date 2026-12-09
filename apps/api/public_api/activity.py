@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.dnc import live_tenant_ids
 from apps.api.core.logging import get_logger
+from apps.api.core.ratelimit import PROFILES
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.public_api.models import RETENTION_DAYS
 
@@ -37,6 +39,13 @@ FLUSH_BATCH: Final = 1000
 #: Batches one flush tick moves at most, so a backlog drains over ticks.
 FLUSH_BATCHES: Final = 10
 SWEEP_BATCH: Final = 5000
+#: Deletes one account may take per nightly sweep: enough for a day of requests at the
+#: `public_api` account ceiling, so a busy account's log never outgrows its 30 days.
+SWEEP_MAX_BATCHES: Final = -(
+    -(PROFILES["public_api"].per_tenant or 0)
+    * (24 * 3600 // PROFILES["public_api"].window_s)
+    // SWEEP_BATCH
+)
 #: What the console's activity list shows, at most.
 ACTIVITY_LIMIT: Final = 100
 HEALTH_WINDOW: Final = timedelta(hours=24)
@@ -135,13 +144,22 @@ async def flush(*, batch: int = FLUSH_BATCH, batches: int = FLUSH_BATCHES) -> in
     return moved
 
 
-async def sweep_expired(*, now: datetime | None = None) -> int:
-    """Delete rows older than `RETENTION_DAYS`, account by account."""
-    cutoff = (now or datetime.now(UTC)) - timedelta(days=RETENTION_DAYS)
+def expiry_cutoff(now: datetime | None = None) -> datetime:
+    """Rows created before this instant are past `RETENTION_DAYS`."""
+    return (now or datetime.now(UTC)) - timedelta(days=RETENTION_DAYS)
+
+
+async def sweep_directory() -> list[UUID]:
+    """The accounts the nightly sweep walks (`workers/api_requests.sweep_api_requests`)."""
     async with admin_session() as directory:
-        tenants = await live_tenant_ids(directory)
+        return list(await live_tenant_ids(directory))
+
+
+async def sweep_tenant_expired(tenant_id: UUID, *, cutoff: datetime) -> int:
+    """Delete one account's rows created before `cutoff`, up to `SWEEP_MAX_BATCHES`."""
     removed = 0
-    for tenant_id in tenants:
+    for _ in range(SWEEP_MAX_BATCHES):
+        # One short transaction per batch, so a large backlog holds no long lock.
         async with tenant_session(tenant_id) as session:
             result = await session.execute(
                 text(
@@ -150,7 +168,10 @@ async def sweep_expired(*, now: datetime | None = None) -> int:
                 ),
                 {"cutoff": cutoff, "n": SWEEP_BATCH},
             )
-            removed += int(getattr(result, "rowcount", 0) or 0)
+        deleted = rowcount_of(result)
+        removed += deleted
+        if deleted < SWEEP_BATCH:
+            break
     return removed
 
 
@@ -220,9 +241,11 @@ __all__ = [
     "STREAM",
     "ActivityRow",
     "KeyHealth",
+    "expiry_cutoff",
     "flush",
     "key_health",
     "list_activity",
     "record",
-    "sweep_expired",
+    "sweep_directory",
+    "sweep_tenant_expired",
 ]

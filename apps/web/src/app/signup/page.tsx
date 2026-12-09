@@ -30,12 +30,17 @@ import { useBusinessTypes } from "@/lib/businessTypes";
 import {
   isSignupClosed,
   isSignupDeferred,
+  isSignupTermsStale,
   isSignupUnverified,
   previewSlug,
+  signupTermsPayload,
   slugIsDerivable,
   useSignup,
+  useSignupTerms,
   useSlugAvailability,
 } from "@/lib/api/signup";
+
+import { AGREEMENTS_TICK, PLEDGE_TICK, SignupTicks } from "./SignupTicks";
 
 /**
  * Self-serve signup — `app.calevate.tech/signup` (D-34 motion 2, FLOWS §2; D-703).
@@ -48,6 +53,11 @@ import {
  * options`, the `self_serve_signup_enabled` console switch), so a closed deployment says
  * so before any form, and an operator can open or close it without a deploy. The refusal
  * paths stay wired under the form, because the server stays the authority.
+ *
+ * The agreements and the no-cold-calls pledge are asked here, once, as two ticks (D-855), and
+ * recorded with the account by the same request: the new owner's first test call then needs
+ * neither. A document or pledge that changed while the form was open is refused by the server;
+ * the form reads the texts again and asks for the ticks again.
  *
  * What a new account can and cannot do is the server's sentence: `next_steps` comes back
  * on the response and the success panel renders only what arrived.
@@ -83,6 +93,9 @@ type ProblemField = NonNullable<ApiProblem["fields"]>[number];
 function fieldMessage(fields: ProblemField[], name: string): string | undefined {
   return fields.find((f) => f.field === name)?.message;
 }
+
+/** Fields shown beside a control of their own rather than only in the summary. */
+const OWNED_ELSEWHERE: ReadonlySet<string> = new Set([AGREEMENTS_TICK, PLEDGE_TICK]);
 
 export default function SignupPage() {
   return (
@@ -341,6 +354,19 @@ function SignupForm() {
   const mustChooseSlug = businessName.trim().length > 0 && !slugIsDerivable(derived);
   const [editingSlug, setEditingSlug] = useState(false);
   const created = signup.data;
+  const terms = useSignupTerms();
+  const [agreed, setAgreed] = useState(false);
+  const [pledged, setPledged] = useState(false);
+  // What the form showed is no longer current: read it again and ask for both ticks again,
+  // so nothing is recorded against words the person did not see.
+  const stale = isSignupTermsStale(signup.error);
+  const refetchTerms = terms.refetch;
+  useEffect(() => {
+    if (!stale) return;
+    setAgreed(false);
+    setPledged(false);
+    void refetchTerms();
+  }, [stale, refetchTerms]);
 
   // THE ADDRESS IS CHECKED AS IT IS TYPED (W1.8): a taken one is said before Create, with a
   // free one like it. Asked once the typing pauses, of the address that would be sent.
@@ -448,7 +474,9 @@ function SignupForm() {
    * dropped refusal is the one outcome worse than a duplicated one. Anything unowned goes
    * into the summary instead.
    */
-  const unowned = fields.filter((f) => lookup(FIELD_IDS, f.field) === undefined);
+  const unowned = fields.filter(
+    (f) => lookup(FIELD_IDS, f.field) === undefined && !OWNED_ELSEWHERE.has(f.field),
+  );
 
   return (
     <div className="space-y-5">
@@ -470,7 +498,15 @@ function SignupForm() {
        * answers, and the accessible place for those is beside the inputs (`aria-invalid`
        * + `aria-describedby` below), so the summary here only points at them.
        */}
-      {problem && fields.length === 0 && <ProblemNotice error={signup.error} />}
+      {stale ? (
+        <NoticeBox tone="stop" title="The agreements have just changed">
+          <p role="alert" className="mt-1">
+            Read them again below and tick both boxes.
+          </p>
+        </NoticeBox>
+      ) : (
+        problem && fields.length === 0 && <ProblemNotice error={signup.error} />
+      )}
       {problem && fields.length > 0 && (
         <NoticeBox
           tone="stop"
@@ -507,6 +543,8 @@ function SignupForm() {
               setEditingSlug(true);
               return;
             }
+            // No account without both ticks; the server refuses one without them too.
+            if (!terms.data || !agreed || !pledged) return;
             // Everything a prospect typed travels in the POST body. Nothing is ever put
             // in the path or a query string — hard rule 6: a URL lands in access logs,
             // proxy logs and the Referer header of the next request.
@@ -520,6 +558,7 @@ function SignupForm() {
               plan_tier: "self_serve",
               ...(email.trim() ? { billing_email: email.trim() } : {}),
               ...(partnerCode.trim() ? { partner_code: partnerCode.trim() } : {}),
+              ...signupTermsPayload(terms.data),
             });
           })}
         >
@@ -716,6 +755,22 @@ function SignupForm() {
               />
             )}
           </Field>
+
+          {terms.data ? (
+            <SignupTicks
+              terms={terms.data}
+              agreed={agreed}
+              pledged={pledged}
+              onAgreed={setAgreed}
+              onPledged={setPledged}
+              valid={valid}
+              serverMessage={(name) => fieldMessage(fields, name)}
+            />
+          ) : terms.isError ? (
+            <ProblemNotice error={terms.error} onRetry={() => void terms.refetch()} />
+          ) : (
+            <Skeleton rows={3} label="Loading the agreements…" />
+          )}
 
           <div className="space-y-2">
             {/* Never disabled for the name rule: the field answers it in a sentence, and a

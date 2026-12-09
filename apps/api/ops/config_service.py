@@ -62,6 +62,8 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.compliance.audit import write_audit
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import (
@@ -70,6 +72,7 @@ from apps.api.core.platform_config import (
     UNCLASSIFIED,
     StoredRow,
     applies_rule,
+    committed_value,
     etag_for,
     is_secret_key,
     managed_fields,
@@ -78,7 +81,8 @@ from apps.api.core.platform_config import (
     typed_strict,
     validate_value,
 )
-from apps.api.core.settings import ENV_ONLY_KEYS, env_fixes, env_var_for, get_settings
+from apps.api.core.settings import ENV_ONLY_KEYS, env_fixes, env_var_for
+from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
 
@@ -199,6 +203,19 @@ async def _apply_to_live_agents(
     from apps.api.agents.live_apply import queue_live_apply
 
     return await queue_live_apply(session, scope="platform", reason=key, requested_by=actor_id)
+
+
+#: Puts the agent on our test numbers on Bolna right (`apps/workers/bolna_trial_line.py`).
+CONVERGE_LINE_ANSWER_JOB = "converge_bolna_trial_line"
+
+
+async def _queue_line_answer(session: AsyncSession, key: str) -> None:
+    """Queue the test numbers' answering agent on Bolna to be put right, in the write's
+    transaction, when the save changes whether it exists or which numbers it answers."""
+    from apps.api.campaigns.platform_line_answer import CONVERGE_ON_KEYS
+
+    if key in CONVERGE_ON_KEYS:
+        await enqueue_outbox(session, job=CONVERGE_LINE_ANSWER_JOB, payload={"key": key})
 
 
 async def read_rows(session: AsyncSession) -> dict[str, StoredRow]:
@@ -636,6 +653,7 @@ async def set_value(
         {"k": key, "v": _json(stored), "by": actor_id, "note": note},
     )
     run_id = await _apply_to_live_agents(session, key, actor_id)
+    await _queue_line_answer(session, key)
     # Read AFTER the write and on the same connection, so it reflects the trigger's bump
     # inside this transaction rather than a version another request produced.
     return WriteResult(
@@ -645,6 +663,40 @@ async def set_value(
         version=await _version(session),
         revision=await current_revision(session, key),
         live_apply_run_id=run_id,
+    )
+
+
+#: The shared trial number and the forwarding test's second number: each save is checked
+#: against the other, under one lock for both, because the console's lock is per key and two
+#: saves of the same number to the two keys would each read the other's old value and land.
+_PLATFORM_LINE_KEYS: tuple[str, str] = ("trial_caller_number", "forwarding_test_second_number")
+_PLATFORM_LINE_LOCK = "platform_config:platform_lines"
+
+
+async def _refuse_same_platform_line(session: AsyncSession, key: str, stored: Any) -> None:
+    """Refuse a platform line equal to the other one as committed now. Holds the pair's lock
+    until the caller's transaction, which writes the row, ends."""
+    if stored is None:
+        return
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": _PLATFORM_LINE_LOCK},
+    )
+    trial_key, second_key = _PLATFORM_LINE_KEYS
+    other = await committed_value(session, second_key if key == trial_key else trial_key)
+    if stored != other:
+        return
+    if key == trial_key:
+        raise ProblemError.business_rule(
+            "forwarding_second_number_is_trial_number",
+            "The shared trial number must be a different number from the forwarding "
+            "test's second number.",
+            remediation="Pick another number, or change the second number first.",
+        )
+    raise ProblemError.business_rule(
+        "forwarding_second_number_is_trial_number",
+        "The second number must be a different number from the shared trial number.",
+        remediation="Pick another number our developer workspace holds.",
     )
 
 
@@ -670,7 +722,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
     if key in ("wallet_topup_min_inr", "wallet_topup_max_inr"):
         from apps.api.billing.topup_band import assert_band_holds
 
-        assert_band_holds(key, stored)
+        await assert_band_holds(session, key, stored)
     # A staged agent language may be offered only once its sentences are reviewed, its test
     # call checked and ThinnestAI has confirmed it (D-855).
     if key == "staged_agent_languages_enabled":
@@ -683,31 +735,13 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         assert_default_language_offered(stored)
     # THE SHARED TRIAL NUMBER must be one the developer workspace holds and no client has
     # recorded (D-697), read live from the voice platform; the console offers only those.
-    if key == "trial_caller_number":
+    # The forwarding test's second number is the same kind of number (D-746). The two must
+    # differ, because the forwarding test rings from both at once.
+    if key in _PLATFORM_LINE_KEYS:
         from apps.api.ops.trial_number import assert_trial_number_selectable
 
         await assert_trial_number_selectable(stored)
-        # The same rule as the second number's save, from this side: the forwarding test
-        # rings from both at once, which one number cannot carry.
-        if stored is not None and stored == get_settings().forwarding_test_second_number:
-            raise ProblemError.business_rule(
-                "forwarding_second_number_is_trial_number",
-                "The shared trial number must be a different number from the forwarding "
-                "test's second number.",
-                remediation="Pick another number, or change the second number first.",
-            )
-    # The forwarding test's second number: the same kind of number, and not the first one,
-    # which could not ring a second call at once (D-746).
-    if key == "forwarding_test_second_number":
-        from apps.api.ops.trial_number import assert_trial_number_selectable
-
-        await assert_trial_number_selectable(stored)
-        if stored is not None and stored == get_settings().trial_caller_number:
-            raise ProblemError.business_rule(
-                "forwarding_second_number_is_trial_number",
-                "The second number must be a different number from the shared trial number.",
-                remediation="Pick another number our developer workspace holds.",
-            )
+        await _refuse_same_platform_line(session, key, stored)
     # Clear may not be moved onto a voice band the last refresh showed the account is not
     # listed: on pay-as-you-go ThinnestAI lists no Studio voice, so Clear would sell nothing.
     if key == "thinnest_clear_voice_band":
@@ -772,6 +806,7 @@ async def clear_value(
     )
     await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
     run_id = await _apply_to_live_agents(session, key, actor_id)
+    await _queue_line_answer(session, key)
     return WriteResult(
         key=key,
         old=current.value,
@@ -810,9 +845,54 @@ async def propagate() -> int:
     return snapshot.version
 
 
+async def audit_config_write(
+    session: AsyncSession,
+    result: WriteResult,
+    *,
+    actor: Principal,
+    ip: str | None,
+    action: str,
+    reason: str,
+) -> None:
+    """§9's row for a console setting change: actor, key, old → new, source and the stated
+    reason. Every path that writes a console setting records it through here, so a test
+    line cleared by giving its number to a client reads like the same change made on the
+    settings screen.
+
+    Written on the caller's session, so the change and the record of who made it land
+    together or neither does (BACKEND-PATTERNS §4 applied to configuration).
+
+    The VALUES are in the summary because they are the change itself and this table holds
+    no credentials by construction (`is_secret_key` refuses those at the boundary). The
+    summary goes through `redact_mapping` on its way to the log stream like every other
+    one, so a value that does look secret-shaped is masked there anyway.
+    """
+    await write_audit(
+        session,
+        action=action,
+        actor=actor,
+        object_type="platform_settings",
+        object_id=result.key,
+        ip=ip,
+        summary={
+            "config_key": result.key,
+            "old": result.old,
+            "new": result.new,
+            # Where the value will now come FROM. `db` for a set, and for a revert
+            # whichever layer takes over — which is the fact an operator needs, because
+            # "reverted" does not mean "back to the code default" on a deployment that
+            # also sets the variable in its environment.
+            "source": "db" if result.new is not None else "env_or_default",
+            "reason": reason,
+            "config_version": result.version,
+        },
+    )
+
+
 __all__ = [
     "Sentinel",
     "WriteResult",
+    "audit_config_write",
     "clear_value",
     "current_revision",
     "propagate",

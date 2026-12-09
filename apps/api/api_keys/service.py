@@ -26,6 +26,7 @@ from apps.api.api_keys.models import MAX_AGENTS, MAX_CIDRS
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import ROLE_PERMISSIONS, Permission
 from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
 from apps.api.db.session import api_key_session, tenant_session
 
 #: What a key may be given. Every permission the public surface checks, and nothing that
@@ -281,6 +282,26 @@ async def revoke_key(session: AsyncSession, *, key_id: UUID, revoked_by: UUID | 
     return row
 
 
+async def revoke_keys_made_by(
+    session: AsyncSession, *, creator: UUID, revoked_by: UUID | None
+) -> int:
+    """Revoke every live key `creator` made in this session's account. Returns how many.
+
+    For a person leaving the account (`tenancy/members.remove_member`). `resolve` refuses a
+    key whose creator holds no membership, but that refusal lifts the moment the person is
+    invited back, so without this a re-invitation would revive every key they took with
+    them. Revoked keys stay listed, as an owner's own revocation leaves them.
+    """
+    revoked = await session.execute(
+        text(
+            "UPDATE api_keys SET revoked_at = now(), revoked_by = :by, updated_at = now() "
+            "WHERE created_by = :creator AND revoked_at IS NULL"
+        ),
+        {"creator": creator, "by": revoked_by},
+    )
+    return rowcount_of(revoked)
+
+
 async def renew_key(session: AsyncSession, *, key_id: UUID, now: datetime | None = None) -> KeyRow:
     """Push a live key's expiry to `LIFETIME` from now. Refused once revoked or expired:
     a key that stopped is replaced, never brought back."""
@@ -403,5 +424,6 @@ __all__ = [
     "renew_key",
     "resolve",
     "revoke_key",
+    "revoke_keys_made_by",
     "touch_last_used",
 ]

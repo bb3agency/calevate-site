@@ -75,7 +75,7 @@ async def test_a_line_put_live_takes_a_call_that_reaches_calls_and_leads() -> No
         # 2. Saving the script puts it live on its own engine agent.
         saved = await http.put(
             f"/v1/inbound-lines/{line_id}/script",
-            json={"script": SCRIPT.model_dump(mode="json")},
+            json={"script": SCRIPT.model_dump(mode="json"), "expected_version": line["version"]},
             headers=_as(token),
         )
         assert saved.status_code == 200, saved.text

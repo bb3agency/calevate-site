@@ -158,6 +158,17 @@ def statement_is_current(version: int | None) -> bool:
 #: The most callers one read returns (`scripts/check_list_bounds.py`).
 REMEMBERED_CALLERS_LIMIT: Final = 200
 
+#: The other party of a call `c`: the caller's number, except on a forward that showed the
+#: business's own published number (`calls.caller_id_hidden`, D-746), where it is the call-back
+#: number filed as the call's live lead, and NULL when there is none. Reading `from_e164` there
+#: names the business itself: every forwarded caller would list as one "caller", and Forget
+#: would file an erasure for the business's own number, which matches every forwarded call.
+_PARTY: Final = (
+    "CASE WHEN c.direction <> 'inbound' THEN c.to_e164"
+    " WHEN c.caller_id_hidden THEN pl.phone_e164 ELSE c.from_e164 END"
+)
+_PARTY_LEAD: Final = "LEFT JOIN leads pl ON pl.id = c.lead_id AND pl.deleted_at IS NULL"
+
 #: WHO THE AGENTS MAY REMEMBER, FROM OUR OWN CALLS. The engine keeps the memory (D-973) and
 #: has no documented way to list or delete it per contact (ThinnestAI Q6, unanswered), so
 #: this lists the callers an agent whose memory is on now (`MEMORY_ON_SQL`) has spoken to,
@@ -167,9 +178,10 @@ REMEMBERED_CALLERS_LIMIT: Final = 200
 _REMEMBERED_CALLERS_SQL: Final = (
     "WITH party AS ("
     " SELECT c.id, c.agent_id, COALESCE(c.started_at, c.created_at) AS at,"
-    " CASE WHEN c.direction = 'inbound' THEN c.from_e164 ELSE c.to_e164 END AS phone"
+    f" {_PARTY} AS phone"
     " FROM calls c JOIN agents a ON a.id = c.agent_id"
     " JOIN organizations o ON o.id = a.tenant_id"
+    f" {_PARTY_LEAD}"
     f" WHERE {MEMORY_ON_SQL}"
     "), grouped AS ("
     " SELECT phone, agent_id, count(*) AS calls, max(at) AS last_at,"
@@ -191,10 +203,7 @@ _ANY_MEMORY_ON_SQL: Final = (
 )
 
 #: The other party of one of this account's calls: the number an erasure is filed for.
-_CALL_PARTY_SQL: Final = (
-    "SELECT CASE WHEN direction = 'inbound' THEN from_e164 ELSE to_e164 END FROM calls "
-    "WHERE id = :cid"
-)
+_CALL_PARTY_SQL: Final = f"SELECT {_PARTY} FROM calls c {_PARTY_LEAD} WHERE c.id = :cid"
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,7 +256,9 @@ async def remembered_callers(
 
 async def caller_of_call(session: AsyncSession, *, call_id: UUID) -> str | None:
     """The other party's number on one of this account's calls, or None when there is no
-    such call or its number is gone (erased already). Never returned to a client."""
+    such call, its number is gone (erased already), or it is a forward that showed the
+    business's own number and filed no call-back number (`_PARTY`). Never returned to a
+    client."""
     value = (await session.execute(text(_CALL_PARTY_SQL), {"cid": call_id})).scalar()
     return str(value) if value else None
 

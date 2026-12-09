@@ -52,6 +52,7 @@ function agent(id: string, name: string): Agent {
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
     caller_memory_available: true,
+    caller_memory_recaps: false,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -217,6 +218,24 @@ describe("the inbound list", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "POST", "/v1/inbound-lines")).toEqual({ agent_id: OTHER_AGENT_ID });
   });
+
+  it("starts one line when Start the line is pressed twice at once", async () => {
+    const rendered = await renderClientPage(listPage(), {
+      "/v1/me": ME,
+      "/v1/inbound-lines": { lines: [] },
+      "/v1/agents": AGENTS,
+      "POST /v1/inbound-lines": line(),
+    });
+    await screen.findByText("No inbound lines yet.");
+    fireEvent.click(screen.getByRole("button", { name: "New line" }));
+    await screen.findByLabelText("Whose voice answers?");
+    const start = screen.getByRole("button", { name: "Start the line" });
+    fireEvent.click(start);
+    fireEvent.click(start);
+    await waitFor(() => expect(writes(rendered.calls).length).toBeGreaterThan(0));
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(writes(rendered.calls)).toHaveLength(1);
+  });
 });
 
 describe("one inbound line", () => {
@@ -279,7 +298,7 @@ describe("one inbound line", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit script" })));
   });
 
-  it("keeps Pip's draft by its proposal id, which saves and puts it live", async () => {
+  it("keeps Pip's draft by its proposal id and the script and version it was shown over", async () => {
     const proposal = {
       id: "prop-1",
       status: "ready" as const,
@@ -295,7 +314,7 @@ describe("one inbound line", () => {
     };
     const rendered = await renderClientPage(
       linePage(),
-      lineRoutes(line({ main_task: "Book visits.", proposal }), {
+      lineRoutes(line({ main_task: "Book visits.", proposal, version: 7 }), {
         [`PUT /v1/inbound-lines/${LINE_ID}/script`]: line({ main_task: "Book visits.", script: proposal.script, live: true }),
       }),
     );
@@ -303,9 +322,46 @@ describe("one inbound line", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/script`)).toEqual({
       script: proposal.script,
+      expected_version: 7,
       edited_from: EMPTY_SCRIPT,
       proposal_id: "prop-1",
     });
+  });
+
+  it("says a stale save changed nothing and reloads the line from its Reload", async () => {
+    const proposal = {
+      id: "prop-1",
+      status: "ready" as const,
+      script: { ...SCRIPT, opening_line: "Namaskaram, thanks for calling Sri Clinic." },
+      base_script: EMPTY_SCRIPT,
+      left_out: [],
+      disclosure: null,
+      note: null,
+      reason: null,
+      why: {},
+      fixes: null,
+      requested_at: "2026-11-16T04:05:00Z",
+    };
+    const rendered = await renderClientPage(
+      linePage(),
+      lineRoutes(line({ main_task: "Book visits.", proposal, version: 3 }), {
+        [`PUT /v1/inbound-lines/${LINE_ID}/script`]: problem(409, {
+          type: "https://calevate.tech/problems/script_changed_elsewhere",
+          title: "We could not complete that",
+          status: 409,
+          detail: "Someone else changed this script after you opened it.",
+          remediation: "Reload to see their version, then make your change again.",
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add it to my draft" }));
+    expect(await screen.findByText("Someone else changed this script after you opened it.")).toBeTruthy();
+    const reads = () => rendered.calls.filter((c) => c.method === "GET" && c.path === `/v1/inbound-lines/${LINE_ID}`).length;
+    await waitFor(() => expect(reads()).toBeGreaterThan(1));
+    const before = reads();
+    fireEvent.click(screen.getByRole("button", { name: "Reload the script" }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByText("Someone else changed this script after you opened it.")).toBeNull());
   });
 
   it("switches an action off for this line only", async () => {
@@ -375,14 +431,18 @@ describe("one inbound line", () => {
     await waitFor(() => expect(box.value).toBe("+919876543210"));
     // The saved numbers are the account's, kept by the campaigns; a line only uses them.
     expect(within(fold).queryByRole("button", { name: /Remove/ })).toBeNull();
-    // Vouching for the number is the owner's own tick (D-855): never sent unasked.
+    // Vouching for the number is the owner's own tick (D-855): never assumed, and required,
+    // since a test call rings only the owner's own phone.
     const mine = within(fold).getByRole("checkbox", { name: /This number is my own/ }) as HTMLInputElement;
     expect(mine.checked).toBe(false);
+    expect(within(fold).getByRole("button", { name: "Call me" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(mine);
     fireEvent.click(within(fold).getByRole("button", { name: "Call me" }));
-    await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
-    expect(bodyOf(rendered.calls, "POST", `/v1/inbound-lines/${LINE_ID}/test-call`)).toEqual({
+    const testCall = `/v1/inbound-lines/${LINE_ID}/test-call`;
+    await waitFor(() => expect(writes(rendered.calls).filter((c) => c.path === testCall)).toHaveLength(1));
+    expect(bodyOf(rendered.calls, "POST", testCall)).toEqual({
       number: "+919876543210",
-      number_is_mine: false,
+      number_is_mine: true,
     });
     expect(await within(fold).findByText(/Calling you now/)).toBeTruthy();
     expect(within(fold).getByText("Your test calls")).toBeTruthy();

@@ -91,7 +91,6 @@ from apps.api.agents.test_conversations import (
     store_improve_stop,
     store_improvement,
     untested_callers,
-    waiting_update,
     wants_auto_improvement,
     wrong_tests,
 )
@@ -753,7 +752,6 @@ async def run_agent_test_conversations(
             brief = await load_brief(session, agent_id)
             tenant_leg = await account_assist_leg(session)
             wrong = await wrong_tests(session, agent_id)
-            agreements_waiting = await waiting_update(session, tenant_id, agent_id) is not None
             previous = await get_run(session, agent_id, retest_of) if retest_of else None
             earlier = await recent_runs(session, agent_id) if trial == 1 and not retest_of else []
         if trial == 1:
@@ -801,7 +799,7 @@ async def run_agent_test_conversations(
         await _finish(tenant_id, run_id, status="failed", results=None, failure="crashed")
         return "failed"
 
-    rules = brief.rules(agreements_waiting=agreements_waiting)
+    rules = brief.rules()
     decided = [
         {
             **decide(

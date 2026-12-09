@@ -187,10 +187,14 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.compliance.audit import write_audit
 from apps.api.compliance.export import subject_ref
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
+from apps.api.forwarding.service import published_numbers
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 
 log = get_logger(__name__)
@@ -1016,6 +1020,59 @@ async def redrive_stalled_erasures(session: AsyncSession, *, tenant_id: UUID) ->
     return queued
 
 
+#: The refusal of a data-subject erasure for one of the account's own lines.
+OWN_LINE_CODE: Final = "erasure_of_own_business_number"
+
+
+async def own_business_numbers(session: AsyncSession) -> frozenset[str]:
+    """The account's own lines (RLS-scoped): the numbers it publishes and forwards to its
+    agent, and the numbers it holds with us. None of them is a caller's number."""
+    held = (
+        await session.execute(text("SELECT e164 FROM phone_numbers WHERE released_at IS NULL"))
+    ).all()
+    return await published_numbers(session) | frozenset(str(row[0]) for row in held)
+
+
+async def refuse_own_business_number(
+    session: AsyncSession, *, principal: Principal, phone_e164: str, ip: str | None, via: str
+) -> None:
+    """Refuse a data-subject erasure whose number is one of the account's own lines.
+
+    Every intake calls this before filing anything. A forward that showed the business's
+    number (D-746) names its caller only through the lead, and the erasure never matches
+    that call by the number it showed, so an erasure of the business's line would certify
+    erasing a "person" while every forwarded caller's record stays: the caller is erased by
+    their own number, and an owner who wants the account's data gone closes the account.
+    A number held with us is refused too: it is the `to_e164` of every inbound call it
+    answered, and the erasure matches `to_e164`, so it would reach every caller at once.
+
+    The refusal is audited in its own transaction, because raising rolls back the caller's.
+    """
+    if phone_e164 not in await own_business_numbers(session):
+        return
+    assert principal.tenant_id is not None
+    async with tenant_session(principal.tenant_id) as audited:
+        await write_audit(
+            audited,
+            action="dpdp.deletion_refused",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="data_subject",
+            object_id=subject_ref(phone_e164),
+            ip=ip,
+            summary={"reason": OWN_LINE_CODE, "via": via},
+        )
+    raise ProblemError.business_rule(
+        OWN_LINE_CODE,
+        "This is your business's own number, not a caller's, so it cannot be erased as a "
+        "person's data.",
+        remediation=(
+            "To erase a caller whose call came through this number, use the caller's own "
+            "number. To remove all of your account's data, close the account."
+        ),
+    )
+
+
 async def request_erasure(
     session: AsyncSession, *, tenant_id: UUID, phone_e164: str
 ) -> DeletionRequestRecord:
@@ -1138,7 +1195,20 @@ async def refile_erasure_for_late_records(
     commit: the caller's transaction owns the row and the outbox job together, which is
     the property `request_erasure` is built on.
     """
-    candidates = sorted({phone for phone in phones if phone})
+    # The call's live lead is a subject of it too, exactly as `execute_deletion_request`
+    # reaches a call through `lead_id`: a forward that showed the business's own number
+    # (D-746) names its caller only by the call-back number filed as the lead, and an
+    # erasure of that number completing mid-call is otherwise never found again.
+    lead_phone = (
+        await session.execute(
+            text(
+                "SELECT l.phone_e164 FROM calls c JOIN leads l ON l.id = c.lead_id "
+                "WHERE c.id = :cid AND l.deleted_at IS NULL"
+            ),
+            {"cid": call_id},
+        )
+    ).scalar()
+    candidates = sorted({phone for phone in (*phones, lead_phone) if phone})
     if not candidates:
         return None
     # ONE ROUND TRIP, AND THE REF COMES BACK WITH THE ROW. This used to select only
@@ -1281,6 +1351,7 @@ __all__ = [
     "KB_MATCH_KEY",
     "KB_OUTCOME",
     "MAX_LIST",
+    "OWN_LINE_CODE",
     "PROCESSOR_OUTCOME",
     "RECALLED_DIALS_KEY",
     "RECORDING_FLOOR_DAYS",
@@ -1294,8 +1365,10 @@ __all__ = [
     "ErasureLimitation",
     "get_request",
     "list_requests",
+    "own_business_numbers",
     "redrive_stalled_erasure",
     "redrive_stalled_erasures",
     "refile_erasure_for_late_records",
+    "refuse_own_business_number",
     "request_erasure",
 ]

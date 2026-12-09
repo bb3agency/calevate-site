@@ -153,9 +153,9 @@ async def on_caller_heard_failure(
         )
     if held or not agent.published:
         return False
+    if await protection.outage_covers(tenant_id, agent_id):
+        return False
     async with untenanted_session() as session:
-        if await incidents.open_for(session, incidents.dedupe_key("engine_outage", "platform")):
-            return False
         _, opened = await incidents.open_incident(
             session,
             key=dedupe_key(agent_id),
@@ -642,16 +642,20 @@ async def _stand_down(incident: Incident, switch: Switch) -> None:
     await _advance(incident, state="resolved", next_in_s=None, outcome="stood_down")
 
 
-async def _clear_voice_back(switch: Switch) -> tuple[bool, str]:
+async def _clear_voice_back(switch: Switch, *, tenant_id: UUID, agent_id: UUID) -> tuple[bool, str]:
     """Whether a failed Clear catalogue voice is proven back, and the evidence, read across
-    every client's agents on that voice since the switch."""
+    every client's agents on that voice since the switch. The platform's own status is read
+    for the engines this agent's calls run on."""
     from apps.workers.healer import platform_status
 
     settings = get_settings()
     now = _now()
-    status = await platform_status()
-    if status is not None and status.calls_operational is not True:
-        return False, "the platform does not report calls working"
+    async with tenant_session(tenant_id) as session:
+        engines = (await protection.agent_engines(session, [agent_id]))[agent_id]
+    for engine in sorted(engines):
+        status = await platform_status(engine)
+        if status is not None and status.calls_operational is not True:
+            return False, "the platform does not report calls working"
     if now - switch.switched_at < timedelta(minutes=settings.healer_voice_clear_recovery_minutes):
         return False, "not long enough on the backup voice"
     clean = failed = 0
@@ -728,7 +732,7 @@ async def _watch(incident: Incident, switch: Switch) -> None:
         back = passed and switch.probes_passed + 1 >= settings.healer_voice_restore_probes
         evidence = f"{switch.probes_passed + 1 if passed else 0} passing probe(s) in a row"
     else:
-        back, evidence = await _clear_voice_back(switch)
+        back, evidence = await _clear_voice_back(switch, tenant_id=tenant_id, agent_id=agent_id)
         await _record(incident, step="verify", outcome="ok" if back else "failed", detail=evidence)
     if not back:
         await _advance(incident, state="mitigated", next_in_s=_probe_s(), outcome="voice_switched")

@@ -5,6 +5,10 @@ A forwarded call can show the business's own number in place of the caller's
 One that gave a call-back number is found by it twice: through the lead the pipeline filed the
 call under, and by the number itself in what the call captured, because the lead's own retention
 can have removed its number while the transcript is still held.
+
+Such a call is never matched by the `from_e164` it carries: that is the business's own number
+(often the owner's mobile), and a request for it would otherwise disclose or destroy every
+forwarded caller's conversation.
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ from typing import Final
 
 #: A predicate over `calls c`, binding `:phone` (E.164). Runs in the tenant's session.
 SUBJECT_CALLS_SQL: Final = (
-    "(c.from_e164 = :phone OR c.to_e164 = :phone "
+    "((c.from_e164 = :phone AND NOT c.caller_id_hidden) OR c.to_e164 = :phone "
     "OR c.lead_id IN (SELECT l.id FROM leads l WHERE l.phone_e164 = :phone) "
     "OR (c.caller_id_hidden AND EXISTS (SELECT 1 FROM call_extractions g WHERE g.call_id = c.id "
     "AND right(regexp_replace(g.data ->> 'other_number', '[^0-9]', '', 'g'), 10) "

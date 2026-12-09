@@ -7,6 +7,8 @@ wire until someone saves a different one; each is read live by its one resolver.
 
 from __future__ import annotations
 
+import asyncio
+import uuid
 from decimal import Decimal
 
 import pytest
@@ -205,13 +207,66 @@ async def test_the_top_up_band_is_the_consoles_and_cannot_be_inverted(
     assert (topup_min_inr(), topup_max_inr()) == (Decimal("250.00"), Decimal("5000.00"))
     capability = await read_topup_capability(None)  # type: ignore[arg-type]
     assert (capability.min_topup_inr, capability.max_topup_inr) == ("250.00", "5000.00")
-    assert_band_holds("wallet_topup_min_inr", "5000.00")
-    with pytest.raises(ProblemError) as raised:
-        assert_band_holds("wallet_topup_min_inr", "5000.01")
-    assert raised.value.code == "topup_band_inverted"
-    with pytest.raises(ProblemError):
-        assert_band_holds("wallet_topup_max_inr", "249.99")
-    # The console's save runs the same check.
+    # The check reads the OTHER limit as committed (row, else environment or default), not
+    # this process's cached view: the defaults here are ₹100 and ₹1,00,000.
     async with untenanted_session() as session:
+        await assert_band_holds(session, "wallet_topup_min_inr", "100000.00")
+        with pytest.raises(ProblemError) as raised:
+            await assert_band_holds(session, "wallet_topup_min_inr", "100000.01")
+        assert raised.value.code == "topup_band_inverted"
         with pytest.raises(ProblemError):
-            await config_service._gated_value(session, "wallet_topup_max_inr", "100.00")
+            await assert_band_holds(session, "wallet_topup_max_inr", "99.99")
+        # The console's save runs the same check.
+        with pytest.raises(ProblemError):
+            await config_service._gated_value(session, "wallet_topup_max_inr", "99.00")
+
+
+async def test_a_floor_and_a_ceiling_saved_at_once_cannot_invert_the_band() -> None:
+    """Two operators: one raises the floor to ₹5,000 while the other lowers the ceiling to
+    ₹1,000. The console's lock is per key, so without one lock for the band each save's
+    check reads the other limit's old value and both land."""
+    admin_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Ops', 'superadmin', now(), now())"
+            ),
+            {"id": admin_id},
+        )
+    floor_checked = asyncio.Event()
+    release_floor = asyncio.Event()
+
+    async def raise_floor() -> None:
+        async with untenanted_session() as session:
+            await config_service._gated_value(session, "wallet_topup_min_inr", "5000.00")
+            await session.execute(
+                text(
+                    "INSERT INTO platform_settings (key, value, updated_by, note) "
+                    "VALUES ('wallet_topup_min_inr', CAST('\"5000.00\"' AS jsonb), :by, 't')"
+                ),
+                {"by": admin_id},
+            )
+            floor_checked.set()
+            await release_floor.wait()
+
+    async def lower_ceiling() -> None:
+        await floor_checked.wait()
+        async with untenanted_session() as session:
+            await config_service._gated_value(session, "wallet_topup_max_inr", "1000.00")
+
+    try:
+        floor = asyncio.create_task(raise_floor())
+        ceiling = asyncio.create_task(lower_ceiling())
+        await floor_checked.wait()
+        await asyncio.sleep(0.3)
+        release_floor.set()
+        await floor
+        with pytest.raises(ProblemError) as raised:
+            await ceiling
+        assert raised.value.code == "topup_band_inverted"
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("DELETE FROM platform_settings WHERE key = 'wallet_topup_min_inr'")
+            )

@@ -1034,6 +1034,37 @@ describe("meet your agent", () => {
     expect(JSON.parse(placed?.body ?? "{}")).toEqual({ number: "98765 43210", number_is_mine: true });
   });
 
+  it("asks an owner who signed up with both ticks only whether the number is theirs", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built(),
+        "/v1/agents": [agent()],
+        [`/v1/calls?agent_id=${AGENT_ID}&limit=1`]: [],
+        "/v1/trial": TRIAL,
+        // What a self-serve signup leaves: every agreement accepted, the pledge current.
+        "/v1/legal/readiness": {
+          ...READINESS,
+          outstanding_documents: 0,
+          documents: READINESS.documents.map((doc) => ({ ...doc, state: "accepted" as const })),
+        },
+        "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true, accepted_version: PLEDGE.version },
+        [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: { status: "queued", blocked_reason: null, blocked_rule: null, call_id: null },
+      }),
+    );
+    const call = await screen.findByRole("button", { name: /Call me now/ });
+    await screen.findByRole("checkbox", { name: /This number is my own/ });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.queryByRole("checkbox", { name: /I accept/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /no-cold-calls pledge/ })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    fireEvent.click(call);
+    expect(await screen.findByText("Dialling your phone")).toBeTruthy();
+    const posts = calls.filter((entry) => entry.method === "POST").map((entry) => entry.path);
+    expect(posts).toEqual([`/v1/inbound-lines/${LINE_ID}/test-call`]);
+  });
+
   it("follows the placed call by its id while it rings, before it has a start time", async () => {
     const CALL_ID = "0192f3a4-0000-7000-8000-00000000c009";
     let placedYet = false;

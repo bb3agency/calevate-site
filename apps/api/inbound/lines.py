@@ -28,7 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.field_suggestions import queue_job
-from apps.api.campaigns import script_history, step_outcomes
+from apps.api.campaigns import agent_move, script_history, step_outcomes
 from apps.api.campaigns.notes import starting_fields
 from apps.api.campaigns.workspace import (
     MAIN_TASK_MAX,
@@ -274,9 +274,15 @@ async def update_line(
     name: str | None = None,
     agent_id: UUID | None = None,
     main_task: str | None = None,
+    made_by: UUID | None = None,
 ) -> bool:
     """Rename the line, give it another agent's voice, or save its main task. Returns whether
-    what callers hear changed (a new voice), so the caller republishes it."""
+    what callers hear changed (a new voice), so the caller republishes it.
+
+    A new voice keeps the line's script (D-992) and is refused when its calls would be held in
+    another language than the script's; the openings then introduce the new agent, saved as a
+    script version, and the notice weave is asked for any opening that no longer says the
+    account's notices (`campaigns/agent_move`)."""
     row = await _lock(session, line_id)
     sets: list[str] = []
     params: dict[str, Any] = {"lid": line_id}
@@ -287,9 +293,20 @@ async def update_line(
         sets.append("name = :n")
         params["n"] = cleaned
     voice_changed = agent_id is not None and agent_id != row.agent_id
+    moved: CallScript | None = None
+    moved_reason = ""
     if voice_changed:
         assert agent_id is not None
         await _refuse_unusable_agent(session, agent_id)
+        script = read_call_script(row.script)
+        if script is not None:
+            was = await agent_move.read_voice(session, UUID(str(row.agent_id)))
+            new_voice = await agent_move.read_voice(session, agent_id)
+            agent_move.refuse_unspoken_script(
+                script_language=was.language, new_language=new_voice.language, noun="line"
+            )
+            moved = agent_move.follow_agent_name(script, old_name=was.name, new_name=new_voice.name)
+            moved_reason = agent_move.moved_reason(new_voice.name)
         sets.append("agent_id = :a")
         params["a"] = agent_id
         # The numbers follow the line's voice: the rest of the product reads a number's
@@ -318,6 +335,17 @@ async def update_line(
         )
     if main_task is not None:
         await queue_job(session, "line", line_id)
+    if moved is not None:
+        # The owner's own move, so "put back" lands on this script, not the old name's.
+        await save_script(
+            session, line_id, moved, author="owner", made_by=made_by, reason=moved_reason
+        )
+    if voice_changed:
+        from apps.api.agents.opening_notices import queue_holder_opening_notices
+
+        await queue_holder_opening_notices(
+            session, tenant_id=UUID(str(row.tenant_id)), kind="line", holder_id=line_id
+        )
     return voice_changed
 
 
@@ -363,15 +391,22 @@ async def save_script(
     made_by: UUID | None = None,
     reason: str | None = None,
     restored_from: UUID | None = None,
+    expected_version: int | None = None,
 ) -> int:
     """The owner's edit, a reviewed Pip draft they kept, or a pass's write, kept as a version
     under `author` (`campaigns/script_history`). Measured as the line's own engine
     agent put-live sends, notes and call-back rules included, so a publish is never refused
     for its length. Returns the new version. Pip repairs any line the script checks fault once
-    the owner stops saving (`agents/script_heal`)."""
+    the owner stops saving (`agents/script_heal`).
+
+    `expected_version` is the `version` the editor opened, checked under the row lock: a save
+    landed since (another person's, or one of Pip's passes) is refused, never written over.
+    None for the platform's own writes, which make their own check."""
     from apps.api.agents import script_builder, script_heal
 
     row = await _lock(session, line_id)
+    if expected_version is not None and int(row.version) != expected_version:
+        raise script_history.script_changed_elsewhere()
     await script_builder.refuse_job_if_too_long(
         session, kind="line", tenant_id=UUID(str(row.tenant_id)), job_id=line_id, script=script
     )

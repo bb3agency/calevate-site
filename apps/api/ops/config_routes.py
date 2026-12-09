@@ -149,6 +149,7 @@ from apps.api.ops.config_catalog import SECTIONS, meta_for
 from apps.api.ops.config_controls import choices_for, control_for
 from apps.api.ops.config_service import (
     WriteResult,
+    audit_config_write,
     clear_value,
     propagate,
     read_rows,
@@ -805,8 +806,13 @@ async def set_config(
         # NO AUDIT ROW FOR A NO-OP. `audit_log` is hash-chained and is the answer to
         # "who changed this and when"; an entry for a request that changed nothing would
         # put a double-clicked Save into the permanent record as two changes.
-        await _audit(
-            session, request, principal, result, action="platform.config_set", reason=payload.reason
+        await audit_config_write(
+            session,
+            result,
+            actor=principal,
+            ip=client_request_ip(request),
+            action="platform.config_set",
+            reason=payload.reason,
         )
         # THE PRICE ACQUIRES A DATE (D-492). Same transaction as the row above, for the
         # reason the audit entry is: a rate change nobody can place in time re-prices every
@@ -870,11 +876,11 @@ async def revert_config(
                 "default; the settings list shows which."
             ),
         )
-    await _audit(
+    await audit_config_write(
         session,
-        request,
-        principal,
         result,
+        actor=principal,
+        ip=client_request_ip(request),
         action="platform.config_reverted",
         # A revert leaves no row, so its reason lives ONLY in the audit summary. That is
         # the asymmetry with `set`: there is no `note` column left to read it from, and
@@ -885,49 +891,6 @@ async def revert_config(
     # back to the environment or the code default, which is a rate change like any other.
     await _record_card(session, result, actor_id=principal.user_id, reason=REVERT_REASON)
     return _write_out(response, result, tasks)
-
-
-async def _audit(
-    session: AsyncSession,
-    request: Request,
-    principal: Principal,
-    result: WriteResult,
-    *,
-    action: str,
-    reason: str,
-) -> None:
-    """§9's row: actor, key, old → new, source and the operator's stated reason.
-
-    Written on the caller's session — `global_db` commits at the end of the request — so
-    the change and the record of who made it land together or neither does. That is
-    money's rule (BACKEND-PATTERNS §4) applied to configuration, and it is the reason
-    this is a helper both routes call rather than two literals that drift.
-
-    The VALUES are in the summary because they are the change itself and this table
-    holds no credentials by construction (`is_secret_key` refuses those at the
-    boundary). The summary goes through `redact_mapping` on its way to the log stream
-    like every other one, so a value that does look secret-shaped is masked there anyway.
-    """
-    await write_audit(
-        session,
-        action=action,
-        actor=principal,
-        object_type="platform_settings",
-        object_id=result.key,
-        ip=client_request_ip(request),
-        summary={
-            "config_key": result.key,
-            "old": result.old,
-            "new": result.new,
-            # Where the value will now come FROM. `db` for a set, and for a revert
-            # whichever layer takes over — which is the fact an operator needs, because
-            # "reverted" does not mean "back to the code default" on a deployment that
-            # also sets the variable in its environment.
-            "source": "db" if result.new is not None else "env_or_default",
-            "reason": reason,
-            "config_version": result.version,
-        },
-    )
 
 
 def _write_out(response: Response, result: WriteResult, tasks: BackgroundTasks) -> ConfigWriteOut:
@@ -1026,9 +989,9 @@ async def _record_card(
     — whatever the environment or the code default takes over with — and that is the figure
     a month rendered afterwards has to resolve.
 
-    A NO-OP RECORDS NOTHING, for the reason `_audit` skips one: a double-clicked Save must
-    not put two price changes into an append-only history that cannot be corrected by an
-    edit.
+    A NO-OP RECORDS NOTHING, for the reason `audit_config_write` is not called for one: a
+    double-clicked Save must not put two price changes into an append-only history that
+    cannot be corrected by an edit.
     """
     if result.key != SELF_SERVE_PER_MIN or not result.recorded:
         return

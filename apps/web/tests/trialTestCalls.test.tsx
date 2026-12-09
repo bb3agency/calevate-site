@@ -28,7 +28,6 @@ afterEach(cleanup);
 const CREDITS = "/c/acme/billing?tab=credits";
 const HREFS = {
   creditsHref: CREDITS,
-  verifyHref: "/c/acme/verify-business",
   agentsHref: "/c/acme/agents",
   newAgentHref: "/c/acme/agents/first",
 };
@@ -159,11 +158,12 @@ describe("the test-call panel", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
       target: { value: "9876543210" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
     });
     const post = page.calls.find((call) => call.method === "POST" && call.path === "/v1/trial/calls");
-    expect(JSON.parse(post!.body!)).toEqual({ agent_id: "agent-out", number: "9876543210" });
+    expect(JSON.parse(post!.body!)).toEqual({ agent_id: "agent-out", number: "9876543210", number_is_mine: true });
     expect(post?.headers["Idempotency-Key"]).toBeTruthy();
     const followed = await screen.findByRole("region", { name: "This test call" });
     const said = followed.textContent ?? "";
@@ -176,7 +176,7 @@ describe("the test-call panel", () => {
     expect(page.calls.some((call) => call.path.startsWith("/v1/calls?"))).toBe(false);
   });
 
-  it("sends the own-number tick, which lets a test call ring outside 9am to 9pm (D-866)", async () => {
+  it("requires the own-number tick before a test call, and sends it (D-855)", async () => {
     const agent = agentRow({ id: "agent-out", name: "Caller", direction: "outbound" });
     const page = await renderClientPage(<TrialCallCard trial={panel()} {...HREFS} />, {
       "/v1/agents": [agent],
@@ -188,7 +188,17 @@ describe("the test-call panel", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
       target: { value: "9876543210" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /This is my own number/ }));
+    const call = screen.getByRole("button", { name: "Make a test call" });
+    // Unticked, the button waits and says why; a press places nothing.
+    expect(call.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Tick that this number is your own.")).toBeTruthy();
+    expect(screen.getByText("Test calls can only ring a phone that is yours.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(call);
+    });
+    expect(page.calls.some((c) => c.method === "POST" && c.path === "/v1/trial/calls")).toBe(false);
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    expect(call.getAttribute("aria-disabled")).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
     });
@@ -214,6 +224,7 @@ describe("the test-call panel", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
       target: { value: "9876543210" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
     });
@@ -272,6 +283,7 @@ describe("the test-call panel's agents (D-853)", () => {
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
       target: { value: "9876543210" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
     });

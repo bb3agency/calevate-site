@@ -102,7 +102,7 @@ the phone company to delete, once the number is gone.
 
 ## Point our loop at the carrier
 
-On the same page, set **Phone carrier our call loop uses**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat
+On the same page, set **Phone carrier for new numbers**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat
 Cloud name** (`voice-worker.md`). Then attach one number to a test agent and ring it.
 
 ## When something is wrong
@@ -111,11 +111,26 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 |---|---|---|
 | A call rings, is picked up, and there is silence | The carrier could not open the loop's address | Check **Address of our call loop** starts with `wss://` and the loop's `/healthz` answers. On Pipecat Cloud, check the name and that the agent is deployed in that region |
 | The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel) |
-| Nothing is dialled; "not set up" names a key | A credential is missing for the chosen carrier | Credentials and keys, then `/healthz/ready` |
+| Nothing is dialled; "not set up" names a key | A credential is missing for the carrier that holds the calling number, which may not be the one new numbers are rented on | Keys and secrets, then `/healthz/ready` |
 | Plivo refuses a call with hang-up code 4590 | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
 | Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
 | Calls are refused when busy | The account's limit on calls at once or calls a second | Lower **Simultaneous calls on our call loop**, or ask the carrier to raise it |
 | A call finished but has no transcript | The loop died before it reported | The call is closed from the carrier's own record after a grace period and is marked as having no transcript. See `voice-worker.md` |
+
+## Changing carriers
+
+**Phone carrier for new numbers** decides only where a number is searched and rented. Every number stays
+on the carrier that rents it, and its handle says which (`pipecat:plivo:…`, `pipecat:exotel:…`): a call
+from it is placed there, a caller is put through there, and it is given back there. A call coming in is
+answered whichever carrier it arrives from. So both carriers can hold numbers at once, and changing the
+setting moves nothing.
+
+- Keep the old carrier's keys saved for as long as it holds a live number. The daily number check lists
+  every carrier whose keys are saved; a number on a carrier whose keys were removed raises
+  `carrier_numbers_without_credentials`, and its calls fail until the keys are back.
+- To leave a carrier for good: rent the replacement numbers on the new one, move each agent and campaign
+  to them, release the old numbers, and only then delete the old keys.
+- On Exotel the hand-made flow must stay in place while any Exotel number is live.
 
 ## Changing a carrier key
 

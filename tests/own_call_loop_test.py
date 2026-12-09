@@ -62,6 +62,8 @@ from apps.api.main import app
 from apps.api.reliability import call_claims, loop_reading
 from apps.api.reliability.call_claims import (
     came_back_claim,
+    forward_claim,
+    hand_over_claim,
     inbound_claim,
     placed_claim,
     unnamed_claim,
@@ -638,6 +640,18 @@ async def test_a_call_no_agent_may_take_is_refused_in_one_word(
     }
 
 
+async def test_a_person_ringing_our_test_number_back_is_refused_without_an_alarm(
+    loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared test number is ours, not an account's: a call back to it is not a number
+    somebody forgot to point away."""
+    monkeypatch.setattr(get_settings(), "trial_caller_number", "+919000000123")
+    with alert_scope() as raised:
+        assert (await rings(loop, "+919000000123"))["reason"] == "platform_line"
+        assert (await rings(loop, "+919000000124"))["reason"] == "number_unknown"
+    assert raised == ["voice_call_refused"]
+
+
 async def test_a_call_that_arrives_without_our_keys_is_refused_and_alarmed(
     place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -693,6 +707,20 @@ async def test_only_our_loop_is_listened_to(
         assert answer.status_code == 401, path
 
 
+async def test_a_stranger_is_refused_before_any_body_is_read(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """A body that does not parse is still a 401 without our secret: a 422 would describe the
+    shape of a session request and a call report to whoever asked."""
+    handle = await dial(place)
+    for path in ("open", f"{handle}/end"):
+        answer = await loop.post(
+            f"{SESSIONS_PATH}/{path}", json={"nonsense": 1}, headers={"Authorization": ""}
+        )
+        assert answer.status_code == 401, path
+        assert "carrier" not in answer.text
+
+
 async def test_nothing_is_accepted_while_no_secret_is_set(
     carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -719,7 +747,23 @@ async def test_a_forged_or_moved_claim_opens_nothing(place: Place, loop: httpx.A
         == "claim_not_ours"
     )
     assert await asked(carrier_call_id="somebody-elses") == "claim_not_ours"
+    # A held number's forward document is ours, and opens no call.
+    forward = forward_claim(to="+919876500099")
+    assert await asked(claim=forward, signature=sign_call_claim(forward)) == "claim_not_ours"
     assert (await records.read_call(theirs)).opened_at is None
+
+
+async def test_a_hand_over_claim_opens_no_stream(place: Place, loop: httpx.AsyncClient) -> None:
+    """The address that dials the person carries a claim we signed, naming the call; it is not
+    a stream's, and opening one with it would give a stranger who read it the call's agent."""
+    handle = await dial(place)
+    row = await records.read_call(handle)
+    call = row.carrier_call_id or ""
+    moved = hand_over_claim(handle, to=STAFF, caller_id=place.e164)
+    with alert_scope() as raised:
+        answer = (await loop.post(f"{SESSIONS_PATH}/open", json=_signed(moved, call))).json()
+    assert answer["reason"] == "claim_not_ours" and raised == ["voice_call_refused"]
+    assert (await records.read_call(handle)).opened_at is None
 
 
 async def test_an_old_claim_opens_no_new_call_but_still_reopens_its_own(
@@ -1589,6 +1633,38 @@ async def test_an_answered_call_whose_report_never_came_keeps_its_minutes_and_it
     late = await PipecatEngine().get_execution(handle)
     assert late.transcript and late.recording_url and late.duration_s == 75
     assert await ingests(handle) == 2
+
+
+async def test_a_call_whose_ending_was_never_heard_still_waits_for_its_report(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    row = await records.read_call(handle)
+    call = row.carrier_call_id or ""
+    carrier.said[call] = CarrierEvent(
+        carrier="plivo",
+        carrier_call_id=call,
+        status="completed",
+        terminal=True,
+        duration_s=row.time_limit_s,
+        ended_at=datetime.now(UTC),
+    )
+    # It ran to its limit, and the phone company's callback saying so was lost.
+    await set_call(
+        handle,
+        "opened_at = now() - make_interval(secs => time_limit_s + 360), "
+        "created_at = now() - make_interval(secs => time_limit_s + 400)",
+    )
+    with alert_scope() as raised:
+        await voice_calls.sweep_voice_calls({})
+    assert "voice_report_lost" not in raised
+    held = await records.read_call(handle)
+    assert held.settled_at is None and held.carrier_over_at is not None
+    await report(loop, handle)
+    settled = await records.read_call(handle)
+    assert settled.settled_at is not None and settled.cause != "report_lost"
+    assert await ingests(handle) == 1
 
 
 async def test_a_dial_nothing_was_heard_of_is_asked_about_then_given_up(

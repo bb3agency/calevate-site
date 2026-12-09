@@ -243,6 +243,26 @@ async def test_a_conversion_with_an_active_workspace_owes_the_apply_and_the_move
     assert len(await _jobs(moves.MOVE_JOB, tenant_id)) == 1
 
 
+async def test_an_agent_moved_to_another_engine_is_not_left_behind(
+    hosted_rows: CatalogueRows, workspaces_on: None
+) -> None:
+    """One agent tried on Bolna or our own loop (D-1097) is in no workspace and a publish keeps
+    it there: it is not owed the move, nor shown to the owner as still moving."""
+    tenant_id, agent_id, _voice = await _paid_client(hosted_rows)
+    workspace = workspace_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = :r, status = 'live' WHERE id = :a"),
+            {"r": f"bolna:{uuid.uuid4()}", "a": agent_id},
+        )
+        assert await moves.agents_to_move(session, tenant_id=tenant_id, workspace=workspace) == []
+    await _sweep(tenant_id)
+    assert await _jobs(moves.MOVE_JOB, tenant_id) == []
+    assert moves.left_behind([f"pipecat:{tenant_id}:{agent_id}"], workspace) is False
+    assert moves.left_behind(["fakeagent_dev"], workspace) is True
+    assert moves.left_behind([f"fakeagent@{workspace}"], workspace) is False
+
+
 # --- the move ---------------------------------------------------------------------------
 
 

@@ -6,7 +6,7 @@ import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 
 import { ALERTS_PAGE_READS, alertPreferencesFixture, pushStatusFixture } from "./fixtures/alertPreferences";
-import { renderClientPage, type Routes } from "./harness";
+import { noContent, renderClientPage, type Routes } from "./harness";
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048): the table draws only the cells the server offers, an
@@ -124,7 +124,23 @@ describe("phone alerts", () => {
         getRegistration: vi.fn(async () => registration),
       },
     });
-    return { requestPermission, registration };
+    return { requestPermission, registration, subscription };
+  }
+
+  async function turnOffThisDevice() {
+    const browser = pushCapableBrowser();
+    browser.registration.pushManager.getSubscription.mockResolvedValue(browser.subscription as never);
+    window.localStorage.setItem("calevate.phoneDevice.acme", "d1");
+    const { calls } = await renderClientPage(
+      <AlertsPage />,
+      routes({
+        "/v1/notifications/push": pushStatusFixture({ available: true, public_key: KEY, devices: [DEVICE] }),
+        "DELETE /v1/notifications/push/devices/d1": noContent(),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Turn off/ }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    return browser;
   }
 
   it("says plainly that phone alerts are not switched on yet", async () => {
@@ -154,6 +170,21 @@ describe("phone alerts", () => {
       expect.objectContaining({ userVisibleOnly: true }),
     );
     expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBe("d1");
+  });
+
+  it("drops the browser's subscription when this device is turned off", async () => {
+    const browser = await turnOffThisDevice();
+    expect(browser.subscription.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBeNull();
+  });
+
+  it("keeps the browser's subscription while another business on it still has alerts on", async () => {
+    // One browser has one push subscription; both businesses' devices point at it.
+    window.localStorage.setItem("calevate.phoneDevice.other-business", "d9");
+    const browser = await turnOffThisDevice();
+    expect(browser.subscription.unsubscribe).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBeNull();
+    expect(window.localStorage.getItem("calevate.phoneDevice.other-business")).toBe("d9");
   });
 
   it("pauses this device for the rest of today", async () => {

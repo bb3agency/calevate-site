@@ -12,7 +12,10 @@ out checks that business first. Each account of ours takes the documents its own
 * **Bolna**'s own numbers: the same by request, always both certificates as PDFs, with the GST
   number and the owner's first and last name (`bolna-findings/snapshots/2026-12-02/pages/docs/
   api-reference/compliance/create.md`). The answer names no application, so it is found in the
-  list by the business's name and GST number.
+  account's list (`BolnaEngine.number_applications`) by the business's GST number alone: that
+  "must exactly match" the certificate, while the name is cut to 50 characters and spelt as
+  typed. The same match finds one an operator filed in Bolna's console, so a business whose
+  application was made there is never asked to file twice.
 * **Exotel**, and a phone company behind our own trunk: no request does it. Exotel checks the
   ACCOUNT's own company and keeps its numbers in its own name (`own-loop-findings/2026-12-03/
   exotel/kyc-verification.md`, `ownership-of-landline-exophones.md`). A person does what is
@@ -27,14 +30,18 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, Final, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
 from urllib.parse import quote
 
 from calevate_shared.config import EngineName
+from calevate_shared.engine import NumberApplication
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.vendor_http import EngineRejectedError
+
+if TYPE_CHECKING:
+    from apps.api.engine.bolna import BolnaEngine
 
 #: Whose desk a client's documents go to. `other` is the phone company behind our own trunk.
 PapersAccount = Literal["plivo", "bolna", "exotel", "other"]
@@ -77,14 +84,17 @@ _NOTE_MAX: Final = 1000
 
 
 def papers_account(engine: EngineName) -> PapersAccount:
-    """Where the documents go for a number on this engine's account, as it is set up now."""
+    """Where the documents go for a number on this engine's account, as it is set up now.
+
+    On Bolna it is Bolna itself for every phone company Bolna sells numbers of: its buy names an
+    application whichever company the number comes from (`BolnaEngine.provision_number`)."""
     cfg = get_settings()
     if engine == "pipecat":
         return cfg.carrier
     sold_by = cfg.bolna_telephony_provider
-    if sold_by == "plivo":
-        return "bolna"
-    return "exotel" if sold_by == "exotel" else "other"
+    if sold_by == "exotel":
+        return "exotel"
+    return "other" if sold_by == "trunk" else "bolna"
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +139,9 @@ class PapersState:
 
 class NumberPapers(Protocol):
     account: PapersAccount
+    #: `find` matches the business itself rather than our filing's marker, so it also finds an
+    #: application somebody filed at the account by hand.
+    matches_business: bool
 
     async def wanted(self) -> Sequence[WantedPaper]: ...
 
@@ -196,15 +209,12 @@ def _state(row: dict[str, Any], id_key: str) -> PapersState:
     )
 
 
-def _same(one: object, other: str) -> bool:
-    return " ".join(str(one or "").split()).casefold() == " ".join(other.split()).casefold()
-
-
 Request = Callable[..., Awaitable[dict[str, Any]]]
 
 
 class PlivoPapers:
     account: PapersAccount = "plivo"
+    matches_business: bool = False
 
     _PATH: Final = "/PhoneNumber/Compliance/"
 
@@ -349,9 +359,11 @@ class PlivoPapers:
 
 class BolnaPapers:
     account: PapersAccount = "bolna"
+    matches_business: bool = True
 
-    def __init__(self, request: Request) -> None:
-        self._request = request
+    def __init__(self, engine: BolnaEngine) -> None:
+        self._engine = engine
+        self._request = engine.request
 
     async def wanted(self) -> Sequence[WantedPaper]:
         return [
@@ -388,21 +400,24 @@ class BolnaPapers:
             )
         return first, last, company, gst
 
-    async def _rows(self, business: BusinessPapers) -> list[dict[str, Any]]:
-        # A bare list, which `vendor_request` hands over under `data`.
-        found = await self._request("GET", "/compliance/list", route="/compliance/list")
-        mine = [
-            row
-            for row in found.get("data") or ()
-            if isinstance(row, dict)
-            and _same(row.get("company_name"), business.legal_name)
-            and _same(row.get("gst_number"), business.gstin or "")
-        ]
-        return sorted(mine, key=lambda row: str(row.get("created_at") or ""), reverse=True)
-
     async def find(self, business: BusinessPapers, *, marker: str) -> PapersState | None:
-        rows = await self._rows(business)
-        return _state(rows[0], "id") if rows else None
+        """The business's own application: an accepted one, else the one in review, else a
+        rejection, the newest of each."""
+        gstin = _gstin(business.gstin)
+        if gstin is None:
+            return None
+        own = sorted(
+            (
+                a
+                for a in await self._engine.number_applications()
+                if _gstin(a.gst_number) == gstin and a.status in _BOLNA_RANK
+            ),
+            key=lambda a: (
+                _BOLNA_RANK[a.status],
+                -(a.submitted_at.timestamp() if a.submitted_at else 0),
+            ),
+        )
+        return _bolna_state(own[0]) if own else None
 
     async def send(
         self, business: BusinessPapers, *, marker: str, rejected_ref: str | None
@@ -438,16 +453,25 @@ class BolnaPapers:
         return await self.find(business, marker=marker) or PapersState(status="submitted")
 
     async def read(self, ref: str) -> PapersState | None:
-        row = await self._request(
-            "GET",
-            f"/compliance/{quote(ref, safe='')}",
-            route="/compliance/{id}",
-            absent_is_success=True,
-        )
-        return _state(row, "id") if row.get("id") else None
+        found = next((a for a in await self._engine.number_applications() if a.ref == ref), None)
+        return _bolna_state(found) if found is not None else None
 
     async def link(self, e164: str, ref: str) -> None:
         """Bolna documents no way to move a number it already rented to another application."""
+
+
+#: Which of a business's applications speaks for it.
+_BOLNA_RANK: Final[dict[str, int]] = {"accepted": 0, "submitted": 1, "rejected": 2}
+
+
+def _gstin(value: str | None) -> str | None:
+    cleaned = "".join((value or "").split()).upper()
+    return cleaned or None
+
+
+def _bolna_state(found: NumberApplication) -> PapersState:
+    note = found.rejection_reason if found.status == "rejected" else None
+    return PapersState(status=found.status, ref=found.ref, note=note[:_NOTE_MAX] if note else None)
 
 
 _INSTALLED: dict[PapersAccount, NumberPapers] = {}
@@ -469,7 +493,7 @@ def number_papers(account: PapersAccount) -> NumberPapers | None:
 
         bolna = engine_named("bolna")
         assert isinstance(bolna, BolnaEngine)
-        return BolnaPapers(bolna.request)
+        return BolnaPapers(bolna)
     return None
 
 

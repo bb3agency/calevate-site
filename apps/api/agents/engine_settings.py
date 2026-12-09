@@ -120,6 +120,9 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
         # asks who is calling before the agent speaks.
         "call_reports",
         "caller_lookup",
+        # The phone company an engine that carries the call dials and answers through, its audio
+        # format, and who may ring the agent.
+        "phone_line",
         # The version of the agent that placed calls run on, where that is its own document.
         "placed_calls",
     }

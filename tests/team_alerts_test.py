@@ -571,11 +571,16 @@ async def test_an_owner_covered_by_a_team_alert_cancelled_before_it_went_is_told
     assert len(await _owner_payloads(t.tenant_id)) == 2, "the owner's alert is asked again"
 
 
-async def test_a_failed_whatsapp_team_alert_asks_the_owners_whatsapp_again() -> None:
+@pytest.mark.parametrize("owner_whatsapp_on", [True, False])
+async def test_a_failed_whatsapp_team_alert_asks_the_owners_whatsapp_again(
+    owner_whatsapp_on: bool,
+) -> None:
     """A WhatsApp team alert stands down the owner's WhatsApp, which is its own job; when it
     fails for good, that job is asked again, not the email job (whose delivered email would
-    end it before the WhatsApp leg)."""
+    end it before the WhatsApp leg). It is asked through the alert gate, so an owner who
+    switched off WhatsApp hot-lead alerts is not sent one this way either."""
     from apps.api.actions import credentials as creds
+    from apps.api.notifications import preferences
     from apps.workers import whatsapp as owner_whatsapp
 
     assert service.OWNER_WHATSAPP_JOB == owner_whatsapp.JOB_NAME
@@ -584,6 +589,17 @@ async def test_a_failed_whatsapp_team_alert_asks_the_owners_whatsapp_again() -> 
     lead_id = uuid7()
     alert_id = uuid7()
     async with tenant_session(t.tenant_id) as session:
+        owner = await preferences.governing_user(session)
+        assert owner is not None
+        await preferences.save(
+            session,
+            tenant_id=t.tenant_id,
+            user_id=owner,
+            may_manage=True,
+            payload=preferences.AlertPreferencesIn(
+                off=[] if owner_whatsapp_on else ["hot_lead:whatsapp"]
+            ),
+        )
         cred = await creds.create_credential(
             session, tenant_id=t.tenant_id, kind="meta_cloud", label="Our WhatsApp", secret="tok-1"
         )
@@ -618,8 +634,11 @@ async def test_a_failed_whatsapp_team_alert_asks_the_owners_whatsapp_again() -> 
             ),
             {"id": alert_id, "t": t.tenant_id, "a": t.agent_id, "c": call_id, "k": contact.id},
         )
-        assert await service.owner_after_team_failed(
-            session, tenant_id=t.tenant_id, alert_id=alert_id, call_id=call_id
+        assert (
+            await service.owner_after_team_failed(
+                session, tenant_id=t.tenant_id, alert_id=alert_id, call_id=call_id
+            )
+            is owner_whatsapp_on
         )
         jobs = (
             await session.execute(
@@ -630,9 +649,12 @@ async def test_a_failed_whatsapp_team_alert_asks_the_owners_whatsapp_again() -> 
                 {"cid": str(call_id), "email": service.OWNER_JOB, "wa": owner_whatsapp.JOB_NAME},
             )
         ).all()
-    assert [(j[0], j[1]) for j in jobs] == [
+    expected = [
         (owner_whatsapp.JOB_NAME, f"hot-lead-whatsapp:{lead_id}:{call_id}:team-failed:{alert_id}")
-    ], "the owner's WhatsApp leg is asked again under its own key; the email job is not"
+    ]
+    assert [(j[0], j[1]) for j in jobs] == (expected if owner_whatsapp_on else []), (
+        "the owner's WhatsApp leg is asked again under its own key; the email job is not"
+    )
 
 
 async def test_an_exhausted_alert_is_failed_and_alarmed(monkeypatch: pytest.MonkeyPatch) -> None:

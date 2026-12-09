@@ -350,6 +350,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_bought_but_not_recorded": "page",
     "number_rented_but_unrecorded": "page",
     "number_recorded_but_not_held": "page",
+    # Clients' numbers on a carrier whose keys were removed: their dials fail until restored.
+    "carrier_numbers_without_credentials": "page",
     # Money, but a CATALOGUE gap rather than a movement: the recurring cost is unpriced
     # until somebody fills it in, and no client is debited wrongly in the meantime.
     "number_rental_price_missing": "attention",
@@ -363,6 +365,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The hourly sweep ran out of time before every account; the next run resumes after the
     # last one reached, so lapsed credit stays spendable an hour longer at most per pass.
     "credit_expiry_truncated": "attention",
+    # A maintenance window's pause or restore walk ran out of budget; the restore still owed
+    # is kept with its cursor and the next tick resumes it.
+    "maintenance_walk_truncated": "attention",
+    # The nightly API activity sweep missed some accounts; their rows past 30 days wait for
+    # a later night, which is late retention, not lost data.
+    "api_requests_sweep_incomplete": "attention",
     # An opted-in owner's daily summary reached no channel after every retry (D-944). The
     # dashboard still holds every figure.
     "owner_digest_incomplete": "attention",
@@ -537,6 +545,13 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # ring it back hear the platform's standard sentence; test calls go on.
     "trial_line_agent_not_held": "attention",
     "healer_forward_not_cleared": "page",
+    # The same two on Bolna, where the phone company forwards a number on our own account
+    # (`engine/carrier_hold.py`). A refusal leaves the agent's own hand-over in place; a number
+    # not put back keeps callers from the restored agent, and so does a hold whose record of the
+    # number's answering was deleted in the phone company's console.
+    "healer_carrier_forward_refused": "attention",
+    "healer_carrier_forward_not_restored": "page",
+    "carrier_hold_record_lost": "page",
     # A purchase the vendor did not answer clearly. Nothing charged; the client's repeat of the
     # same request finishes it or says it did not happen. A trend, not a page.
     "engine_number_purchase_unconfirmed": "record",
@@ -582,6 +597,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "bolna_wallet_low": "attention",
     "bolna_call_limit_lower": "attention",
     "bolna_keys_repaired": "attention",
+    # No client's call is affected: only what a stranger ringing our test number back hears,
+    # or a few minutes of ours paid for while the agent is not removed.
+    "bolna_trial_line_failed": "attention",
     # An engine stopped saying which call a tool request is about, so no opt-out and no booking
     # is done on any of its calls.
     "engine_action_call_unnamed": "page",
@@ -678,6 +696,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # DPDP §12: the statutory clock has already run out.
     "erasure_requests_overdue": "page",
     "processor_erasure_overdue": "page",
+    # The erasure job's own letter to a voice platform (`workers/engine_erasure_requests`): not
+    # sent because email is not set up, or sent with an outcome nobody can know. A person sends
+    # it by hand; the 30-day overdue page is the backstop.
+    "engine_erasure_request_not_sent": "attention",
+    "engine_erasure_request_unconfirmed": "attention",
     # D-943. The client's statutory clock, not ours: they answer, we chase.
     "rights_requests_due": "attention",
     "erasure_probe_deadline_exhausted": "attention",

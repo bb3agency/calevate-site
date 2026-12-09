@@ -31,6 +31,7 @@ from apps.api.compliance.processor_erasure import quotable_ref
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.carriers import PlivoCarrier, install_carrier
 from apps.api.engine.number_papers import (
     BolnaPapers,
@@ -41,7 +42,6 @@ from apps.api.engine.number_papers import (
     number_papers,
     papers_account,
 )
-from apps.api.engine.vendor_http import vendor_request
 from apps.api.forwarding import service as forwarding
 from apps.api.main import app
 from apps.workers import new_numbers as jobs
@@ -601,16 +601,18 @@ async def test_one_rent_is_paid_while_a_client_has_both_numbers(
             text("UPDATE phone_numbers SET created_at = '2026-11-20 06:00+00' WHERE id = :id"),
             {"id": old},
         )
-        given = await number_accounts.record_held_number(
-            session,
-            tenant_id=account.tenant_id,
-            provider="pipecat",
-            e164=new,
-            series="standard",
-            direction="both",
-            agent_id=None,
-            purpose=None,
-        )
+        given = (
+            await number_accounts.record_held_number(
+                session,
+                tenant_id=account.tenant_id,
+                provider="pipecat",
+                e164=new,
+                series="standard",
+                direction="both",
+                agent_id=None,
+                purpose=None,
+            )
+        ).number_id
         charged = await session.scalar(
             text("SELECT count(*) FROM credit_ledger WHERE meta->>'number_id' = :id"),
             {"id": str(given)},
@@ -648,16 +650,18 @@ async def test_rent_already_paid_for_the_old_number_still_counts_once_its_platfo
             text("UPDATE phone_numbers SET created_at = '2026-11-20 06:00+00' WHERE id = :id"),
             {"id": old},
         )
-        given = await number_accounts.record_held_number(
-            session,
-            tenant_id=account.tenant_id,
-            provider="pipecat",
-            e164=new,
-            series="standard",
-            direction="both",
-            agent_id=None,
-            purpose=None,
-        )
+        given = (
+            await number_accounts.record_held_number(
+                session,
+                tenant_id=account.tenant_id,
+                provider="pipecat",
+                e164=new,
+                series="standard",
+                direction="both",
+                agent_id=None,
+                purpose=None,
+            )
+        ).number_id
         assert await invoice_number_rental(
             session,
             tenant_id=account.tenant_id,
@@ -680,16 +684,18 @@ async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number
     new = _e164()
     _hold(monkeypatch, engines["pipecat"], new)
     async with tenant_session(account.tenant_id) as session:
-        given = await number_accounts.record_held_number(
-            session,
-            tenant_id=account.tenant_id,
-            provider="pipecat",
-            e164=new,
-            series="standard",
-            direction="inbound",
-            agent_id=None,
-            purpose=None,
-        )
+        given = (
+            await number_accounts.record_held_number(
+                session,
+                tenant_id=account.tenant_id,
+                provider="pipecat",
+                e164=new,
+                series="standard",
+                direction="inbound",
+                agent_id=None,
+                purpose=None,
+            )
+        ).number_id
         user = await session.scalar(text("SELECT user_id FROM memberships LIMIT 1"))
         await session.execute(
             text(
@@ -932,12 +938,7 @@ async def test_the_whatsapp_message_waits_for_the_approved_template(
 
 
 def _bolna(there: BolnaCompliance) -> BolnaPapers:
-    client = there.client()
-
-    async def request(method: str, path: str, *, route: str, **kwargs: Any) -> dict[str, Any]:
-        return await vendor_request(client, method, path, engine="bolna", route=route, **kwargs)
-
-    return BolnaPapers(request)
+    return BolnaPapers(BolnaEngine(client=there.client()))
 
 
 def _business(*papers: Paper, name: str = NAME, owner: str = "Asha Rao") -> BusinessPapers:
@@ -948,7 +949,7 @@ CIN = Paper("incorporation", "cin.pdf", "application/pdf", PDF)
 GST = Paper("gst", "gst.pdf", "application/pdf", PDF)
 
 
-async def test_bolna_is_sent_both_certificates_and_the_application_is_found_by_name() -> None:
+async def test_bolna_is_sent_both_certificates_and_the_application_is_found_by_gst_number() -> None:
     there = BolnaCompliance()
     desk = _bolna(there)
     business = _business(CIN, GST)

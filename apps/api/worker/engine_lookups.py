@@ -64,7 +64,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.hosted_platform import bolna_lookup_values, hosted_agent_limits
 from apps.api.engine.own_stack import CALL_CLOCK
 from apps.api.engine.thinnest_actions import DELIVERED_AT_HEADER, SIGNATURE_HEADER, parse_call_start
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
@@ -284,7 +284,17 @@ def _bolna_body(variables: dict[str, str]) -> JSONResponse:
     one left out is one Bolna has to guess at, so every field we ever name is here, blank when
     we have nothing to say. The clock is what makes the date it adds an Indian one."""
     blank = dict.fromkeys(sorted(PLATFORM_CALL_VARIABLES), "")
-    return JSONResponse({**blank, **_filled(variables), **CALL_CLOCK})
+    return JSONResponse({**blank, **bolna_lookup_values(_filled(variables)), **CALL_CLOCK})
+
+
+def _bolna_ref(raw: str) -> str | None:
+    """`raw` as we hold it, or None for an id `named_handle` refuses (empty, or already
+    carrying our prefix, which no Bolna id does). Refused here so a malformed query gets
+    the empty answer Bolna goes ahead on, rather than a 500."""
+    try:
+        return named_handle(BOLNA, raw)
+    except ValueError:
+        return None
 
 
 @router.get("/bolna", include_in_schema=False)
@@ -300,8 +310,8 @@ async def bolna_caller_lookup(
         log.warning("engine_lookup_unauthorised", extra={"engine": BOLNA})
         return JSONResponse(_UNAUTHORISED, status_code=401)
     route = None
-    if agent_id:
-        ref = named_handle(BOLNA, agent_id)
+    ref = _bolna_ref(agent_id)
+    if ref is not None:
         try:
             async with asyncio.timeout(SECRET_BUDGET_S), untenanted_session() as session:
                 route = await lookup_route(session, engine=BOLNA, engine_agent_ref=ref)
@@ -311,7 +321,7 @@ async def bolna_caller_lookup(
                 extra={"outcome": "route_unread", "error": type(exc).__name__},
             )
     phone = _caller_number(contact_number)
-    if route is None or phone is None:
+    if route is None or phone is None or ref is None:
         log.info(
             "engine_lookup_not_answered",
             extra={"outcome": "no_agent" if route is None else "no_number"},
@@ -321,11 +331,11 @@ async def bolna_caller_lookup(
     return _bolna_body(
         await lookup_answer(
             BOLNA,
-            named_handle(BOLNA, agent_id),
+            ref,
             tenant_id=tenant,
             agent_id=agent,
             caller_e164=phone,
-            call_id=named_handle(BOLNA, execution_id) if execution_id else None,
+            call_id=_bolna_ref(execution_id),
         )
     )
 

@@ -34,7 +34,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.thinnest import _byok_value
 from apps.api.engine.voice_provider_status import VoiceProviderStatus, read_summary
-from apps.api.healer import health, incidents, ledger, notices, playbooks
+from apps.api.healer import decisions, health, incidents, ledger, notices, playbooks
 from apps.api.healer import voice as voices
 from apps.api.healer.incidents import Incident
 from apps.workers import healer as healer_jobs
@@ -509,6 +509,47 @@ async def test_the_owner_choosing_a_voice_stands_the_healer_down(
     assert await _voice(tenant_id, agent_id) == STUDIO_B
 
 
+async def test_a_person_closing_the_incident_settles_the_switch_and_the_owners_notice(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
+) -> None:
+    """Marked as handled while the agent is on its backup: the switch stops being the one
+    in force and the owner's line closes, so the next failure can switch again instead of
+    colliding with the old row after it already moved the agent."""
+    monkeypatch.setattr(get_settings(), "healer_voice_switch_window_minutes", 0)
+    tenant_id, agent_id = await _agent("closed", CLEAR)
+    _backups(monkeypatch, [STUDIO])
+    await _open(tenant_id, agent_id)
+    incident = await _step(agent_id)
+    assert incident.state == "mitigated"
+    async with untenanted_session() as session:
+        assert await decisions.resolve(
+            session, incident, actor_type="admin", actor_id=None, reason=None
+        )
+    switch = await _switch(tenant_id, incident.id)
+    assert switch is not None and switch.state == "stood_down"
+    async with tenant_session(tenant_id) as session:
+        open_notices = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM heal_client_incidents WHERE incident_id = :i "
+                    "AND state = 'open'"
+                ),
+                {"i": incident.id},
+            )
+        ).scalar_one()
+    assert open_notices == 0
+    # The agent stays where the person left it.
+    assert await _voice(tenant_id, agent_id) == STUDIO
+
+    _backups(monkeypatch, [CLEAR_B])
+    await _open(tenant_id, agent_id)
+    second = await _step(agent_id)
+    assert second.id != incident.id
+    assert second.state == "mitigated" and second.last_outcome == "voice_switched"
+    again = await _switch(tenant_id, second.id)
+    assert again is not None and again.state == "switched" and again.to_voice == CLEAR_B
+
+
 async def test_dry_run_writes_the_switch_it_would_make_and_changes_nothing(
     monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
 ) -> None:
@@ -580,6 +621,57 @@ async def test_the_global_action_breaker_stops_automatic_repairs(
     await healer_jobs._advance_due(Counter())
     assert "healer_action_breaker" in pages
     assert mover.calls == []
+
+
+@pytest.mark.parametrize("state", ["draining", "active"])
+async def test_a_maintenance_window_holds_automatic_repairs(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover, state: str
+) -> None:
+    """While a window drains or is active the agents speak the maintenance message: a
+    repair would publish over it (refused, then paged as a failed switch) or hold the line
+    over it, so the incident waits like a paused one."""
+    monkeypatch.setattr(get_settings(), "healer_action_breaker_count", 10**6)
+    tenant_id, agent_id = await _agent(f"maint{state}", CLEAR)
+    _backups(monkeypatch, [STUDIO])
+    await _open(tenant_id, agent_id)
+    incident = await _incident(agent_id)
+    window_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(text("DELETE FROM platform_maintenance_windows"))
+        await session.execute(
+            text(
+                "INSERT INTO platform_maintenance_windows (id, reason, starts_at, ends_at, "
+                "state, draining_since, drain_deadline_at, activated_at) VALUES (:id, "
+                "'Planned upgrade.', now() - interval '5 minutes', now() + interval '1 hour', "
+                ":st, now() - interval '5 minutes', now() + interval '25 minutes', "
+                "CASE WHEN :st = 'active' THEN now() END)"
+            ),
+            {"id": window_id, "st": state},
+        )
+        await session.execute(
+            text(
+                "UPDATE heal_incidents SET next_attempt_at = now() - interval '1 minute' "
+                "WHERE id = :i"
+            ),
+            {"i": incident.id},
+        )
+    from collections import Counter
+
+    try:
+        tally: Counter[str] = Counter()
+        await healer_jobs._advance_due(tally)
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("DELETE FROM platform_maintenance_windows WHERE id = :id"), {"id": window_id}
+            )
+    assert mover.calls == [] and await _voice(tenant_id, agent_id) == CLEAR
+    assert tally["maintenance"] >= 1
+    held = await _incident(agent_id)
+    assert held.state == "open"
+    async with untenanted_session() as session:
+        rows = await ledger.list_actions(session, incident_id=incident.id, limit=5)
+    assert any(r.outcome == "skipped" and "maintenance" in (r.detail or "") for r in rows)
 
 
 def test_the_limits_are_the_console_settings(monkeypatch: pytest.MonkeyPatch) -> None:

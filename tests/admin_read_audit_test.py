@@ -32,7 +32,7 @@ from typing import Any
 from apps.api.core import auth as auth_module
 from apps.api.core.auth import ADMIN_TENANT_READ_ACTION
 from apps.api.core.redis import get_redis
-from apps.api.db.session import untenanted_session
+from apps.api.db.session import admin_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -85,6 +85,7 @@ async def _read_rows(tenant_id: uuid.UUID) -> list[Any]:
 
 async def _forget_the_window(admin_id: uuid.UUID, tenant_id: uuid.UUID) -> None:
     """Simulate the coalescing window elapsing, without sleeping through it."""
+    await auth_module.drain_read_markers()
     await get_redis().delete(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
 
 
@@ -186,6 +187,41 @@ async def test_redis_outage_fails_towards_recording(monkeypatch: Any) -> None:
         response = await http.get(f"/v1/admin/tenants/{tenant_id}/margin", headers=_auth(token))
     assert response.status_code == 200, response.text
     assert len(await _read_rows(tenant_id)) == 1
+
+
+async def test_a_rolled_back_read_row_does_not_silence_the_window() -> None:
+    """The marker that coalesces reads is set only once the row is durable. Were it set
+    before the commit, a rollback would leave the marker and no row, and the next read in
+    the window would record nothing."""
+    admin_id, _token = await _make_admin()
+    org = await _make_org()
+    tenant_id = uuid.UUID(str(org["id"]))
+    principal = auth_module.Principal(
+        realm="admin", user_id=admin_id, tenant_id=None, role="superadmin"
+    )
+
+    class _ReadFailedError(Exception):
+        pass
+
+    try:
+        async with admin_session() as session:
+            await auth_module.record_admin_tenant_read_as(
+                session, principal=principal, tenant_id=tenant_id, ip="203.0.113.9", route="t"
+            )
+            raise _ReadFailedError
+    except _ReadFailedError:
+        pass
+    await auth_module.drain_read_markers()
+    assert not await get_redis().exists(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
+    assert await _read_rows(tenant_id) == []
+
+    async with admin_session() as session:
+        await auth_module.record_admin_tenant_read_as(
+            session, principal=principal, tenant_id=tenant_id, ip="203.0.113.9", route="t"
+        )
+    assert len(await _read_rows(tenant_id)) == 1, "the read after a rollback must record"
+    await auth_module.drain_read_markers()
+    assert await get_redis().exists(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
 
 
 #: Admin-realm routes that take a tenant in the PATH and deliberately write no

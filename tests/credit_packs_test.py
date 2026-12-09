@@ -56,6 +56,7 @@ from calevate_shared.config import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.signup_support import signup_terms_body
 
 #: THE FOUNDER-APPROVED CARD (14 Sep 2026), typed out here
 #: so a rate that moves without the founder moving it is a red test rather than a silent
@@ -365,6 +366,7 @@ async def _self_serve_tenant() -> tuple[uuid.UUID, str]:
         "business_name": "Sunrise Dental",
         "slug": f"sun-{uuid.uuid4().hex[:8]}",
         "vertical_template": "clinic",
+        **signup_terms_body(),
     }
     async with _client() as http:
         response = await http.post("/v1/auth/signup", headers=_headers(token), json=body)

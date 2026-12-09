@@ -21,17 +21,22 @@ from pydantic import BaseModel, SecretStr, ValidationError
 from apps.api.core.errors import ProblemError
 from apps.api.worker import voice_service as service
 
-router = APIRouter(prefix=SESSIONS_PATH, tags=["voice-worker"])
-
 _Ref = Annotated[str, Path(max_length=200)]
 _Bearer = Annotated[str | None, Header(alias="Authorization")]
 #: A session carries provider keys: nothing between us and the loop may keep it.
 _NO_STORE: Final = {"Cache-Control": "no-store"}
 
 
-def _require_loop(authorization: str | None) -> None:
+def _require_loop(authorization: _Bearer = None) -> None:
+    """A dependency of the whole router, so it is answered before any body is read: a stranger
+    is told 401, never which fields a call report has."""
     if not service.verify_loop(authorization):
         raise ProblemError.unauthorized("Only our own call service can use this.")
+
+
+router = APIRouter(
+    prefix=SESSIONS_PATH, tags=["voice-worker"], dependencies=[Depends(_require_loop)]
+)
 
 
 def _revealed(value: Any) -> Any:
@@ -71,16 +76,14 @@ _Reported = Annotated[CallReport, Depends(_from_the_loop(CallReport))]
 
 
 @router.get("", include_in_schema=False)
-async def standing(authorization: _Bearer = None) -> JSONResponse:
+async def standing() -> JSONResponse:
     """Whether the loop's secret is ours. The loop asks between calls, so a wrong one is seen on
     its `/healthz` and raises an alarm before anybody rings (`workers/voice_loop_watch`)."""
-    _require_loop(authorization)
     return JSONResponse({"status": "ok"}, headers=_NO_STORE)
 
 
 @router.post("/open", include_in_schema=False)
-async def open_call(body: _Opened, authorization: _Bearer = None) -> JSONResponse:
-    _require_loop(authorization)
+async def open_call(body: _Opened) -> JSONResponse:
     try:
         answer = await service.open_session(body)
     except service.NotYetError:
@@ -89,10 +92,7 @@ async def open_call(body: _Opened, authorization: _Bearer = None) -> JSONRespons
 
 
 @router.post("/{engine_call_id}/end", include_in_schema=False)
-async def end_call(
-    engine_call_id: _Ref, body: _Reported, authorization: _Bearer = None
-) -> JSONResponse:
-    _require_loop(authorization)
+async def end_call(engine_call_id: _Ref, body: _Reported) -> JSONResponse:
     await service.record_report(engine_call_id, body)
     return JSONResponse({"status": "recorded"})
 
@@ -120,10 +120,9 @@ async def leaving(
 
 
 @router.post("/{engine_call_id}/hand-over", include_in_schema=False)
-async def hand_over(engine_call_id: _Ref, authorization: _Bearer = None) -> JSONResponse:
+async def hand_over(engine_call_id: _Ref) -> JSONResponse:
     """200 once the phone company is moving the caller; 409 when nobody can take them, with what
     the agent says instead."""
-    _require_loop(authorization)
     answer = await service.hand_over(engine_call_id)
     return JSONResponse(
         {"status": answer.status, "say": answer.say, "close": answer.close},

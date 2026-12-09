@@ -22,9 +22,13 @@ overdue loudly.
 1. **It is not a workflow engine.** Four states, one forward direction, no branching, no
    assignment, no escalation ladder. `open → requested → confirmed | refused`. Anything
    more would be a product nobody asked for standing between an operator and an email.
-2. **It does not send anything.** The same reasoning `scripts/breach_notice.py` records:
-   a tool that can mail a vendor on behalf of a compliance obligation is a blast radius
-   rather than a control, and the wording of a deletion demand is a human's to write.
+2. **It sends one letter, and only one.** A voice platform with no way to delete one call
+   (`MANUAL_ERASURE_ENGINES`) is written to by the erasure job itself
+   (`workers/engine_erasure_requests`): fixed wording, its own call ids and nothing else, to
+   the support address it publishes, at most once per task. Every other vendor is written to
+   by a person, for the reason `scripts/breach_notice.py` records: a tool that can mail any
+   vendor on behalf of a compliance obligation is a blast radius rather than a control. In
+   both cases only a person records the vendor's answer.
 3. **It is not append-only, and that is deliberate.** Hard rule 4's ledgers are evidence
    that something WAS true at an instant. This is a task whose whole purpose is to change
    state — an append-only version would need a second table to answer "is it done?", which
@@ -74,8 +78,12 @@ __all__ = [
     "CALL_READY_SQL",
     "CONTACT_HELD",
     "CONTACT_NOT_ASKED",
+    "ENGINE_ERASURE_REQUEST_JOB",
     "HELD_PAST_FLOOR_SQL",
     "HELD_UNTIL_SQL",
+    "MANUAL_ERASURE_ADDRESSES",
+    "MANUAL_ERASURE_ASK_AGENTS",
+    "MANUAL_ERASURE_ASK_CALLS",
     "MANUAL_ERASURE_ENGINES",
     "MANUAL_ERASURE_SENTENCE",
     "NOT_HELD_SQL",
@@ -93,9 +101,11 @@ __all__ = [
     "VOICE_PLATFORM_RETAINED",
     "VOICE_PLATFORM_RETAINED_SENTENCE",
     "VOICE_PLATFORM_TENANT_CONTENT_SENTENCE",
+    "EmailClaim",
     "ProcessorErasureTask",
     "VendorRefRejectedError",
     "assert_vendor_refs_are_id_shaped",
+    "claim_request_email",
     "engine_held_call_refs",
     "erased_by_hand",
     "held_contact_erasures",
@@ -108,6 +118,7 @@ __all__ = [
     "record_answer",
     "record_contact_erased",
     "record_engine_contact_progress",
+    "record_request_emailed",
     "record_request_sent",
     "settle_voice_engine_task",
     "settled_tasks",
@@ -145,6 +156,21 @@ PROCESSORS: Final = ("voice_engine", "voice_engine_manual", "speech", "llm", "te
 #: (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/delete.md`), which
 #: would erase every other caller of that agent too.
 MANUAL_ERASURE_ENGINES: Final = frozenset({"bolna"})
+#: Where each of them takes a written request. Bolna: "General Support | support@bolna.ai"
+#: (`bolna-findings/snapshots/2026-12-02/pages/docs/getting-help.md:49`); its retention is a
+#: matter for support (`concepts/security.md:19`).
+MANUAL_ERASURE_ADDRESSES: Final[dict[str, str]] = {"bolna": "support@bolna.ai"}
+#: The letters: one person's calls, and every agent of a client that left.
+MANUAL_ERASURE_ASK_CALLS: Final = (
+    "Please permanently delete all data for the calls listed below: recordings, call records, "
+    "transcripts and anything extracted from them. Confirm in writing, with the date."
+)
+MANUAL_ERASURE_ASK_AGENTS: Final = (
+    "Please permanently delete the agents listed below with every call they ran: "
+    "recordings, transcripts and call data. Confirm in writing, with the date."
+)
+#: The ARQ job that sends the letter (`workers/engine_erasure_requests`).
+ENGINE_ERASURE_REQUEST_JOB: Final = "send_engine_erasure_request"
 #: What the certificate says of them.
 MANUAL_ERASURE_SENTENCE: Final = (
     "not deleted yet: the voice platform gives no way to delete one call, so a written request "
@@ -471,6 +497,56 @@ async def open_tasks_for_request(
         )
         opened += len(result.fetchall())
     return opened
+
+
+@dataclass(frozen=True, slots=True)
+class EmailClaim:
+    """A `voice_engine_manual` task the erasure job may write to the platform about."""
+
+    task_id: UUID
+    request_kind: str
+    vendor_refs: list[str]
+
+
+async def claim_request_email(
+    session: AsyncSession, *, request_ref: UUID, address: str
+) -> EmailClaim | None:
+    """Take the right to email the platform about this erasure. None when the task is not open,
+    or an earlier attempt took it: a send is never repeated, because whether that attempt's
+    email went cannot be known. The caller commits before sending."""
+    row = (
+        await session.execute(
+            text(
+                "UPDATE processor_erasure_tasks SET email_claimed_at = now(), emailed_to = :to, "
+                "updated_at = now() WHERE request_ref = :ref AND processor = 'voice_engine_manual' "
+                "AND status = 'open' AND email_claimed_at IS NULL "
+                "RETURNING id, request_kind, vendor_refs"
+            ),
+            {"ref": str(request_ref), "to": address},
+        )
+    ).first()
+    if row is None:
+        return None
+    return EmailClaim(
+        task_id=UUID(str(row.id)),
+        request_kind=str(row.request_kind),
+        vendor_refs=[str(ref) for ref in row.vendor_refs or []],
+    )
+
+
+async def record_request_emailed(session: AsyncSession, *, task_id: UUID) -> bool:
+    """The transport took the letter: the task is `requested` from now. False when it was not the
+    claimed, open task (an operator recorded a send in between)."""
+    result = await session.execute(
+        text(
+            "UPDATE processor_erasure_tasks SET emailed_at = now(), status = 'requested', "
+            "requested_at = COALESCE(requested_at, now()), updated_at = now() "
+            "WHERE id = :tid AND status = 'open' AND email_claimed_at IS NOT NULL "
+            "AND emailed_at IS NULL RETURNING id"
+        ),
+        {"tid": str(task_id)},
+    )
+    return result.first() is not None
 
 
 async def record_request_sent(

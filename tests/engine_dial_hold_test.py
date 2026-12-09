@@ -270,6 +270,37 @@ async def test_two_engines_each_have_a_page_of_their_own(
     assert seen == [("alert", "thinnest"), ("alert", "bolna"), ("resolve_alert", "bolna")]
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        EngineRejectedError(status=400),
+        ProblemError(kind="transient", code="engine_rate_limited", title="t", detail="d"),
+        ProblemError(kind="dependency", code="engine_bad_response", title="t", detail="d"),
+    ],
+    ids=["4xx", "429", "unusable-page"],
+)
+async def test_a_probe_the_vendor_answers_with_a_refusal_lifts_the_hold(
+    monkeypatch: pytest.MonkeyPatch, answer: ProblemError
+) -> None:
+    """The trip rule's own reading: a refusal the vendor answered is the engine working.
+    A probe refused that way must not keep every dial held until `HOLD_MAX_S`."""
+
+    class _Refuses(_Engine):
+        async def find_placed_call(self, reference: str) -> str | None:
+            self.probes += 1
+            raise answer
+
+    engine = _Refuses(failure=None)
+    _use(monkeypatch, engine)
+    _quiet_alarms(monkeypatch)
+    await outage.note_dial_failure()
+    await outage.note_dial_failure()
+
+    assert await outage.dial_hold_refusal() is None
+    assert engine.probes == 1
+    assert not await outage.hold_is_on()
+
+
 async def test_an_engine_that_cannot_be_probed_is_not_held_on_a_guess(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -20,14 +20,19 @@ render it as "unknown" and a `False` in its place reads to a client as a breach.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 import pytest
 from apps.api.compliance.disclosure import disclosure_spoken
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.api.engine.fake import SAMPLE_TURNS
 from apps.workers import pipeline
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
+from calevate_shared.call_script import CallScript, compile_call_script
+from calevate_shared.events import TranscriptTurn
+from calevate_shared.opening_notices import OpeningNotices
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 
@@ -179,7 +184,11 @@ def _stub_storage(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pipeline, "copy_recording", _fake_copy)
 
 
-async def _driven(*, disclosure_line: str | None = None) -> tuple[uuid.UUID, uuid.UUID]:
+async def _driven(
+    *,
+    disclosure_line: str | None = None,
+    setup: Callable[[uuid.UUID, uuid.UUID], Awaitable[None]] | None = None,
+) -> tuple[uuid.UUID, uuid.UUID]:
     """One completed call, taken all the way through the real pipeline.
 
     `disclosure_line` overrides what the agent is configured to say, which is how the two
@@ -197,6 +206,8 @@ async def _driven(*, disclosure_line: str | None = None) -> tuple[uuid.UUID, uui
                 text("UPDATE agents SET ai_disclosure_line = :line WHERE id = :aid"),
                 {"line": disclosure_line, "aid": agent_id},
             )
+    if setup is not None:
+        await setup(tenant_id, agent_id)
 
     execution_id = f"exec_{uuid.uuid4().hex[:12]}"
     get_engine().seed_inbound_call(  # type: ignore[attr-defined]
@@ -319,3 +330,71 @@ async def test_a_withdrawn_ai_notice_certifies_nothing_rather_than_reporting_a_b
     )
 
     assert line == "", "the pipeline is still scoring a sentence the agent never volunteers"
+
+
+# ============================================================================
+# A notice woven into the opening line in its own words (D-971)
+# ============================================================================
+
+_OPENING = SAMPLE_TURNS[0][1]
+#: The words of the fake engine's opening that say each notice, as the notice writer returns
+#: them and the compiled script carries them.
+_WOVEN_AI = "idi Sunrise Clinic AI assistant"
+_WOVEN_RECORDING = "Ee call record avutundi"
+_STORED_AI = "Ee call ni AI teeskuntundi, ok na?"
+_STORED_RECORDING = "Mee call ni memu bhadraparustamu."
+
+
+async def _woven_agent(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    """The agent's live script opens with both notices in its own words, so the stored
+    sentences are ones the engine never speaks."""
+    script = CallScript(
+        opening_line=_OPENING,
+        opening_notices=OpeningNotices(line=_OPENING, ai=_WOVEN_AI, recording=_WOVEN_RECORDING),
+    )
+    prompt_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO prompt_versions (id, tenant_id, agent_id, version, body, "
+                "created_at, updated_at) VALUES (:id, :t, :a, 1, :body, now(), now())"
+            ),
+            {"id": prompt_id, "t": tenant_id, "a": agent_id, "body": compile_call_script(script)},
+        )
+        await session.execute(
+            text(
+                "UPDATE agents SET live_prompt_id = :p, ai_disclosure_line = :ai, "
+                "recording_notice_line = :rec WHERE id = :a"
+            ),
+            {"p": prompt_id, "a": agent_id, "ai": _STORED_AI, "rec": _STORED_RECORDING},
+        )
+
+
+async def test_an_ai_notice_woven_into_the_opening_is_the_disclosure() -> None:
+    """The engine speaks the woven words instead of the stored sentence
+    (`engine.join_first_words`), so scoring only the stored sentence wrote `False` on every
+    call of an agent whose notices were woven in."""
+    tenant_id, call_id = await _driven(setup=_woven_agent)
+    assert await _played(tenant_id, call_id) is True
+
+
+async def test_a_recording_notice_woven_into_the_opening_files_its_artefact() -> None:
+    tenant_id, call_id = await _driven(setup=_woven_agent)
+    async with tenant_session(tenant_id) as session:
+        filed = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM consent_ledger WHERE call_id = :c "
+                    "AND purpose = 'recording'"
+                ),
+                {"c": call_id},
+            )
+        ).scalar_one()
+    assert filed == 1
+
+
+def test_woven_words_never_certify_a_switched_off_notice() -> None:
+    turns = [TranscriptTurn(call_id="c", idx=0, speaker="agent", text=_OPENING)]
+    assert pipeline.notice_spoken(turns, notice_line="", woven=[_WOVEN_AI]) is None
+    assert pipeline.notice_spoken(turns, notice_line=_STORED_AI, woven=[_WOVEN_AI]) is True
+    assert pipeline.notice_spoken(turns, notice_line=_STORED_AI, woven=["", "  "]) is False

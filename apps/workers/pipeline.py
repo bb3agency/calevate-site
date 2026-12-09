@@ -42,6 +42,7 @@ from uuid import UUID
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
+from calevate_shared.call_script import CallScript, compile_call_script
 from calevate_shared.cut_off import UNHEARD_LABEL, likely_cut_off
 from calevate_shared.engine import (
     SARVAM_DEFAULT_LLM,
@@ -49,6 +50,7 @@ from calevate_shared.engine import (
     ExecutionSnapshot,
     ListingIncompleteReason,
     VoiceEngine,
+    said_notices,
 )
 from calevate_shared.events import (
     TERMINAL_STATUSES,
@@ -74,6 +76,7 @@ from calevate_shared.extraction import (
     without_feelings,
 )
 from calevate_shared.lead_fields import with_core
+from calevate_shared.opening_notices import NONE_SAID, SaidNotices
 from sqlalchemy import Numeric, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -155,6 +158,7 @@ from apps.api.billing.tts_volume import (
 )
 from apps.api.callbacks.on_call import restate_calls
 from apps.api.campaigns.notes import CALL_JOB_FIELDS_SQL, CALL_JOB_JOINS
+from apps.api.campaigns.platform_line_answer import answered_by_platform_line
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.consent import record_recording_notice
 from apps.api.compliance.deletion import refile_erasure_for_late_records
@@ -673,6 +677,13 @@ async def _ingest_stages(
                 async with untenanted_session() as session:
                     await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
             return "forwarding_test_leg"
+        # Somebody ringing one of our test numbers back, answered by our own agent: no
+        # client's call, so nobody is billed and nothing is filed.
+        if await answered_by_platform_line(engine_name, agent_ref):
+            if inbox_row_id:
+                async with untenanted_session() as session:
+                    await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
+            return "platform_line_call"
         # An event for an agent we do not know: never invent a tenant, never drop it
         # silently. This is how a mis-provisioned agent gets noticed on day one.
         #
@@ -1822,8 +1833,13 @@ async def _run_post_call_stages(
     # a model round trip with a 30-second timeout and a retry ladder behind it, and this
     # is a string match. A compliance record that is only written when the LLM answers is
     # a compliance record missing on exactly the calls somebody will ask about.
+    woven = await _woven_notices(tenant_id, call_id) if snapshot.transcript else ()
     with span("pipeline.disclosure", call_id=str(call_id)) as stage:
-        played = disclosure_spoken(snapshot.transcript or [], disclosure_line=disclosure_line)
+        played = notice_spoken(
+            snapshot.transcript or [],
+            notice_line=disclosure_line,
+            woven=tuple(said.ai for said in woven),
+        )
         await _record_disclosure(tenant_id, call_id, played)
         # The VERDICT, never the line and never a turn (hard rule 6).
         set_span_attributes(stage, disclosure_played=("unknown" if played is None else played))
@@ -1842,6 +1858,7 @@ async def _run_post_call_stages(
             snapshot,
             direction=direction,
             notice_line=recording_notice_line,
+            woven=tuple(said.recording for said in woven),
         )
         set_span_attributes(stage, recording_notice_filed=filed)
 
@@ -2733,6 +2750,27 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
             ).all()
         }
         now_held: dict[int, str] = {}
+        # A turn whose speaker or words differ from the stored one is a turn of a different
+        # reading, so it is replaced rather than updated in place: the fresh row has no
+        # `text_en` (an English line for words nobody now says), and its new `created_at`
+        # is what tells `_settled_extraction` that the stored reading read other words.
+        replaced = rowcount_of(
+            await session.execute(
+                text(
+                    "DELETE FROM transcript_turns t USING unnest(CAST(:idxs AS int[]), "
+                    "CAST(:speakers AS text[]), CAST(:texts AS text[])) AS n(idx, speaker, words) "
+                    "WHERE t.tenant_id = :tid AND t.call_id = :cid AND t.idx = n.idx "
+                    "AND (t.speaker, t.text) IS DISTINCT FROM (n.speaker, n.words)"
+                ),
+                {
+                    "tid": tenant_id,
+                    "cid": call_id,
+                    "idxs": [turn.idx for turn in snapshot.transcript],
+                    "speakers": [turn.speaker for turn in snapshot.transcript],
+                    "texts": [turn.text for turn in snapshot.transcript],
+                },
+            )
+        )
         for turn in snapshot.transcript:
             redacted = redact(turn.text)
             now_held[turn.idx] = redacted.text
@@ -2749,9 +2787,6 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                     "text_redacted = EXCLUDED.text_redacted, lang = EXCLUDED.lang, "
                     "start_ms = EXCLUDED.start_ms, end_ms = EXCLUDED.end_ms, "
                     "start_approximate = EXCLUDED.start_approximate, "
-                    "text_en = CASE WHEN transcript_turns.text_redacted "
-                    "  IS NOT DISTINCT FROM EXCLUDED.text_redacted "
-                    "  THEN transcript_turns.text_en END, "
                     "updated_at = now()"
                 ),
                 {
@@ -2789,7 +2824,9 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                 "kept": [turn.idx for turn in snapshot.transcript],
             },
         )
-        if held and held != now_held:
+        if replaced or (held and held != now_held):
+            # Even a call already `ready`: `_record_reading` asks nothing of one, and its
+            # replaced turns would never be translated.
             await session.execute(
                 text(
                     "UPDATE calls SET translation_state = 'pending', summary_local = NULL, "
@@ -3586,10 +3623,10 @@ async def _record_reading(
     pass_key: str | None = None
     if pending_turns or summaries_due:
         # What the pass owes, as a key: a re-drive owing the same work queues nothing new,
-        # and one owing more (turns that arrived later) queues its own job.
-        # The words as well as the places: a transcript replaced line for line owes a pass
-        # that the one already queued for the old words did not do.
-        owed = ",".join(f"{idx}:{body}" for idx, body in pending_turns)
+        # and one owing more (turns that arrived later) queues its own job. The words are in
+        # the key too: a re-drive whose reading replaced the turns owes the same indices
+        # again, and an index-only key would dedupe that onto the job already spent.
+        owed = "\x1f".join(f"{idx}\x1e{body}" for idx, body in pending_turns)
         pass_key = sha256(
             f"{owed}|{bool(english)}|{bool(local)}|{local[:64]}".encode()
         ).hexdigest()[:16]
@@ -3954,9 +3991,17 @@ async def _advance_lead_status(
                 "UPDATE leads SET status = :target, status_set_by = 'system', "
                 "status_set_at = now(), updated_at = now() "
                 "WHERE id = :lid AND deleted_at IS NULL AND status_set_by = 'system' "
-                "AND status = ANY(:below)"
+                "AND status = ANY(:below) "
+                # An older call (a re-read, a re-drive) never raises the lead to Goal
+                # reached over its latest call's judged "no": that is the newer verdict
+                # `_withdraw_goal_stage` took the stage back on, and climbing over it would
+                # undo the withdrawal the moment the earlier call was read again.
+                "AND (CAST(:target AS text) <> 'hot' OR last_call_id IS NULL "
+                "OR last_call_id = :cid OR NOT EXISTS (SELECT 1 FROM calls lc "
+                "WHERE lc.id = leads.last_call_id AND lc.goal_reached = 'no' "
+                "AND lc.outcome_tag IS DISTINCT FROM 'hung_up_early'))"
             ),
-            {"lid": lead_id, "target": target, "below": below},
+            {"lid": lead_id, "target": target, "below": below, "cid": call_id},
         )
     )
     if moved:
@@ -4098,8 +4143,12 @@ async def _record_recording_notice(
     *,
     direction: str,
     notice_line: str,
+    woven: Sequence[str] = (),
 ) -> bool:
     """File the `purpose='recording'` consent artefact for this call, if it is earned.
+
+    `woven` are the words the notice writer wove into the call's opening to say it (D-971),
+    which the engine speaks in place of `notice_line`; either is the notice.
 
     Returns whether a row was written. THREE CONDITIONS, all of them observed rather
     than assumed, and each one is a thing the row would otherwise be claiming falsely:
@@ -4129,9 +4178,17 @@ async def _record_recording_notice(
     if not notice_line or not snapshot.transcript:
         return False
     turns = snapshot.transcript
-    if disclosure_spoken(turns, disclosure_line=notice_line) is not True:
+    said = next(
+        (
+            words
+            for words in (notice_line, *woven)
+            if words.strip() and disclosure_spoken(turns, disclosure_line=words) is True
+        ),
+        None,
+    )
+    if said is None:
         return False
-    needle = normalize_utterance(notice_line)
+    needle = normalize_utterance(said)
     spoken_at = next(
         (
             turn.idx
@@ -4177,9 +4234,65 @@ async def _record_recording_notice(
                 # this artefact was written against a different one — without putting the
                 # wording, or anything derived far enough to reconstruct it, in a column
                 # the subject-access export reads back.
-                "notice_line_sha256_prefix": sha256(notice_line.encode("utf-8")).hexdigest()[:16],
+                "notice_line_sha256_prefix": sha256(said.encode("utf-8")).hexdigest()[:16],
             },
         )
+
+
+#: The scripts whose opening a call may have spoken: its agent's live body, and the script of
+#: the inbound line or campaign (its own dial or its Test call) that placed it (D-1003).
+_WOVEN_SOURCES_SQL: Final = (
+    "SELECT (SELECT pv.body FROM prompt_versions pv "
+    "  WHERE pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id)), "
+    "(SELECT o.name FROM organizations o WHERE o.id = c.tenant_id), "
+    "(SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
+    "(SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id "
+    "  OR (c.campaign_id IS NULL AND c.id = ANY (g.test_call_ids)) LIMIT 1) "
+    "FROM calls c JOIN agents a ON a.id = c.agent_id "
+    "WHERE c.id = :cid AND c.tenant_id = :tid"
+)
+
+
+async def _woven_notices(tenant_id: UUID, call_id: UUID) -> tuple[SaidNotices, ...]:
+    """The words each script this call may have opened with weaves its notices into (D-971),
+    in the taught form the engine speaks them (`said_notices`), both openings of each.
+
+    The engine speaks those words INSTEAD of the stored sentence (`engine.join_first_words`
+    drops the sentence while the opening holds them), so scoring the transcript against the
+    stored sentence alone read every such call as "disclosure not played". Accepting a
+    script's woven words is safe because the writer returns only words that say the notice,
+    never a word match ("not recorded" holds the word and says none)."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(text(_WOVEN_SOURCES_SQL), {"cid": call_id, "tid": tenant_id})
+        ).first()
+    if row is None:
+        return ()
+    agent_body, business, *holder_scripts = row
+    bodies = [str(agent_body)] if agent_body else []
+    for raw in holder_scripts:
+        if raw:
+            bodies.append(compile_call_script(CallScript.model_validate(raw)))
+    found = (
+        said_notices(body, business=str(business or ""), placed=placed)
+        for body in bodies
+        for placed in (False, True)
+    )
+    return tuple(said for said in found if said != NONE_SAID)
+
+
+def notice_spoken(
+    turns: Sequence[TranscriptTurn], *, notice_line: str, woven: Sequence[str] = ()
+) -> bool | None:
+    """`disclosure_spoken` against the stored sentence, or any of the words woven into the
+    opening to say the same notice. An empty `notice_line` (the switch off) stays None: a
+    notice nobody asked for is certified by nothing."""
+    verdict = disclosure_spoken(turns, disclosure_line=notice_line)
+    if verdict is False and any(
+        words.strip() and disclosure_spoken(turns, disclosure_line=words) is True for words in woven
+    ):
+        return True
+    return verdict
 
 
 async def _record_disclosure(tenant_id: UUID, call_id: UUID, spoken: bool | None) -> None:
@@ -4857,12 +4970,18 @@ def _own_model_rows(
     the uncached remainder, because the prompt-size floor samples a call by that row
     (`billing/own_model_prompt`). A model with no billable price meters its tokens with no
     cost and alarms, as an unattested minute does; a call the engine counted no tokens for
-    (a missed call, a forward) writes nothing.
+    (a missed call, a forward, our loop's call the caller left during its opening, which
+    reports zeros rather than nothing) writes nothing.
+
+    No other row is written at a quantity of zero either: `_ROW_COST_SQL` reads a zero-qty
+    row as a whole-leg row, so `llm_ktok_out` at no tokens would cost the call a thousand
+    tokens' price. `llm_ktok_in` stays for the sampler when the cache served all of the
+    input, at no cost, which is what an empty remainder costs.
 
     Logs the counts (`own_model_call_metered`) so an operator can read the in-call cache hit
     rate; the same counts are in every row's meta (`llm_input_tokens`,
     `llm_cached_input_tokens`)."""
-    if usage is None or (usage.input_tokens is None and usage.output_tokens is None):
+    if usage is None or not (usage.input_tokens or usage.output_tokens):
         return []
     log.info(
         "own_model_call_metered",
@@ -4890,15 +5009,20 @@ def _own_model_rows(
             call_id=str(call_id),
             tenant_id=str(tenant_id),
         )
-        return [("llm_ktok_in", tokens_in, None), ("llm_ktok_out", tokens_out, None)]
+        unpriced: list[tuple[str, Decimal, Decimal | None]] = [("llm_ktok_in", tokens_in, None)]
+        if tokens_out:
+            unpriced.append(("llm_ktok_out", tokens_out, None))
+        return unpriced
     price = llm_inr_per_ktok(model)
     total_in = usage.input_tokens or 0
     cached_rate = cached_input_inr_per_unit(model) if usage.cached_input_tokens else None
     cached = min(usage.cached_input_tokens or 0, total_in) if cached_rate is not None else 0
+    uncached = Decimal(total_in - cached) / _THOUSAND
     rows: list[tuple[str, Decimal, Decimal | None]] = [
-        ("llm_ktok_in", Decimal(total_in - cached) / _THOUSAND, price["in"]),
-        ("llm_ktok_out", tokens_out, price["out"]),
+        ("llm_ktok_in", uncached, price["in"] if uncached else Decimal(0))
     ]
+    if tokens_out:
+        rows.append(("llm_ktok_out", tokens_out, price["out"]))
     if cached:
         rows.append((LLM_CACHED_UNIT_TYPE, Decimal(cached) / CACHED_TOKENS_PER_UNIT, cached_rate))
     return rows

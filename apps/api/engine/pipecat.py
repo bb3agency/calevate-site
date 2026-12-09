@@ -50,7 +50,6 @@ from calevate_shared.engine import (
     RecallOutcome,
     WebhookVerdict,
 )
-from calevate_shared.engine_scope import named_handle, vendor_id
 from calevate_shared.events import (
     TERMINAL_STATUSES,
     CallDirection,
@@ -82,7 +81,13 @@ from apps.api.engine.capabilities import (
     require_kb_text,
     require_speech_leg,
 )
-from apps.api.engine.carriers import Carrier, carrier
+from apps.api.engine.carriers import (
+    Carrier,
+    carrier,
+    carriers_holding_numbers,
+    number_at,
+    number_handle,
+)
 from apps.api.engine.catalogue import (
     HostedVoiceListing,
     OwnVoiceKeyState,
@@ -165,7 +170,8 @@ _LOOP_KEYS: Final = (
 
 
 def needed_keys() -> tuple[str, ...]:
-    """The settings a call on our own loop cannot run without, for the carrier in use."""
+    """The settings a call on our own loop cannot run without, for the carrier new numbers are
+    bought on."""
     return (*_LOOP_KEYS, *_CARRIER_KEYS[get_settings().carrier])
 
 
@@ -501,16 +507,30 @@ def _snapshot(row: CallRow) -> ExecutionSnapshot:
 # --- the engine ---------------------------------------------------------------------------
 
 
-def number_handle(name: CarrierName, ref: str) -> str:
-    return named_handle(records.ENGINE, f"{name}:{ref}")
-
-
-def _named_number(number: ProvisionedNumber) -> ProvisionedNumber:
+def _named_number(held: CarrierName, number: ProvisionedNumber) -> ProvisionedNumber:
     """A carrier's number as we hold it: its handle says which engine and which carrier."""
-    held = cast("CarrierName", number.provider)
     return number.model_copy(
         update={"engine_number_ref": number_handle(held, str(number.engine_number_ref))}
     )
+
+
+#: The handle of the number a dial presents. Under the tenant's RLS, so only its own.
+_CALLER_ID_HANDLE_SQL: Final = (
+    "SELECT engine_number_ref FROM phone_numbers WHERE e164 = :e AND released_at IS NULL "
+    "AND provider = :provider"
+)
+
+
+async def _line_of_caller_id(tenant_id: UUID, caller_id: E164) -> Carrier:
+    """The carrier that holds the number a dial presents: no other can present it. A number with
+    no record here (our own test lines) or none naming its carrier is on the one new numbers are
+    bought on."""
+    async with tenant_session(tenant_id) as session:
+        handle = await session.scalar(
+            text(_CALLER_ID_HANDLE_SQL), {"e": caller_id, "provider": records.ENGINE}
+        )
+    held = number_at(str(handle) if handle else None)
+    return carrier(held[0]) if held else carrier()
 
 
 def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
@@ -523,9 +543,9 @@ def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
             detail="Our phone company has no record of this number, so no agent can answer it.",
             remediation="Record the number from the list our phone company holds, then try again.",
         )
-    name, separator, ref = vendor_id(number.engine_number_ref).partition(":")
-    if separator and name in _CARRIER_KEYS:
-        return carrier(cast("CarrierName", name)), ref
+    held = number_at(number.engine_number_ref)
+    if held is not None:
+        return carrier(held[0]), held[1]
     return carrier(), number.engine_number_ref
 
 
@@ -624,7 +644,7 @@ class PipecatEngine:
 
     # --- calls -------------------------------------------------------------------------
 
-    def _ready_to_dial(self, cfg: AgentConfig) -> None:
+    def _ready_to_dial(self, cfg: AgentConfig, line: Carrier) -> None:
         missing = [*missing_own_keys()]
         if (
             spoken_voice(cfg).provider == STUDIO_PROVIDER
@@ -636,8 +656,8 @@ class PipecatEngine:
             for key in ("voice_worker_stream_url", "voice_worker_api_token", "webhook_base_url")
             if not (getattr(get_settings(), key) or "").strip()
         ]
-        if not carrier().ready():
-            missing += _CARRIER_KEYS[carrier().name]
+        if not line.ready():
+            missing += _CARRIER_KEYS[line.name]
         if missing:
             raise _precondition(
                 ", ".join(env_var_for(key) for key in dict.fromkeys(missing)),
@@ -658,13 +678,15 @@ class PipecatEngine:
         """Under the two verbs that ring a phone, each with its own gate above it:
         `start_outbound_call` and `place_forwarding_test_call`."""
         agent = await records.read_agent(ref)
-        self._ready_to_dial(agent.config)
         if not ctx.from_e164:
             raise _precondition(
                 "caller id",
                 detail="This agent has no number to call from, so nobody was called.",
                 remediation="Give the agent a number to call from.",
             )
+        tenant_id = UUID(agent.config.tenant_id)
+        line = await _line_of_caller_id(tenant_id, ctx.from_e164)
+        self._ready_to_dial(agent.config, line)
         opening = fill_spoken_line(
             ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
         )
@@ -676,10 +698,8 @@ class PipecatEngine:
             )
         # The prompt quotes the agent's own opening; words this dial brought it is told, as said.
         values = call_variables(to, ctx, opening=opening if ctx.opening else "")
-        tenant_id = UUID(agent.config.tenant_id)
         call_id = UUID(ctx.call_id) if ctx.call_id else uuid7()
         limit = ctx.max_call_seconds or agent.config.max_call_duration_s
-        line = carrier()
         line_limit = limit + TIME_LIMIT_MARGIN_S
         movable = line.hands_over and await records.may_hand_over(ref)
         if movable:
@@ -889,14 +909,21 @@ class PipecatEngine:
                 "A number must be chosen from the search results before it can be bought.",
                 remediation="Search for available numbers first, then buy the one you picked.",
             )
-        return _named_number(await carrier().buy(spec))
+        line = carrier()
+        return _named_number(line.name, await line.buy(spec))
 
     async def release_number(self, number: ProvisionedNumber) -> None:
         held_by, ref = _number_at(number)
         await held_by.release(number.e164, ref)
 
     async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]:
-        return [_named_number(number) for number in await carrier().numbers()]
+        """Every carrier that can hold our numbers is read, so a number left on the carrier we
+        bought on before the setting changed is still listed."""
+        return [
+            _named_number(line.name, number)
+            for line in carriers_holding_numbers()
+            for number in await line.numbers()
+        ]
 
     async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
         """Have the number's calls come to us. WHICH agent answers is our own row's to say, read

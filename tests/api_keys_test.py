@@ -250,6 +250,49 @@ async def test_a_bound_keys_booked_follow_up_rings_from_its_own_agent() -> None:
     assert rings_from == agent_id
 
 
+async def test_a_bound_key_cannot_send_a_lead_another_agent_will_call() -> None:
+    """FAILS IF: `POST /api/v1/leads` checks only the source's own agent. A source made since
+    D-940 names none, so the lead goes to the account's calling agent, and a key bound to a
+    different agent would have that agent ring the person."""
+    from apps.api.db.base import uuid7
+
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="clinic"
+    )
+    source_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_webhooks (id, tenant_id, agent_id, source, secret_ref, "
+                "mapping, active, created_at, updated_at) VALUES (:i, :t, NULL, "
+                "'website_form', 's', CAST('{}' AS jsonb), true, now(), now())"
+            ),
+            {"i": source_id, "t": tenant_id},
+        )
+    phone = f"98765{uuid.uuid4().int % 100_000:05d}"
+    bound = bearer(await make_key(headers, slug, agent_ids=[str(other)]))
+    async with _client() as http:
+        response = await http.post(
+            "/api/v1/leads",
+            json={"source_id": str(source_id), "lead": {"phone": phone, "name": "Asha"}},
+            headers={**bound, "Idempotency-Key": f"k-{uuid.uuid4()}"},
+        )
+    assert response.status_code == 403, response.text
+    assert response.json()["type"].endswith("api_key_agent_refused")
+    async with tenant_session(tenant_id) as session:
+        assert (
+            await session.execute(
+                text("SELECT count(*) FROM leads WHERE phone_e164 = :p"), {"p": f"+91{phone}"}
+            )
+        ).scalar_one() == 0
+        assert (
+            await session.execute(
+                text("SELECT count(*) FROM calls WHERE agent_id = :a"), {"a": agent_id}
+            )
+        ).scalar_one() == 0
+
+
 async def test_a_revoked_or_expired_key_is_refused_on_its_next_request() -> None:
     tenant_id, _agent, slug, headers = await _dialable_tenant()
     revoked = await make_key(headers, slug)
@@ -296,6 +339,36 @@ async def test_a_key_never_holds_more_than_its_creator_does_today() -> None:
         gone = await http.get("/api/v1/me", headers=bearer(secret))
     assert gone.status_code == 401 and gone.json()["type"].endswith("api_key_creator_gone")
     del agent_id
+
+
+async def test_removing_a_member_revokes_their_keys_so_a_re_invitation_does_not_revive_them() -> (
+    None
+):
+    tenant_id, _agent, slug, owner = await _dialable_tenant()
+    colleague = await _member_of(tenant_id, slug, "owner")
+    colleague_id = uuid.UUID(colleague["Authorization"].rsplit(":", 1)[1])
+    secret = await make_key(colleague, slug)
+    async with _client() as http:
+        removed = await http.delete(f"/v1/members/{colleague_id}", headers=owner)
+    assert removed.status_code == 200, removed.text
+    async with tenant_session(tenant_id) as session:
+        revoked_by = (
+            await session.execute(
+                text("SELECT revoked_by FROM api_keys WHERE secret_sha256 = :d"),
+                {"d": tokens.digest(secret)},
+            )
+        ).scalar_one()
+        await session.execute(
+            text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role, created_at, updated_at) "
+                "VALUES (gen_random_uuid(), :tid, :uid, 'owner', now(), now())"
+            ),
+            {"tid": tenant_id, "uid": colleague_id},
+        )
+    assert revoked_by == uuid.UUID(owner["Authorization"].rsplit(":", 1)[1])
+    async with _client() as http:
+        back = await http.get("/api/v1/me", headers=bearer(secret))
+    assert back.status_code == 401 and back.json()["type"].endswith("api_key_revoked")
 
 
 async def test_a_request_from_a_web_page_is_refused() -> None:
@@ -386,3 +459,44 @@ async def test_another_account_sees_none_of_these_keys_or_requests() -> None:
         bare = (await session.execute(text("SELECT count(*) FROM api_keys"))).scalar_one()
     assert own_keys == 1 and own_logs >= 1
     assert keys == 0 and logs == 0 and bare == 0
+
+
+async def test_a_bound_key_cannot_book_a_follow_up_another_agent_would_place() -> None:
+    """FAILS IF: `POST /api/v1/calls` with `follow_up_of` and `at` books the call-back with
+    the agent `contact_agent` picks (the lead's own) after checking only the earlier call's
+    agent, so a key bound to one agent has another ring the person."""
+    from tests.lead_dial_routes_test import _finished_call, _lead
+    from tests.one_call_test import _tomorrow_late_morning
+
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="retail"
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'outbound', status = 'live' WHERE id = :a"),
+            {"a": other},
+        )
+    their_lead, phone = await _lead(tenant_id, other)
+    call_id = await _finished_call(tenant_id, agent_id, their_lead, phone)
+    bound = bearer(await make_key(headers, slug, agent_ids=[str(agent_id)]))
+    async with _client() as http:
+        response = await http.post(
+            "/api/v1/calls",
+            json={
+                "follow_up_of": str(call_id),
+                "agent_id": str(agent_id),
+                "at": _tomorrow_late_morning().isoformat(),
+            },
+            headers={**bound, "Idempotency-Key": f"k-{uuid.uuid4()}"},
+        )
+    assert response.status_code == 403, response.text
+    assert response.json()["type"].endswith("api_key_agent_refused")
+    async with tenant_session(tenant_id) as session:
+        booked = (
+            await session.execute(
+                text("SELECT count(*) FROM scheduled_callbacks WHERE lead_id = :l"),
+                {"l": their_lead},
+            )
+        ).scalar_one()
+    assert booked == 0

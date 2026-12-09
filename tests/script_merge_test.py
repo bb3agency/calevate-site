@@ -66,12 +66,23 @@ async def _saved(
         await workspace.save_script(session, campaign_id, script, author=author, made_by=by)
 
 
-async def _put(token: str, campaign_id: UUID, script: CallScript, base: CallScript) -> Any:
+async def _digest(tenant_id: UUID, campaign_id: UUID) -> str:
+    async with tenant_session(tenant_id) as session:
+        return (await workspace.read_workspace(session, campaign_id)).script_digest
+
+
+async def _put(
+    token: str, campaign_id: UUID, script: CallScript, base: CallScript, digest: str
+) -> Any:
     return await _http(
         token,
         "PUT",
         f"/v1/campaigns/{campaign_id}/script",
-        {"script": script.model_dump(mode="json"), "edited_from": base.model_dump(mode="json")},
+        {
+            "script": script.model_dump(mode="json"),
+            "expected_digest": digest,
+            "edited_from": base.model_dump(mode="json"),
+        },
     )
 
 
@@ -87,9 +98,10 @@ async def _colleague(tenant_id: UUID) -> UUID:
 
 async def test_a_save_keeps_what_pip_repaired_while_the_editor_was_open() -> None:
     tenant_id, campaign_id, token = await _campaign(BASE)
+    opened = await _digest(tenant_id, campaign_id)
     repaired = _step(BASE, 1, name="Repaired by Pip")
     await _saved(tenant_id, campaign_id, repaired, author="pip_repair", by=None)
-    saved = await _put(token, campaign_id, _step(BASE, 0, name="My words"), BASE)
+    saved = await _put(token, campaign_id, _step(BASE, 0, name="My words"), BASE, opened)
     assert saved.status_code == 200, saved.text
     script = CallScript.model_validate((await _row(tenant_id, campaign_id)).script)
     assert [s.name for s in script.stages][:2] == ["My words", "Repaired by Pip"]
@@ -97,11 +109,13 @@ async def test_a_save_keeps_what_pip_repaired_while_the_editor_was_open() -> Non
 
 async def test_a_persons_words_in_the_same_place_are_never_replaced_unseen() -> None:
     tenant_id, campaign_id, token = await _campaign(BASE)
+    opened = await _digest(tenant_id, campaign_id)
     theirs = _step(BASE, 0, name="A colleague's words")
     colleague = await _colleague(tenant_id)
     await _saved(tenant_id, campaign_id, theirs, author="owner", by=colleague)
-    refused = await _put(token, campaign_id, _step(BASE, 0, name="My words"), BASE)
+    refused = await _put(token, campaign_id, _step(BASE, 0, name="My words"), BASE, opened)
     assert refused.status_code == 409, refused.text
+    assert refused.json()["code"] == "script_changed_elsewhere"
     assert CallScript.model_validate((await _row(tenant_id, campaign_id)).script) == theirs
 
 

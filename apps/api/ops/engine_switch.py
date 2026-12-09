@@ -41,7 +41,6 @@ from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     CARRIER_RATE_KEY,
     attested_minute_prices,
-    attested_rate_keys,
     clear_rate_key,
 )
 from apps.api.campaigns.new_numbers import ToMove, clients_to_move
@@ -187,6 +186,18 @@ def gives_address(cfg: Settings, engine: EngineName) -> bool:
     return engine == "pipecat" and cfg.carrier == "exotel"
 
 
+def require_switchable(engine: EngineName) -> None:
+    """Refuse moving work to an engine that may not be chosen here. The test double holds
+    every credential and has no voices to price, so its readiness passes anywhere: without
+    this a switch, or one agent's move, would send real clients' calls to it."""
+    if engine not in switchable_engines():
+        raise ProblemError.business_rule(
+            "engine_not_switchable",
+            f"{ENGINE_LABELS[engine]} cannot carry real calls.",
+            remediation="Choose one of the engines offered on this screen.",
+        )
+
+
 def require_ready(found: EngineReadiness) -> None:
     """Refuse an act that needs the engine ready, naming everything still missing."""
     if not found.ready:
@@ -324,18 +335,17 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
     has_clear = any(row.source == "engine" for row in voices)
     if engine != "fake":
         # Clear is sold on every engine, so its price is wanted before any voice is on offer.
-        wanted = {clear_rate_key(engine)} | {row.rate_key for row in voices}
+        wanted: set[str] = {clear_rate_key(engine)} | {row.rate_key for row in voices}
         attested = (
-            await attested_rate_keys(session, engine=engine, at=datetime.now(UTC))
+            set(await attested_minute_prices(session, engine=engine, at=datetime.now(UTC)))
             if engine in ATTESTED_MINUTE_ENGINES
-            else frozenset()
+            else set()
         )
+        minute_priced = wanted <= attested
         # On our own keys a call put through to a person holds our phone line after the agent
-        # left, and one without the line's price has no cost at all.
-        line_priced = engine not in OWN_KEY_ENGINES or CARRIER_RATE_KEY in (
-            await attested_minute_prices(session, engine=engine, at=datetime.now(UTC))
-        )
-        minute_priced = wanted <= set(attested)
+        # left, and without the line's price that call is metered with no cost at all
+        # (`engine_minutes.engine_minute_cost`, `transferred`).
+        line_priced = engine not in OWN_KEY_ENGINES or CARRIER_RATE_KEY in attested
         priced = minute_priced and line_priced
         checks.append(
             Check(
@@ -364,10 +374,25 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
 
 # --- what would move -------------------------------------------------------------------
 
-#: Agents still on another engine than `:to`: a route in use, not one left behind.
+#: An `engine_agent_routes` row naming an agent that works on its engine: in use, not left
+#: behind, and not a campaign's old engine agent. That one is kept, unmarked, until its calls
+#: have settled, so counting it would show an agent already moved as still to move. A campaign
+#: route counts only while no newer route of the same agent exists, so an agent that works
+#: through campaigns alone is still found, on the engine its last campaign was published to.
+#: Every count and walk of "agents on an engine" filters with this one predicate; it reads the
+#: outer row as `engine_agent_routes`, so the query must not alias that table.
+AGENT_ON_ENGINE_SQL: Final = (
+    "engine_agent_routes.active AND engine_agent_routes.left_at IS NULL "
+    "AND (engine_agent_routes.campaign_id IS NULL OR NOT EXISTS (SELECT 1 "
+    "FROM engine_agent_routes o WHERE o.agent_id = engine_agent_routes.agent_id AND o.active "
+    "AND o.left_at IS NULL AND (o.campaign_id IS NULL OR COALESCE(o.published_at, o.created_at) "
+    "> COALESCE(engine_agent_routes.published_at, engine_agent_routes.created_at))))"
+)
+
+#: Agents still on another engine than `:to`.
 _TO_MOVE_SQL: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-    "WHERE active AND left_at IS NULL AND engine <> :to ORDER BY tenant_id, agent_id"
+    f"WHERE {AGENT_ON_ENGINE_SQL} AND engine <> :to ORDER BY tenant_id, agent_id"
 )
 _AGENTS_SELECT: Final = (
     "SELECT a.id, a.name, a.language_primary, a.engine_voice_id, "
@@ -668,16 +693,10 @@ class Standing:
     left_behind: int
 
 
-#: A campaign's old engine agent is kept, unmarked, until its calls have settled, so an agent
-#: that works through campaigns alone is counted where the last one of them was published.
 _STANDING_SQL: Final = text(
-    "SELECT r.engine, count(DISTINCT r.agent_id) FILTER (WHERE r.left_at IS NULL "
-    "AND (r.campaign_id IS NULL OR NOT EXISTS (SELECT 1 FROM engine_agent_routes o "
-    "WHERE o.agent_id = r.agent_id AND o.active AND o.left_at IS NULL "
-    "AND (o.campaign_id IS NULL OR COALESCE(o.published_at, o.created_at) "
-    "> COALESCE(r.published_at, r.created_at))))), "
-    "count(DISTINCT r.agent_id) FILTER (WHERE r.left_at IS NOT NULL) "
-    "FROM engine_agent_routes r WHERE r.active GROUP BY r.engine ORDER BY r.engine"
+    f"SELECT engine, count(DISTINCT agent_id) FILTER (WHERE {AGENT_ON_ENGINE_SQL}), "
+    "count(DISTINCT agent_id) FILTER (WHERE left_at IS NOT NULL) "
+    "FROM engine_agent_routes WHERE active GROUP BY engine ORDER BY engine"
 )
 
 
@@ -765,7 +784,7 @@ async def agents_on(engine: EngineName) -> list[AgentHere]:
             await session.execute(
                 text(
                     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-                    "WHERE active AND left_at IS NULL AND engine = :engine "
+                    f"WHERE {AGENT_ON_ENGINE_SQL} AND engine = :engine "
                     "ORDER BY tenant_id, agent_id"
                 ),
                 {"engine": engine},
@@ -879,6 +898,7 @@ __all__ = [
     "queue_walk",
     "readiness",
     "require_ready",
+    "require_switchable",
     "retry_failed",
     "set_paused",
     "standing",

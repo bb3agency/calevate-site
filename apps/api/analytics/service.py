@@ -676,10 +676,12 @@ async def stats(
 
 MAX_CALL_GROUPS: Final = 50
 
-#: The other party's number: who called in, or who was rung. None on a forwarded call that
-#: showed the business's own number (D-746): those callers are not one person.
+#: The other party's number: who called in, or who was rung.
+#: A forwarded call that showed the business's own number (D-746) has no number of its own
+#: to group by, or every such caller with no lead would merge into one.
 _PARTY = (
-    "CASE WHEN direction = 'outbound' THEN to_e164 WHEN NOT caller_id_hidden THEN from_e164 END"
+    "CASE WHEN direction <> 'inbound' THEN to_e164 WHEN caller_id_hidden THEN NULL "
+    "ELSE from_e164 END"
 )
 _GROUP_KEY: Final[dict[CallGroupBy, str]] = {
     # A caller is their lead; a call no lead was filed for is grouped by its number, and

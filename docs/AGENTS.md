@@ -35,6 +35,8 @@ On every engine:
   PAN) and an accepted no-cold-calls pledge. Inbound is never gated.
 - **Clients never clone**; they pick and preview voices the admin added and enabled.
 - **Client-facing text names no provider** (D-679). Clients see only Clear and Studio.
+- **A push to `production` IS a release** (D-990, D-991): the VPS runner deploys it at once,
+  without waiting for CI, so never push there without the founder's say-so for that push.
 - A bad release is rolled back by redeploying the previous image, and a bad engine by switching back
   (`runbooks/engine-switch.md`).
 
@@ -244,6 +246,13 @@ make db-reset          # drop, migrate, seed — `upgrade head` alone leaves res
 make redis-reset       # flush AND rewrite the snapshot
 make coverage-ratchet  # THE ONLY invocation
 ```
+
+Where the serial run does not fit (it takes hours, and a job limit kills it), the
+equivalent invocation is `make db-reset && make coverage-ratchet-sharded SHARDS=4`
+(D-1099): the same measuring command per shard, each with its own clone of the database
+and its own empty Redis db (`REDIS_DBS=`; never 0), combined and scored by the same
+checker against the same baseline. A crashed, killed, empty or partial shard set is a
+REFUSAL. Everything below applies to it unchanged.
 
 **Run the make target, not a pytest you typed yourself.** This section used to print
 `uv run pytest tests packages -q` followed by the checker, and that pair is the trap, not

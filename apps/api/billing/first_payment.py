@@ -50,7 +50,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.referrals import owe_referral_reward
 from apps.api.billing.topup_band import topup_min_inr
-from apps.api.billing.trials import PAID_REASON, TRIAL_ACTIVE, end_trial, read_trial
+from apps.api.billing.trials import (
+    PAID_REASON,
+    TRIAL_ACTIVE,
+    end_trial,
+    lock_tenant_trial,
+    read_trial,
+)
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -172,6 +178,9 @@ async def _unlock(
     go-live guide owed. One body for every door to "paid" (a payment, a complimentary
     conversion), so the doors cannot unlock different things. Returns (converted a running
     trial, workspace queued)."""
+    # Before the read that decides whether to convert: read outside it, a trial the sweep
+    # is ending reads active, and `end_trial` then refuses this payment `no_open_trial`.
+    await lock_tenant_trial(session, tenant_id)
     trial = await read_trial(session, tenant_id=tenant_id)
     converting = trial is not None and trial.status == TRIAL_ACTIVE
     if converting:

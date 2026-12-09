@@ -99,6 +99,7 @@ function created(over: Partial<Agent> = {}): Agent {
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
     caller_memory_available: true,
+    caller_memory_recaps: false,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -285,6 +286,21 @@ describe("what the form promises about the agent it is about to build", () => {
     expect(open.getAttribute("href")).toBe("/c/acme/agents/agent-9");
     // The flow is gone: a second press would build a second agent nobody asked for.
     expect(screen.queryByRole("button", { name: /Build this agent/ })).toBeNull();
+  });
+
+  it("makes one Inbound line when New Inbound line is pressed twice at once", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({ "POST /v1/agents": created(), "POST /v1/inbound-lines": { id: "line-1" } }),
+    );
+    await buildNamed("Front desk");
+    const make = await screen.findByRole("button", { name: /New Inbound line/ });
+    fireEvent.click(make);
+    fireEvent.click(make);
+    const made = () => calls.filter((c) => c.method === "POST" && c.path === "/v1/inbound-lines");
+    await waitFor(() => expect(made().length).toBeGreaterThan(0));
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(made()).toHaveLength(1);
   });
 });
 

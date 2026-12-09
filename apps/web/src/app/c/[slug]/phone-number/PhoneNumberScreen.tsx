@@ -15,6 +15,7 @@ import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { EXISTING_SECTION, FROM_CALEVATE_SECTION } from "@/lib/phoneNumbersSection";
 
+import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SpamLabels } from "./SpamLabels";
 import { CallsAtOnce, ExistingNumberSection, SaveNumber } from "./ExistingNumber";
 import { AskForANumber, NewNumberTask } from "./NewNumber";
@@ -107,7 +108,16 @@ function CalevateNumbers() {
       {numbers.error && <ProblemNotice error={numbers.error} onRetry={() => numbers.refetch()} />}
       {numbers.isLoading || !rows ? (
         !numbers.error && <Skeleton rows={3} />
-      ) : none ? null : (
+      ) : none ? null : agents.isLoading ? (
+        <Skeleton rows={3} label="Loading your agents" />
+      ) : agents.data === undefined ? (
+        // Each card's state is read off its agent, so without the agents it would claim
+        // "No agent yet" for a number that has one.
+        <ProblemNotice
+          error={agents.error ?? new Error("Your agents did not load.")}
+          onRetry={() => void agents.refetch()}
+        />
+      ) : (
         <Section title="Your numbers">
           <div>
             {rows.map((number) => (
@@ -116,7 +126,7 @@ function CalevateNumbers() {
                 number={number}
                 old={!ownNumbers && old.includes(number.e164)}
                 anotherCalls={moving || rows.some((other) => other.places_calls)}
-                agent={agents.data?.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
+                agent={agents.data.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 releasable={ownNumbers && number.releasable === true}
               />
             ))}
@@ -229,6 +239,7 @@ function NumberCard({
         <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
       <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />
+      <ConfirmCallingNumber e164={number.e164} />
       <NumberAssignment
         numberId={number.id}
         currentAgentId={number.agent_id ?? null}

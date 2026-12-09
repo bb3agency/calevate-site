@@ -1,4 +1,8 @@
-"""Buying and releasing a number in a client's own ThinnestAI workspace (D-693).
+"""A client buying and releasing its own number: in its own ThinnestAI workspace (D-693), or on
+Bolna under its own compliance application (D-1097, `bolna_own_numbers`).
+
+The gates, the money order and one-number-per-click below are the same on both; what differs
+on Bolna is said in `bolna_own_numbers`. The rest of this docstring is ThinnestAI's.
 
 Numbers are rented in the CLIENT's own customer workspace, so they are rented in its own
 business name once its business details are approved (`thinnest-findings/mirror/snapshots/
@@ -38,6 +42,7 @@ screens say so before the button.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -50,6 +55,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.display import display_inr
 from apps.api.billing.number_rental import RentalOutcome
 from apps.api.billing.service import to_paise
+from apps.api.campaigns import bolna_own_numbers
 from apps.api.campaigns.engine_numbers import (
     is_platform_held,
     record_engine_number,
@@ -58,7 +64,7 @@ from apps.api.campaigns.engine_numbers import (
 from apps.api.campaigns.last_number import refuse_last_number
 from apps.api.campaigns.number_catalog import NumberDirection, assert_can_afford
 from apps.api.campaigns.number_pricing import attested_price_inr, require_attested_price_inr
-from apps.api.compliance.kyc import read_kyc
+from apps.api.compliance.kyc import KycRecord, read_kyc
 from apps.api.compliance.trial_access import ADD_CREDIT_STEP, TRIAL_REFUSALS, trial_blocker
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -68,7 +74,11 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on, number_holder_in_reach
 from apps.api.engine.thinnest_numbers import ThinnestNumbers, digits, thinnest_numbers
 from apps.api.engine.vendor_http import EngineRejectedError
-from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
+from apps.api.tenancy.engine_workspace import (
+    WORKSPACE_ENGINES,
+    engine_has_workspaces,
+    read_workspace_state,
+)
 from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
@@ -87,7 +97,14 @@ _BLOCKER_STEP: Final[dict[str, PurchaseStep]] = {
     "kyc_not_verified": "verify_business",
     "business_details_not_approved": "business_details",
     "number_price_not_attested": "price",
+    "number_purchase_not_offered": "price",
 }
+
+
+def clients_buy_numbers() -> bool:
+    """Does a client buy its own number on its own screen on the engine in use? In its own
+    workspace on ThinnestAI; on Bolna once Bolna sells numbers here and we may buy them."""
+    return engine_has_workspaces() or bolna_own_numbers.clients_buy_on_bolna()
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,10 +121,17 @@ class PurchaseReadiness:
     #: What the client pays a month for a number, when attested.
     client_inr_per_month: Decimal | None
     blockers: list[str] = field(default_factory=list)
+    #: When the application being checked was sent.
+    business_submitted_at: datetime | None = None
+    #: Who sends the business details for approval: the client, from its screen
+    #: (ThinnestAI), or our team (Bolna, `bolna_own_numbers`).
+    business_details_by: Literal["client", "our_team"] = "client"
 
 
 async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> PurchaseReadiness:
     """Every gate a number purchase passes, read in the caller's tenant session."""
+    if bolna_own_numbers.on_bolna():
+        return await _bolna_readiness(session, tenant_id=tenant_id)
     state = await read_workspace_state(session, tenant_id)
     kyc = await read_kyc(session, tenant_id=tenant_id)
     price = await attested_price_inr(session)
@@ -134,8 +158,50 @@ async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> Purch
         business_status=state.business_status,
         business_can_rent=state.business_can_rent,
         business_review_note=state.business_review_note,
+        business_submitted_at=state.business_submitted_at,
         client_inr_per_month=price.inr_per_month if price is not None else None,
         blockers=blockers,
+    )
+
+
+async def _bolna_readiness(session: AsyncSession, *, tenant_id: UUID) -> PurchaseReadiness:
+    """The same gates on Bolna, where the business-details step is the client's own compliance
+    application, the one New numbers keeps and read again from Bolna until it is accepted
+    (`bolna_own_numbers.client_application`), and there is no workspace to set up. Bolna is
+    asked only once the business is verified and numbers are on sale here."""
+    kyc = await read_kyc(session, tenant_id=tenant_id)
+    price = await attested_price_inr(session)
+    offered = bolna_own_numbers.clients_buy_on_bolna()
+    application = (
+        await bolna_own_numbers.client_application(tenant_id, kyc)
+        if kyc.is_verified and offered
+        else None
+    )
+    blockers: list[str] = []
+    if await trial_blocker(session, tenant_id=tenant_id, locked="numbers") is not None:
+        blockers.append(TRIAL_NUMBERS_RULE)
+    if not kyc.is_verified:
+        blockers.append("kyc_not_verified")
+    if application is not None and application.status != "accepted":
+        blockers.append("business_details_not_approved")
+    if not offered:
+        blockers.append("number_purchase_not_offered")
+    if price is None:
+        blockers.append("number_price_not_attested")
+    first = blockers[0] if blockers else None
+    return PurchaseReadiness(
+        step=_BLOCKER_STEP[first] if first else "ready",
+        blocker=first,
+        workspace_status="active",
+        kyc_status=kyc.status or "not_started",
+        kyc_verified=kyc.is_verified,
+        business_status=application.status if application is not None else None,
+        business_can_rent=application is not None and application.status == "accepted",
+        business_review_note=application.review_note if application is not None else None,
+        business_submitted_at=application.submitted_at if application is not None else None,
+        client_inr_per_month=price.inr_per_month if price is not None else None,
+        blockers=blockers,
+        business_details_by="our_team",
     )
 
 
@@ -155,6 +221,10 @@ _REFUSALS: Final[dict[str, tuple[str, str]]] = {
         "Wait for the approval shown on this page, or fix and resend them if they were rejected.",
     ),
     "number_price_not_attested": (
+        "Numbers are not on sale yet.",
+        "Contact us.",
+    ),
+    "number_purchase_not_offered": (
         "Numbers are not on sale yet.",
         "Contact us.",
     ),
@@ -180,7 +250,7 @@ class PurchasedEngineNumber:
 
 
 _PURCHASE_ROW: Final = (
-    "SELECT id, status, number_id, refusal_code, vendor_number, workspace_id "
+    "SELECT id, status, number_id, refusal_code, vendor_number, workspace_id, engine "
     "FROM engine_number_purchases WHERE tenant_id = :tid AND idempotency_key = :key FOR UPDATE"
 )
 
@@ -217,12 +287,12 @@ def _vendor_refusal(exc: EngineRejectedError) -> ProblemError:
 
 
 async def _assert_agent_can_take_it(
-    session: AsyncSession, *, agent_id: UUID | None, workspace: str
+    session: AsyncSession, *, agent_id: UUID | None, workspace: str | None
 ) -> None:
     """Refuse BEFORE renting a number for an agent it could not answer for: one of another
     client (RLS hides it), an archived one, or one still published in the platform account
-    (its next publish moves it into this workspace). After the rent it would be a number we
-    pay for and cannot record."""
+    (its next publish moves it into this workspace; no workspace on Bolna). After the rent
+    it would be a number we pay for and cannot record."""
     if agent_id is None:
         return
     row = (
@@ -236,7 +306,7 @@ async def _assert_agent_can_take_it(
     if row is None or row[1] == "archived":
         raise ProblemError.not_found("Agent")
     ref = row[0]
-    if isinstance(ref, str) and ref and scope_of(ref) != workspace:
+    if workspace is not None and isinstance(ref, str) and ref and scope_of(ref) != workspace:
         raise ProblemError.business_rule(
             "engine_number_agent_not_moved",
             "This agent has not been republished since your account got its own voice "
@@ -289,6 +359,7 @@ async def purchase_engine_number(
     wanted = digits(number)
     async with tenant_session(tenant_id) as session:
         await assert_account_open(session, tenant_id=tenant_id)
+        kyc = await read_kyc(session, tenant_id=tenant_id)
         row = (
             await session.execute(text(_PURCHASE_ROW), {"tid": tenant_id, "key": idempotency_key})
         ).first()
@@ -321,16 +392,20 @@ async def purchase_engine_number(
                     "This purchase was already started for a different number.",
                     remediation="Reload the page and try again.",
                 )
-            workspace = str(row[5])
+            workspace = None if row[5] is None else str(row[5])
+            engine = str(row[6])
             resumed = True
             lost_race = False
         else:
             readiness = await purchase_readiness(session, tenant_id=tenant_id)
             if readiness.blocker is not None:
                 raise _refuse(readiness.blocker)
-            state = await read_workspace_state(session, tenant_id)
-            assert state.workspace_id is not None
-            workspace = state.workspace_id
+            if bolna_own_numbers.on_bolna():
+                engine, workspace = bolna_own_numbers.BOLNA, None
+            else:
+                state = await read_workspace_state(session, tenant_id)
+                assert state.workspace_id is not None
+                engine, workspace = "thinnest", state.workspace_id
             await _assert_agent_can_take_it(session, agent_id=agent_id, workspace=workspace)
             price = await require_attested_price_inr(session)
             if quoted_inr_per_month is not None and to_paise(quoted_inr_per_month) != to_paise(
@@ -345,9 +420,9 @@ async def purchase_engine_number(
             claimed = await session.execute(
                 text(
                     "INSERT INTO engine_number_purchases (id, tenant_id, idempotency_key, "
-                    "vendor_number, workspace_id, agent_id, direction, status, requested_by, "
-                    "created_at, updated_at) VALUES (:id, :tid, :key, :num, :ws, :aid, :dir, "
-                    "'renting', :by, now(), now()) "
+                    "vendor_number, engine, workspace_id, agent_id, direction, status, "
+                    "requested_by, created_at, updated_at) VALUES (:id, :tid, :key, :num, "
+                    ":engine, :ws, :aid, :dir, 'renting', :by, now(), now()) "
                     "ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING id"
                 ),
                 {
@@ -355,6 +430,7 @@ async def purchase_engine_number(
                     "tid": tenant_id,
                     "key": idempotency_key,
                     "num": wanted,
+                    "engine": engine,
                     "ws": workspace,
                     "aid": agent_id,
                     "dir": direction,
@@ -375,6 +451,17 @@ async def purchase_engine_number(
             quoted_inr_per_month=quoted_inr_per_month,
         )
 
+    if engine == bolna_own_numbers.BOLNA:
+        return await _purchase_on_bolna(
+            tenant_id=tenant_id,
+            purchase_id=purchase_id,
+            number=wanted,
+            agent_id=agent_id,
+            direction=direction,
+            resumed=resumed,
+            kyc=kyc,
+        )
+    assert workspace is not None
     numbers = thinnest_numbers()
     handle = scoped_handle(wanted, workspace)
     try:
@@ -448,6 +535,55 @@ async def purchase_engine_number(
     )
 
 
+async def _purchase_on_bolna(
+    *,
+    tenant_id: UUID,
+    purchase_id: UUID,
+    number: str,
+    agent_id: UUID | None,
+    direction: NumberDirection,
+    resumed: bool,
+    kyc: KycRecord,
+) -> PurchasedEngineNumber:
+    """The vendor half on Bolna (`bolna_own_numbers.buy_for_client`): settled as refused when
+    nothing was bought, left `renting` for the next press when that is unclear."""
+    try:
+        bought = await bolna_own_numbers.buy_for_client(
+            tenant_id=tenant_id,
+            purchase_id=purchase_id,
+            number=number,
+            agent_id=agent_id,
+            direction=direction,
+            resumed=resumed,
+            kyc=kyc,
+        )
+    except bolna_own_numbers.NotBoughtError as refused:
+        await _settle(tenant_id, purchase_id, status="refused", code=refused.problem.code)
+        log.info(
+            "engine_number_purchase_refused",
+            extra={"tenant_id": str(tenant_id), "code": refused.problem.code},
+        )
+        raise refused.problem from refused
+    except ProblemError as exc:
+        log.error(
+            "engine_number_purchase_unfinished",
+            extra={"tenant_id": str(tenant_id), "purchase_id": str(purchase_id), "code": exc.code},
+        )
+        raise _unconfirmed() from exc
+    log.info(
+        "engine_number_purchased",
+        extra={"tenant_id": str(tenant_id), "number_id": str(bought.number_id), "engine": "bolna"},
+    )
+    return PurchasedEngineNumber(
+        number_id=bought.number_id,
+        e164=bought.e164,
+        client_inr_per_month=bought.client_inr_per_month,
+        # The number is routed by recording it (`agents/service.provision_number`).
+        attachment="applied" if agent_id is not None else "not_applicable",
+        first_period=bought.first_period,
+    )
+
+
 def _price_changed(now_inr: Decimal) -> ProblemError:
     return ProblemError.conflict(
         "number_price_changed",
@@ -489,7 +625,21 @@ async def release_engine_number(
     account is released by an admin only. In the caller's tenant session.
 
     On the platform that holds it, whichever is in use. One we hold no key to any more is
-    released in our record only, so the client stops paying for a number nobody can answer."""
+    released in our record only, so the client stops paying for a number nobody can answer.
+    On Bolna, only a number the client bought itself (`bolna_own_numbers.release_for_client`)."""
+    holder = (
+        await session.execute(
+            text("SELECT provider FROM phone_numbers WHERE id = :id"), {"id": number_id}
+        )
+    ).scalar()
+    if holder == bolna_own_numbers.BOLNA and not by_admin:
+        released = await bolna_own_numbers.release_for_client(session, number_id=number_id)
+        if released:
+            log.info(
+                "engine_number_released",
+                extra={"tenant_id": str(tenant_id), "number_id": str(number_id)},
+            )
+        return released
     ref, provider, released_at = await _platform_number(session, number_id)
     if released_at is not None:
         return False
@@ -598,6 +748,7 @@ __all__ = [
     "PurchaseReadiness",
     "PurchaseStep",
     "PurchasedEngineNumber",
+    "clients_buy_numbers",
     "forget_engine_number",
     "purchase_engine_number",
     "purchase_readiness",

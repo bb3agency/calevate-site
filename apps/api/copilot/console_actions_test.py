@@ -1122,9 +1122,8 @@ async def test_pip_buys_a_number_only_at_the_price_its_card_showed(
 
     from apps.api.campaigns import engine_number_purchase, engine_numbers
     from apps.api.copilot import console_actions
-    from apps.api.tenancy import engine_workspace
 
-    monkeypatch.setattr(engine_workspace, "engine_has_workspaces", lambda: True)
+    monkeypatch.setattr(engine_number_purchase, "clients_buy_numbers", lambda: True)
 
     async def ready(_session: Any, *, tenant_id: UUID) -> Any:
         return SimpleNamespace(step="ready", blocker=None, client_inr_per_month=Decimal("399.50"))

@@ -295,6 +295,33 @@ async def test_the_activity_log_keeps_route_templates_never_numbers() -> None:
     assert keys.json()["keys"][0]["health"]["requests_24h"] >= 3
 
 
+async def test_the_nightly_sweep_clears_every_expired_request_not_one_batch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the sweep deletes one batch per account per night, so an account making
+    more requests a day than a batch keeps its activity log past its 30 days."""
+    from datetime import UTC, datetime, timedelta
+
+    tenant_id, _agent, _headers, _key = await _keyed()
+    old = datetime.now(UTC) - timedelta(days=activity.RETENTION_DAYS + 1)
+    async with tenant_session(tenant_id) as session:
+        key_id = (await session.execute(text("SELECT id FROM api_keys LIMIT 1"))).scalar_one()
+        for n in range(5):
+            await session.execute(
+                text(
+                    "INSERT INTO api_requests (id, tenant_id, api_key_id, stream_id, method, "
+                    "route, status, latency_ms, replayed, api_version, created_at) VALUES "
+                    "(:id, :t, :k, :s, 'GET', '/api/v1/me', 200, 5, false, '2026-12-01', :at)"
+                ),
+                {"id": uuid7(), "t": tenant_id, "k": key_id, "s": f"{uuid7()}-{n}", "at": old},
+            )
+    monkeypatch.setattr(activity, "SWEEP_BATCH", 2)
+    await activity.sweep_tenant_expired(tenant_id, cutoff=activity.expiry_cutoff())
+    async with tenant_session(tenant_id) as session:
+        left = (await session.execute(text("SELECT count(*) FROM api_requests"))).scalar_one()
+    assert left == 0
+
+
 async def test_a_neighbours_key_finds_nothing() -> None:
     """Every `/api/v1/` route that takes an id, driven with ANOTHER account's real ids:
     each answers 404, because the row is not visible to the key's tenant session."""
@@ -377,3 +404,25 @@ async def test_a_neighbours_key_finds_nothing() -> None:
             if response.status_code != 404 or code != "not_found":
                 offenders.append(f"{method} {template} -> {response.status_code} {code}")
     assert not offenders, offenders
+
+
+async def test_a_forwarded_call_reports_its_caller_not_the_business_number() -> None:
+    """A forwarded call that showed the business's own number (D-746) names its caller only
+    through its lead, so the API reports the lead's number, never the business's."""
+    from tests.lead_dial_routes_test import _finished_call
+
+    tenant_id, agent_id, _h, key = await _keyed()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    call_id = await _finished_call(tenant_id, agent_id, lead_id, phone)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET direction = 'inbound', caller_id_hidden = true, "
+                "from_e164 = '+914012345678' WHERE id = :id"
+            ),
+            {"id": call_id},
+        )
+    async with _client() as http:
+        one = await http.get(f"/api/v1/calls/{call_id}", headers=key)
+    assert one.status_code == 200, one.text
+    assert one.json()["phone"] == phone

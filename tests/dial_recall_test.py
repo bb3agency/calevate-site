@@ -342,6 +342,8 @@ async def test_an_engine_with_no_credentials_says_so_rather_than_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Silence is the failure mode: the operator threw the switch and read success."""
+    ref = f"ex-{uuid.uuid4().hex[:8]}"
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref}])
     engine = _StubEngine(credentials=False)
     monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
     fired: list[tuple[str, str]] = []
@@ -351,7 +353,40 @@ async def test_an_engine_with_no_credentials_says_so_rather_than_nothing(
         lambda stage, code, **kw: fired.append((stage, code)),
     )
 
-    assert await dial_recall.recall_queued_dials({}) == "skipped_no_credentials"
+    summary = await dial_recall.recall_queued_dials({})
+    assert "uncredentialed=0" not in summary
+    assert ("WORKER_TERMINAL", "dial_recall_impossible") in fired
+    assert engine.stopped == []
+    assert [d.engine_call_id for d in await _dials_for(tenant_id)] == [ref]
+
+
+async def test_dials_on_an_engine_with_credentials_are_stopped_when_another_has_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After a switch (D-1097) the selected engine may have no key while dials still out on
+    the previous one can be stopped. Each dial is asked of the engine that holds it, and only
+    an engine with no key is skipped."""
+    stuck, stoppable = f"ex-{uuid.uuid4().hex[:8]}", f"bolna:{uuid.uuid4().hex[:8]}"
+    tenant_id, _ = await _tenant_with_dials(
+        [{"engine_call_id": stuck}, {"engine_call_id": stoppable}]
+    )
+    selected = _StubEngine(credentials=False)
+    previous = _StubEngine()
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: selected)
+    monkeypatch.setattr(
+        dial_recall, "engine_named", lambda name: previous if name == "bolna" else selected
+    )
+    fired: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        dial_recall,
+        "alert",
+        lambda stage, code, **kw: fired.append((stage, code)),
+    )
+
+    await dial_recall.recall_queued_dials({})
+    assert stoppable in previous.stopped
+    assert selected.stopped == []
+    assert [d.engine_call_id for d in await _dials_for(tenant_id)] == [stuck]
     assert ("WORKER_TERMINAL", "dial_recall_impossible") in fired
 
 

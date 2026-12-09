@@ -107,6 +107,7 @@ from apps.api.engine import (
     number_holder_in_reach,
     sweeps_every_engine,
 )
+from apps.api.engine.carriers import stranded_carrier
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -331,7 +332,8 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         return "skipped"
     listed = await get_engine().list_engine_numbers()
     held = {number.engine_number_ref for number in listed}
-    test_lines = {n.engine_number_ref for n in listed if is_platform_line(n.e164)}
+    async with untenanted_session() as glob:
+        test_lines = {n.engine_number_ref for n in listed if await is_platform_line(glob, n.e164)}
     # Only the numbers the engine being asked holds: another's are not missing from its list.
     here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
     rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
@@ -342,6 +344,23 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
             await price_recorded_number(scoped, number_id=number_id)
     unknown_to_us = {ref for ref in held if ref and ref not in ours and ref not in test_lines}
     missing_at_vendor = ours - {ref for ref in held if ref}
+    # A carrier of our own loop whose keys were removed is not listed at all, so its numbers are
+    # not missing at the vendor: they are out of our reach, and say so in their own words.
+    stranded = Counter(c for ref in missing_at_vendor if (c := stranded_carrier(ref)) is not None)
+    missing_at_vendor = {ref for ref in missing_at_vendor if stranded_carrier(ref) is None}
+    if stranded:
+        alert(
+            "CORE_LOGIC",
+            "carrier_numbers_without_credentials",
+            detail=(
+                f"{stranded.total()} client number(s) are on a phone carrier whose account "
+                f"keys are no longer saved ({', '.join(sorted(stranded))}): no call can be placed "
+                "from them or put through to a person on Plivo, an unreported call on them is "
+                "not settled, and none can be given back. Save that carrier's keys again."
+            ),
+            count=str(stranded.total()),
+            carriers=",".join(sorted(stranded)),
+        )
     if unknown_to_us:
         alert(
             "CORE_LOGIC",
@@ -370,6 +389,7 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         "ours": len(ours),
         "unknown_to_us": len(unknown_to_us),
         "missing_at_vendor": len(missing_at_vendor),
+        "stranded": stranded.total(),
     }
     log.info("number_reconciliation", extra=summary)
     return str(summary)
@@ -406,6 +426,12 @@ _RENEWING = (
 _RENEWAL_RETRY_AFTER_S = (60, 600)
 
 
+async def _tenant_renewing(tenant_id: UUID) -> list[Any]:
+    """One tenant's renewing numbers (`_RENEWING`), read under its own policy."""
+    async with tenant_session(tenant_id) as scoped:
+        return list((await scoped.execute(text(_RENEWING))).all())
+
+
 async def renew_number_rentals(ctx: dict[str, Any]) -> str:
     """Daily. Collect each live client-priced number's CURRENT rental period, if not yet.
 
@@ -433,8 +459,17 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
     budget = WalkBudget()
     async for tenant_id in resumed_walk("number_rental_renewal", tenants, budget):
         probed += 1
-        async with tenant_session(tenant_id) as scoped:
-            numbers = (await scoped.execute(text(_RENEWING))).all()
+        try:
+            numbers = await _tenant_renewing(tenant_id)
+        except Exception as exc:
+            # Counted like a number that failed, so the tick retries and then alarms; raised,
+            # it ended the walk and every account after this one went uncharged.
+            failed += 1
+            log.error(
+                "number_rental_renewal_failed",
+                extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
+            )
+            continue
         for number_id, created_at, inr_per_month, charged_from, provider in numbers:
             if not number_holder_in_reach(provider):
                 # Nobody can answer it, so the client is not charged. Nothing is given up for it:

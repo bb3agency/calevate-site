@@ -37,6 +37,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _client, _fresh_engine, _move, _tenant, _write_script
 from tests.campaign_engine_agents_test import _campaign, _publish
+from tests.holder_script_versions_test import campaign_digest
 
 pytestmark = pytest.mark.rls
 
@@ -108,7 +109,12 @@ async def test_a_script_saved_on_a_running_campaign_reaches_its_engine_agent() -
     assert "Sunday camp" not in engine._agents[ref].system_prompt
 
     code, body = await _put(
-        token, f"/v1/campaigns/{campaign_id}/script", {"script": NEW.model_dump(mode="json")}
+        token,
+        f"/v1/campaigns/{campaign_id}/script",
+        {
+            "script": NEW.model_dump(mode="json"),
+            "expected_digest": await campaign_digest(tenant_id, campaign_id),
+        },
     )
 
     assert code == 200, body
@@ -124,7 +130,12 @@ async def test_a_script_saved_on_a_draft_waits_for_its_start() -> None:
     before = set(engine._agents)
 
     code, body = await _put(
-        token, f"/v1/campaigns/{campaign_id}/script", {"script": NEW.model_dump(mode="json")}
+        token,
+        f"/v1/campaigns/{campaign_id}/script",
+        {
+            "script": NEW.model_dump(mode="json"),
+            "expected_digest": await campaign_digest(tenant_id, campaign_id),
+        },
     )
 
     assert code == 200, body
@@ -307,7 +318,11 @@ async def test_keeping_pips_draft_settles_it_even_when_its_put_live_is_refused(
     code, refused = await _put(
         token,
         f"/v1/campaigns/{campaign_id}/script",
-        {"script": NEW.model_dump(mode="json"), "proposal_id": str(draft_id)},
+        {
+            "script": NEW.model_dump(mode="json"),
+            "proposal_id": str(draft_id),
+            "expected_digest": await campaign_digest(tenant_id, campaign_id),
+        },
     )
 
     assert code != 200 and refused["title"] == "Saved, but not on its calls yet", refused
@@ -327,7 +342,11 @@ async def test_a_save_naming_a_draft_this_campaign_does_not_hold_is_refused_whol
     code, body = await _put(
         token,
         f"/v1/campaigns/{campaign_id}/script",
-        {"script": NEW.model_dump(mode="json"), "proposal_id": str(elsewhere)},
+        {
+            "script": NEW.model_dump(mode="json"),
+            "proposal_id": str(elsewhere),
+            "expected_digest": await campaign_digest(tenant_id, campaign_id),
+        },
     )
 
     assert code == 404, body

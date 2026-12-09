@@ -2,12 +2,14 @@
 
 Two kinds of request, and the rule for each:
 
-* **A document** (`answer`, `hand-over`): somebody is on the line waiting for it. It is written
-  from the request and the kept reading of our loop, with no database and no queue (hard rule 3),
-  and says where this one call's audio goes or who the caller is being put through to. Only where
-  our loop does not take the caller is the database asked, for at most `UNTAKEN_LOOK_S`: is there a
-  phone to ring instead (`reliability/untaken_callers`). Otherwise they hear a busy line or one
-  sentence, and never silence.
+* **A document** (`answer`, `hand-over`, `forward`, `stream-over`): somebody is on the line
+  waiting for it. It is written from the request and the kept reading of our loop, with no
+  database and no queue (hard rule 3), and says where this one call's audio goes or who the
+  caller is being put through to. Only where our loop does not take the caller is the database
+  asked, for at most `UNTAKEN_LOOK_S`: is there a phone to ring instead
+  (`reliability/untaken_callers`). Otherwise they hear a busy line or one sentence, and never
+  silence. A document that also reports something (the end of the person's leg, a caller put
+  through to their business's phone) records it only after the document has been sent.
 * **A callback** (`hangup`, `status`, `hand-over-result`): what became of a call. It goes
   through the inbox every engine's deliveries go through, its body sealed, and a worker reads it
   (`workers/voice_calls`).
@@ -29,6 +31,7 @@ Hard rule 6: no number is logged, and none is in any address we write in the cle
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import re
 import time
@@ -74,13 +77,14 @@ from apps.api.reliability.untaken_callers import (
 from calevate_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
 from calevate_shared.voice_session import CarrierName
 from engine_intake import keyable, scalar_hint
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 from starlette.datastructures import Headers
 from starlette.formparsers import MultiPartException, MultiPartParser
 from webhook_routes import (
     WEBHOOK_ACK,
+    AckMeter,
     InboxWork,
     WebhookAckOut,
     acknowledge_ignored,
@@ -139,6 +143,16 @@ _SORRY: Final = (
     f"<Speak>{NOT_TAKEN_MESSAGE}</Speak><Hangup/></Response>"
 )
 
+
+def _not_an_ack(ms: float, *, provider: str) -> None:
+    """Nobody waits on a note taken after its document has gone, so its time is not an ack;
+    `_measure` recorded the one the request made."""
+
+
+#: The inbox path for a note taken after the response. A slow one still raises
+#: `webhook_ack_slow`: the same Postgres or Redis is slow for the next caller who does wait.
+_AFTER_THE_DOCUMENT: Final = dataclasses.replace(WEBHOOK_ACK, record=_not_an_ack)
+
 _RefParam = Annotated[str, Query(max_length=200)]
 #: Which transfer of the call this is about.
 _TransferParam = Annotated[str, Query(pattern=r"^\d$")]
@@ -185,6 +199,19 @@ def plivo_hand_over_document(
         f'<Dial callerId={quoteattr(caller_id)} timeout="{cfg.hand_over_ring_seconds}" '
         f'timeLimit="{cfg.hand_over_max_minutes * 60}" redirect="true" '
         f"action={quoteattr(after_address)} callbackUrl={quoteattr(result_address)}>"
+        f"<Number>{escape(to)}</Number></Dial></Response>"
+    )
+
+
+def plivo_forward_document(*, to: str) -> str:
+    """Ring the person and nothing after: a held number's caller talks to them or the call ends.
+    No `callerId`, so the person sees who is calling ("Dial Attributes": the default is the
+    caller's own)."""
+    cfg = get_settings()
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?><Response>'
+        f'<Dial timeout="{cfg.hand_over_ring_seconds}" '
+        f'timeLimit="{cfg.hand_over_max_minutes * 60}">'
         f"<Number>{escape(to)}</Number></Dial></Response>"
     )
 
@@ -407,7 +434,9 @@ def _stream_over_address(ref: str = "", *, again: bool = False) -> str:
 
 
 @router.api_route("/plivo/stream-over", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_stream_over(request: Request, ref: _RefParam = "", again: str = "") -> Response:
+async def plivo_stream_over(
+    request: Request, tasks: BackgroundTasks, ref: _RefParam = "", again: str = ""
+) -> Response:
     """A stream has closed and the person is still there. Our loop said it was leaving them: the
     call is finished. It lost them: they are connected again, once. It never had them: it was gone,
     had no room, or our API would not open the call."""
@@ -417,11 +446,15 @@ async def plivo_stream_over(request: Request, ref: _RefParam = "", again: str = 
     call_id = _word(fields, "CallUUID")
     document = _OVER
     if call_id and _word(fields, "CallStatus").lower() != _GONE:
-        document = await _after_stream(fields, call_id, _known_ref(ref), again=bool(again))
+        document = await _after_stream(
+            fields, call_id, _known_ref(ref), again=bool(again), tasks=tasks
+        )
     return _measure(Response(document, media_type=_XML), started)
 
 
-async def _after_stream(fields: dict[str, Any], call_id: str, ours: str, *, again: bool) -> str:
+async def _after_stream(
+    fields: dict[str, Any], call_id: str, ours: str, *, again: bool, tasks: BackgroundTasks
+) -> str:
     lost = await held(call_id)
     if lost is None and (ours or await _was_ours(call_id)):
         return _OVER
@@ -446,12 +479,13 @@ async def _after_stream(fields: dict[str, Any], call_id: str, ours: str, *, agai
     if found is None:
         return _SORRY
     if lost is not None:
-        await _note_phoned("plivo", call_id, lost)
+        tasks.add_task(_note_phoned, "plivo", call_id, lost)
     return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=True)
 
 
 async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> None:
-    """From now on no agent is on this call, though the phone company still has it."""
+    """From now on no agent is on this call, though the phone company still has it. Noted after
+    the document has gone, like `_note_person_leg`."""
     told = {
         "CallUUID" if carrier == "plivo" else "CallSid": call_id,
         "CallStatus": "in-progress",
@@ -459,11 +493,16 @@ async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> 
     }
     try:
         await _take_in(
-            told, Response(), carrier, lost.ref, kind="phoned", started=time.perf_counter()
+            told,
+            Response(),
+            carrier,
+            lost.ref,
+            kind="phoned",
+            started=time.perf_counter(),
+            meter=_AFTER_THE_DOCUMENT,
         )
     except Exception as exc:
-        # The caller is waiting. The call is then charged for longer than the agent was on it, so
-        # it is said.
+        # The call is then charged for longer than the agent was on it, so it is said.
         alert("ROUTE_HANDLER", "voice_phoned_unnoted", detail=type(exc).__name__, carrier=carrier)
 
 
@@ -478,7 +517,13 @@ async def plivo_hand_over(
     started = time.perf_counter()
     _admit(request, "plivo")
     who = read_claim(claim, signature)
-    if who is None or who.engine_call_id != ref or not who.fresh() or not who.to_number:
+    if (
+        who is None
+        or not who.hands_over
+        or who.engine_call_id != ref
+        or not who.fresh()
+        or not who.to_number
+    ):
         log.warning("carrier_hand_over_unsigned")
         return _measure(Response(_HANG_UP, media_type=_XML), started)
     base = get_settings().webhook_base_url
@@ -495,12 +540,35 @@ async def plivo_hand_over(
     return _measure(Response(document, media_type=_XML), started)
 
 
+@router.api_route("/plivo/forward", methods=["GET", "POST"], include_in_schema=False)
+async def plivo_forward(
+    request: Request, claim: _RefParam = "", signature: _RefParam = ""
+) -> Response:
+    """A call to a number held while its agent is broken (`engine/carrier_hold.py`): put through
+    to the phone the claim names."""
+    started = time.perf_counter()
+    _admit(request, "plivo")
+    who = read_claim(claim, signature)
+    if who is None or not who.forwards or not who.to_number:
+        log.warning("carrier_forward_unsigned")
+        return _measure(Response(_HANG_UP, media_type=_XML), started)
+    document = plivo_forward_document(to=who.to_number.lstrip("+"))
+    return _measure(Response(document, media_type=_XML), started)
+
+
 @router.post("/plivo/hand-over-after", include_in_schema=False)
 async def plivo_hand_over_after(
-    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
+    request: Request,
+    tasks: BackgroundTasks,
+    ref: _RefParam = "",
+    transfer: _TransferParam = "1",
 ) -> Response:
     """The person's leg is over. Nobody picked up: the caller goes back to the agent, on whichever
-    of our loops has room. They talked, or the caller has gone: the call ends."""
+    of our loops has room. They talked, or the caller has gone: the call ends.
+
+    The leg is noted after the document is sent (`_note_person_leg`), not before: the caller
+    hears nothing until Plivo has the document, and the inbox claim may wait up to its
+    durable deadline on Postgres and the queue."""
     started = time.perf_counter()
     _admit(request, "plivo")
     fields = await carrier_fields(request)
@@ -521,19 +589,26 @@ async def plivo_hand_over_after(
                 )
         except ProblemError as exc:
             _not_answerable("plivo", exc)
+    tasks.add_task(_note_person_leg, {**fields, "transfer": transfer}, _known_ref(ref))
+    return _measure(Response(document, media_type=_XML), started)
+
+
+async def _note_person_leg(fields: dict[str, Any], ref: str) -> None:
+    """Record the end of a person's leg, after its document has gone. Never raises: past the
+    response there is nobody to tell, and the carrier sweep settles what was not noted."""
     try:
         await _take_in(
-            {**fields, "transfer": transfer},
+            fields,
             Response(),
             "plivo",
-            _known_ref(ref),
+            ref,
             kind="person",
-            started=started,
+            started=time.perf_counter(),
+            meter=_AFTER_THE_DOCUMENT,
         )
-    except ProblemError as exc:
-        # The caller is waiting for this document, and the sweep settles what was not noted.
-        log.warning("carrier_hand_over_unnoted", extra={"code": exc.code})
-    return _measure(Response(document, media_type=_XML), started)
+    except Exception as exc:
+        code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
+        log.warning("carrier_hand_over_unnoted", extra={"code": code})
 
 
 @router.post(
@@ -593,7 +668,7 @@ async def exotel_answer(request: Request) -> Response:
 
 
 @router.get("/exotel/hand-over", include_in_schema=False)
-async def exotel_hand_over(request: Request) -> Response:
+async def exotel_hand_over(request: Request, tasks: BackgroundTasks) -> Response:
     """The Connect step after our Voicebot asks who to ring, on every call that reaches it. Our
     API left a name only if the agent was putting the caller through. A caller our loop never took
     is put through to the phone the business gave; anybody else gets "an empty destination", which
@@ -618,7 +693,7 @@ async def exotel_hand_over(request: Request) -> Response:
                 # Its flow says nothing when a call that came in is over, so what it says of this
                 # phone is how ours ends.
                 ref = lost.ref
-                await _note_phoned("exotel", call_id, lost)
+                tasks.add_task(_note_phoned, "exotel", call_id, lost)
     if not to:
         return _measure(JSONResponse({"destination": {"numbers": []}}), started)
     cfg = get_settings()
@@ -681,7 +756,13 @@ async def exotel_hand_over_result(
             response, started, ENGINE, reason="the person's leg is not over", meter=WEBHOOK_ACK
         )
     return await _take_in(
-        fields, response, "exotel", _known_ref(ref), kind="person", started=started
+        fields,
+        response,
+        "exotel",
+        _known_ref(ref),
+        kind="person",
+        started=started,
+        meter=WEBHOOK_ACK,
     )
 
 
@@ -718,7 +799,13 @@ async def _callback(
         if transfer is not None:
             fields["transfer"] = transfer
         return await _take_in(
-            fields, response, carrier, _known_ref(ref), kind=kind, started=started
+            fields,
+            response,
+            carrier,
+            _known_ref(ref),
+            kind=kind,
+            started=started,
+            meter=WEBHOOK_ACK,
         )
 
     return await measured(
@@ -737,6 +824,7 @@ async def _take_in(
     *,
     kind: str,
     started: float,
+    meter: AckMeter,
 ) -> dict[str, str]:
     # A transfer's callbacks are told apart by their own words only. Any `CallStatus` beside them
     # is the caller's, the same on each, and would make the one that carries the person's
@@ -747,7 +835,7 @@ async def _take_in(
     if not call_id or not status:
         alert("ROUTE_HANDLER", "webhook_unkeyable", engine=ENGINE)
         return acknowledge_ignored(
-            response, started, ENGINE, reason="unusable execution key", meter=WEBHOOK_ACK
+            response, started, ENGINE, reason="unusable execution key", meter=meter
         )
     # A second transfer of one call says the same words as the first.
     again = fields.get("transfer", "1")
@@ -778,7 +866,7 @@ async def _take_in(
         json.dumps(fields, sort_keys=True).encode(),
         response=response,
         started=started,
-        meter=WEBHOOK_ACK,
+        meter=meter,
         signed=False,
     )
 
@@ -786,6 +874,7 @@ async def _take_in(
 __all__ = [
     "CARRIER_EVENT_JOB",
     "carrier_fields",
+    "plivo_forward_document",
     "plivo_hand_over_document",
     "plivo_phone_document",
     "plivo_stream_document",

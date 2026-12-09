@@ -116,6 +116,7 @@ const INCIDENTS: HealerIncident[] = [
 
 const OVERVIEW: HealerOverview = {
   enabled: true,
+  line_forwarding: "forwarded",
   paused: ["outbox_replay", "not_a_playbook"],
   unknown_paused: ["not_a_playbook"],
   shadow: [],
@@ -237,6 +238,21 @@ describe("auto-healer screen in plain words", () => {
     await settle();
     expect(screen.getByText(/most recent problems of the last 7 days; there are more/)).toBeTruthy();
     expect(screen.getByText(/older ones are not listed/)).toBeTruthy();
+  });
+
+  it("says when a held line is passed on by the agent itself, and only then", async () => {
+    await renderAdminRoute(
+      <OpsHealerPage />,
+      routes({ "/v1/ops/healer": { ...OVERVIEW, line_forwarding: "best_effort" } }),
+    );
+    await settle();
+    expect(screen.getByText("A held line is passed on by the agent itself")).toBeTruthy();
+  });
+
+  it("says nothing of the agent passing callers on where the number is forwarded", async () => {
+    await renderAdminRoute(<OpsHealerPage />, routes());
+    await settle();
+    expect(screen.queryByText("A held line is passed on by the agent itself")).toBeNull();
   });
 
   it("says nothing about more when the lists are whole", async () => {

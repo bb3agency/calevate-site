@@ -667,6 +667,43 @@ async def test_one_engines_failing_sweep_does_not_stop_the_other(
     assert sorted(seen) == ["bolna", "pipecat"]
 
 
+async def test_the_hourly_pass_reaches_every_left_engine_agent_past_its_budget(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An engine agent kept because it still answers a number stays active, so a pass that
+    always asked about the oldest few would never reach the ones behind them."""
+    mine = sorted(f"pipecat:{uuid.uuid4()}" for _ in range(3))
+    async with tenant_session(account.tenant_id) as session:
+        for ref in mine:
+            await session.execute(
+                text(
+                    "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
+                    "agent_id, active, left_at, created_at, updated_at) VALUES ('pipecat', :r, "
+                    ":t, :a, true, now() - interval '2 hours', now(), now())"
+                ),
+                {"r": ref, "t": account.tenant_id, "a": account.agent_id},
+            )
+    async with untenanted_session() as session:
+        waiting = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM engine_agent_routes "
+                    "WHERE active AND left_at < now() - interval '1 hour'"
+                )
+            )
+        ).scalar_one()
+    queued: set[str] = set()
+
+    async def enqueue(_job: str, payload: dict[str, Any], **_kw: Any) -> None:
+        queued.add(str(payload["old_ref"]))
+
+    monkeypatch.setattr(walk, "enqueue", enqueue)
+    monkeypatch.setattr(walk, "LEFT_SWEEP_BUDGET", 2)
+    for _ in range(waiting // 2 + 1):
+        await walk.settle_left_engine_agents({})
+    assert set(mine) <= queued
+
+
 # --- the walk ------------------------------------------------------------------------------
 
 
@@ -696,7 +733,7 @@ async def _only_this_account(monkeypatch: pytest.MonkeyPatch, account: Account) 
         "_NEXT",
         text(
             "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-            "WHERE active AND left_at IS NULL AND engine <> :to "
+            f"WHERE {engine_switch.AGENT_ON_ENGINE_SQL} AND engine <> :to "
             f"AND tenant_id = '{account.tenant_id}' "
             "AND (CAST(:ct AS uuid) IS NULL OR (tenant_id, agent_id) > "
             "(CAST(:ct AS uuid), CAST(:ca AS uuid))) ORDER BY tenant_id, agent_id LIMIT :n"
@@ -713,6 +750,39 @@ async def _run(run_id: UUID) -> engine_switch.Run:
             )
         ).one()
     return engine_switch._run(row)
+
+
+async def test_a_campaigns_old_engine_agent_is_not_walked_or_counted_again(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A campaign's old engine agent is kept, unmarked, until its calls settle. The walk read
+    it as an agent still to move, revisiting one already moved and counting it twice."""
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "campaign_id, active, created_at, updated_at) VALUES ('bolna', :ref, :t, :a, "
+                ":c, true, now(), now())"
+            ),
+            {
+                "ref": f"bolna:kept-{uuid.uuid4().hex[:8]}",
+                "t": account.tenant_id,
+                "a": account.agent_id,
+                "c": account.campaign_id,
+            },
+        )
+    async with untenanted_session() as session:
+        walked = (
+            await session.execute(
+                walk._NEXT, {"to": "pipecat", "ct": account.tenant_id, "ca": None, "n": 1000}
+            )
+        ).all()
+        to_move = (await session.execute(engine_switch._TO_MOVE_SQL, {"to": "pipecat"})).all()
+    assert all(UUID(str(row[1])) != account.agent_id for row in walked)
+    assert all(UUID(str(row[1])) != account.agent_id for row in to_move)
+    assert all(a.agent_id != account.agent_id for a in await engine_switch.agents_on("bolna"))
 
 
 async def test_the_walk_moves_records_a_failure_and_tries_it_again(

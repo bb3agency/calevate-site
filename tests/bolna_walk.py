@@ -316,7 +316,7 @@ async def open_line(world: World, client: Client) -> tuple[str, str]:
     saved = await client.owner.ask(
         "PUT",
         f"/v1/inbound-lines/{made['id']}/script",
-        {"script": SCRIPT.model_dump(mode="json")},
+        {"script": SCRIPT.model_dump(mode="json"), "expected_version": made["version"]},
     )
     must(saved["live"], f"the line is not live: {saved}")
     for note in NOTES:
@@ -738,7 +738,12 @@ async def campaign(world: World) -> None:
             "goal": "Book a visit to the site.",
         }
     )
-    await client.owner.ask("PUT", f"{path}/script", {"script": script.model_dump(mode="json")})
+    opened = (await client.owner.ask("GET", f"{path}/workspace"))["script_digest"]
+    await client.owner.ask(
+        "PUT",
+        f"{path}/script",
+        {"script": script.model_dump(mode="json"), "expected_digest": opened},
+    )
     # New numbers every time: a walk on the stack left up must not meet its own last campaign.
     stem = f"+9198{uuid.uuid4().int % 10**7:07d}"
     people = [(f"{stem}1", "Sita"), (f"{stem}2", "Arjun")]
@@ -960,7 +965,15 @@ async def care(world: World) -> None:
     asked = (await world.operator.ask("GET", "/v1/ops/vendor-deletions"))["waiting"]
     mine = [one for one in asked if one["tenant_id"] == str(client.tenant)]
     same("who must be asked", [(o["holder"], o["vendor_refs"]) for o in mine], [("Bolna", [call])])
-    world.ok("a person is erased here, and an operator is told which call to ask Bolna about")
+
+    async def emailed() -> dict[str, Any] | None:
+        listed = (await world.operator.ask("GET", "/v1/ops/vendor-deletions"))["waiting"]
+        row = next(o for o in listed if o["tenant_id"] == str(client.tenant))
+        return dict(row) if row["emailed_at"] else None
+
+    letter = await until("Bolna was written to", emailed)
+    same("written to", (letter["emailed_to"], letter["status"]), ("support@bolna.ai", "requested"))
+    world.ok("a person is erased here, and Bolna is written to with the call's id")
 
 
 async def repairs(world: World) -> None:

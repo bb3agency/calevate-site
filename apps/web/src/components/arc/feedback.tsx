@@ -39,6 +39,7 @@ import type { UseMutationResult } from "@tanstack/react-query";
 import { Check, LoaderCircle, RotateCcw } from "lucide-react";
 import clsx from "clsx";
 
+import { usePaperwork } from "@/components/paperwork/context";
 import { ApiProblem } from "@/lib/api/client";
 import { SAVED_GOES_LIVE_LATER_DETAIL, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
 import { PROMPT_TOO_LONG } from "@/lib/api/scriptChecks";
@@ -230,6 +231,23 @@ function flightKey(vars: unknown): string | null {
   }
 }
 
+/**
+ * For a press that makes something and then opens it: the first press holds every later one
+ * until `release` is called (on a refusal), so neither a second press in the same tick nor one
+ * while the new page is opening makes a second thing. `run` above drops only an identical
+ * press still in flight, and the button is pressable again the moment the write succeeds.
+ */
+export function useOnePress(): (press: (release: () => void) => void) => void {
+  const held = useRef(false);
+  return useCallback((press) => {
+    if (held.current) return;
+    held.current = true;
+    press(() => {
+      held.current = false;
+    });
+  }, []);
+}
+
 export function useActionFeedback<TData, TError, TVars, TContext>(
   mutation: UseMutationResult<TData, TError, TVars, TContext>,
   options: ActionFeedbackOptions<TData, TVars>,
@@ -238,6 +256,10 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
   const toastId = useId();
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  // A refusal for paperwork (agreements, the pledge, calling numbers) opens the dialog that
+  // accepts it in place and runs the action again, rather than a toast naming a screen.
+  // Asked of a failure and of a `blocked` answer alike: the dial gate answers a call with one.
+  const offerPaperwork = usePaperwork();
   const { mutate, mutateAsync, reset, status, submittedAt, data, error, variables } = mutation;
   const held = useHeldSuccess(status === "success" ? submittedAt : 0);
 
@@ -266,15 +288,19 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
           settledByRun.current.push({ vars, at: Date.now() });
         })
         .then(
-        (result) => raiseSuccess(toasts, toastId, optionsRef.current, result, vars),
+        (result) => {
+          offerPaperwork(result, () => run(vars));
+          raiseSuccess(toasts, toastId, optionsRef.current, result, vars);
+        },
         (failure: unknown) => {
+          if (offerPaperwork(failure, () => run(vars))) return;
           const current = optionsRef.current;
           if (!shouldToast(current.errorDisplay, failure)) return;
           raiseFailure(toasts, toastId, failure, current.errorTitle ?? FALLBACK_ERROR_TITLE, () => run(vars));
         },
       );
     },
-    [mutateAsync, toasts, toastId],
+    [mutateAsync, toasts, toastId, offerPaperwork],
   );
 
   const announced = useRef("");
@@ -288,12 +314,16 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
     settledByRun.current = byRun.filter((entry, at) => at !== own && entry.at >= submittedAt);
     if (own >= 0) return;
     const current = optionsRef.current;
+    const again = () => mutate(variables as TVars);
     if (status === "success") {
+      offerPaperwork(data, again);
       raiseSuccess(toasts, toastId, current, data as TData, variables as TVars);
+    } else if (offerPaperwork(error, again)) {
+      return;
     } else if (shouldToast(current.errorDisplay, error)) {
       raiseFailure(toasts, toastId, error, current.errorTitle ?? FALLBACK_ERROR_TITLE, () => mutate(variables as TVars));
     }
-  }, [status, submittedAt, data, error, variables, mutate, toasts, toastId]);
+  }, [status, submittedAt, data, error, variables, mutate, toasts, toastId, offerPaperwork]);
 
   const shown: FeedbackStatus =
     status === "pending" ? "pending" : status === "error" ? "error" : held ? "success" : "idle";

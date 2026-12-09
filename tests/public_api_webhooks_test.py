@@ -5,7 +5,9 @@ destinations a key made; a key without the scope is refused."""
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from apps.api.db.base import uuid7
@@ -37,10 +39,24 @@ async def _emit(tenant_id: object) -> None:
         )
 
 
+async def _visible(tenant_id: Any, count: int) -> None:
+    """Wait, within a bound, until the feed can show `count` events: it shows one only once
+    every older transaction has finished (`feed.VISIBLE_SQL`), so a transaction another test
+    left open can hide a fresh one for a moment."""
+    from apps.api.integrations import feed
+
+    for _ in range(100):
+        async with tenant_session(tenant_id) as session:
+            if len(await feed.list_events(session)) >= count:
+                return
+        await asyncio.sleep(0.1)
+
+
 async def test_a_key_reads_the_feed_masked_and_acks_its_own_cursor() -> None:
     tenant_id, _agent, slug, headers = await _dialable_tenant()
     key = bearer(await make_key(headers, slug, scopes=["org:read"]))
     await _emit(tenant_id)
+    await _visible(tenant_id, 1)
     async with _client() as http:
         page = await http.get("/api/v1/events/next", headers=key)
         assert page.status_code == 200, page.text
@@ -53,44 +69,6 @@ async def test_a_key_reads_the_feed_masked_and_acks_its_own_cursor() -> None:
         assert acked.json()["after_event_id"] == event["id"]
         after = await http.get("/api/v1/events/next", headers=key)
     assert after.json()["events"] == []
-
-
-async def test_a_key_limited_to_one_agent_reads_and_sends_only_that_agents_events() -> None:
-    """Every other read honours the limit; the feed and the destinations did not."""
-    tenant_id, agent_id, slug, headers = await _dialable_tenant()
-    scopes = ["org:read", "org:manage"]
-    limited = bearer(await make_key(headers, slug, scopes=scopes, agent_ids=[str(agent_id)]))
-    everyone = bearer(await make_key(headers, slug, scopes=scopes))
-    second, _schema = await add_receptionist_for_tests(
-        tenant_id, name="Second", vertical_template="clinic"
-    )
-    mine, _ = await _lead(tenant_id, agent_id)
-    other, _ = await _lead(tenant_id, second)
-    async with tenant_session(tenant_id) as session:
-        await service.enqueue_events(
-            session,
-            tenant_id=tenant_id,
-            event="lead.created",
-            rows=[
-                {"lead_id": str(lead), "phone": PHONE, "name": "Sita", "status": "new"}
-                for lead in (mine, other)
-            ],
-        )
-        await service.enqueue_events(
-            session, tenant_id=tenant_id, event="dnc.added", rows=[{"phone": PHONE}]
-        )
-    async with _client() as http:
-        for path in ("/api/v1/events", "/api/v1/events/next"):
-            page = await http.get(path, headers=limited)
-            assert page.status_code == 200, page.text
-            assert [e["data"]["lead_id"] for e in page.json()["events"]] == [str(mine)]
-            assert len((await http.get(path, headers=everyone)).json()["events"]) == 3
-        refused = await http.post(
-            "/api/v1/webhooks",
-            json={"url": "https://example.com/hook", "events": ["*"]},
-            headers=limited,
-        )
-    assert refused.status_code == 403 and refused.json()["type"].endswith("api_key_agent_refused")
 
 
 async def test_a_key_adds_and_removes_only_its_own_destination() -> None:
@@ -129,3 +107,44 @@ async def test_a_key_adds_and_removes_only_its_own_destination() -> None:
         mine = await http.delete(f"/api/v1/webhooks/{created['id']}", headers=key)
     assert theirs.status_code == 403
     assert mine.status_code == 204, mine.text
+
+
+async def test_a_key_bound_to_one_agent_reads_only_its_agents_events() -> None:
+    """FAILS IF: the feed serves a key limited to some agents every agent's lead events, or
+    such a key may add a webhook, which would send it every agent's events (D-1047)."""
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="clinic"
+    )
+    mine, _p1 = await _lead(tenant_id, agent_id)
+    theirs, _p2 = await _lead(tenant_id, other)
+    async with tenant_session(tenant_id) as session:
+        await service.enqueue_events(
+            session,
+            tenant_id=tenant_id,
+            event="lead.created",
+            rows=[
+                {"lead_id": str(lead), "phone": PHONE, "name": "Sita", "status": "new"}
+                for lead in (mine, theirs)
+            ],
+        )
+    bound = bearer(
+        await make_key(headers, slug, scopes=["org:read", "org:manage"], agent_ids=[str(agent_id)])
+    )
+    everyone = bearer(await make_key(headers, slug, scopes=["org:read"]))
+    await _visible(tenant_id, 2)
+    async with _client() as http:
+        listed = await http.get("/api/v1/events", headers=bound)
+        pulled = await http.get("/api/v1/events/next", headers=bound)
+        all_listed = await http.get("/api/v1/events", headers=everyone)
+        hook = await http.post(
+            "/api/v1/webhooks",
+            json={"url": "https://example.com/hook", "events": ["*"]},
+            headers=bound,
+        )
+    for page in (listed, pulled):
+        assert page.status_code == 200, page.text
+        assert [e["data"]["lead_id"] for e in page.json()["events"]] == [str(mine)]
+    assert {e["data"]["lead_id"] for e in all_listed.json()["events"]} == {str(mine), str(theirs)}
+    assert hook.status_code == 403, hook.text
+    assert hook.json()["type"].endswith("api_key_agent_refused")

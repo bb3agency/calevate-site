@@ -519,6 +519,37 @@ def test_a_call_that_never_reached_the_model_meters_nothing() -> None:
     )
 
 
+def test_a_call_whose_model_never_spoke_costs_no_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our own loop reports zeros, not nothing, for a call the caller left during its opening,
+    and a zero-quantity row reads as a whole leg at its unit price (`_ROW_COST_SQL`)."""
+    monkeypatch.setattr(pipeline, "llm_price_is_billable", lambda model: True)
+    monkeypatch.setattr(
+        pipeline,
+        "llm_inr_per_ktok",
+        lambda model: {"in": Decimal("0.0096"), "out": Decimal("0.0384")},
+    )
+    monkeypatch.setattr(pipeline, "cached_input_inr_per_unit", lambda model: Decimal("0.0024"))
+
+    def read_back(rows: list[tuple[str, Decimal, Decimal | None]]) -> Decimal:
+        return sum(
+            ((cost or Decimal(0)) if qty == 0 else qty * (cost or Decimal(0)))
+            for _unit, qty, cost in rows
+        )
+
+    def metered(usage: CallLlmUsage) -> list[tuple[str, Decimal, Decimal | None]]:
+        return pipeline._own_model_rows("m", usage, tenant_id=TENANT, call_id=uuid.uuid4())
+
+    assert metered(CallLlmUsage(input_tokens=0, output_tokens=0, cached_input_tokens=0)) == []
+    heard_only = metered(CallLlmUsage(input_tokens=2000, output_tokens=0))
+    assert [unit for unit, _q, _c in heard_only] == ["llm_ktok_in"]
+    assert read_back(heard_only) == Decimal("0.0192")
+    all_cached = metered(
+        CallLlmUsage(input_tokens=10000, output_tokens=0, cached_input_tokens=10000)
+    )
+    assert [unit for unit, _q, _c in all_cached] == ["llm_ktok_in", "llm_10ktok_cached_in"]
+    assert read_back(all_cached) == Decimal("0.0024")
+
+
 # --- readiness ---------------------------------------------------------------------------
 
 

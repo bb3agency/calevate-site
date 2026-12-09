@@ -263,7 +263,14 @@ jobs:
             echo "::warning::could not fetch the web build; the web will be built on the host."
             exit 0
           fi
-          python3 -m zipfile -e "$dir/web-build.zip" "$dir" && rm -f "$dir/web-build.zip"
+          # The last command's status is the step's: an extraction that fails here would fail
+          # the job and skip the deploy, where the promise above is a build on the host.
+          if ! python3 -m zipfile -e "$dir/web-build.zip" "$dir"; then
+            echo "::warning::could not unpack the web build; the web will be built on the host."
+            rm -rf "$dir"
+            exit 0
+          fi
+          rm -f "$dir/web-build.zip"
 
       - name: Deploy
         # TWO MODES, AND THEY ARE MUTUALLY EXCLUSIVE BY CONSTRUCTION.

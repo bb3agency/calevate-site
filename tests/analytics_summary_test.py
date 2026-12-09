@@ -338,3 +338,27 @@ def test_window_days_are_ist_dates() -> None:
     today = _today_ist()
     window = service.resolve_window(days=7, to=None)
     assert window.end == today and window.start == today - timedelta(days=6)
+
+
+async def test_forwarded_callers_shown_as_the_business_number_are_not_one_caller() -> None:
+    """Two forwarded calls that showed the business's own number (D-746) and were filed under
+    no lead are two callers, not one repeat caller grouped by that number."""
+    tenant_id, _slug, _token = await _make_tenant()
+    today = _today_ist()
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        for hour in (10, 11):
+            await _caller_call(
+                session, tenant_id, agent_id, at=_ist(today, hour), number="+914012345678"
+            )
+        await session.execute(
+            text("UPDATE calls SET caller_id_hidden = true WHERE tenant_id = :t"),
+            {"t": tenant_id},
+        )
+    window = service.resolve_window(days=7, to=None)
+    async with tenant_session(tenant_id) as session:
+        out = await service.call_groups(
+            session, window=window, by="caller", agent_id=None, test_calls=False, min_calls=2
+        )
+    assert out.calls == 2
+    assert out.repeat_groups == 0

@@ -4645,7 +4645,12 @@ class AgentConfig(BaseModel):
     #: engine agent is never found as, and written over, its agent's. None for the agent's
     #: own. Excluded from every dump: stored configs and their digests do not move.
     holder: str | None = Field(default=None, exclude=True)
+    #: The engine agent's name on the platform. A line's or campaign's labels its holder
+    #: ("Anjali · Spring offer"), so it is not the name the agent introduces itself by.
     name: str
+    #: The name the agent introduces itself by, when `name` labels a holder; None speaks as
+    #: `name`. Read through `spoken_name`. Excluded from every dump, like `holder`.
+    speaker_name: str | None = Field(default=None, exclude=True)
     direction: Literal["inbound", "outbound", "both"]
     #: An answering engine agent that also places calls: an inbound line's (D-1019 D2), which
     #: rings the call-backs and lead calls of an agent that holds no engine agent of its own.
@@ -4886,6 +4891,11 @@ class AgentConfig(BaseModel):
     #: outline (`call_script.without_outline`), so the model reads it once.
     script_steps: tuple[NativeStep, ...] = ()
 
+    @property
+    def spoken_name(self) -> str:
+        """The name the agent says on a call, which its first words must not say twice."""
+        return self.speaker_name or self.name
+
 
 class DisclosurePosture(BaseModel):
     """What one agent VOLUNTEERS at the start of a call — the two notices and their
@@ -5089,6 +5099,9 @@ def join_first_words(
     """
     lead = ai_notice.strip()
     rest = notices.strip()
+    # The recording sentence dropped because the opening says it in woven words; said again
+    # below if the introduced order cuts those words out of the opening.
+    recording_in_opening = ""
     if not lead or rest.startswith(lead):
         recording = rest.removeprefix(lead).strip()
         if lead and said.says_ai_in(opening):
@@ -5096,7 +5109,7 @@ def join_first_words(
         # Only a remainder that is the recording sentence alone is dropped: one that says it
         # is an AI was not split from `ai_notice` and is kept whole.
         if recording and not says_ai(recording) and said.says_recorded_in(opening):
-            recording = ""
+            recording_in_opening, recording = recording, ""
         rest = _spoken_join(lead, recording)
     salutation = introduction_salutation(language)
     introduced = introduces_itself(ai_notice=lead, language=language) and rest.startswith(lead)
@@ -5104,6 +5117,10 @@ def join_first_words(
         return plain_joins(_spoken_join(opening.strip(), rest))
     others = rest.removeprefix(lead).strip().removeprefix(".").strip()
     line = _without_introduction(without_greeting(opening), names)
+    if recording_in_opening and not said.says_recorded_in(line):
+        # The woven words sat in the greeting or in a sentence naming the agent, both cut
+        # after the introduction: without this the call would carry no recording notice.
+        others = _spoken_join(others, recording_in_opening)
     return plain_joins(
         " ".join(part for part in (salutation, _spoken_join(lead, line, others)) if part)
     )
@@ -5189,7 +5206,7 @@ def compose_first_utterance(cfg: AgentConfig) -> str:
         # An outbound agent's opening opens the calls it places, whose reason names the
         # business (`placed_call_first_words`).
         names=introduction_names(
-            name=cfg.name,
+            name=cfg.spoken_name,
             business="" if cfg.direction == "outbound" else cfg.business,
             body=cfg.system_prompt,
         ),
@@ -5273,7 +5290,7 @@ def compose_placed_call_first_words(cfg: AgentConfig) -> str | None:
         ai_notice=cfg.ai_notice,
         language=cfg.language_primary,
         business=cfg.business,
-        agent_name=cfg.name,
+        agent_name=cfg.spoken_name,
     )
 
 
@@ -6138,10 +6155,28 @@ class NumberSpec(BaseModel):
     provider: str | None = None
     region: str | None = None
     purpose: str | None = None
-    #: The accepted application of the business the number is rented for, where the account
-    #: takes one (`apps/api/engine/number_papers.py`). With none named, a phone company uses
-    #: whichever application it finds, which may be another client's.
+    #: The accepted application of the business an Indian number is rented for, as the engine
+    #: or phone company names it (`apps/api/engine/number_papers.py` for our carriers, Bolna's
+    #: own applications for Bolna). With none named, the account uses whichever application it
+    #: finds, which may be another client's. An engine without such applications ignores it.
     application_ref: str | None = None
+
+
+class NumberApplication(BaseModel):
+    """One business's application to an engine for Indian numbers, as the engine reports it.
+
+    `status` is ours: `submitted` (being checked), `accepted` (numbers may be bought under it),
+    `rejected` (see `rejection_reason`) or `unknown` for a word the engine did not document.
+    `gst_number` is how an application is matched to a client's verified record."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ref: str
+    status: Literal["submitted", "accepted", "rejected", "unknown"]
+    business_name: str | None = None
+    gst_number: str | None = None
+    rejection_reason: str | None = None
+    submitted_at: datetime | None = None
 
 
 class ProvisionedNumber(BaseModel):
@@ -7570,6 +7605,7 @@ __all__ = [
     "LlmTier",
     "ModelBinding",
     "ModelConfig",
+    "NumberApplication",
     "NumberSearch",
     "NumberSeries",
     "NumberSpec",

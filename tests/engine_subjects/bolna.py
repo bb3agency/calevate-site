@@ -99,9 +99,25 @@ class BolnaDouble:
         self.next_answers: dict[str, list[httpx.Response]] = {}
         #: Refuse a save that lists a backup of any kind, as a region that cannot serve one does.
         self.refuse_backups = False
+        #: language -> the providers listed as not speaking it (`voice/get_providers.md`).
+        self.unspoken: dict[str, tuple[str, ...]] = {}
         self.saturated = saturated
         if saturated:
             self.agents[SATURATED_AGENT] = {"id": SATURATED_AGENT, "agent_name": "Busy"}
+        #: The compliance applications on the account (`compliance/list.md`): ours first, the one
+        #: the suite buys under (`contract_test.ACCEPTED_APPLICATION`).
+        self.applications: list[dict[str, Any]] = [
+            {
+                "id": "a3f1c2d4-5e6b-4c7d-8e9f-0a1b2c3d4e5f",
+                "status": "accepted",
+                "company_name": "Calevate",
+                "gst_number": "36AAAAA0000A1Z5",
+            }
+        ]
+        #: What the number search answers (`phone-numbers/search.md`); a bought one leaves it.
+        self.offers: list[dict[str, Any]] = [
+            {"phone_number": "+918035739299", "price": 5, "region": "Karnataka"}
+        ]
         #: The number the suite binds (`contract_test.LINKED_NUMBER`).
         self.number = "0d1f6c7e-0000-4000-8000-0000000000aa"
         self.numbers[self.number] = {
@@ -389,8 +405,11 @@ class BolnaDouble:
         held = self.executions.get(execution)
         if held is None:
             return _error(400, "Execution not found")
-        if held["status"] in ("queued", "scheduled"):
-            held["status"] = "stopped"
+        # "cancel pending calls before they are executed" (`calls/stop_call.md`); the page
+        # describes no answer but `400` for any other.
+        if held["status"] not in ("scheduled", "prepared", "queued", "rescheduled"):
+            return _error(400, "Only a queued or scheduled call can be stopped")
+        held["status"] = "stopped"
         return httpx.Response(
             200, json={"message": "done", "status": held["status"], "execution_id": execution}
         )
@@ -479,11 +498,14 @@ class BolnaDouble:
                 200, json=[{**row, "id": uuid.UUID(row["id"]).hex} for row in rows]
             )
         if path == "/phone-numbers/search":
-            row = {"phone_number": "+918035739299", "price": 5, "region": "Karnataka"}
-            return httpx.Response(200, json=[row])
+            return httpx.Response(200, json=copy.deepcopy(self.offers))
+        if path == "/compliance/list":
+            return httpx.Response(200, json=copy.deepcopy(self.applications))
         if path == "/phone-numbers/buy":
-            if body["country"] == "IN" and not body.get("compliance_application_id"):
-                return _error(400, "A compliance application is required")
+            accepted = {a["id"] for a in self.applications if a["status"] == "accepted"}
+            if body["country"] == "IN" and body.get("compliance_application_id") not in accepted:
+                return _error(400, "An approved compliance application is required")
+            self.offers = [o for o in self.offers if o["phone_number"] != body["phone_number"]]
             number = str(uuid.uuid4())
             self.numbers[number] = {
                 "id": number,
@@ -524,7 +546,14 @@ class BolnaDouble:
         providers: dict[str, dict[str, Any]] = {}
         for slug, provider, model, internal, _rows in _VOICES:
             row = providers.setdefault(
-                slug, {"id": provider, "slug": slug, "name": slug.title(), "models": []}
+                slug,
+                {
+                    "id": provider,
+                    "slug": slug,
+                    "name": slug.title(),
+                    "is_supported": slug not in self.unspoken.get(query["language"], ()),
+                    "models": [],
+                },
             )
             row["models"].append({"id": internal, "model_id": model, "is_supported": True})
         return httpx.Response(

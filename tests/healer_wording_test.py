@@ -90,6 +90,7 @@ _OUTCOMES = (
     ("act_failed", "mitigated"),
     ("repaired", "mitigated"),
     ("held", "mitigated"),
+    ("restoring", "mitigated"),
     ("held:paused", "mitigated"),
     ("held:forwarded", "mitigated"),
     ("held:held", "mitigated"),

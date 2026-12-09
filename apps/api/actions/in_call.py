@@ -67,6 +67,30 @@ PER_CALL_LIMITS: Final[dict[str, int]] = {"whatsapp": 2, "payment_link": 2}
 #: The kinds that send the caller a WhatsApp, and so carry the caller's spoken answer.
 MESSAGING_KINDS: Final = frozenset({"whatsapp", "payment_link"})
 _LIMIT_TTL_S: Final = 3 * 3600
+#: Refusals decided before anything was put on the wire. They give their place in the cap
+#: back: the documented flow ("ask the caller, then call this again") is itself two
+#: attempts, and a cap spent on refusals would answer the real send with `LIMIT_SAY`, which
+#: tells the caller a message was sent. A vendor failure keeps its place, since it may
+#: still have reached the caller.
+NOTHING_SENT: Final = frozenset(
+    {
+        "no_recipient",
+        "no_caller_number",
+        "missing_template_value",
+        "blocked",
+        "not_opted_in",
+        "reask_locked",
+        "consent_not_asked",
+        "caller_declined",
+        "no_amount",
+        "amount_outside_rules",
+        "trial_payment_links",
+        "no_credential",
+        "credential_unusable",
+        "misconfigured",
+        "link_not_created",
+    }
+)
 
 #: Outcomes that mean the client's connection is gone or broken: the agent says it cannot do
 #: it right now, and the client's Needs-attention queue shows it (`crm/attention.py`).
@@ -212,11 +236,15 @@ def say_for(result: ExecutionResult, *, now: datetime | None = None) -> str:
     return said
 
 
+def _limit_key(tool: LoadedTool, call: CallFacts) -> str:
+    return f"actions:per-call:{tool.id}:{call.call_ref}"
+
+
 async def _within_limit(tool: LoadedTool, call: CallFacts) -> bool:
     limit = PER_CALL_LIMITS.get(tool.kind)
     if limit is None or not call.call_ref:
         return True
-    key = f"actions:per-call:{tool.id}:{call.call_ref}"
+    key = _limit_key(tool, call)
     try:
         # INCR and EXPIRE NX in one round trip, `core/ratelimit.check`'s shape: as two
         # requests a failure between them left a counter with no expiry.
@@ -231,6 +259,18 @@ async def _within_limit(tool: LoadedTool, call: CallFacts) -> bool:
         )
         return False
     return count <= limit
+
+
+async def _give_back_limit(tool: LoadedTool, call: CallFacts) -> None:
+    if tool.kind not in PER_CALL_LIMITS or not call.call_ref:
+        return
+    try:
+        await get_redis().decr(_limit_key(tool, call))
+    except Exception as exc:
+        log.warning(
+            "client_action_limit_unreadable",
+            extra={"tool_id": str(tool.id), "error": type(exc).__name__},
+        )
 
 
 async def run_in_call_action(
@@ -333,6 +373,8 @@ async def _run_in_call_action(
             call=call,
             budget_s=LOOKUP_BUDGET_S if tool.kind == "caller_lookup" else IN_CALL_BUDGET_S,
         )
+    if not result.ok and result.status in NOTHING_SENT:
+        await _give_back_limit(tool, call)
     if result.status in CONNECTION_BROKEN:
         log.warning(
             "client_action_connection_broken",

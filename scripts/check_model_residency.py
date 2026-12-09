@@ -197,6 +197,7 @@ import ast
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Final
 
@@ -926,7 +927,18 @@ def _templates(path: Path) -> Iterator[tuple[str, int, bool]]:
     `CONTRACT` only, the leg records' own `permitted_host=` declarations — see
     `_leg_host_declarations`.
     """
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    yield from _templates_in(path.read_text(encoding="utf-8"), _rel(path) == CONTRACT)
+
+
+@cache
+def _templates_in(source: str, is_contract: bool) -> tuple[tuple[str, int, bool], ...]:
+    """`_templates` over one file's text. Remembered by the text itself, because every check
+    scans the whole tree and parsing it again each time took most of the run."""
+    return tuple(_scan_templates(source, is_contract))
+
+
+def _scan_templates(source: str, is_contract: bool) -> Iterator[tuple[str, int, bool]]:
+    tree = ast.parse(source)
     frozen = _frozen_value_ids(tree)
     skipped = _docstrings(tree) | {
         id(inner)
@@ -935,7 +947,7 @@ def _templates(path: Path) -> Iterator[tuple[str, int, bool]]:
         for inner in ast.walk(node)
         if inner is not node
     }
-    if _rel(path) == CONTRACT:
+    if is_contract:
         skipped |= _leg_host_declarations(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):
@@ -1058,6 +1070,22 @@ def template_count(roots: Iterable[Path] | None = None) -> int:
     return sum(1 for path in _files(roots, frozenset({".py"})) for _ in _templates(path))
 
 
+@cache
+def _final_values(source: str) -> tuple[tuple[str, int, object], ...]:
+    """Every `<name>: Final = <literal>` in one file's text: name, line and value.
+
+    Holds every literal rather than the ones a caller wants, so what is being looked for is
+    never part of what is remembered."""
+    return tuple(
+        (node.target.id, node.lineno, node.value.value)
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and isinstance(node.value, ast.Constant)
+        and _is_final(node.annotation)
+    )
+
+
 def _final_string_constants(name: str, roots: Iterable[Path] | None = None) -> list[Reference]:
     """Every `<name>: Final = "<literal>"` in the tree, carrying its value as the template.
 
@@ -1067,18 +1095,9 @@ def _final_string_constants(name: str, roots: Iterable[Path] | None = None) -> l
     """
     found: list[Reference] = []
     for path in _files(roots, frozenset({".py"})):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.AnnAssign)
-                and isinstance(node.target, ast.Name)
-                and node.target.id == name
-                and node.value is not None
-                and isinstance(node.value, ast.Constant)
-                and isinstance(node.value.value, str)
-                and _is_final(node.annotation)
-            ):
-                found.append(Reference(_rel(path), node.lineno, node.value.value, frozen=True))
+        for held, line, value in _final_values(path.read_text(encoding="utf-8")):
+            if held == name and isinstance(value, str):
+                found.append(Reference(_rel(path), line, value, frozen=True))
     return found
 
 
@@ -1306,17 +1325,9 @@ def frozen_region_constants(roots: Iterable[Path] | None = None) -> dict[str, tu
     """
     constants: dict[str, tuple[str, str]] = {}
     for path in _files(roots, frozenset({".py"})):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.AnnAssign)
-                and isinstance(node.target, ast.Name)
-                and node.value is not None
-                and isinstance(node.value, ast.Constant)
-                and node.value.value in KNOWN_REGIONS
-                and _is_final(node.annotation)
-            ):
-                constants[node.target.id] = (_rel(path), node.value.value)
+        for name, _line, value in _final_values(path.read_text(encoding="utf-8")):
+            if isinstance(value, str) and value in KNOWN_REGIONS:
+                constants[name] = (_rel(path), value)
     return constants
 
 

@@ -288,19 +288,86 @@ async def record_by_hand(
     return await read_journey(session, tenant_id=tenant_id)
 
 
+async def _identity(tenant_id: UUID) -> BusinessPapers | None:
+    """Who the business is, without its files: enough for an account that finds an application by
+    the business itself. None while it is not verified or has no GST number."""
+    async with tenant_session(tenant_id) as session:
+        kyc = await read_kyc(session, tenant_id=tenant_id)
+    gstin = kyc.gstin if kyc.gst_registered else None
+    if not kyc.is_verified or not gstin:
+        return None
+    return BusinessPapers(
+        legal_name=kyc.legal_business_name or "", owner_name=owner_name(kyc), gstin=gstin, papers=()
+    )
+
+
+async def _found_there(tenant_id: UUID, *, account: PapersAccount) -> PapersState | None:
+    """An application of this business the account already holds though none is recorded here:
+    one an operator filed in the account's own console. Recorded as filed by hand, so the
+    business is never asked to file twice."""
+    desk = number_papers(account)
+    if desk is None or not desk.matches_business:
+        return None
+    business = await _identity(tenant_id)
+    if business is None:
+        return None
+    with acting_on(_engine_of(account)):
+        state = await desk.find(business, marker=_marker(tenant_id, 1))
+    if state is None:
+        return None
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"number-papers:{tenant_id}"},
+        )
+        if await read_application(session, tenant_id=tenant_id, account=account) is not None:
+            # Filed or recorded while this was being read.
+            return None
+        await _store(
+            session,
+            tenant_id=tenant_id,
+            account=account,
+            state=state,
+            by_hand=True,
+            attempt=1,
+            sent=True,
+        )
+    log.info(
+        "number_papers_found_there",
+        extra={"tenant_id": str(tenant_id), "account": account, "status": state.status},
+    )
+    return state
+
+
+def _engine_of(account: PapersAccount) -> EngineName:
+    return "bolna" if account == "bolna" else "pipecat"
+
+
 async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersState | None:
     """Read this client's application where it was filed, and record it. None when nothing is
     filed there, that account answers no request, or a filing under way says more than this
-    reading could."""
+    reading could.
+
+    An account that matches the business itself (`NumberPapers.matches_business`) is asked for
+    the business's own application each time rather than the one id recorded, so one refiled in
+    its console after a rejection is read as it now stands."""
     async with tenant_session(tenant_id) as session:
         application = await read_application(session, tenant_id=tenant_id, account=account)
     desk = number_papers(account)
-    if application is None or desk is None:
+    if desk is None:
         return None
-    if application.by_hand and application.ref is None:
+    if application is None:
+        return await _found_there(tenant_id, account=account)
+    by_business = desk.matches_business and application.status != "sending"
+    if application.by_hand and application.ref is None and not by_business:
         return None
-    with acting_on("bolna" if account == "bolna" else "pipecat"):
-        if application.ref is not None and application.status != "sending":
+    business = await _identity(tenant_id) if by_business else None
+    if by_business and business is None:
+        return None
+    with acting_on(_engine_of(account)):
+        if business is not None:
+            state = await desk.find(business, marker=_marker(tenant_id, application.attempt))
+        elif application.ref is not None and application.status != "sending":
             state = await desk.read(application.ref)
         else:
             state = await desk.find(
@@ -351,7 +418,7 @@ async def _link_held(session: AsyncSession, *, account: PapersAccount, state: Pa
     reading instead of being called the client's own."""
     if state.status != "accepted" or state.ref is None or account not in TAKES_PAPERS:
         return
-    on: EngineName = "bolna" if account == "bolna" else "pipecat"
+    on = _engine_of(account)
     held = (
         await session.scalars(
             text("SELECT e164 FROM phone_numbers WHERE provider = :on AND released_at IS NULL"),
@@ -370,9 +437,17 @@ async def application_for(
     session: AsyncSession, *, tenant_id: UUID, engine: EngineName
 ) -> str | None:
     """The accepted application a number on this platform's account is rented under. None where
-    its phone company takes none by request; refused where this client's is not accepted."""
+    its phone company takes none by request; refused where this client's is not accepted. An
+    account that knows the business itself is asked first, so one accepted there since the last
+    reading, or filed in its console, is used."""
     account = papers_account(engine)
     application = await read_application(session, tenant_id=tenant_id, account=account)
+    desk = number_papers(account)
+    if (application is None or application.status != "accepted") and (
+        desk is not None and desk.matches_business
+    ):
+        await check_papers(tenant_id, account=account)
+        application = await read_application(session, tenant_id=tenant_id, account=account)
     if application is not None and application.status == "accepted" and application.ref:
         return application.ref
     if account not in TAKES_PAPERS:

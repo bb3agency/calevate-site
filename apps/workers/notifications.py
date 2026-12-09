@@ -81,7 +81,7 @@ from apps.workers import push_alerts
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, from_text, product_email
-from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.fleet_walk import WalkCursor, rotating_page
 from apps.workers.redaction import redact
 from apps.workers.whatsapp import (
     WhatsAppMessage,
@@ -590,7 +590,14 @@ DIGEST_ITEMS: Final = 10
 
 #: Through `alert_release_scan` (migration f3a8c6e2d417): `app.admin` widens `organizations`
 #: only, so a directory read of `notification_deliveries` itself sees no rows.
-_DUE_TENANTS = text("SELECT scanned_tenant_id FROM alert_release_scan(:now)")
+_DUE_TENANTS = text(
+    "SELECT scanned_tenant_id FROM alert_release_scan(:now) WHERE CAST(:after AS uuid) IS NULL "
+    "OR scanned_tenant_id > CAST(:after AS uuid) ORDER BY 1 LIMIT :lim"
+)
+#: The release walk's `fleet_walk` cursor. An account that stays due (still inside its quiet
+#: hours, or its digest could not be sent) stays on the scan, so each tick starts after the
+#: last account reached rather than at the first.
+RELEASE_WALK: Final = "held-alerts"
 _DUE_ROWS = text(
     "SELECT id, kind, channel, title, ref, state FROM notification_deliveries "
     "WHERE state IN ('held', 'folded') AND due_at <= :now "
@@ -707,15 +714,16 @@ async def release_held_alerts(ctx: dict[str, Any]) -> str:
     due. A failure in one account is counted and never stops the rest."""
     del ctx
     now = datetime.now(UTC)
-    async with admin_session() as directory:
-        tenants = [
-            UUID(str(t)) for t in (await directory.execute(_DUE_TENANTS, {"now": now})).scalars()
-        ]
+
+    async def due(after: str | None, limit: int) -> list[UUID]:
+        async with admin_session() as directory:
+            rows = await directory.execute(_DUE_TENANTS, {"now": now, "after": after, "lim": limit})
+            return [UUID(str(t)) for t in rows.scalars()]
+
+    tenants = await rotating_page(RELEASE_WALK, due, limit=RELEASE_TENANTS_PER_TICK)
+    cursor = WalkCursor(RELEASE_WALK)
     counts: dict[str, int] = {}
-    # In turn, because an account still in its quiet hours stays due and would hold its place.
-    async for tenant_id in resumed_walk("alert_release", tenants, WalkBudget()):
-        if sum(counts.values()) >= RELEASE_TENANTS_PER_TICK:
-            break
+    for tenant_id in tenants:
         try:
             outcome = await release_one(tenant_id, now=now)
         except Exception as exc:
@@ -725,6 +733,7 @@ async def release_held_alerts(ctx: dict[str, Any]) -> str:
                 extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
             )
         counts[outcome] = counts.get(outcome, 0) + 1
+        await cursor.reached(tenant_id)
     return " ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "nothing_due"
 
 

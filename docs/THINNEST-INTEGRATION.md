@@ -291,7 +291,7 @@ A client's agent acts in the client's own systems during a call. Vendor paths ar
 
 **Detection.** The healer reads `calls` as ThinnestAI's `call.completed` and `call.analysed` deliveries write them (§3); time to first audio, knowledge states and caller-language tags are not reported on this engine, so those three signals read zero here. Whether a declined call to a held line still produces a call record is OPERATIONS gate H-4.
 
-**Outage.** `engine_error_spike` counts failed requests to this platform (`engine/health.py`); twice that threshold in ten minutes, broken lines at three clients at once, or the platform's own status reporting calls down opens the platform incident (runbooks/auto-healer.md §3). The status read is `GET https://app.thinnest.ai/api/status`, no key (D-736): named in ThinnestAI's email of 11 Oct 2026 and absent from the docs (searched 11 Oct 2026), so its shape is the one observed that day, `{checkedAt, database, voiceEngine}` with `operational`; any other value is "not operational" and no answer is "unknown". The incident's alarm says whether the platform reports itself operational (look at our side first) or a fault; `database` alone down alarms `engine_platform_status_degraded`. There is no second engine to move to.
+**Outage.** `engine_error_spike` counts failed requests to this platform (`engine/health.py`); twice that threshold in ten minutes, broken lines at three clients at once, or the platform's own status reporting calls down opens ThinnestAI's outage incident, which holds only the lines of agents on ThinnestAI (runbooks/auto-healer.md §3). The status read is `GET https://app.thinnest.ai/api/status`, no key (D-736): named in ThinnestAI's email of 11 Oct 2026 and absent from the docs (searched 11 Oct 2026), so its shape is the one observed that day, `{checkedAt, database, voiceEngine}` with `operational`; any other value is "not operational" and no answer is "unknown". The incident's alarm says whether the platform reports itself operational (look at our side first) or a fault; `database` alone down alarms `engine_platform_status_degraded`. Calls are never moved to another engine by themselves.
 
 **Signals.** A live-call problem (§3 step 4) counts in the agent's health window: `slow_reply` as a slow start, `voice_failed`/`no_answer_from_model`/`own_key_failed` as a failed call.
 
@@ -389,7 +389,7 @@ ThinnestAI's `costMicro` (millionths of the currency, on `call.analysed` and `GE
 
 | Key | Where | Notes |
 |---|---|---|
-| `ENGINE=thinnest` | console-managed (needs republish) | Deployment-wide switch |
+| `ENGINE=thinnest` | console-managed | Where new work goes; a switch run moves agents one at a time, and what already exists stays on the engine that made it (`runbooks/engine-switch.md`, D-1097) |
 | `THINNEST_API_KEY` | env-only secret | `ta_live_…`, full access (calls need it) |
 | `THINNEST_API_BASE_URL` | env-only, default `https://app.thinnest.ai/api/v1` | Tests point it at a fake |
 | `ENGINE_INTAKE_KEK` | env-only, same value on api, workers and voice-runtime | Seals the per-agent webhook signing secrets and the verified delivery bodies |

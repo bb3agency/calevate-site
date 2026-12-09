@@ -260,8 +260,12 @@ async def test_a_line_save_keeps_a_blocked_script_and_put_it_live_refuses_it() -
             )
         ],
     )
+    _, opened = await _call(token, "GET", f"/{line_id}")
     code, saved = await _call(
-        token, "PUT", f"/{line_id}/script", json={"script": bracketed.model_dump(mode="json")}
+        token,
+        "PUT",
+        f"/{line_id}/script",
+        json={"script": bracketed.model_dump(mode="json"), "expected_version": opened["version"]},
     )
     assert code == 422, saved
     assert saved["type"].endswith(f"/{script_gate.SCRIPT_NEEDS_FIX}")
@@ -278,8 +282,12 @@ async def test_a_line_save_keeps_a_blocked_script_and_put_it_live_refuses_it() -
     fixed = bracketed.model_copy(
         update={"stages": [bracketed.stages[0].model_copy(update={"sounds_like": "Tap Book."})]}
     )
+    _, opened = await _call(token, "GET", f"/{line_id}")
     code, live = await _call(
-        token, "PUT", f"/{line_id}/script", json={"script": fixed.model_dump(mode="json")}
+        token,
+        "PUT",
+        f"/{line_id}/script",
+        json={"script": fixed.model_dump(mode="json"), "expected_version": opened["version"]},
     )
     assert code == 200, live
     assert live["live"] is True

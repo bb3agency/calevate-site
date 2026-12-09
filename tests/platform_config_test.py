@@ -673,3 +673,54 @@ async def test_voice_runtime_adopts_console_config_when_it_boots() -> None:
     # compare equal.
     assert in_force == Decimal("13.25")
     assert str(in_force) == "13.25"
+
+
+async def test_a_stored_row_this_release_no_longer_accepts_is_not_in_force() -> None:
+    """`committed_value` falls back to the environment or the code default when the console
+    row holds a value this release refuses, as `_resolve` does for the running process."""
+    import json
+
+    from calevate_shared.config import Settings
+    from sqlalchemy import text
+
+    key = "wallet_topup_min_inr"
+    admin_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        before = (
+            await session.execute(
+                text("SELECT value, updated_by FROM platform_settings WHERE key = :k"),
+                {"k": key},
+            )
+        ).first()
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Stale row', 'superadmin', now(), now())"
+            ),
+            {"id": admin_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO platform_settings (key, value, updated_by, note) "
+                "VALUES (:k, CAST(:v AS jsonb), :by, 'stale') ON CONFLICT (key) DO UPDATE "
+                "SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by"
+            ),
+            {"k": key, "v": json.dumps("not an amount"), "by": admin_id},
+        )
+    try:
+        async with untenanted_session() as session:
+            value = await pc.committed_value(session, key)
+        assert value == getattr(Settings(), key)
+    finally:
+        async with untenanted_session() as session:
+            if before is None:
+                await session.execute(
+                    text("DELETE FROM platform_settings WHERE key = :k"), {"k": key}
+                )
+            else:
+                await session.execute(
+                    text(
+                        "UPDATE platform_settings SET value = :v, updated_by = :by WHERE key = :k"
+                    ),
+                    {"k": key, "v": json.dumps(before[0]), "by": before[1]},
+                )

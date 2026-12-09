@@ -1,0 +1,104 @@
+"""What a Bolna call came to, as the call row, the campaign and a recall read it (D-1097).
+
+Bolna's statuses and ends are `post-call/termination-reasons.md` and `api-reference/errors.md`
+in `bolna-findings/snapshots/2026-12-02/pages/docs/`; Bolna itself is
+`tests/engine_subjects/bolna.BolnaDouble`.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import pytest
+from apps.api.db.session import tenant_session
+from apps.workers import pipeline
+from calevate_shared.engine import RecallOutcome
+from calevate_shared.engine_scope import named_handle
+from sqlalchemy import text
+from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
+from tests.smoke_pipeline_test import _seed_tenant
+
+
+def _read(execution: str = "e-1", **changes: Any) -> Any:
+    return over(BolnaDouble())._snapshot(
+        completed_call(execution, agent="a-1", to="+919876543210", frm=None, **changes)
+    )
+
+
+async def test_a_voicemail_that_dropped_the_line_first_is_filed_as_a_voicemail() -> None:
+    """`call-disconnected` comes before the end. Filed as `completed`, the row kept it: the
+    upsert lets only `completed` replace an ended status."""
+    execution = str(uuid.uuid4())
+    tenant_id, agent_id = await _seed_tenant(f"bolna_{uuid.uuid4().hex[:10]}")
+    dropped = _read(
+        execution,
+        status="call-disconnected",
+        termination_reason=None,
+        conversation_duration=None,
+    )
+    ended = _read(execution, termination_reason="voicemail_reached", conversation_duration=0)
+    call_id = await pipeline._upsert_call(tenant_id, agent_id, dropped, None)
+    assert await pipeline._upsert_call(tenant_id, agent_id, ended, None) == call_id
+    async with tenant_session(tenant_id) as session:
+        status = await session.scalar(
+            text("SELECT status FROM calls WHERE id = :id"), {"id": call_id}
+        )
+    assert status == "voicemail"
+
+
+@pytest.mark.parametrize(
+    ("reason", "not_placed"),
+    [
+        ("concurrency_limit_reached", "refused"),
+        ("rate_limited", "refused"),
+        ("platform_error", "refused"),
+        ("provider_error", "refused"),
+        ("canceled_via_api", "refused"),
+        ("insufficient_balance", "refused"),
+        # Placed, and the network or the person did not take it: an attempt of theirs.
+        ("network_error", None),
+        ("number_unreachable", None),
+        ("busy", None),
+    ],
+)
+def test_a_call_bolna_never_dialed_spends_none_of_the_persons_attempts(
+    reason: str, not_placed: str | None
+) -> None:
+    """`campaign_dispatch.resolve_campaign_contact` gives the attempt back for `refused`, and
+    pacing counts only calls with no `not_placed_reason`."""
+    snapshot = _read(status="failed", termination_reason=reason, conversation_duration=0)
+    assert snapshot.not_placed_reason == not_placed
+
+
+def _held(double: BolnaDouble, status: str) -> str:
+    execution = str(uuid.uuid4())
+    double.executions[execution] = completed_call(
+        execution, agent="a-1", to="+919876543210", frm=None, status=status
+    )
+    return execution
+
+
+@pytest.mark.parametrize(
+    ("status", "outcome", "stop_sent"),
+    [
+        ("queued", RecallOutcome.PREVENTED, True),
+        ("initiated", RecallOutcome.ALREADY_RUNNING, False),
+        ("ringing", RecallOutcome.ALREADY_RUNNING, False),
+        ("in-progress", RecallOutcome.ALREADY_RUNNING, False),
+        ("no-answer", RecallOutcome.ALREADY_RUNNING, False),
+        # "Manually stopped via API" (`errors.md`) and "stopped mid-execution"
+        # (`get_execution.md`) disagree on whether it rang, so it is not read as prevented.
+        ("stopped", RecallOutcome.UNKNOWN, False),
+        ("balance-low", RecallOutcome.UNKNOWN, False),
+    ],
+)
+async def test_a_recall_sends_a_stop_only_for_a_dial_still_waiting(
+    status: str, outcome: RecallOutcome, stop_sent: bool
+) -> None:
+    """Bolna's stop is for "a queued or scheduled call" (`calls/stop_call.md`); asked of a dial
+    already ringing it is refused, and the DNC recall reported that number as undetermined."""
+    double = BolnaDouble()
+    execution = _held(double, status)
+    assert await over(double).end_call(named_handle("bolna", execution)) is outcome
+    assert bool(double.sent("POST", f"/call/{execution}/stop")) is stop_sent

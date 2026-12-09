@@ -90,8 +90,9 @@ _REVIEWED_IMMEDIATE: dict[str, str] = {
     "agent_edit": "refuses a live agent, so no caller hears it; prior settings restored",
     # D-822: it saves no test; it fills in the call page's form, which the person saves.
     "call_test_prepare": "a filled-in form nobody has saved; Undo puts the form back",
-    # D-893: a restored agent comes back paused — it answers nothing and calls nobody.
-    "agent_restore": "returns paused, reaching no caller; Undo deletes it again",
+    # D-893: a restored agent is republished and comes back paused, answering and calling
+    # nobody.
+    "agent_restore": "republished ready but paused, reaching no caller; Undo deletes it again",
     # D-893 lane L6 (`account_actions.py` argues each).
     "forwarding_line_change": (
         "our record of how the client's own phone forwards; it dials nobody and the prior "

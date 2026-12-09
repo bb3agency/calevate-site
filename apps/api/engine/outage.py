@@ -149,8 +149,8 @@ async def note_dial_failure() -> None:
             "CORE_LOGIC",
             "engine_dial_hold",
             detail=(
-                f"{TRIP_AFTER_FAILURES} dials in a row got no answer (or a 5xx) from the voice "
-                "platform, so every outbound dial is held. Contacts wait with their attempts "
+                f"{TRIP_AFTER_FAILURES} dials in a row got no answer (or a 5xx) from this voice "
+                "engine, so every outbound dial on it is held. Contacts wait with their attempts "
                 f"refunded; a read probe every {int(PROBE_INTERVAL_S)}s lifts the hold"
             ),
             engine=acting_engine_name(),
@@ -200,6 +200,12 @@ async def _engine_answers() -> bool:
         with in_workspace(None):
             await engine.find_placed_call(PROBE_REFERENCE)
     except Exception as exc:
+        # The same reading as the trip: a refusal the vendor answered (a 4xx, a 429, a page
+        # we could not use) is the engine up, and holding on it would keep every dial
+        # refused until `HOLD_MAX_S` while `POST /calls` itself works.
+        if not counts_as_engine_down(exc):
+            log.info("engine_dial_hold_probe_refused", extra={"error": type(exc).__name__})
+            return True
         log.info("engine_dial_hold_probe_failed", extra={"error": type(exc).__name__})
         return False
     return True

@@ -2081,25 +2081,32 @@ function ContextMenu({
   onClose: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  // The parent passes a fresh `onClose` on every render. Keyed on it, the effect below re-ran
+  // on each one and pulled focus back to the first item from wherever the person had moved it.
+  const closeRef = useRef(onClose);
   useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const dismiss = () => closeRef.current();
     const close = (e: Event) => {
       if (e instanceof KeyboardEvent && e.key !== "Escape") return;
       if (e instanceof MouseEvent && box.current?.contains(e.target as Node))
         return;
-      onClose();
+      dismiss();
     };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", close);
-    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("scroll", dismiss, true);
     box.current
       ?.querySelector<HTMLButtonElement>("button:not([disabled])")
       ?.focus();
     return () => {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", close);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", dismiss, true);
     };
-  }, [onClose]);
+  }, []);
   const left = Math.min(
     menu.x,
     (typeof window === "undefined" ? 9999 : window.innerWidth) - 240,

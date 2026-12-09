@@ -21,7 +21,12 @@ from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from calevate_shared.engine import TurnDetection, VoiceEngine
 
 from apps.api.core.settings import get_settings
-from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES, BolnaEngine, plays_background_sound
+from apps.api.engine.bolna import (
+    PLATFORM_DOCUMENT_VALUES,
+    BolnaEngine,
+    call_values,
+    plays_background_sound,
+)
 from apps.api.engine.text_split import split_for_text_cap
 from apps.api.engine.thinnest import (
     CALL_SECONDS_MAX,
@@ -262,6 +267,12 @@ def runs_our_call_rules(engine: VoiceEngine | str) -> bool:
     return name == "thinnest" and get_settings().thinnest_call_instructions
 
 
+def bolna_lookup_values(values: dict[str, str]) -> dict[str, str]:
+    """What Bolna's caller lookup may answer: every value but those Bolna fills on each call
+    itself (`bolna.call_values`)."""
+    return call_values(values)
+
+
 def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> str:
     """What `engine` holds as an agent's greeting: the field the publish limits measure and
     the read-back compares. `first_words` (the notices and the opening line,
@@ -387,6 +398,7 @@ __all__ = [
     "CallSetting",
     "EngineNumberConsole",
     "HostedAgentLimits",
+    "bolna_lookup_values",
     "engine_greeting",
     "engine_number_console",
     "engine_platform_label",

@@ -237,6 +237,8 @@ def _run_dict(**overrides: Any) -> dict[str, Any]:
         "skip_reasons": {},
         "services": {name: dict(row) for name, row in _SERVICES.items()},
         "pre_suite_state": {name: dict(row) for name, row in _FRESH_STATE.items()},
+        "files": {"tests/one_test.py": 1202},
+        "shard": None,
     } | overrides
 
 
@@ -1099,6 +1101,13 @@ class TestTheRecorderRecordsWhatHappened:
             capture_output=True,
             text=True,
             check=False,
+            # A sharded gate runs this test inside a shard: its coverage file and shard number
+            # would make the probe a shard of that run instead of a run of its own.
+            env={
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("COVERAGE_FILE", "COVERAGE_PROCESS_START", "CALEVATE_RATCHET_SHARD")
+            },
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
 
@@ -1107,6 +1116,9 @@ class TestTheRecorderRecordsWhatHappened:
 
         assert manifest.coverage_active, "the plugin found the Coverage object tracing it"
         assert manifest.collected == 2 and manifest.passed == 1 and manifest.skipped == 1
+        # Keyed by the node id's file part, relative to pytest's rootdir (here, tmp_path).
+        assert manifest.files == {suite.name: 2}
+        assert manifest.shard is None
         assert "no telephone line in the test rig" in " ".join(manifest.skip_reasons)
         assert set(manifest.services) == {"postgres", "redis"}
         assert set(manifest.pre_suite_state) == {"postgres", "redis"}

@@ -48,6 +48,9 @@ TOOL_TIMEOUT_S: Final = 8.5
 #: sooner, it answers "connecting" for one that then fails, and the caller is left in silence until
 #: the line closes.
 HAND_OVER_TIMEOUT_S: Final = 14.0
+#: A hand-over is asked on `open`'s ladder. Its patience lets one more try start after a first
+#: that timed out, so the caller hears "nobody could be reached" after about 30 seconds at most.
+HAND_OVER_PATIENCE_S: Final = HAND_OVER_TIMEOUT_S + 1.0
 #: Before a stream is closed, with the caller still on it and nothing more to say to them.
 LEAVING_TIMEOUT_S: Final = 1.0
 _LEAVING_TRIES: Final = 2
@@ -55,6 +58,9 @@ SO_FAR_TIMEOUT_S: Final = 5.0
 REPORT_TIMEOUT_S: Final = 15.0
 #: The waits between tries of the report: about five minutes in all, longer than a deploy.
 REPORT_WAITS_S: Final = (0.5, 1, 2, 5, 10, 20, 40, 60, 60, 60)
+#: The longest a report can take to be delivered or given up: every wait at its full step (the
+#: jitter only shortens one) and every try at its timeout.
+REPORT_BUDGET_S: Final = sum(REPORT_WAITS_S) + (len(REPORT_WAITS_S) + 1) * REPORT_TIMEOUT_S
 RECORDING_TIMEOUT_S: Final = 90.0
 RECORDING_WAITS_S: Final = (1.0, 4.0)
 
@@ -77,11 +83,6 @@ class ApiUnavailableError(Exception):
     """Our API did not answer, so the call has no configuration to run on."""
 
 
-def _later(status: int) -> bool:
-    """Asking again can change this answer: no 4xx but the two that say so."""
-    return status >= 500 or status in (408, 429)
-
-
 async def _tried[T](
     attempt: Callable[[], Awaitable[T | None]], waits: tuple[float, ...], what: str
 ) -> T | None:
@@ -94,6 +95,38 @@ async def _tried[T](
             await asyncio.sleep(ladder_delay_s(waits, number + 1))
     logger.bind(what=what, tries=len(waits) + 1).error("gave_up")
     return None
+
+
+def _later(answered: httpx.Response) -> bool:
+    """An answer that asking again can change: our API restarting or busy, and no 4xx but the two
+    that say so."""
+    return answered.status_code >= 500 or answered.status_code in (408, 429)
+
+
+async def _while_the_caller_waits(
+    send: Callable[[], Awaitable[httpx.Response]],
+    waits: tuple[float, ...],
+    patience_s: float,
+    what: str,
+) -> httpx.Response | None:
+    """`send` again after a lost answer, a 5xx, a 408 or a 429, on the ladder `waits`. No try starts
+    later than `patience_s` after the first, because a caller is listening to the quiet. The last
+    answer comes back, None when there was none."""
+    answered: httpx.Response | None = None
+    give_up = time.monotonic() + patience_s
+    for wait in (0.0, *waits):
+        if time.monotonic() + wait > give_up:
+            break
+        await asyncio.sleep(wait)
+        try:
+            answered = await send()
+        except httpx.HTTPError as exc:
+            logger.bind(what=what, error=type(exc).__name__).warning("api_unanswered")
+            continue
+        if not _later(answered):
+            break
+        logger.bind(what=what, status=answered.status_code).warning("api_unanswered")
+    return answered
 
 
 class ApiClient:
@@ -124,25 +157,18 @@ class ApiClient:
         return "unreachable" if answered.status_code >= 500 else "unknown"
 
     async def open(self, request: OpenSession) -> VoiceSession | RefusedSession:
-        answered: httpx.Response | None = None
-        give_up = time.monotonic() + OPEN_PATIENCE_S
-        for wait in (0.0, *OPEN_WAITS_S):
-            if time.monotonic() + wait > give_up:
-                break
-            await asyncio.sleep(wait)
-            try:
-                answered = await self._http.post(
-                    f"{self._base}{SESSIONS_PATH}/open",
-                    headers=self._auth,
-                    json=request.model_dump(mode="json"),
-                    timeout=OPEN_TIMEOUT_S,
-                )
-            except httpx.HTTPError as exc:
-                logger.bind(error=type(exc).__name__).warning("open_failed")
-                continue
-            if not _later(answered.status_code):
-                break
-        if answered is None or _later(answered.status_code):
+        answered = await _while_the_caller_waits(
+            lambda: self._http.post(
+                f"{self._base}{SESSIONS_PATH}/open",
+                headers=self._auth,
+                json=request.model_dump(mode="json"),
+                timeout=OPEN_TIMEOUT_S,
+            ),
+            OPEN_WAITS_S,
+            OPEN_PATIENCE_S,
+            "open",
+        )
+        if answered is None or _later(answered):
             raise ApiUnavailableError
         if answered.status_code >= 400:
             # A claim our API did not sign, or one already used: there is no call here.
@@ -181,29 +207,28 @@ class ApiClient:
         200 once the carrier is moving it, 409 when nobody can take it, with what the agent says
         instead. The carrier then takes the call off our stream.
 
-        Asked again after a lost answer, because the caller may already be on their way and the
-        API answers a second asking with the first one's 200."""
+        Asked again after a lost answer, a 5xx, a 408 or a 429, because the caller may already be on
+        their way and the API answers a second asking with the first one's 200."""
         address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/hand-over"
-        for _ in range(2):
-            try:
-                answered = await self._http.post(
-                    address, headers=self._auth, timeout=HAND_OVER_TIMEOUT_S
-                )
-            except httpx.HTTPError as exc:
-                logger.bind(error=type(exc).__name__).warning("hand_over_failed")
-                continue
-            if answered.is_success:
-                close = False
-                with suppress(ValueError, AttributeError):
-                    close = bool(answered.json().get("close"))
-                return HandOverAnswer(connecting=True, close=close)
-            logger.bind(status=answered.status_code).warning("hand_over_refused")
-            say = ""
-            if answered.status_code == 409:
-                with suppress(ValueError, AttributeError):
-                    say = str(answered.json().get("say") or "")
-            return HandOverAnswer(connecting=False, say=say)
-        return HandOverAnswer(connecting=False)
+        answered = await _while_the_caller_waits(
+            lambda: self._http.post(address, headers=self._auth, timeout=HAND_OVER_TIMEOUT_S),
+            OPEN_WAITS_S,
+            HAND_OVER_PATIENCE_S,
+            "hand_over",
+        )
+        if answered is None:
+            return HandOverAnswer(connecting=False)
+        if answered.is_success:
+            close = False
+            with suppress(ValueError, AttributeError):
+                close = bool(answered.json().get("close"))
+            return HandOverAnswer(connecting=True, close=close)
+        logger.bind(status=answered.status_code).warning("hand_over_refused")
+        say = ""
+        if answered.status_code == 409:
+            with suppress(ValueError, AttributeError):
+                say = str(answered.json().get("say") or "")
+        return HandOverAnswer(connecting=False, say=say)
 
     async def leaving(self, engine_call_id: str, part: int) -> None:
         """Say that this stream is about to be closed on purpose. Unsaid, the phone company connects
@@ -218,7 +243,7 @@ class ApiClient:
             except httpx.HTTPError as exc:
                 logger.bind(error=type(exc).__name__).warning("leaving_unsaid")
                 continue
-            if not _later(answered.status_code):
+            if not _later(answered):
                 return
             logger.bind(status=answered.status_code).warning("leaving_unsaid")
 
@@ -257,7 +282,7 @@ class ApiClient:
                 return None
             if answered.is_success:
                 return "taken"
-            if not _later(answered.status_code):
+            if not _later(answered):
                 logger.bind(status=answered.status_code).error("report_refused")
                 return "refused"
             logger.bind(status=answered.status_code).warning("report_failed")

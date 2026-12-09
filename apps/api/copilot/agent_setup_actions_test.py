@@ -79,6 +79,8 @@ async def _set_status(tenant_id: UUID, agent_id: UUID, status: str) -> None:
 
 
 async def _archived(tenant_id: UUID, token: str) -> UUID:
+    # A restore republishes, and a publish asks for the accepted agreements.
+    await accept_agreements(tenant_id, _user_of(token))
     agent_id = await _agent(tenant_id)
     for name in ("agent_deactivate", "agent_delete"):
         proposal = await _propose(tenant_id, token, name, {"agent_id": str(agent_id)})

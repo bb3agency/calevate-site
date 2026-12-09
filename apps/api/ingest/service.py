@@ -34,6 +34,7 @@ import re
 import secrets
 import time
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -68,6 +69,7 @@ from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
     MAINTENANCE_DRAIN_RULE,
+    PERSON_CONTACT_PACING_RULE,
     PERSON_ON_A_CALL_RULE,
     check_dispatch,
 )
@@ -599,8 +601,14 @@ async def ingest_lead(
     received_at: float,
     require_form_consent: bool = False,
     provenance: dict[str, Any] | None = None,
+    agent_allowed: Callable[[UUID], None] | None = None,
 ) -> dict[str, Any]:
     """The whole flow, one transaction: lead row always, dial only if lawful.
+
+    `agent_allowed` is asked of the agent that will call, once `new_lead_caller` has chosen
+    it and before the lead row, and raises to refuse it. A public API key bound to agents
+    passes its binding here: the source's own agent is only the second choice, so checking
+    it at the door would let a bound key's lead be called by any agent.
 
     `require_form_consent` flips the default for sources where **the arrival of a
     record is not itself an assertion that the person may be telephoned**. On the
@@ -689,6 +697,9 @@ async def ingest_lead(
             "This agent has not been published to the voice platform yet.",
             remediation="Publish the agent from the admin console, then resend the lead.",
         )
+
+    if agent_allowed is not None:
+        agent_allowed(agent_id)
 
     # 1. THE LEAD ALWAYS LANDS. A compliance block or an engine failure below must
     # not lose the enquiry — the data is the client's either way.
@@ -907,12 +918,19 @@ async def ingest_lead(
         )
     if not decision.allowed:
         window_rule = decision.rule if decision.rule in WINDOW_REFUSALS else None
-        if window_rule is not None:
-            # The gate's own clock, so the slot is computed from the instant it refused on,
-            # then moved to the client's own next opening (never earlier).
-            due = await next_allowed_dial(
-                window_rule, now=compliance_service.ist_now().astimezone(UTC)
-            )
+        # The per-person cap (D-1046) lifts at a stated instant: the call waits until then,
+        # as a campaign contact does, rather than ending the lead's Follow-up for good.
+        paced_until = decision.opens_at if decision.rule == PERSON_CONTACT_PACING_RULE else None
+        if window_rule is not None or paced_until is not None:
+            if window_rule is not None:
+                # The gate's own clock, so the slot is computed from the instant it refused
+                # on, then moved to the client's own next opening (never earlier).
+                due = await next_allowed_dial(
+                    window_rule, now=compliance_service.ist_now().astimezone(UTC)
+                )
+            else:
+                assert paced_until is not None
+                due = next_window_opening(ist_wall_clock(paced_until)).astimezone(UTC)
             if timing.at is not None and timing.at > due:
                 due = timing.at
             due = align(plan, due) or due
@@ -922,7 +940,7 @@ async def ingest_lead(
                 agent_id=agent_id,
                 lead_id=resolved_lead,
                 phone=phone,
-                rule=window_rule,
+                rule=window_rule or PERSON_CONTACT_PACING_RULE,
                 due=due,
                 source_execution_id=run_key,
                 received_at=received_at,

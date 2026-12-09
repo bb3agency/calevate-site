@@ -319,7 +319,12 @@ async def report_stalled_pipeline(ctx: dict[str, Any]) -> str:
     unreached = 0
     named: dict[str, str] = {}
     tenants = await callable_tenants()
-    for tenant_id in tenants:
+    # Under the fleet budget like every other per-tenant walk: past `job_timeout` arq
+    # cancels the tick with `TimeoutError` before the alert below can say anything.
+    budget = WalkBudget()
+    probed = 0
+    async for tenant_id in resumed_walk("stalled_pipeline", tenants, budget):
+        probed += 1
         try:
             async with tenant_session(tenant_id) as session:
                 stalled, oldest = await _stalled_calls(session)
@@ -334,6 +339,7 @@ async def report_stalled_pipeline(ctx: dict[str, Any]) -> str:
             tenants_affected += 1
             if not named and oldest is not None:
                 named = {"tenant_id": str(tenant_id), "call_id": str(oldest)}
+    unreached += len(tenants) - probed
     if total or unreached:
         alert(
             "WORKER_STALL",

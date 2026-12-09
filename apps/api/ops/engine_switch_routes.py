@@ -305,6 +305,7 @@ async def start_engine_switch(
             f"{switch.ENGINE_LABELS[selected]} is already the engine in use.",
             remediation="Nothing was changed. Use Try again for an agent that was not moved.",
         )
+    switch.require_switchable(payload.to)
     switch.require_ready(await switch.readiness(session, payload.to))
     result = await set_value(
         session,

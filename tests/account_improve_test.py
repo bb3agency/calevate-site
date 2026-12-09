@@ -533,6 +533,33 @@ async def test_a_paragraph_still_wrong_after_its_repair_is_replaced_by_our_own(
     assert await _metered(tenant_id) == 1 + worker.REPAIRS
 
 
+async def test_a_repair_the_provider_fails_keeps_the_paid_answer_on_the_ledger(
+    model: _Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: a repair call that times out rolls back the transaction holding the first
+    answer's usage row, so an answer we paid for is off the books (hard rule 7) and the
+    owner gets no note for the week."""
+    import httpx
+
+    tenant_id, agent_id = await _tenant()
+    moment = await _last_week_calls(tenant_id, agent_id)
+    model.first = ["Your agents had 10 calls and 60% of them reached the goal."]
+    answered = model.complete
+
+    async def first_then_timeout(leg: Any, messages: Any, **kwargs: Any) -> chat.ChatOutcome:
+        if model.prompts:
+            raise httpx.ReadTimeout("slow")
+        return await answered(leg, messages, **kwargs)
+
+    monkeypatch.setattr(chat, "complete", first_then_timeout)
+    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    assert leg is not None
+
+    assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "composed"
+    assert await _metered(tenant_id) == 1
+    assert "60%" not in (await _stored(tenant_id)).summary
+
+
 async def test_the_model_is_given_display_strings_never_a_raw_rate(model: _Model) -> None:
     """FAILS IF: the model is handed a fraction to turn into a percentage itself."""
     tenant_id, agent_id = await _tenant()

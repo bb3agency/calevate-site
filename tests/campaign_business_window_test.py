@@ -67,6 +67,50 @@ def test_a_first_dial_on_a_day_off_moves_to_the_next_calling_day() -> None:
     assert first_dial_not_before(tuesday_noon, window) == tuesday_noon
 
 
+def test_a_first_dial_on_a_business_holiday_moves_to_the_next_calling_day() -> None:
+    window = {"start": "10:00", "end": "18:00", "days": WEEKDAYS_ONLY}
+    tuesday_noon = _ist(3, 12).astimezone(UTC)
+    holidays = {_ist(3, 0).date(), _ist(4, 0).date()}
+    assert first_dial_not_before(tuesday_noon, window, holidays).astimezone(IST) == _ist(5, 10)
+    # A holiday on Friday pushes past the weekend the window does not call on.
+    friday_noon = _ist(6, 12).astimezone(UTC)
+    assert first_dial_not_before(friday_noon, window, {_ist(6, 0).date()}).astimezone(IST) == _ist(
+        9, 10
+    )
+
+
+@pytest.mark.anyio
+async def test_scheduling_a_start_on_a_holiday_answers_the_next_calling_day() -> None:
+    """The schedule endpoint's `first_dial_not_before` is the promise the screen shows; the
+    dispatcher dials nobody on a business holiday, so the promise must skip it too."""
+    from apps.api.campaigns.scheduling import schedule_campaign
+
+    tenant_id, agent_id = await _dialable_tenant()
+    campaign_id = await _campaign(tenant_id, agent_id, status="draft")
+    start = (
+        (datetime.now(UTC) + timedelta(days=3))
+        .astimezone(IST)
+        .replace(hour=12, minute=0, second=0, microsecond=0)
+    )
+    async with tenant_session(tenant_id) as session:
+        await lead_policy.save_plan(
+            session,
+            tenant_id=tenant_id,
+            plan=LeadCallPlan(holidays=(start.date(),)),
+            user_id=None,
+        )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET launched_at = NULL WHERE id = :c"), {"c": campaign_id}
+        )
+        recorded = await schedule_campaign(
+            session, tenant_id=tenant_id, campaign_id=campaign_id, start_at=start
+        )
+    first = recorded.first_dial_not_before.astimezone(IST)
+    assert first.date() == start.date() + timedelta(days=1)
+    assert first.time() == time(9, 0)
+
+
 def test_a_spread_retry_skips_the_days_the_campaign_does_not_call() -> None:
     window = {"start": "09:00", "end": "21:00", "days": WEEKDAYS_ONLY}
     retry = spread_retry_at(

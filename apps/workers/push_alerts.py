@@ -50,10 +50,13 @@ log = get_logger(__name__)
 #: `check_job_wiring` reads each enqueue site's job name from its own file.
 SEND_PUSH_JOB: Final = "send_push"
 
-#: Accounts one sweep reaches. The next sweep starts where this one stopped.
+#: Accounts one sweep reaches; the next sweep starts after the last one reached
+#: (`fleet_walk.resumed_walk`), so the rest wait a minute rather than forever.
 PUSH_TENANTS_PER_TICK: Final = 200
-#: One sweep's share of its minute.
+#: One sweep's share of its minute, so it never runs into the next one.
 TICK_BUDGET: Final = timedelta(seconds=45)
+#: The walk's name for its resume cursor.
+WALK: Final = "phone_alerts"
 #: Rows read from each attention source per account per tick.
 SOURCE_LIMIT: Final = 20
 #: Nothing older than this reaches a phone; it is on the bell.
@@ -164,24 +167,25 @@ async def sweep_phone_alerts(ctx: dict[str, Any]) -> str:
         return "push_off"
     now = datetime.now(UTC)
     async with admin_session() as directory:
-        accounts = [(UUID(str(r[0])), r[1]) for r in (await directory.execute(_TENANTS)).all()]
-    queued = failed = handled = 0
-    async for tenant_id, first in resumed_walk(
-        "phone_alerts", accounts, WalkBudget(TICK_BUDGET), key=lambda account: str(account[0])
-    ):
-        # Checked before the account is handled, so the cursor stops on the last one done.
-        if handled >= PUSH_TENANTS_PER_TICK:
+        first_by_account = {
+            UUID(str(r[0])): r[1] for r in (await directory.execute(_TENANTS)).all()
+        }
+    queued = failed = reached = 0
+    async for tenant_id in resumed_walk(WALK, list(first_by_account), WalkBudget(TICK_BUDGET)):
+        if reached >= PUSH_TENANTS_PER_TICK:
             break
-        handled += 1
+        reached += 1
         try:
-            queued += await sweep_one(tenant_id, first_subscribed_at=first, now=now)
+            queued += await sweep_one(
+                tenant_id, first_subscribed_at=first_by_account[tenant_id], now=now
+            )
         except Exception as exc:
             failed += 1
             log.error(
                 "phone_alert_sweep_failed",
                 extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
             )
-    return f"accounts={len(accounts)} queued={queued} failed={failed}"
+    return f"accounts={reached} queued={queued} failed={failed}"
 
 
 # --- sending ----------------------------------------------------------------------------

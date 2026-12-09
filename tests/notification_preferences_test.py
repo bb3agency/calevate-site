@@ -25,7 +25,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.billing.plans import IST
-from apps.api.db.session import tenant_session
+from apps.api.db.session import admin_session, tenant_session
 from apps.api.inbound import today as inbound_today
 from apps.api.main import app
 from apps.api.notifications import campaign_finished, daily_summary, preferences, service
@@ -221,6 +221,38 @@ async def test_the_thirteenth_email_of_a_day_is_folded(monkeypatch: pytest.Monke
     )
     assert len(sent.mails) == 1
     assert sent.mails[0]["subject"] == "2 more alerts from today"
+
+
+async def test_the_release_sweep_reaches_every_due_account_when_more_than_a_tick_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An account that stays due (still quiet, or its digest could not be sent) must not keep
+    the accounts after it in id order from ever being released."""
+    mine = []
+    for _ in range(2):
+        tenant_id, _slug, _token = await _make_tenant()
+        await _save(tenant_id, quiet_enabled=True)
+        assert await _gate(tenant_id, "walk", _ist(date(2026, 11, 20), 23)) == "held"
+        mine.append(tenant_id)
+    reached: list[UUID] = []
+
+    async def release_one(tenant_id: UUID, *, now: datetime) -> str:
+        reached.append(tenant_id)
+        return "still_quiet"
+
+    monkeypatch.setattr(notifications, "release_one", release_one)
+    monkeypatch.setattr(notifications, "RELEASE_TENANTS_PER_TICK", 1)
+    async with admin_session() as directory:
+        due = len(
+            (
+                await directory.execute(
+                    text("SELECT 1 FROM alert_release_scan(:now)"), {"now": datetime.now(UTC)}
+                )
+            ).all()
+        )
+    for _ in range(due + 1):
+        await notifications.release_held_alerts({})
+    assert set(mine) <= set(reached)
 
 
 def test_the_digest_names_ten_and_counts_the_rest() -> None:

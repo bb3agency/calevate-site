@@ -19,6 +19,8 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
+  formatCountOf,
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
@@ -148,7 +150,7 @@ export function DevelopersScreen() {
                   </p>
                   {key.health.requests_24h > 0 && (
                     <p className="text-meta text-ink-faint">
-                      {`Last 24 hours: ${key.health.requests_24h} requests, ${key.health.failed_24h} refused`}
+                      {`Last 24 hours: ${formatCountOf(key.health.requests_24h, "request")}, ${formatCount(key.health.failed_24h)} refused`}
                       {key.health.last_rate_limited_at
                         ? ` · Slowed down ${formatIST(key.health.last_rate_limited_at)}`
                         : ""}
@@ -195,12 +197,18 @@ export function DevelopersScreen() {
           ))}
           <FilterChip label="Refused only" active={failedOnly} onClick={() => setFailedOnly(!failedOnly)} />
         </div>
-        {activity.error && <ProblemNotice error={activity.error} onRetry={() => void activity.refetch()} />}
-        {activity.data && activity.data.requests.length === 0 && (
+        {activity.isLoading ? (
+          <Skeleton rows={3} label="Loading recent requests…" />
+        ) : activity.error || !activity.data ? (
+          <ProblemNotice
+            error={activity.error ?? new Error("Recent requests could not be loaded.")}
+            onRetry={() => void activity.refetch()}
+          />
+        ) : activity.data.requests.length === 0 ? (
           <p className="text-body text-ink-muted">Nothing yet.</p>
-        )}
+        ) : (
         <ul className="divide-y divide-line">
-          {(activity.data?.requests ?? []).map((row) => (
+          {activity.data.requests.map((row) => (
             <li key={row.id} className="py-2 text-meta">
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className={row.status >= 400 ? "font-medium text-danger" : "text-ink"}>{row.status}</span>
@@ -224,6 +232,7 @@ export function DevelopersScreen() {
             </li>
           ))}
         </ul>
+        )}
       </Section>
 
       <Section
@@ -358,7 +367,11 @@ function MakeKeyDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        // The drawer stays mounted between openings, so a refusal would greet the next one.
+        create.reset();
+        onClose();
+      }}
       title="Make an API key"
       description="We will ask for the code we email you."
       formId={formId}

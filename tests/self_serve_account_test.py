@@ -26,6 +26,7 @@ from apps.api.db.session import credential_session, tenant_session, untenanted_s
 from apps.api.tenancy import signup as signup_service
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from tests.signup_support import signup_terms
 
 CLIENT_ID = "test-client.apps.googleusercontent.com"
 GOOD_PASSWORD = "four unrelated words here"
@@ -284,6 +285,52 @@ async def test_a_new_google_account_creates_a_verified_account(
     assert subject is not None and subject.email_verified_at is not None
 
 
+async def test_a_google_account_sets_up_its_business_only_with_both_ticks(
+    monkeypatch: pytest.MonkeyPatch, planted: list[str]
+) -> None:
+    """Google makes the PERSON; the business is made by the same `POST /v1/auth/signup` as
+    an emailed account's, so it asks the same two ticks and records the Google-made person
+    as the accepter."""
+    import httpx
+    from apps.api.main import app
+    from tests.signup_support import signup_terms_body
+
+    monkeypatch.setattr(get_settings(), "self_serve_signup_enabled", True)
+    signed_in, claims = await _sign_in(monkeypatch)
+    planted.append(claims["email"])
+    headers = {"Authorization": f"Bearer dev:client:{signed_in.subject_id}"}
+    body: dict[str, Any] = {
+        "business_name": "Ravi Motors",
+        "slug": f"ravi-{uuid.uuid4().hex[:8]}",
+        "vertical_template": "automobile",
+    }
+    transport = httpx.ASGITransport(app=app, client=("198.51.100.91", 12345))
+    async with httpx.AsyncClient(transport=transport, base_url="http://api") as http:
+        refused = await http.post("/v1/auth/signup", headers=headers, json=body)
+        created = await http.post(
+            "/v1/auth/signup", headers=headers, json={**body, **signup_terms_body()}
+        )
+    assert refused.status_code == 422, refused.text
+    assert created.status_code == 201, created.text
+
+    tenant_id = uuid.UUID(created.json()["tenant_id"])
+    async with tenant_session(tenant_id) as session:
+        accepters = {
+            row[0]
+            for row in (
+                await session.execute(
+                    text(
+                        "SELECT accepted_by_user_id FROM legal_acceptances WHERE tenant_id = :t "
+                        "UNION ALL SELECT accepted_by_user_id FROM outbound_pledge_acceptances "
+                        "WHERE tenant_id = :t"
+                    ),
+                    {"t": tenant_id},
+                )
+            ).all()
+        }
+    assert accepters == {signed_in.subject_id}
+
+
 async def test_the_same_google_account_signs_in_to_the_same_person(
     monkeypatch: pytest.MonkeyPatch, planted: list[str]
 ) -> None:
@@ -529,6 +576,7 @@ async def test_a_self_serve_business_starts_its_trial_at_once(
         vertical_template="custom",
         billing_email=None,
         plan_tier="self_serve",
+        terms=signup_terms(),
     )
     async with tenant_session(created["id"]) as session:
         trial = await read_trial(session, tenant_id=created["id"])

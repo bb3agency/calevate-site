@@ -163,6 +163,7 @@ def _bad_number() -> ProblemError:
 
 #: The audit action for "this number is mine" (D-855).
 NUMBER_ATTESTED_ACTION: Final = "trial.number_attested"
+OWN_NUMBER_OBJECT: Final = "own_number"
 
 
 def own_number_ref(tenant_id: UUID, phone_e164: str) -> str:
@@ -208,11 +209,38 @@ async def attest_own_number(*, principal: Principal, number: str, ip: str | None
             action=NUMBER_ATTESTED_ACTION,
             actor=principal,
             tenant_id=tenant_id,
-            object_type="organization",
-            object_id=str(tenant_id),
+            # The keyed reference is the row's object, so `number_attested_before` can find
+            # it: an audit `summary` goes to the log stream, never to the table.
+            object_type=OWN_NUMBER_OBJECT,
+            object_id=own_number_ref(tenant_id, phone),
             ip=ip,
-            summary={"number_ref": own_number_ref(tenant_id, phone)},
         )
+
+
+async def number_attested_before(session: AsyncSession, *, tenant_id: UUID, number: str) -> bool:
+    """Has someone at this account already said this number is their own? Lets a screen
+    tick the box for them. The request still carries `number_is_mine` and is recorded
+    again, so the dial gate's question is unchanged. A row written before the reference was
+    the row's object does not match, and the owner is asked once more."""
+    phone = normalize_phone(number)
+    if phone is None:
+        return False
+    return bool(
+        (
+            await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM audit_log WHERE tenant_id = :tid "
+                    "AND action = :action AND object_type = :kind AND object_id = :ref)"
+                ),
+                {
+                    "tid": tenant_id,
+                    "action": NUMBER_ATTESTED_ACTION,
+                    "kind": OWN_NUMBER_OBJECT,
+                    "ref": own_number_ref(tenant_id, phone),
+                },
+            )
+        ).scalar()
+    )
 
 
 def _on_the_tested_engine[**P](
@@ -791,6 +819,7 @@ __all__ = [
     "TRIAL_CALL_ENGINES",
     "TRIAL_CALL_ROUTE",
     "TrialCallResult",
+    "number_attested_before",
     "own_number_calls_placeable",
     "place_trial_call",
     "trial_calling_ready",

@@ -55,16 +55,19 @@ even parses.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import Literal, Protocol, cast
 from uuid import UUID
 
 from calevate_shared.client_address import client_ip
 from fastapi import Depends, Request
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session, SessionTransaction
 
 from apps.api.agents.write_guard import guard_agent_write
 from apps.api.api_keys.service import (
@@ -521,20 +524,88 @@ ADMIN_TENANT_READ_ACTION = "admin.tenant_read"
 ADMIN_READ_AUDIT_WINDOW_S = IMPERSONATION_AUDIT_WINDOW_S
 
 
-async def _first_read_in_window(marker: str, *, window_s: int, unavailable_event: str) -> bool:
-    """Whether this read opens a new audit window — the one Redis SETNX, shared by both
-    read trails.
+#: `Session.info` key holding the read markers this transaction's audit rows will earn.
+_PENDING_READ_MARKERS = "calevate_audit_read_markers"
+#: Marker SETs scheduled by a commit and not yet answered by Redis, by marker.
+_landing_markers: dict[str, asyncio.Task[None]] = {}
 
-    A CACHE of "already recorded", never a source of truth, so IT FAILS TOWARDS
-    RECORDING: if Redis cannot answer, we write the row. An audit control degrades into
-    noise, never into silence, and the cost of that direction is bounded (a Redis outage
-    is minutes, and the rows are still correct).
+
+async def _first_read_in_window(
+    session: AsyncSession, marker: str, *, window_s: int, unavailable_event: str
+) -> bool:
+    """Whether this read opens a new audit window, and if so, arrange for the marker that
+    closes it to be set once THIS transaction commits.
+
+    The marker is a CACHE of "already recorded", never a source of truth, so IT FAILS
+    TOWARDS RECORDING: if Redis cannot answer, we write the row. An audit control degrades
+    into noise, never into silence, and the cost of that direction is bounded (a Redis
+    outage is minutes, and the rows are still correct).
+
+    The marker is set AFTER COMMIT rather than claimed with SETNX up front: a claim taken
+    before the row is durable outlives a rollback of that row, and every later read by
+    the same admin of the same client inside the window would then leave nothing. The
+    cost of the order is that two reads racing inside one uncommitted transaction's
+    lifetime may both record — noise, which is the direction this control is allowed to
+    fail in.
     """
+    pending: dict[str, int] = session.info.setdefault(_PENDING_READ_MARKERS, {})
+    if marker in pending:
+        return False
     try:
-        return bool(await get_redis().set(marker, "1", nx=True, ex=window_s))
+        landing = _landing_markers.get(marker)
+        if landing is not None:
+            await asyncio.shield(landing)
+        seen = bool(await get_redis().exists(marker))
     except Exception:
         log.warning(unavailable_event)
-        return True
+        seen = False
+    if seen:
+        return False
+    pending[marker] = window_s
+    return True
+
+
+async def _set_read_marker(marker: str, window_s: int) -> None:
+    try:
+        await get_redis().set(marker, "1", ex=window_s)
+    except Exception:
+        # Unset means the next read records again: noise, not silence.
+        log.warning("admin_read_audit_marker_unset")
+
+
+def _set_read_markers_after_commit(session: Session) -> None:
+    pending: dict[str, int] | None = session.info.pop(_PENDING_READ_MARKERS, None)
+    if not pending:
+        return
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    for marker, window_s in pending.items():
+        task = loop.create_task(_set_read_marker(marker, window_s))
+        _landing_markers[marker] = task
+        task.add_done_callback(partial(_forget_landed_marker, marker))
+
+
+def _forget_landed_marker(marker: str, done: asyncio.Task[None]) -> None:
+    if _landing_markers.get(marker) is done:
+        del _landing_markers[marker]
+
+
+def _drop_read_markers_after_rollback(session: Session, previous: SessionTransaction) -> None:
+    if previous.parent is None:
+        session.info.pop(_PENDING_READ_MARKERS, None)
+
+
+async def drain_read_markers() -> None:
+    """Wait until every committed read marker has reached Redis. For tests."""
+    while _landing_markers:
+        await asyncio.gather(*list(_landing_markers.values()), return_exceptions=True)
+
+
+if not event.contains(Session, "after_commit", _set_read_markers_after_commit):
+    event.listen(Session, "after_commit", _set_read_markers_after_commit)
+    event.listen(Session, "after_soft_rollback", _drop_read_markers_after_rollback)
 
 
 async def record_admin_tenant_read(
@@ -580,6 +651,7 @@ async def record_admin_tenant_read_as(
     (a route template or `copilot:<tool>`), never caller data."""
     marker = f"calevate:adminread:seen:{principal.user_id}:{tenant_id}"
     if not await _first_read_in_window(
+        session,
         marker,
         window_s=ADMIN_READ_AUDIT_WINDOW_S,
         unavailable_event="admin_read_audit_dedupe_unavailable",
@@ -610,12 +682,8 @@ async def _record_impersonated_read(
 ) -> None:
     """Append the page-view row, coalesced per the window above.
 
-    The dedupe marker is a Redis SETNX with a TTL — the same primitive the webhook
-    receiver dedupes execution ids with, rather than a second mechanism. It is a CACHE
-    of "already recorded", never a source of truth, so IT FAILS TOWARDS RECORDING: if
-    Redis cannot answer, we write the row. An audit control degrades into noise, never
-    into silence, and the cost of that direction is bounded (a Redis outage is minutes,
-    and the rows are still correct).
+    The dedupe marker is a Redis key with a TTL, set once this transaction commits
+    (`_first_read_in_window`); like every such marker it fails towards recording.
 
     The write goes into the CALLER'S transaction — the same `admin_session` that just
     read the tenant directory to authorise this view — so the row and the authorisation
@@ -626,6 +694,7 @@ async def _record_impersonated_read(
     """
     marker = f"calevate:imp:seen:{principal.user_id}:{tenant_id}"
     if not await _first_read_in_window(
+        session,
         marker,
         window_s=IMPERSONATION_AUDIT_WINDOW_S,
         unavailable_event="impersonation_audit_dedupe_unavailable",

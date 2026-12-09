@@ -28,6 +28,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest_numbers import ThinnestNumbers, set_thinnest_numbers
 from apps.api.main import app
+from apps.api.ops import config_service
 from apps.workers import number_rental
 from calevate_shared.engine import ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
@@ -320,7 +321,7 @@ async def test_a_number_the_platform_does_not_hold_or_another_client_answers_is_
 
 
 async def test_a_calevate_number_is_offered_only_while_no_client_and_no_test_call_uses_it(
-    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch
+    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch, platform_line: Any
 ) -> None:
     """Founder, 3 Nov 2026: a Calevate number given to one client is that client's alone, and
     never one free-trial or forwarding test calls ring from."""
@@ -331,8 +332,8 @@ async def test_a_calevate_number_is_offered_only_while_no_client_and_no_test_cal
     trial, forwarding, given, free = _number(), _number(), _number(), _number()
     for number in (trial, forwarding, given, free):
         vendor.hold(number)
-    monkeypatch.setattr(get_settings(), "trial_caller_number", f"+{trial}")
-    monkeypatch.setattr(get_settings(), "forwarding_test_second_number", f"+{forwarding}")
+    await platform_line("trial_caller_number", f"+{trial}")
+    await platform_line("forwarding_test_second_number", f"+{forwarding}")
     assert (await _record(neighbour, {"e164": f"+{given}"}, headers)).status_code == 201
 
     page = await _get(f"/v1/admin/numbers/tenants/{tenant_id}/engine", headers)
@@ -416,28 +417,146 @@ async def test_a_refused_record_puts_the_test_line_back(
     assert stored == f"+{trial}"
 
 
+async def test_a_test_line_saved_on_another_process_is_released_and_audited(
+    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch, platform_line: Any
+) -> None:
+    """This process's settings still say no trial number; another process has just saved
+    one. Giving that number to a client takes it off test use first, read as committed, and
+    the release's audit row says what the setting was and what it is now."""
+    admin_id, headers = await _admin()
+    await _attested(admin_id)
+    tenant_id, _agent_id, _ref = await _client_with_agent()
+    trial = _number()
+    vendor.hold(trial)
+    monkeypatch.setattr(get_settings(), "trial_caller_number", None)
+    await platform_line("trial_caller_number", f"+{trial}")
+    summaries: list[dict[str, Any]] = []
+    real_write_audit = config_service.write_audit
+
+    async def spy(session: Any, **kwargs: Any) -> Any:
+        if kwargs.get("action") == "platform.config_set":
+            summaries.append(kwargs["summary"])
+        return await real_write_audit(session, **kwargs)
+
+    monkeypatch.setattr(config_service, "write_audit", spy)
+
+    recorded = await _record(tenant_id, {"e164": f"+{trial}"}, headers)
+    assert recorded.status_code == 201, recorded.text
+
+    async with untenanted_session() as session:
+        stored = (
+            await session.execute(
+                text("SELECT value FROM platform_settings WHERE key = 'trial_caller_number'")
+            )
+        ).scalar_one()
+    assert stored is None
+    assert len(summaries) == 1, "the release must leave one audit row"
+    assert summaries[0]["config_key"] == "trial_caller_number"
+    assert summaries[0]["old"] == f"+{trial}"
+    assert summaries[0]["new"] is None
+
+
+async def _store_platform_line(key: str, e164: str | None, admin_id: uuid.UUID) -> None:
+    """A console row for one platform line, written past the save checks."""
+    async with untenanted_session() as session:
+        if e164 is None:
+            await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
+            return
+        await session.execute(
+            text(
+                "INSERT INTO platform_settings (key, value, updated_by, note) "
+                "VALUES (:k, CAST(:v AS jsonb), :by, 'fixture') ON CONFLICT (key) DO UPDATE "
+                "SET value = EXCLUDED.value"
+            ),
+            {"k": key, "v": json.dumps(e164), "by": admin_id},
+        )
+
+
 async def test_the_trial_number_may_not_be_the_forwarding_tests_second_number(
-    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch
+    vendor: FakeVendor,
 ) -> None:
     """The forwarding test rings from both numbers at once; the second number's save refused
-    the trial number, and the trial number's save must refuse the second number too."""
+    the trial number, and the trial number's save must refuse the second number too. The
+    check reads the second number as committed, not this process's last refresh, which can
+    predate a save another process has just made."""
     from apps.api.ops.config_service import current_revision, set_value
 
     admin_id, _headers = await _admin()
     second = _number()
     vendor.hold(second)
-    monkeypatch.setattr(get_settings(), "forwarding_test_second_number", f"+{second}")
-    async with untenanted_session() as session:
-        with pytest.raises(ProblemError) as refused:
-            await set_value(
-                session,
-                key="trial_caller_number",
-                value=f"+{second}",
-                note="same as the second number",
-                actor_id=admin_id,
-                expected_revision=await current_revision(session, "trial_caller_number"),
+    await _store_platform_line("forwarding_test_second_number", f"+{second}", admin_id)
+    assert get_settings().forwarding_test_second_number is None
+    try:
+        async with untenanted_session() as session:
+            with pytest.raises(ProblemError) as refused:
+                await set_value(
+                    session,
+                    key="trial_caller_number",
+                    value=f"+{second}",
+                    note="same as the second number",
+                    actor_id=admin_id,
+                    expected_revision=await current_revision(session, "trial_caller_number"),
+                )
+        assert refused.value.code == "forwarding_second_number_is_trial_number"
+    finally:
+        await _store_platform_line("forwarding_test_second_number", None, admin_id)
+
+
+async def test_one_number_saved_to_both_platform_lines_at_once_is_refused_once(
+    vendor: FakeVendor,
+) -> None:
+    """Two operators give the same number, one as the trial number and one as the second
+    number. The console's lock is per key, so without one lock for the pair each save reads
+    the other key's old value and both land, leaving the forwarding test ringing twice from
+    one number."""
+    import asyncio
+
+    from apps.api.ops import config_service
+
+    admin_id, _headers = await _admin()
+    shared = _number()
+    vendor.hold(shared)
+    trial_checked = asyncio.Event()
+    release_trial = asyncio.Event()
+
+    async def save_trial() -> None:
+        async with untenanted_session() as session:
+            await config_service._gated_value(session, "trial_caller_number", f"+{shared}")
+            await session.execute(
+                text(
+                    "INSERT INTO platform_settings (key, value, updated_by, note) "
+                    "VALUES ('trial_caller_number', CAST(:v AS jsonb), :by, 't') "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+                ),
+                {"v": json.dumps(f"+{shared}"), "by": admin_id},
             )
-    assert refused.value.code == "forwarding_second_number_is_trial_number"
+            trial_checked.set()
+            await release_trial.wait()
+
+    async def save_second() -> None:
+        await trial_checked.wait()
+        async with untenanted_session() as session:
+            await config_service._gated_value(
+                session, "forwarding_test_second_number", f"+{shared}"
+            )
+
+    try:
+        trial = asyncio.create_task(save_trial())
+        second = asyncio.create_task(save_second())
+        # The trial task's own failure ends the wait too, rather than hanging the suite.
+        checked = asyncio.create_task(trial_checked.wait())
+        await asyncio.wait({trial, checked}, timeout=30, return_when=asyncio.FIRST_COMPLETED)
+        if trial.done():
+            second.cancel()
+            trial.result()
+        await asyncio.sleep(0.3)
+        release_trial.set()
+        await trial
+        with pytest.raises(ProblemError) as raised:
+            await second
+        assert raised.value.code == "forwarding_second_number_is_trial_number"
+    finally:
+        await _store_platform_line("trial_caller_number", None, admin_id)
 
 
 async def test_the_trial_number_answered_by_calevates_line_agent_can_be_given(

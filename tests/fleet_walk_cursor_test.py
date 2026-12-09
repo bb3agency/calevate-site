@@ -103,3 +103,24 @@ async def test_the_weekly_qa_draw_reaches_the_tail_on_its_next_run(
 
     assert one["tenants_unreached"] == 1 and two["tenants_unreached"] == 1
     assert set(drawn) == set(tenants), "the second week's draw skipped the same tenant again"
+
+
+async def test_a_paged_worklist_starts_after_the_cursor_and_wraps() -> None:
+    walk = f"test-{uuid.uuid4().hex[:8]}"
+    keys = ["a", "b", "c", "d", "e"]
+    calls: list[tuple[str | None, int]] = []
+
+    async def fetch(after: str | None, limit: int) -> list[str]:
+        calls.append((after, limit))
+        return [k for k in keys if after is None or k > after][:limit]
+
+    try:
+        assert await fleet_walk.rotating_page(walk, fetch, limit=3) == ["a", "b", "c"]
+        await WalkCursor(walk).reached_key("d")
+        assert await fleet_walk.rotating_page(walk, fetch, limit=3) == ["e", "a", "b"]
+        await WalkCursor(walk).reached_key("e")
+        # Nothing after the cursor: the page is the head of the list, nothing twice.
+        assert await fleet_walk.rotating_page(walk, fetch, limit=10) == keys
+    finally:
+        await get_redis().delete(fleet_walk.FLEET_CURSOR_KEY.format(walk=walk))
+    assert calls[1:3] == [("d", 3), (None, 2)]

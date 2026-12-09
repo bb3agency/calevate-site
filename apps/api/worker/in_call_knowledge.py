@@ -35,8 +35,9 @@ log = get_logger(__name__)
 
 #: How long the caller waits for the better answer.
 FULL_SEARCH_S: Final = 0.9
-#: How long after that the words alone may still take. Together inside every engine's patience
-#: (Bolna gives a tool ten seconds) and about a second in all.
+#: How long after that the words alone may still take: about a second in all, inside ThinnestAI's
+#: ten seconds for an action. How long Bolna waits for a tool no page of its docs says
+#: (`runbooks/bolna.md`, what only a real account can prove).
 WORDS_SEARCH_S: Final = 0.6
 #: When a search nobody is waiting for any more gives its database connection back.
 ABANDON_S: Final = 4.0
@@ -84,28 +85,38 @@ async def _words(tenant_id: UUID, question: str) -> RetrievalResult:
         )
 
 
-def _start(search: Coroutine[Any, Any, RetrievalResult]) -> asyncio.Task[RetrievalResult]:
+def _start(
+    search: Coroutine[Any, Any, RetrievalResult], *, kind: str
+) -> asyncio.Task[RetrievalResult]:
     task = asyncio.create_task(search)
     _finishing.add(task)
 
     def done(finished: asyncio.Task[RetrievalResult]) -> None:
+        # Every failure is logged here, once, rather than where the caller waits: a search
+        # the caller stopped waiting for (the usual way a stuck meaning search ends, at
+        # `ABANDON_S`) fails after nobody is awaiting it.
         _finishing.discard(finished)
-        if not finished.cancelled():
-            finished.exception()  # read, so a late failure is not reported as never retrieved
+        if finished.cancelled():
+            return
+        failure = finished.exception()
+        if failure is not None:
+            log.warning(
+                "in_call_knowledge_failed",
+                extra={"search": kind, "error": type(failure).__name__},
+            )
 
     task.add_done_callback(done)
     return task
 
 
 async def _answer(task: asyncio.Task[RetrievalResult], within: float) -> RetrievalResult | None:
-    """The search's result inside `within` seconds; None when it is late or failed."""
-    try:
-        return await asyncio.wait_for(asyncio.shield(task), timeout=within)
-    except TimeoutError:
+    """The search's result inside `within` seconds; None when it is late or failed (the
+    failure is logged by `_start`'s callback)."""
+    # `asyncio.wait` neither raises the search's failure nor cancels it when time runs out.
+    done, _ = await asyncio.wait({task}, timeout=within)
+    if not done or task.cancelled() or task.exception() is not None:
         return None
-    except Exception as exc:  # a search that failed must not be what the caller hears
-        log.warning("in_call_knowledge_failed", extra={"error": type(exc).__name__})
-        return None
+    return task.result()
 
 
 def _facts(result: RetrievalResult) -> str:
@@ -128,7 +139,8 @@ async def search_knowledge(*, tenant_id: UUID, question: str) -> dict[str, str]:
     asked = question.strip()[:QUESTION_CHARS]
     if not asked:
         return {"status": "nothing_found", "say": NOT_FOUND_SAY}
-    full, words = _start(_full(tenant_id, asked)), _start(_words(tenant_id, asked))
+    full = _start(_full(tenant_id, asked), kind="full")
+    words = _start(_words(tenant_id, asked), kind="words")
     result = await _answer(full, FULL_SEARCH_S)
     searched = "full"
     if result is None or not result.passages or result.served_tier != "t3":

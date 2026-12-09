@@ -532,21 +532,35 @@ async def sweep_script_heal(ctx: dict[str, Any]) -> str:
     holders: dict[UUID, list[tuple[HolderKind, UUID]]] = defaultdict(list)
     for tenant, kind, holder in rows:
         holders[UUID(str(tenant))].append(("campaign" if kind == "campaign" else "line", holder))
-    queued = 0
+    queued = failed = 0
     budget = WalkBudget(SWEEP_BUDGET)
     async for tenant_id in resumed_walk(SWEEP_JOB, list(holders), budget):
         if queued >= HOLDERS_PER_TICK:
             break
-        async with tenant_session(tenant_id) as session:
-            for kind, holder_id in holders[tenant_id][: HOLDERS_PER_TICK - queued]:
-                queued += await agent_pass.queue(
-                    session, SLOTS[kind], tenant_id=tenant_id, row_id=UUID(str(holder_id))
-                )
+        # One account's error (a holder row locked past `lock_timeout`) must not cost the
+        # accounts after it their passes; the scan selects it again on the next tick.
+        try:
+            async with tenant_session(tenant_id) as session:
+                for kind, holder_id in holders[tenant_id][: HOLDERS_PER_TICK - queued]:
+                    queued += await agent_pass.queue(
+                        session, SLOTS[kind], tenant_id=tenant_id, row_id=UUID(str(holder_id))
+                    )
+        except Exception as exc:
+            failed += 1
+            log.warning(
+                "script_heal_sweep_tenant_failed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
     log.info(
         "script_heal_sweep",
-        extra={"holders": len(rows), "tenants": len(holders), "queued": queued},
+        extra={
+            "holders": len(rows),
+            "tenants": len(holders),
+            "queued": queued,
+            "failed": failed,
+        },
     )
-    return f"holders={len(rows)} queued={queued}"
+    return f"holders={len(rows)} queued={queued} failed={failed}"
 
 
 __all__ = [

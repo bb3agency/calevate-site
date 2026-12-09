@@ -31,8 +31,9 @@ SIX QUESTIONS, all syntax-decidable. No network, no database, no app boot, no da
 5. **Every `run:` block parses.** `bash -n` on each. CI shellchecks `git ls-files '*.sh'`
    and a workflow's inline bash is in no such file, so without this the first parse of the
    deploy command happens on the production host.
-6. **The four safety properties are still in the file.** The kill switch in the job `if`,
-   the CI-success re-check, the branch pin, and `cancel-in-progress: false`. Each is one
+6. **The three safety properties are still in the file.** The kill switch in the job `if`,
+   the `production` branch pin, and `cancel-in-progress: false` (the CI-success re-check
+   went with `workflow_run` when D-991 made a push to `production` deploy). Each is one
    line, each is deletable by accident, and each failure is silent: a lost kill switch is
    invisible until a deploy nobody asked for, and a lost `cancel-in-progress: false` is
    invisible until two pushes land close enough together to cancel a deploy between the

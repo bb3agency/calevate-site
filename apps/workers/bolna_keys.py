@@ -24,7 +24,7 @@ from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.config import engine_is_closed
 
-from apps.api.core.alerting import alert
+from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -58,7 +58,9 @@ def _alarm_failed(code: str) -> None:
 
 
 def _alarm_missing(done: KeysInstalled) -> None:
-    if done.missing:
+    if not done.missing:
+        resolve_alert("CORE_LOGIC", "bolna_keys_missing", episode="bolna:keys-missing")
+    else:
         alert(
             "CORE_LOGIC",
             "bolna_keys_missing",
@@ -93,12 +95,23 @@ async def push_bolna_keys(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     return f"installed={len(done.installed)} missing={len(done.missing)}"
 
 
+_WALLET_EPISODE: Final = "bolna:wallet-low"
+_LIMIT_EPISODE: Final = "bolna:call-limit"
+
+
 async def _check_account(stored: dict[str, str]) -> None:
+    """Alarm on a wallet below the operator's figure and a limit below ours, and close each
+    alarm the hour it reads healthy: the check runs once an hour, so an episode left to close
+    on its own would wait out a quiet hour it can never have."""
     cfg = get_settings()
     read = await read_bolna_account(stored)
     if read is None:
         return
     wallet, most = read
+    if wallet is not None and not (cfg.bolna_low_wallet_usd and wallet < cfg.bolna_low_wallet_usd):
+        resolve_alert("CORE_LOGIC", "bolna_wallet_low", episode=_WALLET_EPISODE)
+    if most is not None and most >= cfg.bolna_max_concurrent_calls:
+        resolve_alert("CORE_LOGIC", "bolna_call_limit_lower", episode=_LIMIT_EPISODE)
     if cfg.bolna_low_wallet_usd and wallet is not None and wallet < cfg.bolna_low_wallet_usd:
         alert(
             "CORE_LOGIC",
@@ -107,7 +120,7 @@ async def _check_account(stored: dict[str, str]) -> None:
                 f"${wallet:.2f} is left in the Bolna wallet. At nothing, Bolna places no call and "
                 "answers none. Add money at platform.bolna.ai, beside the wallet."
             ),
-            episode="bolna:wallet-low",
+            episode=_WALLET_EPISODE,
         )
     if most is not None and most < cfg.bolna_max_concurrent_calls:
         alert(
@@ -118,7 +131,7 @@ async def _check_account(stored: dict[str, str]) -> None:
                 f"{cfg.bolna_max_concurrent_calls}, so calls above {most} wait at Bolna with "
                 "nobody told. Set Simultaneous calls on the Bolna account to its figure."
             ),
-            episode="bolna:call-limit",
+            episode=_LIMIT_EPISODE,
         )
 
 
@@ -129,7 +142,16 @@ async def check_bolna_keys(ctx: dict[str, Any]) -> str:
         return "engine_gone"
     try:
         stored = await _stored()
+    except ProblemError as exc:
+        log.warning("bolna_keys_unchecked", extra={"reason": exc.code})
+        return "unchecked"
+    try:
         await _check_account(stored)
+    except ProblemError as exc:
+        # The keys are still checked: an account page that cannot be read says nothing about
+        # whether the integrations hold ours.
+        log.warning("bolna_account_unread", extra={"reason": exc.code})
+    try:
         done = await install_bolna_keys(stored, replace_settings=frozenset())
     except ProblemError as exc:
         # The next hour asks again; a platform that is down has its own alarm.

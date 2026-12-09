@@ -174,6 +174,15 @@ function Overview({ data }: { data: HealerOverview }) {
           </p>
         </NoticeBox>
       )}
+      {data.line_forwarding === "best_effort" && (
+        <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
+          <p className="mt-1">
+            On Bolna, numbers of our own Plivo account are forwarded to the client&apos;s backup
+            phone by Plivo. Every other number reaches the agent, told to hand each caller over at
+            once; a badly broken agent may not, and those callers stay with it.
+          </p>
+        </NoticeBox>
+      )}
       {data.unknown_paused.length > 0 && (
         <NoticeBox tone="warn" title="Some paused playbooks do not exist">
           <p className="mt-1">
@@ -316,7 +325,10 @@ function IncidentRow({
     <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1 basis-56">
-          <p className="text-meta text-ink-muted">{incident.group}</p>
+          <p className="text-meta text-ink-muted">
+            {incident.group}
+            {incident.engine_label && <> · {incident.engine_label}</>}
+          </p>
           <div className="flex items-center gap-1">
             <p className="min-w-0 text-body font-semibold text-ink">{kind.title}</p>
             <InfoTip label={kind.title}>

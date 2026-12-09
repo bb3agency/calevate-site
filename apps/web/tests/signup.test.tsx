@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
 
 import { problem, stillLoading, stubApi, type ApiCall } from "./harness";
+import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 
 /**
  * Signup — the front door of the self-serve motion (D-34), with the flag ON.
@@ -67,6 +69,15 @@ function fill(): void {
   });
   // A required choice with no default (founder, REDESIGN-2).
   fireEvent.change(screen.getByLabelText("Kind of business"), { target: { value: "clinic" } });
+  tickBoth();
+}
+
+const agreementsTick = () => screen.getByRole("checkbox", { name: /^I accept the Terms of Service/ });
+const pledgeTick = () => screen.getByRole("checkbox", { name: "I take this pledge for my business." });
+
+function tickBoth(): void {
+  fireEvent.click(agreementsTick());
+  fireEvent.click(pledgeTick());
 }
 
 /**
@@ -86,6 +97,8 @@ async function mount(): Promise<void> {
   await screen.findByRole("button", { name: "Set up my business" });
   // The kinds of business arrive from the server (`GET /v1/public/business-types`).
   await screen.findByRole("option", { name: "Clinic or health" });
+  // So do the two ticks' texts (`GET /v1/public/signup-terms`).
+  await screen.findByRole("checkbox", { name: "I take this pledge for my business." });
 }
 
 async function submit(routes: Record<string, unknown>): Promise<ApiCall[]> {
@@ -306,11 +319,17 @@ describe("what a prospect types", () => {
       expect(made.url).not.toContain("owner@srisai.example");
       expect(made.url).not.toContain("Sri%20Sai");
     }
-    // FOUR calls: the session restore, the sign-up switch and the business types on mount,
-    // then the signup.
+    // FIVE calls: the session restore, the sign-up switch, the business types and the signup
+    // terms on mount, then the signup.
     // Named rather than counted away, so a fourth call still fails this the way it should.
     expect(calls.map((c) => c.path).sort()).toEqual(
-      ["/v1/auth/client/session", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH, SIGNUP].sort(),
+      [
+        "/v1/auth/client/session",
+        "/v1/auth/client/sign-in-options",
+        BUSINESS_TYPES_PATH,
+        SIGNUP_TERMS_PATH,
+        SIGNUP,
+      ].sort(),
     );
     const call = calls.find((c) => c.path === SIGNUP)!;
     expect(call.method).toBe("POST");
@@ -324,10 +343,11 @@ describe("what a prospect types", () => {
     const calls = stubApi({});
     await mount();
     fill();
-    // The session restore, the sign-up switch and the business types are the calls a mount
-    // may make, and none is "what a prospect typed" — nothing this screen collects has been sent.
+    // The session restore, the sign-up switch, the business types and the signup terms are
+    // the calls a mount may make, and none is "what a prospect typed" — nothing this screen
+    // collects has been sent.
     expect(calls.map((c) => c.path).sort()).toEqual(
-      ["/v1/auth/client/session", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH].sort(),
+      ["/v1/auth/client/session", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH, SIGNUP_TERMS_PATH].sort(),
     );
   });
 });
@@ -464,5 +484,69 @@ describe("a web address someone else holds (W1.8)", () => {
     await mount();
     fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Dashboard" } });
     expect(await screen.findByText("Reserved. Choose another web address.", {}, { timeout: 3000 })).toBeTruthy();
+  });
+});
+
+describe("the agreements and the pledge (D-855: two ticks, asked once)", () => {
+  it("are two separate ticks, neither ticked, with each document a link and the pledge in full", async () => {
+    stubApi({});
+    await mount();
+    expect((agreementsTick() as HTMLInputElement).checked).toBe(false);
+    expect((pledgeTick() as HTMLInputElement).checked).toBe(false);
+    for (const doc of SIGNUP_TERMS_FIXTURE.documents) {
+      const link = screen.getByRole("link", { name: new RegExp(`^${doc.title}`) });
+      expect(link.getAttribute("href")).toBe(doc.href);
+    }
+    expect(pageText()).toContain("No cold calls. We call only people who already deal with us.");
+  });
+
+  it("sends nothing while either is unticked, and says which", async () => {
+    for (const untick of [agreementsTick, pledgeTick]) {
+      const calls = stubApi({ [SIGNUP]: CREATED });
+      const { unmount } = await act(async () => render(<SignupPage />));
+      await screen.findByRole("checkbox", { name: "I take this pledge for my business." });
+      await screen.findByRole("option", { name: "Clinic or health" });
+      fill();
+      fireEvent.click(untick());
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+      });
+      expect(calls.some((c) => c.path === SIGNUP)).toBe(false);
+      expect(
+        screen.queryByText("Tick to accept the agreements.") ?? screen.queryByText("Tick to take the pledge."),
+      ).not.toBeNull();
+      unmount();
+    }
+  });
+
+  it("carries every document's version, the wording's version and the pledge's, as served", async () => {
+    const calls = await submit({ [SIGNUP]: CREATED });
+    await screen.findByText("Sri Sai Dental Care is set up");
+    const body = JSON.parse(calls.find((c) => c.path === SIGNUP)?.body ?? "{}");
+    expect(body.agreements).toEqual({
+      documents: SIGNUP_TERMS_FIXTURE.documents.map(({ slug, version }) => ({ slug, version })),
+      statement_version: SIGNUP_TERMS_FIXTURE.acceptance_statement_version,
+    });
+    expect(body.pledge).toEqual({
+      version: SIGNUP_TERMS_FIXTURE.pledge_version,
+      text_sha256: SIGNUP_TERMS_FIXTURE.pledge_text_sha256,
+    });
+  });
+
+  it("reads the texts again and asks again when they changed while the form was open", async () => {
+    const calls = await submit({
+      [SIGNUP]: problem(422, {
+        type: "https://calevate.tech/problems/legal_version_not_current",
+        title: "Out of date",
+        detail: "The version of this document on your screen is out of date.",
+      }),
+    });
+    expect(await screen.findByText("The agreements have just changed")).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(calls.filter((c) => c.path === SIGNUP_TERMS_PATH).length).toBeGreaterThan(1),
+    );
+    expect((agreementsTick() as HTMLInputElement).checked).toBe(false);
+    expect((pledgeTick() as HTMLInputElement).checked).toBe(false);
+    expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
   });
 });

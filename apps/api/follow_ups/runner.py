@@ -918,17 +918,22 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
         await _keep_step(session, call_id=call_id)
         return []
     answered = str(call[0]) == "completed"
+    # A call-back is matched only while the run is still at the step that booked it: once
+    # the run has moved on, a second pass for the same call (a job retry) would otherwise
+    # record this call as the outcome of the NEXT step and skip it.
     rows = (
         await session.execute(
             text(
                 f"SELECT {_RUN_COLUMNS}, coalesce((SELECT max(split_part(c.source_execution_id, "
                 "':', 4)::int) FROM scheduled_callbacks c WHERE c.last_call_id = :cid AND "
                 "left(c.source_execution_id, 10) = 'follow-up:' AND "
-                "split_part(c.source_execution_id, ':', 2) = r.id::text), r.attempt) "
+                "split_part(c.source_execution_id, ':', 2) = r.id::text AND "
+                "split_part(c.source_execution_id, ':', 3) = r.step_id), r.attempt) "
                 "FROM follow_up_runs r WHERE r.status = 'waiting' AND (r.waiting_call_id = :cid "
-                "OR r.id::text IN (SELECT split_part(source_execution_id, ':', 2) FROM "
-                "scheduled_callbacks WHERE last_call_id = :cid AND "
-                "left(source_execution_id, 10) = 'follow-up:')) FOR UPDATE OF r"
+                "OR EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE s.last_call_id = :cid AND "
+                "left(s.source_execution_id, 10) = 'follow-up:' AND "
+                "split_part(s.source_execution_id, ':', 2) = r.id::text AND "
+                "split_part(s.source_execution_id, ':', 3) = r.step_id)) FOR UPDATE OF r"
             ),
             {"cid": call_id},
         )

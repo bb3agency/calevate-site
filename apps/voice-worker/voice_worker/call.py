@@ -24,6 +24,7 @@ from calevate_shared.voice_session import (
     VoiceSession,
 )
 from fastapi import WebSocket, WebSocketDisconnect
+from fastapi.websockets import WebSocketState
 from loguru import logger
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -39,7 +40,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from voice_worker.ambience import Ambience
-from voice_worker.api_client import ApiClient, ApiUnavailableError
+from voice_worker.api_client import REPORT_BUDGET_S, ApiClient, ApiUnavailableError
 from voice_worker.carrier import (
     CarrierStream,
     NotACallError,
@@ -66,6 +67,11 @@ _SO_FAR_EVERY_S: Final = 10.0
 #: A provider that cannot be reached holds the pipeline back this long and no longer.
 _SETUP_S: Final = 8.0
 _TEARDOWN_S: Final = 5.0
+#: The audio is put away before the report, which says whether it was. A store that has not taken
+#: it by then costs the recording and never the report.
+RECORDING_PATIENCE_S: Final = 300.0
+#: The longest `settle` takes, which a process that is stopping waits out (`serve.py`).
+SETTLE_BUDGET_S: Final = RECORDING_PATIENCE_S + REPORT_BUDGET_S
 
 
 class Call:
@@ -86,9 +92,10 @@ class Call:
         self._api = api
         self._context = LLMContext()
         for turn in session.came_back.turns if session.came_back else ():
-            role = "user" if turn.speaker == "caller" else "assistant"
-            message: Any = {"role": role, "content": turn.text}
-            self._context.add_message(message)
+            if turn.speaker == "caller":
+                self._context.add_message({"role": "user", "content": turn.text})
+            else:
+                self._context.add_message({"role": "assistant", "content": turn.text})
         self.ledger = CallLedger(self._context)
         self._recorder = start_recording() if session.recording_url is not None else None
         self.conductor = Conductor(
@@ -144,9 +151,11 @@ class Call:
             self.ledger.close()
             # Uploading the audio is not part of the call.
             self._ended_at = datetime.now(UTC)
-            # The pipeline closes it, unless it broke before it ran. Left open, the caller hears
-            # nothing for as long as the audio and the report take to deliver.
-            await _close(self._websocket)
+            # The pipeline closes the carrier's stream when it stops. One that was never built,
+            # or never set up, has not, and the caller would wait on a silent line through the
+            # upload and the report, which may be retried for minutes.
+            if self._websocket.application_state is not WebSocketState.DISCONNECTED:
+                await _close(self._websocket)
 
     def _build(self, tools: CallTools) -> PipelineWorker:
         session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
@@ -223,6 +232,7 @@ class Call:
             on_start=conductor.reply_started,
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,
+            closing=lambda: conductor.closing,
         )
         worker = PipelineWorker(
             Pipeline(
@@ -308,11 +318,12 @@ class Call:
         if self._recorder is not None and self._session.recording_url is not None:
             try:
                 audio = await self._recorder.finish()
-                if audio is not None and self._session.came_back is not None:
-                    audio = await self._with_the_audio_so_far(self._session.came_back, audio)
-                if audio is not None:
-                    address = self._session.recording_url.get_secret_value()
-                    recorded = await self._api.put_recording(address, audio)
+                async with asyncio.timeout(RECORDING_PATIENCE_S):
+                    if audio is not None and self._session.came_back is not None:
+                        audio = await self._with_the_audio_so_far(self._session.came_back, audio)
+                    if audio is not None:
+                        address = self._session.recording_url.get_secret_value()
+                        recorded = await self._api.put_recording(address, audio)
             except Exception as exc:
                 logger.opt(exception=exc).error("recording_lost")
             finally:
@@ -423,6 +434,7 @@ async def _close(websocket: WebSocket) -> None:
     try:
         await websocket.close()
     except (RuntimeError, WebSocketDisconnect):
+        # Closed by us already, or by the carrier while we were closing it.
         logger.debug("socket_already_closed")
 
 

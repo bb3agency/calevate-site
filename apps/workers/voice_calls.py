@@ -475,6 +475,17 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
     if stated is None and now - row.created_at < GIVE_UP_AFTER:
         # A dial whose answer was lost: its callback carries our id and may still be coming.
         return "open"
+    if (
+        stated is not None
+        and row.opened_at is not None
+        and row.carrier_over_at is None
+        and row.reported_at is None
+        and row.handed_over_at is None
+    ):
+        # The phone company's word that the call ended was lost, so the loop's report has had
+        # no grace yet: it gets `REPORT_GRACE` from now, as if that word had just come.
+        await apply_event(row.tenant_id, row.id, stated)
+        return "open"
     if row.opened_at is None:
         if stated is not None:
             await apply_event(row.tenant_id, row.id, stated)

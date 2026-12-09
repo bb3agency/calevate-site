@@ -134,6 +134,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A client's number is missing at the voice platform",
         "One client's inbound calls may be going unanswered.",
     ),
+    "carrier_numbers_without_credentials": _s(
+        "Clients' numbers are on a phone carrier we no longer hold keys for",
+        "Those clients cannot place calls from these numbers, and nothing can give them back.",
+    ),
     "engine_ingest_abandoned": _s(
         "A finished call could not be recorded",
         "One call has no record, so its lead, transcript and usage are missing.",
@@ -255,7 +259,7 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "dial_recall_impossible": _s(
         "Queued calls could not be recalled after outbound was halted",
-        "Every dial already queued at the voice platform will still ring.",
+        "Dials queued at a voice platform with no key here will still ring.",
     ),
     "dial_recall_abandoned": _s(
         "Recalling queued calls failed after outbound was halted",
@@ -349,12 +353,21 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "unavailable.",
     ),
     "engine_platform_outage": _s(
-        "The voice platform is having an outage",
-        "Every client: lines are held and campaigns are paused until it recovers.",
+        "A voice engine is having an outage",
+        "Every client with agents on it: their lines are held and campaigns paused until it "
+        "recovers.",
     ),
     "healer_forward_not_cleared": _s(
         "A restored agent's calls are still forwarded",
         "One client's callers ring the client's own phone instead of the agent.",
+    ),
+    "healer_carrier_forward_not_restored": _s(
+        "A restored agent's number still rings the backup phone",
+        "One client's callers ring the client's own phone instead of the agent.",
+    ),
+    "carrier_hold_record_lost": _s(
+        "A held number cannot be given back by itself",
+        "One client's callers ring the client's own phone until the number is put back by hand.",
     ),
     "healer_needs_person": _s(
         "The auto-healer needs a person",

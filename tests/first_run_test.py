@@ -778,6 +778,53 @@ async def test_the_own_number_tick_is_audited_by_reference_only() -> None:
     ref = own_number_ref(tenant_id, "+919876543210")
     assert len(ref) == 64 and "9876543210" not in ref
     assert own_number_ref(tenant_id, "+919876543210") == ref
+    async with tenant_session(tenant_id) as session:
+        stored = (
+            await session.execute(
+                text(
+                    "SELECT object_type, object_id FROM audit_log "
+                    "WHERE tenant_id = :t AND action = :a"
+                ),
+                {"t": tenant_id, "a": "trial.number_attested"},
+            )
+        ).one()
+    assert tuple(stored) == ("own_number", ref)
+
+
+async def test_a_number_attested_before_is_answered_by_reference_and_only_to_its_account() -> None:
+    """The screens pre-tick "this number is my own" for a number this account already
+    attested; the answer comes from the keyed reference, never a stored number."""
+    tenant_id = await _tenant()
+    headers = await _owner(tenant_id)
+    other_headers = await _owner(await _tenant())
+    async with _client() as http:
+        before = await http.post(
+            "/v1/trial/own-number", headers=headers, json={"number": "98765 43210"}
+        )
+        await http.post(
+            "/v1/trial/calls",
+            headers={**headers, "Idempotency-Key": uuid.uuid4().hex},
+            json={"agent_id": str(uuid.uuid4()), "number": "+919876543210", "number_is_mine": True},
+        )
+        # Typed another way, it is the same number.
+        after = await http.post(
+            "/v1/trial/own-number", headers=headers, json={"number": "98765 43210"}
+        )
+        another = await http.post(
+            "/v1/trial/own-number", headers=headers, json={"number": "+919876543211"}
+        )
+        elsewhere = await http.post(
+            "/v1/trial/own-number", headers=other_headers, json={"number": "+919876543210"}
+        )
+        unreadable = await http.post(
+            "/v1/trial/own-number", headers=headers, json={"number": "not a number"}
+        )
+    assert before.status_code == 200, before.text
+    assert before.json() == {"attested": False}
+    assert after.json() == {"attested": True}
+    assert another.json() == {"attested": False}
+    assert elsewhere.json() == {"attested": False}
+    assert unreadable.json() == {"attested": False}
 
 
 # ------------------------------------------------------------------ pure rules

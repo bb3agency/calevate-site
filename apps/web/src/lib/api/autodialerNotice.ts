@@ -29,10 +29,11 @@ export function callingNumbersKey(orgSlug: string) {
   return ["calling-numbers", orgSlug] as const;
 }
 
-export function useCallingNumbers(session: Session): UseQueryResult<CallingNumberDeclaration> {
+export function useCallingNumbers(session: Session, enabled = true): UseQueryResult<CallingNumberDeclaration> {
   return useQuery({
     queryKey: callingNumbersKey(session.orgSlug),
     queryFn: () => apiRequest<CallingNumberDeclaration>(session, DECLARATION_PATH),
+    enabled,
     staleTime: 60_000,
   });
 }

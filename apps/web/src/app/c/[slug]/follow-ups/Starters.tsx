@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoaderCircle, Lock, Plus } from "lucide-react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -64,22 +64,24 @@ export function Starters({
   const starters = useFollowUpStarters(session);
   const create = useCreateFollowUp(session);
   const feedback = useActionFeedback(create, { errorTitle: "Could not make that Follow-up" });
+  const onePress = useOnePress();
   const [chosen, setChosen] = useState<string | null>(null);
 
-  const choose = (starter: FollowUpStarterOut) => {
-    setChosen(starter.key);
-    create.mutate(
-      {
-        name: starter.name,
-        trigger: starter.trigger,
-        // `summary` is the server's line for showing a step; a step sent back may not carry it.
-        steps: starter.steps.map(withoutSummary),
-        settings: starter.settings,
-        starter: starter.key,
-      },
-      { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/follow-ups/${made.id}`)) },
-    );
-  };
+  const choose = (starter: FollowUpStarterOut) =>
+    onePress((release) => {
+      setChosen(starter.key);
+      create.mutate(
+        {
+          name: starter.name,
+          trigger: starter.trigger,
+          // `summary` is the server's line for showing a step; a step sent back may not carry it.
+          steps: starter.steps.map(withoutSummary),
+          settings: starter.settings,
+          starter: starter.key,
+        },
+        { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/follow-ups/${made.id}`)), onError: release },
+      );
+    });
 
   const offered = starters.data?.items.filter((starter) => !taken.has(starter.key));
   if (offered && offered.length === 0) return null;

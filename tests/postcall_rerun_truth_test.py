@@ -4,6 +4,7 @@ caller's record under the caller.
 - A re-run that reuses the stored reading keeps the call's refusal reason.
 - The "claimed but not done" moment is judged after the call back the reading books.
 - The recording-notice artefact is never filed under the business's own number.
+- A re-read transcript whose words changed is read again, and translated again.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from apps.workers import pipeline
 from apps.workers.engine_delivery import post_call_truth
 from apps.workers.pipeline import (
     _persist_extraction,
+    _persist_transcript,
+    _record_reading,
     _record_recording_notice,
     _settled_extraction,
 )
@@ -199,3 +202,84 @@ async def test_a_shown_caller_still_gets_the_recording_artefact() -> None:
     )
     assert filed is True
     assert await _recording_rows(tenant_id, call_id) == [caller]
+
+
+# --- a transcript whose words changed is not the one the stored reading read -------------
+
+
+async def test_a_rerun_over_changed_words_drops_the_old_english_and_the_old_reading() -> None:
+    """FAILS IF: a re-drive whose transcript reading differs from the stored one (Bolna's
+    positional parse off by one line) keeps the first reading's English under the new words,
+    leaves the call `ready` so nothing translates them, or reuses the extraction that was
+    read from the old words."""
+    tenant_id, execution_id, call_id = await _completed_call("rereadwords")
+    first = _notice_snapshot(execution_id, caller="+919812340001")
+    await _persist_transcript(tenant_id, call_id, first)
+    await _persist_extraction(
+        tenant_id, call_id, ExtractionOutput(outcome_tag="answered"), schema_version=1
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE transcript_turns SET text_en = 'old english', "
+                "created_at = now() - interval '1 hour' WHERE call_id = :c"
+            ),
+            {"c": call_id},
+        )
+        await session.execute(
+            text("UPDATE calls SET translation_state = 'ready' WHERE id = :c"), {"c": call_id}
+        )
+    assert await _settled_extraction(tenant_id, call_id, schema_version=1) is not None
+
+    # The same words again change nothing: the English and the reading both stand.
+    await _persist_transcript(tenant_id, call_id, first)
+    assert await _settled_extraction(tenant_id, call_id, schema_version=1) is not None
+    untranslated = await _scalar(
+        tenant_id,
+        "SELECT count(*) FROM transcript_turns WHERE call_id = :c AND text_en IS NULL",
+        c=call_id,
+    )
+    assert untranslated == 0
+
+    second = first.model_copy(
+        update={
+            "transcript": _turns(
+                ("agent", "Hello. This call is recorded for quality."),
+                ("caller", "I want to book a visit on Friday."),
+            )
+        }
+    )
+    await _persist_transcript(tenant_id, call_id, second)
+
+    replaced = await _scalar(
+        tenant_id, "SELECT text_en FROM transcript_turns WHERE call_id = :c AND idx = 1", c=call_id
+    )
+    assert replaced is None
+    kept = await _scalar(
+        tenant_id, "SELECT text_en FROM transcript_turns WHERE call_id = :c AND idx = 0", c=call_id
+    )
+    assert kept == "old english"
+    state = await _scalar(tenant_id, "SELECT translation_state FROM calls WHERE id = :c", c=call_id)
+    assert state == "pending"
+    assert await _settled_extraction(tenant_id, call_id, schema_version=1) is None
+
+
+async def test_replaced_turns_owe_a_language_pass_of_their_own() -> None:
+    """FAILS IF: the language pass owed for a re-read transcript is keyed on the turn
+    indices alone, so it dedupes onto the job the first reading already spent and the new
+    words are never translated."""
+    tenant_id, execution_id, call_id = await _completed_call("rereadpass")
+    first = _notice_snapshot(execution_id, caller="+919812340002").model_copy(
+        update={"transcript": _turns(("agent", "నమస్కారం"), ("caller", "ధర ఎంత?"))}
+    )
+    await _persist_transcript(tenant_id, call_id, first)
+    before = await _record_reading(tenant_id, call_id, first, None)
+    assert before.language_pass_key is not None
+
+    second = first.model_copy(
+        update={"transcript": _turns(("agent", "నమస్కారం"), ("caller", "శుక్రవారం రావచ్చా?"))}
+    )
+    await _persist_transcript(tenant_id, call_id, second)
+    after = await _record_reading(tenant_id, call_id, second, None)
+    assert after.language_pass_key is not None
+    assert after.language_pass_key != before.language_pass_key

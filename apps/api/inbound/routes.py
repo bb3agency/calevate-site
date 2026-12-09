@@ -41,6 +41,8 @@ from apps.api.campaigns import (
 from apps.api.campaigns.workspace import MAIN_TASK_MAX
 from apps.api.campaigns.workspace_routes import (
     GIVE_TIME_DESCRIPTION,
+    OWN_LINE_SQL,
+    SCRIPT_CHANGED_RESPONSES,
     TEST_CALLS_SHOWN,
     CampaignProposalIn,
     CampaignProposalOut,
@@ -60,9 +62,10 @@ from apps.api.campaigns.workspace_routes import (
     holder_give_time_out,
     job_notes_out,
     part_focus,
+    platform_line_digits,
     remember_test_number,
     saved_test_numbers,
-    test_call_item,
+    test_call_items,
 )
 from apps.api.campaigns.workspace_routes import _proposal as proposal_out
 from apps.api.compliance.audit import write_audit
@@ -326,6 +329,7 @@ async def update_line(
             name=payload.name,
             agent_id=payload.agent_id,
             main_task=payload.main_task,
+            made_by=principal.user_id,
         )
         if voice_changed:
             await write_audit(
@@ -448,18 +452,21 @@ async def line_notes_save(
 class InboundLineScriptIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     script: CallScript
+    #: The line's `version` the editor opened: without `edited_from`, a script saved since
+    #: then refuses this save (409 `script_changed_elsewhere`).
+    expected_version: int = Field(ge=0)
     #: The Pip draft this save keeps, settled in the same transaction.
     proposal_id: UUID | None = None
-    #: The script this one was edited from. Anything saved since (Pip's passes, a colleague) is
-    #: kept, and the save is refused only where a person changed the same words
-    #: (`campaigns/script_merge`).
+    #: The script the editor opened, at `expected_version`. Anything saved since (Pip's
+    #: passes, a colleague) is kept, and the save is refused (409 `script_changed_elsewhere`)
+    #: only where a person changed the same words (`campaigns/script_merge`).
     edited_from: CallScript | None = None
 
 
 @router.put(
     "/{line_id}/script",
     response_model=InboundLineOut,
-    responses=SLOTS_FULL_RESPONSES,
+    responses={**SLOTS_FULL_RESPONSES, **SCRIPT_CHANGED_RESPONSES},
     openapi_extra=permission_meta("org:manage"),
     summary="Save the line's script and put it live on its numbers",
 )
@@ -472,6 +479,7 @@ async def save_script(
         line_id,
         script=payload.script,
         proposal_id=payload.proposal_id,
+        expected_version=payload.expected_version,
         edited_from=payload.edited_from,
     )
 
@@ -483,11 +491,15 @@ async def _save_then_put_live(
     *,
     script: CallScript | None,
     proposal_id: UUID | None,
+    expected_version: int | None = None,
     edited_from: CallScript | None = None,
 ) -> InboundLineOut:
     """Save, settle the draft it came from, then put the line live: the one way the page's
     Save and Keep on a streamed draft both take. `script` None keeps the draft exactly as
-    Pip wrote it, read under the row lock (`script_draft.ready_script`)."""
+    Pip wrote it, read under the row lock (`script_draft.ready_script`), which is that
+    Keep's compare-and-set. An edited script carries the line's version and, from the page,
+    the script it was opened at; with that script the save is merged onto a newer one
+    (`script_merge.onto_current`), as a campaign's is (`campaigns/workspace_routes`)."""
     tenant_id = _tenant(principal)
     async with tenant_session(tenant_id) as session:
         if script is None:
@@ -508,6 +520,7 @@ async def _save_then_put_live(
             script,
             author="owner" if proposal_id is None else "pip_draft",
             made_by=principal.user_id,
+            expected_version=None if edited_from is not None else expected_version,
         )
         if proposal_id is not None:
             await lines.clear_proposal(session, line_id, proposal_id)
@@ -1131,14 +1144,18 @@ async def line_test_calls(
     await lines.read_line(session, line_id)
     rows = await session.execute(
         text(
-            "SELECT id, created_at, status, duration_s, recording_url IS NOT NULL, "
-            "engine_call_id FROM calls "
-            "WHERE inbound_line_id = :lid AND (trial_call OR paid_test_call) "
-            "ORDER BY created_at DESC, id DESC LIMIT :n"
+            "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
+            f"k.engine_call_id, {OWN_LINE_SQL} FROM calls k "
+            "WHERE k.inbound_line_id = :lid AND (k.trial_call OR k.paid_test_call) "
+            "ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
-        {"lid": line_id, "n": TEST_CALLS_SHOWN},
+        {
+            "lid": line_id,
+            "n": TEST_CALLS_SHOWN,
+            "platform_lines": await platform_line_digits(session),
+        },
     )
-    return [test_call_item(r) for r in rows]
+    return await test_call_items(rows)
 
 
 @router.get(

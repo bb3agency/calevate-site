@@ -32,6 +32,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.credit_grant_test import _tenant
+from tests.signup_support import signup_terms_body
 
 
 def _app() -> FastAPI:
@@ -85,6 +86,7 @@ async def _signup(token: str, **extra: Any) -> Any:
         "business_name": "Ravi Motors",
         "slug": f"ravi-{uuid.uuid4().hex[:8]}",
         "vertical_template": "automobile",
+        **signup_terms_body(),
         **extra,
     }
     async with _client() as http:

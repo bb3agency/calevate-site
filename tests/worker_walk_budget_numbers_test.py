@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -211,7 +212,7 @@ async def test_a_cut_short_health_pass_skips_the_fleet_wide_judgments(
     outage_fleets: list[Any] = []
     judged: list[Any] = []
 
-    async def _outage(broken: set[uuid.UUID], tally: Any, *, fleet: Any = None) -> None:
+    async def _outage(broken: dict[str, set[uuid.UUID]], tally: Any, *, fleet: Any = None) -> None:
         outage_fleets.append(fleet)
 
     monkeypatch.setattr(healer, "alert", alerts)
@@ -268,3 +269,27 @@ async def test_the_index_sync_stops_at_its_budget_and_says_so(
 
     assert "unreached=2" in result, result
     assert "kb_index_sync_truncated" in alerts.codes, alerts.codes
+
+
+async def test_one_unreadable_account_does_not_stop_the_other_renewals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken, healthy = _TENANT_IDS
+    collected: list[uuid.UUID] = []
+
+    async def _renewing(tenant_id: uuid.UUID) -> list[Any]:
+        if tenant_id == broken:
+            raise RuntimeError("this account's numbers could not be read")
+        return [(uuid.uuid4(), datetime.now(UTC) - timedelta(days=40), Decimal("999"), None, None)]
+
+    async def _collect(_session: Any, *, tenant_id: uuid.UUID, **_: Any) -> str:
+        collected.append(tenant_id)
+        return "charged"
+
+    monkeypatch.setattr(number_rental, "_ALL_TENANTS", _TWO_TENANTS)
+    monkeypatch.setattr(number_rental, "_tenant_renewing", _renewing)
+    monkeypatch.setattr(number_rental, "collect_number_rental", _collect)
+
+    with pytest.raises(Retry):
+        await number_rental.renew_number_rentals({"job_try": 1})
+    assert collected == [healthy]

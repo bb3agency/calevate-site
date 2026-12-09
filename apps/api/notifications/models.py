@@ -67,7 +67,9 @@ class NotificationPreference(PKMixin, TimestampMixin, Base):
 
 class NotificationDelivery(PKMixin, TimestampMixin, Base):
     """What the alert gate decided for one alert on one channel, or a bell item a job posted.
-    Titles are our own sentences; `ref` carries ids only (hard rule 6)."""
+    Titles are our own sentences, but a phone alert's is the bell's and can name the caller,
+    so a caller's erasure reaches this table (`retention._erase_owner_alerts`); `ref` carries
+    ids only (hard rule 6)."""
 
     __tablename__ = "notification_deliveries"
     __table_args__ = (UniqueConstraint("tenant_id", "channel", "dedupe_key"),)

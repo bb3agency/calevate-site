@@ -27,13 +27,15 @@ secret is ours: **Make one** on its row, copy it, and put it on the loop's serve
    `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
 6. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
    up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
-   published, `Studio minute` before a Studio one. `Phone line only` is the phone company's own minute: without it
-   a call put through to a person has no cost, so the step waits for it too. The number rent is on Platform configuration, Per-minute rates.
+   published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
+   speaks can be costed. On Bolna and our own loop the step is not ready without `Phone line only`: it is
+   also what the line costs after a person takes a call over, and such a call has no cost without it. The number rent is on Platform configuration, Per-minute rates.
 7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
    speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 
 Then press **Check now**: it asks the phone company or Bolna, our call loop, Sarvam, Google and Cartesia
-whether each answers with the key saved here. A tick on a step says only that something is saved.
+whether each answers with the key saved here, and on Bolna it also names which of those keys Bolna holds as
+ours (`bolna.md`, step 3). A tick on a step says only that something is saved.
 
 **The rate card** (Billing and pricing) is judged at the engine in use, so look again after the switch.
 Published parts put Clear on Bolna near ₹3.85 a minute before our model. **How many calls at once** is the
@@ -112,5 +114,8 @@ deploy refuses the one without the other.
 ## 8. If the engine in use goes down
 
 There is no automatic switch, because moving every client on a vendor's ten-minute outage does more
-harm than the outage. The outage alarm names the engine. Check the vendor's status page, and if it
-will be hours, do section 4 with the engine you kept ready.
+harm than the outage. Each engine has its own outage: the healer judges every engine an agent, line or
+campaign is still on, opens one incident per engine (`engine_outage:<engine>`) and holds only the
+answering agents on the engine that failed, so agents still on another engine keep answering. The admin
+healer screen names the engine. Check the vendor's status page, and if it will be hours, do section 4
+with the engine you kept ready.

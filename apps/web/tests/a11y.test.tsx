@@ -874,6 +874,7 @@ const AGENT = {
   caller_memory_notice_line: "I keep a short note of what you ask about.",
   caller_memory_enabled: false,
   caller_memory_available: true,
+  caller_memory_recaps: false,
   recording_notice_enabled: true,
   opening_line:
     "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
@@ -2284,6 +2285,7 @@ const CLIENT_SCREENS: Screen[] = [
         phone_e164: "+919000000071",
         updated_at: "2026-10-09T03:00:00Z",
         forwarding_supported: true,
+        forwarding_best_effort: false,
       },
       "/v1/healer/proposals?days=30&limit=20": HEALER_PROPOSALS,
     },
@@ -2769,7 +2771,6 @@ const CLIENT_SCREENS: Screen[] = [
         available: true,
         unavailable_reason: null,
         cost_note: "Tests are not charged to your account.",
-        waiting_update: "Your agreements are waiting, so the improvements we make for every agent cannot reach this one yet.",
         latest: {
           id: "run-2",
           status: "done",
@@ -5118,7 +5119,7 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/admin/me": ADMIN_ME,
       "/v1/ops/platform": PLATFORM,
       "/v1/ops/vendor-deletions": {
-        waiting: [{ task_id: "task-1", tenant_id: "t1", client: "Acme Motors", processor: "voice_engine_manual", holder: "Bolna", scope: "one_person", ask: "Please delete these calls.", vendor_refs: ["exec_one"], status: "open", opened_at: "2026-12-01T06:00:00Z", due_at: "2026-12-31T06:00:00Z", requested_at: null, vendor_reference: null, answered_at: null, note: null }],
+        waiting: [{ task_id: "task-1", tenant_id: "t1", client: "Acme Motors", processor: "voice_engine_manual", holder: "Bolna", scope: "one_person", ask: "Please delete these calls.", vendor_refs: ["exec_one"], status: "open", opened_at: "2026-12-01T06:00:00Z", due_at: "2026-12-31T06:00:00Z", requested_at: null, emailed_to: null, emailed_at: null, email_unconfirmed: false, vendor_reference: null, answered_at: null, note: null }],
         answered: [],
         answered_shown_days: 90,
       },

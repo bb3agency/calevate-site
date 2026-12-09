@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.admin.service import tenant_exists
 from apps.api.announcements.schemas import (
     AnnouncementAdminOut,
     AnnouncementIn,
@@ -82,12 +83,8 @@ def _admin_out(row: Any, now: datetime) -> AnnouncementAdminOut:
 
 
 async def _assert_target(session: AsyncSession, tenant_id: UUID | None) -> None:
-    if tenant_id is None:
-        return
-    found = (
-        await session.execute(text("SELECT 1 FROM organizations WHERE id = :id"), {"id": tenant_id})
-    ).first()
-    if found is None:
+    """An erased (soft-deleted) client is no audience: it has no one left to read it."""
+    if tenant_id is not None and not await tenant_exists(session, tenant_id):
         raise ProblemError.not_found("Client account")
 
 

@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/arc/toast";
 import { ClientLiveUpdates } from "@/components/live/LiveUpdates";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner } from "@/components/offline";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { PhoneServiceBanner } from "@/components/phoneService";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
 import { ClientRealmProvider } from "@/lib/api/session";
@@ -75,6 +76,8 @@ export default function ClientRealmLayout({
             {/* Every feed on every screen refetches when the change stream says it moved
                 (D-774). Inside the realm provider, so it uses this tab's session. */}
             <ClientLiveUpdates />
+            {/* A refusal for paperwork opens its acceptance in place, on any screen. */}
+            <PaperworkProvider>
             <WrongAccountRedirect slug={slug} />
             <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
             <div className="flex flex-1 flex-col overflow-hidden">
@@ -123,6 +126,7 @@ export default function ClientRealmLayout({
               {/* Under 768px: Home, Leads, Calls, Pip and the menu (W12.5). */}
               <PhoneBar slug={slug} onMore={() => setIsMobileOpen(true)} />
             </div>
+            </PaperworkProvider>
           </ClientRealmProvider>
         </div>
       </ToastProvider>

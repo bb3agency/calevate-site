@@ -287,6 +287,15 @@ async def _is_holder_route(session: AsyncSession, ref: str) -> bool:
     return found.first() is not None
 
 
+async def _holds_own_engine_agent(session: AsyncSession, *, agent_id: UUID) -> bool:
+    """Whether the agent still holds an engine agent of its own (agents before D-1019)."""
+    found = await session.execute(
+        text("SELECT 1 FROM agents WHERE id = :aid AND engine_agent_ref IS NOT NULL"),
+        {"aid": agent_id},
+    )
+    return found.first() is not None
+
+
 async def _another_route_lacks_truthful_answer(
     session: AsyncSession, *, agent_id: UUID, ref: str
 ) -> bool:
@@ -404,10 +413,16 @@ async def _reconcile_one(engine_name: str, candidate: DriftCandidate) -> str | N
     # own session is untenanted, and only `engine_agent_routes` carries that exemption.
     async with tenant_session(candidate.tenant_id) as session:
         truthful = drift.truthful_answer_applied
-        if truthful and await _is_holder_route(session, candidate.engine_agent_ref):
+        if (
+            truthful
+            and await _is_holder_route(session, candidate.engine_agent_ref)
+            and await _holds_own_engine_agent(session, agent_id=candidate.agent_id)
+        ):
             # A line's or a campaign's engine agent (D-997, D-1003) proven sound says nothing
             # about the agent's own, so it may silence the voice and never lift a silence:
-            # the agent's own route's verdict does that.
+            # the agent's own route's verdict does that. An agent with no engine agent of its
+            # own (D-1019) has no such verdict and its publish leaves the silence to this
+            # sweep, so there its holders' verdicts lift it, past the check below.
             truthful = None
         if truthful and await _another_route_lacks_truthful_answer(
             session, agent_id=candidate.agent_id, ref=candidate.engine_agent_ref

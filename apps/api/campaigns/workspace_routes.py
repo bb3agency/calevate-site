@@ -8,13 +8,14 @@ import csv
 import io
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 import openpyxl
 from calevate_shared.call_script import CallScript
+from calevate_shared.engine import VoiceEngine
 from calevate_shared.extraction import ExtractionField, RefusalReason
 from calevate_shared.lead_fields import core_fields
 from fastapi import APIRouter, Depends, File, Request, UploadFile
@@ -48,15 +49,18 @@ from apps.api.campaigns import (
 from apps.api.campaigns import notes as campaign_notes
 from apps.api.campaigns import settings as campaign_settings_rules
 from apps.api.campaigns.engine_agent import needs_its_own, put_campaign_live
+from apps.api.campaigns.engine_numbers import platform_lines
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
-from apps.api.engine.hang_up import HangsUpCalls
+from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
+from apps.api.engine.thinnest_numbers import digits
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import uploads as kb_uploads
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
@@ -66,6 +70,8 @@ from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.struggles import list_struggles
 from apps.api.tenancy.core_labels import core_labels
 from apps.workers.campaign_script_ask import INSTRUCTION_MAX, Tone
+
+log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
 Session = Annotated[AsyncSession, Depends(db)]
@@ -129,6 +135,8 @@ class WorkspaceOut(_Out):
     step_outcomes_by_owner: bool = False
     #: The list columns the script speaks, for the People tab's chips (W6.2).
     script_details: list[str] = Field(default_factory=list, max_length=100)
+    #: Moves with every saved script; a script save sends it back as `expected_digest`.
+    script_digest: str
 
 
 def _proposal(p: workspace.CampaignProposal | None) -> CampaignProposalOut | None:
@@ -173,6 +181,7 @@ async def _workspace_out(session: AsyncSession, campaign_id: UUID) -> WorkspaceO
         step_outcomes_pending=w.step_outcomes_pending,
         step_outcomes_by_owner=w.step_outcomes_by_owner,
         script_details=workspace.script_details(w.script),
+        script_digest=w.script_digest,
     )
 
 
@@ -264,7 +273,7 @@ async def _restore(
             summary={"version_id": str(brought.id), "owner_made": brought.owner_made},
         )
     if await workspace.holds_engine_agent(session, campaign_id):
-        await _put_live_after_save(principal.tenant_id, campaign_id, script=True)
+        await put_live_after_save(principal.tenant_id, campaign_id, script=True)
     return await _workspace_out(session, campaign_id)
 
 
@@ -317,14 +326,24 @@ async def restore_script_version(
     )
 
 
+#: What a script save from a stale editor answers, for the OpenAPI document.
+SCRIPT_CHANGED_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
+    409: {"description": "The script changed since the editor opened it"}
+}
+
+
 class ScriptIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     script: CallScript
+    #: The workspace's `script_digest` the editor opened: without `edited_from`, a script
+    #: saved since then refuses this save (409 `script_changed_elsewhere`).
+    expected_digest: str = Field(min_length=32, max_length=32)
     #: The Pip draft this save keeps, settled in the same transaction, so a save whose
     #: put-live is refused does not leave the draft standing over the kept script.
     proposal_id: UUID | None = None
-    #: The script this one was edited from. Anything saved since (Pip's passes, a colleague) is
-    #: kept, and the save is refused only where a person changed the same words
+    #: The script the editor opened, the one `expected_digest` names. Anything saved since
+    #: (Pip's passes, a colleague) is kept, and the save is refused (409
+    #: `script_changed_elsewhere`) only where a person changed the same words
     #: (`campaigns/script_merge`).
     edited_from: CallScript | None = None
 
@@ -366,7 +385,7 @@ async def _put_script_live(tenant_id: UUID, campaign_id: UUID) -> str | None:
     )
 
 
-async def _put_live_after_save(tenant_id: UUID, campaign_id: UUID, *, script: bool = False) -> None:
+async def put_live_after_save(tenant_id: UUID, campaign_id: UUID, *, script: bool = False) -> None:
     """Put a committed edit on the campaign's engine agent. A refusal says the edit is kept,
     so the owner saves again rather than typing it again (`inbound/routes`' same step); an
     engine that is not answering queues it instead. `script`: the edit put a script in
@@ -388,6 +407,7 @@ async def _put_live_after_save(tenant_id: UUID, campaign_id: UUID, *, script: bo
 @router.put(
     "/{campaign_id}/script",
     response_model=WorkspaceOut,
+    responses=SCRIPT_CHANGED_RESPONSES,
     openapi_extra=permission_meta("leads:dispatch"),
     summary="Save the campaign's script; a running or paused campaign's calls get it at once",
 )
@@ -408,6 +428,7 @@ async def save_script(
         campaign_id,
         script=payload.script,
         proposal_id=payload.proposal_id,
+        expected_digest=payload.expected_digest,
         edited_from=payload.edited_from,
     )
 
@@ -420,11 +441,18 @@ async def _save_then_put_live(
     *,
     script: CallScript | None,
     proposal_id: UUID | None,
+    expected_digest: str | None = None,
     edited_from: CallScript | None = None,
 ) -> WorkspaceOut:
     """Save, settle the draft it came from, then put it live: the one way the page's Save and
     Keep on a streamed draft both take. `script` None keeps the draft exactly as Pip wrote
-    it, read under the row lock (`script_draft.ready_script`), so a stale draft is refused."""
+    it, read under the row lock (`script_draft.ready_script`), so a stale draft is refused.
+
+    An edited script carries the digest it was opened at and, from the page, the script
+    itself. With that script, a save that met a newer one is merged onto it under the row
+    lock (`script_merge.onto_current`), which is then the check: comparing the digest as well
+    would refuse every save made after one of Pip's passes. Without it the digest alone
+    decides (`workspace.save_script`)."""
     assert principal.tenant_id is not None
     async with tenant_session(principal.tenant_id) as own:
         if script is None:
@@ -449,6 +477,7 @@ async def _save_then_put_live(
             script,
             author=author,
             made_by=principal.user_id,
+            expected_digest=None if edited_from is not None else expected_digest,
         )
         if proposal_id is not None and not await workspace.clear_proposal(
             own, campaign_id, proposal_id
@@ -465,7 +494,7 @@ async def _save_then_put_live(
             summary={"from_draft": proposal_id is not None},
         )
     if await workspace.holds_engine_agent(session, campaign_id):
-        await _put_live_after_save(principal.tenant_id, campaign_id, script=True)
+        await put_live_after_save(principal.tenant_id, campaign_id, script=True)
     return await _workspace_out(session, campaign_id)
 
 
@@ -1284,7 +1313,7 @@ async def set_campaign_give_time(
             summary={"on": payload.on},
         )
     if moved and await workspace.holds_engine_agent(session, campaign_id):
-        await _put_live_after_save(principal.tenant_id, campaign_id)
+        await put_live_after_save(principal.tenant_id, campaign_id)
     return holder_give_time_out(await give_callers_time.read_holder_give_time(session, holder))
 
 
@@ -1475,8 +1504,30 @@ class CampaignTestCallItem(_Out):
 _LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 
 
+#: Our side of a listed call (alias `k`): its caller id going out, the number rung coming in.
+_OUR_SIDE_SQL: Final = "CASE WHEN k.direction = 'inbound' THEN k.to_e164 ELSE k.from_e164 END"
+
+#: The two columns a test-call listing selects after the call's handle: the carrier recorded for
+#: our side when it is a number of the client's on our own carrier account (one recorded as
+#: brought rather than rented from the voice platform; NULL for none, and a live `e164` is one
+#: row, `uq_phone_numbers_e164_live`), and our side when it is one of the platform lines
+#: (`:platform_lines`, their digits), which no client records. Bind `:platform_lines` with
+#: `platform_line_digits`.
+OWN_LINE_SQL: Final = (
+    "(SELECT n.provider FROM phone_numbers n WHERE n.released_at IS NULL AND NOT n.engine_owned "
+    f"AND n.e164 = {_OUR_SIDE_SQL}), "
+    f"CASE WHEN regexp_replace({_OUR_SIDE_SQL}, '[^0-9]', '', 'g') "
+    f"= ANY(CAST(:platform_lines AS text[])) THEN {_OUR_SIDE_SQL} END"
+)
+
+
+async def platform_line_digits(session: AsyncSession) -> list[str]:
+    return sorted(await platform_lines(session))
+
+
 def test_call_item(row: Any) -> CampaignTestCallItem:
-    """One listed test call, from (id, placed at, status, seconds, has recording, handle)."""
+    """One listed test call, from (id, placed at, status, seconds, has recording, handle, the
+    carrier of our own line it rang on)."""
     status = str(row[2])
     return CampaignTestCallItem(
         call_id=row[0],
@@ -1484,7 +1535,51 @@ def test_call_item(row: Any) -> CampaignTestCallItem:
         status=status,
         duration_s=row[3],
         has_recording=bool(row[4]),
-        can_end=status in _LIVE_CALL_STATUSES and isinstance(engine_for(str(row[5])), HangsUpCalls),
+        can_end=can_end(
+            engine_for(str(row[5])), live=status in _LIVE_CALL_STATUSES, own_line=row[6]
+        ),
+    )
+
+
+async def test_call_items(rows: Iterable[Any]) -> list[CampaignTestCallItem]:
+    """The listed test calls, from rows ending in `OWN_LINE_SQL`'s two columns.
+
+    A call rung from the shared trial number is on our own line when the platform line is on
+    our own carrier account, which only the engine holding it knows: it is asked once per
+    listing, and only for a live call on an engine that ends calls on some lines alone.
+    """
+    on_own_account: dict[tuple[str, str], str | None] = {}
+    items: list[CampaignTestCallItem] = []
+    for row in rows:
+        own_line: str | None = row[6]
+        line = row[7]
+        if own_line is None and line is not None and str(row[2]) in _LIVE_CALL_STATUSES:
+            engine = engine_for(str(row[5]))
+            if isinstance(engine, EndsSomeCalls):
+                key = (engine.name, digits(str(line)))
+                if key not in on_own_account:
+                    on_own_account[key] = await _platform_line_carrier(engine, str(line))
+                own_line = on_own_account[key]
+        items.append(test_call_item((*row[:6], own_line)))
+    return items
+
+
+async def _platform_line_carrier(engine: VoiceEngine, e164: str) -> str | None:
+    """The carrier of a platform line the engine lists as on our own carrier account. Only an
+    explicit "not rented from the engine" counts: a number the engine does not describe, or a
+    list it does not answer, leaves the End control off."""
+    try:
+        held = await engine.list_engine_numbers()
+    except Exception as exc:
+        log.warning("platform_line_account_unread", extra={"error": exc.__class__.__name__})
+        return None
+    return next(
+        (
+            number.provider
+            for number in held
+            if digits(number.e164) == digits(e164) and number.engine_owned is False
+        ),
+        None,
     )
 
 
@@ -1501,13 +1596,17 @@ async def campaign_test_calls(
     rows = await session.execute(
         text(
             "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
-            "k.engine_call_id "
+            f"k.engine_call_id, {OWN_LINE_SQL} "
             "FROM campaigns c JOIN calls k ON k.id = ANY (c.test_call_ids) "
             "WHERE c.id = :c ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
-        {"c": campaign_id, "n": TEST_CALLS_SHOWN},
+        {
+            "c": campaign_id,
+            "n": TEST_CALLS_SHOWN,
+            "platform_lines": await platform_line_digits(session),
+        },
     )
-    return [test_call_item(r) for r in rows]
+    return await test_call_items(rows)
 
 
 @router.delete(
@@ -1535,7 +1634,8 @@ async def remove_campaign_test_call(
     summary="End one of this campaign's test calls that is still ringing or connected",
     description=(
         "Only a call on this campaign's own test-call list, which rings the owner's phone. "
-        "A call already over is a no-op. `call_not_endable` when the engine cannot end calls."
+        "A call already over is a no-op. `call_not_endable` when the call's engine or line "
+        "cannot end it, `call_not_endable_yet` when it cannot be ended until it connects."
     ),
 )
 async def end_campaign_test_call(
@@ -1755,7 +1855,7 @@ async def save_campaign_settings(
         )
     out = await _settings_out(session, campaign_id)
     if out.applied_now:
-        await _put_live_after_save(principal.tenant_id, campaign_id)
+        await put_live_after_save(principal.tenant_id, campaign_id)
     return out
 
 
@@ -1856,9 +1956,9 @@ async def campaign_notes_save(
             )
     out = await _notes_out(session, campaign_id)
     # Unchanged too, as the script and settings saves do: an unchanged save is the Save again
-    # that `_put_live_after_save`'s refusal asks for, the list already stored.
+    # that `put_live_after_save`'s refusal asks for, the list already stored.
     if out.applied_now:
-        await _put_live_after_save(principal.tenant_id, campaign_id)
+        await put_live_after_save(principal.tenant_id, campaign_id)
     return out
 
 

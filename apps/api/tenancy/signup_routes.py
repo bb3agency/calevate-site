@@ -12,7 +12,8 @@ shapes out, and the order the checks run in.
 
 `public_router` serves `GET /v1/public/business-types`, the list every business-type picker
 renders (signup, the admin console's new-client form and its type screens), so the web holds
-no copy of it.
+no copy of it, and `GET /v1/public/signup-terms`, the agreements and pledge the signup form's
+two ticks accept.
 
 NOT mounted here — the integrator wires these routers into `main.py`.
 """
@@ -29,15 +30,19 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from apps.api.admin.service import _free_slug_like as free_slug_like
 from apps.api.admin.service import assert_slug_available
 from apps.api.billing.referrals import resolve_partner_code
+from apps.api.compliance.outbound_pledge import PLEDGE_TEXT, PLEDGE_TEXT_SHA256, PLEDGE_VERSION
 from apps.api.core.auth import client_request_ip, current_identity
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import admin_session
+from apps.api.legal import catalogue, statements
 from apps.api.tenancy.signup import (
     SelfServeTier,
+    SignupTerms,
     assert_email_verified,
     assert_signup_open,
     assert_signup_quota,
+    assert_terms_complete,
     clean_business_name,
     create_self_serve_tenant,
     derive_slug,
@@ -129,6 +134,102 @@ async def list_business_types(response: Response) -> BusinessTypesOut:
     return business_types_out()
 
 
+class SignupDocumentOut(BaseModel):
+    """One agreement the signup form asks for, at the version a signup must echo."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str
+    title: str
+    #: Where to read it: the public `/legal/<slug>` page.
+    href: str
+    version: str
+
+
+class SignupTermsOut(BaseModel):
+    """What the signup form's two ticks agree to (D-855: two promises, two ticks).
+
+    Every string is the server's, so the versions a signup echoes are the ones the person
+    was shown, and a form left open across a publication is refused rather than recorded.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The agreements every publish, test call and dial needs, in catalogue order.
+    documents: list[SignupDocumentOut]
+    acceptance_statement: str
+    acceptance_statement_version: str
+    #: The no-cold-calls pledge (D-692), the same text the verify-business screen shows.
+    pledge_version: int
+    pledge_text: str
+    pledge_text_sha256: str
+
+
+#: Not cached: after a stale-version refusal the form reads this again, and a cached copy
+#: would hand it back the versions that were just refused.
+SIGNUP_TERMS_CACHE_CONTROL: Final = "no-store"
+
+
+def signup_terms_out() -> SignupTermsOut:
+    return SignupTermsOut(
+        documents=[
+            SignupDocumentOut(
+                slug=spec.slug,
+                title=spec.title,
+                href=f"/legal/{spec.slug}",
+                version=spec.current_version,
+            )
+            for spec in catalogue.DOCUMENTS
+            if spec.slug in catalogue.ACCEPTABLE_SLUGS
+        ],
+        acceptance_statement=statements.statement_text(),
+        acceptance_statement_version=statements.statement_version(),
+        pledge_version=PLEDGE_VERSION,
+        pledge_text=PLEDGE_TEXT,
+        pledge_text_sha256=PLEDGE_TEXT_SHA256,
+    )
+
+
+@public_router.get(
+    "/signup-terms",
+    response_model=SignupTermsOut,
+    summary="The agreements and the no-cold-calls pledge the signup form asks for",
+    description=(
+        "The four agreements with their current versions and the wording the owner agrees "
+        "to, and the current no-cold-calls pledge. `POST /v1/auth/signup` records both "
+        "against the new account's owner and refuses a version that is no longer current."
+    ),
+)
+async def read_signup_terms(response: Response) -> SignupTermsOut:
+    response.headers["Cache-Control"] = SIGNUP_TERMS_CACHE_CONTROL
+    return signup_terms_out()
+
+
+class SignupDocumentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str = Field(min_length=1, max_length=64)
+    version: str = Field(min_length=1, max_length=64)
+
+
+class SignupAgreementsIn(BaseModel):
+    """The first tick: every agreement, at the version the form was served."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documents: list[SignupDocumentIn] = Field(min_length=1, max_length=8)
+    statement_version: str = Field(min_length=1, max_length=64)
+
+
+class SignupPledgeIn(BaseModel):
+    """The second tick: the no-cold-calls pledge, as the form was served it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1)
+    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class SignupIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -147,6 +248,10 @@ class SignupIn(BaseModel):
     #: without one. An unknown code is refused with a field message rather than dropped, so
     #: the person can correct it; their own account's code is refused too.
     partner_code: str | None = Field(default=None, max_length=24)
+    #: REQUIRED, both: no account is made without its agreements and the pledge, each its
+    #: own tick (D-855). The person signing up becomes the owner and is the accepter.
+    agreements: SignupAgreementsIn
+    pledge: SignupPledgeIn
 
 
 class SignupOut(BaseModel):
@@ -242,7 +347,10 @@ def _slug_message(refused: ProblemError) -> str | None:
         "The caller holds a first-party session and no organization yet. Creates the "
         "organization and its retention policies, makes the caller its owner and starts "
         "the free trial (test calls only until the first payment). No agent is made: the "
-        "owner makes the first one (D-853)."
+        "owner makes the first one (D-853). The agreements and the no-cold-calls pledge "
+        "the form showed (`GET /v1/public/signup-terms`) are recorded in the same "
+        "transaction, accepted by the new owner; a version that is no longer current is "
+        "refused and no account is made."
     ),
 )
 async def signup(payload: SignupIn, request: Request, user_id: Identity) -> SignupOut:
@@ -283,6 +391,14 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
             ],
         )
 
+    terms = SignupTerms(
+        documents=tuple((doc.slug, doc.version) for doc in payload.agreements.documents),
+        statement_version=payload.agreements.statement_version,
+        pledge_version=payload.pledge.version,
+        pledge_text_sha256=payload.pledge.text_sha256,
+    )
+    assert_terms_complete(terms)
+
     # Cleaned BEFORE the slug is derived from it, so the derivation and the stored name
     # see the same string — a name whose only content is spacing or invisible characters
     # is refused here rather than becoming a workspace nobody can name.
@@ -301,6 +417,7 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
         plan_tier=payload.plan_tier,
         ip=caller_ip,
         referred_by=referred_by,
+        terms=terms,
     )
 
     return SignupOut(

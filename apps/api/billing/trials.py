@@ -528,14 +528,15 @@ async def trial_cost_breakdown(
     )
 
 
-async def _lock_tenant_trial(session: AsyncSession, tenant_id: UUID) -> None:
+async def lock_tenant_trial(session: AsyncSession, tenant_id: UUID) -> None:
     """Serialize every trial write for this tenant for the rest of the transaction.
 
     Taken BEFORE the "is one already open?" read, for the reason
     `billing.service.lock_tenant_credits` spells out: a dedupe check outside a lock is the
     check-then-write hole two concurrent requests both walk through. Its own key namespace,
-    never the credit lock's — a trial write must not queue behind a busy wallet, and the
-    two are never taken together.
+    never the credit lock's — a trial write must not queue behind a busy wallet. A payment
+    that converts a trial holds both, the credit lock first; nothing takes this one before
+    the credit lock, so the pair cannot deadlock.
     """
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
@@ -595,7 +596,7 @@ async def start_trial(
             remediation="Enter the test-call minutes the client was promised.",
         )
 
-    await _lock_tenant_trial(session, tenant_id)
+    await lock_tenant_trial(session, tenant_id)
     existing = await read_trial(session, tenant_id=tenant_id)
     if existing is not None and existing.status == TRIAL_ACTIVE:
         raise ProblemError.conflict(
@@ -747,7 +748,7 @@ async def replace_open_trial(
     the replacement's start, as at any trial boundary (`counter_epoch`), so the live
     counters are zeroed here as `end_trial` zeroes them."""
     now = at or datetime.now(UTC)
-    await _lock_tenant_trial(session, tenant_id)
+    await lock_tenant_trial(session, tenant_id)
     trial = await read_trial(session, tenant_id=tenant_id)
     if trial is None or trial.status != TRIAL_ACTIVE:
         return None
@@ -801,7 +802,7 @@ async def end_trial(
             "A trial ends as converted, expired or stopped.",
         )
 
-    await _lock_tenant_trial(session, tenant_id)
+    await lock_tenant_trial(session, tenant_id)
     trial = await read_trial(session, tenant_id=tenant_id)
     if trial is None or trial.status != TRIAL_ACTIVE:
         raise ProblemError.conflict(
@@ -999,6 +1000,7 @@ __all__ = [
     "counter_epoch",
     "end_trial",
     "gift_trial_in_month",
+    "lock_tenant_trial",
     "mark_erasure_filed",
     "minutes_of",
     "read_trial",

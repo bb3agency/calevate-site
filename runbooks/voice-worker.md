@@ -105,10 +105,13 @@ includes the loop when `apps/voice-worker`, `packages/shared` or `compose.voice.
 runs. The script builds the image under the commit's tag, starts the one that is not running, waits
 until it takes calls, and then sends the other SIGTERM. That one refuses new calls, lets its own
 finish for `VOICE_DRAIN_SECONDS` (600), says a short goodbye to any still on, delivers their reports
-and leaves. nginx gives each new call to the one that takes it.
+and leaves. A report is tried for up to seven minutes while our API is down, and the loop waits for
+it, so a deploy of the API at the same moment loses no transcript. nginx gives each new call to the
+one that takes it.
 
 Both being up for some minutes after a deploy is right. A second deploy inside that time waits for
-the older one to leave before it starts its replacement.
+the older one to leave before it starts its replacement: its SIGTERM changes nothing for a loop
+that is already draining, and `VOICE_STOP_GRACE` (1380 seconds) is the most it waits.
 
 **Pipecat Cloud.** The script cannot deploy it and says so in one line when the loop changed:
 
@@ -116,8 +119,9 @@ the older one to leave before it starts its replacement.
 pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml
 ```
 
-Never `docker kill` a loop without `-s TERM` and never set `VOICE_STOP_GRACE` below the drain: the
-calls on it end mid-word and their transcripts are lost.
+Never `docker kill` a loop without `-s TERM` and never set `VOICE_STOP_GRACE` below the drain plus
+about 750 seconds of goodbye and reports after it: the calls on it end mid-word and their transcripts
+are lost.
 
 ## Roll back
 

@@ -13,6 +13,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
 
 import { stageLabel, type StageLabels } from "@/lib/goalStage";
 
@@ -73,11 +74,15 @@ export function stageLabelsOf(data: LeadStages | undefined): StageLabels {
  * platform's name, which is what a business that never named one sees anyway.
  */
 export function useStageLabels(): StageLabels {
-  return stageLabelsOf(useLeadStages(useClientSession()).data);
+  const data = useLeadStages(useClientSession()).data;
+  return useMemo(() => stageLabelsOf(data), [data]);
 }
 
-/** `stageLabel` bound to this business's names. */
+/**
+ * `stageLabel` bound to this business's names. Stable until the names change, so a memo that
+ * lists it recomputes when they arrive.
+ */
 export function useStageLabel(): (stage: string) => string {
   const labels = useStageLabels();
-  return (stage) => stageLabel(stage, labels);
+  return useCallback((stage: string) => stageLabel(stage, labels), [labels]);
 }

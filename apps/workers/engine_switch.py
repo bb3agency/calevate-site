@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, cast
 from uuid import UUID
@@ -47,8 +46,9 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, engines_holding_credentials, in_reach, known_engine
-from apps.api.ops.engine_switch import move_one, queue_walk
+from apps.api.ops.engine_switch import AGENT_ON_ENGINE_SQL, move_one, queue_walk
 from apps.workers.engine_outage import engine_unavailable
+from apps.workers.fleet_walk import WalkCursor
 from apps.workers.live_apply import read_what_was_saved
 
 log = get_logger(__name__)
@@ -65,6 +65,7 @@ RESUME_INTERVAL_S: Final = 300
 MAINTENANCE_DEFER_S: Final = 600
 #: Left engine agents asked about per hourly pass.
 LEFT_SWEEP_BUDGET: Final = 100
+LEFT_SWEEP_WALK: Final = "settle-left-engine-agents"
 _RETRY_AFTER_S: Final = (60.0, 600.0)
 
 _CLAIM: Final = text(
@@ -75,7 +76,7 @@ _CLAIM: Final = text(
 )
 _NEXT: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-    "WHERE active AND left_at IS NULL AND engine <> :to "
+    f"WHERE {AGENT_ON_ENGINE_SQL} AND engine <> :to "
     "AND (CAST(:ct AS uuid) IS NULL OR (tenant_id, agent_id) > "
     "(CAST(:ct AS uuid), CAST(:ca AS uuid))) ORDER BY tenant_id, agent_id LIMIT :n"
 )
@@ -305,36 +306,34 @@ async def resume_engine_switch(ctx: dict[str, Any]) -> str:
     return "resumed=1"
 
 
-def _this_hours[T](waiting: Sequence[T], hour: int) -> Sequence[T]:
-    if len(waiting) <= LEFT_SWEEP_BUDGET:
-        return waiting
-    turns = -(-len(waiting) // LEFT_SWEEP_BUDGET)
-    start = hour % turns * LEFT_SWEEP_BUDGET
-    return waiting[start : start + LEFT_SWEEP_BUDGET]
-
-
 async def settle_left_engine_agents(ctx: dict[str, Any]) -> str:
     """Ask again, every hour, whether what moved holders left on another engine can go: its
     call has ended, its number was given up, or the engine answers again.
 
-    Each hour takes the next `LEFT_SWEEP_BUDGET` of them and starts over at the end. The oldest
-    are often the ones that cannot go, because an engine closed or a number is kept for months,
-    and asked first every time they would keep the rest from ever being asked."""
+    Each pass takes the next `LEFT_SWEEP_BUDGET` of them, after the last one it asked about,
+    and wraps round. The oldest are often the ones that cannot go, because a number is kept for
+    months, and asked first every time they would keep the rest from ever being asked. Agents
+    on an engine we can no longer reach are not read at all, so they never use the allowance."""
     del ctx
     reachable = [engine.name for engine in engines_holding_credentials()]
+    cursor = WalkCursor(LEFT_SWEEP_WALK)
+    after = await cursor.last()
     async with untenanted_session() as session:
-        waiting = (
+        left = (
             await session.execute(
                 text(
                     "SELECT tenant_id, agent_id, engine_agent_ref FROM engine_agent_routes "
                     "WHERE active AND left_at < now() - interval '1 hour' "
-                    "AND engine = ANY(:reachable) ORDER BY left_at, engine_agent_ref"
+                    "AND engine = ANY(:reachable) "
+                    "ORDER BY COALESCE(engine_agent_ref <= CAST(:after AS text), false), "
+                    "engine_agent_ref LIMIT :n"
                 ),
-                {"reachable": reachable},
+                {"reachable": reachable, "n": LEFT_SWEEP_BUDGET, "after": after},
             )
         ).all()
+    if left:
+        await cursor.reached_key(str(left[-1][2]))
     hour = int(time.time()) // 3600
-    left = _this_hours(waiting, hour)
     queued = 0
     for tenant_id, agent_id, ref in left:
         # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.

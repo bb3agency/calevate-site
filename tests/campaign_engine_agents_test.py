@@ -147,6 +147,37 @@ async def test_a_campaigns_engine_agent_is_its_own_and_two_share_one_voice() -> 
     assert await _publish(tenant_id, first) == ref_one
 
 
+async def test_a_campaign_in_another_language_says_its_notices_in_that_language() -> None:
+    """A campaign set to speak Hindi in a Telugu agent's voice said the agent's Telugu AI
+    and recording sentences at the start of every Hindi call, on its engine agent and on its
+    dials alike (`campaign_agent_row` is the reader of both)."""
+    from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
+
+    _fresh_engine()
+    tenant_id, agent_id = await _live_agent()
+    campaign_id = await _campaign(tenant_id, agent_id, overrides={"language_primary": "hi-IN"})
+    async with tenant_session(tenant_id) as session:
+        agent = (
+            await session.execute(
+                text(
+                    "SELECT a.name, a.language_primary, a.ai_disclosure_line, o.name AS business "
+                    "FROM agents a JOIN organizations o ON o.id = a.tenant_id WHERE a.id = :a"
+                ),
+                {"a": agent_id},
+            )
+        ).one()
+        row = await agents_service.campaign_agent_row(
+            session, tenant_id=tenant_id, campaign_id=campaign_id
+        )
+    assert agent.language_primary != "hi-IN"
+    assert row["language_primary"] == "hi-IN"
+    assert row["ai_disclosure_line"] != agent.ai_disclosure_line
+    assert row["ai_disclosure_line"] == ai_disclosure_for(
+        language="hi-IN", business=str(agent.business), name=str(agent.name), body=row["prompt"]
+    )
+    assert row["recording_notice_line"] == recording_notice_for(language="hi-IN")
+
+
 async def test_a_campaign_with_nothing_of_its_own_dials_through_its_agent() -> None:
     _fresh_engine()
     tenant_id, agent_id = await _live_agent()

@@ -35,6 +35,7 @@ WHAT SHAPES THIS ADAPTER
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import math
@@ -75,12 +76,14 @@ from calevate_shared.engine import (
     ListingIncompleteReason,
     LlmCredentialPlacement,
     LlmProvider,
+    NumberApplication,
     NumberSearch,
     NumberSpec,
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
     call_temperature,
+    carries_confidentiality_rule,
     carries_truthful_answer_floor,
     compose_engine_prompt,
     compose_first_utterance,
@@ -134,6 +137,7 @@ from apps.api.engine.own_stack import (
     CLEAR_EVERY_LANGUAGE_MODEL,
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
+    KeyHeld,
     KeysInstalled,
     SpokenVoice,
     call_variables,
@@ -185,7 +189,10 @@ _STATUS_MAP: Final[dict[str, CallStatus]] = {
     "initiated": "ringing",
     "ringing": "ringing",
     "in-progress": "in_progress",
-    "call-disconnected": "completed",
+    # "Soft terminal: line dropped, data still finalizing; `completed` follows". Filed as ended,
+    # it is final to the call row's upsert, which lets only `completed` replace an ended status,
+    # so a voicemail or an unanswered call that passed through it stayed `completed`.
+    "call-disconnected": "in_progress",
     "completed": "completed",
     "no-answer": "no_answer",
     "busy": "busy",
@@ -198,6 +205,13 @@ _STATUS_MAP: Final[dict[str, CallStatus]] = {
 #: `call-disconnected` is absent on purpose: the line dropped, the figures have not landed.
 _TERMINAL_RAW: Final = frozenset(
     {"completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"}
+)
+#: Calls not yet handed to the phone company, the only ones the stop route acts on: it
+#: cancels "pending calls before they are executed" (`api-reference/calls/stop_call.md`).
+_UNDIALLED: Final = frozenset({"scheduled", "prepared", "queued", "rescheduled"})
+#: Calls whose dialling had started (`api-reference/errors.md`, "Execution status enum").
+_DIALLED: Final = frozenset(
+    {"initiated", "ringing", "in-progress", "call-disconnected", "completed", "no-answer", "busy"}
 )
 #: What a `termination_reason` says about a call whatever its `status` (a rejected call can
 #: still arrive as `completed`): `post-call/termination-reasons.md`, read 2 Dec 2026.
@@ -229,10 +243,22 @@ _STATUS_OF_REASON: Final[dict[str, CallStatus]] = {
 _ACCOUNT_REASONS: Final = frozenset(
     {"insufficient_balance", "provider_account_balance", "account_suspended", "caller_id_rejected"}
 )
-#: Calls refused before anyone was rung (`post-call/termination-reasons.md`, "Never dialed"), so
-#: the person has not been tried. `provider_error` and `platform_error` are left out: their own
-#: words also cover a call that was placed.
-_NEVER_DIALLED_REASONS: Final = _ACCOUNT_REASONS | {"rate_limited", "concurrency_limit_reached"}
+#: "Never dialed: the call was refused before it was placed" (`post-call/termination-reasons.md`).
+#: Nobody was rung, so the call spends none of the person's attempts and none of their day.
+#: `platform_error` is "failed to start or run the call", so outside the account reasons a call
+#: counts as never dialled only when it had no conversation at all.
+_NEVER_DIALED: Final = _ACCOUNT_REASONS | frozenset(
+    {
+        "rate_limited",
+        "concurrency_limit_reached",
+        "inbound_not_allowed",
+        "provider_error",
+        "platform_error",
+        "canceled_via_api",
+    }
+)
+#: Too many calls asked for at once: also tells the operator our concurrency setting is high.
+_CROWDED_REASONS: Final = frozenset({"rate_limited", "concurrency_limit_reached"})
 #: Ends that say a person (or a machine) picked up, whatever the length.
 _REACHED_REASONS: Final = frozenset(
     {
@@ -267,8 +293,9 @@ _SPEAKERS: Final[dict[str, Speaker]] = {"assistant": "agent", "user": "caller"}
 _PAGE_SIZE: Final = 50
 _MAX_PAGES: Final = 40
 _VOICE_PAGE_SIZE: Final = 100
-#: "The range between them cannot exceed 7 days" (`executions/get_executions.md`).
-_LISTING_STEP: Final = timedelta(days=7)
+#: "The range between them cannot exceed 7 days" (`executions/get_executions.md`), less the
+#: two milliseconds `_listing_moment` may widen a window by.
+_LISTING_STEP: Final = timedelta(days=7) - timedelta(milliseconds=2)
 #: How far from the moment we minted its id a call we placed can have been created: their clock
 #: and ours may differ, and a dial is given up on in seconds.
 _PLACED_BEFORE: Final = timedelta(minutes=2)
@@ -326,11 +353,32 @@ _VOICE_BUFFER: Final = 150
 #: asks for (`bolna_actions`). Ours alone, so it comes off again when the prompt is read back.
 EXECUTION_VARIABLE: Final = "execution_id"
 _CALL_ID_LINE: Final = f"\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
+#: The names Bolna fills on every call itself (`prompting/using-context.md`, "System
+#: variables"). A list column of a client's with one of these names is not sent: which value
+#: a call would then read is not documented, and `execution_id` is what every tool asks for.
+#: `timezone` is not here because the page asks for it in `user_data`.
+_SYSTEM_VARIABLES: Final = frozenset(
+    {
+        "agent_id",
+        EXECUTION_VARIABLE,
+        "call_sid",
+        "from_number",
+        "to_number",
+        "current_date",
+        "current_time",
+    }
+)
+#: How long to wait before saving again when Bolna answers that another save of the agent is
+#: still in progress (`409`, "Please retry": `agent/v2/versions/create.md`, `update.md`).
+_BUSY_WAITS_S: Final = (1.0, 2.0, 4.0)
 
 #: The phone companies Bolna sells numbers of (`phone-numbers/search.md` and `buy.md`,
 #: `provider`). A number on any other is bought from the company itself and listed by Bolna once
 #: the account is connected.
 _SOLD_BY_BOLNA: Final = frozenset({"twilio", "plivo", "vobiz"})
+
+#: A compliance application's review states (`compliance/get.md`, `status`).
+_APPLICATION_STATUSES: Final = frozenset({"submitted", "accepted", "rejected"})
 
 #: A number on our own carrier's trunk, told apart in our handle because its routes differ.
 _TRUNK_NUMBER: Final = "trunk-"
@@ -489,6 +537,21 @@ def _saved_key() -> str | None:
     return (get_settings().bolna_api_key or "").strip() or None
 
 
+def call_values(values: Mapping[str, str]) -> dict[str, str]:
+    """`values` without the names Bolna fills itself, for a dial's `user_data` and a caller
+    lookup's answer."""
+    return {key: value for key, value in values.items() if key not in _SYSTEM_VARIABLES}
+
+
+def _listing_moment(moment: datetime, *, upper: bool) -> str:
+    """A bound of an execution listing in the form the page gives: UTC, milliseconds, `Z`
+    (`executions/get_executions.md`, "Date filtering"). The page's millisecond is coarser than
+    a call's `created_at`, so the window is widened to whole milliseconds rather than cut: a
+    call made in the last one is in it, which `find_placed_call` relies on."""
+    utc = moment.astimezone(UTC) + timedelta(microseconds=999 if upper else 0)
+    return f"{utc:%Y-%m-%dT%H:%M:%S}.{utc.microsecond // 1000:03d}Z"
+
+
 def _our_call_id(document: bytes | None) -> str | None:
     """Our `calls.id` in a call's record, which came back in its `context_details`."""
     found = re.search(rb'"calevate_call_id":"([0-9a-f-]{36})"', document or b"")
@@ -596,8 +659,10 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
     tools, rules = _mapping(task.get("tools_config")), _mapping(task.get("task_config"))
     hearing = _mapping(tools.get("transcriber"))
     speaking = _mapping(tools.get("synthesizer"))
-    model = _mapping(_mapping(tools.get("llm_agent")).get("llm_config"))
+    thinking = _mapping(tools.get("llm_agent"))
+    model = _mapping(thinking.get("llm_config"))
     actions = held_tools(body) or {}
+    requests = _mapping(actions.get("tools_params"))
     transfers = [
         _mapping(
             _mapping(_mapping(actions.get("tools_params")).get(str(t.get("name")))).get("param")
@@ -614,14 +679,19 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
         config = _mapping(leg.get("provider_config"))
         # `voice` is the display name beside the id.
         named = {key: value for key, value in config.items() if key != "voice"}
-        return {**some(leg, "provider"), "provider_config": named}
+        return {
+            **some(leg, "provider", "stream", "caching", "buffer_size", "audio_format"),
+            "provider_config": named,
+        }
 
     return {
         "voice": voice_of(speaking),
-        "model": some(model, "provider", "model"),
+        "model": some(model, "provider", "model", "family", "agent_flow_type")
+        | some(thinking, "agent_type", "agent_flow_type")
+        | some(task, "toolchain"),
         "temperature": some(model, "temperature"),
         "reply_length": some(model, "max_tokens"),
-        "language": some(hearing, "provider", "model", "language")
+        "language": some(hearing, "provider", "model", "language", "stream")
         | {
             "languages": {
                 key: {
@@ -634,8 +704,24 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
             else {}
         },
         "vocabulary": some(hearing, "keywords"),
-        "turn_silence": some(hearing, "endpointing") | some(rules, "incremental_delay"),
+        "turn_silence": some(hearing, "endpointing")
+        | some(rules, "incremental_delay", "backchanneling"),
         "hand_over": [one.get("call_transfer_number") for one in transfers],
+        # Which in-call actions an agent holds is the actions sync's (`bolna_actions`). Compared
+        # here is only that both versions call the same ones at the same addresses: a save
+        # copies them from the version that answers.
+        "built_in_tools": {
+            str(t.get("name")): _mapping(requests.get(str(t.get("name")))).get("url")
+            for t in _rows(actions, "tools")
+            if t.get("key") != "transfer_call"
+        },
+        "call_summaries": some(body, "call_summary_enabled"),
+        "phone_line": {
+            "input": _mapping(tools.get("input")),
+            "output": _mapping(tools.get("output")),
+        }
+        | some(rules, "dtmf_enabled", "inbound_limit", "disallow_unknown_numbers"),
+        "opening_wait": some(rules, "welcome_message_delay"),
         "max_call_seconds": some(rules, "call_terminate"),
         "end_after_silence": some(rules, "hangup_after_silence"),
         "silence_prompt": some(
@@ -645,7 +731,9 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
             "check_user_online_message",
         ),
         "end_call_on_finish": some(rules, "hangup_after_LLMCall", "call_hangup_message"),
-        "interruptions": some(rules, "number_of_words_for_interruption"),
+        "interruptions": some(
+            rules, "number_of_words_for_interruption", "interruptible_hangup_message"
+        ),
         "background_sound": some(rules, "ambient_noise", "ambient_noise_track"),
         "machine_detection": some(rules, "voicemail"),
         "scheduled_callbacks": some(rules, "auto_reschedule"),
@@ -688,9 +776,14 @@ def _prompt_of(document: Mapping[str, Any]) -> str | None:
 
 
 def _keeps_the_answers(document: Mapping[str, Any]) -> bool:
-    """Does its prompt still carry hard rule 5's truthful answers?"""
+    """Does its prompt still carry hard rule 5's truthful answers and the D-674 confidentiality
+    rule? The publish read-back scores only the answering version, so this is the one check
+    on the words every placed call runs on."""
     prompt = _prompt_of(document)
-    return prompt is not None and carries_truthful_answer_floor(wire_text(prompt))
+    if prompt is None:
+        return False
+    words = wire_text(prompt)
+    return carries_truthful_answer_floor(words) and carries_confidentiality_rule(words)
 
 
 def wire_text(words: str) -> str:
@@ -975,7 +1068,7 @@ def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> 
     it is live there is none. A call that ended with no conversation and no reason that says
     somebody picked up reached nobody, however it is filed."""
     stated = _STATUS_OF_REASON.get(reason or "")
-    if stated is not None and raw in _TERMINAL_RAW | {"call-disconnected"}:
+    if stated is not None and raw in _TERMINAL_RAW:
         return stated
     if raw == "completed" and talked_s == 0 and reason not in _REACHED_REASONS:
         return "no_answer"
@@ -1273,11 +1366,11 @@ class BolnaEngine:
         pairing no region serves) refuses the whole save, and an agent without a backup is
         better than no agent, so it is saved once more without any and an operator is told."""
         try:
-            return await self.request(method, path, route=route, json=body)
+            return await self._save(method, path, route=route, body=body)
         except EngineRejectedError as exc:
             if exc.vendor_status != 400 or not _without_backups(body):
                 raise
-            saved = await self.request(method, path, route=route, json=body)
+            saved = await self._save(method, path, route=route, body=body)
         alert(
             "CORE_LOGIC",
             "engine_backups_refused",
@@ -1287,6 +1380,21 @@ class BolnaEngine:
             episode="bolna:backups",
         )
         return saved
+
+    async def _save(self, method: str, path: str, *, route: str, body: dict[str, Any]) -> Any:
+        """One save, sent again while Bolna answers that an earlier save of the same agent is
+        still being applied. Ours are serialised by `writing_agent`, so the one in progress is
+        the save just before (a version follows its agent's) or one made on Bolna's screen."""
+        waits = iter(_BUSY_WAITS_S)
+        while True:
+            try:
+                return await self.request(method, path, route=route, json=body)
+            except EngineRejectedError as exc:
+                wait = next(waits, None)
+                if exc.vendor_status != 409 or wait is None:
+                    raise
+                log.info("engine_agent_save_busy", extra={"engine": self.name, "route": route})
+                await asyncio.sleep(wait)
 
     async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
         voice = await self._agent_voice(cfg)
@@ -1484,7 +1592,7 @@ class BolnaEngine:
         """The settings that moved since our last save, in the version that answers and in the
         one that places calls (`apps/api/agents/engine_settings.py`). The answering version's
         words are `verify_publish`'s; nothing else reads the placing one, so it is listed whole
-        when it is gone or has lost the truthful answers."""
+        when it is gone or has lost the truthful answers or the confidentiality rule."""
         raw = vendor_id(ref)
         # Neither its name nor a backup is compared, so Bolna's voices are not listed for it.
         voice = _AgentVoice(spoken=_spoken(cfg), name="")
@@ -1493,7 +1601,12 @@ class BolnaEngine:
         wanted = self._agent_body(cfg, placed=False, voice=voice, tools=tools)["agent_config"]
         moved = _moved(wanted, live)
         placed = await self._read_placed(raw)
-        if placed is None or not _keeps_the_answers(placed):
+        if (
+            placed is None
+            or not _keeps_the_answers(placed)
+            # A placed call says the opening its dial sends; anything else is said to everyone.
+            or placed.get("agent_welcome_message") != f"{{{FIRST_WORDS_VARIABLE}}}"
+        ):
             moved.append("placed_calls")
         else:
             wanted = self._agent_body(cfg, placed=True, voice=voice, tools=tools)["agent_config"]
@@ -1505,7 +1618,7 @@ class BolnaEngine:
     ) -> None:
         """Both versions saved again with our settings and the words they already hold: a save
         replaces the whole document (`agent/v2/update.md`), and the script is a publish's. The
-        placing version gets our words too where it has lost the truthful answers."""
+        placing version gets our words too where it has lost either."""
         raw = vendor_id(ref)
         voice = await self._agent_voice(cfg)
         async with writing_agent("bolna", raw):
@@ -1597,7 +1710,7 @@ class BolnaEngine:
             "recipient_phone_number": to,
             "from_phone_number": ctx.from_e164,
             "user_data": {
-                **variables,
+                **call_values(variables),
                 # The date Bolna adds to every prompt is the zone's named here, and a US one
                 # where none is (`prompting/using-context.md`, "Setting the timezone").
                 **CALL_CLOCK,
@@ -1614,12 +1727,16 @@ class BolnaEngine:
         return named_handle("bolna", handle)
 
     async def end_call(self, call_id: str) -> RecallOutcome:
-        """`POST /call/{id}/stop` stops a queued call (`calls/stop_call.md`). One already
-        talking is left alone, for the reason `VoiceEngine.end_call` gives."""
+        """`POST /call/{id}/stop` stops a call still waiting to be dialled, and only that
+        (`calls/stop_call.md`), so it is asked of nothing else. A call whose dialling began
+        rang; one that ended some other way before ringing was not stopped by us, and whether
+        it rang is not said."""
         raw = vendor_id(call_id)
         current = await self.get_execution(call_id)
-        if current.status in ("in_progress", "completed"):
+        if current.raw_status in _DIALLED:
             return RecallOutcome.ALREADY_RUNNING
+        if current.raw_status not in _UNDIALLED:
+            return RecallOutcome.UNKNOWN
         data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
         stopped = (_text(data.get("status")) or "").lower() == "stopped"
         return RecallOutcome.PREVENTED if stopped else RecallOutcome.UNKNOWN
@@ -1657,6 +1774,17 @@ class BolnaEngine:
         ends at the agent's own limit (`call_terminate`, `TEST_CALL_MAX_SECONDS`)."""
         await self.end_call(handle)
 
+    # --- Calevate's test numbers (`campaigns/platform_line_answer.py`) ------------------
+
+    async def read_platform_line_answerer(self, cfg: AgentConfig) -> str | None:
+        raw = await self._find_agent(cfg)
+        return named_handle("bolna", raw) if raw is not None else None
+
+    async def converge_platform_line_answerer(self, cfg: AgentConfig) -> str:
+        from apps.api.engine.bolna_line import converge_line_answerer
+
+        return await converge_line_answerer(self, cfg)
+
     async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
         raise engine_lacks("transfer", engine=self.name)
 
@@ -1666,10 +1794,11 @@ class BolnaEngine:
             raise _bad_response("The voice platform described a call without its id.")
         call_id = named_handle("bolna", raw_id)
         raw_status = (_text(payload.get("status")) or "unknown").lower()
-        reason = _text(payload.get("termination_reason"))
-        if reason is None and raw_status == "balance-low":
-            # The status alone says the same (`api-reference/limits.md`, "Wallet & balance").
-            reason = "insufficient_balance"
+        # `balance-low` is the wallet being empty when the call was due (`concepts/glossary.md`),
+        # also on a record that names no reason.
+        reason = _text(payload.get("termination_reason")) or (
+            "insufficient_balance" if raw_status == "balance-low" else None
+        )
         telephony = _mapping(payload.get("telephony_data"))
         usage = _mapping(payload.get("usage_breakdown"))
         turns, unparsed = parse_transcript(payload.get("transcript"), call_id)
@@ -1695,6 +1824,15 @@ class BolnaEngine:
                 detail=f"Bolna ended a call with {reason}: every call meets the same refusal "
                 "until the account, its balance or its calling number is fixed",
                 episode=f"bolna:{reason}",
+            )
+        elif reason in _CROWDED_REASONS:
+            alert(
+                "CORE_LOGIC",
+                "bolna_call_limit_lower",
+                detail=f"Bolna refused a dial with {reason}: it was asked for more calls at once "
+                "than the account or the phone line takes. Nobody was rung and the call is tried "
+                "again; set Simultaneous calls on the Bolna account to Bolna's figure",
+                episode="bolna:call-limit",
             )
         elif reason in _PROVIDER_REASONS:
             alert(
@@ -1748,7 +1886,9 @@ class BolnaEngine:
             backup_usage=backups,
             billing=ran_on((spoken_by or "").lower()) if raw_status in _TERMINAL_RAW else None,
             tts_characters=_int(usage.get("synthesizer_characters")),
-            not_placed_reason="refused" if reason in _NEVER_DIALLED_REASONS else None,
+            not_placed_reason="refused"
+            if reason in _ACCOUNT_REASONS or (reason in _NEVER_DIALED and not duration)
+            else None,
             handoff=handoff,
             engine=self.name,
         )
@@ -1876,8 +2016,8 @@ class BolnaEngine:
                 f"/v2/agent/{raw}/executions",
                 route="/v2/agent/{id}/executions",
                 params={
-                    "from": start.isoformat(),
-                    "to": until.isoformat(),
+                    "from": _listing_moment(start, upper=False),
+                    "to": _listing_moment(until, upper=True),
                     "page_number": page,
                     "page_size": _PAGE_SIZE,
                     **filters,
@@ -2034,6 +2174,30 @@ class BolnaEngine:
             "then record the number from the voice platform's list.",
         )
 
+    async def number_applications(self) -> list[NumberApplication]:
+        """Every compliance application on the account (`compliance/list.md`): its id, the
+        business and GST number it was made for, and whether it is `submitted`, `accepted` or
+        `rejected`."""
+        require_capability("numbers", engine=self)
+        payload = await self.request("GET", "/compliance/list", route="/compliance/list")
+        found: list[NumberApplication] = []
+        for row in _rows(payload, "applications", "compliance_applications"):
+            ref = _text(row.get("id"))
+            if ref is None:
+                continue
+            status = row.get("status")
+            found.append(
+                NumberApplication(
+                    ref=ref,
+                    status=status if status in _APPLICATION_STATUSES else "unknown",
+                    business_name=_text(row.get("company_name")),
+                    gst_number=_text(row.get("gst_number")),
+                    rejection_reason=_text(row.get("rejection_reason")),
+                    submitted_at=_when(row.get("created_at")),
+                )
+            )
+        return found
+
     async def release_number(self, number: ProvisionedNumber) -> None:
         if self._number_id(number).startswith(_TRUNK_NUMBER):
             # The carrier rents it, not Bolna; taking it off the agent is all there is to do.
@@ -2054,6 +2218,10 @@ class BolnaEngine:
         for row in _rows(payload):
             e164, raw = _text(row.get("phone_number")), _text(row.get("id"))
             if e164 is None or raw is None or not e164.startswith("+"):
+                continue
+            if row.get("telephony_provider") == "whatsapp":
+                # Listed beside the phone lines once calling is on (`phone-numbers/get_all.md`),
+                # and an agent linked to one answers WhatsApp calls (`inbound/agent.md`).
                 continue
             agent = _text(row.get("agent_id"))
             held.append(
@@ -2084,7 +2252,10 @@ class BolnaEngine:
             )
             for trunk in _rows(payload, "trunks")
             for row in _rows(trunk, "numbers")
-            if (e164 := _text(row.get("e164")) or "").startswith("+")
+            # A number carries `is_deleted` (`trunks/list.md`, `TrunkNumber`); only trunks are
+            # said to be left out once deleted.
+            if row.get("is_deleted") is not True
+            and (e164 := _text(row.get("e164")) or "").startswith("+")
             and (raw := _text(row.get("id"))) is not None
         ]
 
@@ -2173,6 +2344,33 @@ class BolnaEngine:
             if (name := _text(row.get("provider_name"))) in _PROVIDER_KEYS and name is not None
         }
 
+    async def own_keys_held(
+        self, values: Mapping[str, str] | None = None
+    ) -> dict[str, tuple[str, KeyHeld]]:
+        """Our three keys as Bolna holds them now, by Bolna's provider name: our value for each
+        (empty when none is saved here) and whether Bolna holds it. A held key is judged ours by
+        its visible end, all Bolna shows of it; one shown entirely masked is taken as ours, as
+        nothing visible says otherwise.
+
+        `values` are the keys by setting name, for a caller that read them newer than this
+        process's settings."""
+        settings = get_settings()
+        shown = await self.installed_keys()
+        held: dict[str, tuple[str, KeyHeld]] = {}
+        for name, setting in _PROVIDER_KEYS.items():
+            stored = values.get(setting) if values is not None else None
+            value = (stored or getattr(settings, setting) or "").strip()
+            state: KeyHeld
+            if not value:
+                state = "unsaved"
+            elif name not in shown:
+                state = "absent"
+            else:
+                end = shown[name].lstrip("x*")
+                state = "ours" if not end or value.endswith(end) else "another"
+            held[name] = (value, state)
+        return held
+
     async def install_own_keys(
         self,
         values: Mapping[str, str] | None = None,
@@ -2183,25 +2381,20 @@ class BolnaEngine:
         billed at Bolna's own rates on top of its fee, so a gap is reported rather than passed
         over.
 
-        `values` are the keys by setting name, for a caller that read them newer than this
-        process's settings. `replace_settings` names the ones to replace whatever is there; a
-        key outside it whose visible end is ours is left, because replacing one is a delete and
-        an add and a call between the two runs on Bolna's. None replaces all three."""
-        settings = get_settings()
-        held = await self.installed_keys()
+        `replace_settings` names the ones to replace whatever is there; a key outside it that is
+        ours is left, because replacing one is a delete and an add and a call between the two
+        runs on Bolna's. None replaces all three."""
         installed: list[str] = []
         missing: list[str] = []
-        for name, setting in _PROVIDER_KEYS.items():
-            stored = values.get(setting) if values is not None else None
-            value = (stored or getattr(settings, setting) or "").strip()
-            if not value:
+        for name, (value, state) in (await self.own_keys_held(values)).items():
+            setting = _PROVIDER_KEYS[name]
+            if state == "unsaved":
                 missing.append(setting)
                 continue
-            if name in held:
-                end = held[name].lstrip("x*")
-                asked = replace_settings is None or setting in replace_settings
-                if not asked and (not end or value.endswith(end)):
-                    continue
+            asked = replace_settings is None or setting in replace_settings
+            if state == "ours" and not asked:
+                continue
+            if state != "absent":
                 await self.request(
                     "DELETE",
                     f"/providers/{name}",
@@ -2253,7 +2446,9 @@ class BolnaEngine:
             (p for p in _rows(listing, "providers") if _text(p.get("slug")) == provider), None
         )
         provider_id = _text(row.get("id")) if row is not None else None
-        if row is None or provider_id is None:
+        # Every provider is listed whatever the language; `is_supported` says whether it
+        # speaks this one (`voice/get_providers.md`).
+        if row is None or provider_id is None or row.get("is_supported") is False:
             return [], True
         found: list[tuple[str, dict[str, Any]]] = []
         whole = True
@@ -2436,6 +2631,42 @@ class BolnaEngine:
         """Our wallet in dollars and the calls we may run at once (`GET /user/me`)."""
         data = await self.request("GET", "/user/me", route="/user/me")
         return _usd(data.get("wallet")), _int(_mapping(data.get("concurrency")).get("max"))
+
+    # --- the live line, where the documents allow (`engine/bolna_line.py`) --------------
+
+    #: `forward_line` is the agent told to hand callers over, so a broken model may not
+    #: (`agents/service.line_forward_best_effort`).
+    forwards_line_by_agent: Final = True
+
+    async def hang_up_call(self, handle: str) -> None:
+        from apps.api.engine.bolna_line import hang_up_call
+
+        await hang_up_call(self, handle)
+
+    def ends_calls_from(self, *, own_line: str | None) -> bool:
+        from apps.api.engine.bolna_line import ends_calls_from
+
+        return ends_calls_from(own_line=own_line)
+
+    async def forward_line(
+        self,
+        ref: EngineAgentRef,
+        *,
+        phone_e164: str,
+        line: str,
+        opening_line: str,
+        system_prompt: str,
+    ) -> None:
+        from apps.api.engine.bolna_line import forward_line
+
+        await forward_line(
+            self,
+            ref,
+            phone_e164=phone_e164,
+            line=line,
+            opening_line=opening_line,
+            system_prompt=system_prompt,
+        )
 
 
 __all__ = [

@@ -23,24 +23,26 @@ import asyncio
 import functools
 import json
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
+from calevate_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 
 from apps.api.agents.engine_settings import check_agent_settings
 from apps.api.agents.publishing import engine_drift_for
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import acting_engine_name, acting_for, get_engine
+from apps.api.engine import acting_engine_name, acting_for, acting_on, known_engine
 from apps.api.engine.health import SPIKE_THRESHOLD, PlatformStatus, ReportsPlatformStatus
 from apps.api.healer import health, incidents, ledger, money, notices, proposals, protection
 from apps.api.healer import voice as voices
@@ -64,12 +66,13 @@ from apps.api.healer.playbooks import (
     in_shadow,
     may_run,
 )
+from apps.api.ops.maintenance import read_open_window
 from apps.api.reliability.engine_actions import check_agent_actions
 from apps.api.reliability.engine_webhooks import ensure_agent_webhook
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
 from apps.api.tenancy.engine_workspace import queue_workspace_provisioning, read_workspace_state
 from apps.workers import healer_watch, mistake_fix, voice_fallback
-from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk, rotating_page
 
 log = get_logger(__name__)
 
@@ -85,12 +88,13 @@ NOTICE_BATCH: Final = 25
 NOTICE_RETRY_WINDOW: Final = timedelta(minutes=30)
 #: How far back a new page alarm is still worth a WhatsApp.
 PAGE_FRESHNESS: Final = timedelta(hours=1)
-#: The scorer opens one platform incident when this many clients' lines break at once.
+#: The scorer opens an engine's outage incident when this many clients' lines on it break at
+#: once.
 OUTAGE_TENANTS: Final = 3
-#: Or when the voice platform failed this many requests in `OUTAGE_WINDOW_MIN` minutes.
+#: Or when that engine failed this many requests in `OUTAGE_WINDOW_MIN` minutes.
 OUTAGE_ENGINE_FAILURES: Final = 2 * SPIKE_THRESHOLD
 OUTAGE_WINDOW_MIN: Final = 10
-#: A platform that has answered without errors this long is considered back.
+#: An engine that has answered without errors this long is considered back.
 QUIET_MINUTES: Final = 15
 #: How long a restored line is watched before its incident closes.
 PROBATION: Final = timedelta(hours=2)
@@ -237,7 +241,7 @@ async def score_agent_health(ctx: dict[str, Any]) -> str:
                 )
             ).all()
         ]
-    broken_tenants: set[UUID] = set()
+    broken_tenants: dict[str, set[UUID]] = {}
     fleet = _FleetFindings()
     # Budgeted and resumed (`fleet_walk`): past `job_timeout` arq cancels the tick and never
     # retries it, so the newest accounts' agents would never be scored. A cut-short pass
@@ -255,8 +259,8 @@ async def score_agent_health(ctx: dict[str, Any]) -> str:
             )
             continue
         for verdict in scored.verdicts:
-            if verdict.broken:
-                broken_tenants.add(tenant_id)
+            for engine in scored.broken_engines.get(verdict.agent_id, ()):
+                broken_tenants.setdefault(engine, set()).add(tenant_id)
             await _open_for_verdict(tenant_id, verdict, tally)
         await _act_on_calls(tenant_id, scored, tally)
         fleet.take(tenant_id, scored)
@@ -287,6 +291,8 @@ class _TenantScore:
     failing_in_page_window: dict[UUID, str]
     objective: healer_watch.ObjectiveCounts
     drops: list[healer_watch.PublishDrop]
+    #: The engines each broken agent's calls run on: an outage is judged per engine.
+    broken_engines: dict[UUID, frozenset[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -332,6 +338,9 @@ async def _score_tenant(
         )
         objective = await healer_watch.objective_counts(session)
         drops = await healer_watch.publish_watch(session, tenant_id=tenant_id, now=now)
+        broken_engines = await protection.agent_engines(
+            session, [v.agent_id for v in verdicts if v.broken]
+        )
     return _TenantScore(
         verdicts=verdicts,
         silent=silent,
@@ -340,6 +349,7 @@ async def _score_tenant(
         failing_in_page_window=in_page,
         objective=objective,
         drops=drops,
+        broken_engines=broken_engines,
     )
 
 
@@ -362,9 +372,9 @@ async def _act_on_calls(tenant_id: UUID, scored: _TenantScore, tally: Counter[st
         if ring_backs < settings.healer_repeat_call_count:
             continue
         line_key = incidents.dedupe_key("line_protection", agent_id)
+        if await protection.outage_covers(tenant_id, agent_id):
+            continue
         async with untenanted_session() as session:
-            if await incidents.open_for(session, incidents.dedupe_key("engine_outage", "platform")):
-                continue
             if await incidents.resolved_since(session, line_key, found.last_at):
                 # A line check closed after the newest of these calls: they stay inside the
                 # counting window for an hour, and would open the same check every scoring.
@@ -427,11 +437,11 @@ async def _open_for_verdict(tenant_id: UUID, verdict: health.Verdict, tally: Cou
         return
     code = AGENT_LINE_BROKEN if verdict.broken else AGENT_HEALTH_DEGRADED
     playbook = PLAYBOOK_BY_TRIGGER[code]
+    if await protection.outage_covers(tenant_id, verdict.agent_id):
+        # The outage of its engine already holds the line; one agent's incident would only
+        # race it.
+        return
     async with untenanted_session() as session:
-        if await incidents.open_for(session, incidents.dedupe_key("engine_outage", "platform")):
-            # The platform incident already holds every line; one agent's incident would
-            # only race it.
-            return
         incident_id, opened = await incidents.open_incident(
             session,
             key=incidents.dedupe_key(playbook.key, verdict.agent_id),
@@ -468,7 +478,9 @@ async def _open_for_verdict(tenant_id: UUID, verdict: health.Verdict, tally: Cou
             )
 
 
-async def _engine_failures(minutes: int) -> int:
+async def _engine_failures(minutes: int, engine: str) -> int:
+    """The requests `engine` failed in the last `minutes` (`engine/health.py` counts them under
+    the adapter that made each request, whichever engine is selected)."""
     async with untenanted_session() as session:
         value = (
             await session.execute(
@@ -477,23 +489,47 @@ async def _engine_failures(minutes: int) -> int:
                     "platform_engine_health WHERE engine = :engine AND bucket_start >= "
                     "date_trunc('minute', now()) - make_interval(mins => :minutes)"
                 ),
-                {"engine": get_settings().engine, "minutes": minutes},
+                {"engine": engine, "minutes": minutes},
             )
         ).scalar_one()
     return int(value)
 
 
-async def platform_status() -> PlatformStatus | None:
-    """The voice platform's own reading of its health, or None when its adapter publishes
-    none. Never raises: the scorer must run whatever the platform's status page does."""
-    engine = get_engine()
-    if not isinstance(engine, ReportsPlatformStatus):
+async def platform_status(engine: str) -> PlatformStatus | None:
+    """`engine`'s own reading of its health, or None when its adapter publishes none (only
+    ThinnestAI does). Never raises: the scorer must run whatever the status page does."""
+    adapter: object = known_engine(engine)
+    if not isinstance(adapter, ReportsPlatformStatus):
         return None
     try:
-        return await engine.platform_status()
+        return await adapter.platform_status()
     except Exception as exc:
-        log.warning("healer_platform_status_unreadable", extra={"error": type(exc).__name__})
+        log.warning(
+            "healer_platform_status_unreadable",
+            extra={"engine": engine, "error": type(exc).__name__},
+        )
         return PlatformStatus(reachable=False)
+
+
+async def _watched_engines(also: Iterable[str]) -> list[str]:
+    """The engines an outage is judged on: the selected one, every engine an agent, line or
+    campaign of ours has not been moved off (D-1097), any that failed a request inside the
+    outage window, and any a broken line was found on. Selected first."""
+    selected = get_settings().engine
+    async with untenanted_session() as session:
+        found = (
+            await session.execute(
+                text(
+                    "SELECT engine FROM engine_agent_routes WHERE active AND left_at IS NULL "
+                    "UNION SELECT engine FROM platform_engine_health WHERE bucket_start >= "
+                    "date_trunc('minute', now()) - make_interval(mins => :minutes)"
+                ),
+                {"minutes": OUTAGE_WINDOW_MIN},
+            )
+        ).scalars()
+        named = {str(e) for e in found}
+    others = (named | set(also)) & SELECTABLE_ENGINES
+    return [selected, *sorted(others - {selected})]
 
 
 def _status_words(status: PlatformStatus | None) -> str:
@@ -567,12 +603,22 @@ async def _detect_voice_domains(fleet: _FleetFindings, tally: Counter[str]) -> N
 
 
 async def _detect_outage(
-    broken_tenants: set[UUID], tally: Counter[str], *, fleet: _FleetFindings | None = None
+    broken_tenants: dict[str, set[UUID]],
+    tally: Counter[str],
+    *,
+    fleet: _FleetFindings | None = None,
 ) -> None:
+    """Judge each watched engine apart: one engine failing holds only the lines on it, and an
+    engine still carrying agents after a switch is watched as closely as the selected one."""
     if fleet is not None:
         await _detect_voice_domains(fleet, tally)
-    failures = await _engine_failures(OUTAGE_WINDOW_MIN)
-    status = await platform_status()
+    for engine in await _watched_engines(broken_tenants):
+        await _detect_engine_outage(engine, broken_tenants.get(engine, set()), tally)
+
+
+async def _detect_engine_outage(engine: str, broken: set[UUID], tally: Counter[str]) -> None:
+    failures = await _engine_failures(OUTAGE_WINDOW_MIN, engine)
+    status = await platform_status(engine)
     platform_says_down = status is not None and status.calls_operational is False
     if status is not None and status.data_operational is False and not platform_says_down:
         alert(
@@ -582,19 +628,24 @@ async def _detect_outage(
                 f"{_status_words(status)} Calls are reported working; records such as call "
                 "results may arrive late. The reconciliation sweeps catch up once it clears."
             ),
-            engine=get_settings().engine,
+            engine=engine,
+            episode=engine,
         )
     if (
-        len(broken_tenants) < OUTAGE_TENANTS
+        len(broken) < OUTAGE_TENANTS
         and failures < OUTAGE_ENGINE_FAILURES
         and not platform_says_down
     ):
         return
     async with untenanted_session() as session:
+        if engine in await incidents.open_outages(session):
+            # Already open, possibly under the key an incident opened before outages were
+            # kept per engine.
+            return
         _, opened = await incidents.open_incident(
             session,
-            key=incidents.dedupe_key("engine_outage", "platform"),
-            playbook="engine_outage",
+            key=incidents.outage_key(engine),
+            playbook=incidents.OUTAGE_PLAYBOOK,
             trigger_code=ENGINE_PLATFORM_OUTAGE,
             scope="platform",
             component="calls",
@@ -606,13 +657,14 @@ async def _detect_outage(
             "CORE_LOGIC",
             "engine_platform_outage",
             detail=(
-                f"{len(broken_tenants)} client(s) with broken lines and {failures} failed "
-                f"voice-platform requests in {OUTAGE_WINDOW_MIN} minutes. "
-                f"{_status_words(status)} Calls are never moved by "
+                f"{len(broken)} client(s) with broken lines on this engine and {failures} failed "
+                f"requests to it in {OUTAGE_WINDOW_MIN} minutes. "
+                f"{_status_words(status)} Calls are never moved to another engine by "
                 "themselves: if it will be hours, Switch engine shows whether another is ready. "
-                "Every line is being protected and the status page is posted."
+                "Every line on this engine is being protected and the status page is posted."
             ),
-            engine=get_settings().engine,
+            engine=engine,
+            episode=engine,
         )
 
 
@@ -689,6 +741,11 @@ async def _advance_due(tally: Counter[str]) -> None:
     async with untenanted_session() as session:
         due = await incidents.claim_due(session, limit=INCIDENT_BATCH)
         acted = await healer_watch.actions_recent(session) if due else 0
+        window = await read_open_window(session) if due else None
+    # A draining or active window has every answering agent speaking the maintenance message
+    # and refuses every publish (`agents/service`): a repair would either hold the line over
+    # that message or fail its publish and page a person for a refusal that is by design.
+    in_maintenance = window is not None and window.state in ("draining", "active")
     tripped = acted > get_settings().healer_action_breaker_count
     if tripped:
         alert(
@@ -708,6 +765,10 @@ async def _advance_due(tally: Counter[str]) -> None:
         if tripped and playbook.automatic and playbook.pausable:
             await _paused(incident, why="stopped by the action breaker")
             tally["breaker"] += 1
+            continue
+        if in_maintenance and playbook.automatic and playbook.pausable:
+            await _paused(incident, why="held for the maintenance window")
+            tally["maintenance"] += 1
             continue
         if (
             playbook.key not in (VOICE_FALLBACK, CALL_MISTAKE_FIX)
@@ -1303,7 +1364,14 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
         await _advance(incident, state="mitigated", next_in_s=15 * 60)
         return
     reads_back = await _agent_reads_back(incident.tenant_id, incident.agent_id)
-    quiet = await _engine_failures(QUIET_MINUTES) == 0
+    async with tenant_session(incident.tenant_id) as session:
+        engines = await protection.agent_engines(session, [incident.agent_id])
+    quiet = all(
+        [
+            await _engine_failures(QUIET_MINUTES, engine) == 0
+            for engine in engines[incident.agent_id]
+        ]
+    )
     await _record(
         playbook=incident.playbook,
         step="verify",
@@ -1360,7 +1428,14 @@ async def _probation_step(incident: Incident, *, now: datetime) -> None:
 async def restore_by_person(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> None:
     """A person gave the line back (console or the client's own button)."""
     if incident.scope == "platform":
-        await _restore_platform(incident, actor_type=actor_type, actor_id=actor_id)
+        failed = await _restore_platform(incident, actor_type=actor_type, actor_id=actor_id)
+        if failed:
+            # Not resolved: the incident is what lets the lines still held be given back.
+            raise ProblemError.conflict(
+                "outage_restore_incomplete",
+                f"{failed} line(s) could not be given back yet; the others were.",
+                remediation="Try again in a few minutes.",
+            )
     elif incident.agent_id is not None and incident.tenant_id is not None:
         await _restore(incident, actor_type=actor_type, actor_id=actor_id)
     async with untenanted_session() as session:
@@ -1374,7 +1449,7 @@ async def restore_by_person(incident: Incident, *, actor_type: str, actor_id: UU
         )
 
 
-# --- the platform outage ----------------------------------------------------------------------
+# --- an engine's outage -----------------------------------------------------------------------
 
 
 async def _platform_tenants() -> list[UUID]:
@@ -1388,23 +1463,28 @@ async def _platform_tenants() -> list[UUID]:
 
 
 async def _engine_outage(incident: Incident) -> None:
+    """Hold the lines on the incident's own engine, watch that engine, and give back what it
+    held once that engine is quiet. Lines on any other engine are never touched."""
+    async with untenanted_session() as session:
+        engine = await incidents.outage_engine(session, incident)
     if incident.state in ("open", "mitigated") and incident.last_outcome != "restoring":
         held = failed = 0
         for tenant_id in await _platform_tenants():
             async with tenant_session(tenant_id) as session:
-                agents = await protection.live_answering_agents(session)
+                agents = await protection.live_answering_agents(session, engine=engine)
             for agent_id in agents:
                 try:
                     async with tenant_session(tenant_id) as session:
                         if await protection.healer_holds_line(session, agent_id=agent_id):
                             continue
-                        await protection.protect_agent(
-                            session,
-                            tenant_id=tenant_id,
-                            incident_id=incident.id,
-                            agent_id=agent_id,
-                            kind="platform_outage",
-                        )
+                        with acting_on(engine):
+                            await protection.protect_agent(
+                                session,
+                                tenant_id=tenant_id,
+                                incident_id=incident.id,
+                                agent_id=agent_id,
+                                kind="platform_outage",
+                            )
                     held += 1
                 except Exception as exc:
                     failed += 1
@@ -1418,30 +1498,48 @@ async def _engine_outage(incident: Incident) -> None:
                 step="protect",
                 outcome="ok" if not failed else "failed",
                 incident_id=incident.id,
-                detail=f"held={held} failed={failed}",
+                detail=f"engine={engine} held={held} failed={failed}",
             )
     if incident.state == "open":
         await _advance(
             incident, state="mitigated", next_in_s=5 * 60, outcome="held", attempted=True
         )
         return
-    quiet = await _engine_failures(QUIET_MINUTES) == 0
+    quiet = await _engine_failures(QUIET_MINUTES, engine) == 0
+    # The engine's own word that calls are down opens this incident (`_detect_outage`), so
+    # it also keeps it open: with every line on it held few requests reach it, and a quiet
+    # error count alone would give the lines back into the fault, for the next scoring to
+    # hold them all again.
+    status = await platform_status(engine)
+    reports_down = status is not None and status.calls_operational is False
+    back = quiet and not reports_down
     await _record(
         playbook=incident.playbook,
         step="verify",
-        outcome="ok" if quiet else "failed",
+        outcome="ok" if back else "failed",
         incident_id=incident.id,
-        detail=f"platform_quiet={quiet}",
+        detail=f"engine={engine} platform_quiet={quiet} platform_reports_down={reports_down}",
     )
-    if not quiet:
-        await _advance(incident, state="mitigated", next_in_s=5 * 60)
+    if not back:
+        # "held" re-arms the hold above, which a partial restore's "restoring" turned off.
+        await _advance(incident, state="mitigated", next_in_s=5 * 60, outcome="held")
         return
-    await _restore_platform(incident, actor_type="healer", actor_id=None)
+    if await _restore_platform(incident, actor_type="healer", actor_id=None):
+        # Lines still held: resolving would leave them held with nothing coming back.
+        await _advance(incident, state="mitigated", next_in_s=5 * 60, outcome="restoring")
+        return
     await _advance(incident, state="resolved", next_in_s=None, outcome="verified")
 
 
-async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> None:
-    restored = 0
+async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> int:
+    """Give back every line this outage held, and only those: its own client rows. Returns
+    how many could not be given back.
+
+    Each agent in its own transaction: `restore_agent` publishes, and a publish one agent's
+    configuration refuses must neither roll back the agents restored before it nor leave
+    every account after it held. A failed agent keeps its open row, so the next attempt
+    picks up exactly the lines still held."""
+    restored = failed = 0
     for tenant_id in await _platform_tenants():
         async with tenant_session(tenant_id) as session:
             agents = [
@@ -1456,20 +1554,29 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
                     )
                 ).all()
             ]
-            for agent_id in agents:
-                await protection.restore_agent(
-                    session, tenant_id=tenant_id, incident_id=incident.id, agent_id=agent_id
-                )
+        for agent_id in agents:
+            try:
+                async with tenant_session(tenant_id) as session:
+                    await protection.restore_agent(
+                        session, tenant_id=tenant_id, incident_id=incident.id, agent_id=agent_id
+                    )
                 restored += 1
+            except Exception as exc:
+                failed += 1
+                log.warning(
+                    "healer_outage_restore_failed",
+                    extra={"agent_id": str(agent_id), "error": type(exc).__name__},
+                )
     await _record(
         playbook=incident.playbook,
         step="restore",
-        outcome="ok",
+        outcome="ok" if not failed else "failed",
         incident_id=incident.id,
-        detail=f"restored={restored}",
+        detail=f"restored={restored} failed={failed}",
         actor_type=actor_type,
         actor_id=actor_id,
     )
+    return failed
 
 
 _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
@@ -1645,21 +1752,27 @@ class NoticeDeliveryError(RuntimeError):
     """One tick left client notices unsent: counts by kind, ids are on the log lines."""
 
 
-async def _deliver_client_notices(tally: Counter[str]) -> None:
+#: The notice walk's `fleet_walk` cursor. An account whose notice is still being retried, or
+#: whose row keeps failing, stays on the worklist; each tick starts after the last account
+#: reached so those accounts cannot hold every slot of `NOTICE_BATCH`.
+NOTICE_WALK: Final = "healer-notices"
+_NOTICE_TENANTS = text(
+    "SELECT DISTINCT tenant_id FROM heal_client_incidents WHERE (notified_at IS NULL OR "
+    "(state = 'resolved' AND restored_notified_at IS NULL AND notified_by IS DISTINCT FROM "
+    "'dashboard')) AND (CAST(:after AS uuid) IS NULL OR tenant_id > CAST(:after AS uuid)) "
+    "ORDER BY tenant_id LIMIT :n"
+)
+
+
+async def _notice_tenants(after: str | None, limit: int) -> list[UUID]:
     async with untenanted_session() as session:
-        tenants = [
-            UUID(str(r[0]))
-            for r in (
-                await session.execute(
-                    text(
-                        "SELECT DISTINCT tenant_id FROM heal_client_incidents WHERE "
-                        "notified_at IS NULL OR (state = 'resolved' AND restored_notified_at "
-                        "IS NULL AND notified_by IS DISTINCT FROM 'dashboard') LIMIT :n"
-                    ),
-                    {"n": NOTICE_BATCH},
-                )
-            ).all()
-        ]
+        rows = await session.execute(_NOTICE_TENANTS, {"after": after, "n": limit})
+        return [UUID(str(r[0])) for r in rows.all()]
+
+
+async def _deliver_client_notices(tally: Counter[str]) -> None:
+    tenants = await rotating_page(NOTICE_WALK, _notice_tenants, limit=NOTICE_BATCH)
+    cursor = WalkCursor(NOTICE_WALK)
     failures: Counter[str] = Counter()
     for tenant_id in tenants:
         try:
@@ -1670,6 +1783,7 @@ async def _deliver_client_notices(tally: Counter[str]) -> None:
                 "healer_notice_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
             )
+        await cursor.reached(tenant_id)
     tally.update(failures)
     if failures:
         # Caught per account so one cannot stop the rest, which also kept every failure

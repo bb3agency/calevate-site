@@ -648,6 +648,27 @@ async def test_queue_read_marks_the_row_and_promises_the_job(s3: FakeS3) -> None
     assert (await _upload_row(tenant_id, row["id"]))["read_state"] == "reading"
 
 
+async def test_read_again_while_reading_queues_no_second_read(s3: FakeS3) -> None:
+    """Two Read it again presses (two tabs, a double tap, Pip and the screen) would read the
+    same PDF twice side by side and pay for its scanned pages twice."""
+    tenant_id, _agent = await _tenant_with_published_agent()
+    row = await _pdf_upload(tenant_id, _pdf(PRICE_PAGE))
+    for _press in range(2):
+        async with tenant_session(tenant_id) as session:
+            await queue_read(session, tenant_id=tenant_id, source_id=row["source_id"], force=True)
+    async with tenant_session(tenant_id) as session:
+        queued = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM outbox_messages "
+                    "WHERE job = :j AND payload->>'source_id' = :s"
+                ),
+                {"j": READ_KB_UPLOAD_JOB, "s": str(row["source_id"])},
+            )
+        ).scalar()
+    assert queued == 1
+
+
 async def test_readiness_counts_a_pdf_once_its_words_reach_the_agents(s3: FakeS3) -> None:
     from apps.api.agents.readiness import knowledge_items
 

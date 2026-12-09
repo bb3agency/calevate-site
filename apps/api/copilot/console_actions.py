@@ -3102,12 +3102,11 @@ async def _plan_number_buy(
     the city. The number is signed into the proposal and shown masked — the model never
     holds a full number."""
     from apps.api.campaigns import engine_numbers
-    from apps.api.campaigns.engine_number_purchase import purchase_readiness
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
+    from apps.api.campaigns.engine_number_purchase import clients_buy_numbers, purchase_readiness
     from apps.workers.redaction import redact
 
     parsed = parse_args(_NumberBuyArgs, args)
-    if not engine_has_workspaces():
+    if not clients_buy_numbers():
         raise WriteRefusedError("numbers are not bought in the app on this account's phone system")
     readiness = await purchase_readiness(session, tenant_id=actor.tenant_id)
     if readiness.step != "ready":

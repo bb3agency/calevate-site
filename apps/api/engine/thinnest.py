@@ -3021,7 +3021,10 @@ class ThinnestEngine:
         raw_call, workspace = self._at(handle)
         try:
             await self._request(
-                "DELETE", f"/calls/{raw_call}", route="/calls/{id}", workspace=workspace
+                "DELETE",
+                f"/calls/{quote(raw_call, safe='')}",
+                route="/calls/{id}",
+                workspace=workspace,
             )
         except EngineRejectedError as exc:
             if exc.vendor_status != 409:
@@ -3702,7 +3705,10 @@ class ThinnestEngine:
         try:
             raw_call, workspace = self._at(call_id)
             report = await self._request(
-                "DELETE", f"/calls/{raw_call}", route="/calls/{id}", workspace=workspace
+                "DELETE",
+                f"/calls/{quote(raw_call, safe='')}",
+                route="/calls/{id}",
+                workspace=workspace,
             )
         except EngineRejectedError as exc:
             if exc.vendor_status != 409:
@@ -3941,7 +3947,7 @@ class ThinnestEngine:
             try:
                 await self._request(
                     "DELETE",
-                    f"/agents/{raw}/knowledge/{handle}",
+                    f"/agents/{raw}/knowledge/{quote(handle, safe='')}",
                     route="/agents/{ref}/knowledge/{kb}",
                     workspace=workspace,
                     absent_is_success=True,
@@ -3968,7 +3974,7 @@ class ThinnestEngine:
             try:
                 await self._request(
                     "DELETE",
-                    f"/agents/{raw}/knowledge/{handle}",
+                    f"/agents/{raw}/knowledge/{quote(handle, safe='')}",
                     route="/agents/{ref}/knowledge/{kb}",
                     workspace=workspace,
                 )
@@ -4594,7 +4600,7 @@ class ThinnestEngine:
         place, and `workers/engine_delivery` keeps its fallbacks for when it does."""
         raw_call, workspace = self._at(call_id)
         payload = await self._request(
-            "GET", f"/calls/{raw_call}", route="/calls/{id}", workspace=workspace
+            "GET", f"/calls/{quote(raw_call, safe='')}", route="/calls/{id}", workspace=workspace
         )
         return self._snapshot(payload, workspace=workspace, fallback_id=call_id).model_copy(
             update={

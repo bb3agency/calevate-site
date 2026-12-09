@@ -51,6 +51,7 @@ from apps.api.tenancy.signup_routes import router as signup_router
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.signup_support import signup_terms_body
 
 WEBHOOK_SECRET = "whsec_razorpay_test_secret"
 
@@ -110,6 +111,7 @@ def _signup_body(**overrides: Any) -> dict[str, Any]:
         "business_name": "Sunrise Dental",
         "slug": f"sun-{uuid.uuid4().hex[:8]}",
         "vertical_template": "clinic",
+        **signup_terms_body(),
     }
     body.update(overrides)
     return body
@@ -276,7 +278,7 @@ async def test_a_slug_is_derived_from_the_business_name_when_none_is_given() -> 
         response = await http.post(
             "/v1/auth/signup",
             headers=_headers(token),
-            json={"business_name": name, "vertical_template": "clinic"},
+            json={"business_name": name, "vertical_template": "clinic", **signup_terms_body()},
         )
     assert response.status_code == 201, response.text
     assert response.json()["slug"] == signup_service.derive_slug(name)

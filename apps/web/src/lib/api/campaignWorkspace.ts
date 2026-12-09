@@ -96,17 +96,40 @@ export function useSaveMainTask(session: Session, campaignId: string) {
   );
 }
 
-/** A script to save; `proposalId` names the Pip draft it keeps, settled by the same save.
- *  `editedFrom` is the script it was edited from: what Pip or a colleague saved since is kept. */
-export type CampaignScriptSave = { script: CallScript; editedFrom: CallScript; proposalId?: string };
+/**
+ * A script to save. `expectedDigest` is the workspace's `script_digest` the editor opened and
+ * `editedFrom` the script it showed then: what Pip or a colleague saved since is kept, and the
+ * save is refused (`script_changed_elsewhere`) only where a person changed the same words.
+ * `proposalId` names the Pip draft it keeps, settled by the same save.
+ */
+export type CampaignScriptSave = {
+  script: CallScript;
+  expectedDigest: string;
+  editedFrom: CallScript;
+  proposalId?: string;
+};
 
 export function useSaveCampaignScript(session: Session, campaignId: string) {
-  return useWorkspaceMutation(session, campaignId, ({ script, editedFrom, proposalId }: CampaignScriptSave) =>
-    apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/script`, {
-      method: "PUT",
-      body: { script, edited_from: editedFrom, ...(proposalId ? { proposal_id: proposalId } : {}) },
-    }),
+  return useWorkspaceMutation(
+    session,
+    campaignId,
+    ({ script, expectedDigest, editedFrom, proposalId }: CampaignScriptSave) =>
+      apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/script`, {
+        method: "PUT",
+        body: {
+          script,
+          expected_digest: expectedDigest,
+          edited_from: editedFrom,
+          ...(proposalId ? { proposal_id: proposalId } : {}),
+        },
+      }),
   );
+}
+
+/** Read the workspace again, as a refused stale save asks; resolves once the newer copy is in. */
+export function useReloadCampaignWorkspace(session: Session, campaignId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: workspaceKey(session.orgSlug, campaignId) });
 }
 
 /** Put back one saved version, or the owner's own last one (`scriptVersions.ts`). */

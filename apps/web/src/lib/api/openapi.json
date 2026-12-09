@@ -4132,6 +4132,11 @@
             "title": "Caller Memory Paused",
             "type": "boolean"
           },
+          "caller_memory_recaps": {
+            "default": false,
+            "title": "Caller Memory Recaps",
+            "type": "boolean"
+          },
           "caller_memory_statement": {
             "anyOf": [
               {
@@ -15096,6 +15101,13 @@
               }
             ]
           },
+          "confirmed_clis": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confirmed Clis",
+            "type": "array"
+          },
           "declared_clis": {
             "items": {
               "type": "string"
@@ -15150,6 +15162,13 @@
             ],
             "title": "State"
           },
+          "unconfirmed_rented": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unconfirmed Rented",
+            "type": "array"
+          },
           "undeclared_clis": {
             "items": {
               "type": "string"
@@ -15167,6 +15186,8 @@
           "attested_version",
           "effective",
           "rented_numbers",
+          "confirmed_clis",
+          "unconfirmed_rented",
           "undeclared_clis",
           "applies",
           "enforced_from",
@@ -15177,6 +15198,38 @@
           "attestation_sha256"
         ],
         "title": "CallingNumberDeclarationOut",
+        "type": "object"
+      },
+      "CallingNumbersAtPurchaseIn": {
+        "additionalProperties": false,
+        "description": "The calling-numbers confirmation ticked on the purchase (D-941, D-1116): the same\nstatement as the calling-numbers screen, over the numbers it listed, which are those\nalready confirmed plus the one being bought.",
+        "properties": {
+          "attestation_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Attestation Sha256",
+            "type": "string"
+          },
+          "attestation_version": {
+            "title": "Attestation Version",
+            "type": "integer"
+          },
+          "declared_clis": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Declared Clis",
+            "type": "array"
+          }
+        },
+        "required": [
+          "declared_clis",
+          "attestation_version",
+          "attestation_sha256"
+        ],
+        "title": "CallingNumbersAtPurchaseIn",
         "type": "object"
       },
       "CallsKeptOut": {
@@ -30703,6 +30756,10 @@
       "FallbackPhoneOut": {
         "additionalProperties": false,
         "properties": {
+          "forwarding_best_effort": {
+            "title": "Forwarding Best Effort",
+            "type": "boolean"
+          },
           "forwarding_supported": {
             "title": "Forwarding Supported",
             "type": "boolean"
@@ -30734,7 +30791,8 @@
         "required": [
           "phone_e164",
           "updated_at",
-          "forwarding_supported"
+          "forwarding_supported",
+          "forwarding_best_effort"
         ],
         "title": "FallbackPhoneOut",
         "type": "object"
@@ -35424,6 +35482,15 @@
             "title": "Escalated Incidents",
             "type": "integer"
           },
+          "line_forwarding": {
+            "enum": [
+              "forwarded",
+              "best_effort",
+              "message"
+            ],
+            "title": "Line Forwarding",
+            "type": "string"
+          },
           "metrics": {
             "$ref": "#/components/schemas/HealerMetricsOut"
           },
@@ -35465,6 +35532,7 @@
         },
         "required": [
           "enabled",
+          "line_forwarding",
           "paused",
           "unknown_paused",
           "shadow",
@@ -37604,6 +37672,11 @@
               }
             ]
           },
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -37621,7 +37694,8 @@
           }
         },
         "required": [
-          "script"
+          "script",
+          "expected_version"
         ],
         "title": "InboundLineScriptIn",
         "type": "object"
@@ -37754,6 +37828,17 @@
               }
             ],
             "title": "Component"
+          },
+          "engine_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Label"
           },
           "escalated_at": {
             "anyOf": [
@@ -50011,6 +50096,36 @@
         "title": "OwnModelOut",
         "type": "object"
       },
+      "OwnNumberIn": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "maxLength": 20,
+            "minLength": 8,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "OwnNumberIn",
+        "type": "object"
+      },
+      "OwnNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attested"
+        ],
+        "title": "OwnNumberOut",
+        "type": "object"
+      },
       "OwnNumbersStatusOut": {
         "additionalProperties": false,
         "description": "Where this account stands on the way to buying a number, in the screen's order.",
@@ -50040,6 +50155,15 @@
               }
             ],
             "title": "Blocker"
+          },
+          "business_details_by": {
+            "default": "client",
+            "enum": [
+              "client",
+              "our_team"
+            ],
+            "title": "Business Details By",
+            "type": "string"
           },
           "business_review_note": {
             "anyOf": [
@@ -56893,6 +57017,16 @@
             ],
             "title": "Agent Id"
           },
+          "calling_numbers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallingNumbersAtPurchaseIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "direction": {
             "default": "both",
             "enum": [
@@ -56947,6 +57081,11 @@
           "attachment": {
             "title": "Attachment",
             "type": "string"
+          },
+          "calling_number_confirmed": {
+            "default": false,
+            "title": "Calling Number Confirmed",
+            "type": "boolean"
           },
           "e164": {
             "title": "E164",
@@ -62935,6 +63074,12 @@
               }
             ]
           },
+          "expected_digest": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Expected Digest",
+            "type": "string"
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -62952,7 +63097,8 @@
           }
         },
         "required": [
-          "script"
+          "script",
+          "expected_digest"
         ],
         "title": "ScriptIn",
         "type": "object"
@@ -64875,6 +65021,33 @@
         "title": "SignInOptionsOut",
         "type": "object"
       },
+      "SignupAgreementsIn": {
+        "additionalProperties": false,
+        "description": "The first tick: every agreement, at the version the form was served.",
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/SignupDocumentIn"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Documents",
+            "type": "array"
+          },
+          "statement_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Statement Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documents",
+          "statement_version"
+        ],
+        "title": "SignupAgreementsIn",
+        "type": "object"
+      },
       "SignupCompleteIn": {
         "additionalProperties": false,
         "properties": {
@@ -64931,9 +65104,65 @@
         "title": "SignupCompleteOut",
         "type": "object"
       },
+      "SignupDocumentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "version"
+        ],
+        "title": "SignupDocumentIn",
+        "type": "object"
+      },
+      "SignupDocumentOut": {
+        "additionalProperties": false,
+        "description": "One agreement the signup form asks for, at the version a signup must echo.",
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "href",
+          "version"
+        ],
+        "title": "SignupDocumentOut",
+        "type": "object"
+      },
       "SignupIn": {
         "additionalProperties": false,
         "properties": {
+          "agreements": {
+            "$ref": "#/components/schemas/SignupAgreementsIn"
+          },
           "billing_email": {
             "anyOf": [
               {
@@ -64973,6 +65202,9 @@
             "title": "Plan Tier",
             "type": "string"
           },
+          "pledge": {
+            "$ref": "#/components/schemas/SignupPledgeIn"
+          },
           "slug": {
             "anyOf": [
               {
@@ -64994,7 +65226,9 @@
         },
         "required": [
           "business_name",
-          "vertical_template"
+          "vertical_template",
+          "agreements",
+          "pledge"
         ],
         "title": "SignupIn",
         "type": "object"
@@ -65047,6 +65281,28 @@
         "title": "SignupOut",
         "type": "object"
       },
+      "SignupPledgeIn": {
+        "additionalProperties": false,
+        "description": "The second tick: the no-cold-calls pledge, as the form was served it.",
+        "properties": {
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "text_sha256"
+        ],
+        "title": "SignupPledgeIn",
+        "type": "object"
+      },
       "SignupStartIn": {
         "additionalProperties": false,
         "properties": {
@@ -65060,6 +65316,49 @@
           "email"
         ],
         "title": "SignupStartIn",
+        "type": "object"
+      },
+      "SignupTermsOut": {
+        "additionalProperties": false,
+        "description": "What the signup form's two ticks agree to (D-855: two promises, two ticks).\n\nEvery string is the server's, so the versions a signup echoes are the ones the person\nwas shown, and a form left open across a publication is refused rather than recorded.",
+        "properties": {
+          "acceptance_statement": {
+            "title": "Acceptance Statement",
+            "type": "string"
+          },
+          "acceptance_statement_version": {
+            "title": "Acceptance Statement Version",
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/SignupDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "pledge_text": {
+            "title": "Pledge Text",
+            "type": "string"
+          },
+          "pledge_text_sha256": {
+            "title": "Pledge Text Sha256",
+            "type": "string"
+          },
+          "pledge_version": {
+            "title": "Pledge Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documents",
+          "acceptance_statement",
+          "acceptance_statement_version",
+          "pledge_version",
+          "pledge_text",
+          "pledge_text_sha256"
+        ],
+        "title": "SignupTermsOut",
         "type": "object"
       },
       "SizeOut": {
@@ -71869,17 +72168,6 @@
             "default": 0,
             "title": "Waiting Tests",
             "type": "integer"
-          },
-          "waiting_update": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waiting Update"
           }
         },
         "required": [
@@ -77063,6 +77351,33 @@
             "title": "Due At",
             "type": "string"
           },
+          "email_unconfirmed": {
+            "title": "Email Unconfirmed",
+            "type": "boolean"
+          },
+          "emailed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailed At"
+          },
+          "emailed_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailed To"
+          },
           "holder": {
             "title": "Holder",
             "type": "string"
@@ -77166,6 +77481,9 @@
           "opened_at",
           "due_at",
           "requested_at",
+          "emailed_to",
+          "emailed_at",
+          "email_unconfirmed",
           "vendor_reference",
           "answered_at",
           "note"
@@ -81148,6 +81466,10 @@
             "title": "Script Details",
             "type": "array"
           },
+          "script_digest": {
+            "title": "Script Digest",
+            "type": "string"
+          },
           "script_live_version": {
             "anyOf": [
               {
@@ -81190,7 +81512,8 @@
           "script",
           "script_live_version",
           "proposal",
-          "source_ids"
+          "source_ids",
+          "script_digest"
         ],
         "title": "WorkspaceOut",
         "type": "object"
@@ -97232,7 +97555,7 @@
     },
     "/v1/agents/{agent_id}/restore": {
       "post": {
-        "description": "It comes back INACTIVE, not active. Nothing can prove the voice platform still holds a retired agent's configuration, and the only thing that establishes it is a publish \u2014 so activate it afterwards, deliberately.",
+        "description": "It comes back INACTIVE, not active: ready, not taking calls. The restore republishes it, the account's knowledge included, and answers only once that publish has succeeded; a refused publish leaves the agent archived and its problem is the answer. Activate it afterwards, deliberately.",
         "operationId": "restore_agent_route_v1_agents__agent_id__restore_post",
         "parameters": [
           {
@@ -101337,7 +101660,7 @@
     },
     "/v1/auth/signup": {
       "post": {
-        "description": "The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853).",
+        "description": "The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853). The agreements and the no-cold-calls pledge the form showed (`GET /v1/public/signup-terms`) are recorded in the same transaction, accepted by the new owner; a version that is no longer current is refused and no account is made.",
         "operationId": "signup_v1_auth_signup_post",
         "requestBody": {
           "content": {
@@ -106327,7 +106650,7 @@
     },
     "/v1/campaigns/{campaign_id}/opening-test/undo": {
       "post": {
-        "description": "Saved in its own transaction, then put on the calls as any script save is.",
+        "description": "Saved in its own transaction, then put on the calls through the script Save's own\nput-live: past the script checks, and queued while the engine is not answering.",
         "operationId": "undo_opening_v1_campaigns__campaign_id__opening_test_undo_post",
         "parameters": [
           {
@@ -106942,6 +107265,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The script changed since the editor opened it"
           },
           "default": {
             "content": {
@@ -108202,7 +108528,7 @@
     },
     "/v1/campaigns/{campaign_id}/test-calls/{call_id}/end": {
       "post": {
-        "description": "Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the engine cannot end calls.",
+        "description": "Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the call's engine or line cannot end it, `call_not_endable_yet` when it cannot be ended until it connects.",
         "operationId": "end_campaign_test_call_v1_campaigns__campaign_id__test_calls__call_id__end_post",
         "parameters": [
           {
@@ -115527,6 +115853,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The script changed since the editor opened it"
           },
           "422": {
             "content": {
@@ -128983,6 +129312,34 @@
         ]
       }
     },
+    "/v1/public/signup-terms": {
+      "get": {
+        "description": "The four agreements with their current versions and the wording the owner agrees to, and the current no-cold-calls pledge. `POST /v1/auth/signup` records both against the new account's owner and refuses a version that is no longer current.",
+        "operationId": "read_signup_terms_v1_public_signup_terms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupTermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The agreements and the no-cold-calls pledge the signup form asks for",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/v1/public/status": {
       "get": {
         "description": "Unauthenticated and identical for everyone. Each component's state and the incidents posted in the last ninety days. No account, agent or customer is named.",
@@ -129614,6 +129971,45 @@
           "billing"
         ],
         "x-calevate-permission": "calls:read"
+      }
+    },
+    "/v1/trial/own-number": {
+      "post": {
+        "description": "A read sent as a POST for the reason the body gives. Answers only for this account's\nown attestations, by keyed reference; a number it cannot read is simply not attested.",
+        "operationId": "read_own_number_v1_trial_own_number_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnNumberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnNumberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this account already said a number is its own, so the tick starts ticked",
+        "tags": [
+          "billing"
+        ],
+        "x-calevate-permission": "org:read"
       }
     },
     "/v1/trial/rings-from": {

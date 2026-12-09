@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/console/pageHeader";
 import { TEXT_ACTION } from "@/components/console/section";
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { isAssignable } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
@@ -51,6 +51,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
   const write = useWriteAccess(session, "leads:dispatch", "change campaigns");
   // A started campaign is not editable; its way forward is a copy as a new draft.
   const duplicate = useDuplicateCampaign(session, campaignId);
+  const onePress = useOnePress();
   const duplicateFeedback = useActionFeedback(duplicate, { errorDisplay: "inline", successToast: "Copy made as a new draft" });
   const form = useCampaignForm();
   const [loaded, setLoaded] = useState(false);
@@ -115,9 +116,11 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
             pendingLabel="Copying"
             successLabel="Copied"
             onClick={() =>
-              duplicate.mutate(
-                { with_unreached: false },
-                { onSuccess: (made) => router.push(href(`/c/${slug}/campaigns/${made.id}/edit`)) },
+              onePress((release) =>
+                duplicate.mutate(
+                  { with_unreached: false },
+                  { onSuccess: (made) => router.push(href(`/c/${slug}/campaigns/${made.id}/edit`)), onError: release },
+                ),
               )
             }
           >

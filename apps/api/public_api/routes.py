@@ -43,6 +43,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.crm.captured import captured_fields
 from apps.api.crm.one_call import OneCallIn, place_one_call
 from apps.api.crm.service import redacted_summary
+from apps.api.crm.swipe import contact_agent
 from apps.api.db.session import tenant_session
 from apps.api.ingest import portals
 from apps.api.ingest.routes import META_SOURCE
@@ -281,11 +282,11 @@ async def list_numbers(
 
 _CALL_COLUMNS: Final = (
     "id, direction, status, agent_id, lead_id, campaign_id, inbound_line_id, "
-    # A forwarded call that showed the business's own number has the call-back number the
-    # caller gave, or none (D-746).
-    "CASE WHEN direction = 'outbound' THEN to_e164 WHEN caller_id_hidden THEN "
-    "(SELECT l.phone_e164 FROM leads l WHERE l.id = lead_id) ELSE from_e164 END, "
-    "started_at, ended_at, "
+    # A forwarded call that showed the business's own number names its caller only through
+    # its lead (D-746), so that number is never reported as the caller's.
+    "CASE WHEN direction <> 'inbound' THEN to_e164 WHEN caller_id_hidden THEN (SELECT "
+    "pl.phone_e164 FROM leads pl WHERE pl.id = calls.lead_id AND pl.deleted_at IS NULL) "
+    "ELSE from_e164 END, started_at, ended_at, "
     "duration_s, outcome_tag, business_outcome, business_outcome_label, summary, next_step, "
     "callback_requested, not_placed_reason, created_at, summary_state"
 )
@@ -493,6 +494,10 @@ async def place_call(
     if payload.follow_up_of is not None and call.key.agent_ids is not None:
         earlier = await _read_call(call.key.tenant_id, call, payload.follow_up_of)
         require_agent(call, earlier[3])
+        if payload.at is not None and earlier[4] is not None:
+            # A booked follow-up is placed by `contact_agent`'s choice (the lead's own
+            # agent, or the account's calling agent), not by the earlier call's agent.
+            require_agent(call, await contact_agent(session, earlier[4], None))
     if payload.lead_id is not None and call.key.agent_ids is not None:
         # The visibility `GET /leads/{id}` gives this key: another agent's lead is not
         # found, so a bound key can neither call nor probe that person.
@@ -657,7 +662,6 @@ async def create_lead(
     config = await load_config(session, payload.source_id)
     if config is None or config.source == META_SOURCE or portals.is_push_source(config.source):
         raise ProblemError.not_found("Lead source")
-    require_agent(call, config.agent_id)
     claim = await claim_inbox_event(
         session,
         provider=f"api:{payload.source_id}",
@@ -673,6 +677,7 @@ async def create_lead(
         payload=payload.lead,
         received_at=time.time(),
         provenance={"via_api_key": str(call.key.id)},
+        agent_allowed=lambda agent_id: require_agent(call, agent_id),
     )
     await mark_inbox_processed(session, row_id=claim.row_id)
     return s.PublicCreateLeadOut(

@@ -9,7 +9,9 @@ Each executor calls the function the page's own button calls (`docs/COPILOT-CONT
 §2), so every refusal that button meets is met here:
 
 * `agent_restore` — `lifecycle.restore_agent` (Agents, deleted list → Restore). Immediate:
-  a restored agent comes back paused, answers nothing and calls nobody; Undo deletes it again.
+  a restored agent is republished and comes back ready, answering nothing and calling nobody;
+  it takes no new agent place (a republish keeps the engine agent it holds, or none). Undo
+  deletes it again.
 * `agent_prepare` — `lifecycle.prepare_agent` ("Get it ready"). Confirm: it publishes to the
   voice platform, which holds one of the workspace's agent places.
 * `agent_settings_set` — the Settings tab's voice, call-handling, longest-call, model and
@@ -119,9 +121,9 @@ async def _plan_restore(session: AsyncSession, actor: ToolActor, args: Mapping[s
         object_id=str(parsed.agent_id),
         title="Restore this agent",
         summary=(
-            f"Bring “{name}” back from your deleted agents. It comes back paused: it answers "
-            "nothing and calls nobody until it is published again. Numbers it had are not "
-            "given back."
+            f"Bring “{name}” back from your deleted agents. It is set up again with what "
+            "your business knows and comes back ready to try in the chat: it answers nothing "
+            "and calls nobody until it is switched on. Numbers it had are not given back."
         ),
         current="deleted",
         proposed="paused",
@@ -141,7 +143,8 @@ async def _execute_restore(
     return Executed(
         applied=result.changed,
         detail=(
-            "The agent is back, paused. Publish it when you want it on the phone again."
+            "The agent is back and ready to try in the chat. Switch it on when you want it "
+            "on the phone again."
             if result.changed
             else "That agent was not deleted, so nothing changed."
         ),
@@ -708,6 +711,11 @@ async def _execute_settings(
             moved.append("caller_has_screen")
             flips.append(f"agent.caller_has_screen_{'enabled' if screen.enabled else 'disabled'}")
     voice = {s: v for s, v in values.items() if s in VOICE_SETTINGS}
+    if "ai_model" in values or "purpose" in values:
+        # `update_agent` below waits for the tenant's knowledge lock; the voice and handling
+        # writers lock the agent row first, and a knowledge publish holding that lock writes
+        # every agent row, so it is taken before any of them.
+        await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     if voice:
         _state, voice_moved = await voice_tuning.set_voice_tuning(
             session,
@@ -749,7 +757,9 @@ async def _execute_settings(
                 text("SELECT llm_model FROM agents WHERE id = :aid"), {"aid": agent_id}
             )
         ).scalar()
-        model = await resolve_agent_tier(session, agent_id, values["ai_model"], field="ai_model")
+        model = await resolve_agent_tier(
+            session, agent_id, values["ai_model"], tenant_id=actor.tenant_id, field="ai_model"
+        )
         await lifecycle.update_agent(
             session,
             tenant_id=actor.tenant_id,

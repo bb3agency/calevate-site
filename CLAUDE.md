@@ -37,6 +37,8 @@ On every engine:
   PAN) and an accepted no-cold-calls pledge. Inbound is never gated.
 - **Clients never clone**; they pick and preview voices the admin added and enabled.
 - **Client-facing text names no provider** (D-679). Clients see only Clear and Studio.
+- **A push to `production` IS a release** (D-990, D-991): the VPS runner deploys it at once,
+  without waiting for CI, so never push there without the founder's say-so for that push.
 - A bad release is rolled back by redeploying the previous image, and a bad engine by switching back
   (`runbooks/engine-switch.md`).
 
@@ -231,6 +233,16 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
                                    #   uv run python -m coverage run -m pytest -q -p scripts.check_coverage_ratchet
                                    #   uv run python -m scripts.check_coverage_ratchet
     ```
+
+    **Where the serial run does not fit** (it takes hours, and a job limit kills it), the
+    equivalent invocation is `make db-reset && make coverage-ratchet-sharded SHARDS=4`
+    (D-1099). It is the same gate: each shard runs the measuring command above over its
+    own files, with its own clone of the database and its own empty Redis db
+    (`REDIS_DBS=` picks them; never 0), then `coverage combine` and the same checker
+    scores it with the same baseline. The checker refuses the set unless the shards
+    provably add up to the whole suite and every one passed and saved its data, so a
+    crashed, killed or empty shard is a REFUSAL. Everything below applies to it unchanged:
+    it is a target, not a pytest to retype, and its status is `make`'s own.
 
     **RUN THE TARGET, NOT A PYTEST YOU TYPED YOURSELF**, and the reason is the trap that
     has now caught this rule's own author. A plain `uv run pytest tests packages -q`

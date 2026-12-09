@@ -161,9 +161,10 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | An "okay" changes nothing. Anything more is answered, and the tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
+| Our API is down or busy during a hand-over | Asked again for up to 9 seconds after the first try; then the agent says nobody could be reached |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
-| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then Plivo's are left to the next process between two sentences, as if it had died; Exotel's get a goodbye |
+| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then Plivo's are left to the next process between two sentences, as if it had died; Exotel's get a goodbye. Their reports are waited for as long as each is tried, so one still being tried while our API restarts is not lost |
 | The process dies, or the line to it breaks | On Plivo, about five seconds of quiet, then the agent says sorry and goes on (below). On Exotel, and when that cannot work, the business's own phone rings if it gave one; otherwise one sentence, or the end |
 | The process is down, or has no room, when somebody rings | Their own business's phone rings, if it gave one for callers its agent cannot take. Otherwise a busy line; or, when only the stream failed, one sentence and the end. The call is kept as missed, and nothing is charged |
 | The business already has its share of the places | The same, for that caller |

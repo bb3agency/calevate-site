@@ -65,6 +65,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING, READ_READY
+from apps.api.kb.reading import READ_KB_UPLOAD_JOB
 from apps.workers.document_pictures import PictureCollector, read_pictures
 
 log = get_logger(__name__)
@@ -309,7 +310,15 @@ UPDATE kb_uploads u
 #: `:cutoff` (`interrupted_work`): a job killed outright (a worker lost mid-read, or its
 #: tries spent on deploys) never reaches the handler above, and the request's committed
 #: `reading` would hide Read it again for good.
-SETTLE_STALE_READS_SQL: Final = """
+#:
+#: A reading whose message has not run yet is not abandoned, and is left alone. The request
+#: commits `reading` before the job starts (`kb.reading.queue_read`), and `read_kb_upload`
+#: is a bulk job: behind a `scripts/read_saved_files.py` backfill on two slots, or held in
+#: the outbox while no bulk worker runs it, it starts well past `:cutoff`. Settling it to
+#: `failed` there made the run that followed answer `already_failed` (it is not `force`d)
+#: and read nothing. An undelivered message (`pending`, or `published` with no successful
+#: run) is the outbox still owing the read; a dead-lettered one is settled like any other.
+SETTLE_STALE_READS_SQL: Final = f"""
 UPDATE kb_uploads u
    SET read_state = CASE WHEN EXISTS (
            SELECT 1 FROM kb_documents d WHERE d.source_id = u.source_id
@@ -320,6 +329,12 @@ UPDATE kb_uploads u
        ELSE 'We could not read it just now. Tap Read it again in a few minutes.' END,
        updated_at = now()
  WHERE u.read_state = 'reading' AND u.updated_at < :cutoff
+   AND NOT EXISTS (
+       SELECT 1 FROM outbox_messages m
+        WHERE m.job = '{READ_KB_UPLOAD_JOB}' AND m.consumed_at IS NULL
+          AND m.status IN ('pending', 'published')
+          AND m.payload ->> 'source_id' = u.source_id::text
+   )
 """
 
 

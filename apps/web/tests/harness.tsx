@@ -9,12 +9,15 @@ import { clearImpersonationGrants } from "@/lib/api/admin";
 import { DEFAULT_CAMPAIGN_LIMITS } from "@/lib/api/campaigns";
 import { dismissStepUpPrompt } from "@/lib/authn/stepUpPrompt";
 import { API_BASE } from "@/lib/api/client";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
+import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
+import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 import { recordUnanswered } from "./unansweredRoutes";
 
 export { allowUnansweredRoutes } from "./unansweredRoutes";
@@ -255,6 +258,8 @@ export const CALLING_NUMBERS_NOT_APPLICABLE = {
   attested_version: null,
   effective: false,
   rented_numbers: [],
+  confirmed_clis: [],
+  unconfirmed_rented: [],
   undeclared_clis: [],
   applies: false,
   enforced_from: "2026-11-17",
@@ -377,6 +382,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // THE BUSINESS TYPES (`calevate_shared/verticals.json`), answered as shipped: every
         // business-type picker and label reads them. A test about the list names the route.
         if (scoped === `GET ${BUSINESS_TYPES_PATH}`) return jsonResponse(BUSINESS_TYPES_FIXTURE);
+        // THE SIGNUP TICKS' TEXTS, answered as the server shapes them: the signup form reads
+        // them on mount. A test about a stale or failed read names the route.
+        if (scoped === `GET ${SIGNUP_TERMS_PATH}`) return jsonResponse(SIGNUP_TERMS_FIXTURE);
         // PIP'S NOTES (D-936), answered "nothing noticed" by default: the dashboard reads them.
         // A test about the notes names the route itself.
         if (scoped === "GET /v1/copilot/notes") {
@@ -434,6 +442,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHERE A TEST CALL RINGS FROM (D-1020), answered "our test number" by default: every
         // test-call form reads it. A test about the account's own number names the route.
         if (scoped.startsWith("GET /v1/trial/rings-from?")) return jsonResponse({ own_number: null });
+        // WHETHER A TYPED NUMBER WAS ATTESTED BEFORE, answered "no" by default: every test-call
+        // form asks once a number is typed. A test about the pre-tick names the route itself.
+        if (scoped === "POST /v1/trial/own-number") return jsonResponse({ attested: false });
         // WHETHER A SIGNUP'S WEB ADDRESS IS FREE (W1.8), answered "free" by default: the signup
         // form asks once typing pauses. A test about a taken address names the route itself.
         if (scoped === "POST /v1/auth/signup/slug-availability") {
@@ -729,7 +740,9 @@ export async function renderClientPage(
   await act(async () => {
     result = render(
       <QueryClientProvider client={client}>
-        <ClientRealmProvider slug={slug}>{ui}</ClientRealmProvider>
+        <ClientRealmProvider slug={slug}>
+          <PaperworkProvider>{ui}</PaperworkProvider>
+        </ClientRealmProvider>
       </QueryClientProvider>,
     );
   });

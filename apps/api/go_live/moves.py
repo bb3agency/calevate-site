@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine_scope import scope_of
+from calevate_shared.engine_scope import scope_of, vendor_id
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,8 +92,11 @@ _CANDIDATES_SQL: Final = (
 
 
 def left_behind(refs: list[str | None], workspace: str) -> bool:
-    """Does any of an agent's vendor agents live outside `workspace`?"""
-    return any(ref and scope_of(ref) != workspace for ref in refs)
+    """Does any of an agent's vendor agents live outside `workspace`? Only a handle that names
+    no engine can be in a workspace: one that names Bolna or our loop (D-1097) is an agent an
+    operator moved there, which a publish keeps there, so counting it would republish it every
+    hour and show the client an agent forever "moving"."""
+    return any(ref and vendor_id(ref) == ref and scope_of(ref) != workspace for ref in refs)
 
 
 def agents_hold_engine_agent() -> bool:

@@ -329,7 +329,7 @@ async def new_shop(world: World, **client: Any) -> Client:
         return True if all(note["state"] == "in_use" for note in held) else None
 
     await until("the business's notes were read in", known)
-    script = {"script": SCRIPT.model_dump(mode="json")}
+    script = {"script": SCRIPT.model_dump(mode="json"), "expected_version": made["version"]}
     saved = await me.ask("PUT", f"/v1/inbound-lines/{made['id']}/script", script)
     must(saved["live"], f"the line is not live: {saved}")
     await me.ask("POST", f"/v1/agents/{shop.agent}/activate")
@@ -905,7 +905,8 @@ async def campaign(world: World) -> None:
     )
     path = f"/v1/campaigns/{made['id']}"
     script = replace_opening("Hello, Asha from Walk Stores. Your sofa is ready to collect.")
-    await me.ask("PUT", f"{path}/script", {"script": script})
+    opened = (await me.ask("GET", f"{path}/workspace"))["script_digest"]
+    await me.ask("PUT", f"{path}/script", {"script": script, "expected_digest": opened})
     here, absent = somebody(), somebody()
     await world.outside.post("people", **{absent: {"answers": "busy"}})
     listed = [{"phone": here, "name": "Ravi"}, {"phone": absent, "name": "Sita"}]

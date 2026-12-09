@@ -1111,7 +1111,7 @@ async def archive_agent(
         await retire_in_call_actions(agent_id=agent_id, ref=ref)
         # Its copies of the client's knowledge go with it (D-689): the vendor agent object
         # stays standing (see above), so its documents would otherwise stay billed and
-        # claimed. Best effort; a restored agent catches up on its next publish. Imported
+        # claimed. Best effort; `restore_agent` republishes it, knowledge included. Imported
         # here: `kb.service` imports `agents.t0`, which imports `agents.service`.
         from apps.api.kb.service import withdraw_agent_knowledge
 
@@ -1124,12 +1124,21 @@ async def archive_agent(
 async def restore_agent(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
 ) -> LifecycleResult:
-    """Bring an agent back out of the archive: `archived` → `paused`.
+    """Bring an agent back out of the archive: `archived` → `paused`, BY REPUBLISHING it.
 
-    INACTIVE, NOT ACTIVE, and the edge is argued at `AGENT_TRANSITIONS`: an agent that sat
-    retired has no proof left that the engine still holds its configuration, and the only
-    thing that can establish one is a publish with its read-back. The owner activates it
-    next, deliberately.
+    INACTIVE, NOT ACTIVE, and the edge is argued at `AGENT_TRANSITIONS`. `paused` is the
+    ready state (D-838), and archiving withdrew the agent's copies of the client's knowledge
+    (`archive_agent`), so the restore republishes it (`publish_agent(take_calls=False)`,
+    which carries the account's knowledge, D-689) in the same transaction as the move. The
+    agent is never committed ready without that publish: a refused or failed publish rolls
+    the move back, the agent stays archived, and the publish's own problem is the answer.
+    We do not commit the move and publish afterwards because a ready agent the engine holds
+    without its knowledge is exactly the state this prevents, and a fifth "restoring"
+    status would need every reader of the column to learn it (`prepare_agent` argues the
+    same about a ready status).
+
+    No number is bound and the go-live checks are not asked: the owner switches it on next,
+    deliberately.
 
     A RESTORE OF AN AGENT THAT IS NOT ARCHIVED IS REFUSED BY NAME, and this is the one
     refusal in the module that could not be left to the transition primitive. `restore` and
@@ -1141,7 +1150,8 @@ async def restore_agent(
     state is read under the row lock and anything but `archived` (or `paused`, which is the
     intent already holding) is a conflict that says what to press instead.
     """
-    del tenant_id
+    # Knowledge lock before the row lock, as every publishing mover takes them.
+    await _lock_knowledge_first(session, tenant_id=tenant_id)
     status = await _locked_status(session, agent_id)
     if status not in ("archived", "paused"):
         raise ProblemError.conflict(
@@ -1164,6 +1174,9 @@ async def restore_agent(
         extra_set="archived_at = NULL",
         visible_where=_VISIBLE,
     )
+    if moved:
+        # After the move: the publish refuses to write an archived row.
+        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
     return LifecycleResult(agent_id=agent_id, status="paused", changed=moved, numbers_released=0)
 
 

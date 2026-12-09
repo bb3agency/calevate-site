@@ -148,9 +148,9 @@ the moment of acting, never a snapshot taken earlier.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -168,6 +168,7 @@ from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
+from apps.api.ingest.lead_policy import business_holidays
 
 log = get_logger(__name__)
 
@@ -389,25 +390,30 @@ def _window_for(calling_hours: dict[str, Any] | None) -> tuple[time, time]:
 
 
 def first_dial_not_before(
-    start_at: datetime, calling_hours: dict[str, Any] | None = None
+    start_at: datetime,
+    calling_hours: dict[str, Any] | None = None,
+    holidays: Collection[date] = (),
 ) -> datetime:
     """When this campaign can place its first call, given a UTC start instant.
 
     IST at the edge: the window is expressed in IST clock time, so the start is converted
     into IST, compared there, and converted back to UTC. A window with `days`
-    (`business_window`) moves a start on a day it does not call to the next day it does.
+    (`business_window`) moves a start on a day it does not call to the next day it does,
+    and so does one of the business's `holidays` (IST dates), on which the dispatcher dials
+    nobody (`service.holiday_today`).
     """
     opens = _first_in_hours(start_at, calling_hours)
-    for _ in range(7):
+    # Seven days hold a calling day; each holiday can push it one day further.
+    for _ in range(7 + len(holidays)):
         opens_ist = opens.astimezone(IST)
-        if day_open(calling_hours, opens_ist.date()):
+        if day_open(calling_hours, opens_ist.date()) and opens_ist.date() not in holidays:
             return opens
         window_start, _end = _window_for(calling_hours)
         next_day = (opens_ist + timedelta(days=1)).replace(
             hour=window_start.hour, minute=window_start.minute, second=0, microsecond=0
         )
         opens = next_day.astimezone(UTC)
-    # Unreachable: the CHECKs keep at least one calling day, so a week always holds one.
+    # Unreachable: the CHECKs keep at least one calling day, so the loop always finds one.
     return opens
 
 
@@ -490,7 +496,10 @@ async def schedule_campaign(
     if row is None:
         raise await _why_not_schedulable(session, campaign_id)
     return ScheduledStart(
-        start_at=start, first_dial_not_before=first_dial_not_before(start, row[0])
+        start_at=start,
+        first_dial_not_before=first_dial_not_before(
+            start, row[0], await business_holidays(session)
+        ),
     )
 
 
@@ -622,7 +631,9 @@ async def schedule_recurrence(
         at=rule.at,
         until=rule.until,
         next_occurrence_at=first,
-        first_dial_not_before=first_dial_not_before(first, row[0]),
+        first_dial_not_before=first_dial_not_before(
+            first, row[0], await business_holidays(session)
+        ),
     )
 
 
@@ -1042,10 +1053,11 @@ async def fire_schedule(
     Outcomes:
 
     - `fired` — the gate passed, the CAS won, the campaign is `running`;
-    - `raced` — the CAS returned zero rows, i.e. another tick (or a human pressing
-      Launch) started it first. Fires ONCE is the invariant, and this is the branch that
-      proves the invariant held rather than the one that broke it. Not an alert: it is
-      the designed outcome of a lease that fails open;
+    - `raced` — the start is no longer this one (`_claim_occurrence`: cancelled, stopped,
+      moved), or another tick (or a human pressing Launch) started it first. Fires ONCE
+      is the invariant, and this is the branch that proves the invariant held rather than
+      the one that broke it. Not an alert: it is the designed outcome of a lease that
+      fails open;
     - `blocked` — the compliance gate refused AT FIRE TIME. Recorded onto the schedule
       so the client's screen can name it, and retried on the next tick until GRACE;
     - `expired` — still blocked GRACE after its start. The schedule is cleared and the
@@ -1064,6 +1076,13 @@ async def fire_schedule(
         )
     if now > due.start_at + GRACE:
         return await _expire(session, tenant_id=tenant_id, due=due)
+    if (
+        await _claim_occurrence(
+            session, campaign_id=due.campaign_id, occurrence_key=due.occurrence_key, kind=ONE_TIME
+        )
+        is None
+    ):
+        return "raced"
 
     try:
         await launch_campaign(session, tenant_id=tenant_id, campaign_id=due.campaign_id)
@@ -1217,9 +1236,14 @@ async def _expire(session: AsyncSession, *, tenant_id: UUID, due: DueSchedule) -
 
 
 async def _claim_occurrence(
-    session: AsyncSession, *, campaign_id: UUID, occurrence_key: str
+    session: AsyncSession, *, campaign_id: UUID, occurrence_key: str, kind: str = RECURRING
 ) -> dict[str, Any] | None:
     """Take the row lock, or discover that this occurrence is no longer ours to fire.
+
+    A one-time start (`kind=ONE_TIME`) is claimed the same way, because `launch_campaign`'s
+    own CAS accepts a draft, a stopped and a finished campaign too: a start the client
+    cancelled (`unschedule_campaign`, back to draft), stopped (`stop_campaign`) or moved to
+    another time after the tick read it as due must not fire on that stale read.
 
     **THIS IS THE WHOLE IDEMPOTENCY AND STOPPABILITY ARGUMENT**, and it is one statement
     because both properties come from the same fact: the identity in the WHERE clause is
@@ -1249,7 +1273,7 @@ async def _claim_occurrence(
                 "AND schedule->>'kind' = :kind AND schedule->>'start_at' = :key "
                 "FOR UPDATE"
             ),
-            {"cid": campaign_id, "kind": RECURRING, "key": occurrence_key},
+            {"cid": campaign_id, "kind": kind, "key": occurrence_key},
         )
     ).first()
     if row is None:

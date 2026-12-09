@@ -245,11 +245,16 @@ class TestWiring:
         secret it holds is the console's. The same `verify_loop` as its three routes above, with
         the same 401; it reads nothing and answers one word.
 
-        RAISED 64 -> 66 for `POST /v1/worker/voice/{engine_call_id}/so-far` and `/leaving`
+        RAISED 64 -> 65 for `GET /v1/public/signup-terms`: the signup form shows the
+        agreements and the no-cold-calls pledge it asks the owner to tick before anyone has
+        an organization. Its body is the published documents' titles and versions, the
+        acceptance wording and the pledge text, all code constants identical for everyone.
+
+        RAISED 65 -> 67 for `POST /v1/worker/voice/{engine_call_id}/so-far` and `/leaving`
         (D-1122): our own loop keeping what was said so far, and saying it is about to end a
         call. The same `verify_loop` and 401 as its other routes; they act only on a live call
         our own id names, and answer nothing about it."""
-        assert len(exempt) <= 66, sorted(exempt)
+        assert len(exempt) <= 67, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

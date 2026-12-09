@@ -39,7 +39,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.handoff import india_handoff_number
-from apps.api.agents.service import can_forward_line
+from apps.api.agents.service import can_forward_line, line_forward_best_effort
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -339,6 +339,9 @@ class FallbackPhoneOut(_Out):
     updated_at: datetime | None
     #: Whether the calling service can pass callers to this phone, or only play a message.
     forwarding_supported: bool
+    #: The agent itself passes callers on, so a broken one may not: callers who are not passed
+    #: on hear the agent instead.
+    forwarding_best_effort: bool
 
 
 async def _fallback_out(session: AsyncSession) -> FallbackPhoneOut:
@@ -349,6 +352,7 @@ async def _fallback_out(session: AsyncSession) -> FallbackPhoneOut:
         phone_e164=row[0] if row else None,
         updated_at=row[1] if row else None,
         forwarding_supported=can_forward_line(get_engine()),
+        forwarding_best_effort=line_forward_best_effort(get_engine()),
     )
 
 
@@ -611,6 +615,10 @@ class HealerMetricsOut(_Out):
 
 class HealerOverviewOut(_Out):
     enabled: bool
+    #: How a held line's callers reach the client's backup phone on the engine in use: the
+    #: phone company or platform forwards the number, the agent hands each caller over (best
+    #: effort: a broken agent may not), or nobody does and callers hear a message.
+    line_forwarding: Literal["forwarded", "best_effort", "message"]
     paused: list[str]
     unknown_paused: list[str]
     #: Playbooks in dry run right now: named in the console, or shipped too recently.
@@ -686,8 +694,14 @@ async def healer_overview(session: GlobalSession, principal: Operator) -> Healer
         )
     ).first()
     delivery = whatsapp_delivery_status()
+    engine = get_engine()
     return HealerOverviewOut(
         enabled=settings.healer_enabled,
+        line_forwarding="best_effort"
+        if line_forward_best_effort(engine)
+        else "forwarded"
+        if can_forward_line(engine)
+        else "message",
         paused=sorted(paused),
         unknown_paused=list(unknown_paused_keys()),
         shadow=sorted(p.key for p in PLAYBOOKS if in_shadow(p.key)),
@@ -759,13 +773,33 @@ class IncidentOut(_Out):
     #: The healer's draft post-incident summary from its own ledger, written within
     #: `healer_summary_hours` of the incident closing (D-987); null until then.
     postmortem: str | None = None
+    #: Which voice engine an outage incident is about, by name; null for every other kind.
+    #: Operators only: a client never sees a provider's name (D-679).
+    engine_label: str | None = None
 
 
 class IncidentsOut(_Out):
     items: list[IncidentOut]
 
 
-def _incident_out(i: incidents.Incident, finding: str | None = None) -> IncidentOut:
+async def _outage_labels(session: AsyncSession, rows: list[incidents.Incident]) -> dict[UUID, str]:
+    from apps.api.ops.engine_switch import ENGINE_LABELS
+
+    labels: dict[UUID, str] = {}
+    for i in rows:
+        if i.playbook == incidents.OUTAGE_PLAYBOOK:
+            engine = await incidents.outage_engine(session, i)
+            labels[i.id] = ENGINE_LABELS.get(engine, engine)
+    return labels
+
+
+async def _one_incident_out(session: AsyncSession, i: incidents.Incident) -> IncidentOut:
+    return _incident_out(i, engine_label=(await _outage_labels(session, [i])).get(i.id))
+
+
+def _incident_out(
+    i: incidents.Incident, finding: str | None = None, *, engine_label: str | None = None
+) -> IncidentOut:
     playbook = PLAYBOOK_BY_KEY.get(i.playbook)
     automatic = playbook.automatic if playbook is not None else False
     return IncidentOut(
@@ -782,6 +816,7 @@ def _incident_out(i: incidents.Incident, finding: str | None = None) -> Incident
         ),
         finding=finding,
         postmortem=i.summary,
+        engine_label=engine_label,
         id=i.id,
         ref=incidents.short_ref(i.id),
         playbook=i.playbook,
@@ -819,7 +854,10 @@ async def list_incidents(
     findings = await ledger.latest_findings(
         session, [i.id for i in rows if i.playbook == MONEY_REVIEW]
     )
-    return IncidentsOut(items=[_incident_out(i, findings.get(i.id)) for i in rows])
+    labels = await _outage_labels(session, rows)
+    return IncidentsOut(
+        items=[_incident_out(i, findings.get(i.id), engine_label=labels.get(i.id)) for i in rows]
+    )
 
 
 class ActionOut(_Out):
@@ -911,7 +949,7 @@ async def resolve_incident(
         ip=client_request_ip(request),
         summary={"playbook": incident.playbook, "was": incident.state},
     )
-    return _incident_out(await _incident_or_404(session, incident_id))
+    return await _one_incident_out(session, await _incident_or_404(session, incident_id))
 
 
 @ops_router.post(
@@ -935,7 +973,7 @@ async def retry_incident(
         ip=client_request_ip(request),
         summary={"playbook": incident.playbook},
     )
-    return _incident_out(await _incident_or_404(session, incident_id))
+    return await _one_incident_out(session, await _incident_or_404(session, incident_id))
 
 
 class StatusPostIn(BaseModel):
@@ -963,6 +1001,14 @@ async def put_incident_status(
 ) -> IncidentOut:
     step_up.require(x_confirm_action, status_confirmation(incident_id))
     incident = await _incident_or_404(session, incident_id)
+    if payload.title is not None and payload.component is None and incident.component is None:
+        # The page is a component board: a public problem filed under no component would
+        # read "ongoing" beside every component reading operational (`healer/status.py`).
+        raise ProblemError.business_rule(
+            "status_component_required",
+            "A problem shown on the status page says which part of Calevate it affects.",
+            remediation="Pick the part it affects: phone calls, numbers, dashboard or assistant.",
+        )
     await incidents.set_public(
         session, incident_id, title=payload.title, component=payload.component
     )
@@ -976,7 +1022,7 @@ async def put_incident_status(
         ip=client_request_ip(request),
         summary={"component": payload.component},
     )
-    return _incident_out(await _incident_or_404(session, incident_id))
+    return await _one_incident_out(session, await _incident_or_404(session, incident_id))
 
 
 class NewStatusPostIn(BaseModel):
@@ -1021,7 +1067,7 @@ async def post_status(
         ip=client_request_ip(request),
         summary={"component": payload.component},
     )
-    return _incident_out(await _incident_or_404(session, incident_id))
+    return await _one_incident_out(session, await _incident_or_404(session, incident_id))
 
 
 # --- public ---------------------------------------------------------------------------------

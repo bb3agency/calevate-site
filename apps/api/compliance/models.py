@@ -1504,6 +1504,9 @@ class ProcessorErasureTask(PKMixin, Base):
             "(request_kind = 'tenant') OR (subject_ref IS NOT NULL)",
             name="a_subject_task_names_its_subject",
         ),
+        CheckConstraint(
+            "emailed_at IS NULL OR email_claimed_at IS NOT NULL", name="emailed_after_claim"
+        ),
         # Declared with a predicate so autogenerate cannot diff it; the migration is the
         # source of truth for its existence.
         Index(
@@ -1531,6 +1534,11 @@ class ProcessorErasureTask(PKMixin, Base):
     opened_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     requested_at: Mapped[datetime | None] = mapped_column()
     answered_at: Mapped[datetime | None] = mapped_column()
+    #: The erasure job's written request to the platform (`workers/engine_erasure_requests`):
+    #: claimed before the send, stamped after it, to the platform's support address.
+    email_claimed_at: Mapped[datetime | None] = mapped_column()
+    emailed_at: Mapped[datetime | None] = mapped_column()
+    emailed_to: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now(), nullable=False
     )
