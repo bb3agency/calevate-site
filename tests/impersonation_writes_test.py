@@ -224,6 +224,47 @@ async def test_the_clients_own_write_carries_no_grant() -> None:
     assert rows[0][3] is None
 
 
+async def _operator_trail(tenant_id: uuid.UUID, admin_id: uuid.UUID) -> list[str]:
+    """Actions this operator left in this tenant beyond entering it and reading it."""
+    async with untenanted_session() as session:
+        return list(
+            (
+                await session.execute(
+                    text(
+                        "SELECT action FROM audit_log WHERE tenant_id = :t AND actor_id = :a "
+                        "AND via_grant_id IS NOT NULL AND action <> 'admin.impersonation_read' "
+                        "ORDER BY at"
+                    ),
+                    {"t": tenant_id, "a": admin_id},
+                )
+            ).scalars()
+        )
+
+
+async def test_a_view_as_write_on_a_route_with_no_audit_of_its_own_still_names_the_operator() -> (
+    None
+):
+    """The business overview writes no audit row of its own, and the presence row is written
+    once a minute, so before this an operator's change of a client's overview right after
+    opening the page left nothing naming them. Every write records; a read does not."""
+    admin_id, token = await _make_admin()
+    org = await _make_org("vw-trail")
+    tenant_id = uuid.UUID(str(org["id"]))
+
+    async with _client() as http:
+        headers = await view_as_headers(http, token, str(org["slug"]))
+        read = await http.get("/v1/company-training", headers=headers)
+        assert read.status_code == 200, read.text
+        assert await _operator_trail(tenant_id, admin_id) == []
+        for words in ("We fit kitchens in Guntur.", "We fit kitchens in Vijayawada too."):
+            response = await http.put(
+                "/v1/company-training/overview", headers=headers, json={"overview": words}
+            )
+            assert response.status_code == 200, response.text
+
+    assert len(await _operator_trail(tenant_id, admin_id)) == 2
+
+
 # ------------------------------------------------------------------- 4: tenancy (RLS)
 
 

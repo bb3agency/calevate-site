@@ -512,6 +512,17 @@ async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None)
 IMPERSONATION_READ_ACTION = "admin.impersonation_read"
 IMPERSONATION_AUDIT_WINDOW_S = 60
 
+# A view-as WRITE is recorded every time, never coalesced: the read row above is written
+# once a minute at most, and many client routes write no audit row of their own (campaign
+# settings, the business overview, a lead's notes), so without this an operator's change
+# to a client's account could leave no row naming them (D-587 promises one). Written when
+# the write is authorised, before the handler runs, so it records the attempt whether or
+# not the handler then refuses it. A route that audits its own act gets both rows: this
+# one says an operator sent a change through the client's screens, that one says what it
+# changed.
+IMPERSONATION_WRITE_ACTION = "admin.impersonation_write"
+_VIEW_AS_WRITE_RECORDED = "calevate_view_as_write_recorded"
+
 # The DIRECT-admin twin of the row above (D-482 L-1). The console's per-tenant screens —
 # intake, margin, spend, invoice, credits, terms, flags, erasure — read a client's
 # tenant-scoped rows WITHOUT impersonation, so until this action existed the ledger
@@ -1176,6 +1187,35 @@ class PermissionDependency(Protocol):
     def __call__(self, request: Request) -> Awaitable[Principal]: ...
 
 
+async def _record_view_as_write(
+    request: Request, principal: Principal, permission: Permission
+) -> None:
+    """One `IMPERSONATION_WRITE_ACTION` row per request, however many permission
+    dependencies the route declares. Its own short transaction, committed before the handler
+    opens its own: `write_audit` holds the chain lock until commit (D-863)."""
+    if request.scope.get(_VIEW_AS_WRITE_RECORDED):
+        return
+    request.scope[_VIEW_AS_WRITE_RECORDED] = True
+    assert principal.tenant_id is not None
+    async with admin_session() as session:
+        await write_audit(
+            session,
+            action=IMPERSONATION_WRITE_ACTION,
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="organization",
+            object_id=str(principal.tenant_id),
+            ip=client_request_ip(request),
+            # The route template and the method, never the path or the body (hard rule 6).
+            summary={
+                "route": _route_template(request),
+                "method": request.method,
+                "permission": permission,
+                "grant_id": str(principal.impersonation_grant_id),
+            },
+        )
+
+
 async def enforce_write_rules(
     request: Request, principal: Principal, permission: Permission
 ) -> None:
@@ -1204,6 +1244,8 @@ async def enforce_write_rules(
                 "not change anything. Start the session again from the client's page "
                 "in the operator console."
             )
+        if permission in MUTATING_PERMISSIONS:
+            await _record_view_as_write(request, principal, permission)
     if permission in MUTATING_PERMISSIONS:
         # THE ONE PLACE A WRITE TO A DELETED AGENT IS REFUSED (D-527's archive, the
         # console's Delete). This dependency is the only way a non-public route is
@@ -1482,6 +1524,7 @@ __all__ = [
     "IMPERSONATION_AUDIT_WINDOW_S",
     "IMPERSONATION_GRANT_HEADER",
     "IMPERSONATION_READ_ACTION",
+    "IMPERSONATION_WRITE_ACTION",
     "MFA_REQUIRED_REALMS",
     "ORG_HEADER",
     "PUBLIC_API_PREFIX",

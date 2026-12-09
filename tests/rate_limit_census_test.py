@@ -143,6 +143,7 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         # Routes that ring a real phone or push an agent to the voice platform; these sat
         # at `client_api` / `admin_api` beside siblings that were already weighted.
         ("/v1/calls/{call_id}/callback", "POST", "costly"),
+        ("/v1/one-calls", "POST", "costly"),
         ("/v1/trial/calls", "POST", "costly"),
         ("/v1/admin/tenants/{tenant_id}/trial/test-call", "POST", "costly"),
         ("/v1/inbound-lines/{line_id}/test-call", "POST", "costly"),
