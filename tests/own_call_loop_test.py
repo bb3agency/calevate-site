@@ -61,7 +61,7 @@ from apps.api.reliability.call_claims import (
 from apps.api.reliability.engine_actions import KNOWLEDGE_ACTION_NAME, _store_secret
 from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_claim
 from apps.api.worker import voice_service as service
-from apps.workers import pipeline, recording_watch, retention, voice_calls
+from apps.workers import dial_recall, pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
 from calevate_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
@@ -411,6 +411,26 @@ async def test_a_dial_the_phone_company_refuses_is_over_and_an_unsure_one_stays_
     refused = await records.read_call(records.call_ref(place.tenant, UUID(sure)))
     open_ = await records.read_call(records.call_ref(place.tenant, UUID(unsure)))
     assert refused.over and not open_.over
+
+
+async def test_the_halt_stops_a_dial_on_its_own_carrier_while_new_numbers_go_to_another(
+    place: Place, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stopping a dial needs only the keys of the carrier it went out on (D-1112). Moving new
+    numbers to a carrier whose keys are not in yet must not leave the big red switch unable to
+    stop the dials already ringing on the old one."""
+    handle = await dial(place)
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "carrier", "exotel")
+    for key in ("exotel_account_sid", "exotel_api_key", "exotel_api_token"):
+        monkeypatch.setattr(cfg, key, None)
+    engine = PipecatEngine()
+    assert not engine.holds_credentials()
+    row = await records.read_call(handle)
+    queued = dial_recall.QueuedDial(place.tenant, row.id, handle)
+    assert await dial_recall.can_be_asked(engine, queued)
+    # A dial we hold no record of is still asked, so its failure is counted, never skipped.
+    assert await engine.can_end_call(records.call_ref(place.tenant, uuid7()))
 
 
 async def test_a_call_called_off_is_never_recorded_as_not_rung(
