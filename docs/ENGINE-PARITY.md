@@ -84,7 +84,6 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 |---|---|---|---|---|
 | `AnswersPlatformLines` | no | yes | no | ThinnestAI's never-answering line agent plays our message; our own loop refuses the call |
 | `FindsPlacedCalls` | yes | yes | yes | Bolna has no search by our id: the agent's calls created around the dial are read, and each gives our id back |
-| `BuysUnderApplications` | no | yes | no | a number is bought in the client's own workspace, or not by the client at all |
 | `EndsSomeCalls` | no | yes | no | every call it can hang up, it can hang up whatever the line |
 | `ForwardsLine` | no | yes | yes | ThinnestAI forwards the number itself |
 | `HangsUpCalls` | yes | yes | yes | no End call button |

@@ -223,6 +223,9 @@ async def test_a_profile_change_over_a_staged_script_stages_with_it() -> None:
     APPLIED pointer still named, i.e. the old script — while answering with the new
     number. So an operator updating a client's prices saw `prompt_version: 3` and the
     engine got v1.
+
+    The test engine keeps facts only in the prompt, as Bolna does, so the new facts go live on
+    the APPLIED script as a version of their own and the staged draft is put back on top.
     """
     token = await _admin()
     tenant_id, agent_id, _slug = await _new_client(token)
@@ -252,14 +255,15 @@ async def test_a_profile_change_over_a_staged_script_stages_with_it() -> None:
     # Now the facts change — a new price the client typed into their profile.
     await _fill(tenant_id, {"services": [{"name": "Root canal", "price_inr": "9500"}]})
 
-    assert await _pointers(agent_id, tenant_id) == (3, 1), "the applied pointer must not move"
+    assert await _pointers(agent_id, tenant_id) == (4, 3), (
+        "the applied script takes the new facts as v3; the staged draft stays on top as v4"
+    )
 
     running = get_engine()._agents[ref].system_prompt  # type: ignore[attr-defined]
     assert "AWAITING-REVIEW-SENTENCE" not in running, (
         "the unapproved script must not have been dragged live by a facts submit"
     )
-    assert "9500" not in running, "the new price is staged with the script, not published"
-    assert "8000" in running, "callers still hear the applied version, unchanged"
+    assert "9500" in running, "callers hear the new price on the applied script"
 
 
 # =====================================================================================
