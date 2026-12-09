@@ -73,7 +73,10 @@ const TrialCallPanel = dynamic(() => import("./TrialCallPanel").then((m) => m.Tr
 export function DashboardScreen({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const dashboard = useDashboard(session);
-  const usage = useUsage(session);
+  // This month's spend is owners' (`billing:read`); staff see the credit left, not the bill.
+  const me = useMe(session);
+  const seesSpend = me.data?.permissions.includes("billing:read") ?? false;
+  const usage = useUsage(session, seesSpend);
   // A held number (D-860): calls to it have stopped and it is released on a date.
   const numbers = useCampaignNumbers(session);
   /*
@@ -116,7 +119,6 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // on: an owner who began it and came back here chose to, and the invitation below offers
   // it again; one who put it aside is no longer due.
   const router = useRouter();
-  const me = useMe(session);
   const firstRunAsked = agents.data?.length === 0 && agentAccess.allowed && !session.impersonateOrg;
   const firstRun = useFirstRun(session, firstRunAsked);
   const firstRunDue = firstRunAsked && firstRun.data?.due === true;
@@ -423,7 +425,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
           <Section title="Credit and spend">
             <div className="divide-y divide-line border-y border-line">
               <CallingCreditTile wallet={wallet} href={href(`/c/${slug}/billing?tab=credits`)} />
-              <SpendThisMonth usage={usage} href={href(`/c/${slug}/billing?tab=usage`)} />
+              {seesSpend && <SpendThisMonth usage={usage} href={href(`/c/${slug}/billing?tab=usage`)} />}
               <CostPerLead session={session} href={href(`/c/${slug}/billing?tab=usage`)} />
               {/* WHICH definition produced the after-hours number, from the field the API
                   added for exactly this reason: a guess and a fact must not read the same. */}
