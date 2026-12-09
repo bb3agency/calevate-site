@@ -71,11 +71,13 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.deletion import own_business_numbers
 from apps.api.compliance.export import build_subject_export, subject_ref
 from apps.api.compliance.subject_phone import SubjectPhone
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.crm.schemas import CallInsightsOut
@@ -87,6 +89,9 @@ Session = Annotated[AsyncSession, Depends(db)]
 # `export_routes.py`, not `routes.py`, so it sits outside the B008 per-file ignore in
 # pyproject — same situation, and same resolution, as `agents/prompt_routes.py`.
 SubjectExportReader = Annotated[Principal, Depends(requires("calls:read_raw"))]
+
+#: The 422 code for an export of one of the account's own numbers.
+OWN_LINE_EXPORT_CODE = "export_of_own_business_number"
 
 
 class SubjectExportIn(Strict):
@@ -378,6 +383,16 @@ async def subject_export(
     """
     assert principal.tenant_id is not None  # guaranteed by the tenant-scoped session
 
+    # The account's own lines are refused as an erasure of them is (D-1103): a number held
+    # with us is the `to_e164` of every inbound call it answered, so the "subject" document
+    # would hand one person every caller's calls.
+    if payload.phone in await own_business_numbers(session):
+        raise ProblemError.business_rule(
+            OWN_LINE_EXPORT_CODE,
+            "This is your business's own number, not a caller's, so there is no person's "
+            "data to export for it.",
+            remediation="To give a caller their data, use the caller's own number.",
+        )
     document = await build_subject_export(
         session, tenant_id=principal.tenant_id, phone_e164=payload.phone
     )
@@ -419,6 +434,7 @@ async def subject_export(
 
 
 __all__ = [
+    "OWN_LINE_EXPORT_CODE",
     "SubjectExportCallOut",
     "SubjectExportCallbackOut",
     "SubjectExportConsentOut",
