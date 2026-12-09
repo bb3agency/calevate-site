@@ -338,6 +338,8 @@ RULES: tuple[Rule, ...] = (
     # The other doors that ring a real phone. Each has its own gate (the dial gate, the trial
     # day cap), which bounds how many calls connect but not how fast the gate is asked.
     Rule("/v1/calls/*/callback", "costly", _m("POST")),
+    # Make a call: the one form every screen dials through, now or at a booked time.
+    Rule("/v1/one-calls", "costly", _m("POST")),
     # The swipe's "call back later" books a dial, and its WhatsApp follow-up sends a
     # message on the client's own account (D-869).
     Rule("/v1/leads/*/callbacks", "costly", _m("POST")),
