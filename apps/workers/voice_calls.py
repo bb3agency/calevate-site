@@ -47,10 +47,12 @@ from apps.workers.storage import object_exists, recording_key
 
 log = get_logger(__name__)
 
-#: How long the loop's report may take once the phone company says the call is over. The loop
-#: puts the recording away first, then tries its report for about five minutes
-#: (`apps/voice-worker/voice_worker/api_client.py`).
-REPORT_GRACE: Final = timedelta(minutes=10)
+#: How long the loop's report may take once the phone company says the call is over. Longer
+#: than the loop's own worst case, `SETTLE_BUDGET_S` in `apps/voice-worker/voice_worker/call.py`
+#: (the recording's patience, then the report's ladder: about twelve minutes), or a report still
+#: on its way is closed as lost, raises `voice_report_lost` and the call is filed without its
+#: words first. Pinned by `voice_worker_failure_test`.
+REPORT_GRACE: Final = timedelta(minutes=15)
 #: How many times its ringing a dial nothing was heard of is left before the phone company is
 #: asked.
 _UNHEARD_RINGS: Final = 4

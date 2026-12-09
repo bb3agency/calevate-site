@@ -311,6 +311,19 @@ def test_a_stopping_process_waits_out_every_report_it_still_owes() -> None:
     assert not hasattr(serve, "_LAST_REPORTS_S"), "one limit on the reports, the settle's own"
 
 
+def test_the_sweep_waits_longer_than_a_report_can_take() -> None:
+    """`workers/voice_calls` closes a call whose report has not come as lost. A report the loop
+    is still entitled to deliver must not meet that."""
+    source = Path(serve.__file__).parents[2] / "apps" / "workers" / "voice_calls.py"
+    grace = re.search(
+        r"^REPORT_GRACE: Final = timedelta\(minutes=(\d+)\)$",
+        source.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    assert grace is not None
+    assert int(grace.group(1)) * 60 > SETTLE_BUDGET_S
+
+
 def test_docker_waits_longer_than_the_drain_and_the_reports_behind_it() -> None:
     compose = (Path(serve.__file__).parents[2] / "compose.voice.yml").read_text(encoding="utf-8")
     defaults = dict(re.findall(r"\$\{([A-Z_]+):-([^}]+)\}", compose))

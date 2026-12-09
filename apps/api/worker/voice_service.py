@@ -73,8 +73,15 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, carrier, plus
 from apps.api.engine.own_stack import call_variables
-from apps.api.engine.vendor_http import EngineRejectedError, request_never_sent
-from apps.api.engine.voice_parts import earlier_report, earlier_turns
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRejectedError,
+    request_never_sent,
+)
+from apps.api.engine.voice_parts import (
+    earlier_report,
+    earlier_turns,
+)
 from apps.api.engine.voice_records import CallFacts, CallRow, HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
@@ -1015,9 +1022,99 @@ class HandOverAnswer:
 _UNAVAILABLE: Final = HandOverAnswer("unavailable", HANDOFF_DEGRADED_SAY)
 
 
+#: How long a hand-over being asked of the phone company is marked so: its request's own limit,
+#: and a little more. A marker its process did not live to clear ends by itself.
+_ASKING_S: Final = REQUEST_TIMEOUT_S + 5.0
+_ASKING_POLL_S: Final = 0.1
+
+
+def _asking_key(call_id: UUID) -> str:
+    return f"calevate:voice:hand_over_asking:{call_id}"
+
+
+async def _mark_asking(call_id: UUID) -> None:
+    try:
+        await get_redis().set(_asking_key(call_id), "1", px=int(_ASKING_S * 1000))
+    except RedisError as exc:
+        # A repeat asking then answers from the row alone, as it did before the marker.
+        log.warning("voice_hand_over_unmarked", extra={"error": type(exc).__name__})
+
+
+async def _clear_asking(call_id: UUID) -> None:
+    try:
+        await get_redis().delete(_asking_key(call_id))
+    except RedisError as exc:
+        log.warning("voice_hand_over_unmarked", extra={"error": type(exc).__name__})
+
+
+async def _until_asked(call_id: UUID) -> None:
+    """Until the phone company has answered the hand-over another asking put to it."""
+    give_up = asyncio.get_running_loop().time() + _ASKING_S
+    try:
+        while await get_redis().exists(_asking_key(call_id)):
+            if asyncio.get_running_loop().time() >= give_up:
+                return
+            await asyncio.sleep(_ASKING_POLL_S)
+    except RedisError as exc:
+        log.warning("voice_hand_over_unmarked", extra={"error": type(exc).__name__})
+
+
+@dataclass(frozen=True, slots=True)
+class _Asking:
+    """A hand-over written down and about to be asked of the phone company."""
+
+    row: CallRow
+    line: Carrier
+    taker: HandoffSpec
+    carrier_call_id: str
+
+
 async def hand_over(ref: str) -> HandOverAnswer:
     """Ring whoever is on duty and move the caller to them. The loop's audio ends when the phone
-    company takes the caller away, so its report follows with `handed_over`."""
+    company takes the caller away, so its report follows with `handed_over`.
+
+    The hand-over is written before the phone company is asked, so the report and the carrier's
+    callbacks that follow it see it, and the row is not held while it is asked: they would wait
+    on it up to the request's 10 s limit, which is also their statement's. The loop asks again
+    when its first asking times out, so the asking is marked in Redis meanwhile, and a repeat
+    waits for the marker to clear before it answers: "connecting" for one the phone company then
+    refused would leave the caller in silence until the loop gave up on it."""
+    begun = await _begin_hand_over(ref)
+    if isinstance(begun, HandOverAnswer):
+        return begun
+    tenant_id, call_id = records.parse_call_ref(ref)
+    if begun is None:
+        await _until_asked(call_id)
+        row = await records.read_call(ref)
+        if row.handed_over_at is None:
+            return _UNAVAILABLE
+        return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
+    facts = begun.row.facts()
+    try:
+        await begun.line.hand_over(
+            begun.carrier_call_id,
+            ref=begun.row.ref,
+            to=begun.taker.destination_e164,
+            caller_id=facts.ours,
+            number=facts.transfers + 1,
+        )
+    except ProblemError as exc:
+        log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
+        if not _refused(exc) and await _moved(begun.line, begun.carrier_call_id):
+            return HandOverAnswer(
+                "connecting", begun.taker.spoken_line, close=begun.line.moves_on_close
+            )
+        async with tenant_session(tenant_id) as session:
+            await _undo_attempt(session, begun.row)
+        return _UNAVAILABLE
+    finally:
+        await _clear_asking(call_id)
+    return HandOverAnswer("connecting", begun.taker.spoken_line, close=begun.line.moves_on_close)
+
+
+async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:
+    """Write the hand-over down and mark it asked, or the answer without asking. None: one is
+    already written, and maybe still being asked."""
     tenant_id, call_id = records.parse_call_ref(ref)
     async with tenant_session(tenant_id) as session:
         row = await records.load_call(session, call_id, lock=True)
@@ -1029,7 +1126,7 @@ async def hand_over(ref: str) -> HandOverAnswer:
         if row.over or row.opened_at is None or not line.hands_over or route is None:
             return _UNAVAILABLE
         if row.handed_over_at is not None:
-            return HandOverAnswer("connecting", "", close=line.moves_on_close)
+            return None
         if not _may_transfer(row, facts):
             return _UNAVAILABLE
         agent = await records.read_agent(row.engine_agent_ref, session)
@@ -1046,22 +1143,8 @@ async def hand_over(ref: str) -> HandOverAnswer:
             ),
             {"id": call_id},
         )
-    try:
-        await line.hand_over(
-            row.carrier_call_id,
-            ref=row.ref,
-            to=taker.destination_e164,
-            caller_id=facts.ours,
-            number=facts.transfers + 1,
-        )
-    except ProblemError as exc:
-        log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
-        if not _refused(exc) and await _moved(line, row.carrier_call_id):
-            return HandOverAnswer("connecting", taker.spoken_line, close=line.moves_on_close)
-        async with tenant_session(tenant_id) as session:
-            await _undo_attempt(session, row)
-        return _UNAVAILABLE
-    return HandOverAnswer("connecting", taker.spoken_line, close=line.moves_on_close)
+        await _mark_asking(call_id)
+    return _Asking(row=row, line=line, taker=taker, carrier_call_id=row.carrier_call_id)
 
 
 def _refused(exc: ProblemError) -> bool:

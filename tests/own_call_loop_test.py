@@ -33,6 +33,7 @@ from apps.api.agents.service import (
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.lead_dial import place_lead_call
@@ -75,7 +76,7 @@ from apps.api.reliability.engine_intake_keys import (
     sign_call_claim,
 )
 from apps.api.worker import voice_service as service
-from apps.workers import pipeline, recording_watch, retention, voice_calls
+from apps.workers import dial_recall, pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
 from calevate_shared import spoken_lines, voice_lines
 from calevate_shared.carrier import NOT_TAKEN_MESSAGE
@@ -94,6 +95,7 @@ from calevate_shared.voice_session import (
     VoiceSession,
 )
 from main import app as voice_app
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from tests.conftest import (
     INSERT_HANDOFF_MEMBER_SQL,
@@ -461,6 +463,26 @@ async def test_nobody_is_rung_while_our_loop_would_not_speak_to_them(
     assert carrier.dials == []
     with pytest.raises(EngineRejectedError):
         await records.read_call(records.call_ref(place.tenant, UUID(call_id)))
+
+
+async def test_the_halt_stops_a_dial_on_its_own_carrier_while_new_numbers_go_to_another(
+    place: Place, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stopping a dial needs only the keys of the carrier it went out on (D-1112). Moving new
+    numbers to a carrier whose keys are not in yet must not leave the big red switch unable to
+    stop the dials already ringing on the old one."""
+    handle = await dial(place)
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "carrier", "exotel")
+    for key in ("exotel_account_sid", "exotel_api_key", "exotel_api_token"):
+        monkeypatch.setattr(cfg, key, None)
+    engine = PipecatEngine()
+    assert not engine.holds_credentials()
+    row = await records.read_call(handle)
+    queued = dial_recall.QueuedDial(place.tenant, row.id, handle)
+    assert await dial_recall.can_be_asked(engine, queued)
+    # A dial we hold no record of is still asked, so its failure is counted, never skipped.
+    assert await engine.can_end_call(records.call_ref(place.tenant, uuid7()))
 
 
 async def test_a_call_called_off_is_never_recorded_as_not_rung(
@@ -1617,8 +1639,8 @@ async def test_an_answered_call_whose_report_never_came_keeps_its_minutes_and_it
     )
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     with alert_scope() as raised:
         await voice_calls.sweep_voice_calls({})
@@ -1779,8 +1801,8 @@ async def test_a_transfer_whose_report_never_came_still_lasts_as_long_as_the_cal
     await callback(handle, over)
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     await voice_calls.sweep_voice_calls({})
     row = await records.read_call(handle)
@@ -1854,6 +1876,90 @@ async def test_a_transfer_the_phone_company_did_not_answer_for_is_asked_about(
     answer = await loop.post(f"{SESSIONS_PATH}/{opened['engine_call_id']}/hand-over")
     row = await records.read_call(opened["engine_call_id"])
     assert (answer.status_code == 200) is moved is (row.handed_over_at is not None)
+
+
+async def test_a_hand_over_asked_again_while_the_first_is_with_the_phone_company_waits_for_it(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loop asks again when its first asking times out. A first that the phone company then
+    refuses must not leave the second told "connecting": the caller would sit in silence until
+    the loop gives up on the transfer and hangs up on them."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    asked = asyncio.Event()
+    answer = asyncio.Event()
+
+    async def slow_then_refused(*args: Any, **kwargs: Any) -> None:
+        asked.set()
+        await answer.wait()
+        raise EngineRejectedError(status=503)
+
+    monkeypatch.setattr(carrier, "hand_over", slow_then_refused)
+    first = asyncio.create_task(loop.post(f"{SESSIONS_PATH}/{handle}/hand-over"))
+    await asyncio.wait_for(asked.wait(), 10)
+    second = asyncio.create_task(loop.post(f"{SESSIONS_PATH}/{handle}/hand-over"))
+    await asyncio.sleep(0.3)
+    answer.set()
+    answers = await asyncio.gather(first, second)
+    assert [a.status_code for a in answers] == [409, 409]
+    assert (await records.read_call(handle)).handed_over_at is None
+
+
+async def test_nothing_about_the_call_waits_on_the_phone_company_answering_a_hand_over(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The caller is moved as soon as the phone company acts, so the loop's report and the
+    carrier's callbacks can come before its answer to our request. They are not held up by it,
+    and they see the hand-over."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    asked = asyncio.Event()
+    answer = asyncio.Event()
+
+    async def moved_then_slow(*args: Any, **kwargs: Any) -> None:
+        asked.set()
+        await answer.wait()
+
+    monkeypatch.setattr(carrier, "hand_over", moved_then_slow)
+    first = asyncio.create_task(loop.post(f"{SESSIONS_PATH}/{handle}/hand-over"))
+    await asyncio.wait_for(asked.wait(), 10)
+    reported = await asyncio.wait_for(report(loop, handle, end_reason="handed_over"), 5)
+    assert reported.status_code == 200
+    over = {"CallUUID": call, "CallStatus": "completed", "Duration": "140", "AnswerTime": "x"}
+    assert await asyncio.wait_for(callback(handle, over), 5) == "awaiting_person"
+    answer.set()
+    assert (await first).status_code == 200
+    assert (await records.read_call(handle)).settled_at is None
+
+
+async def test_a_hand_over_marker_that_never_clears_or_cannot_be_kept_holds_nobody_long(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process that died while asking leaves its marker to expire, and a repeat answers from
+    the row then. Without Redis the hand-over still goes ahead and a repeat answers from the
+    row at once."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 200
+    row = await records.read_call(handle)
+    monkeypatch.setattr(service, "_ASKING_S", 0.3)
+    await get_redis().set(service._asking_key(row.id), "1", px=60_000)
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 200
+    await get_redis().delete(service._asking_key(row.id))
+
+    async def down(*args: Any, **kwargs: Any) -> None:
+        raise RedisError("down")
+
+    class _Down:
+        set = delete = exists = staticmethod(down)
+
+    monkeypatch.setattr(service, "get_redis", _Down)
+    second = await rings(loop, place.e164)
+    again = f"{SESSIONS_PATH}/{second['engine_call_id']}/hand-over"
+    assert [(await loop.post(again)).status_code for _ in range(2)] == [200, 200]
 
 
 async def test_a_broken_agents_callers_ring_the_clients_own_phone_at_once(
@@ -1999,8 +2105,8 @@ async def test_the_words_before_a_transfer_are_kept_when_the_rest_is_lost(
     assert await callback(handle, over) == "awaiting_report"
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     await voice_calls.sweep_voice_calls({})
     snapshot = await PipecatEngine().get_execution(handle)
@@ -2272,8 +2378,8 @@ async def _lost_report_with_audio(
         )
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     await voice_calls.sweep_voice_calls({})
 
@@ -2289,6 +2395,86 @@ async def _lost_report_with_audio(
         == "call:copied+transfer:none_offered"
     )
     return call, key
+
+
+async def _file(handle: str, *, last_try: bool = False) -> None:
+    """The call through ingest and the post-call pipeline, as the queue would run them.
+    `last_try`: the run that stops waiting for words and files what there is."""
+    queued: list[dict[str, Any]] = []
+
+    async def kept(job: str, payload: dict[str, Any], **kwargs: Any) -> str:
+        queued.append(payload)
+        return "queued"
+
+    real = pipeline.enqueue
+    pipeline.enqueue = kept  # type: ignore[assignment]
+    try:
+        await pipeline.ingest_engine_event(
+            {}, {"engine": "pipecat", "execution_id": handle, "source": "voice_call"}
+        )
+    finally:
+        pipeline.enqueue = real  # type: ignore[assignment]
+    assert queued, "a settled call is handed to the pipeline"
+    ctx = {"job_try": WORKER_MAX_TRIES} if last_try else {}
+    await pipeline.run_post_call_pipeline(ctx, queued[-1])
+
+
+async def test_a_report_after_the_sweep_closed_the_call_files_it_once(
+    place: Place,
+    loop: httpx.AsyncClient,
+    s3: FakeS3,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sweep files a call whose report is late at the carrier's length; the report then
+    brings the words. The second filing must not charge again, add a lead or a recording, or
+    keep the empty reading."""
+    monkeypatch.setattr(pipeline, "get_engine", PipecatEngine)
+    opened = await rings(loop, place.e164)
+    handle, carrier_call = opened["engine_call_id"], opened["_carrier_call_id"]
+    tenant, call = records.parse_call_ref(handle)
+    s3.objects[recording_key(tenant, call)] = b"RIFF"
+    over = {"CallUUID": carrier_call, "CallStatus": "completed", "Duration": "140"}
+    assert await callback(handle, over) == "awaiting_report"
+    await set_call(
+        handle,
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
+    )
+    await voice_calls.sweep_voice_calls({})
+    assert (await records.read_call(handle)).cause == "report_lost"
+    await _file(handle, last_try=True)
+
+    async def counts() -> tuple[int, int, int, Any]:
+        async with tenant_session(tenant) as session:
+            usage = (
+                await session.execute(
+                    text("SELECT count(*) FROM usage_events WHERE call_id = :c"), {"c": call}
+                )
+            ).scalar_one()
+            leads = (
+                await session.execute(
+                    text("SELECT count(*) FROM leads WHERE tenant_id = :t"), {"t": tenant}
+                )
+            ).scalar_one()
+            turns = (
+                await session.execute(
+                    text("SELECT count(*) FROM transcript_turns WHERE call_id = :c"), {"c": call}
+                )
+            ).scalar_one()
+            recording = (
+                await session.execute(
+                    text("SELECT recording_url, duration_s FROM calls WHERE id = :c"),
+                    {"c": call},
+                )
+            ).one()
+        return int(usage), int(leads), int(turns), tuple(recording)
+
+    usage, leads, turns, (recording, seconds) = await counts()
+    assert usage >= 1 and leads == 1 and turns == 0 and recording and seconds == 140
+
+    assert (await report(loop, handle)).status_code == 200
+    await _file(handle)
+    assert await counts() == (usage, 1, 2, (recording, 140))
 
 
 async def test_audio_of_a_call_nobody_reported_is_played_kept_and_deleted_on_time(

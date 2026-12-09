@@ -40,7 +40,7 @@ execution handle. No number and no transcript reaches this module.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Protocol, runtime_checkable
 from uuid import UUID
 
 from arq import Retry
@@ -186,6 +186,20 @@ def engine_of_dial(dial: QueuedDial, engine: VoiceEngine) -> VoiceEngine:
     return engine if issuer == acting_engine_name() else engine_named(issuer)
 
 
+@runtime_checkable
+class _EndsEachCallOnItsOwnLine(Protocol):
+    async def can_end_call(self, call_id: str) -> bool: ...
+
+
+async def can_be_asked(holder: VoiceEngine, dial: QueuedDial) -> bool:
+    """Whether `holder` has what it needs to stop this dial. An engine whose dials each go out on
+    their own carrier answers per dial: `holds_credentials` names the keys for placing a NEW call,
+    which a dial already ringing does not need."""
+    if isinstance(holder, _EndsEachCallOnItsOwnLine):
+        return await holder.can_end_call(dial.engine_call_id)
+    return holder.holds_credentials()
+
+
 async def _recall() -> str:
     """One run: pull back every queued dial the engine will let us pull back."""
     engine = get_engine()
@@ -213,7 +227,7 @@ async def _recall() -> str:
     uncredentialed: dict[str, list[UUID]] = defaultdict(list)
     for dial in dials:
         holder = engine_of_dial(dial, engine)
-        if not holder.holds_credentials():
+        if not await can_be_asked(holder, dial):
             uncredentialed[holder.name].append(dial.call_id)
             continue
         try:
@@ -361,4 +375,4 @@ async def recall_queued_dials(ctx: dict[str, Any]) -> str:
         raise
 
 
-__all__ = ["RECALL_SCAN_LIMIT", "close_called_off_dial", "recall_queued_dials"]
+__all__ = ["RECALL_SCAN_LIMIT", "can_be_asked", "close_called_off_dial", "recall_queued_dials"]

@@ -767,6 +767,16 @@ class PipecatEngine:
             await carrier(row.carrier).hang_up(row.carrier_call_id)
         return RecallOutcome.UNKNOWN
 
+    async def can_end_call(self, call_id: str) -> bool:
+        """Ending a dial needs only the keys of the carrier it went out on (D-1112), not the
+        loop's nor those of the carrier new numbers are bought on."""
+        try:
+            row = await records.read_call(call_id)
+        except ProblemError:
+            # `end_call` meets the same and its failure is counted, never skipped.
+            return True
+        return carrier(row.carrier).ready()
+
     async def hang_up_call(self, handle: str) -> None:
         row = await records.read_call(handle)
         if row.over:
