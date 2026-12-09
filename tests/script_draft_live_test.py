@@ -237,6 +237,33 @@ async def test_a_line_draft_is_kept_live_or_cancelled_by_its_twin_routes(
     assert line.proposal is None and line.script == OLD
 
 
+async def test_keeping_a_draft_over_the_same_part_saved_since_it_was_asked_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: Keep writes Pip's draft, made from the script as it was when asked, over the
+    same part someone saved while Pip wrote, so that save is lost without a sign. A save to a
+    different part is merged with the draft (`script_merge.draft_onto_current`, D-1100)."""
+
+    async def put_line_live(*, tenant_id: UUID, line_id: UUID) -> None:
+        return None
+
+    monkeypatch.setattr(line_routes, "put_line_live", put_line_live)
+    tenant_id, line_id, token, proposal_id = await _line_with_draft("ready")
+    teammate = _script("Which phone do you use? Say Android or iPhone.")
+    async with tenant_session(tenant_id) as session:
+        await lines.save_script(session, line_id, teammate, author="owner")
+
+    kept = await _http(
+        token, "POST", f"/v1/inbound-lines/{line_id}/script-draft/{proposal_id}/keep-live"
+    )
+
+    assert kept.status_code == 409, kept.text
+    assert str(kept.json()["type"]).rsplit("/", 1)[-1] == "script_changed"
+    async with tenant_session(tenant_id) as session:
+        line = await lines.read_line(session, line_id)
+    assert line.script == teammate and line.proposal is not None
+
+
 def test_app_startup_registers_the_draft_canceller_stop_calls() -> None:
     """FAILS IF: the api starts without the script writer's `cancel_draft` registered, so
     Pip's Stop leaves a draft its run started writing. A fresh interpreter, because this

@@ -305,7 +305,9 @@ async def update_line(
             agent_move.refuse_unspoken_script(
                 script_language=was.language, new_language=new_voice.language, noun="line"
             )
-            moved = agent_move.follow_agent_name(script, old_name=was.name, new_name=new_voice.name)
+            moved = agent_move.follow_agent_name(
+                script, old_name=was.name, new_name=new_voice.name, business=was.business
+            )
             moved_reason = agent_move.moved_reason(new_voice.name)
         sets.append("agent_id = :a")
         params["a"] = agent_id

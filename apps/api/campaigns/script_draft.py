@@ -272,7 +272,7 @@ async def ready_script(
     if kind == "campaign":
         row = (
             await session.execute(
-                text("SELECT script_proposal FROM campaigns WHERE id = :hid FOR UPDATE"),
+                text("SELECT script, script_proposal FROM campaigns WHERE id = :hid FOR UPDATE"),
                 {"hid": holder_id},
             )
         ).first()
@@ -280,7 +280,7 @@ async def ready_script(
         row = (
             await session.execute(
                 text(
-                    "SELECT script_proposal FROM inbound_lines "
+                    "SELECT script, script_proposal FROM inbound_lines "
                     "WHERE id = :hid AND archived_at IS NULL FOR UPDATE"
                 ),
                 {"hid": holder_id},

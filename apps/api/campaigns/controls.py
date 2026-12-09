@@ -90,6 +90,9 @@ _EDITABLE = (
     "skip_recent_days",
 )
 _JSON_COLUMNS = frozenset({"calling_hours", "retry_policy"})
+#: The editable columns and which of them hold JSON, for a put-back of an edit (`routes`).
+EDITABLE = _EDITABLE
+JSON_COLUMNS = _JSON_COLUMNS
 
 #: What may change after a campaign has started (founder, 16 Nov 2026). Who it calls for,
 #: from which number and as which kind of call stay as launched: the compliance gate passed
@@ -181,7 +184,9 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
         noun="campaign",
     )
     return _Move(
-        script=agent_move.follow_agent_name(script, old_name=was.name, new_name=new.name),
+        script=agent_move.follow_agent_name(
+            script, old_name=was.name, new_name=new.name, business=was.business
+        ),
         reason=agent_move.moved_reason(new.name),
     )
 
@@ -884,6 +889,8 @@ async def resume_campaigns_after_credit(session: AsyncSession, *, tenant_id: UUI
 
 
 __all__ = [
+    "EDITABLE",
+    "JSON_COLUMNS",
     "MAX_CONTACTS_PER_REMOVE",
     "MAX_LEADS_PER_ADD",
     "MAX_LEAVE_OUT",

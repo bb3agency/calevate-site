@@ -316,6 +316,42 @@ async def test_a_line_moved_in_its_language_keeps_its_script_and_its_opening_nam
     assert newest.author == "owner" and "Meera" in newest.reason
 
 
+async def test_a_move_leaves_the_business_name_alone_when_it_holds_the_old_agents_name(
+    _line_put_live: list[UUID],
+) -> None:
+    """FAILS IF: the move renames the business where its name holds the old agent's ("Asha
+    Homes" said as "Meera Homes") rather than only the agent."""
+    tenant_id, agent_id = await _named_account("move-business")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET name = 'Asha Homes' WHERE id = :t"), {"t": tenant_id}
+        )
+    other = await _agent(tenant_id, "Meera", "en-IN")
+    opening = "Hello, this is Asha from Asha Homes. How can I help you today?"
+    script = _script(PLAIN).model_copy(update={"opening_line": opening})
+    line_id = await _line(tenant_id, agent_id, script)
+
+    moved = await _http(
+        tenant_id, "PATCH", f"/v1/inbound-lines/{line_id}", {"agent_id": str(other)}
+    )
+
+    assert moved.status_code == 200, moved.text
+    stored = await _stored(tenant_id, "inbound_lines", line_id)
+    assert stored.opening_line == "Hello, this is Meera from Asha Homes. How can I help you today?"
+
+
+def test_a_name_inside_a_kept_name_is_not_replaced() -> None:
+    assert agent_move.renamed(
+        "Asha Homes: Asha speaking, from Asha Homes.",
+        old="Asha",
+        new="Meera",
+        keep=("Asha Homes",),
+    ) == ("Asha Homes: Meera speaking, from Asha Homes.")
+    assert agent_move.renamed("Hi, Asha here.", old="Asha", new="Meera", keep=("",)) == (
+        "Hi, Meera here."
+    )
+
+
 async def test_a_moved_lines_opening_that_does_not_say_the_notices_is_given_to_the_weave() -> None:
     """FAILS IF: a move leaves an opening that says no notice in its own words for the stored
     sentences alone, without asking the notice writer (D-971)."""
@@ -404,3 +440,50 @@ async def test_a_running_campaigns_refused_agent_change_puts_the_opening_back(
         ).scalar_one()
     assert held == agent_id
     assert (await _stored(tenant_id, "campaigns", campaign_id)).opening_line == NAMED
+
+
+async def test_a_refused_agent_change_on_a_running_campaign_keeps_nothing_it_was_sent_with(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the hours, retries or pace sent with a refused agent change stay saved while
+    the owner is told the change failed, with no record of who changed them."""
+    from apps.api.campaigns import routes as campaign_routes
+    from apps.api.core.errors import ProblemError
+
+    tenant_id, agent_id = await _named_account("move-refused-all")
+    other = await _agent(tenant_id, "Meera", "en-IN")
+    campaign_id = await _campaign(tenant_id, agent_id, _named_script(woven=False))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET status = 'running', concurrency = 1, "
+                "calling_hours = NULL WHERE id = :c"
+            ),
+            {"c": campaign_id},
+        )
+
+    async def refuses(**_kwargs: Any) -> None:
+        raise ProblemError.business_rule("engine_refused", "The calling platform said no.")
+
+    monkeypatch.setattr(campaign_routes.campaign_engine_agent, "put_campaign_live", refuses)
+
+    refused = await _http(
+        tenant_id,
+        "PATCH",
+        f"/v1/campaigns/{campaign_id}",
+        {
+            "agent_id": str(other),
+            "concurrency": 2,
+            "calling_hours": {"start": "10:00", "end": "18:00"},
+        },
+    )
+
+    assert refused.status_code == 422, refused.text
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT agent_id, concurrency, calling_hours FROM campaigns WHERE id = :c"),
+                {"c": campaign_id},
+            )
+        ).one()
+    assert (row.agent_id, row.concurrency, row.calling_hours) == (agent_id, 1, None)

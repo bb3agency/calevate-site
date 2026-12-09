@@ -215,6 +215,15 @@ async def _refresh_untouched_script(
     adopting it changes nothing callers hear."""
     from apps.api.inbound import lines
 
+    # The plan read the version without a lock; an owner's save since then is theirs.
+    untouched = (
+        await session.execute(
+            text("SELECT version = 0 FROM inbound_lines WHERE id = :lid FOR UPDATE"),
+            {"lid": line_id},
+        )
+    ).scalar()
+    if not untouched:
+        return
     structured = (await session.execute(text(_APPLIED_SCRIPT_SQL), {"aid": agent_id})).scalar()
     if structured:
         await lines.save_script(
