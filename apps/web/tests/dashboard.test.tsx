@@ -960,9 +960,12 @@ describe("the calling credit tile", () => {
       }),
     );
 
-    const tile = (await screen.findByText("Spend this month")).parentElement;
-    await waitFor(() => expect(tile?.textContent).toContain("₹0"));
-    expect(tile?.textContent).toContain("120.5 min free in trial (worth ₹602.5)");
+    // Read again each time: the loading row is replaced once the spend lands.
+    await waitFor(() => {
+      const tile = screen.getByText("Spend this month").parentElement;
+      expect(tile?.textContent).toContain("₹0");
+      expect(tile?.textContent).toContain("120.5 min free in trial (worth ₹602.5)");
+    });
   });
 
   it("refuses rather than printing a dash when the balance cannot be read", async () => {
