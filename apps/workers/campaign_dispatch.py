@@ -468,6 +468,11 @@ _TENANT_BUDGET_SQL = text(
     "  (SELECT coalesce(json_agg(json_build_object("
     "       'id', c.id, 'concurrency', c.concurrency, "
     "       'retry_policy', c.retry_policy, "
+    # Its calls holding a line now, counted as `dispatch_scan()` counts the tenant's: the
+    # slider is calls AT ONCE, so a tick claims only what the calls still on leave of it.
+    "       'on_air', (SELECT count(*) FROM calls k WHERE k.campaign_id = c.id "
+    "         AND k.direction = 'outbound' AND k.status = ANY(CAST(:statuses AS text[])) "
+    "         AND k.updated_at > now() - CAST(:horizon AS interval)), "
     # Its own hours and days, else the business's (`business_window`).
     f"       'calling_hours', {effective_hours_sql('c')}"
     "     ) ORDER BY c.created_at, c.id), '[]'::json) "
@@ -843,7 +848,16 @@ async def _plan_tenant(
     if not (work.has_running_campaign or started_here):
         return started_here, planned, settling
     async with tenant_session(work.tenant_id) as session:
-        row = (await session.execute(_TENANT_BUDGET_SQL, {"tid": work.tenant_id})).first()
+        row = (
+            await session.execute(
+                _TENANT_BUDGET_SQL,
+                {
+                    "tid": work.tenant_id,
+                    "statuses": list(ACTIVE_STATUSES),
+                    "horizon": ACTIVE_CALL_HORIZON,
+                },
+            )
+        ).first()
         # Clamped to the pool: rule 3 can only ever narrow rules 1+2, never widen
         # them. See `tenant_line_ceiling` for why the clamp is not a `plans` constraint.
         ceiling = tenant_line_ceiling(row[0] if row is not None else None, pool)
@@ -893,21 +907,18 @@ async def _plan_tenant(
                     _Settling(work.tenant_id, UUID(str(campaign_id)), retry_policy or {})
                 )
                 continue
-            # Rule 4 under rule 3: the slider, bounded by what the tenant has left.
-            #
-            # UNCONDITIONAL, and it used to be guarded by `if slots > 0`. That guard
-            # could not fire: `campaigns.concurrency` is NOT NULL under the CHECK
-            # `concurrency BETWEEN 1 AND 20` (`ck_campaigns_concurrency_range`, widened
-            # in `c4f81a9d2e67`), and the `tenant_budget <= 0` break six lines up means
-            # the budget is at least 1 here — so `min()` of two positives is positive.
-            # A defensive arm no state can reach is not free: it reads as a case that
-            # happens, and it is a branch the coverage gate then has to be waived for.
-            # If the slider ever gains a zero — a plan tier that parks a campaign at no
-            # lines, say — that is a `running` campaign dialling nothing, which belongs
-            # in the query above (`WHERE c.status = 'running'`) rather than as a silent
-            # skip here. `dispatch_budget_test` pins the constraint that makes this
-            # safe, so relaxing it fails a test instead of quietly reviving the case.
-            slots = min(int(slider), tenant_budget)
+            # Rule 4 under rule 3: what the slider leaves after this campaign's calls still
+            # on, bounded by what the tenant has left. The slider is calls at once, not
+            # claims per tick: counted per tick, a campaign set to two rang two more people
+            # every thirty seconds while the first two talked, up to the tenant's ceiling.
+            free = int(slider) - int(campaign["on_air"])
+            if free <= 0:
+                # At its slider: settled like a campaign waiting for a tenant line.
+                settling.append(
+                    _Settling(work.tenant_id, UUID(str(campaign_id)), retry_policy or {})
+                )
+                continue
+            slots = min(free, tenant_budget)
             tenant_budget -= slots
             planned.append((work.tenant_id, UUID(str(campaign_id)), slots, retry_policy or {}))
     return started_here, planned, settling
