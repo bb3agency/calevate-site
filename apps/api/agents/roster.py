@@ -254,6 +254,17 @@ def agent_out(r: Any) -> AgentOut:
     )
 
 
+async def _as_heard(session: AsyncSession, out: AgentOut) -> AgentOut:
+    """`out` with the voice its callers hear on the engine it works on: after an engine switch
+    that is the stand-in its own voice is paired with there (`engine_voices.spoken_voice_id`)."""
+    from apps.api.agents.engine_voices import spoken_voice_id
+
+    heard = await spoken_voice_id(session, agent_id=out.id, voice_id=out.engine_voice_id)
+    if heard == out.engine_voice_id:
+        return out
+    return out.model_copy(update={"engine_voice_id": heard})
+
+
 async def list_agents(
     session: AsyncSession,
     *,
@@ -292,7 +303,7 @@ async def list_agents(
             {"limit": limit, "status": status},
         )
     ).all()
-    return [agent_out(r) for r in rows]
+    return [await _as_heard(session, agent_out(r)) for r in rows]
 
 
 async def agent_by_id(session: AsyncSession, agent_id: UUID) -> AgentOut | None:
@@ -306,7 +317,7 @@ async def agent_by_id(session: AsyncSession, agent_id: UUID) -> AgentOut | None:
     row = (
         await session.execute(text(f"{AGENT_ROSTER_SQL} AND a.id = :aid"), {"aid": agent_id})
     ).first()
-    return None if row is None else agent_out(row)
+    return None if row is None else await _as_heard(session, agent_out(row))
 
 
 __all__ = [
