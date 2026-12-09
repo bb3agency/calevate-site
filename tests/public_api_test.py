@@ -9,9 +9,10 @@ from typing import Any
 
 import pytest
 from apps.api.core.rbac import iter_api_routes
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.public_api import activity, deps
+from apps.api.public_api import activity
 from apps.api.public_api.version import CURRENT_VERSION
 from sqlalchemy import text
 from tests.api_keys_test import DIAL, bearer, make_key
@@ -192,7 +193,11 @@ async def test_balance_is_a_string_of_rupees() -> None:
     assert response.status_code == 200, response.text
     body = response.json()
     assert isinstance(body["balance_inr"], str) and "." in body["balance_inr"]
-    assert body["daily_call_budget"] in (deps.DAILY_CALLS_PAID, deps.DAILY_CALLS_TRIAL)
+    settings = get_settings()
+    assert body["daily_call_budget"] in (
+        settings.api_daily_calls_paid,
+        settings.api_daily_calls_trial,
+    )
 
 
 async def test_do_not_call_add_check_and_remove_with_a_reason() -> None:
@@ -237,8 +242,8 @@ async def test_do_not_call_add_check_and_remove_with_a_reason() -> None:
 async def test_the_daily_call_budget_refuses_and_a_blocked_call_is_given_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(deps, "DAILY_CALLS_PAID", 1)
-    monkeypatch.setattr(deps, "DAILY_CALLS_TRIAL", 1)
+    monkeypatch.setattr(get_settings(), "api_daily_calls_paid", 1)
+    monkeypatch.setattr(get_settings(), "api_daily_calls_trial", 1)
     tenant_id, agent_id, _h, key = await _keyed()
     async with tenant_session(tenant_id) as session:
         await session.execute(

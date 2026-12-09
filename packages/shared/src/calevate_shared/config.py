@@ -895,6 +895,11 @@ class Settings(BaseSettings):
     #: across every dial path (D-1046, `compliance/pacing`). A test call to the owner's own
     #: attested number is not counted against it: the trial's daily cap above bounds those.
     person_daily_call_cap: int = Field(default=3, ge=1, le=10)
+    #: Calls one account's API keys may place in one IST day (D-1047): lower on a free
+    #: trial, where we pay for the minutes. The spend caps and the wallet stay the real
+    #: ceiling; this bounds how fast a leaked or looping key can dial.
+    api_daily_calls_trial: int = Field(default=20, ge=0, le=1000)
+    api_daily_calls_paid: int = Field(default=500, ge=1, le=100000)
     #: The longest a trial test call may run, sent as the per-call `maxCallSeconds` override,
     #: which the platform bounds to 60..1200 (`thinnest-findings/mirror/snapshots/2026-10-08/
     #: pages/api-reference/calls/place-call.md:1122-1126`).

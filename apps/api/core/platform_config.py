@@ -880,6 +880,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "trial_studio_minutes": AppliesRule(LIVE),
     # Read by the dial gate on every outbound call (D-1046).
     "person_daily_call_cap": AppliesRule(LIVE),
+    # Read on every call placed with an API key (D-1047).
+    "api_daily_calls_trial": AppliesRule(LIVE),
+    "api_daily_calls_paid": AppliesRule(LIVE),
     # Read when a new account's first agent is made; existing agents keep their own.
     "default_agent_name": AppliesRule(LIVE),
     "default_agent_voice_id": AppliesRule(LIVE),
