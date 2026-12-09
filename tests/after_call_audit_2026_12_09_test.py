@@ -199,3 +199,75 @@ async def test_a_follow_ups_status_and_owner_steps_tell_the_clients_systems() ->
             .all()
         )
     assert told == ["contacted", "contacted"]
+
+
+async def test_a_call_that_only_fills_a_lead_tells_the_clients_systems_once() -> None:
+    """A repeat caller whose stage the owner set (so no status move) and whose lead had no
+    name: the call fills it, and `lead.updated` goes out once, not again on a re-run."""
+    from apps.api.engine import get_engine
+    from apps.workers.pipeline import ingest_engine_event
+    from tests.pipeline_audit_test import _run_pipeline
+    from tests.smoke_pipeline_test import _seed_tenant
+
+    agent_ref = f"fakeagent_fill_{uuid.uuid4().hex[:8]}"
+    tenant_id, agent_id = await _seed_tenant(agent_ref)
+    caller = f"+9195{uuid.uuid4().int % 100000000:08d}"
+    lead_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, source, status, "
+                "status_set_by, data, created_at, updated_at) VALUES (:id, :t, :a, :p, "
+                "'webhook', 'interested', 'person', '{}'::jsonb, now(), now())"
+            ),
+            {"id": lead_id, "t": tenant_id, "a": agent_id, "p": caller},
+        )
+    execution_id = f"exec_{uuid.uuid4().hex[:12]}"
+    get_engine().seed_inbound_call(  # type: ignore[attr-defined]
+        call_id=execution_id, agent_ref=agent_ref, from_e164=caller, to_e164="+911140000000"
+    )
+    await ingest_engine_event(
+        {}, {"engine": "fake", "execution_id": execution_id, "engine_agent_ref": agent_ref}
+    )
+    async with tenant_session(tenant_id) as session:
+        call_id = uuid.UUID(
+            str(
+                (
+                    await session.execute(
+                        text("SELECT id FROM calls WHERE engine_call_id = :e"),
+                        {"e": execution_id},
+                    )
+                ).scalar()
+            )
+        )
+
+    async def _told() -> tuple[list[str], Any]:
+        async with tenant_session(tenant_id) as session:
+            events_ = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT event_type FROM integration_events WHERE lead_id = :l "
+                            "AND event_type LIKE 'lead.%' "
+                            "ORDER BY created_at, id"
+                        ),
+                        {"l": lead_id},
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            lead = (
+                await session.execute(
+                    text("SELECT name, data, status FROM leads WHERE id = :l"), {"l": lead_id}
+                )
+            ).one()
+        return [str(e) for e in events_], lead
+
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    told, lead = await _told()
+    assert lead[2] == "interested", "the owner's stage stood, so no status move told anyone"
+    assert lead[0] is not None or lead[1], "the call filled something on the lead"
+    assert told == ["lead.updated"]
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    assert (await _told())[0] == ["lead.updated"]
