@@ -660,3 +660,64 @@ async def test_a_resumed_purchase_of_a_number_another_business_recorded_is_refus
         await _buy(second, offered, key=key)
     assert gone.value.code == "engine_number_unavailable"
     assert await _numbers_of(first, offered) == 1
+
+
+async def test_a_number_is_never_bought_under_another_business_s_application(
+    vendor: BolnaDouble,
+) -> None:
+    """Any buy on Bolna (an operator's too) names the client's own accepted application, and
+    is refused when it has none, never borrowing the first accepted one on the account."""
+    from apps.api.campaigns import number_supply
+    from apps.api.engine import acting_on, engine_named
+
+    await _attested()
+    _apply(vendor, "accepted")  # another business's papers
+    tenant_id = await _client(gstin="07ZZZZZ9999Z1Z9")
+    with acting_on("bolna"):
+        async with tenant_session(tenant_id) as session:
+            with pytest.raises(ProblemError) as refused:
+                await number_supply.buy_number(
+                    session,
+                    engine_named("bolna"),
+                    tenant_id=tenant_id,
+                    e164=_offered(vendor),
+                    country="IN",
+                    provider=None,
+                    monthly_rental_usd=Decimal("5"),
+                    agent_id=None,
+                    purpose=None,
+                )
+    assert refused.value.code == "number_application_not_accepted"
+    assert _bought(vendor) == []
+
+    own = str(uuid.uuid4())
+    _apply(vendor, "accepted", gst="07ZZZZZ9999Z1Z9", id=own)
+    with acting_on("bolna"):
+        async with tenant_session(tenant_id) as session:
+            await number_supply.buy_number(
+                session,
+                engine_named("bolna"),
+                tenant_id=tenant_id,
+                e164=_offered(vendor),
+                country="IN",
+                provider=None,
+                monthly_rental_usd=Decimal("5"),
+                agent_id=None,
+                purpose=None,
+            )
+    assert [b["compliance_application_id"] for b in _bought(vendor)] == [own]
+
+
+async def test_the_engine_refuses_an_indian_number_with_no_application_named(
+    vendor: BolnaDouble,
+) -> None:
+    from apps.api.engine import engine_named
+    from calevate_shared.engine import NumberSpec
+
+    _apply(vendor, "accepted")
+    with pytest.raises(ProblemError) as refused:
+        await engine_named("bolna").provision_number(
+            NumberSpec(series="standard", country="IN", e164=_offered(vendor))
+        )
+    assert refused.value.code == "number_application_not_accepted"
+    assert _bought(vendor) == []

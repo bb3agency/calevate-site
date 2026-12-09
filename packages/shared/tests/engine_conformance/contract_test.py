@@ -2339,7 +2339,12 @@ async def test_number_provisioning_matches_the_declared_series(engine: VoiceEngi
             # not this one. Here the question is only whether the DECLARED series can be
             # bought at all.
             outcome = await engine.provision_number(
-                NumberSpec(series=series, e164="+918000000001", purpose="probe")
+                NumberSpec(
+                    series=series,
+                    e164="+918000000001",
+                    purpose="probe",
+                    application_ref=ACCEPTED_APPLICATION,
+                )
             )
         except Exception as exc:
             outcome = exc
@@ -2426,11 +2431,20 @@ async def test_a_bought_number_can_be_given_back(engine: VoiceEngine) -> None:
             await engine.release_number(LINKED_NUMBER)
         return
     bought = await engine.provision_number(
-        NumberSpec(series="standard", e164="+918000000002", purpose="release-probe")
+        NumberSpec(
+            series="standard",
+            e164="+918000000002",
+            purpose="release-probe",
+            application_ref=ACCEPTED_APPLICATION,
+        )
     )
     await engine.release_number(bought)
     await engine.release_number(bought)
 
+
+#: The accepted business application a number is bought under: an Indian number is never
+#: bought without one named. The id the subjects' accounts hold.
+ACCEPTED_APPLICATION = "0d1f6c7e-0000-4000-8000-0000000000c0"
 
 #: The header a conformance dial asks to present. A 160-series-shaped Indian number,
 #: because that is the class every agent this platform publishes runs on today (D-05).

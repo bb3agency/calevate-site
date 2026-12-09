@@ -1060,6 +1060,16 @@ def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> 
     return _STATUS_MAP.get(raw, "failed")
 
 
+def number_application_not_accepted() -> ProblemError:
+    """No Indian number is bought before the business it is for has an accepted application."""
+    return ProblemError.business_rule(
+        "number_application_not_accepted",
+        "This business's details have not been accepted for phone numbers yet, so a number "
+        "cannot be bought for it.",
+        remediation="Wait until the business details are accepted, then buy the number.",
+    )
+
+
 class BolnaEngine:
     """`VoiceEngine` on Bolna's REST API."""
 
@@ -2073,9 +2083,9 @@ class BolnaEngine:
 
     async def provision_number(self, spec: NumberSpec) -> ProvisionedNumber:
         """`POST /phone-numbers/buy`. An Indian number is bought under an accepted compliance
-        application (`compliance/create.md`): the one the spec names (the client's own, so the
-        number is bought for that business), else the account's first accepted one rather than
-        leaving the choice to Bolna (`phone-numbers/buy.md`, `compliance_application_id`)."""
+        application (`compliance/create.md`): the one the spec names, the client's own, so the
+        number is bought for that business (`phone-numbers/buy.md`, `compliance_application_id`);
+        refused when none is named."""
         require_capability("numbers", engine=self)
         if not self.capabilities.provisions(spec.series):
             raise engine_lacks("numbers", engine=self.name)
@@ -2091,15 +2101,11 @@ class BolnaEngine:
             "provider": self._number_seller(spec.provider),
         }
         if spec.country == "IN":
-            application = spec.application_ref or await self._accepted_application()
-            if application is None:
-                raise ProblemError.business_rule(
-                    "number_application_not_accepted",
-                    "The voice platform has not accepted our business documents yet, so an "
-                    "Indian number cannot be bought.",
-                    remediation="Submit the business documents and wait for them to be accepted.",
-                )
-            body["compliance_application_id"] = application
+            # Never a fallback to some accepted application on the account: that one may be
+            # another client's, and the number would be rented under its papers.
+            if spec.application_ref is None:
+                raise number_application_not_accepted()
+            body["compliance_application_id"] = spec.application_ref
         payload = await self.request(
             "POST", "/phone-numbers/buy", route="/phone-numbers/buy", json=body
         )
@@ -2140,11 +2146,6 @@ class BolnaEngine:
             "Numbers on this phone company are bought from the company itself.",
             remediation="Buy the number there and connect that account to the voice platform, "
             "then record the number from the voice platform's list.",
-        )
-
-    async def _accepted_application(self) -> str | None:
-        return next(
-            (a.ref for a in await self.number_applications() if a.status == "accepted"), None
         )
 
     async def number_applications(self) -> list[NumberApplication]:

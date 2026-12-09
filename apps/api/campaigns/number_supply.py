@@ -174,6 +174,8 @@ async def buy_number(
                 "Buy an ordinary number for answering incoming calls."
             ),
         )
+    if application_ref is None and country == "IN" and engine.name == "bolna":
+        application_ref = await _own_bolna_application(session, tenant_id=tenant_id)
     # SERIALIZE ON THE NUMBER, and hold it across the vendor call. That is a lock held
     # across a vendor request, which BACKEND-PATTERNS §5 refuses as a general shape — and
     # this is the exception it names: the resource being protected IS the vendor-side
@@ -275,6 +277,28 @@ async def buy_number(
         purchase_price_usd=bought.purchase_price_usd,
         monthly_rental_usd=monthly_rental_usd,
     )
+
+
+async def _own_bolna_application(session: AsyncSession, *, tenant_id: UUID) -> str:
+    """The client's own accepted application on Bolna, matched by its verified GSTIN, for a
+    buy whose caller named none (an operator's). Refused when it has none."""
+    from apps.api.campaigns.bolna_own_numbers import client_application
+    from apps.api.compliance.kyc import read_kyc
+    from apps.api.engine.hosted_platform import number_application_not_accepted
+
+    application = await client_application(await read_kyc(session, tenant_id=tenant_id))
+    if application.status == "unknown":
+        raise ProblemError(
+            kind="dependency",
+            code="number_application_unread",
+            title="Business approval could not be checked",
+            detail="Whether this business is approved for numbers could not be read just now. "
+            "Nothing was bought.",
+            remediation="Try again in a few minutes.",
+        )
+    if application.ref is None:
+        raise number_application_not_accepted()
+    return application.ref
 
 
 _NUMBER_FOR_RELEASE = (
