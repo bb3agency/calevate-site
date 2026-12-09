@@ -185,6 +185,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.compliance.tenant_erasure import REQUIRED_STATUS as CLOSED_STATUS
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.tenancy.business_profile import account_go_live_blockers
+from apps.api.tenancy.onboarding import onboarding_finished, owner_status
 
 log = get_logger(__name__)
 
@@ -424,19 +426,24 @@ async def close_account(
 
 
 #: The audit actions `admin/routes.set_tenant_status` writes, the only writer of `suspended`.
-_SUSPENSION_ACTIONS: Final = ("tenant.suspended", "tenant.active")
+#: The audit rows that move an account between `onboarding`, `active` and `suspended`: an
+#: operator's status change (`admin/routes.set_tenant_status`) and the move out of
+#: onboarding (`tenancy/onboarding.complete_onboarding_if_finished`).
+_STATUS_ACTIONS: Final = ("tenant.suspended", "tenant.active", "tenant.onboarding_completed")
 
 
 async def reopen_status(session: AsyncSession, *, tenant_id: UUID) -> str:
-    """The status a reopened account returns to: `suspended` if it was suspended when it
-    was closed, otherwise `active`.
+    """The status a reopened account returns to: the one it was closed from.
 
     Reopening into `active` unconditionally would lift a suspension (unpaid, compliance
-    lapsed) as a side effect of closing and undoing, and outbound dialling would resume
-    with nobody having decided it should. `organizations` keeps no pre-closure status, so
-    the last suspend/reactivate row in the audit ledger answers it: a closed account cannot
-    change status (`set_tenant_status` refuses `churned`), so that row is the state the
-    close was entered from.
+    lapsed) as a side effect of closing and undoing, and would take an account closed
+    mid-onboarding off the operator's onboarding list (`admin/onboarding`, which reads
+    `status = 'onboarding'`). `organizations` keeps no pre-closure status, so the last status
+    row in the audit ledger answers it: a closed account cannot change status
+    (`set_tenant_status` refuses `churned`), so that row is the state the close was entered
+    from. An account with no such row never left the status it was born in, `onboarding`,
+    unless it predates those rows; D-695's definition of a finished onboarding decides
+    between the two. `session` is the tenant's own session, which `owner_status` needs.
     """
     last = (
         await session.execute(
@@ -444,10 +451,17 @@ async def reopen_status(session: AsyncSession, *, tenant_id: UUID) -> str:
                 "SELECT action FROM audit_log WHERE tenant_id = :tid AND action = ANY(:acts) "
                 "ORDER BY at DESC, id DESC LIMIT 1"
             ),
-            {"tid": tenant_id, "acts": list(_SUSPENSION_ACTIONS)},
+            {"tid": tenant_id, "acts": list(_STATUS_ACTIONS)},
         )
     ).scalar_one_or_none()
-    return "suspended" if last == "tenant.suspended" else "active"
+    if last == "tenant.suspended":
+        return "suspended"
+    if last is not None:
+        return "active"
+    owner = await owner_status(session)
+    blockers = await account_go_live_blockers(session, tenant_id=tenant_id)
+    finished = onboarding_finished(owner_present=owner.owner_present, blockers=blockers)
+    return "active" if finished else "onboarding"
 
 
 async def restore_account(

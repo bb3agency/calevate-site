@@ -18,7 +18,7 @@ import { useVerifyBusinessCopilot } from "./copilot";
 import { DltDetails } from "./DltRegistration";
 import { PhoneNumbersNext } from "./PhoneNumbersNext";
 import { DigiLockerReturn, VerificationSteps, stepStatuses, type Access, type StepStatus } from "./Steps";
-import { TrialLockNotice } from "../TrialLockNotice";
+import { TRIAL_LOCK_COPY, TrialLockNotice } from "../TrialLockNotice";
 
 /**
  * Verify your business (D-692, one screen since D-875) — the page somebody opens because
@@ -106,7 +106,12 @@ export default function VerifyBusinessPage() {
         ) : (
           <OutgoingSummary record={record} pledge={pledge.data} open={outgoingOpen} />
         )}
-        {trialLocked ? <TrialLockNotice lock="kyc" /> : null}
+        {trialLocked ? (
+          <TrialLockNotice
+            lock="kyc"
+            body={pledge.data?.is_current === false ? TRIAL_LOCK_COPY.kyc.pledgeDueBody : undefined}
+          />
+        ) : null}
       </div>
       {record && (
         <VerificationSteps

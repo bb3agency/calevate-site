@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useOwnNumberTick } from "@/components/ownNumberTick";
 import { useTestCallsPaused } from "@/components/phoneService";
 import {
   FIELD_GROUP,
@@ -208,6 +209,9 @@ function CallYou({
   const numberId = useId();
   const [number, setNumber] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(() => new Set());
+  // "This number is my own" starts ticked for a number this account already said was its
+  // own, as on every other test-call screen; changing the number drops the choice.
+  const own = useOwnNumberTick(number);
   // The press of "Call me now": from then on the stage, not the form, is the screen.
   // `dialled`: the ring was asked for (before it, the agreements and the draft are being
   // made ready). `skip`: the call this attempt replaces, so "Call me again" never shows the
@@ -236,8 +240,8 @@ function CallYou({
   const canAccept = readiness.data?.can_accept === true && !viewing;
   // The agreements are one tick (W1.5); each is still accepted on its own at the press, one
   // ledger row per document and version. The pledge and "this number is mine" stay their own.
-  const outstanding = [...(docs.length > 0 ? [AGREEMENTS_TICK] : []), ...(pledgeOutstanding ? ["pledge"] : []), "mine"];
-  const allTicked = outstanding.every((key) => ticked.has(key));
+  const outstanding = [...(docs.length > 0 ? [AGREEMENTS_TICK] : []), ...(pledgeOutstanding ? ["pledge"] : [])];
+  const allTicked = own.mine && outstanding.every((key) => ticked.has(key));
   const busy = acceptAgreement.isPending || acceptPledge.isPending || place.isPending;
   const loading = readiness.isPending || pledge.isPending;
   const { paused } = useTestCallsPaused(place.error);
@@ -476,8 +480,8 @@ function CallYou({
             ) : null}
             <TickRow
               name="mine"
-              checked={ticked.has("mine")}
-              onChange={(on) => tick("mine", on)}
+              checked={own.mine}
+              onChange={own.setMine}
               label="This number is my own"
               hint="Test calls only ring a phone you own."
             />

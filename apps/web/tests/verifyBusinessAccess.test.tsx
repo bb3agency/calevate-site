@@ -135,6 +135,32 @@ describe("on a free trial", () => {
   });
 });
 
+describe("the trial notice on this screen", () => {
+  function onTrial() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(walletKey("acme"), prepaidWallet({ trial: activeTrialBlock({ test_calls_only: true }) }));
+    return client;
+  }
+
+  it("asks for the pledge while it is owed", async () => {
+    await renderClientPage(<VerifyBusinessPage />, routes(OWNER), "acme", onTrial());
+    expect(await screen.findByText("Accept the no-cold-calls promise below. Test calls work now.")).toBeTruthy();
+  });
+
+  it("does not ask an owner who took it at signup (D-1116)", async () => {
+    await renderClientPage(
+      <VerifyBusinessPage />,
+      routes(OWNER, KYC_NOT_STARTED, {
+        [PLEDGE_PATH]: { ...PLEDGE, is_current: true, accepted_version: PLEDGE.version, accepted_at: "2026-12-09T01:54:44Z" },
+      }),
+      "acme",
+      onTrial(),
+    );
+    expect(await screen.findByText("Test calls work now.")).toBeTruthy();
+    expect(screen.queryByText(/Accept the no-cold-calls promise below/)).toBeNull();
+  });
+});
+
 describe("the pledge and its calling disclosure (D-762)", () => {
   const TWO_PARAGRAPHS = {
     ...PLEDGE,

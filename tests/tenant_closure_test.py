@@ -284,6 +284,7 @@ async def test_the_close_needs_the_header_and_the_header_is_bound_to_this_client
 @pytest.mark.asyncio
 async def test_the_undo_reopens_the_account_cancels_the_deadline_and_says_so() -> None:
     token, tenant_id = await _admin(), await _tenant()
+    await _set_status(token, tenant_id, "active")
     await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id))
 
     async with _client() as http:
@@ -349,6 +350,34 @@ async def test_undoing_the_close_of_a_reactivated_account_reopens_it_active() ->
 
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_undoing_the_close_of_an_account_still_onboarding_puts_it_back_on_the_list() -> None:
+    """Closed before its onboarding finished, it reopens `onboarding`, so it is back on the
+    operator's onboarding list rather than reading as a working account (D-695)."""
+    from apps.api.admin.onboarding import unfinished_onboardings
+
+    token, tenant_id = await _admin(), await _tenant()
+    async with tenant_session(tenant_id) as session:
+        status = (
+            await session.execute(
+                text("SELECT status FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+            )
+        ).scalar_one()
+    assert status == "onboarding"
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id))
+
+    async with _client() as http:
+        response = await http.delete(
+            BASE.format(tenant_id=tenant_id), headers={"Authorization": f"Bearer {token}"}
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "onboarding"
+    async with admin_session() as directory:
+        listed = {row.tenant_id for row in await unfinished_onboardings(directory)}
+    assert tenant_id in listed
 
 
 @pytest.mark.asyncio

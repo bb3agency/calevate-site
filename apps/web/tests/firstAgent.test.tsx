@@ -1065,6 +1065,43 @@ describe("meet your agent", () => {
     expect(posts).toEqual([`/v1/inbound-lines/${LINE_ID}/test-call`]);
   });
 
+  it("starts the own-number tick ticked for a number this account already said is its own", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built(),
+        "/v1/agents": [agent()],
+        [`/v1/calls?agent_id=${AGENT_ID}&limit=1`]: [],
+        "/v1/trial": TRIAL,
+        "/v1/legal/readiness": {
+          ...READINESS,
+          outstanding_documents: 0,
+          documents: READINESS.documents.map((doc) => ({ ...doc, state: "accepted" as const })),
+        },
+        "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true, accepted_version: PLEDGE.version },
+        "POST /v1/trial/own-number": { attested: true },
+        [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: { status: "queued", blocked_reason: null, blocked_rule: null, call_id: null },
+      }),
+    );
+    const call = await screen.findByRole("button", { name: /Call me now/ });
+    const mine = (await screen.findByRole("checkbox", { name: /This number is my own/ })) as HTMLInputElement;
+    expect(mine.checked).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
+    await waitFor(() => expect(mine.checked).toBe(true));
+    // Asked by body, never in the address.
+    const asked = calls.filter((entry) => entry.method === "POST" && entry.path === "/v1/trial/own-number");
+    expect(asked.map((entry) => JSON.parse(entry.body ?? "{}"))).toEqual([{ number: "98765 43210" }]);
+    // Another number is its own question: the tick drops until that one is answered.
+    fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43211" } });
+    expect(mine.checked).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
+    await waitFor(() => expect(mine.checked).toBe(true));
+    fireEvent.click(call);
+    expect(await screen.findByText("Dialling your phone")).toBeTruthy();
+    const placed = calls.find((entry) => entry.path === `/v1/inbound-lines/${LINE_ID}/test-call`);
+    expect(JSON.parse(placed?.body ?? "{}")).toEqual({ number: "98765 43210", number_is_mine: true });
+  });
+
   it("follows the placed call by its id while it rings, before it has a start time", async () => {
     const CALL_ID = "0192f3a4-0000-7000-8000-00000000c009";
     let placedYet = false;
