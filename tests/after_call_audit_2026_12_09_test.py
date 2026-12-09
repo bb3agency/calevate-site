@@ -78,8 +78,9 @@ async def _refused_dial(
             session, contact_id=contact_id, rule="dnc", deferred=False, opens_at=None
         )
     async with tenant_session(tenant_id) as session:
+        # Visible once every older transaction has ended (`feed.VISIBLE_SQL`).
         everything: list[Any] = []
-        for _ in range(100):
+        for _ in range(600):
             everything = await feed.list_events(session)
             if everything:
                 break
@@ -158,3 +159,43 @@ async def test_a_paying_owners_test_call_makes_a_test_lead_and_no_repeat_caller(
     assert await _lead() == ("test_call", False)
     await _call(paid_test=False)
     assert await _lead() == ("inbound_call", False)
+
+
+async def test_a_follow_ups_status_and_owner_steps_tell_the_clients_systems() -> None:
+    """`lead.updated` for a lead a Follow-up's "Set stage" and "Assign" steps moved, as the
+    lead page's own edit sends it; nothing for a step that changed nothing."""
+    from apps.api.follow_ups import runner
+    from tests.callback_dispatch_test import _dialable_tenant
+    from tests.follow_ups_runs_test import _lead as _run_lead
+    from tests.follow_ups_runs_test import _owner, _start
+    from tests.follow_ups_support import publish
+
+    tenant_id, agent_id = await _dialable_tenant()
+    owner = await _owner(tenant_id)
+    follow_up_id = await publish(
+        tenant_id,
+        steps=[
+            {"id": "s1", "kind": "set_status", "status": "contacted", "next": "s2"},
+            {"id": "s2", "kind": "assign", "user_id": str(owner), "next": "s3"},
+            {"id": "s3", "kind": "set_status", "status": "contacted", "next": "s4"},
+            {"id": "s4", "kind": "end"},
+        ],
+    )
+    lead_id, _phone = await _run_lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    async with tenant_session(tenant_id) as session:
+        told = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT data->>'status' FROM integration_events WHERE lead_id = :l "
+                        "AND event_type = 'lead.updated' ORDER BY created_at, id"
+                    ),
+                    {"l": lead_id},
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert told == ["contacted", "contacted"]

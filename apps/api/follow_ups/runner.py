@@ -1262,7 +1262,12 @@ async def _set_status(session: AsyncSession, run: Run, step: d.SetStatusStep) ->
         )
     except ProblemError as refused:
         return StepResult.go("next", f"skipped:{refused.code}")
-    return StepResult.go("next", f"status:{step.status}" if moved else "unchanged")
+    if not moved:
+        return StepResult.go("next", "unchanged")
+    # `set_lead_status` leaves `lead.updated` to its callers (`crm.service.emit_lead_updated`),
+    # and a step is a caller like the lead page: the client's CRM hears the move.
+    await crm.emit_lead_updated(session, [run.lead_id])
+    return StepResult.go("next", f"status:{step.status}")
 
 
 async def _assign(session: AsyncSession, run: Run, step: d.AssignStep) -> StepResult:
@@ -1281,7 +1286,10 @@ async def _assign(session: AsyncSession, run: Run, step: d.AssignStep) -> StepRe
         )
     except ProblemError as refused:
         return StepResult.go("next", f"skipped:{refused.code}")
-    return StepResult.go("next", "assigned" if changed else "unchanged")
+    if not changed:
+        return StepResult.go("next", "unchanged")
+    await crm.emit_lead_updated(session, [run.lead_id])
+    return StepResult.go("next", "assigned")
 
 
 async def execute_in_session(
