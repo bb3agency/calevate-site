@@ -954,8 +954,8 @@ async def test_an_answered_call_whose_report_never_came_keeps_its_minutes_and_it
     )
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     with alert_scope() as raised:
         await voice_calls.sweep_voice_calls({})
@@ -1116,8 +1116,8 @@ async def test_a_transfer_whose_report_never_came_still_lasts_as_long_as_the_cal
     await callback(handle, over)
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     await voice_calls.sweep_voice_calls({})
     row = await records.read_call(handle)
@@ -1323,8 +1323,8 @@ async def test_the_words_before_a_transfer_are_kept_when_the_rest_is_lost(
     assert await callback(handle, over) == "awaiting_report"
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     await voice_calls.sweep_voice_calls({})
     snapshot = await PipecatEngine().get_execution(handle)
@@ -1574,8 +1574,8 @@ async def _lost_report_with_audio(
         )
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     await voice_calls.sweep_voice_calls({})
 
