@@ -2290,10 +2290,17 @@ async def reject(session: AsyncSession, action_id: UUID, *, principal: Principal
     actor = actor_for(principal)
     if actor is None:  # pragma: no cover - the route's dependency guarantees a tenant
         raise ProblemError.not_found("Approval")
-    await _pending_for(session, action_id, actor)
+    row, _tool = await _pending_for(session, action_id, actor)
     await action_log.decide_approval(
         session, action_id=action_id, status="rejected", by=actor.user_id
     )
+    # A staged plan is a proposed `copilot_plans` row as well, with its own Approve on the
+    # Tasks list; declining it here cancels it there, or it could still be run after "no".
+    plan_id = plans.plan_id_of(row.pending_args)
+    if plan_id is not None:
+        plan = await plans.read_plan(session, UUID(plan_id), for_update=True)
+        if plan is not None and plan.status == "proposed" and plan.user_id == actor.user_id:
+            await plans.cancel(session, plan_id=plan.id, user_id=actor.user_id)
 
 
 #: The admin realm's proposal door (`admin_actions.py`) signs and burns with THIS key and

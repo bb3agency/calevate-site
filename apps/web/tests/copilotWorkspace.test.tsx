@@ -327,6 +327,31 @@ describe("plans in the workspace (D-893)", () => {
     expect(posted(view.calls, `/v1/copilot/plans/${PLAN_ID}/approve`)).toHaveLength(0);
   });
 
+  it("says nothing ran when the server did not run the staged plan", async () => {
+    await renderClientPage(
+      <WithSession>{(session) => <ApprovalsInbox session={session} />}</WithSession>,
+      {
+        ...workspaceRoutes(),
+        "/v1/copilot/approvals": { actions: [STAGED_PLAN], has_more: false },
+        [`/v1/copilot/plans/${PLAN_ID}`]: planFixture(),
+        [`POST /v1/copilot/approvals/${STAGED_PLAN.id}/approve`]: {
+          tool: "leads_bulk_update",
+          object_type: "plan",
+          object_id: PLAN_ID,
+          applied: false,
+          detail: "That plan was stopped, so nothing was run.",
+          plan_id: null,
+        },
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Set 140 leads to contacted/ }));
+    const card = await screen.findByRole("region", { name: /Plan: Set 140 leads/ });
+    fireEvent.click(within(card).getByRole("button", { name: /Approve — / }));
+    const said = await screen.findByText(/That plan was stopped, so nothing was run\./);
+    expect(said.textContent).toMatch(/^Nothing to do\./);
+    expect(screen.queryByText(/It is running now/)).toBeNull();
+  });
+
   it("lists recent plans above the background tasks", async () => {
     const view = await renderClientPage(
       <WithSession>
