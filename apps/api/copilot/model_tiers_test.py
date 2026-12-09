@@ -70,3 +70,13 @@ def test_an_unofferable_tier_model_is_a_leg_that_does_not_serve(
     assert leg.provider == "google"
     assert leg.account_chose_model is False
     assert leg.blocked_reason
+
+
+def test_the_planning_markers_are_the_founder_s_data_file() -> None:
+    """The words live in `planning_markers.json` beside Pip's other word lists, not in code."""
+    from apps.api.copilot import word_lists
+
+    assert word_lists.planning_markers() == model_tiers.PLANNING_MARKERS
+    assert "remind me" in word_lists.planning_markers()
+    assert model_tiers.route_tier("Remind me to call Ravi") == "planning"
+    assert model_tiers.route_tier("Is Ravi's lead hot?") == "fast"

@@ -1,0 +1,29 @@
+{
+  "_about": "Words that mean \"do several things\" or \"do this on a schedule\" in a question to Pip; any one sends it to the planning model (copilot/model_tiers.route_tier). Matched case-insensitively on word boundaries, so \"plan\" does not match \"planet\" and \"every\" matches \"every day\". English and Tenglish only: a Telugu or Hindi request reaches the planning tier by length or numbered steps. Founder-owned: add or remove words here.",
+  "markers": [
+    "and then",
+    "after that",
+    "step by step",
+    "for each",
+    "for every",
+    "every day",
+    "every morning",
+    "every evening",
+    "every week",
+    "every monday",
+    "every friday",
+    "each morning",
+    "each day",
+    "each week",
+    "daily",
+    "weekly",
+    "routine",
+    "recurring",
+    "schedule",
+    "remind me",
+    "all my leads",
+    "all leads",
+    "all of my",
+    "in bulk"
+  ]
+}
