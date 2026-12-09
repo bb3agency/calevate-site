@@ -246,6 +246,52 @@ async def test_the_operator_panel_shows_the_hold_the_run_and_its_last_error(
     assert body["window_unreachable"] == OUTAGE_MIN_FAILURES
 
 
+async def test_the_operator_panel_names_only_this_engines_hold_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The dial hold pages once per engine (D-1111). Another engine's open page is not the
+    page of the hold this panel shows."""
+
+    async def ours(engine: str | None = None) -> EngineOutage:
+        return await engine_outage(ENGINE)
+
+    monkeypatch.setattr(engine_health_routes, "engine_outage", ours)
+
+    async def page(episode: str) -> None:
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "INSERT INTO platform_alerts (id, fingerprint, code, stage, severity, "
+                    "service, detail, ids, first_seen_at, last_seen_at, occurrences) VALUES "
+                    "(:id, :fp, 'engine_dial_hold', 'CORE_LOGIC', 'page', 'api', '', '{}', "
+                    "now(), now(), 1)"
+                ),
+                {"id": uuid.uuid4(), "fp": f"CORE_LOGIC:engine_dial_hold:{episode}"},
+            )
+
+    async def panel() -> dict[str, Any]:
+        token = await _make_admin()
+        async with _client() as http:
+            answer = await http.get(
+                "/v1/ops/engine-health", headers={"Authorization": f"Bearer {token}"}
+            )
+        assert answer.status_code == 200, answer.text
+        return dict(answer.json())
+
+    other = f"other-{uuid.uuid4().hex[:8]}"
+    await page(other)
+    try:
+        assert (await panel())["alarm_open_since"] is None
+        await page(ENGINE)
+        assert (await panel())["alarm_open_since"] is not None
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("DELETE FROM platform_alerts WHERE fingerprint = ANY(:fps)"),
+                {"fps": [f"CORE_LOGIC:engine_dial_hold:{name}" for name in (other, ENGINE)]},
+            )
+
+
 async def test_a_test_call_while_held_is_refused_before_anything_is_published(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

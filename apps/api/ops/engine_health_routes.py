@@ -151,9 +151,10 @@ async def engine_health(session: GlobalSession, _: Operator) -> EngineHealthOut:
         await session.execute(
             text(
                 "SELECT min(first_seen_at) FROM platform_alerts "
-                "WHERE code = :code AND cleared_at IS NULL"
+                "WHERE fingerprint = :fp AND cleared_at IS NULL"
             ),
-            {"code": HOLD_ALARM},
+            # The hold pages once per engine (`outage.note_dial_failure`, episode = engine).
+            {"fp": f"CORE_LOGIC:{HOLD_ALARM}:{run.engine}"},
         )
     ).scalar()
     return EngineHealthOut(
