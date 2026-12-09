@@ -63,16 +63,31 @@ STOP_AFTER_UNAVAILABLE: Final = 3
 STALE_AFTER_S: Final = 120
 RESUME_INTERVAL_S: Final = 300
 MAINTENANCE_DEFER_S: Final = 600
+#: A walk that met the old selection asks again this soon, while its run is younger than
+#: `SELECTION_WAIT_WINDOW_S`: the switch commits the selection with the run, so only a worker
+#: that has not read it yet sees the old one. Past the window the resume cron asks.
+SELECTION_WAIT_S: Final = 15
+SELECTION_WAIT_WINDOW_S: Final = 600
 #: Left engine agents asked about per hourly pass.
 LEFT_SWEEP_BUDGET: Final = 100
 LEFT_SWEEP_WALK: Final = "settle-left-engine-agents"
 _RETRY_AFTER_S: Final = (60.0, 600.0)
 
+#: ONE WALKER PER RUN. The lease's own instant is the walker's token: every later write of the
+#: walk names it, so a second walker (queued by Resume while a batch was still moving an agent)
+#: finds the run held and does nothing, and a walker that lost its lease advances and counts
+#: nothing. Pause therefore leaves the lease where it is; a walker that stops at it gives the
+#: lease back (`_LET_GO`), so Resume starts at once.
 _CLAIM: Final = text(
     "UPDATE engine_switch_runs SET lease_until = now() + make_interval(secs => :lease), "
     "updated_at = now() WHERE id = :id AND status = 'running' "
     "AND (lease_until IS NULL OR lease_until < now()) "
-    "RETURNING to_engine, cursor_tenant_id, cursor_agent_id"
+    "RETURNING to_engine, cursor_tenant_id, cursor_agent_id, lease_until, "
+    "created_at > now() - make_interval(secs => :young)"
+)
+_LET_GO: Final = text(
+    "UPDATE engine_switch_runs SET lease_until = NULL, updated_at = now() "
+    "WHERE id = :id AND lease_until = :held"
 )
 _NEXT: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
@@ -80,13 +95,13 @@ _NEXT: Final = text(
     "AND (CAST(:ct AS uuid) IS NULL OR (tenant_id, agent_id) > "
     "(CAST(:ct AS uuid), CAST(:ca AS uuid))) ORDER BY tenant_id, agent_id LIMIT :n"
 )
-#: Each step is conditional on the run still being open: one that was paused, or called off by
-#: a switch the other way, stops at the next agent.
+#: Each step is conditional on the run still being open and still this walker's: one that was
+#: paused, or called off by a switch the other way, stops at the next agent.
 _ADVANCE: Final = text(
     "UPDATE engine_switch_runs SET cursor_tenant_id = :ct, cursor_agent_id = :ca, "
     "moved = moved + :moved, total = greatest(total - :gone, 0), "
     "lease_until = now() + make_interval(secs => :lease), updated_at = now() "
-    "WHERE id = :id AND status = 'running' RETURNING id"
+    "WHERE id = :id AND status = 'running' AND lease_until = :held RETURNING lease_until"
 )
 #: One entry per agent, the newest; a move that worked takes the agent's entry away. `moved`
 #: counts only with an entry to take: two Try agains for one agent may both finish.
@@ -144,14 +159,29 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
     run_id = UUID(str(payload["run_id"]))
     await read_what_was_saved()
     async with untenanted_session() as session:
-        run = (await session.execute(_CLAIM, {"id": run_id, "lease": LEASE_S})).first()
+        run = (
+            await session.execute(
+                _CLAIM, {"id": run_id, "lease": LEASE_S, "young": SELECTION_WAIT_WINDOW_S}
+            )
+        ).first()
     if run is None:
         return "not_claimed"
-    to = str(run[0])
+    to, held = str(run[0]), run[3]
     if to != get_settings().engine or known_engine(to) is None:
-        # Somebody changed it outside the switch. Nothing is moved to an engine that is not
-        # selected; the resume cron asks again.
+        # Nothing is moved to an engine that is not selected. The lease goes back at once, or
+        # the run would wait out the whole lease before anything asked again.
+        async with untenanted_session() as session:
+            await session.execute(_LET_GO, {"id": run_id, "held": held})
         log.info("engine_switch_waits_for_selection", extra={"run_id": str(run_id)})
+        if run[4]:
+            tick = int(time.time()) // SELECTION_WAIT_S
+            # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
+            await enqueue(
+                "move_agents_to_engine",
+                {"run_id": str(run_id)},
+                job_id=f"move-agents:{run_id}:selection:{tick}",
+                _defer_by=SELECTION_WAIT_S,
+            )
         return "not_selected"
     async with untenanted_session() as session:
         batch = (
@@ -169,6 +199,7 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
             "lease": LEASE_S,
             "moved": 0,
             "gone": 0,
+            "held": held,
         }
         try:
             done = await move_one(tenant_id=tenant_id, agent_id=agent_id, to=get_settings().engine)
@@ -180,61 +211,68 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
                         text(
                             "UPDATE engine_switch_runs SET lease_until = now() + "
                             "make_interval(secs => :defer), updated_at = now() "
-                            "WHERE id = :id AND status = 'running'"
+                            "WHERE id = :id AND status = 'running' AND lease_until = :held"
                         ),
-                        {"id": run_id, "defer": MAINTENANCE_DEFER_S},
+                        {"id": run_id, "defer": MAINTENANCE_DEFER_S, "held": held},
                     )
                 return f"maintenance moved={moved}"
             await _record_failure(run_id, tenant_id=tenant_id, agent_id=agent_id, exc=exc)
             unavailable = unavailable + 1 if engine_unavailable(exc) else 0
             if unavailable >= STOP_AFTER_UNAVAILABLE:
-                await _pause_itself(run_id, to)
+                await _pause_itself(run_id, to, held=held)
                 return f"paused_engine_down moved={moved}"
         else:
             unavailable = 0
             moved += done
             step |= {"moved": int(done), "gone": int(not done)}
         async with untenanted_session() as session:
+            going = (await session.execute(_ADVANCE, step)).first()
+            if going is None:
+                # Paused, called off, or no longer this walker's: what it moved is not counted
+                # here, and a lease still its own goes back so Resume starts at once.
+                await session.execute(_LET_GO, {"id": run_id, "held": held})
+                return f"stopped moved={moved}"
+            held = going[0]
             if step["moved"] or step["gone"]:
                 await session.execute(
                     _FORGET_FAILURE, {"id": run_id, "agent": str(agent_id), "moved": 0}
                 )
-            going = (await session.execute(_ADVANCE, step)).first()
-        if going is None:
-            return f"stopped moved={moved}"
 
     async with untenanted_session() as session:
         if len(batch) < BATCH_SIZE:
             await session.execute(
                 text(
                     "UPDATE engine_switch_runs SET status = 'done', finished_at = now(), "
-                    "lease_until = NULL, updated_at = now() WHERE id = :id AND status = 'running'"
+                    "lease_until = NULL, updated_at = now() WHERE id = :id "
+                    "AND status = 'running' AND lease_until = :held"
                 ),
-                {"id": run_id},
+                {"id": run_id, "held": held},
             )
             log.warning("engine_switch_walked", extra={"run_id": str(run_id), "to": to})
             return f"done moved={moved}"
-        await session.execute(
+        let_go = await session.execute(
             text(
                 "UPDATE engine_switch_runs SET lease_until = NULL, updated_at = now() "
-                "WHERE id = :id AND status = 'running'"
+                "WHERE id = :id AND status = 'running' AND lease_until = :held RETURNING id"
             ),
-            {"id": run_id},
+            {"id": run_id, "held": held},
         )
+        if let_go.first() is None:
+            return f"stopped moved={moved}"
         await queue_walk(session, run_id)
     return f"continued moved={moved}"
 
 
-async def _pause_itself(run_id: UUID, to: str) -> None:
+async def _pause_itself(run_id: UUID, to: str, *, held: datetime) -> None:
     async with untenanted_session() as session:
         await session.execute(
             text(
                 "UPDATE engine_switch_runs SET status = 'paused', lease_until = NULL, "
                 # The agents it did not answer for are walked again when it is resumed.
                 "cursor_tenant_id = NULL, cursor_agent_id = NULL, updated_at = now() "
-                "WHERE id = :id AND status = 'running'"
+                "WHERE id = :id AND status = 'running' AND lease_until = :held"
             ),
-            {"id": run_id},
+            {"id": run_id, "held": held},
         )
     alert(
         "WORKER_STALL",

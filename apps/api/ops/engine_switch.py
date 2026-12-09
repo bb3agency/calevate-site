@@ -816,11 +816,15 @@ async def queue_walk(session: AsyncSession, run_id: UUID) -> None:
 
 
 async def set_paused(session: AsyncSession, *, paused: bool) -> Run:
-    """Stop moving agents, or go on. Both engines keep every agent they have working."""
+    """Stop moving agents, or go on. Both engines keep every agent they have working.
+
+    The lease is left to the walker holding it (`workers/engine_switch._CLAIM`): one still in
+    the middle of an agent goes on after a quick Resume, and the walk Resume queues does
+    nothing beside it."""
     row = (
         await session.execute(
             text(
-                "UPDATE engine_switch_runs SET status = :to, lease_until = NULL, "
+                "UPDATE engine_switch_runs SET status = :to, "
                 f"updated_at = now() WHERE status = :from RETURNING {_RUN_COLUMNS}"
             ),
             {
