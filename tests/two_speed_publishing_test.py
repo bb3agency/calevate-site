@@ -443,12 +443,20 @@ async def test_rollback_still_applies_immediately_because_it_is_itself_an_apply(
     assert state.has_pending is False
 
 
-async def test_training_applies_immediately_but_waits_behind_a_staged_script() -> None:
-    """Training is a fast-lane field (§2b), and the exception is structural rather
-    than cautious: the T0 block is spliced into the DRAFT body, so applying a
-    recompile while a script edit is staged would publish that script too. Deferring
-    costs one retrieval hop — the same sources are attached to the engine's KB by the
-    same publish, so what does not reach T0 is still answerable at T3."""
+@pytest.mark.parametrize("facts_in_prompt", [True, False])
+async def test_training_reaches_callers_behind_a_staged_script_without_applying_it(
+    facts_in_prompt: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Training is a fast-lane field (§2b); a staged script edit shares the column the block
+    is spliced into, so the draft is never applied by a recompile. Where the prompt is the only
+    place the facts are (Bolna, and the test engine), the APPLIED script takes the new block
+    and is published, and the draft keeps the edit with the block too. Where the engine keeps
+    the facts outside the prompt (ThinnestAI), the draft alone takes it."""
+
+    async def in_prompt(*_a: object, **_kw: object) -> bool:
+        return facts_in_prompt
+
+    monkeypatch.setattr(t0, "_facts_in_prompt", in_prompt)
     reset_engine_cache()
     tenant_id, agent_id = await _tenant()
     async with tenant_session(tenant_id) as session:
@@ -480,7 +488,7 @@ async def test_training_applies_immediately_but_waits_behind_a_staged_script() -
         await publishing.pending_state_for(tenant_id=tenant_id, agent_id=agent_id)
     ).has_pending is False
 
-    # Now a script edit is staged; a second recompile must wait with it.
+    # Now a script edit is staged.
     async with tenant_session(tenant_id) as session:
         await prompts.write_prompt_version(
             session,
@@ -498,12 +506,41 @@ async def test_training_applies_immediately_but_waits_behind_a_staged_script() -
         )
 
     assert second is not None, "the recompile still minted a version"
-    assert "Sundays" not in engine._agents[ref].system_prompt, (
-        "training applied over a staged script and published it"
-    )
-    assert STAGED not in engine._agents[ref].system_prompt
+    heard = engine._agents[ref].system_prompt
+    assert STAGED not in heard, "a recompile published the staged script"
+    assert ("Sundays" in heard) is facts_in_prompt
     draft, applied = await _pointers(tenant_id, agent_id)
     assert draft == second and applied is not None and applied < second
+    async with tenant_session(tenant_id) as session:
+        bodies = dict(
+            (
+                await session.execute(
+                    text(
+                        "SELECT version, body FROM prompt_versions WHERE agent_id = :aid "
+                        "AND version IN (:d, :a)"
+                    ),
+                    {"aid": agent_id, "d": draft, "a": applied},
+                )
+            ).all()
+        )
+    assert STAGED in bodies[draft] and "Sundays" in bodies[draft], "Apply would lose a change"
+    assert STAGED not in bodies[applied]
+    assert ("Sundays" in bodies[applied]) is facts_in_prompt
+    assert (
+        await publishing.pending_state_for(tenant_id=tenant_id, agent_id=agent_id)
+    ).has_pending is True
+
+    # Asked again with the same knowledge: nothing changes and nothing is published.
+    async with tenant_session(tenant_id) as session:
+        assert (
+            await t0.recompile_t0(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                knowledge=[t0.KnowledgeFact(name="Hours", text="Open on Sundays from this month.")],
+            )
+            is None
+        )
 
 
 # --- 6. what is pending, and what it says -----------------------------------

@@ -881,6 +881,71 @@ async def test_a_paused_or_reversed_run_moves_nobody(
     assert _all_on(await account.refs(), "bolna")
 
 
+async def _lease_of(run_id: UUID) -> object:
+    async with untenanted_session() as session:
+        return (
+            await session.execute(
+                text("SELECT lease_until FROM engine_switch_runs WHERE id = :i"), {"i": run_id}
+            )
+        ).scalar()
+
+
+async def test_a_walk_that_meets_the_old_selection_lets_go_and_asks_again_soon(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The switch commits the selection with the run; a worker that has not read it yet must
+    not keep the run claimed for the whole lease, or moving starts minutes late."""
+    await _only_this_account(monkeypatch, account)
+    queued: list[tuple[str, dict[str, Any]]] = []
+
+    async def enqueue(job: str, *args: Any, **kwargs: Any) -> str:
+        queued.append((job, kwargs))
+        return "queued"
+
+    monkeypatch.setattr(walk, "enqueue", enqueue)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    _select(monkeypatch, "bolna")
+    assert await walk.move_agents_to_engine({}, {"run_id": str(run_id)}) == "not_selected"
+    assert await _lease_of(run_id) is None
+    assert [job for job, _ in queued] == ["move_agents_to_engine"]
+    assert queued[0][1]["_defer_by"] == walk.SELECTION_WAIT_S
+
+    _select(monkeypatch, "pipecat")
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("done")
+    assert _all_on(await account.refs(), "pipecat")
+
+
+async def test_a_pause_and_resume_mid_batch_leaves_one_walker_and_one_count(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pause and Resume pressed while an agent is being moved: the walk queued by Resume finds
+    the run still held and does nothing, and the agent is counted once."""
+    await _only_this_account(monkeypatch, account)
+    monkeypatch.setattr(walk, "BATCH_SIZE", 1)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    real_move = walk.move_one
+    second: list[str] = []
+
+    async def move_one(**kwargs: Any) -> bool:
+        if not second:
+            second.append("asked")
+            async with untenanted_session() as session:
+                await engine_switch.set_paused(session, paused=True)
+            async with untenanted_session() as session:
+                await engine_switch.set_paused(session, paused=False)
+            second[0] = await walk.move_agents_to_engine({}, {"run_id": str(run_id)})
+        return await real_move(**kwargs)
+
+    monkeypatch.setattr(walk, "move_one", move_one)
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("continued")
+    assert second == ["not_claimed"]
+    run = await _run(run_id)
+    assert run.status == "running" and run.moved == 1
+    assert _all_on(await account.refs(), "pipecat")
+
+
 async def test_the_walk_stops_itself_when_the_new_engine_does_not_answer(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:

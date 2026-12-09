@@ -84,6 +84,7 @@ log = get_logger(__name__)
 KNOWLEDGE_CHAR_BUDGET = 1500
 
 _NOTES = "T0 recompiled from published knowledge (FLOWS §7)"
+_NOTES_APPLIED = "T0 recompiled onto the applied script while a script edit is staged"
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,6 +224,33 @@ async def _agent_state(session: AsyncSession, agent_id: UUID) -> _AgentState:
     )
 
 
+_APPLIED_SQL = (
+    "SELECT pv.body, pv.structured_script FROM agents a "
+    "JOIN prompt_versions pv ON pv.id = a.live_prompt_id WHERE a.id = :aid"
+)
+
+
+async def _applied_script(
+    session: AsyncSession, agent_id: UUID
+) -> tuple[str | None, dict[str, Any] | None] | None:
+    """The body and structure of the version callers hear now, while a draft is staged."""
+    row = (await session.execute(text(_APPLIED_SQL), {"aid": agent_id})).first()
+    return None if row is None else (row[0], row[1])
+
+
+async def _facts_in_prompt(session: AsyncSession, agent_id: UUID) -> bool:
+    """Does the engine this agent works on hold its facts only in its prompt?"""
+    from apps.api.agents.where_it_works import engine_of_agent
+    from apps.api.engine.hosted_platform import hosted_agent_limits
+
+    engine = await engine_of_agent(session, agent_id=agent_id)
+    return not hosted_agent_limits(engine).facts_in_knowledge
+
+
+def _carries(body: str | None, block: str) -> bool:
+    return bool(body) and block_of(body) == block and block in str(body)
+
+
 def _structure_to_carry(structured: dict[str, Any] | None) -> dict[str, Any] | None:
     if structured is None or structured.get("raw_override") is not None:
         return None
@@ -267,22 +295,49 @@ async def recompile_t0(
     previous = block_of(agent.body) or agent.compiled
     facts = await profile_fact_lines(session, tenant_id=tenant_id)
     compiled = compile_block(facts=facts, knowledge=knowledge)
+    applied = (
+        await _applied_script(session, agent_id)
+        if agent.script_staged
+        and is_published(agent.status)
+        and await _facts_in_prompt(session, agent_id)
+        else None
+    )
+    applied_behind = applied is not None and not _carries(applied[0], compiled.block)
 
-    if compiled.block == previous and agent.body and compiled.block in agent.body:
+    if (
+        compiled.block == previous
+        and agent.body
+        and compiled.block in agent.body
+        and not applied_behind
+    ):
         log.info("t0_unchanged", extra={"agent_id": str(agent_id)})
         return None
 
     # Training is a FAST-lane change (SURFACES §2b:101: "voice, extraction fields and
-    # training apply immediately"), so a recompile applies itself — EXCEPT when a
-    # hand-written script edit is already staged behind Apply. It has to be an
-    # exception rather than a rule, because the two changes share one column: the
-    # block is spliced into the DRAFT body, so applying it would publish the staged
-    # script along with it — precisely the blast-radius accident §2b:101 exists to
-    # prevent. Deferring costs one retrieval hop and no knowledge: the same sources
-    # were attached to the engine's KB by the same publish, so what does not reach T0
-    # is still answerable at T3 (see WHAT DOES NOT FIT above). `pending_state` reports
-    # the deferral so a client is told, rather than left to notice.
+    # training apply immediately"), so a recompile applies itself. A hand-written script edit
+    # staged behind Apply shares the column the block is spliced into, so the draft cannot be
+    # applied without publishing that script (the blast-radius accident §2b:101 exists to
+    # prevent). What the agent knows still reaches its callers:
+    #
+    # * where the engine keeps the facts and the documents outside the prompt (ThinnestAI's
+    #   facts document and knowledge base, `engine_facts`), the publish of the sources and
+    #   `profile_service` carry them, and the draft alone takes the new block;
+    # * where the prompt is the only place the facts are (Bolna), the APPLIED script is given
+    #   the new block as a version of its own, published, and the staged draft is put back on
+    #   top with the block too, so Apply later publishes both and nothing is lost.
     applies_now = not agent.script_staged
+    if applied is not None and applied_behind:
+        await insert_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body=splice_t0_block(applied[0], compiled.block, identity=f"{agent.name}."),
+            notes=_NOTES_APPLIED,
+            created_by=created_by,
+            compiled_t0_context=compiled.block,
+            structured_script=_structure_to_carry(applied[1]),
+            apply_live=True,
+        )
     version = await insert_prompt_version(
         session,
         tenant_id=tenant_id,
@@ -304,7 +359,7 @@ async def recompile_t0(
         apply_live=applies_now,
     )
 
-    live = is_published(agent.status) and applies_now
+    live = is_published(agent.status) and (applies_now or applied_behind)
     if live:
         # Where the agent is: what it knows changed, not its engine (D-1097).
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
