@@ -240,6 +240,33 @@ async def test_a_line_nobody_edited_takes_the_agents_applied_script() -> None:
     assert row.version == 1
 
 
+async def test_an_owners_save_after_the_plan_is_not_replaced_by_the_applied_script() -> None:
+    """FAILS IF: the refresh, planned while the line was untouched, writes the agent's applied
+    script over a save the owner made after the plan read the line."""
+    _fresh_engine()
+    tenant_id, agent_id = await _live_agent(numbers=1)
+    ((number_id, _),) = await _numbers(tenant_id)
+    line_id = await _draft_line(tenant_id, agent_id, number_id, edit=False)
+    owners = CallScript(opening_line="Namaste, the owner's own opening.")
+    applied = CallScript(opening_line="Namaste, the applied opening of this agent.")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE prompt_versions SET structured_script = CAST(:s AS jsonb) WHERE id = ("
+                "SELECT COALESCE(live_prompt_id, system_prompt_id) FROM agents WHERE id = :a)"
+            ),
+            {"s": applied.model_dump_json(), "a": agent_id},
+        )
+        await lines.save_script(session, line_id, owners, author="owner")
+    async with tenant_session(tenant_id) as session:
+        await engine_retirement._refresh_untouched_script(
+            session, agent_id=agent_id, line_id=line_id
+        )
+        line = await lines.read_line(session, line_id)
+    assert line.script is not None and line.script.opening_line == owners.opening_line
+    assert line.version == 1
+
+
 async def test_a_running_campaign_dialling_through_the_agent_adopts_it() -> None:
     engine = _fresh_engine()
     tenant_id, agent_id = await _live_agent("outbound")
