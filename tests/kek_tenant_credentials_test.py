@@ -33,7 +33,11 @@ from apps.api.core.envelope import (
 from apps.api.db.session import tenant_session
 from apps.api.ingest import sealed_secret
 from apps.api.ingest.sealed_secret import source_secret_context
-from apps.api.ops.secret_service import count_tenant_credential_keks, rewrap_tenant_credentials
+from apps.api.ops.secret_service import (
+    count_tenant_credential_keks,
+    rewrap_tenant_credentials,
+    rewrap_voice_consents,
+)
 from apps.api.reliability.engine_actions import action_secret_context
 from apps.api.reliability.engine_lookups import call_start_secret_context
 from apps.workers import storage
@@ -328,3 +332,65 @@ async def test_a_rotation_moves_the_signed_consent_of_a_cloned_voice(
     opened = unseal_bytes(voice_consent._unpacked(doc), context="voice_consent:v1", ring=new)
     assert opened == paper.data
     assert not await voice_consent.rewrap_consent_document(voice_id="v1", key="gone", ring=new)
+
+
+@pytest.mark.asyncio
+async def test_a_lead_source_no_key_opens_is_reported_and_left_as_it_was() -> None:
+    """Sealed under a key the ring does not hold: it is named as unreadable and kept, so the old
+    key is not retired on the strength of a count that skipped it."""
+    tenant = await _tenant()
+    source = uuid.uuid4()
+    stranger = sealed_secret._packed(
+        seal("now", context=source_secret_context(tenant, source), ring=_ring(b"\x75"))
+    )
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_webhooks (id, tenant_id, source, secret_ref, mapping, active, "
+                "created_at, updated_at) VALUES (:id, :tid, 'website_form', :now, '{}'::jsonb, "
+                "true, now(), now())"
+            ),
+            {"id": source, "tid": tenant, "now": stranger},
+        )
+
+    result = await rewrap_tenant_credentials(ring=_ring(b"\x76"), tenant_ids=[tenant])
+
+    assert result.examined == 1 and result.rewrapped == 0
+    assert str(source) in " ".join(result.unreadable)
+    async with tenant_session(tenant) as session:
+        kept = (
+            await session.execute(
+                text("SELECT secret_ref FROM inbound_webhooks WHERE id = :id"), {"id": source}
+            )
+        ).scalar_one()
+    assert kept == stranger
+
+
+class _Catalogue:
+    """The two catalogue rows `rewrap_voice_consents` walks."""
+
+    def __init__(self, rows: list[tuple[str, str]]) -> None:
+        self._rows = rows
+
+    async def execute(self, *_: object, **__: object) -> _Catalogue:
+        return self
+
+    def all(self) -> list[tuple[str, str]]:
+        return self._rows
+
+
+@pytest.mark.asyncio
+async def test_a_consent_the_store_does_not_answer_for_is_named_and_the_rest_move(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def rewrap(*, voice_id: str, key: str, ring: KekRing) -> bool:
+        if voice_id == "down":
+            raise storage.StorageUnavailableError("store down")
+        return True
+
+    monkeypatch.setattr(voice_consent, "rewrap_consent_document", rewrap)
+    moved, left = await rewrap_voice_consents(
+        _Catalogue([("down", "k1"), ("up", "k2")]),  # type: ignore[arg-type]
+        ring=_ring(b"\x77"),
+    )
+    assert (moved, left) == (1, ("voice_consent:down",))

@@ -3,12 +3,14 @@ while somebody waits on the line, and what they tell us afterwards."""
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import dataclasses
 import json
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 from xml.etree import ElementTree
@@ -751,3 +753,121 @@ async def test_an_edited_ref_is_not_believed(
     await hooks.post(_at("plivo/hangup", ref="pipecat:../x"), data=form)
     assert queued[0]["ref"] == ""
     assert carrier_routes.CARRIER_EVENT_JOB == "settle_carrier_event"
+
+
+# --- when a look-up around a caller fails -------------------------------------------------------
+
+
+def _fails(error: Exception) -> Callable[..., Any]:
+    async def fail(*_: Any, **__: Any) -> Any:
+        raise error
+
+    return fail
+
+
+def _refuses(error: Exception) -> Callable[..., Any]:
+    def refuse(*_: Any, **__: Any) -> Any:
+        raise error
+
+    return refuse
+
+
+async def test_a_reading_that_does_not_come_in_time_tries_the_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def slow() -> None:
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(carrier_routes, "READING_LOOK_S", 0.01)
+    monkeypatch.setattr(carrier_routes, "kept_reading", slow)
+    assert await carrier_routes._loop_stands() == "takes_calls"
+
+
+async def test_a_phone_or_a_past_call_that_cannot_be_read_is_nothing_to_act_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(carrier_routes, "phone_for", _fails(RuntimeError("down")))
+    monkeypatch.setattr(carrier_routes, "loop_has_had", _fails(RuntimeError("down")))
+    assert await carrier_routes._phone_instead({"From": CALLER[1:], "To": OURS[1:]}) is None
+    assert await carrier_routes._was_ours("c-1") is False
+
+
+async def test_a_phoned_business_that_cannot_be_noted_is_alarmed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(carrier_routes, "_take_in", _fails(RuntimeError("down")))
+    monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await carrier_routes._note_phoned("plivo", "c-1", SimpleNamespace(ref=REF))
+    assert raised == ["voice_phoned_unnoted"]
+
+
+async def test_somebody_we_rang_with_no_address_to_stream_to_is_hung_up(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stands() -> str:
+        return "takes_calls"
+
+    monkeypatch.setattr(carrier_routes, "_loop_stands", stands)
+    monkeypatch.setattr(
+        carrier_routes,
+        "stream_address",
+        _refuses(ProblemError(kind="transient", code="x", title="x", detail="x")),
+    )
+    monkeypatch.setattr(carrier_routes, "_plivo_instead", _fails(AssertionError("not a caller")))
+    answer = await hooks.post(_at("plivo/answer", ref=REF), data={"CallUUID": "c-1"})
+    assert "<Stream" not in answer.text and "<Dial" not in answer.text
+
+
+async def test_a_second_chance_that_cannot_be_signed_lets_somebody_we_rang_go(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stands() -> str:
+        return "takes_calls"
+
+    async def lost(_call_id: str) -> Any:
+        return SimpleNamespace(again=True, ref=REF)
+
+    monkeypatch.setattr(carrier_routes, "_loop_stands", stands)
+    monkeypatch.setattr(carrier_routes, "held", lost)
+    monkeypatch.setattr(carrier_routes, "again_claim", _refuses(ValueError("unsigned")))
+    over = await hooks.post(
+        _at("plivo/stream-over", ref=REF), data={"CallUUID": "c-1", "CallStatus": "in-progress"}
+    )
+    assert "<Stream" not in over.text and "<Hangup/>" in over.text
+
+
+async def test_a_caller_nobody_picked_up_for_while_our_loop_takes_nobody_hears_the_sorry(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def down() -> str:
+        return "down"
+
+    monkeypatch.setattr(carrier_routes, "_loop_stands", down)
+    address = hand_over_address(
+        "http://hooks", "plivo", ref=REF, to=STAFF, caller_id=OURS, number=1
+    )
+    dial = ElementTree.fromstring((await hooks.post(address)).text).find("Dial")
+    assert dial is not None
+    after = str(dial.get("action")).split("example.test")[-1]
+    back = await hooks.post(after, data={"DialALegUUID": "c-1", "DialStatus": "busy"})
+    assert back.text == carrier_routes._SORRY
+
+
+async def test_exotel_notes_a_caller_our_loop_cannot_take_and_still_gives_the_address(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    noted: list[tuple[str, str]] = []
+
+    async def full() -> str:
+        return "full"
+
+    async def note(call_id: str, why: str) -> None:
+        noted.append((call_id, why))
+
+    monkeypatch.setattr(carrier_routes, "_loop_stands", full)
+    monkeypatch.setattr(carrier_routes, "note_untaken", note)
+    asked = {"CallSid": "ex-7", "CallFrom": "09876500011", "CallTo": OURS}
+    answer = await hooks.get(_at("exotel/answer", **asked))
+    assert _claim_in(answer.json()["url"]).carrier_call_id == "ex-7"
+    assert noted == [("ex-7", "loop_full")]

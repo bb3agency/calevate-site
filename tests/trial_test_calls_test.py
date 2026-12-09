@@ -1248,3 +1248,28 @@ async def test_an_account_that_paid_is_not_held_to_the_trials_studio_minutes(
     assert await _refusal(tenant_id, agent_id) == "trial_studio_minutes_used"
     await fund_wallet(tenant_id)
     assert await _refusal(tenant_id, agent_id) is None
+
+
+async def test_a_trial_dial_on_a_capped_engine_holds_an_engine_line_and_no_account_line(
+    monkeypatch: pytest.MonkeyPatch, open_hours: None
+) -> None:
+    """A test call rings from the shared trial number, so it takes one of the engine account's
+    lines but none of the client's own: the client has no lines of its own on a trial."""
+    tenant_id, agent_id = await _trial_tenant()
+    held: list[str] = []
+
+    async def _engine_line(_session: Any) -> None:
+        held.append("engine")
+
+    async def _account_line(_session: Any, **_: Any) -> None:
+        held.append("account")
+
+    async def _clear(_origin: Any) -> None:
+        return None
+
+    monkeypatch.setattr(agents_service, "engine_concurrency_cap", lambda: 5)
+    monkeypatch.setattr(agents_service, "dial_backoff_refusal", _clear)
+    monkeypatch.setattr(agents_service, "_hold_engine_line", _engine_line)
+    monkeypatch.setattr(agents_service, "hold_account_line", _account_line)
+    await _trial_dial_context(monkeypatch, tenant_id, agent_id)
+    assert held == ["engine"]
