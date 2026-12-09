@@ -658,28 +658,45 @@ def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
     assert _read(termination_reason=reason).problem == problem
 
 
+#: A dial the phone company reports no ringing and no line time for.
+_UNRUNG: dict[str, Any] = {"telephony_data": {"provider": "plivo", "call_type": "outbound"}}
+
+
 @pytest.mark.parametrize(
     ("changes", "not_placed", "told"),
     [
         ({}, None, []),
         # Never dialled: the person keeps the attempt and nobody counts it as a call that rang.
         (
-            {"termination_reason": "concurrency_limit_reached", "conversation_duration": 0},
+            {
+                "termination_reason": "concurrency_limit_reached",
+                "conversation_duration": 0,
+                **_UNRUNG,
+            },
             "refused",
             ["bolna_call_limit_lower"],
         ),
         (
-            {"termination_reason": "rate_limited", "conversation_duration": 0},
+            {"termination_reason": "rate_limited", "conversation_duration": 0, **_UNRUNG},
             "refused",
             ["bolna_call_limit_lower"],
         ),
         (
-            {"status": "balance-low", "termination_reason": None, "conversation_duration": 0},
+            {
+                "status": "balance-low",
+                "termination_reason": None,
+                "conversation_duration": 0,
+                **_UNRUNG,
+            },
             "refused",
             ["engine_dial_setup_refused"],
         ),
         # "The provider failed to place the call" is in the "Never dialed" table.
-        ({"termination_reason": "provider_error", "conversation_duration": 0}, "refused", []),
+        (
+            {"termination_reason": "provider_error", "conversation_duration": 0, **_UNRUNG},
+            "refused",
+            [],
+        ),
         # "Failed to start or run the call": one that had a conversation did run.
         ({"termination_reason": "platform_error", "conversation_duration": 12}, None, []),
     ],

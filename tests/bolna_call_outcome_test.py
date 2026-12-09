@@ -67,8 +67,44 @@ def test_a_call_bolna_never_dialed_spends_none_of_the_persons_attempts(
 ) -> None:
     """`campaign_dispatch.resolve_campaign_contact` gives the attempt back for `refused`, and
     pacing counts only calls with no `not_placed_reason`."""
-    snapshot = _read(status="failed", termination_reason=reason, conversation_duration=0)
+    snapshot = _read(
+        status="failed",
+        termination_reason=reason,
+        conversation_duration=0,
+        telephony_data=_UNRUNG_LINE,
+    )
     assert snapshot.not_placed_reason == not_placed
+
+
+#: The phone company's part of a dial that never reached a phone.
+_UNRUNG_LINE = {"to_number": "+919876543210", "provider": "plivo", "call_type": "outbound"}
+
+
+@pytest.mark.parametrize("rang", [{"ring_duration": 14}, {"duration": "21"}])
+@pytest.mark.parametrize("reason", ["platform_error", "provider_error", "canceled_via_api"])
+def test_a_call_that_rang_before_failing_spends_the_persons_attempt(
+    reason: str, rang: dict[str, Any]
+) -> None:
+    """FAILS IF: a dial the phone company reports ringing or on the line, which then failed
+    before any conversation, is filed as never placed. Its attempt would be given back and
+    pacing would not count it, so the same person could be rung again past their limit."""
+    snapshot = _read(
+        status="error",
+        termination_reason=reason,
+        conversation_duration=0,
+        telephony_data={**_UNRUNG_LINE, **rang},
+    )
+    assert snapshot.not_placed_reason is None
+
+
+def test_an_account_refusal_is_never_placed_whatever_the_line_reports() -> None:
+    snapshot = _read(
+        status="failed",
+        termination_reason="insufficient_balance",
+        conversation_duration=0,
+        telephony_data={**_UNRUNG_LINE, "duration": "3"},
+    )
+    assert snapshot.not_placed_reason == "refused"
 
 
 def _held(double: BolnaDouble, status: str) -> str:

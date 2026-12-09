@@ -243,7 +243,9 @@ _ACCOUNT_REASONS: Final = frozenset(
 #: "Never dialed: the call was refused before it was placed" (`post-call/termination-reasons.md`).
 #: Nobody was rung, so the call spends none of the person's attempts and none of their day.
 #: `platform_error` is "failed to start or run the call", so outside the account reasons a call
-#: counts as never dialled only when it had no conversation at all.
+#: counts as never dialled only when it had no conversation and the phone company reports no
+#: ringing and no line time (`telephony_data.ring_duration`, `duration`,
+#: `post-call/execution-payload.md`): a call that rang spent the person's attempt.
 _NEVER_DIALED: Final = _ACCOUNT_REASONS | frozenset(
     {
         "rate_limited",
@@ -1778,6 +1780,9 @@ class BolnaEngine:
         started = _when(payload.get("initiated_at")) or _when(payload.get("created_at"))
         if duration is None:
             duration = _seconds(telephony.get("duration"))
+        rang = bool(duration) or any(
+            _seconds(telephony.get(field)) for field in ("ring_duration", "duration")
+        )
         handoff = _handoff_leg(payload)
         if handoff is not None and handoff.outcome == "connected" and duration is not None:
             # A person took the caller on our own account's line, which runs on after the agent
@@ -1848,7 +1853,7 @@ class BolnaEngine:
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
             not_placed_reason="refused"
-            if reason in _ACCOUNT_REASONS or (reason in _NEVER_DIALED and not duration)
+            if reason in _ACCOUNT_REASONS or (reason in _NEVER_DIALED and not rang)
             else None,
             handoff=handoff,
             engine=self.name,
