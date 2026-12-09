@@ -9,7 +9,8 @@ belong to the voice, and they follow the new agent:
   an agent that answers in English.
 * the name the openings introduce. It is replaced where the openings say the old agent's
   name, and in the notice writer's record beside each opening (D-971), so the words woven to
-  say the notices still count and an Undo does not bring the old name back.
+  say the notices still count and an Undo does not bring the old name back. Never inside the
+  business's own name: "Lakshmi Textiles" stays when its agent Lakshmi is replaced.
 
 The caller saves the renamed script through the holder's own save and queues the notice
 weave (`agents/opening_notices.queue_holder_opening_notices`), which rewrites any opening
@@ -47,17 +48,25 @@ class Voice:
     name: str
     #: The agent's main language: the one its calls are held in.
     language: str
+    #: The account's business name, which a rename leaves whole.
+    business: str = ""
 
 
 async def read_voice(session: AsyncSession, agent_id: UUID) -> Voice:
     row = (
         await session.execute(
-            text("SELECT name, language_primary FROM agents WHERE id = :a"), {"a": agent_id}
+            text(
+                "SELECT a.name, a.language_primary, o.name AS business FROM agents a "
+                "JOIN organizations o ON o.id = a.tenant_id WHERE a.id = :a"
+            ),
+            {"a": agent_id},
         )
     ).first()
     if row is None:
         raise ProblemError.not_found("Agent")
-    return Voice(name=str(row.name), language=str(row.language_primary))
+    return Voice(
+        name=str(row.name), language=str(row.language_primary), business=str(row.business or "")
+    )
 
 
 def refuse_unspoken_script(
@@ -89,10 +98,21 @@ def _joins(char: str) -> bool:
     return char.isalnum() or unicodedata.category(char).startswith("M")
 
 
-def renamed(words: str, *, old: str, new: str) -> str:
-    """`words` with every whole-word `old` said as `new`."""
+def _kept_spans(words: str, keep: tuple[str, ...]) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    for name in (k for k in keep if k):
+        at = 0
+        while (found := words.find(name, at)) != -1:
+            spans.append((found, found + len(name)))
+            at = found + len(name)
+    return spans
+
+
+def renamed(words: str, *, old: str, new: str, keep: tuple[str, ...] = ()) -> str:
+    """`words` with every whole-word `old` said as `new`, except inside a `keep` name."""
     if not old or old == new:
         return words
+    kept = _kept_spans(words, keep)
     out: list[str] = []
     at = 0
     while (found := words.find(old, at)) != -1:
@@ -100,27 +120,34 @@ def renamed(words: str, *, old: str, new: str) -> str:
         whole = (found == 0 or not _joins(words[found - 1])) and (
             end == len(words) or not _joins(words[end])
         )
+        inside = any(start <= found and end <= stop for start, stop in kept)
         out.append(words[at:found])
-        out.append(new if whole else old)
+        out.append(new if whole and not inside else old)
         at = end
     out.append(words[at:])
     return "".join(out)
 
 
-def follow_agent_name(script: CallScript, *, old_name: str, new_name: str) -> CallScript | None:
-    """`script` with its openings naming `new_name` where they named `old_name`, or None when
-    no opening named it."""
+def follow_agent_name(
+    script: CallScript, *, old_name: str, new_name: str, business: str = ""
+) -> CallScript | None:
+    """`script` with its openings naming `new_name` where they named `old_name`, outside the
+    `business` name, or None when no opening named it."""
     old, new = old_name.strip(), new_name.strip()
+    keep = (business.strip(),)
     update: dict[str, str | OpeningNotices] = {}
     for field, record_field in _OPENINGS:
         line = str(getattr(script, field))
-        fresh = renamed(line, old=old, new=new)
+        fresh = renamed(line, old=old, new=new, keep=keep)
         if fresh == line:
             continue
         record: OpeningNotices = getattr(script, record_field)
         update[field] = fresh
         update[record_field] = record.model_copy(
-            update={key: renamed(getattr(record, key), old=old, new=new) for key in _RECORD_FIELDS}
+            update={
+                key: renamed(getattr(record, key), old=old, new=new, keep=keep)
+                for key in _RECORD_FIELDS
+            }
         )
     return script.model_copy(update=update) if update else None
 

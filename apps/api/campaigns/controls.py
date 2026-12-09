@@ -181,7 +181,9 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
         noun="campaign",
     )
     return _Move(
-        script=agent_move.follow_agent_name(script, old_name=was.name, new_name=new.name),
+        script=agent_move.follow_agent_name(
+            script, old_name=was.name, new_name=new.name, business=was.business
+        ),
         reason=agent_move.moved_reason(new.name),
     )
 
