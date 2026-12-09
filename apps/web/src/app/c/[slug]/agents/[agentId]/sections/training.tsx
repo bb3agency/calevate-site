@@ -37,7 +37,7 @@ import { TryChat } from "@/components/improvement/TryChat";
 import { DISCLOSURE_LIST, Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useKbNotes, useKbUploads } from "@/lib/api/kb";
 import { useTestConversations } from "@/lib/api/script";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -84,7 +84,9 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
 
 function Training({ agent, slug }: { agent: Agent; slug: string }) {
   const session = useClientSession();
-  const tryAccess = useWriteAccess(session, "org:manage", "try this agent");
+  // The routes behind the chat and the saved tests ask `agents:write`, which staff hold,
+  // and refuse a view-as session the spend (`assert_view_as_may(..., "billing.ai_assist")`).
+  const tryAccess = useActAccess(session, "agents:write", "billing.ai_assist", "try this agent");
   const wallet = useWallet(session);
   const trial = wallet.data ? activeTrial(wallet.data) : null;
   const onTrial = trial !== null && trial.test_calls_only === true;

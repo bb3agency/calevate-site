@@ -95,10 +95,11 @@ const OWNER = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  // The full client-owner set (core/rbac.py). `agents:write` is NOT in it and cannot be:
-  // it is admin-realm only. `org:manage` is what D-440's lifecycle routes require.
+  // The client-owner set (core/rbac.py). `org:manage` is what D-440's lifecycle routes
+  // require; `agents:write` is what the Try it chat and saved tests require.
   permissions: [
     "agents:read",
+    "agents:write",
     "calls:read",
     "leads:read",
     "billing:read",
@@ -2770,6 +2771,39 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
     expect(await screen.findByText("We open at nine.")).toBeTruthy();
     const sent = JSON.parse(calls.find((c) => c.path === "/v1/agents/agent-1/try-chat")?.body ?? "{}");
     expect(sent).toEqual({ message: "When do you open?", session: null, business: true });
+  });
+
+  it("lets staff chat, since the chat asks agents:write and staff hold it", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        ...TRAINING_READS,
+        "/v1/agents/agent-1/jobs": JOBS,
+        // `core/rbac.py`'s staff set: no `org:manage`.
+        "/v1/me": {
+          ...OWNER,
+          role: "staff",
+          permissions: ["agents:read", "agents:write", "calls:read", "leads:read", "org:read"],
+          withheld_acts: [],
+        },
+      }),
+    );
+    const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
+    await waitFor(() => expect(box.disabled).toBe(false));
+  });
+
+  it("keeps the chat closed to a view-as session, which the server refuses the spend", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        ...TRAINING_READS,
+        "/v1/agents/agent-1/jobs": JOBS,
+        "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
+      }),
+    );
+    const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
+    await screen.findByRole("radio", { name: /Just the business/ });
+    expect(box.disabled).toBe(true);
   });
 
   it("says the test-call read failed instead of telling a paying account to add credit", async () => {
