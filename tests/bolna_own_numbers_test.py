@@ -18,6 +18,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.campaigns import new_number_papers
 from apps.api.campaigns.engine_number_purchase import (
     PurchaseReadiness,
     purchase_engine_number,
@@ -718,6 +719,8 @@ async def test_a_number_is_never_bought_under_another_business_s_application(
 
     own = str(uuid.uuid4())
     _apply(vendor, "accepted", gst="07ZZZZZ9999Z1Z9", id=own)
+    # As every buyer does, Bolna is asked again before the buy's own session opens.
+    await new_number_papers.refresh_unaccepted(tenant_id, engine="bolna")
     with acting_on("bolna"):
         async with tenant_session(tenant_id) as session:
             await number_supply.buy_number(

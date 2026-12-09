@@ -115,7 +115,7 @@ async def test_a_persons_words_in_the_same_place_are_never_replaced_unseen() -> 
     await _saved(tenant_id, campaign_id, theirs, author="owner", by=colleague)
     refused = await _put(token, campaign_id, _step(BASE, 0, name="My words"), BASE, opened)
     assert refused.status_code == 409, refused.text
-    assert refused.json()["code"] == "script_changed_elsewhere"
+    assert str(refused.json()["type"]).rsplit("/", 1)[-1] == "script_changed_elsewhere"
     assert CallScript.model_validate((await _row(tenant_id, campaign_id)).script) == theirs
 
 

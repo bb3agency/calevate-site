@@ -29,7 +29,7 @@ from calevate_shared.engine import CallContext, ProvisionedNumber
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.own_call_loop_test import CALLER, Place, make_place, rings
-from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier
+from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, loop_says
 
 
 class Line(FakeCarrier):
@@ -61,6 +61,8 @@ def lines(monkeypatch: pytest.MonkeyPatch, s3: FakeS3) -> Iterator[dict[str, Lin
     cfg = get_settings()
     for name, value in LOOP_SETTINGS.items():
         monkeypatch.setattr(cfg, name, value)
+    # Every dial asks the loop first (D-1120); here it takes calls.
+    monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls"))
     monkeypatch.setattr(service, "OPEN_BUDGET_S", 60.0)
     before = dict(carriers._CARRIERS)
     both = {"plivo": Line("plivo"), "exotel": Line("exotel")}

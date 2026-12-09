@@ -1266,8 +1266,8 @@ async def test_when_they_cannot_have_the_agent_back_their_business_is_rung_and_n
     await callback(handle, {"CallUUID": call, **_ENDED, "Duration": "1900"})
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 11), "
-        "created_at = now() - make_interval(mins => 20)",
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
     )
     carrier.said[call] = replace(
         carrier.said[call], status="completed", terminal=True, duration_s=1900

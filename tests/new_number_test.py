@@ -81,6 +81,18 @@ def plivo(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 @pytest.fixture(autouse=True)
+def _only_this_tests_business(account: Account, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The application check walks every business in the database, and ones other files left
+    hold applications on accounts this file's stand-in engines do not answer for."""
+    real_walk = jobs.resumed_walk
+
+    def walk(name: str, tenants: Any, budget: Any) -> Any:
+        return real_walk(name, [t for t in tenants if t == account.tenant_id], budget)
+
+    monkeypatch.setattr(jobs, "resumed_walk", walk)
+
+
+@pytest.fixture(autouse=True)
 def store(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
     from apps.workers import storage
 
