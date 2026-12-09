@@ -1806,7 +1806,9 @@ class BolnaEngine:
                 detail=f"Bolna refused a dial with {reason}: it was asked for more calls at once "
                 "than the account or the phone line takes. Nobody was rung and the call is tried "
                 "again; set Simultaneous calls on the Bolna account to Bolna's figure",
-                episode="bolna:call-limit",
+                # Its own episode: the hourly account check closes `bolna:call-limit` from the
+                # account's figure, which says nothing of a phone line's own limit.
+                episode="bolna:call-refused",
             )
         elif reason in _PROVIDER_REASONS:
             alert(
