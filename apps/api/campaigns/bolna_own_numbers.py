@@ -17,8 +17,8 @@ THE APPLICATION IS THE ONE EVERY ACCOUNT KEEPS (D-1117): `number_applications`, 
 `bolna`, filed from New numbers (`new_number_papers.send_papers`) or recorded there by hand. One
 an operator made in Bolna's console is found by the business's GST number and recorded the first
 time it is looked for (`new_number_papers.check_papers`), so nobody files twice. Until it is
-accepted, every read here asks Bolna again first, so "waiting for approval" on the screen is
-Bolna's own answer.
+accepted, every screen that shows it asks Bolna again first (`refresh_application`, before the
+screen's own session opens), so "waiting for approval" is Bolna's own answer.
 
 WHO SENDS IT. Our team: Bolna wants a CIN certificate and a GST certificate, and the client's
 screen only says it is with us.
@@ -43,11 +43,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.models import series_for_e164
 from apps.api.billing.number_rental import RentalOutcome
 from apps.api.campaigns import new_numbers, number_accounts, number_supply
-from apps.api.campaigns.new_number_papers import check_papers
+from apps.api.campaigns.new_number_papers import refresh_unaccepted
 from apps.api.campaigns.new_numbers import read_application
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_purchase_available
-from apps.api.compliance.kyc import KycRecord
+from apps.api.compliance.kyc import KycRecord, read_kyc
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
@@ -119,24 +119,39 @@ _SHOWN: Final[dict[str, ApplicationStatus]] = {
 }
 
 
-async def client_application(tenant_id: UUID, kyc: KycRecord) -> ClientApplication:
-    """The client's own application on Bolna: the one recorded, read again from Bolna first
-    while it is not accepted."""
-    if not (kyc.gst_registered and "".join((kyc.gstin or "").split())):
-        return ClientApplication(status="needs_gst")
+def _has_gstin(kyc: KycRecord) -> bool:
+    return bool(kyc.gst_registered and "".join((kyc.gstin or "").split()))
+
+
+async def refresh_application(tenant_id: UUID) -> bool:
+    """Read the client's application again from Bolna while it is not accepted, before the
+    caller opens its own session (`new_number_papers.refresh_unaccepted`). False when Bolna
+    could not be read; nothing is asked before the business is verified with a GSTIN."""
+    if not clients_buy_on_bolna():
+        return True
     async with tenant_session(tenant_id) as session:
-        recorded = await read_application(session, tenant_id=tenant_id, account=BOLNA)
-    if recorded is None or recorded.status != "accepted":
-        try:
-            await check_papers(tenant_id, account=BOLNA)
-        except ProblemError as exc:
-            log.warning("number_application_unread", extra={"code": exc.code})
-            if recorded is None:
-                return ClientApplication(status="unknown")
-        async with tenant_session(tenant_id) as session:
-            recorded = await read_application(session, tenant_id=tenant_id, account=BOLNA)
+        kyc = await read_kyc(session, tenant_id=tenant_id)
+    if not (kyc.is_verified and _has_gstin(kyc)):
+        return True
+    try:
+        await refresh_unaccepted(tenant_id, engine=BOLNA)
+    except ProblemError as exc:
+        log.warning("number_application_unread", extra={"code": exc.code})
+        return False
+    return True
+
+
+async def client_application(
+    session: AsyncSession, tenant_id: UUID, kyc: KycRecord, *, read: bool = True
+) -> ClientApplication:
+    """The client's own application on Bolna as recorded, in the caller's session. `read` is
+    False when the `refresh_application` just before could not reach Bolna: with nothing
+    recorded that is `unknown`, never `none`, so nobody files a second one."""
+    if not _has_gstin(kyc):
+        return ClientApplication(status="needs_gst")
+    recorded = await read_application(session, tenant_id=tenant_id, account=BOLNA)
     if recorded is None:
-        return ClientApplication(status="none")
+        return ClientApplication(status="none" if read else "unknown")
     status = _SHOWN[recorded.status]
     return ClientApplication(
         status=status,
@@ -275,17 +290,9 @@ async def buy_for_client(
                     raise NotBoughtError(_gone()) from exc
                 raise
             return _bought(recorded.number_id, e164, recorded.price)
-        application = await client_application(tenant_id, kyc)
-        if application.status == "unknown":
-            # Not a refusal: the next press asks again.
-            raise ProblemError(
-                kind="dependency",
-                code="number_application_unread",
-                title="Business approval could not be checked",
-                detail="Whether your business is approved for numbers could not be checked "
-                "just now. Nothing was charged.",
-                remediation="Press Buy again in a few minutes.",
-            )
+        # Read again from Bolna by `purchase_engine_number` before its readiness check.
+        async with tenant_session(tenant_id) as session:
+            application = await client_application(session, tenant_id, kyc)
         if application.ref is None:
             raise NotBoughtError(
                 ProblemError.business_rule(

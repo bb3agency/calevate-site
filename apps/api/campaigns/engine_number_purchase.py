@@ -129,10 +129,22 @@ class PurchaseReadiness:
     business_details_by: Literal["client", "our_team"] = "client"
 
 
-async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> PurchaseReadiness:
-    """Every gate a number purchase passes, read in the caller's tenant session."""
+async def refresh_bolna_application(tenant_id: UUID) -> bool:
+    """On Bolna, read the client's application again from Bolna, outside the caller's session;
+    what it returns is `purchase_readiness`'s `application_read`. Nothing on ThinnestAI."""
+    if not bolna_own_numbers.on_bolna():
+        return True
+    return await bolna_own_numbers.refresh_application(tenant_id)
+
+
+async def purchase_readiness(
+    session: AsyncSession, *, tenant_id: UUID, application_read: bool = True
+) -> PurchaseReadiness:
+    """Every gate a number purchase passes, read in the caller's tenant session. On Bolna the
+    application is read as recorded: a screen runs `refresh_bolna_application` first and passes
+    its answer as `application_read`."""
     if bolna_own_numbers.on_bolna():
-        return await _bolna_readiness(session, tenant_id=tenant_id)
+        return await _bolna_readiness(session, tenant_id=tenant_id, read=application_read)
     state = await read_workspace_state(session, tenant_id)
     kyc = await read_kyc(session, tenant_id=tenant_id)
     price = await attested_price_inr(session)
@@ -165,7 +177,9 @@ async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> Purch
     )
 
 
-async def _bolna_readiness(session: AsyncSession, *, tenant_id: UUID) -> PurchaseReadiness:
+async def _bolna_readiness(
+    session: AsyncSession, *, tenant_id: UUID, read: bool
+) -> PurchaseReadiness:
     """The same gates on Bolna, where the business-details step is the client's own compliance
     application, the one New numbers keeps and read again from Bolna until it is accepted
     (`bolna_own_numbers.client_application`), and there is no workspace to set up. Bolna is
@@ -174,7 +188,7 @@ async def _bolna_readiness(session: AsyncSession, *, tenant_id: UUID) -> Purchas
     price = await attested_price_inr(session)
     offered = bolna_own_numbers.clients_buy_on_bolna()
     application = (
-        await bolna_own_numbers.client_application(tenant_id, kyc)
+        await bolna_own_numbers.client_application(session, tenant_id, kyc, read=read)
         if kyc.is_verified and offered
         else None
     )
@@ -364,6 +378,7 @@ async def purchase_engine_number(
     purchase is refused before anything is rented unless it is still the attested price:
     a rate an operator changed after the screen loaded is never charged unseen."""
     wanted = digits(number)
+    application_read = await refresh_bolna_application(tenant_id)
     async with tenant_session(tenant_id) as session:
         await assert_account_open(session, tenant_id=tenant_id)
         kyc = await read_kyc(session, tenant_id=tenant_id)
@@ -404,7 +419,9 @@ async def purchase_engine_number(
             resumed = True
             lost_race = False
         else:
-            readiness = await purchase_readiness(session, tenant_id=tenant_id)
+            readiness = await purchase_readiness(
+                session, tenant_id=tenant_id, application_read=application_read
+            )
             if readiness.blocker is not None:
                 raise _refuse(readiness.blocker)
             if bolna_own_numbers.on_bolna():
@@ -789,5 +806,6 @@ __all__ = [
     "forget_engine_number",
     "purchase_engine_number",
     "purchase_readiness",
+    "refresh_bolna_application",
     "release_engine_number",
 ]

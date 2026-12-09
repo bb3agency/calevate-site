@@ -459,12 +459,17 @@ async def buy_number(
             },
         )
     with _in_account(payload.engine) as adapter:
+        papers = payload.country == "IN" and adapter.name in ENGINE_NUMBER_PROVIDER
+        if papers:
+            await new_number_papers.refresh_unaccepted(
+                tenant_id, engine=cast("EngineName", adapter.name)
+            )
         async with tenant_session(tenant_id) as scoped:
             application = (
                 await new_number_papers.application_for(
                     scoped, tenant_id=tenant_id, engine=cast("EngineName", adapter.name)
                 )
-                if payload.country == "IN" and adapter.name in ENGINE_NUMBER_PROVIDER
+                if papers
                 else None
             )
             bought = await number_supply.buy_number(

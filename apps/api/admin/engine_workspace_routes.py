@@ -50,6 +50,7 @@ from apps.api.campaigns.engine_number_purchase import (
     forget_engine_number,
     purchase_engine_number,
     purchase_readiness,
+    refresh_bolna_application,
     release_engine_number,
 )
 from apps.api.campaigns.last_number import last_number_confirmation
@@ -206,7 +207,9 @@ _AGENT_REFS = (
 )
 
 
-async def _tenant_out(session: AsyncSession, tenant_id: UUID) -> TenantWorkspaceOut:
+async def _tenant_out(
+    session: AsyncSession, tenant_id: UUID, *, application_read: bool = True
+) -> TenantWorkspaceOut:
     if not engine_has_workspaces():
         return TenantWorkspaceOut(
             available=False,
@@ -224,7 +227,9 @@ async def _tenant_out(session: AsyncSession, tenant_id: UUID) -> TenantWorkspace
         )
     state = await read_workspace_state(session, tenant_id)
     retention = await read_retention_record(session, tenant_id)
-    readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    readiness = await purchase_readiness(
+        session, tenant_id=tenant_id, application_read=application_read
+    )
     provider = engine_numbers.engine_number_provider()
     refs = (
         [str(r) for r in (await session.execute(text(_NUMBER_REFS), {"p": provider})).scalars()]
@@ -288,9 +293,10 @@ async def _require_tenant(session: AsyncSession, tenant_id: UUID) -> None:
 async def tenant_workspace(
     tenant_id: UUID, session: AdminSession, request: Request, principal: WorkspaceOperator
 ) -> TenantWorkspaceOut:
+    read = await refresh_bolna_application(tenant_id)
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
-        out = await _tenant_out(scoped, tenant_id)
+        out = await _tenant_out(scoped, tenant_id, application_read=read)
     await record_admin_tenant_read(
         session, request=request, principal=principal, tenant_id=tenant_id
     )
@@ -337,6 +343,7 @@ async def provision_again(
     step_up.require(x_confirm_action, workspace_provision_confirmation(tenant_id))
     if not engine_has_workspaces():
         raise _off()
+    read = await refresh_bolna_application(tenant_id)
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
         queued = await queue_workspace_provisioning(scoped, tenant_id=tenant_id)
@@ -350,7 +357,7 @@ async def provision_again(
             ip=client_request_ip(request),
             summary={"queued": str(queued)},
         )
-        return await _tenant_out(scoped, tenant_id)
+        return await _tenant_out(scoped, tenant_id, application_read=read)
 
 
 @router.post(
@@ -375,6 +382,7 @@ async def offboard_again(
     step_up.require(x_confirm_action, workspace_offboard_confirmation(tenant_id))
     if not engine_has_workspaces():
         raise _off()
+    read = await refresh_bolna_application(tenant_id)
     async with tenant_session(tenant_id) as scoped:
         status = (
             await scoped.execute(
@@ -400,7 +408,7 @@ async def offboard_again(
             ip=client_request_ip(request),
             summary={"queued": str(queued)},
         )
-        return await _tenant_out(scoped, tenant_id)
+        return await _tenant_out(scoped, tenant_id, application_read=read)
 
 
 @router.post(
@@ -697,9 +705,10 @@ async def admin_available(
 ) -> AdminAvailableNumbersOut:
     if not engine_has_workspaces():
         raise _off()
+    read = await refresh_bolna_application(tenant_id)
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
-        readiness = await purchase_readiness(scoped, tenant_id=tenant_id)
+        readiness = await purchase_readiness(scoped, tenant_id=tenant_id, application_read=read)
         page = await engine_numbers.search_available(
             scoped, tenant_id, city=city, pattern=pattern, cursor=cursor
         )

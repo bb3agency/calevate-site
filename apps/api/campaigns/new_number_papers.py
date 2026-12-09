@@ -433,21 +433,32 @@ async def _link_held(session: AsyncSession, *, account: PapersAccount, state: Pa
             await desk.link(str(e164), state.ref)
 
 
+async def refresh_unaccepted(tenant_id: UUID, *, engine: EngineName) -> None:
+    """Ask an account that knows the business itself for this client's application again while
+    the one recorded is not accepted, so one accepted there since the last reading, or filed in
+    its console, is what `application_for` then reads. Raises what the account's read raises.
+
+    Run BEFORE the caller opens its own session: the read and its record hold connections of
+    their own, and inside a request already holding an admin and a tenant session they would
+    make three (`scripts/check_session_nesting`)."""
+    account = papers_account(engine)
+    desk = number_papers(account)
+    if desk is None or not desk.matches_business:
+        return
+    async with tenant_session(tenant_id) as session:
+        application = await read_application(session, tenant_id=tenant_id, account=account)
+    if application is None or application.status != "accepted":
+        await check_papers(tenant_id, account=account)
+
+
 async def application_for(
     session: AsyncSession, *, tenant_id: UUID, engine: EngineName
 ) -> str | None:
-    """The accepted application a number on this platform's account is rented under. None where
-    its phone company takes none by request; refused where this client's is not accepted. An
-    account that knows the business itself is asked first, so one accepted there since the last
-    reading, or filed in its console, is used."""
+    """The accepted application a number on this platform's account is rented under, as
+    recorded. None where its phone company takes none by request; refused where this client's
+    is not accepted. A caller about to buy runs `refresh_unaccepted` first."""
     account = papers_account(engine)
     application = await read_application(session, tenant_id=tenant_id, account=account)
-    desk = number_papers(account)
-    if (application is None or application.status != "accepted") and (
-        desk is not None and desk.matches_business
-    ):
-        await check_papers(tenant_id, account=account)
-        application = await read_application(session, tenant_id=tenant_id, account=account)
     if application is not None and application.status == "accepted" and application.ref:
         return application.ref
     if account not in TAKES_PAPERS:
@@ -477,5 +488,6 @@ __all__ = [
     "owner_name",
     "put_in_own_name",
     "record_by_hand",
+    "refresh_unaccepted",
     "send_papers",
 ]

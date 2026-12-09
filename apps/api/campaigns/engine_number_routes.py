@@ -38,6 +38,7 @@ from apps.api.campaigns.engine_number_purchase import (
     clients_buy_numbers,
     purchase_engine_number,
     purchase_readiness,
+    refresh_bolna_application,
     release_engine_number,
 )
 from apps.api.campaigns.number_catalog import NumberDirection
@@ -159,7 +160,11 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
             can_send_business_details=False,
             inr_per_month=None,
         )
-    readiness = await purchase_readiness(session, tenant_id=principal.tenant_id)
+    readiness = await purchase_readiness(
+        session,
+        tenant_id=principal.tenant_id,
+        application_read=await refresh_bolna_application(principal.tenant_id),
+    )
     from apps.api.tenancy.engine_workspace import read_workspace_state
 
     state = await read_workspace_state(session, principal.tenant_id)
@@ -291,7 +296,11 @@ async def own_numbers_available(
     assert principal.tenant_id is not None
     if not clients_buy_numbers():
         raise _off()
-    readiness = await purchase_readiness(session, tenant_id=principal.tenant_id)
+    readiness = await purchase_readiness(
+        session,
+        tenant_id=principal.tenant_id,
+        application_read=await refresh_bolna_application(principal.tenant_id),
+    )
     page = await engine_numbers.search_available(
         session, principal.tenant_id, city=city, pattern=pattern, cursor=cursor
     )
