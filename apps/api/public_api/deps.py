@@ -19,16 +19,13 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import Decision
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 
 log = get_logger(__name__)
 
 KeyCall = Annotated[ApiKeyCall, Depends(current_api_key)]
 
-#: Calls the API may place for one account in one IST day: lower on a free trial, where
-#: we are paying for the minutes. The spend caps and the wallet stay the real ceiling.
-DAILY_CALLS_TRIAL: Final = 20
-DAILY_CALLS_PAID: Final = 500
 #: Set on the ASGI scope when a request counted against the daily budget, so the outer
 #: layer can report it in `RateLimit`.
 DAILY_DECISION = "calevate_api_daily_calls"
@@ -88,8 +85,12 @@ def _ist_day(now: datetime) -> tuple[str, int]:
 
 
 async def daily_budget(session: AsyncSession, tenant_id: UUID, *, now: datetime) -> int:
+    """Calls this account's keys may place today: the console's trial or paid budget."""
     trial = await read_trial(session, tenant_id=tenant_id)
-    return DAILY_CALLS_TRIAL if trial is not None and trial.is_active(at=now) else DAILY_CALLS_PAID
+    settings = get_settings()
+    if trial is not None and trial.is_active(at=now):
+        return settings.api_daily_calls_trial
+    return settings.api_daily_calls_paid
 
 
 def _day_key(tenant_id: UUID, day: str) -> str:
@@ -166,8 +167,6 @@ async def refund_daily_call(key: str) -> None:
 
 
 __all__ = [
-    "DAILY_CALLS_PAID",
-    "DAILY_CALLS_TRIAL",
     "DAILY_DECISION",
     "DAILY_POLICY",
     "KeyCall",

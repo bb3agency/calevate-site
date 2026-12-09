@@ -356,6 +356,7 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/inbound-lines/*/numbers", "costly", _m("POST")),
     Rule("/v1/inbound-lines/*/proposal", "costly", _m("POST")),
     Rule("/v1/campaigns/*/script/proposal", "costly", _m("POST")),
+    Rule("/v1/company-training/proposal", "costly", _m("POST")),
     # A campaign's own engine agent (D-1003): a change to its settings or notes republishes it
     # with its read-back (Start is weighted below). Schedule makes none (D-1010).
     Rule("/v1/campaigns/*/settings", "costly", _m("PUT")),
@@ -402,6 +403,8 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/first-run/work", "costly", _m("POST")),
     Rule("/v1/copilot/routines/*/run", "costly", _m("POST")),
     Rule("/v1/campaigns/*/launch", "costly", _m("POST")),
+    # Starting leads on a Follow-up queues their calls, as a launch does.
+    Rule("/v1/follow-ups/*/start", "costly", _m("POST")),
     Rule("/v1/billing/topups/intent", "costly", _m("POST")),
     Rule("/v1/kb/sources", "costly", _m("POST")),
     Rule("/v1/invitations", "costly", _m("POST")),
