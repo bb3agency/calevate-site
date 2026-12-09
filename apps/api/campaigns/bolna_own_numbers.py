@@ -221,6 +221,9 @@ async def _held(engine: VoiceEngine, e164: str) -> bool:
     return any(digits(n.e164) == digits(e164) for n in await engine.list_engine_numbers())
 
 
+#: Recording a held number refused because it is already somebody else's.
+_SOMEBODY_ELSES: Final = frozenset({"number_taken", "engine_number_is_platform_line"})
+
 _RECORDED_SQL: Final = (
     "UPDATE engine_number_purchases SET status = 'recorded', number_id = :nid, "
     "updated_at = now() WHERE id = :id"
@@ -245,21 +248,31 @@ async def buy_for_client(
     e164 = f"+{digits(number)}"
     series = series_for_e164(e164) or PURCHASABLE_SERIES
     with acting_on(BOLNA):
-        if resumed and await _held(engine, e164):
-            async with tenant_session(tenant_id) as session:
-                recorded = await number_accounts.record_held_number(
-                    session,
-                    tenant_id=tenant_id,
-                    provider=BOLNA,
-                    e164=e164,
-                    series=series,
-                    direction=direction,
-                    agent_id=agent_id,
-                    purpose=None,
-                )
-                await session.execute(
-                    text(_RECORDED_SQL), {"nid": recorded.number_id, "id": purchase_id}
-                )
+        # One Bolna account holds every client's numbers, so "held" means "ours from this
+        # purchase" only on a resumed press. A fresh press finding it held is another's.
+        held_now = await _held(engine, e164)
+        if held_now and not resumed:
+            raise NotBoughtError(_gone())
+        if held_now:
+            try:
+                async with tenant_session(tenant_id) as session:
+                    recorded = await number_accounts.record_held_number(
+                        session,
+                        tenant_id=tenant_id,
+                        provider=BOLNA,
+                        e164=e164,
+                        series=series,
+                        direction=direction,
+                        agent_id=agent_id,
+                        purpose=None,
+                    )
+                    await session.execute(
+                        text(_RECORDED_SQL), {"nid": recorded.number_id, "id": purchase_id}
+                    )
+            except ProblemError as exc:
+                if exc.code in _SOMEBODY_ELSES:
+                    raise NotBoughtError(_gone()) from exc
+                raise
             return _bought(recorded.number_id, e164, recorded.price)
         application = await client_application(kyc)
         if application.ref is None:
@@ -295,8 +308,12 @@ async def buy_for_client(
                     text(_RECORDED_SQL), {"nid": bought.number_id, "id": purchase_id}
                 )
         except ProblemError as exc:
-            unclear = isinstance(exc, EngineRejectedError) and not exc.request_refused
-            if unclear or await _held(engine, e164):
+            vendor_refused = isinstance(exc, EngineRejectedError) and exc.request_refused
+            unclear = isinstance(exc, EngineRejectedError) and not vendor_refused
+            # After Bolna refused a fresh press, a held number is somebody else's: it was not
+            # held just before. Only an earlier press of this purchase may have bought it, and
+            # any failure after Bolna sold it leaves it ours to read back.
+            if unclear or ((resumed or not vendor_refused) and await _held(engine, e164)):
                 raise
             raise NotBoughtError(
                 _refused() if isinstance(exc, EngineRejectedError) else exc
