@@ -1477,6 +1477,12 @@ async def run_immediate(
                 reversal=strip_invisible(str(stored.get("reversal", ""))),
                 where=tool.where,
                 action_id=(str(stored["action_id"]) if stored.get("action_id") else None),
+                # The first change's window: its Undo is offered here too, while it lasts.
+                undoable_until=(
+                    datetime.fromisoformat(str(stored["undoable_until"]))
+                    if stored.get("undoable_until")
+                    else None
+                ),
             )
 
         # READ, DESCRIBE, NORMALISE — and only now, with the key held.
@@ -1569,6 +1575,7 @@ async def run_immediate(
                 "title": plan.title,
                 "reversal": plan.reversal,
                 "action_id": str(action_id),
+                "undoable_until": None if until is None else until.isoformat(),
             },
         )
     log.info(

@@ -22,9 +22,9 @@ import type { CopilotAction } from "@/lib/copilot/types";
  * spends nothing, and since D-694 it carries `action_id` and `undoable_until`. While that
  * instant is ahead, the receipt offers Undo, which posts back to the action log; the server
  * checks nothing has changed the record since and either puts it back or says why it
- * could not. After the instant, or when `applied` is false, there is nothing to undo and
- * the button is not drawn. `reversal` is still shown in words, because it is also how to
- * take the change back by hand.
+ * could not. After the instant, or with no instant (a change that moved nothing), there is
+ * nothing to undo and the button is not drawn. `reversal` is still shown in words, because
+ * it is also how to take the change back by hand.
  */
 export function ActionReceipt({
   action,
@@ -102,8 +102,10 @@ export function ActionReceipt({
 /** `setTimeout` stores its delay in a signed 32-bit int; longer wraps to "now". */
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
+/** The server sends a window only for a change that moved something, including on the
+ * replayed receipt of a question asked again (`applied: false`, the first change's window). */
 function undoOpen(action: CopilotAction): boolean {
-  if (!action.applied || action.action_id == null || action.undoable_until == null) return false;
+  if (action.action_id == null || action.undoable_until == null) return false;
   const until = Date.parse(action.undoable_until);
   return !Number.isNaN(until) && until > Date.now();
 }
