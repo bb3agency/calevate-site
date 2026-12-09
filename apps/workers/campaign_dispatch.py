@@ -610,6 +610,10 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # the tick dials nobody and fires no schedule — starting a campaign publishes its engine
     # agent, which would time out the same way — but still settles what finished.
     engine_down = (await dial_hold_refusal()) is not None
+    # While agents are still on another engine, one engine failing must not stop the calls and
+    # starts the other is placing (D-1097): a schedule on a held engine waits on its own
+    # (`_fire_due_schedules`).
+    every_engine_held = engine_down and not await _another_engine_dials()
 
     running: list[tuple[UUID, UUID, int, dict[str, Any]]] = []  # (tenant, campaign, slots, retry)
     settling: list[_Settling] = []
@@ -620,7 +624,7 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
                 settling.extend(await _stopped_campaigns_dialing(work.tenant_id))
             except Exception as exc:
                 _tenant_failed(failures, work.tenant_id, "settle", exc)
-        if engine_down:
+        if every_engine_held:
             # A schedule that falls due while held waits for the hold to lift, inside its
             # own grace (`scheduling.claim_slot_at_start`).
             work = work._replace(has_due_schedule=False)
@@ -656,7 +660,8 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # engine failing must not stop the calls the other is placing (D-1097). A campaign on a
     # held engine claims nobody (`campaign_dial_backoff_s`).
     if global_budget and (engine_down or await dial_backoff_remaining_s() > 0):
-        global_budget = global_budget if await _another_engine_dials() else 0
+        others = not every_engine_held if engine_down else await _another_engine_dials()
+        global_budget = global_budget if others else 0
     # Just after the hold lifted, half the lines: a held backlog is spread over ticks.
     global_budget = await resume_budget(global_budget)
 
@@ -943,6 +948,10 @@ async def _fire_due_schedules(tenant_id: UUID) -> int:
 
     started = 0
     for schedule in due:
+        if await _engine_held_for(tenant_id, schedule.campaign_id):
+            # Starting it publishes on that engine, which would time out like a dial. It waits
+            # for the hold to lift, inside its own grace.
+            continue
         # The campaign's engine agent is made now, not when the start was set (D-1010,
         # `scheduling` decision 6); a refusal is already on the schedule and nothing starts.
         claim = await claim_slot_at_start(tenant_id=tenant_id, due=schedule, now=now)
@@ -964,6 +973,13 @@ async def _fire_due_schedules(tenant_id: UUID) -> int:
         if outcome == "fired":
             started += 1
     return started
+
+
+async def _engine_held_for(tenant_id: UUID, campaign_id: UUID) -> bool:
+    async with tenant_session(tenant_id) as session:
+        engine = await engine_of_holder(session, campaign_id=campaign_id)
+    with on_engine(engine):
+        return (await dial_hold_refusal()) is not None
 
 
 type _Slice = Callable[[UUID, UUID, int, dict[str, Any]], Awaitable[dict[str, int]]]

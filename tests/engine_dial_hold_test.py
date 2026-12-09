@@ -524,6 +524,66 @@ async def test_a_held_tick_fires_no_schedule_and_spends_no_line(
     assert engine.probes == 0, "the probe interval had not passed"
 
 
+async def test_a_held_engine_holds_only_the_schedules_of_campaigns_on_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """While agents are still on another engine (D-1097), the tick fires schedules, and only a
+    campaign on the held engine waits: starting it would publish there and time out."""
+    engine = _Engine(failure=None)
+    _use(monkeypatch, engine)
+    _quiet_alarms(monkeypatch)
+    await outage.note_dial_failure()
+    await outage.note_dial_failure()
+    await get_redis().set(outage._key("probe"), "1", px=30_000)
+    held_engine = outage.acting_engine_name()
+    work = TenantWork(uuid.uuid4(), 0, False, True, False)
+
+    async def scan() -> list[TenantWork]:
+        return [work]
+
+    async def others_dial() -> bool:
+        return True
+
+    fired: list[uuid.UUID] = []
+
+    async def fire(tenant_id: uuid.UUID) -> int:
+        fired.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(campaign_dispatch, "_tenants_with_work", scan)
+    monkeypatch.setattr(campaign_dispatch, "_another_engine_dials", others_dial)
+    monkeypatch.setattr(campaign_dispatch, "_fire_due_schedules", fire)
+    await campaign_dispatch._dispatch_fleet(5, [])
+    assert fired == [work.tenant_id]
+    monkeypatch.undo()
+
+    _use(monkeypatch, engine)
+    on_held, elsewhere = uuid.uuid4(), uuid.uuid4()
+    other = "bolna" if held_engine != "bolna" else "thinnest"
+
+    class _Due:
+        def __init__(self, campaign_id: uuid.UUID) -> None:
+            self.campaign_id = campaign_id
+
+    async def due(session: Any, *, now: datetime) -> list[_Due]:
+        return [_Due(on_held), _Due(elsewhere)]
+
+    async def where(session: Any, *, campaign_id: uuid.UUID) -> str:
+        return held_engine if campaign_id == on_held else other
+
+    claimed: list[uuid.UUID] = []
+
+    async def claim(*, tenant_id: uuid.UUID, due: _Due, now: datetime) -> str:
+        claimed.append(due.campaign_id)
+        return "blocked"
+
+    monkeypatch.setattr(campaign_dispatch, "due_schedules", due)
+    monkeypatch.setattr(campaign_dispatch, "engine_of_holder", where)
+    monkeypatch.setattr(campaign_dispatch, "claim_slot_at_start", claim)
+    assert await campaign_dispatch._fire_due_schedules(uuid.uuid4()) == 0
+    assert claimed == [elsewhere]
+
+
 async def test_a_stranded_lost_answer_is_never_reaped_onto_the_ladder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
