@@ -19,7 +19,10 @@ export const TRIAL_LOCK_COPY = {
   },
   kyc: {
     title: "Business verification opens once you add credit",
-    body: "Accept the no-cold-calls promise below. Test calls work now.",
+    body: "Test calls work now.",
+    /** Said instead of `body` while the pledge is still owed: self-serve owners take it at
+     *  signup (D-1116), owners of accounts our team made take it here. */
+    pledgeDueBody: "Accept the no-cold-calls promise below. Test calls work now.",
     info: "Verifying your business comes next, after you add credit.",
   },
   agents: {
@@ -36,7 +39,7 @@ export type TrialLock = keyof typeof TRIAL_LOCK_COPY;
  * that opens it. Renders nothing for any other account, and nothing until the shell's wallet
  * read has answered; it never asks for the wallet itself (`useShellWallet`).
  */
-export function TrialLockNotice({ lock }: { lock: TrialLock }) {
+export function TrialLockNotice({ lock, body }: { lock: TrialLock; body?: string }) {
   const { session, href } = useClientRealm();
   const wallet = useShellWallet(session);
   if (wallet === undefined || wallet.trial?.test_calls_only !== true) return null;
@@ -48,7 +51,7 @@ export function TrialLockNotice({ lock }: { lock: TrialLock }) {
       info={copy.info}
       action={<RowLink href={href(`/c/${session.orgSlug}/billing?tab=credits`)}>Add credit to go live</RowLink>}
     >
-      {copy.body}
+      {body ?? copy.body}
     </NoticeBox>
   );
 }
