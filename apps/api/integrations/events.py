@@ -155,22 +155,22 @@ async def emit_dial_refused(
     row = (
         await session.execute(
             text(
-                "SELECT c.tenant_id, c.campaign_id, c.phone_e164 "
-                "FROM campaign_contacts c WHERE c.id = :id"
+                "SELECT c.tenant_id, c.campaign_id, c.phone_e164, k.agent_id "
+                "FROM campaign_contacts c JOIN campaigns k ON k.id = c.campaign_id WHERE c.id = :id"
             ),
             {"id": contact_id},
         )
     ).first()
     if row is None:
         return 0
-    tenant_id, campaign_id, phone = row
+    tenant_id, campaign_id, phone, agent_id = row
     return await service.enqueue_event(
         session,
         tenant_id=UUID(str(tenant_id)),
         event=CALL_NOT_CONNECTED_EVENT,
         data={
             "call_id": None,
-            "lead_id": await _lead_for(session, str(phone)),
+            "lead_id": await _lead_for(session, str(phone), agent_id=agent_id),
             "phone": phone,
             "campaign_id": str(campaign_id),
             "reason": DEFERRED if deferred else REFUSED,
@@ -267,15 +267,20 @@ def change_for(to_status: str, from_statuses: Sequence[str]) -> CampaignChange |
     return None
 
 
-async def _lead_for(session: AsyncSession, phone: str) -> str | None:
-    """This account's most recently touched lead for a number, if it has one."""
+async def _lead_for(
+    session: AsyncSession, phone: str, *, agent_id: UUID | None = None
+) -> str | None:
+    """This account's most recently touched lead for a number, if it has one. A lead is
+    per (phone, agent), so given the agent the event is about, that agent's lead comes
+    first: the same person's lead under another agent is someone else's record of them."""
     value = (
         await session.execute(
             text(
                 "SELECT id FROM leads WHERE phone_e164 = :phone "
-                "ORDER BY updated_at DESC, id DESC LIMIT 1"
+                "ORDER BY agent_id IS NOT DISTINCT FROM CAST(:aid AS uuid) DESC, "
+                "updated_at DESC, id DESC LIMIT 1"
             ),
-            {"phone": phone},
+            {"phone": phone, "aid": str(agent_id) if agent_id is not None else None},
         )
     ).scalar()
     return str(value) if value is not None else None

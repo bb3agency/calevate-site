@@ -58,16 +58,21 @@ VISIBLE_SQL: Final = "e.txid < (pg_snapshot_xmin(pg_current_snapshot())::text)::
 #: Still inside the retention window (the sweep may not have run yet).
 IN_WINDOW_SQL: Final = "e.created_at > now() - CAST(:retention AS interval)"
 #: An event of one of `:agents`, for a key bound to agents (D-1047: a bound key reads only
-#: its agents' rows). Its agent is the call's, else the lead's, else the campaign's; an
+#: its agents' rows). Its agent is the call's, else the campaign's, else the lead's; an
 #: event about none of the three (a `dnc.added` for a number that is nobody's lead) is the
 #: account's, as `GET /api/v1/dnc` is, and every key reads it.
+#:
+#: The campaign is asked before the lead because a lead is per (phone, agent) while the
+#: event's lead id is looked up by phone (`events._lead_for`): a dial the gate refused for
+#: agent A's campaign can name the same person's lead under agent B, and asking the lead
+#: first gave A's campaign event to a key bound to B and hid it from a key bound to A.
 BOUND_SQL: Final = (
     "CASE WHEN e.call_id IS NOT NULL THEN EXISTS (SELECT 1 FROM calls c "
     "WHERE c.id = e.call_id AND c.agent_id = ANY(CAST(:agents AS uuid[]))) "
-    "WHEN e.lead_id IS NOT NULL THEN EXISTS (SELECT 1 FROM leads l "
-    "WHERE l.id = e.lead_id AND l.agent_id = ANY(CAST(:agents AS uuid[]))) "
     "WHEN e.data->>'campaign_id' IS NOT NULL THEN EXISTS (SELECT 1 FROM campaigns k "
     "WHERE k.id::text = e.data->>'campaign_id' AND k.agent_id = ANY(CAST(:agents AS uuid[]))) "
+    "WHEN e.lead_id IS NOT NULL THEN EXISTS (SELECT 1 FROM leads l "
+    "WHERE l.id = e.lead_id AND l.agent_id = ANY(CAST(:agents AS uuid[]))) "
     "ELSE true END"
 )
 
