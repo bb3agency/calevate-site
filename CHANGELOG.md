@@ -3,7 +3,7 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
-## 0.11.0 — 04-Dec-2026
+## 0.11.0 — 09-Dec-2026
 
 New phone numbers for every client, and our own call loop made ready to be the main engine
 (D-1117..D-1120). Calls stay on ThinnestAI until the switch is pressed.
@@ -80,6 +80,36 @@ Nine audits went through every part of the product, and what they found was fixe
 - **Console (admin).** What you were typing, and payment receipts, stay when a page cannot refresh.
 - **Going back.** A server with our call loop can return to an older version. First make `ENGINE` in
   `.env` name the engine in use (`runbooks/deploy-failed.md` 4b).
+
+It also carries everything released to the live site since 0.10.1, and five more bug hunts
+through it, whose findings were fixed (D-1123).
+
+- **Bolna calls.** A call that rang and then failed counts as one of the person's tries, and a call
+  refused before it rang does not. Ending a waiting test call no longer says it ended when Bolna did
+  not stop it. The big red switch reports a dial that had just started ringing as running.
+- **Call-backs.** One to a number added to the do-not-call list while it was being dialled is called
+  off, not put back on the schedule.
+- **Numbers on Bolna.** A purchase takes a number our account holds only if that purchase asked for
+  it, two presses of one purchase show the one number bought, and when Bolna cannot say whether your
+  business is approved, the purchase says try again.
+- **A broken agent's line.** A number moved to another agent or line while its agent was held by the
+  healer is given back with that agent, instead of ringing the backup phone for ever.
+- **Our own call loop.** A hand-over being put through holds up nothing else about the call. One
+  engine's outage no longer holds back scheduled campaigns on another engine, and the engine panel
+  shows only that engine's alarm.
+- **Privacy.** Erasing or exporting a number your business used to hold reaches only that person's
+  own calls.
+- **Campaigns and scripts.** An agent change the engine refuses on a running campaign keeps nothing
+  else that was sent with it, and switching engines no longer replaces a script saved after the
+  switch was planned.
+- **Signing up and paperwork.** A paperwork window left open across a new agreement asks for its
+  ticks again. The first test call remembers a number already confirmed as yours. The verify screen
+  no longer asks again for the pledge taken at signup, and an account closed while still setting up
+  reopens where it was.
+- **Staff.** Staff can use an agent's Try it chat and saved tests, and no longer see a refusal in
+  place of this month's spend.
+- **Watching (admin).** The Bolna key and call-limit alarms close when the problem is over, and only
+  then.
 
 ## 0.10.1 — 03-Dec-2026
 
