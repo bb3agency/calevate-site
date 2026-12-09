@@ -7,17 +7,18 @@ knowledge publish uses (`kb/service._refresh_agents`' shape):
 * the tenant's knowledge lock is taken FIRST, before any agent row (the D-689 deadlock
   fix: a knowledge publish holds this lock while it writes every agent row);
 * each agent's [T0 FACTS] block is recompiled from the profile (`agents/t0.recompile_t0`),
-  which mints a prompt version only when the block changed and re-publishes a live agent
-  only when no hand-written script edit is staged;
+  which mints a prompt version only when the block changed and re-publishes a live agent.
+  Behind a staged script edit it re-publishes only where the prompt is the only place the
+  facts are (Bolna), onto the applied script, never applying the edit;
 * hours and contacts are agent CONFIGURATION too (the handover rota and the after-hours
   flag), so a live agent whose block did
   not change is re-published when one of them did;
 * the languages are the STARTING reply languages of an agent created from now on
   (`agents/lifecycle.create_agent`, D-815); a save never rewrites an existing agent's own
   list, which the client changes on that agent;
-* a live agent whose block changed behind a staged script edit still gets its new facts
-  on an engine that keeps facts in its knowledge base (`agents/engine_facts`), because
-  there the facts are not part of the script.
+* on an engine that keeps facts in its knowledge base (ThinnestAI, `agents/engine_facts`), a
+  live agent whose block changed behind a staged script edit gets its new facts there,
+  because there the facts are not part of the script.
 
 The client never republishes anything by hand. An engine refusal fails the save whole,
 exactly as a refused knowledge publish does, so our tables never claim facts the voice
