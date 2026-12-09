@@ -4440,6 +4440,18 @@ async def _upsert_lead(
             trial=trial,
             campaign=call_row is not None and call_row[1] is not None,
         )
+        # The lead as it stood before this call, locked, so a call that only fills a field
+        # (a name, a captured detail, the real source after test calls) is a `lead.updated`
+        # like any other change, and a re-run that changes nothing is not.
+        prior = (
+            await session.execute(
+                text(
+                    "SELECT name, data, source FROM leads WHERE tenant_id = :tid "
+                    "AND phone_e164 = :phone AND agent_id = :aid FOR UPDATE"
+                ),
+                {"tid": tenant_id, "phone": caller, "aid": agent_id},
+            )
+        ).first()
         row = (
             await session.execute(
                 text(
@@ -4478,7 +4490,7 @@ async def _upsert_lead(
                     "    AND EXCLUDED.source <> 'test_call' THEN EXCLUDED.source "
                     "    ELSE leads.source END, "
                     "  updated_at = now() "
-                    "RETURNING id"
+                    "RETURNING id, name, data, source"
                 ),
                 {
                     "id": lead_id,
@@ -4543,8 +4555,9 @@ async def _upsert_lead(
                 business_move=business_move,
                 goal_reached=goal_reached,
             )
+            told = False
             if target is not None:
-                await _advance_lead_status(
+                told = await _advance_lead_status(
                     session, resolved_id, target, call_id=call_id, announce=not created
                 )
             if (
@@ -4556,7 +4569,15 @@ async def _upsert_lead(
             ):
                 # A caller who hung up within the first exchange said too little to undo a
                 # goal an earlier call reached.
-                await _withdraw_goal_stage(session, resolved_id, target, call_id=call_id)
+                told = (
+                    await _withdraw_goal_stage(session, resolved_id, target, call_id=call_id)
+                    or told
+                )
+            filled = prior is not None and row is not None and tuple(prior) != tuple(row[1:4])
+            if not created and filled and not told:
+                # One `lead.updated` per call: a status move above already sent it, with
+                # the filled fields in the same row.
+                await emit_lead_updated(session, [resolved_id])
             if created:
                 # After the status move, so the client's CRM hears of the lead once, as it
                 # stands at the end of the call that brought it (D-841).
