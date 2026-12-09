@@ -19,8 +19,10 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.campaigns.engine_number_purchase import (
+    PurchaseReadiness,
     purchase_engine_number,
     purchase_readiness,
+    refresh_bolna_application,
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -80,6 +82,13 @@ def _apply(vendor: BolnaDouble, status: str, *, gst: str = GSTIN, **extra: Any) 
             **extra,
         }
     )
+
+
+async def _screen_readiness(tenant_id: UUID) -> PurchaseReadiness:
+    """What a purchase screen shows: Bolna is asked again first, outside the screen's session."""
+    read = await refresh_bolna_application(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        return await purchase_readiness(session, tenant_id=tenant_id, application_read=read)
 
 
 async def _client(*, verified: bool = True, gstin: str | None = GSTIN) -> UUID:
@@ -263,8 +272,7 @@ async def test_an_unverified_business_is_refused_and_bolna_is_not_asked(
     await _attested()
     tenant_id = await _client(verified=False)
     _apply(vendor, "accepted")
-    async with tenant_session(tenant_id) as session:
-        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    readiness = await _screen_readiness(tenant_id)
     assert (readiness.step, readiness.business_status) == ("verify_business", None)
     with pytest.raises(ProblemError) as refused:
         await _buy(tenant_id, _offered(vendor))
@@ -320,8 +328,7 @@ async def test_an_application_made_in_bolnas_console_is_recorded_once_and_never_
     tenant_id = await _client()
     _apply(vendor, "accepted")
     for _ in range(2):
-        async with tenant_session(tenant_id) as session:
-            readiness = await purchase_readiness(session, tenant_id=tenant_id)
+        readiness = await _screen_readiness(tenant_id)
         assert (readiness.business_status, readiness.business_can_rent) == ("accepted", True)
     async with tenant_session(tenant_id) as session:
         row = (
@@ -337,8 +344,7 @@ async def test_an_application_made_in_bolnas_console_is_recorded_once_and_never_
 async def test_a_business_with_no_gst_registration_is_told_so(vendor: BolnaDouble) -> None:
     await _attested()
     tenant_id = await _client(gstin=None)
-    async with tenant_session(tenant_id) as session:
-        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    readiness = await _screen_readiness(tenant_id)
     assert (readiness.step, readiness.business_status) == ("business_details", "needs_gst")
 
 
@@ -363,8 +369,7 @@ async def test_with_no_attested_price_nothing_is_on_sale(
     monkeypatch.setattr(engine_number_purchase, "attested_price_inr", unattested)
     tenant_id = await _client()
     _apply(vendor, "accepted")
-    async with tenant_session(tenant_id) as session:
-        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    readiness = await _screen_readiness(tenant_id)
     assert (readiness.step, readiness.client_inr_per_month) == ("price", None)
     with pytest.raises(ProblemError) as unpriced:
         await _buy(tenant_id, _offered(vendor))
@@ -382,8 +387,7 @@ async def test_a_trial_account_buys_nothing(vendor: BolnaDouble) -> None:
         await start_trial(
             session, tenant_id=tenant_id, days=14, actor_user_id=None, free_minutes=30
         )
-    async with tenant_session(tenant_id) as session:
-        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    readiness = await _screen_readiness(tenant_id)
     assert readiness.step == "add_credit"
     with pytest.raises(ProblemError):
         await _buy(tenant_id, _offered(vendor))
@@ -517,8 +521,7 @@ async def test_an_unreadable_bolna_reads_as_unclear_not_as_approved(vendor: Boln
     vendor.next_answers["/compliance/list"] = [
         httpx.Response(500, json={"error": 500, "message": "unexpected error"})
     ]
-    async with tenant_session(tenant_id) as session:
-        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    readiness = await _screen_readiness(tenant_id)
     assert (readiness.step, readiness.business_status) == ("business_details", "unknown")
 
 

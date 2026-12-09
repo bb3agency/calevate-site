@@ -251,7 +251,7 @@ async def test_keeping_a_draft_over_the_same_part_saved_since_it_was_asked_is_re
     tenant_id, line_id, token, proposal_id = await _line_with_draft("ready")
     teammate = _script("Which phone do you use? Say Android or iPhone.")
     async with tenant_session(tenant_id) as session:
-        await lines.save_script(session, line_id, teammate, author="owner")
+        await lines.save_script(session, line_id, teammate, author="owner", made_by=uuid.uuid4())
 
     kept = await _http(
         token, "POST", f"/v1/inbound-lines/{line_id}/script-draft/{proposal_id}/keep-live"

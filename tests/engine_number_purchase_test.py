@@ -244,12 +244,12 @@ async def test_two_first_presses_of_one_key_buy_once_and_neither_is_a_500(
     arrived: list[None] = []
     both_read = asyncio.Event()
 
-    async def held_readiness(session: Any, *, tenant_id: UUID) -> Any:
+    async def held_readiness(session: Any, *, tenant_id: UUID, **kwargs: Any) -> Any:
         arrived.append(None)
         if len(arrived) >= 2:
             both_read.set()
         await asyncio.wait_for(both_read.wait(), timeout=10)
-        return await real_readiness(session, tenant_id=tenant_id)
+        return await real_readiness(session, tenant_id=tenant_id, **kwargs)
 
     monkeypatch.setattr(module, "purchase_readiness", held_readiness)
 

@@ -634,7 +634,7 @@ def test_a_call_refused_before_it_rang_is_not_a_try(
     monkeypatch: pytest.MonkeyPatch, reason: str, said: str | None
 ) -> None:
     monkeypatch.setattr("apps.api.engine.bolna.alert", lambda *_a, **_k: None)
-    call = _read(termination_reason=reason, conversation_duration=0)
+    call = _read(termination_reason=reason, conversation_duration=0, **_UNRUNG)
     assert call.not_placed_reason == said
 
 
