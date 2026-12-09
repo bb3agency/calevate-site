@@ -124,6 +124,33 @@ async def test_only_the_writer_or_the_owner_may_change_a_note() -> None:
         assert by_owner.status_code == 204
 
 
+async def test_a_note_with_no_writer_on_record_is_only_the_owners_to_change() -> None:
+    """A note written from a view-as session records no person (an operator is not one of
+    the account's people), so "the writer" cannot be shown: no person named on it is not
+    every operator being its writer. Only the owner may change or remove it."""
+    from tests.impersonation_grant_test import _make_admin, view_as_headers
+
+    tenant_id, slug, owner_token = await _make_tenant()
+    lead_id = await _the_lead(tenant_id)
+    _first, first_token = await _make_admin()
+    _second, second_token = await _make_admin()
+    async with _client() as http:
+        as_first = await view_as_headers(http, first_token, slug)
+        made = await http.post(f"/v1/leads/{lead_id}/notes", json={"body": NOTE}, headers=as_first)
+        assert made.status_code == 201, made.text
+        assert made.json()["author_user_id"] is None
+        url = f"/v1/leads/{lead_id}/notes/{made.json()['id']}"
+        as_second = await view_as_headers(http, second_token, slug)
+        edited = await http.patch(
+            url, json={"body": "Changed by someone", "expected_version": 1}, headers=as_second
+        )
+        assert edited.status_code == 403, edited.text
+        removed = await http.delete(url, headers=as_second)
+        assert removed.status_code == 403, removed.text
+        by_owner = await http.delete(url, headers=_headers(slug, owner_token))
+        assert by_owner.status_code == 204
+
+
 async def test_a_call_note_is_listed_on_its_call_and_must_be_the_leads_call() -> None:
     tenant_id, slug, token = await _make_tenant()
     lead_id = await _the_lead(tenant_id)

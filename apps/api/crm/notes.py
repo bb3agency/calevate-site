@@ -182,7 +182,11 @@ async def _may_change(
     ).first()
     if row is None:
         raise ProblemError.not_found("Note")
-    if not is_owner and row.author_user_id != editor:
+    if is_owner:
+        return
+    # `editor` is None for an operator in view-as, and `author_user_id` is None on a note
+    # they wrote: two missing people are not the same person, so only the owner may change it.
+    if editor is None or row.author_user_id != editor:
         raise _NOT_YOURS
 
 
