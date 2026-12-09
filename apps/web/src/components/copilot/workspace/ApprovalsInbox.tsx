@@ -124,7 +124,9 @@ function ApprovalRow({
               onResult(
                 outcome === "approved"
                   ? "Approved. It is running now; its result will show here and on the bell."
-                  : "Cancelled. Nothing was changed.",
+                  : outcome === "cancelled"
+                    ? "Cancelled. Nothing was changed."
+                    : `Nothing to do. ${outcome.notRun}`,
               )
             }
           />

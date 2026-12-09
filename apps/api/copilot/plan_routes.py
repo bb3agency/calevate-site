@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
-from apps.api.copilot import plans, write_tools
+from apps.api.copilot import action_log, plans, write_tools
 from apps.api.copilot.actions import ToolActor, WriteRefusedError, actor_for, may_act
 from apps.api.copilot.consent import refuse_if_withdrawn
 from apps.api.copilot.plan_schemas import (
@@ -186,6 +186,13 @@ async def approve_copilot_plan(
         await refuse_if_withdrawn(session, tenant_id=actor.tenant_id)
     await _may_act_or_refuse(session, actor, plan.tool)
     approved = await plans.approve(session, actor, plan_id=plan_id, expected_hash=payload.plan_hash)
+    await action_log.settle_plan_approvals(
+        session,
+        plan_id=plan_id,
+        status="done",
+        by=user_id,
+        summary="Approved on the plan's own card.",
+    )
     await write_audit(
         session,
         action="copilot.plan_approved",
@@ -213,7 +220,15 @@ async def approve_copilot_plan(
 async def cancel_copilot_plan(
     plan_id: UUID, session: Session, request: Request, principal: CopilotUser
 ) -> CopilotPlanOut:
-    cancelled = await plans.cancel(session, plan_id=plan_id, user_id=_user(principal))
+    user_id = _user(principal)
+    cancelled = await plans.cancel(session, plan_id=plan_id, user_id=user_id)
+    await action_log.settle_plan_approvals(
+        session,
+        plan_id=plan_id,
+        status="rejected",
+        by=user_id,
+        summary="Cancelled on the plan's own card. Nothing was changed.",
+    )
     await write_audit(
         session,
         action="copilot.plan_cancelled",

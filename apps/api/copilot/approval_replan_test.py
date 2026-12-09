@@ -297,3 +297,102 @@ async def test_an_approval_about_something_deleted_says_it_no_longer_applies() -
         )
     assert shown.status_code == 200, shown.text
     assert shown.json()["still_applies"] is False
+
+
+async def _staged_plan(
+    tenant_id: UUID, token: str, job_id: UUID, status: str
+) -> tuple[UUID, UUID, str]:
+    lead_id = str((await _one(tenant_id, "SELECT id FROM leads LIMIT 1"))[0])
+    staged = await _stage(
+        tenant_id,
+        token,
+        "leads_bulk_update",
+        {"lens": None, "lead_ids": [lead_id], "action": "status", "status": status},
+        job_id=job_id,
+    )
+    pending = (
+        await _one(
+            tenant_id, "SELECT pending_args FROM copilot_actions WHERE id = :i", i=staged.action_id
+        )
+    )[0]
+    return staged.action_id, UUID(pending["plan_id"]), str(pending["plan_hash"])
+
+
+async def test_a_staged_plan_decided_on_its_own_card_leaves_no_approval_waiting() -> None:
+    """Cancelled or approved from Tasks, the inbox row is decided with it; declined in the
+    inbox, the plan cannot be approved from Tasks afterwards."""
+    tenant_id, slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        job = await jobs.create_job(
+            session,
+            tenant_id=tenant_id,
+            user_id=_user_of(token),
+            goal="tidy up",
+            screen_route="/c/{slug}/leads",
+        )
+    async with _client() as http:
+        cancelled_row, cancelled_plan, _ = await _staged_plan(tenant_id, token, job.id, "lost")
+        stopped = await http.post(
+            f"/v1/copilot/plans/{cancelled_plan}/cancel", headers=_headers(token, slug)
+        )
+        assert stopped.status_code == 200, stopped.text
+
+        approved_row, approved_plan, digest = await _staged_plan(tenant_id, token, job.id, "won")
+        ran = await http.post(
+            f"/v1/copilot/plans/{approved_plan}/approve",
+            headers=_headers(token, slug),
+            json={"plan_hash": digest},
+        )
+        assert ran.status_code == 200, ran.text
+
+        declined_row, declined_plan, digest = await _staged_plan(
+            tenant_id, token, job.id, "contacted"
+        )
+        no = await http.post(
+            f"/v1/copilot/approvals/{declined_row}/reject", headers=_headers(token, slug)
+        )
+        assert no.status_code == 200, no.text
+        late = await http.post(
+            f"/v1/copilot/plans/{declined_plan}/approve",
+            headers=_headers(token, slug),
+            json={"plan_hash": digest},
+        )
+        assert late.status_code == 409, late.text
+
+        waiting = await http.get("/v1/copilot/approvals", headers=_headers(token, slug))
+    assert waiting.json()["actions"] == []
+    for row, status in ((cancelled_row, "rejected"), (approved_row, "done")):
+        found = await _one(
+            tenant_id, "SELECT status, pending_args FROM copilot_actions WHERE id = :i", i=row
+        )
+        assert (found[0], found[1]) == (status, None)
+    plan = await _one(tenant_id, "SELECT status FROM copilot_plans WHERE id = :i", i=declined_plan)
+    assert plan[0] == "cancelled"
+
+
+async def test_an_approval_for_an_agent_deleted_since_previews_as_no_longer_applying() -> None:
+    """The preview and Approve give one answer: no Approve button for a change Approve
+    would refuse."""
+    tenant_id, slug, token = await _make_tenant()
+    agent_id = (await _one(tenant_id, "SELECT id FROM agents LIMIT 1"))[0]
+    staged = await _stage(
+        tenant_id, token, "agent_rename", {"agent_id": str(agent_id), "name": "Front desk two"}
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :i"),
+            {"i": agent_id},
+        )
+    async with _client() as http:
+        shown = await http.get(
+            f"/v1/copilot/approvals/{staged.action_id}/preview", headers=_headers(token, slug)
+        )
+        assert shown.status_code == 200, shown.text
+        assert shown.json()["still_applies"] is False, shown.json()
+        done = await http.post(
+            f"/v1/copilot/approvals/{staged.action_id}/approve", headers=_headers(token, slug)
+        )
+    assert done.status_code == 200, done.text
+    assert done.json()["applied"] is False
+    name = await _one(tenant_id, "SELECT name FROM agents WHERE id = :i", i=agent_id)
+    assert name[0] != "Front desk two"

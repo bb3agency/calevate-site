@@ -427,6 +427,33 @@ async def decide_approval(
     return bool(getattr(result, "rowcount", 0))
 
 
+_SETTLE_PLAN = (
+    "UPDATE copilot_actions SET status = CAST(:status AS varchar), decided_at = now(), "
+    "decided_by = :by, pending_args = NULL, summary = COALESCE(CAST(:summary AS text), summary), "
+    "updated_at = now() WHERE status = 'pending_approval' "
+    "AND pending_args ->> 'plan_id' = CAST(:plan_id AS text)"
+)
+
+
+async def settle_plan_approvals(
+    session: AsyncSession,
+    *,
+    plan_id: UUID,
+    status: Literal["done", "rejected"],
+    by: UUID,
+    summary: str,
+) -> int:
+    """Decide the inbox row a background task left for a plan that was approved or cancelled
+    on the plan's own card instead. Without it the row stays pending, and its Approve then
+    answers that the plan is no longer the one staged while the plan itself already ran or
+    was stopped."""
+    result = await session.execute(
+        text(_SETTLE_PLAN),
+        {"plan_id": str(plan_id), "status": status, "by": by, "summary": _bounded(summary)},
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
 _SAME_PENDING = (
     "SELECT id FROM copilot_actions WHERE job_id = :job AND tool = :tool "
     "AND status = 'pending_approval' AND (pending_args = CAST(:args AS jsonb) "
@@ -516,5 +543,6 @@ __all__ = [
     "record_undo_states",
     "redact_args",
     "same_pending",
+    "settle_plan_approvals",
     "undoable_until",
 ]

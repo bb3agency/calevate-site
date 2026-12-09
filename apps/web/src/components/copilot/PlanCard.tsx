@@ -39,8 +39,9 @@ import { approveAction } from "@/lib/copilot/workspace";
  * - `plan` — anywhere else (Tasks, a console screen): `POST /v1/copilot/plans/{id}/approve`
  *   with the hash the card was drawn from.
  */
-/** What a decided plan card reports: approved, or cancelled before it ran. */
-export type PlanOutcome = "approved" | "cancelled";
+/** What a decided plan card reports: approved, cancelled before it ran, or an approval the
+ * server answered `applied: false` (the plan was no longer the one staged), with its reason. */
+export type PlanOutcome = "approved" | "cancelled" | { notRun: string };
 
 export type PlanDecision =
   | { kind: "proposal"; token: string; confirmAction: string | null }
@@ -158,8 +159,8 @@ function PlanBody({
   useEffect(() => {
     if (told.current || !(approve.isSuccess || cancel.isSuccess)) return;
     told.current = true;
-    onDecided(approve.isSuccess ? "approved" : "cancelled");
-  }, [approve.isSuccess, cancel.isSuccess, onDecided]);
+    onDecided(approve.isSuccess ? approvedOutcome(approve.data) : "cancelled");
+  }, [approve.isSuccess, approve.data, cancel.isSuccess, onDecided]);
 
   const proposed = plan.status === "proposed";
   const active = isActive(plan.status);
@@ -306,6 +307,16 @@ function PlanBody({
       )}
     </section>
   );
+}
+
+/** An inbox approval runs the plan only when the server says it applied; otherwise its
+ * sentence says why nothing ran. The other doors answer with the plan or refuse outright. */
+function approvedOutcome(result: unknown): PlanOutcome {
+  if (result !== null && typeof result === "object" && "applied" in result && result.applied === false) {
+    const detail = "detail" in result && typeof result.detail === "string" ? result.detail : "";
+    return { notRun: detail };
+  }
+  return "approved";
 }
 
 /** The approve mutation for this card's door (`PlanDecision`). Not retried: a second post
