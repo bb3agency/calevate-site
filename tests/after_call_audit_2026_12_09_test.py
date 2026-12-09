@@ -11,6 +11,7 @@ from apps.api.db.session import tenant_session
 from apps.api.integrations import events, feed
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.pipeline_audit_test import _stub_storage as _stub_storage
 
 
 async def _agent(session: Any, tenant_id: uuid.UUID, name: str) -> uuid.UUID:
@@ -104,3 +105,56 @@ async def test_a_key_bound_to_another_agent_never_reads_a_campaigns_refused_dial
     assert len(refused) == 1
     assert [e.id for e in bound_a] == [refused[0].id]
     assert bound_b == []
+
+
+async def test_a_paying_owners_test_call_makes_a_test_lead_and_no_repeat_caller() -> None:
+    """A paid test call (D-859) is a test call everywhere else (`REAL_CALL_SQL`); the lead
+    it files is a test-call lead, and the first real call after it is not a return."""
+    from apps.api.engine import get_engine
+    from apps.workers.pipeline import ingest_engine_event
+    from tests.pipeline_audit_test import _run_pipeline
+    from tests.smoke_pipeline_test import _seed_tenant
+
+    agent_ref = f"fakeagent_paidtest_{uuid.uuid4().hex[:8]}"
+    tenant_id, _agent_id = await _seed_tenant(agent_ref)
+    caller = f"+9196{uuid.uuid4().int % 100000000:08d}"
+
+    async def _call(paid_test: bool) -> tuple[str, uuid.UUID]:
+        execution_id = f"exec_{uuid.uuid4().hex[:12]}"
+        get_engine().seed_inbound_call(  # type: ignore[attr-defined]
+            call_id=execution_id, agent_ref=agent_ref, from_e164=caller, to_e164="+911140000000"
+        )
+        await ingest_engine_event(
+            {}, {"engine": "fake", "execution_id": execution_id, "engine_agent_ref": agent_ref}
+        )
+        async with tenant_session(tenant_id) as session:
+            call_id = uuid.UUID(
+                str(
+                    (
+                        await session.execute(
+                            text(
+                                "UPDATE calls SET paid_test_call = :paid "
+                                "WHERE engine_call_id = :e RETURNING id"
+                            ),
+                            {"e": execution_id, "paid": paid_test},
+                        )
+                    ).scalar()
+                )
+            )
+        await _run_pipeline(tenant_id, call_id, execution_id)
+        return execution_id, call_id
+
+    async def _lead() -> tuple[str, bool]:
+        async with tenant_session(tenant_id) as session:
+            row = (
+                await session.execute(
+                    text("SELECT source, is_repeat_caller FROM leads WHERE phone_e164 = :p"),
+                    {"p": caller},
+                )
+            ).one()
+        return str(row[0]), bool(row[1])
+
+    await _call(paid_test=True)
+    assert await _lead() == ("test_call", False)
+    await _call(paid_test=False)
+    assert await _lead() == ("inbound_call", False)

@@ -4407,7 +4407,8 @@ async def _upsert_lead(
         call_row = (
             await session.execute(
                 text(
-                    "SELECT c.trial_call, c.campaign_id, c.forwarding_test_id IS NOT NULL, "
+                    "SELECT c.trial_call OR c.paid_test_call, c.campaign_id, "
+                    "c.forwarding_test_id IS NOT NULL, "
                     "c.caller_id_hidden, a.purpose, c.goal_reached FROM calls c "
                     "LEFT JOIN agents a ON a.id = c.agent_id "
                     "WHERE c.id = :cid AND c.tenant_id = :tid"
@@ -4469,7 +4470,8 @@ async def _upsert_lead(
                     # own non-test calls rather than `call_count`, which counts both.
                     "  is_repeat_caller = leads.is_repeat_caller OR (NOT :trial "
                     f"    AND NOT {_LEAD_CALL_FILED} AND EXISTS (SELECT 1 FROM calls pc "
-                    "    WHERE pc.lead_id = leads.id AND NOT pc.trial_call AND pc.id <> :cid)), "
+                    "    WHERE pc.lead_id = leads.id AND NOT (pc.trial_call OR pc.paid_test_call) "
+                    "    AND pc.id <> :cid)), "
                     # A lead first met on a test call takes its real source from its first
                     # real call; any other source is how the lead came and never changes.
                     "  source = CASE WHEN leads.source = 'test_call' "
@@ -4565,7 +4567,8 @@ async def _upsert_lead(
 def _lead_source(*, direction: str, trial: bool, campaign: bool) -> str:
     """How a lead came to us, from the call that created it (`crm/models.LEAD_SOURCES`).
 
-    `test_call` for a free-trial test call (founder decision 7), `campaign` only for a
+    `test_call` for a test call, a free trial's or a paying owner's own (founder decision 7,
+    D-859), `campaign` only for a
     campaign dial, `outbound_call` for any other call we placed (a call back, the "call
     this lead" button). It used to be `campaign` for every outbound call (F-7)."""
     if trial:
