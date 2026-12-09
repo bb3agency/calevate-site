@@ -689,6 +689,52 @@ async def test_rent_already_paid_for_the_old_number_still_counts_once_its_platfo
     assert owed_nothing == [False, True, False]
 
 
+async def test_an_old_number_given_up_after_its_platform_went_covers_no_unpaid_month(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old number's month from 20 Nov was paid; the one from 20 Dec was not, because its
+    platform was already out of reach. Giving it up on 2 Jan must not make that unpaid month
+    cover the new number's rent from 5 Jan."""
+    old = await _old_only(account)
+    _priced(monkeypatch)
+    new = _e164()
+    _hold(monkeypatch, engines["pipecat"], new)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET created_at = '2026-11-20 06:00+00' WHERE id = :id"),
+            {"id": old},
+        )
+        given = (
+            await number_accounts.record_held_number(
+                session,
+                tenant_id=account.tenant_id,
+                provider="pipecat",
+                e164=new,
+                series="standard",
+                direction="both",
+                agent_id=None,
+                purpose=None,
+            )
+        ).number_id
+        assert await invoice_number_rental(
+            session,
+            tenant_id=account.tenant_id,
+            number_id=old,
+            period_start=date(2026, 11, 20),
+            inr_per_month=Decimal("500"),
+        )
+        monkeypatch.setattr(number_rental, "number_holder_in_reach", lambda _provider: False)
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = '2027-01-02 06:00+00' WHERE id = :id"),
+            {"id": old},
+        )
+        covered = [
+            await covered_by_old_number(session, number_id=given, period_start=day)
+            for day in (date(2026, 12, 5), date(2027, 1, 5))
+        ]
+    assert covered == [True, False]
+
+
 async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
