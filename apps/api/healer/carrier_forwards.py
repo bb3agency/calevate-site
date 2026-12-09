@@ -42,8 +42,30 @@ def forwards_own_numbers() -> bool:
     return carrier_hold.ready()
 
 
-async def _own_numbers(session: AsyncSession, agent_id: UUID) -> list[tuple[UUID, str]]:
-    rows = (await session.execute(text(_OWN_NUMBERS_SQL), {"aid": agent_id})).all()
+#: What a restore gives back: this agent's numbers, and any of the account's that left a held agent
+#: while it was held (moved to another line or agent, or detached). The hold is on the NUMBER at
+#: the phone company, so one moved away keeps ringing the old fallback phone, and nothing else
+#: lifts it. A number now on another agent the healer holds stays held for that agent.
+_TO_RESTORE_SQL: Final = (
+    "SELECT p.id, p.e164, p.engine_number_ref FROM phone_numbers p "
+    "LEFT JOIN agents a ON a.id = p.agent_id AND a.deleted_at IS NULL "
+    "WHERE p.released_at IS NULL AND p.provider = 'plivo' AND NOT p.engine_owned "
+    "AND p.engine_number_ref IS NOT NULL AND (p.agent_id = :aid OR a.id IS NULL "
+    "OR a.inbound_silence_reason IS DISTINCT FROM :healer) ORDER BY p.created_at, p.id"
+)
+
+
+async def _own_numbers(
+    session: AsyncSession, agent_id: UUID, *, restoring: bool = False
+) -> list[tuple[UUID, str]]:
+    from apps.api.agents.service import INBOUND_SILENCE_HEALER
+
+    rows = (
+        await session.execute(
+            text(_TO_RESTORE_SQL if restoring else _OWN_NUMBERS_SQL),
+            {"aid": agent_id, "healer": INBOUND_SILENCE_HEALER},
+        )
+    ).all()
     return [
         (UUID(str(r[0])), str(r[1]))
         for r in rows
@@ -84,13 +106,14 @@ async def forward_own_numbers(
 
 
 async def restore_own_numbers(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> int:
-    """Give each of this agent's own-account numbers back to the voice platform. How many were
-    held. A failure alarms and raises: a number left forwarded keeps every caller away from the
-    restored agent, so the line is not reported given back."""
+    """Give each of this agent's own-account numbers back to the voice platform, with any that
+    left a held agent meanwhile (`_TO_RESTORE_SQL`). How many were held. A failure alarms and
+    raises: a number left forwarded keeps every caller away from the restored agent, so the line
+    is not reported given back."""
     if not carrier_hold.ready():
         return 0
     restored = 0
-    for number_id, e164 in await _own_numbers(session, agent_id):
+    for number_id, e164 in await _own_numbers(session, agent_id, restoring=True):
         try:
             restored += int(await carrier_hold.release_number(e164))
         except ProblemError:

@@ -530,6 +530,31 @@ async def test_a_number_not_given_back_keeps_the_line_held_and_says_so(
     assert restored == 1 and plivo.numbers[number[1:]]["application"] == BOLNAS_APP
 
 
+async def test_a_number_moved_off_a_held_agent_is_given_back_with_the_line(
+    plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: a number detached or moved while its agent was held keeps ringing the old
+    fallback phone after the hold is lifted, because the restore read only the agent's numbers."""
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    tenant_id, agent_id, _ref, number = await _bolna_agent_with_own_number(
+        over(BolnaDouble()), plivo
+    )
+    async with tenant_session(tenant_id) as session:
+        await carrier_forwards.forward_own_numbers(
+            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=OWNER
+        )
+        await session.execute(
+            text("UPDATE phone_numbers SET agent_id = NULL WHERE e164 = :n"), {"n": number}
+        )
+    assert plivo.numbers[number[1:]]["application"] != BOLNAS_APP
+    async with tenant_session(tenant_id) as session:
+        restored = await carrier_forwards.restore_own_numbers(
+            session, tenant_id=tenant_id, agent_id=agent_id
+        )
+    assert restored == 1 and plivo.numbers[number[1:]]["application"] == BOLNAS_APP
+    assert plivo.apps == {}
+
+
 async def test_a_plivo_line_is_still_held_after_bolna_moves_to_another_carrier(
     plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
 ) -> None:
