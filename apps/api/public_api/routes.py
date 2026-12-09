@@ -43,7 +43,6 @@ from apps.api.core.rbac import permission_meta
 from apps.api.crm.captured import captured_fields
 from apps.api.crm.one_call import OneCallIn, place_one_call
 from apps.api.crm.service import redacted_summary
-from apps.api.crm.swipe import contact_agent
 from apps.api.db.session import tenant_session
 from apps.api.ingest import portals
 from apps.api.ingest.routes import META_SOURCE
@@ -493,11 +492,9 @@ async def place_call(
     require_agent(call, payload.agent_id)
     if payload.follow_up_of is not None and call.key.agent_ids is not None:
         earlier = await _read_call(call.key.tenant_id, call, payload.follow_up_of)
+        # A booked follow-up rings from the agent named (`one_call._book`), which the key's
+        # binding has just admitted, so the lead's own agent never places it.
         require_agent(call, earlier[3])
-        if payload.at is not None and earlier[4] is not None:
-            # A booked follow-up is placed by `contact_agent`'s choice (the lead's own
-            # agent, or the account's calling agent), not by the earlier call's agent.
-            require_agent(call, await contact_agent(session, earlier[4], None))
     if payload.lead_id is not None and call.key.agent_ids is not None:
         # The visibility `GET /leads/{id}` gives this key: another agent's lead is not
         # found, so a bound key can neither call nor probe that person.
