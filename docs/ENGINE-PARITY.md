@@ -58,7 +58,7 @@ Hidden from the screens by `settings_not_followed` (`apps/api/engine/hosted_plat
 | `turn_detection` | ignored | followed |
 | `waits_for_hello` | ignored | followed |
 
-How our own loop follows the three it took up last (D-1100):
+How our own loop follows the three it took up last (D-1118):
 
 - **Background sound** is made from noise when the loop starts, not read from a recording, so it
   holds nobody's voice and needs no licence. It sits under the agent for the whole call and is in

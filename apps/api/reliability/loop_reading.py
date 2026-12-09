@@ -1,4 +1,4 @@
-"""The last reading of our own call loop, as every process keeps it (D-1102).
+"""The last reading of our own call loop, as every process keeps it (D-1120).
 
 `engine/loop_health` takes it over HTTP. It is kept in Redis because the one who answers a ringing
 phone (`apps/voice-runtime`) may make no request of its own and must still know whether there is a

@@ -9810,7 +9810,7 @@ export interface paths {
         put?: never;
         /**
          * Upload the business certificate or the owner's ID
-         * @description `slot` is `business` (kind `gst`, `incorporation` or `udyam`), `business_second` (the same kinds, only while a further certificate is asked for the new number, D-1099) or `owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The owner's ID is deleted once a reviewer decides, or after 30 days if nobody does.
+         * @description `slot` is `business` (kind `gst`, `incorporation` or `udyam`), `business_second` (the same kinds, only while a further certificate is asked for the new number, D-1117) or `owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The owner's ID is deleted once a reviewer decides, or after 30 days if nobody does.
          */
         post: operations["upload_document_v1_compliance_kyc_documents_post"];
         delete?: never;

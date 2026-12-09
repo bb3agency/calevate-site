@@ -630,7 +630,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "PUT /v1/admin/organizations/{org_id}/call-handling",
         )
     },
-    # --- Turn detection (D-1100): the ways the engine in use tells apart ---------------------
+    # --- Turn detection (D-1118): the ways the engine in use tells apart ---------------------
     **{
         key: BoundedByConstruction(
             by=(
@@ -663,7 +663,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="`compliance.dnc.MAX_OPTOUT_EVIDENCE` in the LIMIT, and the schema's `max_length`."
     ),
     # --- forwarded lines (D-746) ------------------------------------------------------------
-    # --- D-1099: one client's way to its new number --------------------------------------
+    # --- D-1117: one client's way to its new number --------------------------------------
     "GET /v1/new-number": _ONE_JOURNEY,
     "POST /v1/new-number/start": _ONE_JOURNEY,
     "POST /v1/new-number/callers-told": _ONE_JOURNEY,

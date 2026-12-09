@@ -1,4 +1,4 @@
-"""How many of our own loop's places one business may hold (D-1102).
+"""How many of our own loop's places one business may hold (D-1120).
 
 The loop is shared, and a place nobody of one business holds is one the next business's caller
 needs. A business gets `own_loop_places_per_business_pct` of the places, and never more than the

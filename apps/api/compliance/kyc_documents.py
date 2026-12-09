@@ -60,7 +60,7 @@ log = get_logger(__name__)
 
 DocumentSlot = Literal["business", "owner_id", "business_second"]
 #: The slots a certificate of the business lives in. `business_second` holds the further one a
-#: phone company asked for (D-1099): added to a verified record without opening it again.
+#: phone company asked for (D-1117): added to a verified record without opening it again.
 CERTIFICATE_SLOTS: Final = ("business", "business_second")
 
 #: The numbering application's `documentKind` values (send-business-details.md:513-522).

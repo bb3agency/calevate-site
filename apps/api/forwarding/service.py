@@ -146,7 +146,7 @@ class CalevateNumber:
 async def calevate_numbers(session: AsyncSession) -> list[CalevateNumber]:
     """The numbers we rented for this client, which a published number can forward to: the ones
     the platform in use answers first, since the first is what a line added without a choice gets
-    (D-1099)."""
+    (D-1117)."""
     rows = (
         await session.execute(
             text(

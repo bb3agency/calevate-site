@@ -241,7 +241,7 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
             await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
         ).json()
         (offer,) = offers
-        # Rented in the client's own name, so its documents are accepted first (D-1099).
+        # Rented in the client's own name, so its documents are accepted first (D-1117).
         async with tenant_session(account.tenant_id) as session:
             await session.execute(
                 text(
@@ -291,5 +291,5 @@ async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyP
     assert "background_sound" not in settings_not_followed("bolna")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
     assert "background_sound" in settings_not_followed("bolna")
-    # Our own loop follows every one of them (D-1100).
+    # Our own loop follows every one of them (D-1118).
     assert settings_not_followed("pipecat") == frozenset()

@@ -53,7 +53,7 @@ after. The text is in `docs/legal/DRAFT-engine-switch.md`, with what has to be d
 
 ## 4. Switch
 
-Nothing has to be edited on the server: an engine chosen here wins over `ENGINE` in `.env` (D-1103).
+Nothing has to be edited on the server: an engine chosen here wins over `ENGINE` in `.env` (D-1121).
 After the switch, change that line to the new engine all the same: a release from before 0.11.0 goes by it.
 
 Use **Ops, Switch engine**. It shows what each engine still lacks, what will move, and which numbers

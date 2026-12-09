@@ -1,4 +1,4 @@
-"""What the API tells our own call loop about hearing and answering (D-1100), and what it makes of
+"""What the API tells our own call loop about hearing and answering (D-1118), and what it makes of
 the times the loop reports."""
 
 from __future__ import annotations

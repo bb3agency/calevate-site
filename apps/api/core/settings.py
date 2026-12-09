@@ -540,7 +540,7 @@ def env_declares(field: str, environ: Mapping[str, str] | None = None) -> bool:
 
 
 #: Settings where a value saved in the console wins over the environment's, which is then only
-#: where this server starts (D-1103). The engine, because taking ENGINE out of `.env` to free the
+#: where this server starts (D-1121). The engine, because taking ENGINE out of `.env` to free the
 #: switch would leave every process on the code default, the test double, until somebody pressed
 #: it. And a release rolled back to that does not know the saved engine finds one it does.
 CONSOLE_FIRST_KEYS: frozenset[str] = frozenset({"engine"})

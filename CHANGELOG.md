@@ -6,7 +6,7 @@ page (`apps/web/package.json` holds the version). Dates are IST.
 ## 0.11.0 — 04-Dec-2026
 
 New phone numbers for every client, and our own call loop made ready to be the main engine
-(D-1099..D-1102). Calls stay on ThinnestAI until the switch is pressed.
+(D-1117..D-1120). Calls stay on ThinnestAI until the switch is pressed.
 
 - **New numbers (admin).** One list of every client on the way to a phone number of its own, with
   whose turn it is and one button for the next step. A business's documents go to Plivo or Bolna
@@ -34,7 +34,7 @@ New phone numbers for every client, and our own call loop made ready to be the m
   server's error log, a full disk loses a recording and never a call, and an agent no longer says a
   slow booking failed.
 
-Nine audits went through every part of the product, and what they found was fixed (D-1103, D-1104).
+Nine audits went through every part of the product, and what they found was fixed (D-1121, D-1122).
 
 - **A caller we lose comes back.** If our call loop stops or the line breaks during a call, the caller
   is connected to the agent again, once, and the call goes on. When that cannot work, the business's

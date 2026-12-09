@@ -114,7 +114,7 @@ async def test_the_engine_chosen_in_the_console_beats_the_one_in_the_environment
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Production's `.env` names its engine. With nothing saved that is the one in use, so there is
-    no moment on the test double, and a switch needs no edit on the server (D-1103)."""
+    no moment on the test double, and a switch needs no edit on the server (D-1121)."""
     monkeypatch.setenv("ENGINE", "thinnest")
 
     def reported() -> tuple[str, str]:

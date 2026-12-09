@@ -263,7 +263,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "agents-archived",
     // Inbound lines, the sources each is written from (D-997) and what each notes (D-1028).
     "inbound-lines",
-    // A new number's journey waits for a live line or agent to answer it (D-1099).
+    // A new number's journey waits for a live line or agent to answer it (D-1117).
     "new-number",
     "admin/new-numbers",
     "line-notes",
@@ -324,7 +324,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   numbers: [
     "attention",
     "own-numbers",
-    // A client's way to its new number (D-1099), and the operators' list of them all.
+    // A client's way to its new number (D-1117), and the operators' list of them all.
     "new-number",
     "admin/new-numbers",
     "campaign-numbers",
@@ -386,7 +386,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "campaign-check",
     "admin/campaign-check",
     "own-numbers",
-    // A new number's journey starts with the verified business and its certificate (D-1099).
+    // A new number's journey starts with the verified business and its certificate (D-1117).
     "new-number",
     "admin/new-numbers",
     "deletion-request",

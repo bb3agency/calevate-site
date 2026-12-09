@@ -75,7 +75,7 @@ it is decided, for the purchase and the daily renewal alike:
   (kind `number_rental`, the same `rental_ref` key), so it is idempotent per (number,
   period) exactly as the debit is. It is not part of the retainer.
 * **A number given in place of one on another platform** is charged nothing while the client
-  still pays for that one (`covered_by_old_number`, D-1099).
+  still pays for that one (`covered_by_old_number`, D-1117).
 * **A closed account** (`organizations.closed_at` set, erased or not) is charged nothing.
 * **A period that begins inside the account's trial** is charged nothing, on either
   route. Charging resumes at the first renewal date after the trial, never backwards.
@@ -505,7 +505,7 @@ _COLLECTED_SQL: Final = (
 async def covered_by_old_number(
     session: AsyncSession, *, number_id: UUID, period_start: date
 ) -> bool:
-    """Does the rent of the number this one was given for already cover the period (D-1099)?
+    """Does the rent of the number this one was given for already cover the period (D-1117)?
 
     A client moved to another platform holds both numbers while its callers move over, and pays
     one rent for the pair: the old number's, until it is given up, and to the end of the month it

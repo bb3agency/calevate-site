@@ -1,4 +1,4 @@
-"""Ops > Call lines: the fixed lines agents and our own call loop say, end to end (D-1101).
+"""Ops > Call lines: the fixed lines agents and our own call loop say, end to end (D-1119).
 
 FAILS IF: a line nobody wrote in a language is hidden or is not the English one; a save does not
 reach the next call's session; a line a voice could not read is accepted; a reset does not put the

@@ -488,7 +488,7 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
         ),
         "number_applications": (
             "The BUSINESS's own verification at the phone company its number is rented from "
-            "(D-1099), and that company's reason when it turned the paperwork down; never a "
+            "(D-1117), and that company's reason when it turned the paperwork down; never a "
             "caller's words or number. It ends with the engagement, which "
             "`execute_tenant_erasure` covers."
         ),

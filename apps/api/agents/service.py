@@ -6492,7 +6492,7 @@ async def caller_lines(
 async def number_stayed_behind(session: AsyncSession, number_id: UUID) -> bool:
     """Can this number never again make the calls it was chosen for: on another engine's
     account than the one the call is made on (it did not move with its campaign, D-1097), or
-    given up (a client's old number, once its new one answers, D-1099)? Another of the
+    given up (a client's old number, once its new one answers, D-1117)? Another of the
     client's numbers then stands in for it. A started campaign's number cannot be changed, so
     refusing every dial instead would leave it running and ringing nobody for good."""
     carrier = outbound_number_provider()

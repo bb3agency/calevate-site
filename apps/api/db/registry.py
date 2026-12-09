@@ -303,7 +303,7 @@ TENANT_TABLES = [
     # (D-693).
     "engine_number_purchases",
     # A client's way to its new number, and its documents at each account one is rented from
-    # (D-1099, migration e7b2c9d4f1a6).
+    # (D-1117, migration e7b2c9d4f1a6).
     "new_number_tasks",
     "number_applications",
     # One of our cloned voices, cloned again into a client's own workspace (D-693).

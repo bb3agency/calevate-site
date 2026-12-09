@@ -930,7 +930,7 @@ async def test_the_written_request_names_the_clients_knowledge_bases_too() -> No
 
 @pytest.mark.anyio
 async def test_the_phone_company_is_asked_to_delete_the_documents_filed_with_it() -> None:
-    """D-1099: the certificates are ours to delete, the application made with them is not. An id a
+    """D-1117: the certificates are ours to delete, the application made with them is not. An id a
     person typed that is no id is not quoted, and the request is still owed."""
     tenant_id, _, _ = await _tenant()
     ref = str(uuid.uuid4())

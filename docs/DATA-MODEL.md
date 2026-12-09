@@ -483,7 +483,7 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   direction ENUM[inbound,outbound,both] NOT NULL DEFAULT 'inbound',
   activated_at TIMESTAMPTZ, client_inr_per_month NUMERIC(12,2),
   rental_charged_from DATE, replaces_number_id → phone_numbers SET NULL)
-  -- `replaces_number_id` (migration e7b2c9d4f1a6, D-1099): the number on a platform being left that
+  -- `replaces_number_id` (migration e7b2c9d4f1a6, D-1117): the number on a platform being left that
   -- this one was given for. The client pays one rent for the pair
   -- (`billing/number_rental.covered_by_old_number`).
   -- `direction`, `activated_at` and `client_inr_per_month` land with migration
@@ -553,7 +553,7 @@ number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo
   status ENUM[sending,submitted,accepted,rejected,suspended,expired,unknown], vendor_ref NULL,
   filed_by ENUM[request,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
   created_at, updated_at, UNIQUE(tenant_id, account))
-  -- D-1099, migration e7b2c9d4f1a6. A business's documents at one account its number is rented
+  -- D-1117, migration e7b2c9d4f1a6. A business's documents at one account its number is rented
   -- from (`campaigns/new_number_papers.py`). `sending` is committed before the account is asked, and
   -- it is asked for an application of ours before one is filed, so a lost answer never files twice.
   -- `note` is the account's reason, for operators only (it names vendors). FORCEd §1 RLS; deleted by
@@ -561,7 +561,7 @@ number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo
 new_number_tasks(id, tenant_id → organizations RESTRICT UNIQUE, engine NULL ENUM[bolna,pipecat],
   certificate_wanted NULL ENUM[registration,gst], certificate_asked_at NULL (set together),
   ask_note NULL (≤500), told_step NULL, told_at NULL, callers_told_at NULL, created_at, updated_at)
-  -- D-1099. One client on its way to its new number: only what no other row says. Where it stands is
+  -- D-1117. One client on its way to its new number: only what no other row says. Where it stands is
   -- computed by `campaigns/new_numbers.read_journey`. FORCEd §1 RLS (zero-rows proof
   -- `tests/new_number_test.py`); deleted by a tenant erasure.
 engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_key,
@@ -1619,7 +1619,7 @@ kyc_records(id, tenant_id UNIQUE → organizations ON DELETE RESTRICT,
   -- and for reviews decided before D-696).
 kyc_documents(id, tenant_id → organizations RESTRICT,
   slot ENUM[business,business_second,owner_id] (the second certificate a phone company asked
-  for, D-1099), kind (both business slots: gst|incorporation|udyam; owner_id: pan_card, or aadhaar on rows from
+  for, D-1117), kind (both business slots: gst|incorporation|udyam; owner_id: pan_card, or aadhaar on rows from
   before D-696 only), object_key,
   filename (1-99), content_type ENUM[pdf,jpeg,png], size_bytes (1..5 MiB), sha256,
   uploaded_by_user_id → users, payload_nonce, dek_wrapped, dek_nonce, kek_version,

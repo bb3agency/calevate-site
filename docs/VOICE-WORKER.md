@@ -200,7 +200,7 @@ booked on our own account when the caller came back and spoke: what they agreed 
 
 ## A caller our loop lost
 
-A stream that closes says nothing of why (D-1104). So the loop tells our API before it closes one
+A stream that closes says nothing of why (D-1122). So the loop tells our API before it closes one
 itself (`POST …/leaving`), from the moment it decides to end the call. Every caller it has is held in
 Redis until then (`apps/api/reliability/held_callers.py`). When a stream has closed, Plivo asks
 `voice-runtime` what the call does next:

@@ -550,7 +550,7 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # ONE MORE saves one list of the words the call checks listen for (G-C2,
     # `ops/call_words_routes.py`, `change_confirmation`, bound to the entry): it reaches every
     # check within a minute, and the do-not-call phrases decide which numbers can be dialled.
-    # ONE MORE saves one line our own call loop says (D-1101, `ops/voice_lines_routes.py`,
+    # ONE MORE saves one line our own call loop says (D-1119, `ops/voice_lines_routes.py`,
     # `change_confirmation`, bound to the line and the language): a caller hears it word for word.
     # ONE MORE runs the adoption job for a client (D-1019,
     # `admin/engine_retirement_routes.py::run_retirement`, `retirement_confirmation`, bound to
@@ -564,7 +564,7 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # calls run. Three on an engine's set-up page (`ops/engine_setup_routes.py`): making the
     # answer address changes what our phone carrier calls, trying one agent moves a client's
     # agent to another engine, and "This engine is gone" closes its records for good.
-    # TWO MORE are on the new-numbers board (D-1099, `campaigns/new_number_routes.py`): sending a
+    # TWO MORE are on the new-numbers board (D-1117, `campaigns/new_number_routes.py`): sending a
     # business's papers to a phone company, and giving up a client's old number.
     assert sites == 104, f"found {sites} step-up call sites, expected 104; the census went stale"
 

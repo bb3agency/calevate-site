@@ -17,7 +17,7 @@ import { JOURNEYS, REJECTED, detailOf, journey, newNumber } from "./fixtures/new
 import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
 
 /**
- * A client's way to its new number (D-1099). `tests/new_number_test.py` owns the steps; here: each
+ * A client's way to its new number (D-1117). `tests/new_number_test.py` owns the steps; here: each
  * step is one sentence and one button, the operator sees whose turn it is and presses once, and
  * documents leave only through the confirmed press.
  */

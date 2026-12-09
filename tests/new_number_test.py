@@ -1,4 +1,4 @@
-"""A client's way to its new phone number (D-1099): its papers, the phone company's answer, the
+"""A client's way to its new phone number (D-1117): its papers, the phone company's answer, the
 number in its own name, its callers, and the old number only after them.
 
 The phone companies are stand-ins that answer what their pages describe and nothing else

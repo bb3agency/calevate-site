@@ -1,5 +1,5 @@
 """The founder's edits to the words the call checks listen for (G-C2) and to the lines of
-Ops > Call lines (D-1101), and the refresh that installs them into `calevate_shared.call_words` and
+Ops > Call lines (D-1119), and the refresh that installs them into `calevate_shared.call_words` and
 `calevate_shared.spoken_lines` in every API and worker process.
 
 One append-only table (`ops/models.CallWordRevision`). The newest revision of each entry is

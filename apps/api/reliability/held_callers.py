@@ -1,4 +1,4 @@
-"""Who our own loop has on the line now, for whoever is asked what a call does next (D-1104).
+"""Who our own loop has on the line now, for whoever is asked what a call does next (D-1122).
 
 A phone company asks that when our loop's stream has closed, and says nothing of why. The loop tells
 our API before it closes one itself (`worker/voice_service.leaving`), so a caller still held here

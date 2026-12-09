@@ -1,5 +1,5 @@
 """A stream that ends says nothing of why, so the loop says when it was the one to end it, and keeps
-our API told of what was said for the process that may have to go on (D-1104)."""
+our API told of what was said for the process that may have to go on (D-1122)."""
 
 from __future__ import annotations
 

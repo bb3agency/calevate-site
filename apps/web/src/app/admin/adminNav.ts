@@ -144,7 +144,7 @@ export const ADMIN_NAV: NavGroup[] = [
         action: "open the identity review queue",
       },
       {
-        // D-1099: every client on the way to its new number, and the one next action for each.
+        // D-1117: every client on the way to its new number, and the one next action for each.
         href: "/admin/new-numbers",
         label: "New numbers",
         icon: PhoneIncoming,
@@ -282,7 +282,7 @@ export const ADMIN_NAV: NavGroup[] = [
         action: "change the words the call checks listen for",
       },
       {
-        // The fixed lines agents say and what our own call loop says when a call fails (D-1101),
+        // The fixed lines agents say and what our own call loop says when a call fails (D-1119),
         // written by the founder in each language. `ops:manage` is what every route the screen
         // calls carries (`apps/api/ops/voice_lines_routes.py`).
         href: "/admin/ops/call-lines",

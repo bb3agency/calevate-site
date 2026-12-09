@@ -1722,7 +1722,7 @@ class Settings(BaseSettings):
     )
     # The owner's daily summary (D-944): counts and rupees only, no caller's details.
     whatsapp_template_owner_digest: str = Field(default="calevate_daily_summary_v1", max_length=128)
-    # The next step of a client's new number (D-1099). Empty until Meta has approved the draft in
+    # The next step of a client's new number (D-1117). Empty until Meta has approved the draft in
     # `notifications/owner_whatsapp_templates.json`: the email and the bell carry it meanwhile.
     whatsapp_template_new_number: str | None = Field(default=None, max_length=128)
 

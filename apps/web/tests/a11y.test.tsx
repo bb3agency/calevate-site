@@ -3988,7 +3988,7 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <PhoneNumberPage />,
     routes: {
       "/v1/me": ME,
-      // D-1099: the new number's callers step, with an existing number still to move.
+      // D-1117: the new number's callers step, with an existing number still to move.
       "/v1/new-number": newNumber("callers", {
         e164: "+918047110001",
         forwarded: [{ id: "l1", e164: "+919812345678", reaches_new: false }],
@@ -4867,7 +4867,7 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // D-1099: a client at each kind of turn, so every pill and every next action is swept.
+    // D-1117: a client at each kind of turn, so every pill and every next action is swept.
     file: "admin/new-numbers/page.tsx",
     realm: "admin",
     element: () => <NewNumbersPage />,
@@ -5418,7 +5418,7 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // Ops > Call lines (D-1101): a line of each source, so every pill and note is swept.
+    // Ops > Call lines (D-1119): a line of each source, so every pill and note is swept.
     file: "admin/ops/call-lines/page.tsx",
     realm: "admin",
     element: () => <CallLinesPage />,

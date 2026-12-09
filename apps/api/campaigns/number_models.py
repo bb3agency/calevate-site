@@ -153,7 +153,7 @@ class EngineNumberPurchase(PKMixin, Base):
 
 
 class NumberApplication(PKMixin, TimestampMixin, Base):
-    """A business's documents at one account its number is rented from (D-1099, migration
+    """A business's documents at one account its number is rented from (D-1117, migration
     e7b2c9d4f1a6). One row per account, moved on by its answer. `sending` is committed before the
     account is asked, so a lost answer is looked up and never sent twice. `note` is the account's
     own reason, for operators: it names vendors (D-679)."""
@@ -191,7 +191,7 @@ class NumberApplication(PKMixin, TimestampMixin, Base):
 
 
 class NewNumberTask(PKMixin, TimestampMixin, Base):
-    """One client on its way to its new number (D-1099). Holds only what no other row does; where
+    """One client on its way to its new number (D-1117). Holds only what no other row does; where
     the client stands is `campaigns/new_numbers.read_journey`."""
 
     __tablename__ = "new_number_tasks"

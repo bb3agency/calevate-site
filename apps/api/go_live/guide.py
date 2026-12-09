@@ -10,7 +10,7 @@ the guide can never say something the screens it links to disagree with:
    (`campaigns/engine_number_purchase.purchase_readiness`), each gate its own state so the
    screen names the real reason a number cannot be bought yet. Where clients do not buy numbers
    themselves, the number is asked for and its state is the new number's journey
-   (`campaigns/new_numbers.read_journey`, D-1099).
+   (`campaigns/new_numbers.read_journey`, D-1117).
 3. **Switch it on**: whether calls are answered. With inbound lines that is a line live on a
    number whose agent is switched on (the line and the agent each have their own switch and
    gate reasons); an account with no lines answers through any agent switched on.

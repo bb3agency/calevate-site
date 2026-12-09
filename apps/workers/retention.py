@@ -4565,7 +4565,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             .scalars()
             .all()
         ]
-        # THE PHONE COMPANY THAT CHECKED THE BUSINESS (D-1099) holds its certificates and the
+        # THE PHONE COMPANY THAT CHECKED THE BUSINESS (D-1117) holds its certificates and the
         # application made with them. An application backs the number until that is given back,
         # so a person asks for it once the numbers are gone.
         applications = (

@@ -2442,7 +2442,7 @@ async def test_a_bought_number_can_be_given_back(engine: VoiceEngine) -> None:
     await engine.release_number(bought)
 
 
-#: The application of the business a number is rented for, as an account names one (D-1099).
+#: The application of the business a number is rented for, as an account names one (D-1117).
 ACCEPTED_APPLICATION = "a3f1c2d4-5e6b-4c7d-8e9f-0a1b2c3d4e5f"
 
 #: The header a conformance dial asks to present. A 160-series-shaped Indian number,

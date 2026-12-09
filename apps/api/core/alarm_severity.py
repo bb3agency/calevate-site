@@ -562,7 +562,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_not_configured": "page",
     "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
-    # D-1103. Production with no engine chosen: every call is refused until one is.
+    # D-1121. Production with no engine chosen: every call is refused until one is.
     "engine_not_chosen": "page",
     # D-1098. Asked of the loop itself, before a caller finds out.
     "voice_loop_down": "page",
@@ -1112,7 +1112,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # until we do. A page mails once per episode; the 30-minute check keeps it open.
     "kyc_review_overdue": "page",
     "kyc_decision_notice_no_address": "attention",
-    # D-1099: a client's way to its new number.
+    # D-1117: a client's way to its new number.
     "new_number_notice_no_address": "attention",
     "number_application_turned_down": "attention",
     # The DigiLocker provider refused or did not answer a client's start or return (D-692).

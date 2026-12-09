@@ -1,4 +1,4 @@
-"""The few sentences our own call loop says on its own account (D-1097, D-1101).
+"""The few sentences our own call loop says on its own account (D-1097, D-1119).
 
 `voice_lines.json` beside this module is the shipped default. The founder writes over a line,
 one language at a time, on Ops > Call lines; each API process installs what he

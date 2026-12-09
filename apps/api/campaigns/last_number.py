@@ -1,4 +1,4 @@
-"""A client is never left without a number that answers (D-1099).
+"""A client is never left without a number that answers (D-1117).
 
 The one rule behind every way of giving a number up: the client's own Release, the operator's
 release and take-back on both number panels, the New numbers list, Pip's two, and closing the

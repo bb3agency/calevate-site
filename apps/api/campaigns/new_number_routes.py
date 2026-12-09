@@ -1,5 +1,5 @@
 """`/v1/new-number` (the client's one task) and `/v1/admin/new-numbers` (every client's place and
-the one next action) (D-1099).
+the one next action) (D-1117).
 
 The two share `new_numbers.read_journey`. The client's answer carries no company's name and none of
 a phone company's own words: only the step, our operator's note and its own numbers (D-679).

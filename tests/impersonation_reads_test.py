@@ -79,7 +79,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "GET /v1/forwarding, which is org:read"
     ),
     "/v1/ops/voice-lines": (
-        "what our own call loop says when a call goes wrong (D-1101), written by the founder on "
+        "what our own call loop says when a call goes wrong (D-1119), written by the founder on "
         "Ops > Call lines: platform-wide, never a client screen"
     ),
     "/v1/ops/spoken-style": (

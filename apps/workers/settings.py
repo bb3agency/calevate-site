@@ -635,7 +635,7 @@ FUNCTIONS: list[Any] = [
         # (D-860), from the outbox (`campaigns/number_holds.queue_hold_settlement`).
         settle_number_holds,
         notify_number_hold,
-        # What a client is asked to do next on the way to its new number (D-1099), from the outbox
+        # What a client is asked to do next on the way to its new number (D-1117), from the outbox
         # (`campaigns/new_numbers.tell_client`).
         notify_new_number,
         # A client's calls at once sent to its workspace (F7, `tenancy/call_lines`).
@@ -1972,7 +1972,7 @@ CRON_JOBS = [
         minute=set(PURGE_MINUTE),
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-1099. What the phone companies decided about clients' documents. A landline application is
+    # D-1117. What the phone companies decided about clients' documents. A landline application is
     # typically answered within minutes, so four times an hour.
     _cron(
         traced_job(check_number_applications),

@@ -128,7 +128,7 @@ hatch, and it is load-bearing three times over:
 - it makes an emergency override possible without a database write, which is what you
   want at 3am when the console itself is what is broken.
 
-**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1103): `ENGINE`.** The engine is
+**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1121): `ENGINE`.** The engine is
 chosen on the Switch engine screen, which checks the new one and moves every agent, so a choice
 saved there wins and `ENGINE` in `.env` is only where a server without one starts. The other way
 round, the line had to be taken out of `.env` before the first switch, and from that restart until
@@ -328,7 +328,7 @@ script it wrote before giving up; the standby is never asked, since its 4,096-to
 whole Telugu script off (`apps/workers/campaign_script.py`).
 `caller_memory_calls_recalled` (3, 1 to 10, live, D-1098) is how many of a person's last calls an
 agent that remembers callers is told about, on an engine that keeps no memory of its own.
-D-1101 (3 Dec 2026) moves numbers of our own call loop out of code, each default the old value and
+D-1119 (3 Dec 2026) moves numbers of our own call loop out of code, each default the old value and
 all live from the next call: `own_loop_ring_seconds` (30, 15 to 60) and `hand_over_ring_seconds`
 (30, 10 to 60), how long a dialled phone and the person a caller is put through to are rung;
 `own_loop_opening_wait_ms` (4,000, 500 to 10,000), the silence after which an opening held for a

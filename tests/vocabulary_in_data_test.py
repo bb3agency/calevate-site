@@ -1,5 +1,5 @@
 """The words the script, plan and call checks read are data, and their tunable numbers console
-settings (D-1086, D-1101; founder, 30 Nov 2026: "please dont hardcode anything at all").
+settings (D-1086, D-1119; founder, 30 Nov 2026: "please dont hardcode anything at all").
 
 FAILS IF: a guarded module gains a string literal holding three or more `|`-separated plain
 words (a word regex) or a set, list or tuple literal of five or more lowercase words, beyond
@@ -33,7 +33,7 @@ from calevate_shared import call_words, device_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: Modules whose word checks read the data file, and the ones added since (D-1101).
+#: Modules whose word checks read the data file, and the ones added since (D-1119).
 GUARDED = (
     "apps/api/agents/draft_checks.py",
     "apps/api/agents/owner_words.py",
@@ -225,7 +225,7 @@ MOVED: dict[str, str] = {
     "query_terms.CONCEPTS": "apps/api/retrieval/query_terms.py",
 }
 
-#: The older lists, moved by D-1101, by the module that reads them.
+#: The older lists, moved by D-1119, by the module that reads them.
 _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
     "owner_plan_shapes": (
         "apps/api/agents/owner_plan_shapes.py",

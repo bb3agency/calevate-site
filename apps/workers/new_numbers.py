@@ -1,4 +1,4 @@
-"""The work between the presses on a client's way to its new number (D-1099).
+"""The work between the presses on a client's way to its new number (D-1117).
 
 - `notify_new_number` (outbox, promised by `campaigns/new_numbers.tell_client`): one email to the
   account's owners and billing address, one item on its bell and, once its template is approved
