@@ -246,7 +246,9 @@ _ACCOUNT_REASONS: Final = frozenset(
 #: "Never dialed: the call was refused before it was placed" (`post-call/termination-reasons.md`).
 #: Nobody was rung, so the call spends none of the person's attempts and none of their day.
 #: `platform_error` is "failed to start or run the call", so outside the account reasons a call
-#: counts as never dialled only when it had no conversation at all.
+#: counts as never dialled only when it had no conversation and the phone company reports no
+#: ringing and no line time (`telephony_data.ring_duration`, `duration`,
+#: `post-call/execution-payload.md`): a call that rang spent the person's attempt.
 _NEVER_DIALED: Final = _ACCOUNT_REASONS | frozenset(
     {
         "rate_limited",
@@ -1737,7 +1739,20 @@ class BolnaEngine:
             return RecallOutcome.ALREADY_RUNNING
         if current.raw_status not in _UNDIALLED:
             return RecallOutcome.UNKNOWN
-        data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
+        try:
+            data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
+        except EngineRejectedError as exc:
+            if exc.vendor_status != 400:
+                raise
+            # Its one refusal is "unexpected error" (`calls/stop_call.md`): a dial that began
+            # between the read and the stop is told by its status that it rang, not filed as a
+            # stop that failed. One still waiting was not stopped, and that is raised.
+            after = await self.get_execution(call_id)
+            if after.raw_status in _DIALLED:
+                return RecallOutcome.ALREADY_RUNNING
+            if after.raw_status in _UNDIALLED:
+                raise
+            return RecallOutcome.UNKNOWN
         stopped = (_text(data.get("status")) or "").lower() == "stopped"
         return RecallOutcome.PREVENTED if stopped else RecallOutcome.UNKNOWN
 
@@ -1809,6 +1824,9 @@ class BolnaEngine:
         started = _when(payload.get("initiated_at")) or _when(payload.get("created_at"))
         if duration is None:
             duration = _seconds(telephony.get("duration"))
+        rang = bool(duration) or any(
+            _seconds(telephony.get(field)) for field in ("ring_duration", "duration")
+        )
         handoff = _handoff_leg(payload)
         if handoff is not None and handoff.outcome == "connected" and duration is not None:
             # A person took the caller on our own account's line, which runs on after the agent
@@ -1832,7 +1850,9 @@ class BolnaEngine:
                 detail=f"Bolna refused a dial with {reason}: it was asked for more calls at once "
                 "than the account or the phone line takes. Nobody was rung and the call is tried "
                 "again; set Simultaneous calls on the Bolna account to Bolna's figure",
-                episode="bolna:call-limit",
+                # Its own episode: the hourly account check closes `bolna:call-limit` from the
+                # account's figure, which says nothing of a phone line's own limit.
+                episode="bolna:call-refused",
             )
         elif reason in _PROVIDER_REASONS:
             alert(
@@ -1887,7 +1907,7 @@ class BolnaEngine:
             billing=ran_on((spoken_by or "").lower()) if raw_status in _TERMINAL_RAW else None,
             tts_characters=_int(usage.get("synthesizer_characters")),
             not_placed_reason="refused"
-            if reason in _ACCOUNT_REASONS or (reason in _NEVER_DIALED and not duration)
+            if reason in _ACCOUNT_REASONS or (reason in _NEVER_DIALED and not rang)
             else None,
             handoff=handoff,
             engine=self.name,

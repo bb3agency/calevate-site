@@ -75,6 +75,14 @@ def _not_endable() -> ProblemError:
     )
 
 
+def _not_endable_yet() -> ProblemError:
+    return ProblemError.business_rule(
+        NOT_ENDABLE_YET,
+        "This call can't be ended from here yet. Try again in a few seconds, or hang up "
+        "on your phone.",
+    )
+
+
 def ends_calls_from(*, own_line: str | None) -> bool:
     """Whether a call rung from or to one of our numbers can be ended from the screen: the number
     is on our own carrier account at a phone company that ends calls for us (`own_line`, the
@@ -96,11 +104,7 @@ def _line_of(payload: Mapping[str, Any]) -> tuple[CarrierName, str]:
         raise _not_endable()
     call_id = telephony.get("provider_call_id")
     if not isinstance(call_id, str) or not call_id.strip():
-        raise ProblemError.business_rule(
-            NOT_ENDABLE_YET,
-            "This call can't be ended from here yet. Try again in a few seconds, or hang up "
-            "on your phone.",
-        )
+        raise _not_endable_yet()
     return provider, call_id.strip()
 
 
@@ -112,13 +116,18 @@ async def hang_up_call(engine: BolnaEngine, handle: str) -> None:
     payload = await engine.request("GET", f"/executions/{raw}", route=route)
     if str(payload.get("status") or "").lower() in _WAITING:
         try:
-            await engine.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
-            return
+            data = await engine.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
+            if str(data.get("status") or "").lower() == "stopped":
+                return
         except EngineRejectedError as exc:
             if exc.vendor_status != 400:
                 raise
-        # It began to ring between the read and the stop.
+        # Not stopped: it began to ring between the read and the stop, or Bolna refused the
+        # stop for a reason its 400 ("unexpected error", `calls/stop_call.md`) does not name.
         payload = await engine.request("GET", f"/executions/{raw}", route=route)
+        if str(payload.get("status") or "").lower() in _WAITING:
+            # Still waiting, so it will still ring: never reported as ended.
+            raise _not_endable_yet()
     if str(payload.get("status") or "").lower() not in _ON_THE_LINE:
         return
     provider, call_id = _line_of(payload)

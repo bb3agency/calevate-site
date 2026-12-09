@@ -57,6 +57,12 @@ def _alarm_failed(code: str) -> None:
     )
 
 
+def _installed() -> None:
+    """A pass that put every key in place closes the alarm an earlier failed push raised;
+    nothing else would, since the next push may not come for months."""
+    resolve_alert("CORE_LOGIC", "bolna_keys_not_installed")
+
+
 def _alarm_missing(done: KeysInstalled) -> None:
     if not done.missing:
         resolve_alert("CORE_LOGIC", "bolna_keys_missing", episode="bolna:keys-missing")
@@ -90,6 +96,7 @@ async def push_bolna_keys(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         return "failed"
     if done is None:
         return "not_configured"
+    _installed()
     _alarm_missing(done)
     log.info("bolna_keys_pushed", extra={"installed": len(done.installed)})
     return f"installed={len(done.installed)} missing={len(done.missing)}"
@@ -159,6 +166,7 @@ async def check_bolna_keys(ctx: dict[str, Any]) -> str:
         return "unchecked"
     if done is None:
         return "not_configured"
+    _installed()
     if done.installed:
         alert(
             "CORE_LOGIC",

@@ -607,8 +607,33 @@ async def settle_dialled(
     the engine has said.
     """
     from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
+    from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON
 
     moment = now or datetime.now(UTC)
+    # A promise whose dial rang nobody, to a number suppressed meanwhile, ends here. Its
+    # suppression left it alone while it was `dialing` (`cancel_for_phones`), and a recall
+    # that could not prove it stopped the dial closes nothing; the refund below would put it
+    # back on the schedule for a person who asked not to be called, held only by the gate.
+    suppressed = (
+        (
+            await session.execute(
+                text(
+                    "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
+                    "  last_refusal_reason = :reason, updated_at = now() "
+                    "FROM calls c "
+                    "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
+                    "  AND c.status = 'failed' AND c.not_placed_reason IN ('dial_lost', 'refused') "
+                    "  AND EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = s.phone_e164 "
+                    "    AND (d.tenant_id = s.tenant_id OR d.tenant_id IS NULL)) "
+                    "RETURNING s.id"
+                ),
+                {"reason": CALLBACK_SUPPRESSED_REASON},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    await on_call.restate(session, suppressed)
     # A dial whose answer was lost and that the engine then said it never placed
     # (`not_placed_reason = 'dial_lost'`, `pipeline._settle_lost_dial`): nobody was rung, so
     # the promise goes back to `scheduled` with its attempt refunded, inside its own grace.
@@ -675,7 +700,9 @@ async def settle_dialled(
             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
         },
     )
-    return sum(rowcount_of(done) for done in (retried, given_back, settled, stuck))
+    return len(suppressed) + sum(
+        rowcount_of(done) for done in (retried, given_back, settled, stuck)
+    )
 
 
 async def claim_due(

@@ -10,8 +10,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import httpx
 import pytest
 from apps.api.db.session import tenant_session
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers import pipeline
 from calevate_shared.engine import RecallOutcome
 from calevate_shared.engine_scope import named_handle
@@ -67,8 +69,44 @@ def test_a_call_bolna_never_dialed_spends_none_of_the_persons_attempts(
 ) -> None:
     """`campaign_dispatch.resolve_campaign_contact` gives the attempt back for `refused`, and
     pacing counts only calls with no `not_placed_reason`."""
-    snapshot = _read(status="failed", termination_reason=reason, conversation_duration=0)
+    snapshot = _read(
+        status="failed",
+        termination_reason=reason,
+        conversation_duration=0,
+        telephony_data=_UNRUNG_LINE,
+    )
     assert snapshot.not_placed_reason == not_placed
+
+
+#: The phone company's part of a dial that never reached a phone.
+_UNRUNG_LINE = {"to_number": "+919876543210", "provider": "plivo", "call_type": "outbound"}
+
+
+@pytest.mark.parametrize("rang", [{"ring_duration": 14}, {"duration": "21"}])
+@pytest.mark.parametrize("reason", ["platform_error", "provider_error", "canceled_via_api"])
+def test_a_call_that_rang_before_failing_spends_the_persons_attempt(
+    reason: str, rang: dict[str, Any]
+) -> None:
+    """FAILS IF: a dial the phone company reports ringing or on the line, which then failed
+    before any conversation, is filed as never placed. Its attempt would be given back and
+    pacing would not count it, so the same person could be rung again past their limit."""
+    snapshot = _read(
+        status="error",
+        termination_reason=reason,
+        conversation_duration=0,
+        telephony_data={**_UNRUNG_LINE, **rang},
+    )
+    assert snapshot.not_placed_reason is None
+
+
+def test_an_account_refusal_is_never_placed_whatever_the_line_reports() -> None:
+    snapshot = _read(
+        status="failed",
+        termination_reason="insufficient_balance",
+        conversation_duration=0,
+        telephony_data={**_UNRUNG_LINE, "duration": "3"},
+    )
+    assert snapshot.not_placed_reason == "refused"
 
 
 def _held(double: BolnaDouble, status: str) -> str:
@@ -102,3 +140,36 @@ async def test_a_recall_sends_a_stop_only_for_a_dial_still_waiting(
     execution = _held(double, status)
     assert await over(double).end_call(named_handle("bolna", execution)) is outcome
     assert bool(double.sent("POST", f"/call/{execution}/stop")) is stop_sent
+
+
+@pytest.mark.parametrize(
+    ("after", "outcome"),
+    [
+        ("initiated", RecallOutcome.ALREADY_RUNNING),
+        ("ringing", RecallOutcome.ALREADY_RUNNING),
+        ("failed", RecallOutcome.UNKNOWN),
+        ("queued", None),
+    ],
+)
+async def test_a_dial_that_began_between_the_read_and_the_stop_is_told_as_rung(
+    after: str, outcome: RecallOutcome | None
+) -> None:
+    """FAILS IF: Bolna's 400 to a stop on a dial that had just started ringing reaches the
+    recall as an error, which files the dial as one the platform refused to stop rather than
+    one already running. A dial still waiting after the refusal was not stopped and raises."""
+    double = BolnaDouble()
+    execution = _held(double, "queued")
+
+    def racing(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path.endswith("/stop"):
+            double.executions[execution]["status"] = after
+            return httpx.Response(400, json={"error": 400, "message": "unexpected error"})
+        return double(request)
+
+    engine = over(racing)
+    handle = named_handle("bolna", execution)
+    if outcome is None:
+        with pytest.raises(EngineRejectedError):
+            await engine.end_call(handle)
+    else:
+        assert await engine.end_call(handle) is outcome

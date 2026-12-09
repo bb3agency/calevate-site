@@ -707,28 +707,45 @@ def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
     assert _read(termination_reason=reason).problem == problem
 
 
+#: A dial the phone company reports no ringing and no line time for.
+_UNRUNG: dict[str, Any] = {"telephony_data": {"provider": "plivo", "call_type": "outbound"}}
+
+
 @pytest.mark.parametrize(
     ("changes", "not_placed", "told"),
     [
         ({}, None, []),
         # Never dialled: the person keeps the attempt and nobody counts it as a call that rang.
         (
-            {"termination_reason": "concurrency_limit_reached", "conversation_duration": 0},
+            {
+                "termination_reason": "concurrency_limit_reached",
+                "conversation_duration": 0,
+                **_UNRUNG,
+            },
             "refused",
             ["bolna_call_limit_lower"],
         ),
         (
-            {"termination_reason": "rate_limited", "conversation_duration": 0},
+            {"termination_reason": "rate_limited", "conversation_duration": 0, **_UNRUNG},
             "refused",
             ["bolna_call_limit_lower"],
         ),
         (
-            {"status": "balance-low", "termination_reason": None, "conversation_duration": 0},
+            {
+                "status": "balance-low",
+                "termination_reason": None,
+                "conversation_duration": 0,
+                **_UNRUNG,
+            },
             "refused",
             ["engine_dial_setup_refused"],
         ),
         # "The provider failed to place the call" is in the "Never dialed" table.
-        ({"termination_reason": "provider_error", "conversation_duration": 0}, "refused", []),
+        (
+            {"termination_reason": "provider_error", "conversation_duration": 0, **_UNRUNG},
+            "refused",
+            [],
+        ),
         # "Failed to start or run the call": one that had a conversation did run.
         ({"termination_reason": "platform_error", "conversation_duration": 12}, None, []),
     ],
@@ -1021,6 +1038,56 @@ async def test_a_wallet_filled_again_and_a_limit_raised_close_their_alarms(
         ("bolna_wallet_low", "bolna:wallet-low"),
         ("bolna_call_limit_lower", "bolna:call-limit"),
     ]
+
+
+async def test_a_failed_key_push_is_closed_by_the_next_pass_that_installs_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: `bolna_keys_not_installed` stays open after the keys are in place again: the
+    next push may be months away and the hourly check never closed it."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+    closed: list[str] = []
+    down = [True]
+
+    async def stored() -> dict[str, str]:
+        return {}
+
+    async def install(values: Any, *, replace_settings: frozenset[str]) -> Any:
+        if down[0]:
+            raise ProblemError(kind="validation", code="engine_key_refused", title="-", detail="-")
+        return await engine.install_own_keys(values, replace_settings=replace_settings)
+
+    async def unread(_values: Any) -> None:
+        return None
+
+    monkeypatch.setattr(bolna_keys, "_stored", stored)
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", unread)
+    monkeypatch.setattr(bolna_keys, "install_bolna_keys", install)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    monkeypatch.setattr(
+        bolna_keys, "resolve_alert", lambda _stage, code, **_kw: closed.append(code)
+    )
+    assert await bolna_keys.push_bolna_keys({}, {"key": "sarvam_api_key"}) == "failed"
+    assert raised == ["bolna_keys_not_installed"] and "bolna_keys_not_installed" not in closed
+    down[0] = False
+    await bolna_keys.check_bolna_keys({})
+    assert "bolna_keys_not_installed" in closed
+
+
+def test_a_refused_dial_is_not_the_episode_the_account_check_closes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a dial refused for a phone line's limit raises the episode the hourly check
+    closes whenever the account's own figure is high enough, hiding refusals still going on."""
+    episodes: list[str | None] = []
+    monkeypatch.setattr(
+        "apps.api.engine.bolna.alert",
+        lambda _stage, code, *, episode=None, **_kw: episodes.append(episode),
+    )
+    _read(termination_reason="rate_limited", conversation_duration=0, **_UNRUNG)
+    assert episodes and episodes[0] != bolna_keys._LIMIT_EPISODE
 
 
 async def test_an_account_page_that_cannot_be_read_does_not_stop_the_keys_being_put_back(

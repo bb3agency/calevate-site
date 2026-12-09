@@ -29,6 +29,7 @@ import pytest
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, dial_was_not_placed
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import service as campaigns
+from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON
 from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
@@ -681,6 +682,38 @@ async def test_a_call_back_whose_dial_rang_nobody_is_dialled_again(reason: str, 
     assert row["status"] == "scheduled"
     assert row["attempts"] == 0
     assert row["last_refusal_rule"] == rule
+
+
+@pytest.mark.parametrize("reason", ["dial_lost", "refused"])
+async def test_a_call_back_to_a_number_suppressed_while_it_was_dialled_is_not_rescheduled(
+    reason: str,
+) -> None:
+    """FAILS IF: a dial that rang nobody (a stop the engine confirmed only afterwards, as
+    Bolna's late `canceled_via_api`) puts its call-back back on the schedule when the number
+    was added to the do-not-call list while it was being dialled."""
+    tenant_id, agent_id = await _tenant()
+    _MINE.append(tenant_id)
+    callback_id = await _callback_on(
+        tenant_id,
+        agent_id,
+        call_status="failed",
+        reason=reason,
+        ecid=UNCONFIRMED_ENGINE_CALL_PREFIX + "{call_id}",
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO dnc_list (id, tenant_id, phone_e164, scope, source, added_at, "
+                "created_at) VALUES (gen_random_uuid(), :t, '+919876650031', 'tenant', "
+                "'call_optout', now(), now())"
+            ),
+            {"t": tenant_id},
+        )
+        assert await callbacks.settle_dialled(session, askable=[ANY_ENGINE]) == 1
+        row = await callbacks.get_callback(session, callback_id)
+    assert row is not None
+    assert row["status"] == "cancelled"
+    assert row["last_refusal_reason"] == CALLBACK_SUPPRESSED_REASON
 
 
 async def test_a_call_back_waiting_on_a_lost_answer_outlives_the_stuck_reaper() -> None:
