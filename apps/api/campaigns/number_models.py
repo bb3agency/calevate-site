@@ -154,6 +154,9 @@ class EngineNumberPurchase(PKMixin, Base):
     )
     refusal_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     requested_by: Mapped[str] = mapped_column(Text, nullable=False)
+    #: When a Bolna buy was asked for, committed before the request: an unfinished purchase
+    #: without it never asked, so a number our shared account holds is not its own.
+    buy_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
