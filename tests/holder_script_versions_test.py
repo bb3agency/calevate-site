@@ -440,3 +440,50 @@ async def test_a_running_campaigns_refused_agent_change_puts_the_opening_back(
         ).scalar_one()
     assert held == agent_id
     assert (await _stored(tenant_id, "campaigns", campaign_id)).opening_line == NAMED
+
+
+async def test_a_refused_agent_change_on_a_running_campaign_keeps_nothing_it_was_sent_with(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the hours, retries or pace sent with a refused agent change stay saved while
+    the owner is told the change failed, with no record of who changed them."""
+    from apps.api.campaigns import routes as campaign_routes
+    from apps.api.core.errors import ProblemError
+
+    tenant_id, agent_id = await _named_account("move-refused-all")
+    other = await _agent(tenant_id, "Meera", "en-IN")
+    campaign_id = await _campaign(tenant_id, agent_id, _named_script(woven=False))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET status = 'running', concurrency = 1, "
+                "calling_hours = NULL WHERE id = :c"
+            ),
+            {"c": campaign_id},
+        )
+
+    async def refuses(**_kwargs: Any) -> None:
+        raise ProblemError.business_rule("engine_refused", "The calling platform said no.")
+
+    monkeypatch.setattr(campaign_routes.campaign_engine_agent, "put_campaign_live", refuses)
+
+    refused = await _http(
+        tenant_id,
+        "PATCH",
+        f"/v1/campaigns/{campaign_id}",
+        {
+            "agent_id": str(other),
+            "concurrency": 2,
+            "calling_hours": {"start": "10:00", "end": "18:00"},
+        },
+    )
+
+    assert refused.status_code == 422, refused.text
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT agent_id, concurrency, calling_hours FROM campaigns WHERE id = :c"),
+                {"c": campaign_id},
+            )
+        ).one()
+    assert (row.agent_id, row.concurrency, row.calling_hours) == (agent_id, 1, None)
