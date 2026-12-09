@@ -5,10 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { ModalDialog } from "@/components/modalDialog";
-import { ProblemNotice, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
 import { AGREEMENTS_TICK, AgreementsTick } from "@/app/c/[slug]/agents/first/AgreementsTick";
 import { TickRow } from "@/app/c/[slug]/agents/first/shell";
-import { needsAction, useAcceptAgreement, useAgreementsReadiness } from "@/lib/api/agreements";
+import { isAcceptanceStale, needsAction, useAcceptAgreement, useAgreementsReadiness } from "@/lib/api/agreements";
 import { useCallingNumbers, useDeclareCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { queryKeys } from "@/lib/api/hooks";
 import { useMembers } from "@/lib/api/members";
@@ -120,21 +120,20 @@ export function PaperworkDialog({
 
   const accept = useAsyncAction(
     async () => {
-      const statement = readiness.data?.acceptance_statement_version;
-      if (docs.length > 0 && statement) {
-        for (const doc of docs) {
-          await acceptAgreement.mutateAsync({ slug: doc.slug, version: doc.version, statementVersion: statement });
+      try {
+        await acceptDue();
+      } catch (refused) {
+        // What was ticked was replaced while the dialog was open: read it again and ask for
+        // every tick again, as signup does, so nothing is accepted unseen.
+        if (isAcceptanceStale(refused)) {
+          setTicked(new Set());
+          await Promise.all([
+            readiness.refetch(),
+            ...(wants.has("pledge") ? [pledge.refetch()] : []),
+            ...(wants.has("numbers") ? [numbers.refetch()] : []),
+          ]);
         }
-      }
-      if (pledgeDue && pledge.data) {
-        await acceptPledge.mutateAsync({ version: pledge.data.version, text_sha256: pledge.data.text_sha256 });
-      }
-      if (numbersDue && numbers.data && toConfirm.length > 0) {
-        await declare.mutateAsync({
-          numbers: toConfirm,
-          attestationVersion: numbers.data.attestation_version,
-          attestationSha256: numbers.data.attestation_sha256,
-        });
+        throw refused;
       }
       // The panels that said "not yet" read these.
       void client.invalidateQueries({ queryKey: trialPanelKey(session.orgSlug) });
@@ -144,6 +143,25 @@ export function PaperworkDialog({
     },
     { errorDisplay: "inline" },
   );
+
+  async function acceptDue(): Promise<void> {
+    const statement = readiness.data?.acceptance_statement_version;
+    if (docs.length > 0 && statement) {
+      for (const doc of docs) {
+        await acceptAgreement.mutateAsync({ slug: doc.slug, version: doc.version, statementVersion: statement });
+      }
+    }
+    if (pledgeDue && pledge.data) {
+      await acceptPledge.mutateAsync({ version: pledge.data.version, text_sha256: pledge.data.text_sha256 });
+    }
+    if (numbersDue && numbers.data && toConfirm.length > 0) {
+      await declare.mutateAsync({
+        numbers: toConfirm,
+        attestationVersion: numbers.data.attestation_version,
+        attestationSha256: numbers.data.attestation_sha256,
+      });
+    }
+  }
 
   const title = kinds.length === 1 ? TITLE[kinds[0]] : "A few things to accept first";
   const owner = ownerNames(members.data);
@@ -202,7 +220,15 @@ export function PaperworkDialog({
             <p className="whitespace-pre-line pb-2 text-meta text-ink-muted">{pledge.data.pledge_text}</p>
           </details>
         ) : null}
-        <ProblemNotice error={accept.error} />
+        {isAcceptanceStale(accept.error) ? (
+          <NoticeBox tone="stop" title="This has just changed">
+            <p role="alert" className="mt-1">
+              Read it again above and tick each box.
+            </p>
+          </NoticeBox>
+        ) : (
+          <ProblemNotice error={accept.error} />
+        )}
       </>
     );
 

@@ -28,6 +28,7 @@ import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-quer
 
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 
+import { isAcceptanceStale } from "./agreements";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
@@ -156,17 +157,10 @@ export function useSignupTerms(): UseQueryResult<SignupTerms> {
   });
 }
 
-/** The refusals that mean a document or the pledge changed while the form was open. */
-const STALE_TERMS_CODES: ReadonlySet<string> = new Set([
-  "legal_version_not_current",
-  "legal_statement_not_current",
-  "outbound_pledge_version_stale",
-]);
-
 /** Did the signup fail because what the form showed is no longer current? Then the form
  * reads the texts again and asks for the ticks again. */
 export function isSignupTermsStale(error: unknown): error is ApiProblem {
-  return error instanceof ApiProblem && STALE_TERMS_CODES.has(error.code);
+  return isAcceptanceStale(error);
 }
 
 /** What the two ticks put in the request: the server's own versions, echoed. */

@@ -248,6 +248,51 @@ describe("an agent's Try it", () => {
     ]);
   }, 10_000);
 
+  it("reads an agreement republished while the dialog is open again, and asks for the tick again", async () => {
+    const republished = {
+      ...AGREEMENTS_DUE,
+      documents: AGREEMENTS_DUE.documents.map((doc, at) => (at < 2 ? { ...doc, version: "2" } : doc)),
+    } satisfies LegalReadiness;
+    const page = await renderTryIt({
+      "POST /v1/trial/calls": inTurn(blocked("agreements_not_accepted"), queued("call-2")),
+      "/v1/trial/calls/call-2": { id: "call-2", agent_id: "agent-out", agent_name: "Varsha", status: "queued", status_source: "call", placed_at: new Date().toISOString(), started_at: null, duration_s: null, outcome_tag: null, business_outcome_label: null, headline: null, caller_number: null },
+      "/v1/calls/call-2": noReply(),
+      "/v1/legal/readiness": inTurn(AGREEMENTS_DUE, republished),
+      "POST /v1/legal/acceptances": inTurn(
+        problem(409, {
+          type: "https://calevate.tech/problems/legal_version_not_current",
+          title: "We could not complete that",
+          detail: "The version of this document on your screen is out of date.",
+          kind: "business_rule",
+        }),
+        LEGAL_READY,
+      ),
+    });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /This number is my own/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ring my phone" }));
+    });
+    const agreements = /I accept the Terms of Service and the Privacy Policy/;
+    await acceptInDialog("Accept the agreements first", [agreements]);
+
+    const dialog = screen.getByRole("dialog", { name: "Accept the agreements first" });
+    expect(await within(dialog).findByText("This has just changed")).toBeTruthy();
+    await waitFor(() => expect((within(dialog).getByRole("checkbox", { name: agreements }) as HTMLInputElement).checked).toBe(false));
+    expect(posts(page.calls, "/v1/trial/calls")).toHaveLength(1);
+
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: agreements }));
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: /Accept and try again/ }));
+    });
+    await waitFor(() => expect(posts(page.calls, "/v1/trial/calls")).toHaveLength(2));
+    // The second press accepts the version now on screen.
+    expect(posts(page.calls, "/v1/legal/acceptances").map((c) => JSON.parse(c.body ?? "{}").version)).toEqual([
+      "1+pre-review",
+      "2",
+      "2",
+    ]);
+  }, 10_000);
+
   it("requires the own-number tick, saying why, before the call can be placed", async () => {
     const page = await renderTryIt({});
     const ring = await screen.findByRole("button", { name: "Ring my phone" });

@@ -39,7 +39,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { creditPacksKey } from "./billing";
-import { apiRequest, type Session } from "./client";
+import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -113,6 +113,24 @@ export function useAcceptAgreement(session: Session) {
       void client.invalidateQueries({ queryKey: creditPacksKey(session.orgSlug) });
     },
   });
+}
+
+/**
+ * The refusals that mean the words on screen were replaced while it was open: an agreement
+ * or the acceptance wording republished, a new pledge, a new calling-numbers statement, or
+ * the confirmed numbers moved. The screen then reads them again and asks for its ticks
+ * again, so nothing is recorded against words the person did not see.
+ */
+const STALE_ACCEPTANCE_CODES: ReadonlySet<string> = new Set([
+  "legal_version_not_current",
+  "legal_statement_not_current",
+  "outbound_pledge_version_stale",
+  "a2p_declaration_version_stale",
+  "a2p_declaration_numbers_changed",
+]);
+
+export function isAcceptanceStale(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && STALE_ACCEPTANCE_CODES.has(error.code);
 }
 
 /**
