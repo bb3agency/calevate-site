@@ -43,6 +43,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/engine-setup/{engine}/agents": "the agents on one engine, across clients",
     "/v1/ops/engine-setup/{engine}/left": "what our records still hold on an engine that closed",
     "/v1/ops/vendor-deletions": ("deletions an operator asks a vendor for by hand, across clients"),
+    # Founder, 9 Dec 2026: the operator's board of every client's new number (D-1117). A client's
+    # own journey is GET /v1/new-number, org:read.
+    "/v1/admin/new-numbers": "every client on its way to a number of its own",
+    "/v1/admin/new-numbers/{tenant_id}": "one client's number journey, read by an operator",
     "/v1/ops/call-mistakes/speech-heals": (
         "every client's speech habits the healer fixed: the same operator board as "
         "/v1/ops/call-mistakes"
