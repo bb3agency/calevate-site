@@ -50,7 +50,7 @@ const ME: Me = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["calls:read", "leads:read"],
+  permissions: ["calls:read", "leads:read", "billing:read"],
   impersonating: false,
   withheld_acts: [],
   organization: {
@@ -960,9 +960,12 @@ describe("the calling credit tile", () => {
       }),
     );
 
-    const tile = (await screen.findByText("Spend this month")).parentElement;
-    expect(tile?.textContent).toContain("₹0");
-    expect(tile?.textContent).toContain("120.5 min free in trial (worth ₹602.5)");
+    // Read again each time: the loading row is replaced once the spend lands.
+    await waitFor(() => {
+      const tile = screen.getByText("Spend this month").parentElement;
+      expect(tile?.textContent).toContain("₹0");
+      expect(tile?.textContent).toContain("120.5 min free in trial (worth ₹602.5)");
+    });
   });
 
   it("refuses rather than printing a dash when the balance cannot be read", async () => {
@@ -1152,6 +1155,16 @@ describe("this week", () => {
     const buttons = await actions(card);
     expect(buttons[0]).toEqual({ name: "Add credit", primary: true });
     expect(buttons.map((b) => b.name)).not.toContain("Start a campaign");
+  });
+
+  it("never asks for or shows this month's spend to someone without billing", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({ "/v1/me": { ...ME, role: "staff", permissions: ["calls:read", "leads:read"] } }),
+    );
+    await screen.findByText("Captured after hours");
+    expect(screen.queryByText("Spend this month")).toBeNull();
+    expect(calls.some((c) => c.path === "/v1/usage")).toBe(false);
   });
 
   it("offers staff only what their role may do", async () => {
@@ -1435,7 +1448,10 @@ describe("proof on the home screen (D-944)", () => {
   });
 
   it("never asks for spend figures without billing:read", async () => {
-    const { calls } = await renderClientPage(page, routes());
+    const { calls } = await renderClientPage(
+      page,
+      routes({ "/v1/me": { ...ME, permissions: ["calls:read", "leads:read"] } }),
+    );
     await screen.findByText("Captured after hours");
     expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(false);
     expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();

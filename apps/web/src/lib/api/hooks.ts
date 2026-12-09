@@ -491,9 +491,11 @@ export function useCallbackEligibility(session: Session, callId: string) {
  */
 export type UsagePanel = components["schemas"]["UsagePanelOut"];
 
-export function useUsage(session: Session): UseQueryResult<UsagePanel> {
+/** `enabled: false` for a viewer without `billing:read`, who would only be refused. */
+export function useUsage(session: Session, enabled = true): UseQueryResult<UsagePanel> {
   return useQuery({
     queryKey: ["usage", session.orgSlug],
+    enabled,
     queryFn: () => apiRequest<UsagePanel>(session, "/v1/usage"),
     // Metering lands with the post-call pipeline, not live during a call.
     staleTime: 60_000,
