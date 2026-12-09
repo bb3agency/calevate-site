@@ -4573,7 +4573,7 @@ async def _upsert_lead(
                     await _withdraw_goal_stage(session, resolved_id, target, call_id=call_id)
                     or told
                 )
-            filled = prior is not None and tuple(prior) != tuple(row[1:4])
+            filled = prior is not None and row is not None and tuple(prior) != tuple(row[1:4])
             if not created and filled and not told:
                 # One `lead.updated` per call: a status move above already sent it, with
                 # the filled fields in the same row.
