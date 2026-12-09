@@ -2053,7 +2053,9 @@ async def replan_staged(
 ) -> Plan:
     """A waiting approval planned against the world as it is now: what its preview shows and
     what Approve runs. The attempt stays the staged one, so pressing Approve again after a
-    failure cannot ring, send or buy twice."""
+    failure cannot ring, send or buy twice. An agent deleted since it was staged refuses
+    here, so the preview and Approve give the same answer."""
+    await _refuse_a_deleted_agent(session, tool, pending)
     asked = {k: v for k, v in pending.items() if not (tool.replans_as_asked and k == _ATTEMPT)}
     plan = await tool.plan(session, staged_approver(actor, pending), asked)
     if tool.replans_as_asked and _ATTEMPT in pending:
@@ -2228,7 +2230,6 @@ async def approve(
         )
     assert row.pending_args is not None
     try:
-        await _refuse_a_deleted_agent(session, tool, row.pending_args)
         plan = await replan_staged(session, actor, tool, row.pending_args)
     except WriteRefusedError as refused:
         await action_log.decide_approval(

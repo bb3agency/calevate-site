@@ -368,3 +368,31 @@ async def test_a_staged_plan_decided_on_its_own_card_leaves_no_approval_waiting(
         assert (found[0], found[1]) == (status, None)
     plan = await _one(tenant_id, "SELECT status FROM copilot_plans WHERE id = :i", i=declined_plan)
     assert plan[0] == "cancelled"
+
+
+async def test_an_approval_for_an_agent_deleted_since_previews_as_no_longer_applying() -> None:
+    """The preview and Approve give one answer: no Approve button for a change Approve
+    would refuse."""
+    tenant_id, slug, token = await _make_tenant()
+    agent_id = (await _one(tenant_id, "SELECT id FROM agents LIMIT 1"))[0]
+    staged = await _stage(
+        tenant_id, token, "agent_rename", {"agent_id": str(agent_id), "name": "Front desk two"}
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :i"),
+            {"i": agent_id},
+        )
+    async with _client() as http:
+        shown = await http.get(
+            f"/v1/copilot/approvals/{staged.action_id}/preview", headers=_headers(token, slug)
+        )
+        assert shown.status_code == 200, shown.text
+        assert shown.json()["still_applies"] is False, shown.json()
+        done = await http.post(
+            f"/v1/copilot/approvals/{staged.action_id}/approve", headers=_headers(token, slug)
+        )
+    assert done.status_code == 200, done.text
+    assert done.json()["applied"] is False
+    name = await _one(tenant_id, "SELECT name FROM agents WHERE id = :i", i=agent_id)
+    assert name[0] != "Front desk two"
