@@ -2388,12 +2388,17 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
     # A `pending` row with attempts is a person already tried and waiting for another go;
     # `pending` alone cannot tell that apart from someone never called, and the campaign
     # screen's progress steps ("calling everyone once", then "trying again") need both.
+    # A waiting person the owner switched off or left out is never dialled, so they are not
+    # "still to be called" nor "waiting for another try": one never tried is not on the list
+    # the campaign calls at all, and one tried already is counted as `switched_off`.
     rows = (
         await session.execute(
             text(
-                "SELECT status, count(*), count(*) FILTER (WHERE attempts > 0), "
+                "SELECT CASE WHEN status = 'pending' AND NOT included THEN 'switched_off' "
+                "  ELSE status END AS bucket, count(*), count(*) FILTER (WHERE attempts > 0), "
                 "  min(next_attempt_at) FILTER (WHERE attempts > 0) "
-                "FROM campaign_contacts WHERE campaign_id = :cid GROUP BY status"
+                "FROM campaign_contacts WHERE campaign_id = :cid "
+                "  AND (included OR status <> 'pending' OR attempts > 0) GROUP BY bucket"
             ),
             {"cid": campaign_id},
         )

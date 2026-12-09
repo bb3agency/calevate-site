@@ -2,12 +2,13 @@
 
 The after-call reading writes the booking into the call: `outcome_tag = call_back_booked` and
 a next step "Call back booked for Fri 4 Dec, 1:33 pm". Both are stored words, so a call-back
-called off or moved afterwards would leave the call promising it. Every door that cancels or
-moves one calls `restate`, in its own transaction.
+called off, refused at its time or moved afterwards would leave the call promising it. Every
+door that cancels, refuses or moves one calls `restate`, in its own transaction.
 
-Nobody is owed a call once the booking was called off: a person in the account did it, or the
-number may not be called any more. So such a call becomes `answered`, or `transferred` when a
-person had taken it, and not `needs_you`, unless the reading left the business another step.
+Nobody is owed a call once the booking was called off or the dial gate refused it at its time:
+a person in the account did it, or the number may not be called any more. So such a call
+becomes `answered`, or `transferred` when a person had taken it, and not `needs_you`, unless
+the reading left the business another step.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ _RESTATE: Final = (
     "WITH now_booked AS ("
     "  SELECT c.id, (SELECT min(s.requested_at) FROM scheduled_callbacks s "
     "    WHERE (s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id) "
-    "      AND s.status <> 'cancelled') AS at, "
+    "      AND s.status NOT IN ('cancelled', 'refused')) AS at, "
     "    COALESCE(c.next_step ~ :pattern, false) AS says_booked, "
     "    EXISTS (SELECT 1 FROM handoff_attempts h WHERE h.source_call_id = c.id "
     "      AND h.outcome = 'connected') AS handed_over "

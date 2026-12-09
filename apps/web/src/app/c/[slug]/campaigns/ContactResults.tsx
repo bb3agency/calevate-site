@@ -327,6 +327,14 @@ function PersonOutcome({ row, maxAttempts }: { row: ContactResult; maxAttempts: 
         {OUTCOME_WORDS[row.outcome]}
       </StatusPill>
       {details.length > 0 ? <p className="text-meta text-ink-muted">{details.join(" · ")}</p> : null}
+      {/* Why they were put back to wait unrung, and when they are tried; a person already
+          tried has that time in the line above. */}
+      {row.waiting_reason ? (
+        <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">
+          {row.waiting_reason}
+          {row.waiting_until && !row.will_retry ? ` Next try ${formatIST(row.waiting_until)}.` : null}
+        </p>
+      ) : null}
       {row.included === false ? <p className="text-meta text-ink-muted">Not included: no more calls</p> : null}
       {/* The goal's why, so "Goal unclear" beside one person says what was missing. */}
       {row.goal_reached && row.goal_reason ? (

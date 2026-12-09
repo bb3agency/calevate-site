@@ -442,6 +442,10 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
     #: Left out of this campaign by the owner (W6.2): `listed` was on the list, `added` was
     #: left out before it was uploaded, so a later upload of it is a duplicate and stays out.
     left_out: Mapped[str | None] = mapped_column(Text)
+    #: The refusal that last put this person back to wait unrung, and the sentence the
+    #: people list shows for it; cleared by the claim that dials them.
+    waiting_rule: Mapped[str | None] = mapped_column(Text)
+    waiting_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class DltTemplate(PKMixin, TimestampMixin, Base):

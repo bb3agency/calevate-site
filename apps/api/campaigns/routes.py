@@ -322,6 +322,11 @@ class ContactResultOut(Strict):
     last_attempt_at: datetime | None
     will_retry: bool
     next_attempt_at: datetime | None
+    #: Why this person, still to be rung, was put back to wait without ringing them, in the
+    #: business's words; None when nothing held them back.
+    waiting_reason: str | None = None
+    #: When they are tried again after that wait; None once they may be rung.
+    waiting_until: datetime | None = None
     #: The last call to this person, for the link to the call's own page.
     call_id: UUID | None
     #: Whether their latest answered call reached the campaign's goal; None when no

@@ -245,7 +245,14 @@ async def test_the_dispatch_tick_never_claims_an_archived_campaign() -> None:
 
     async with tenant_session(tenant_id) as session:
         budget = (
-            await session.execute(campaign_dispatch._TENANT_BUDGET_SQL, {"tid": tenant_id})
+            await session.execute(
+                campaign_dispatch._TENANT_BUDGET_SQL,
+                {
+                    "tid": tenant_id,
+                    "statuses": list(campaign_dispatch.ACTIVE_STATUSES),
+                    "horizon": campaign_dispatch.ACTIVE_CALL_HORIZON,
+                },
+            )
         ).first()
     listed = [c["id"] for c in (budget[1] or [])] if budget else []
     assert str(campaign_id) not in listed

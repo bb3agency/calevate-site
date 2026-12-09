@@ -169,3 +169,43 @@ async def test_the_skip_is_a_setting_a_started_campaign_may_change() -> None:
     from apps.api.campaigns.controls import STARTED_EDITABLE
 
     assert "skip_recent_days" in STARTED_EDITABLE
+
+
+async def test_a_person_held_before_their_first_try_says_why_and_when_on_the_people_list() -> None:
+    """A person the skip held showed "Not called yet" with no reason and no time, for up to
+    a week, while the campaign said it was calling. The people list now says why and when they
+    are tried, and the reason goes once they are dialled."""
+    from apps.api.campaigns import results
+    from apps.api.campaigns.waiting import waiting_reason
+
+    tenant_id, agent_id = await _tenant()
+    number_id, template_id = await _dlt_rows(tenant_id, agent_id)
+    await _call(tenant_id, agent_id, "+919876610007", ago=timedelta(days=2))
+    campaign = await _launched_campaign(
+        tenant_id, agent_id, number_id, template_id, name="Says why", phones=("9876610007",)
+    )
+    assert (await _tick(tenant_id, campaign))["blocked"] == 1
+
+    async with tenant_session(tenant_id) as session:
+        page = await results.contacts_page(
+            session, campaign_id=campaign, outcome=None, search=None, limit=10, offset=0
+        )
+    (row,) = page.items
+    assert row["outcome"] == "not_called"
+    assert row["waiting_reason"] == waiting_reason("recently_called")
+    assert row["waiting_until"] is not None
+    assert row["waiting_until"] > datetime.now(UTC) + timedelta(days=4)
+
+    await _age_calls(tenant_id, 6)
+    assert (await _tick(tenant_id, campaign))["dialled"] == 1
+    async with tenant_session(tenant_id) as session:
+        held = (
+            await session.execute(
+                text(
+                    "SELECT waiting_rule, waiting_reason FROM campaign_contacts "
+                    "WHERE campaign_id = :c"
+                ),
+                {"c": campaign},
+            )
+        ).one()
+    assert tuple(held) == (None, None)
