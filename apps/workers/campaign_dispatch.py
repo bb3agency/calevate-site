@@ -130,6 +130,7 @@ from apps.api.campaigns.service import (
     retry_spread_on,
     tenant_line_ceiling,
 )
+from apps.api.campaigns.waiting import waiting_reason
 
 # Module import (not `from ... import ist_now`) so tests that pin the compliance
 # clock pin THIS check too — the campaign window and the per-dial gate must agree
@@ -1192,7 +1193,8 @@ async def _dispatch_for_campaign(
                     "  ORDER BY created_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
                     ") "
                     "UPDATE campaign_contacts c SET status = 'dialing', "
-                    "attempts = c.attempts + 1, last_attempt_at = now(), updated_at = now() "
+                    "attempts = c.attempts + 1, last_attempt_at = now(), updated_at = now(), "
+                    "waiting_rule = NULL, waiting_reason = NULL "
                     "FROM picked WHERE c.id = picked.id "
                     "RETURNING c.id, c.phone_e164, c.name, c.custom, c.attempts, "
                     "picked.prior_at, picked.prior_call"
@@ -1301,6 +1303,7 @@ async def _dispatch_for_campaign(
                     session,
                     contact_id,
                     rule=decision.rule or "unknown",
+                    reason=decision.reason,
                     prior=prior,
                     wait_s=_seconds_until(decision.opens_at),
                 )
@@ -1842,7 +1845,13 @@ async def settle_recalled_contact(
 
 
 async def _refuse_contact(
-    session: Any, contact_id: UUID, *, rule: str, prior: PriorTry, wait_s: float | None = None
+    session: Any,
+    contact_id: UUID,
+    *,
+    rule: str,
+    prior: PriorTry,
+    wait_s: float | None = None,
+    reason: str | None = None,
 ) -> None:
     """Settle one claimed contact the gate would not let us dial.
 
@@ -1877,6 +1886,8 @@ async def _refuse_contact(
         "id": contact_id,
         "prior_at": prior.attempt_at,
         "prior_call": prior.call_id,
+        "rule": rule,
+        "reason": waiting_reason(rule, reason),
     }
     # The voice platform's own opt-out or do-not-call list (`platform_dnc.
     # ENGINE_PERSON_REFUSALS`) is a fact about the person too; it is the vendor's refusal and
@@ -1893,7 +1904,8 @@ async def _refuse_contact(
     result = await session.execute(
         text(
             f"UPDATE campaign_contacts SET {settle}, last_attempt_at = :prior_at, "
-            "last_call_id = :prior_call, updated_at = now() "
+            "last_call_id = :prior_call, waiting_rule = :rule, waiting_reason = :reason, "
+            "updated_at = now() "
             f"WHERE id = :id AND {_STILL_CLAIMED}"
         ),
         params,

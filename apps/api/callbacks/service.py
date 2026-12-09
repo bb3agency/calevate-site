@@ -923,7 +923,7 @@ async def settle(
         ),
         {"id": callback_id, "status": status, "rule": rule, "reason": reason, "call_id": call_id},
     )
-    if status == "cancelled":
+    if status in ("cancelled", "refused"):
         await on_call.restate(session, [callback_id])
 
 

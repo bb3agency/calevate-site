@@ -24919,6 +24919,10 @@ export interface components {
             outcome: "connected" | "no_answer" | "busy" | "voicemail" | "failed" | "do_not_call" | "calling" | "not_called";
             /** Phone E164 */
             phone_e164: string;
+            /** Waiting Reason */
+            waiting_reason?: string | null;
+            /** Waiting Until */
+            waiting_until?: string | null;
             /** Will Retry */
             will_retry: boolean;
         };

@@ -1,0 +1,21 @@
+{
+  "_about": "Why a campaign put a person back to wait without ringing them, as the campaign's people list says it to the business. Keyed by the dispatcher's refusal rule; a gate refusal that carries its own sentence uses that one first. Plain words, no provider names.",
+  "default": "This call could not be placed yet.",
+  "rules": {
+    "recently_called": "Called recently, so this campaign waits before ringing them again.",
+    "person_contact_pacing": "They have had as many calls from you as allowed for now.",
+    "person_on_a_call": "They were on another call with you.",
+    "calling_hours": "Outside calling hours (9am to 9pm India time).",
+    "campaign_window_closed": "Outside this campaign's calling hours.",
+    "campaign_holiday": "Today is one of your business's holidays.",
+    "campaign_not_running": "The campaign was paused or stopped before this call.",
+    "contact_left_out": "Switched off before this call.",
+    "big_red_switch": "Calling is paused for everyone for now.",
+    "carrier_lines_busy": "All lines were busy.",
+    "call_lines_busy": "Your account had as many calls on as it can have at once.",
+    "engine_rate_limited": "The phone system asked us to slow down.",
+    "engine_number_daily_limit": "The number this campaign calls from has made its calls for today.",
+    "engine_unreachable": "The phone system was not answering.",
+    "engine_outage_hold": "The phone system was not answering."
+  }
+}

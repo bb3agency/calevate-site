@@ -6,13 +6,16 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import controls, service
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.models import CALL_LINES_MAX
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import dispatch_campaign_tick
 from sqlalchemy import text
+from tests.callback_on_call_test import _booked_call, _says
 from tests.campaigns_test import _quiesce, _ready_campaign
+from tests.pipeline_audit_test import _stub_storage as _stub_storage
 
 
 @pytest.fixture(autouse=True)
@@ -93,3 +96,19 @@ async def test_progress_does_not_count_people_switched_off_or_left_out() -> None
 
     assert progress["total"] == 2
     assert progress["contacts"].get("pending") == 2
+
+
+async def test_a_call_back_the_gate_refused_at_its_time_takes_the_promise_off_the_call() -> None:
+    """The gate refused a call-back at its time (the number may not be called any more) and
+    settled it `refused`, but the call it was booked on still said "Call back booked for
+    ..." and stayed `call_back_booked`: nobody is owed that call now, as after a cancel."""
+    tenant_id, _, call_id, callback_id = await _booked_call("cb_refused_at_time")
+    async with tenant_session(tenant_id) as session:
+        await callbacks.settle(
+            session,
+            callback_id,
+            status="refused",
+            rule="dnc_blocked",
+            reason="This number is on the do-not-call list.",
+        )
+    assert await _says(tenant_id, call_id) == ("answered", None, "nobody")

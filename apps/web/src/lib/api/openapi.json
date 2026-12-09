@@ -20977,6 +20977,29 @@
             "title": "Phone E164",
             "type": "string"
           },
+          "waiting_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Reason"
+          },
+          "waiting_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Until"
+          },
           "will_retry": {
             "title": "Will Retry",
             "type": "boolean"

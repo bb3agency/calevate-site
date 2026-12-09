@@ -65,6 +65,7 @@ MAX_OPTOUTS_LISTED = 100
 _OUTCOME_SQL = """
     SELECT cc.id, cc.name, cc.phone_e164, cc.attempts, cc.last_attempt_at,
            cc.next_attempt_at, cc.last_call_id, cc.status, cc.created_at, cc.included,
+           cc.waiting_reason,
            CASE
              WHEN cc.status IN ('connected', 'completed') THEN 'connected'
              WHEN cc.status = 'dnc_blocked' THEN 'do_not_call'
@@ -169,7 +170,7 @@ async def contacts_page(
             text(
                 f"SELECT r.id, r.name, r.phone_e164, r.outcome, r.attempts, r.last_attempt_at, "
                 f"r.next_attempt_at, r.last_call_id, r.status, g.goal_reached, g.goal_reason, "
-                f"r.included, g.business_outcome_label "
+                f"r.included, g.business_outcome_label, r.waiting_reason, now() "
                 f"FROM ({_OUTCOME_SQL}) r "
                 # The person's verdict is their latest answered call's (D-913), call-backs
                 # included, as the summary counts it.
@@ -185,6 +186,9 @@ async def contacts_page(
     items = []
     for r in rows:
         will_retry = can_retry and r[8] == "pending" and int(r[4]) > 0 and bool(r[11])
+        # Why a person still to be rung was put back to wait unrung, and from when they are
+        # tried again (the database's clock, as the claim compares it).
+        waiting = can_retry and r[8] == "pending" and bool(r[11]) and r[13] is not None
         items.append(
             {
                 "id": r[0],
@@ -200,6 +204,8 @@ async def contacts_page(
                 "goal_reason": r[10] if r[9] else None,
                 "included": bool(r[11]),
                 "business_outcome_label": r[12],
+                "waiting_reason": r[13] if waiting else None,
+                "waiting_until": r[6] if waiting and r[6] is not None and r[6] > r[14] else None,
             }
         )
     switched = (

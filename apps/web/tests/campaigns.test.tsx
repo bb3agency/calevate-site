@@ -624,6 +624,38 @@ describe("one campaign's page", () => {
     expect(await screen.findByText(/₹12\.5/)).toBeTruthy();
   });
 
+  it("says why a person not called yet is waiting and when they are tried", async () => {
+    const { container } = await renderClientPage(
+      campaignPage(),
+      detail(progressFixture({ status: "running", launched_at: "2026-10-14T04:30:00Z", total: 1 }), {
+        [contactsPath()]: contactsFixture({
+          total: 1,
+          counts: { ...contactsFixture().counts, not_called: 1 },
+          items: [
+            {
+              id: "cc-2",
+              name: "Ravi",
+              phone_e164: "+919876543211",
+              outcome: "not_called",
+              attempts: 0,
+              last_attempt_at: null,
+              included: true,
+              will_retry: false,
+              next_attempt_at: null,
+              waiting_reason: "Called recently, so this campaign waits before ringing them again.",
+              waiting_until: "2026-10-18T05:30:00Z",
+              call_id: null,
+            },
+          ],
+        }),
+      }),
+    );
+    await openTab("People");
+    await screen.findByText("Ravi");
+    expect(container.textContent).toContain("Called recently, so this campaign waits");
+    expect(container.textContent).toContain("Next try");
+  });
+
   it("breaks the results down by the agent's outcomes and each choice it asks about", async () => {
     const { container } = await renderClientPage(
       campaignPage(),
