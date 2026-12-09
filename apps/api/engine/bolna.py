@@ -1077,6 +1077,16 @@ def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> 
     return _STATUS_MAP.get(raw, "failed")
 
 
+def number_application_not_accepted() -> ProblemError:
+    """No Indian number is bought before the business it is for has an accepted application."""
+    return ProblemError.business_rule(
+        "number_application_not_accepted",
+        "This business's details have not been accepted for phone numbers yet, so a number "
+        "cannot be bought for it.",
+        remediation="Wait until the business details are accepted, then buy the number.",
+    )
+
+
 class BolnaEngine:
     """`VoiceEngine` on Bolna's REST API."""
 

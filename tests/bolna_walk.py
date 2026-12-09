@@ -670,6 +670,21 @@ async def numbers(world: World) -> None:
     """A number is bought for a client, answers with its agent, and is given back."""
     client = await new_client(world, "Walk Flowers")
     await open_line(world, client)
+    # A number is bought only under the client's own accepted application, found by its GSTIN.
+    gstin = "29WALKF1234F1Z5"
+    async with tenant_session(client.tenant) as session:
+        await session.execute(
+            text("UPDATE kyc_records SET gst_registered = true, gstin = :g WHERE tenant_id = :t"),
+            {"g": gstin, "t": client.tenant},
+        )
+    application = {
+        "id": str(uuid.uuid4()),
+        "status": "accepted",
+        "company_name": "Walk Flowers",
+        "gst_number": gstin,
+        "created_at": "2026-12-07T09:15:42.123456",
+    }
+    await world.bolna.post("set", applications=[application])
     ops = world.operator
     wanted = (await ops.ask("GET", "/v1/admin/numbers/available?country=IN"))[0]
     path = f"/v1/admin/numbers/tenants/{client.tenant}"

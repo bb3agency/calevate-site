@@ -175,6 +175,12 @@ async def buy_number(
                 "Buy an ordinary number for answering incoming calls."
             ),
         )
+    if application_ref is None and country == "IN" and engine.name == "bolna":
+        # A buy whose caller named no application (the catalogue's) is made under the
+        # client's own, never left for Bolna to pick one of the account's (D-1117).
+        from apps.api.campaigns.new_number_papers import application_for
+
+        application_ref = await application_for(session, tenant_id=tenant_id, engine="bolna")
     # SERIALIZE ON THE NUMBER, and hold it across the vendor call. That is a lock held
     # across a vendor request, which BACKEND-PATTERNS §5 refuses as a general shape — and
     # this is the exception it names: the resource being protected IS the vendor-side

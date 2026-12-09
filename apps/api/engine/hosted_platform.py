@@ -25,6 +25,7 @@ from apps.api.engine.bolna import (
     PLATFORM_DOCUMENT_VALUES,
     BolnaEngine,
     call_values,
+    number_application_not_accepted,
     plays_background_sound,
 )
 from apps.api.engine.text_split import split_for_text_cap
@@ -404,6 +405,7 @@ __all__ = [
     "engine_platform_label",
     "hosted_agent_limits",
     "incoming_calls_blocked",
+    "number_application_not_accepted",
     "number_buying_place",
     "settings_not_followed",
     "split_for_text_cap",

@@ -570,3 +570,261 @@ async def test_releasing_a_number_twice_changes_nothing_the_second_time(
                 )
             )
     assert outcomes == [True, False]
+
+
+async def _two_businesses(vendor: BolnaDouble) -> tuple[UUID, UUID, str]:
+    await _attested()
+    first = await _client()
+    _apply(vendor, "accepted")
+    other_gst = "07ZZZZZ9999Z1Z9"
+    second = await _client(gstin=other_gst)
+    other_application = str(uuid.uuid4())
+    _apply(vendor, "accepted", gst=other_gst, id=other_application)
+    return first, second, other_application
+
+
+async def _numbers_of(tenant_id: UUID, e164: str) -> int:
+    async with tenant_session(tenant_id) as session:
+        return int(
+            (
+                await session.execute(
+                    text("SELECT count(*) FROM phone_numbers WHERE e164 = :e"), {"e": e164}
+                )
+            ).scalar_one()
+        )
+
+
+async def test_a_number_another_business_bought_is_never_recorded_for_this_one(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our one Bolna account holds every client's numbers: that it holds a number is not
+    that this purchase bought it."""
+    import apps.api.engine as engine_module
+
+    first, second, _ = await _two_businesses(vendor)
+    offered = _offered(vendor)
+    lost = [True]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        reply = vendor(request)
+        if request.url.path == "/phone-numbers/buy" and lost:
+            lost.clear()
+            return httpx.Response(502, json={"error": 502, "message": "Bad gateway"})
+        return reply
+
+    monkeypatch.setitem(engine_module._instances, "bolna", over(answer))
+    first_key = f"key-{uuid.uuid4().hex}"
+    with pytest.raises(ProblemError):
+        await _buy(first, offered, key=first_key)
+    # The second business's search still lists it.
+    vendor.offers.append({"phone_number": offered, "price": 5, "region": "Karnataka"})
+    before = await _balance(second)
+    second_key = f"key-{uuid.uuid4().hex}"
+    for _ in range(2):
+        with pytest.raises(ProblemError) as refused:
+            await _buy(second, offered, key=second_key)
+        assert refused.value.code == "engine_number_unavailable"
+    assert await _numbers_of(second, offered) == 0
+    assert await _balance(second) == before
+
+    finished = await _buy(first, offered, key=first_key)
+    assert finished.e164 == offered and len(_bought(vendor)) == 1
+
+
+async def test_a_number_taken_while_this_buy_was_sent_is_refused_not_adopted(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import apps.api.engine as engine_module
+
+    _, second, application = await _two_businesses(vendor)
+    offered = _offered(vendor)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else {}
+        if request.url.path == "/phone-numbers/buy" and (
+            body.get("compliance_application_id") == application
+        ):
+            # Another purchase got there first; Bolna refuses this one.
+            vendor.numbers["taken"] = {
+                "id": str(uuid.uuid4()),
+                "phone_number": offered,
+                "agent_id": None,
+                "price": "$5.0",
+                "telephony_provider": None,
+            }
+            return httpx.Response(400, json={"error": 400, "message": "Number not available"})
+        return vendor(request)
+
+    monkeypatch.setitem(engine_module._instances, "bolna", over(answer))
+    key = f"key-{uuid.uuid4().hex}"
+    for _ in range(2):
+        with pytest.raises(ProblemError) as refused:
+            await _buy(second, offered, key=key)
+        assert refused.value.code == "engine_number_purchase_refused"
+    assert await _numbers_of(second, offered) == 0
+
+
+async def test_a_resumed_purchase_of_a_number_another_business_recorded_is_refused(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A press that never reached Bolna, resumed after another business bought the number,
+    is told it is gone rather than "press Buy again" for ever."""
+    first, second, _ = await _two_businesses(vendor)
+    offered = _offered(vendor)
+    key = f"key-{uuid.uuid4().hex}"
+    vendor.next_answers["/phone-numbers/search"] = [
+        httpx.Response(500, json={"error": 500, "message": "unexpected error"})
+    ]
+    with pytest.raises(ProblemError) as unclear:
+        await _buy(second, offered, key=key)
+    assert unclear.value.code == "engine_number_purchase_unconfirmed"
+    await _buy(first, offered)
+    with pytest.raises(ProblemError) as gone:
+        await _buy(second, offered, key=key)
+    assert gone.value.code == "engine_number_unavailable"
+    assert await _numbers_of(first, offered) == 1
+
+
+async def test_a_number_is_never_bought_under_another_business_s_application(
+    vendor: BolnaDouble,
+) -> None:
+    """Any buy on Bolna (an operator's too) names the client's own accepted application, and
+    is refused when it has none, never borrowing the first accepted one on the account."""
+    from apps.api.campaigns import number_supply
+    from apps.api.engine import acting_on, engine_named
+
+    await _attested()
+    _apply(vendor, "accepted")  # another business's papers
+    tenant_id = await _client(gstin="07ZZZZZ9999Z1Z9")
+    with acting_on("bolna"):
+        async with tenant_session(tenant_id) as session:
+            with pytest.raises(ProblemError) as refused:
+                await number_supply.buy_number(
+                    session,
+                    engine_named("bolna"),
+                    tenant_id=tenant_id,
+                    e164=_offered(vendor),
+                    country="IN",
+                    provider=None,
+                    monthly_rental_usd=Decimal("5"),
+                    agent_id=None,
+                    purpose=None,
+                )
+    assert refused.value.code == "number_application_not_accepted"
+    assert _bought(vendor) == []
+
+    own = str(uuid.uuid4())
+    _apply(vendor, "accepted", gst="07ZZZZZ9999Z1Z9", id=own)
+    with acting_on("bolna"):
+        async with tenant_session(tenant_id) as session:
+            await number_supply.buy_number(
+                session,
+                engine_named("bolna"),
+                tenant_id=tenant_id,
+                e164=_offered(vendor),
+                country="IN",
+                provider=None,
+                monthly_rental_usd=Decimal("5"),
+                agent_id=None,
+                purpose=None,
+            )
+    assert [b["compliance_application_id"] for b in _bought(vendor)] == [own]
+
+
+async def test_the_engine_refuses_an_indian_number_with_no_application_named(
+    vendor: BolnaDouble,
+) -> None:
+    from apps.api.engine import engine_named
+    from calevate_shared.engine import NumberSpec
+
+    _apply(vendor, "accepted")
+    with pytest.raises(ProblemError) as refused:
+        await engine_named("bolna").provision_number(
+            NumberSpec(series="standard", country="IN", e164=_offered(vendor))
+        )
+    assert refused.value.code == "number_application_not_accepted"
+    assert _bought(vendor) == []
+
+
+async def test_a_purchase_that_never_asked_bolna_does_not_take_a_number_another_bought(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second business's first press failed before it asked Bolna; the first business's
+    buy then lost its answer. The number the account now holds is the first business's."""
+    import apps.api.engine as engine_module
+
+    first, second, _ = await _two_businesses(vendor)
+    offered = _offered(vendor)
+    second_key = f"key-{uuid.uuid4().hex}"
+    vendor.next_answers["/phone-numbers/search"] = [
+        httpx.Response(500, json={"error": 500, "message": "unexpected error"})
+    ]
+    with pytest.raises(ProblemError):
+        await _buy(second, offered, key=second_key)
+
+    lost = [True]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        reply = vendor(request)
+        if request.url.path == "/phone-numbers/buy" and lost:
+            lost.clear()
+            return httpx.Response(502, json={"error": 502, "message": "Bad gateway"})
+        return reply
+
+    monkeypatch.setitem(engine_module._instances, "bolna", over(answer))
+    first_key = f"key-{uuid.uuid4().hex}"
+    with pytest.raises(ProblemError):
+        await _buy(first, offered, key=first_key)
+    before = await _balance(second)
+    with pytest.raises(ProblemError) as gone:
+        await _buy(second, offered, key=second_key)
+    assert gone.value.code == "engine_number_unavailable"
+    assert await _numbers_of(second, offered) == 0
+    assert await _balance(second) == before
+    assert (await _buy(first, offered, key=first_key)).e164 == offered
+
+
+async def test_two_presses_of_one_resumed_purchase_both_get_the_number(
+    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import apps.api.engine as engine_module
+
+    price = await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    offered = _offered(vendor)
+    lost = [True]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        reply = vendor(request)
+        if request.url.path == "/phone-numbers/buy" and lost:
+            lost.clear()
+            return httpx.Response(502, json={"error": 502, "message": "Bad gateway"})
+        return reply
+
+    monkeypatch.setitem(engine_module._instances, "bolna", over(answer))
+    key = f"key-{uuid.uuid4().hex}"
+    with pytest.raises(ProblemError):
+        await _buy(tenant_id, offered, key=key)
+    before = await _balance(tenant_id)
+    one, two = await asyncio.gather(
+        _buy(tenant_id, offered, key=key), _buy(tenant_id, offered, key=key)
+    )
+    assert one.number_id == two.number_id
+    assert sorted([one.replayed, two.replayed]) == [False, True]
+    assert await _balance(tenant_id) == before - price, "charged once"
+
+
+async def test_an_unreadable_approval_at_purchase_says_try_again(vendor: BolnaDouble) -> None:
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    vendor.next_answers["/compliance/list"] = [
+        httpx.Response(500, json={"error": 500, "message": "unexpected error"})
+    ]
+    with pytest.raises(ProblemError) as unread:
+        await _buy(tenant_id, _offered(vendor))
+    assert unread.value.code == "number_application_unread"
+    assert _bought(vendor) == []

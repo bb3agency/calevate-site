@@ -219,6 +219,9 @@ async def _held(engine: VoiceEngine, e164: str) -> bool:
     return any(digits(n.e164) == digits(e164) for n in await engine.list_engine_numbers())
 
 
+#: Recording a held number refused because it is already somebody else's.
+_SOMEBODY_ELSES: Final = frozenset({"number_taken", "engine_number_is_platform_line"})
+
 _RECORDED_SQL: Final = (
     "UPDATE engine_number_purchases SET status = 'recorded', number_id = :nid, "
     "updated_at = now() WHERE id = :id"
@@ -238,29 +241,51 @@ async def buy_for_client(
     """Buy `number` for the client under its own application, record it and collect its first
     month, in one transaction; or record it if an earlier press of this purchase already bought
     it. Raises `NotBoughtError` when nothing was bought. Any other failure leaves the purchase to be
-    finished by pressing Buy again, which reads the number back before buying."""
+    finished by pressing Buy again, which reads the number back before buying.
+
+    One Bolna account holds every client's numbers, so a number it holds is this purchase's
+    only when this purchase asked Bolna for it (`buy_sent_at`, committed before the request);
+    otherwise it is somebody else's."""
     engine = _engine()
     e164 = f"+{digits(number)}"
     series = series_for_e164(e164) or PURCHASABLE_SERIES
+    asked_before = resumed and await _buy_sent(tenant_id, purchase_id)
     with acting_on(BOLNA):
-        if resumed and await _held(engine, e164):
-            async with tenant_session(tenant_id) as session:
-                recorded = await number_accounts.record_held_number(
-                    session,
-                    tenant_id=tenant_id,
-                    provider=BOLNA,
-                    e164=e164,
-                    series=series,
-                    direction=direction,
-                    agent_id=agent_id,
-                    purpose=None,
-                    under_own_application=True,
-                )
-                await session.execute(
-                    text(_RECORDED_SQL), {"nid": recorded.number_id, "id": purchase_id}
-                )
+        if await _held(engine, e164):
+            if not asked_before:
+                raise NotBoughtError(_gone())
+            try:
+                async with tenant_session(tenant_id) as session:
+                    recorded = await number_accounts.record_held_number(
+                        session,
+                        tenant_id=tenant_id,
+                        provider=BOLNA,
+                        e164=e164,
+                        series=series,
+                        direction=direction,
+                        agent_id=agent_id,
+                        purpose=None,
+                        under_own_application=True,
+                    )
+                    await session.execute(
+                        text(_RECORDED_SQL), {"nid": recorded.number_id, "id": purchase_id}
+                    )
+            except ProblemError as exc:
+                if exc.code in _SOMEBODY_ELSES:
+                    raise NotBoughtError(_gone()) from exc
+                raise
             return _bought(recorded.number_id, e164, recorded.price)
         application = await client_application(tenant_id, kyc)
+        if application.status == "unknown":
+            # Not a refusal: the next press asks again.
+            raise ProblemError(
+                kind="dependency",
+                code="number_application_unread",
+                title="Business approval could not be checked",
+                detail="Whether your business is approved for numbers could not be checked "
+                "just now. Nothing was charged.",
+                remediation="Press Buy again in a few minutes.",
+            )
         if application.ref is None:
             raise NotBoughtError(
                 ProblemError.business_rule(
@@ -272,6 +297,7 @@ async def buy_for_client(
         offer = next((o for o in await _offers() if digits(o.e164) == digits(e164)), None)
         if offer is None or offer.monthly_price_usd is None or offer.monthly_price_usd <= 0:
             raise NotBoughtError(_gone())
+        await _mark_buy_sent(tenant_id, purchase_id)
         try:
             async with tenant_session(tenant_id) as session:
                 bought = await number_supply.buy_number(
@@ -299,13 +325,37 @@ async def buy_for_client(
                     text(_RECORDED_SQL), {"nid": bought.number_id, "id": purchase_id}
                 )
         except ProblemError as exc:
-            unclear = isinstance(exc, EngineRejectedError) and not exc.request_refused
-            if unclear or await _held(engine, e164):
+            vendor_refused = isinstance(exc, EngineRejectedError) and exc.request_refused
+            unclear = isinstance(exc, EngineRejectedError) and not vendor_refused
+            # A number held after Bolna refused this press is ours only if an earlier press
+            # asked for it; any failure after Bolna sold it leaves it ours to read back.
+            if unclear or ((asked_before or not vendor_refused) and await _held(engine, e164)):
                 raise
             raise NotBoughtError(
                 _refused() if isinstance(exc, EngineRejectedError) else exc
             ) from exc
     return _bought(bought.number_id, bought.e164, price)
+
+
+async def _buy_sent(tenant_id: UUID, purchase_id: UUID) -> bool:
+    async with tenant_session(tenant_id) as session:
+        sent = await session.scalar(
+            text("SELECT buy_sent_at FROM engine_number_purchases WHERE id = :id"),
+            {"id": purchase_id},
+        )
+    return sent is not None
+
+
+async def _mark_buy_sent(tenant_id: UUID, purchase_id: UUID) -> None:
+    """Committed before the buy request, so a lost answer leaves the mark behind."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE engine_number_purchases SET buy_sent_at = coalesce(buy_sent_at, now()), "
+                "updated_at = now() WHERE id = :id"
+            ),
+            {"id": purchase_id},
+        )
 
 
 def _bought(
