@@ -25,6 +25,7 @@ from apps.api.agents.service import (
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.lead_dial import place_lead_call
@@ -1697,6 +1698,86 @@ async def _lost_report_with_audio(
         == "call:copied+transfer:none_offered"
     )
     return call, key
+
+
+async def _file(handle: str, *, last_try: bool = False) -> None:
+    """The call through ingest and the post-call pipeline, as the queue would run them.
+    `last_try`: the run that stops waiting for words and files what there is."""
+    queued: list[dict[str, Any]] = []
+
+    async def kept(job: str, payload: dict[str, Any], **kwargs: Any) -> str:
+        queued.append(payload)
+        return "queued"
+
+    real = pipeline.enqueue
+    pipeline.enqueue = kept  # type: ignore[assignment]
+    try:
+        await pipeline.ingest_engine_event(
+            {}, {"engine": "pipecat", "execution_id": handle, "source": "voice_call"}
+        )
+    finally:
+        pipeline.enqueue = real  # type: ignore[assignment]
+    assert queued, "a settled call is handed to the pipeline"
+    ctx = {"job_try": WORKER_MAX_TRIES} if last_try else {}
+    await pipeline.run_post_call_pipeline(ctx, queued[-1])
+
+
+async def test_a_report_after_the_sweep_closed_the_call_files_it_once(
+    place: Place,
+    loop: httpx.AsyncClient,
+    s3: FakeS3,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sweep files a call whose report is late at the carrier's length; the report then
+    brings the words. The second filing must not charge again, add a lead or a recording, or
+    keep the empty reading."""
+    monkeypatch.setattr(pipeline, "get_engine", PipecatEngine)
+    opened = await rings(loop, place.e164)
+    handle, carrier_call = opened["engine_call_id"], opened["_carrier_call_id"]
+    tenant, call = records.parse_call_ref(handle)
+    s3.objects[recording_key(tenant, call)] = b"RIFF"
+    over = {"CallUUID": carrier_call, "CallStatus": "completed", "Duration": "140"}
+    assert await callback(handle, over) == "awaiting_report"
+    await set_call(
+        handle,
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
+    )
+    await voice_calls.sweep_voice_calls({})
+    assert (await records.read_call(handle)).cause == "report_lost"
+    await _file(handle, last_try=True)
+
+    async def counts() -> tuple[int, int, int, Any]:
+        async with tenant_session(tenant) as session:
+            usage = (
+                await session.execute(
+                    text("SELECT count(*) FROM usage_events WHERE call_id = :c"), {"c": call}
+                )
+            ).scalar_one()
+            leads = (
+                await session.execute(
+                    text("SELECT count(*) FROM leads WHERE tenant_id = :t"), {"t": tenant}
+                )
+            ).scalar_one()
+            turns = (
+                await session.execute(
+                    text("SELECT count(*) FROM transcript_turns WHERE call_id = :c"), {"c": call}
+                )
+            ).scalar_one()
+            recording = (
+                await session.execute(
+                    text("SELECT recording_url, duration_s FROM calls WHERE id = :c"),
+                    {"c": call},
+                )
+            ).one()
+        return int(usage), int(leads), int(turns), tuple(recording)
+
+    usage, leads, turns, (recording, seconds) = await counts()
+    assert usage >= 1 and leads == 1 and turns == 0 and recording and seconds == 140
+
+    assert (await report(loop, handle)).status_code == 200
+    await _file(handle)
+    assert await counts() == (usage, 1, 2, (recording, 140))
 
 
 async def test_audio_of_a_call_nobody_reported_is_played_kept_and_deleted_on_time(
