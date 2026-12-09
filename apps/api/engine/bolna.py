@@ -1708,7 +1708,20 @@ class BolnaEngine:
             return RecallOutcome.ALREADY_RUNNING
         if current.raw_status not in _UNDIALLED:
             return RecallOutcome.UNKNOWN
-        data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
+        try:
+            data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
+        except EngineRejectedError as exc:
+            if exc.vendor_status != 400:
+                raise
+            # Its one refusal is "unexpected error" (`calls/stop_call.md`): a dial that began
+            # between the read and the stop is told by its status that it rang, not filed as a
+            # stop that failed. One still waiting was not stopped, and that is raised.
+            after = await self.get_execution(call_id)
+            if after.raw_status in _DIALLED:
+                return RecallOutcome.ALREADY_RUNNING
+            if after.raw_status in _UNDIALLED:
+                raise
+            return RecallOutcome.UNKNOWN
         stopped = (_text(data.get("status")) or "").lower() == "stopped"
         return RecallOutcome.PREVENTED if stopped else RecallOutcome.UNKNOWN
 

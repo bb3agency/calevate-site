@@ -10,8 +10,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import httpx
 import pytest
 from apps.api.db.session import tenant_session
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers import pipeline
 from calevate_shared.engine import RecallOutcome
 from calevate_shared.engine_scope import named_handle
@@ -138,3 +140,36 @@ async def test_a_recall_sends_a_stop_only_for_a_dial_still_waiting(
     execution = _held(double, status)
     assert await over(double).end_call(named_handle("bolna", execution)) is outcome
     assert bool(double.sent("POST", f"/call/{execution}/stop")) is stop_sent
+
+
+@pytest.mark.parametrize(
+    ("after", "outcome"),
+    [
+        ("initiated", RecallOutcome.ALREADY_RUNNING),
+        ("ringing", RecallOutcome.ALREADY_RUNNING),
+        ("failed", RecallOutcome.UNKNOWN),
+        ("queued", None),
+    ],
+)
+async def test_a_dial_that_began_between_the_read_and_the_stop_is_told_as_rung(
+    after: str, outcome: RecallOutcome | None
+) -> None:
+    """FAILS IF: Bolna's 400 to a stop on a dial that had just started ringing reaches the
+    recall as an error, which files the dial as one the platform refused to stop rather than
+    one already running. A dial still waiting after the refusal was not stopped and raises."""
+    double = BolnaDouble()
+    execution = _held(double, "queued")
+
+    def racing(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path.endswith("/stop"):
+            double.executions[execution]["status"] = after
+            return httpx.Response(400, json={"error": 400, "message": "unexpected error"})
+        return double(request)
+
+    engine = over(racing)
+    handle = named_handle("bolna", execution)
+    if outcome is None:
+        with pytest.raises(EngineRejectedError):
+            await engine.end_call(handle)
+    else:
+        assert await engine.end_call(handle) is outcome
