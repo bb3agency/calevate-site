@@ -25,6 +25,7 @@ from apps.api.agents.service import (
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.lead_dial import place_lead_call
 from apps.api.db.base import uuid7
@@ -77,6 +78,7 @@ from calevate_shared.voice_session import (
     ReportedTurn,
     VoiceSession,
 )
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from tests.conftest import (
     INSERT_HANDOFF_MEMBER_SQL,
@@ -1226,6 +1228,62 @@ async def test_a_hand_over_asked_again_while_the_first_is_with_the_phone_company
     answers = await asyncio.gather(first, second)
     assert [a.status_code for a in answers] == [409, 409]
     assert (await records.read_call(handle)).handed_over_at is None
+
+
+async def test_nothing_about_the_call_waits_on_the_phone_company_answering_a_hand_over(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The caller is moved as soon as the phone company acts, so the loop's report and the
+    carrier's callbacks can come before its answer to our request. They are not held up by it,
+    and they see the hand-over."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    asked = asyncio.Event()
+    answer = asyncio.Event()
+
+    async def moved_then_slow(*args: Any, **kwargs: Any) -> None:
+        asked.set()
+        await answer.wait()
+
+    monkeypatch.setattr(carrier, "hand_over", moved_then_slow)
+    first = asyncio.create_task(loop.post(f"{SESSIONS_PATH}/{handle}/hand-over"))
+    await asyncio.wait_for(asked.wait(), 10)
+    reported = await asyncio.wait_for(report(loop, handle, end_reason="handed_over"), 5)
+    assert reported.status_code == 200
+    over = {"CallUUID": call, "CallStatus": "completed", "Duration": "140", "AnswerTime": "x"}
+    assert await asyncio.wait_for(callback(handle, over), 5) == "awaiting_person"
+    answer.set()
+    assert (await first).status_code == 200
+    assert (await records.read_call(handle)).settled_at is None
+
+
+async def test_a_hand_over_marker_that_never_clears_or_cannot_be_kept_holds_nobody_long(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process that died while asking leaves its marker to expire, and a repeat answers from
+    the row then. Without Redis the hand-over still goes ahead and a repeat answers from the
+    row at once."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 200
+    row = await records.read_call(handle)
+    monkeypatch.setattr(service, "_ASKING_S", 0.3)
+    await get_redis().set(service._asking_key(row.id), "1", px=60_000)
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 200
+    await get_redis().delete(service._asking_key(row.id))
+
+    async def down(*args: Any, **kwargs: Any) -> None:
+        raise RedisError("down")
+
+    class _Down:
+        set = delete = exists = staticmethod(down)
+
+    monkeypatch.setattr(service, "get_redis", _Down)
+    second = await rings(loop, place.e164)
+    again = f"{SESSIONS_PATH}/{second['engine_call_id']}/hand-over"
+    assert [(await loop.post(again)).status_code for _ in range(2)] == [200, 200]
 
 
 async def test_a_broken_agents_callers_ring_the_clients_own_phone_at_once(
