@@ -44,6 +44,7 @@ from apps.api.agents.script_proposals import (
     part_label,
     script_diff,
 )
+from apps.api.campaigns import script_history
 from apps.api.campaigns.workspace import CampaignProposal, read_call_script, read_script_proposal
 from apps.api.copilot import run_control
 from apps.api.core.errors import ProblemError
@@ -267,11 +268,14 @@ async def ready_script(
     """The written draft Keep saves, read under the holder's row lock: the compare-and-set
     Keep is guarded by. A draft replaced, stopped or kept since the browser saw it is a 409,
     so an old screen can never put a script live that is no longer the one on offer; another
-    account's holder is a 404."""
+    account's holder is a 404. Keep saves the draft whole, so a script saved since the draft
+    was asked (someone else's, or one of Pip's passes) is refused as a stale editor's save
+    is (D-1100) rather than written over; the part-by-part review applies the draft to the
+    script as it now stands instead."""
     if kind == "campaign":
         row = (
             await session.execute(
-                text("SELECT script_proposal FROM campaigns WHERE id = :hid FOR UPDATE"),
+                text("SELECT script, script_proposal FROM campaigns WHERE id = :hid FOR UPDATE"),
                 {"hid": holder_id},
             )
         ).first()
@@ -279,7 +283,7 @@ async def ready_script(
         row = (
             await session.execute(
                 text(
-                    "SELECT script_proposal FROM inbound_lines "
+                    "SELECT script, script_proposal FROM inbound_lines "
                     "WHERE id = :hid AND archived_at IS NULL FOR UPDATE"
                 ),
                 {"hid": holder_id},
@@ -299,6 +303,12 @@ async def ready_script(
             "script_draft_not_ready",
             "Pip has not finished this draft.",
             remediation="Wait for it to appear, then keep it.",
+        )
+    if read_call_script(row.script) != proposal.base_script:
+        raise ProblemError.conflict(
+            script_history.SCRIPT_CHANGED_ELSEWHERE,
+            "The script was saved again after Pip started this draft.",
+            remediation="Choose Review part by part to add Pip's changes to the script as it is.",
         )
     return proposal.script
 
