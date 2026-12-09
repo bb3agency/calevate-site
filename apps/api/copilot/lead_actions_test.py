@@ -457,3 +457,16 @@ async def test_a_ticket_opens_nothing_for_another_account() -> None:
             headers=_headers(other_token, other_slug),
         )
     assert stolen.status_code == 404
+
+
+async def test_undo_of_a_view_whose_name_holds_digits_removes_it() -> None:
+    """The activity log keeps the arguments redacted, so a name with a number in it reads
+    back masked; Undo goes by the view's id, not its name."""
+    tenant_id, slug, token = await _make_tenant()
+    ran = await _run(
+        tenant_id, token, "lead_view_save", {"name": "Calls 9848012345", "lens": {"status": "new"}}
+    )
+    undone = await _undo(token, slug, ran.action_id)
+    assert undone.status_code == 200, undone.text
+    left = await _one(tenant_id, "SELECT count(*) FROM lead_saved_views")
+    assert left[0] == 0
