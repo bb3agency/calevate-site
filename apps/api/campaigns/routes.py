@@ -1578,21 +1578,9 @@ async def _update_settings(
         return await controls.update_draft(
             session, campaign_id=campaign_id, changes=changes, made_by=principal.user_id
         )
-    columns = [c for c in controls.EDITABLE if c in changes]
-    # JSON as text, so the put-back writes back exactly what was there.
-    before_values = (
-        await session.execute(
-            text(
-                "SELECT "
-                + ", ".join(
-                    f"CAST({c} AS text) AS {c}" if c in controls.JSON_COLUMNS else c
-                    for c in columns
-                )
-                + " FROM campaigns WHERE id = :c"
-            ),
-            {"c": campaign_id},
-        )
-    ).one()
+    before_values = await controls.editable_values(
+        session, campaign_id=campaign_id, columns=changes
+    )
     async with tenant_session(principal.tenant_id) as own:
         written = await controls.update_draft(
             own, campaign_id=campaign_id, changes=changes, made_by=principal.user_id
@@ -1604,19 +1592,7 @@ async def _update_settings(
     except ProblemError:
         # All or nothing: the refusal is the answer, so nothing sent with it stays saved.
         async with tenant_session(principal.tenant_id) as own:
-            await own.execute(
-                text(
-                    "UPDATE campaigns SET "
-                    + ", ".join(
-                        f"{c} = CAST(:{c} AS jsonb)"
-                        if c in controls.JSON_COLUMNS
-                        else f"{c} = :{c}"
-                        for c in columns
-                    )
-                    + ", updated_at = now() WHERE id = :c"
-                ),
-                {**before_values._asdict(), "c": campaign_id},
-            )
+            await controls.put_back_values(own, campaign_id=campaign_id, values=before_values)
             before = campaign_workspace.read_call_script(row[2])
             now = (await campaign_workspace.read_workspace(own, campaign_id)).script
             if before is not None and before != now:

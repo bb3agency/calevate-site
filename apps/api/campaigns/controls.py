@@ -25,6 +25,7 @@ THE TWO MONEY PAUSES BEHAVE DIFFERENTLY, ON PURPOSE.
 from __future__ import annotations
 
 import json
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
@@ -90,9 +91,6 @@ _EDITABLE = (
     "skip_recent_days",
 )
 _JSON_COLUMNS = frozenset({"calling_hours", "retry_policy"})
-#: The editable columns and which of them hold JSON, for a put-back of an edit (`routes`).
-EDITABLE = _EDITABLE
-JSON_COLUMNS = _JSON_COLUMNS
 
 #: What may change after a campaign has started (founder, 16 Nov 2026). Who it calls for,
 #: from which number and as which kind of call stay as launched: the compliance gate passed
@@ -188,6 +186,48 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
             script, old_name=was.name, new_name=new.name, business=was.business
         ),
         reason=agent_move.moved_reason(new.name),
+    )
+
+
+async def editable_values(
+    session: AsyncSession, *, campaign_id: UUID, columns: Collection[str]
+) -> dict[str, Any]:
+    """The editable columns named, as stored, JSON as text so `put_back_values` writes back
+    exactly what was there."""
+    picked: list[str] = []
+    for column in _EDITABLE:
+        if column not in columns:
+            continue
+        picked.append(f"CAST({column} AS text) AS {column}" if column in _JSON_COLUMNS else column)
+    if not picked:
+        return {}
+    row = (
+        await session.execute(
+            text(f"SELECT {', '.join(picked)} FROM campaigns WHERE id = :cid"),
+            {"cid": campaign_id},
+        )
+    ).one()
+    return dict(row._mapping)
+
+
+async def put_back_values(
+    session: AsyncSession, *, campaign_id: UUID, values: Mapping[str, Any]
+) -> None:
+    """Write back what `editable_values` read: an edit the engine refused keeps nothing."""
+    assignments: list[str] = []
+    for column in _EDITABLE:
+        if column not in values:
+            continue
+        assignments.append(
+            f"{column} = CAST(:{column} AS jsonb)"
+            if column in _JSON_COLUMNS
+            else f"{column} = :{column}"
+        )
+    if not assignments:
+        return
+    await session.execute(
+        text(f"UPDATE campaigns SET {', '.join(assignments)}, updated_at = now() WHERE id = :cid"),
+        {**{c: values[c] for c in values if c in _EDITABLE}, "cid": campaign_id},
     )
 
 
@@ -889,8 +929,6 @@ async def resume_campaigns_after_credit(session: AsyncSession, *, tenant_id: UUI
 
 
 __all__ = [
-    "EDITABLE",
-    "JSON_COLUMNS",
     "MAX_CONTACTS_PER_REMOVE",
     "MAX_LEADS_PER_ADD",
     "MAX_LEAVE_OUT",
@@ -903,9 +941,11 @@ __all__ = [
     "auto_pause",
     "delete_draft",
     "duplicate_campaign",
+    "editable_values",
     "leave_out",
     "left_out_people",
     "put_back",
+    "put_back_values",
     "remove_contacts",
     "resume_campaigns_after_credit",
     "stop_campaign",
