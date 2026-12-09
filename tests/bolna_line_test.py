@@ -184,6 +184,34 @@ async def test_a_waiting_call_is_stopped_by_bolna_and_an_ended_one_is_left(
 
 
 @pytest.mark.parametrize(
+    "refusal",
+    [
+        httpx.Response(400, json={"error": 400, "message": "unexpected error"}),
+        httpx.Response(200, json={"message": "done", "status": "queued"}),
+    ],
+)
+async def test_a_waiting_call_bolna_would_not_stop_is_never_reported_ended(
+    plivo: PlivoAccount, refusal: httpx.Response
+) -> None:
+    """FAILS IF: a stop Bolna refused, or answered without `stopped`, on a call that is still
+    waiting returns as if the call were ended: the owner is told it is over and their phone
+    rings anyway."""
+    vendor = BolnaDouble()
+    waiting = _live(vendor, "queued", hosted_telephony=False, provider="plivo")
+
+    def refusing(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path.endswith("/stop"):
+            return refusal
+        return vendor(request)
+
+    with pytest.raises(ProblemError) as refused:
+        await over(refusing).hang_up_call(waiting)
+    assert refused.value.code == "call_not_endable_yet"
+    assert vendor.executions[vendor_id(waiting)]["status"] == "queued"
+    assert plivo.sent == []
+
+
+@pytest.mark.parametrize(
     ("provider", "own_line", "keys", "offered"),
     [
         ("plivo", "plivo", True, True),
