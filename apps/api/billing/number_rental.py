@@ -517,24 +517,26 @@ async def covered_by_old_number(
         return False
     recorded_at, released_at, _priced, provider, old_id, tenant_id = row
     anchor = ist_date(recorded_at)
-    if released_at is None:
-        if number_holder_in_reach(provider):
+    if number_holder_in_reach(provider):
+        if released_at is None:
             return True
-        if period_start < anchor:
-            return False
-        paid_for = rental_ref(
-            UUID(str(old_id)),
-            billing_month_of_ist_date(rental_period_start(anchor, period_start)),
+        last = rental_period_start(anchor, ist_date(released_at))
+        months = (last.year - anchor.year) * 12 + last.month - anchor.month
+        return period_start < add_months(anchor, months + 1)
+    # Out of reach, released or not: its renewals since were skipped, so only a period that was
+    # actually collected covers, not merely the period it was given up in.
+    if period_start < anchor:
+        return False
+    paid_for = rental_ref(
+        UUID(str(old_id)),
+        billing_month_of_ist_date(rental_period_start(anchor, period_start)),
+    )
+    return bool(
+        await session.scalar(
+            text(_COLLECTED_SQL),
+            {"tid": tenant_id, "ref": paid_for, "kind": INVOICED_RENTAL_KIND},
         )
-        return bool(
-            await session.scalar(
-                text(_COLLECTED_SQL),
-                {"tid": tenant_id, "ref": paid_for, "kind": INVOICED_RENTAL_KIND},
-            )
-        )
-    last = rental_period_start(anchor, ist_date(released_at))
-    months = (last.year - anchor.year) * 12 + last.month - anchor.month
-    return period_start < add_months(anchor, months + 1)
+    )
 
 
 async def collect_number_rental(
