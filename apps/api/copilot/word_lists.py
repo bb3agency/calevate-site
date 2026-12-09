@@ -7,6 +7,8 @@ saying what its words are for.
 
 - `provider_spellings.json` — AI provider names spelled in Indian scripts; Pip's answers
   must not contain them (`identity.names_a_vendor`).
+- `planning_markers.json` — words that send a question to the planning model
+  (`model_tiers.route_tier`).
 """
 
 from __future__ import annotations
@@ -34,4 +36,11 @@ def provider_spellings() -> tuple[str, ...]:
     return tuple(word.casefold() for word in _strings(listed, "provider_spellings.json"))
 
 
-__all__ = ["provider_spellings"]
+@cache
+def planning_markers() -> tuple[str, ...]:
+    """The words that make a question a multi-step or scheduled one, as listed."""
+    listed = _load("planning_markers.json").get("markers")
+    return _strings(listed, "planning_markers.json")
+
+
+__all__ = ["planning_markers", "provider_spellings"]

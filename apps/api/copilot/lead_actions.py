@@ -328,6 +328,18 @@ async def _execute_view_save(
     )
 
 
+async def _view_state(session: AsyncSession, actor: ToolActor, view_id: UUID) -> dict[str, Any]:
+    row = (
+        await session.execute(
+            text("SELECT filters FROM lead_saved_views WHERE id = :id AND user_id = :uid"),
+            {"id": view_id, "uid": actor.user_id},
+        )
+    ).first()
+    if row is None:
+        return {"view_id": None}
+    return {"view_id": str(view_id), "filters": row[0]}
+
+
 async def _capture_view(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -335,21 +347,17 @@ async def _capture_view(
     found = await saved_views.find_view(session, user_id=actor.user_id, name=name)
     if found is None:
         return {"view_id": None}
-    row = (
-        await session.execute(
-            text("SELECT filters FROM lead_saved_views WHERE id = :id AND user_id = :uid"),
-            {"id": found.id, "uid": actor.user_id},
-        )
-    ).first()
-    return {"view_id": str(found.id), "filters": None if row is None else row[0]}
+    return await _view_state(session, actor, found.id)
 
 
 async def _invert_view(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
+    """By the view's id in the captured state: the log keeps the name only redacted, and a
+    name with a number in it would no longer find the view."""
     after = record.result_state
     view_id = after.get("view_id")
     if view_id is None:
         raise UndoRefusedError("that view no longer exists")
-    live = await _capture_view(session, actor, record.args)
+    live = await _view_state(session, actor, UUID(str(view_id)))
     if live != after:
         raise UndoRefusedError("that view was changed since, so it was left as it is")
     before = record.prior_state

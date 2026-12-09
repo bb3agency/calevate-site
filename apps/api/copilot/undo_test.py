@@ -241,3 +241,28 @@ def test_redacted_args_keep_ids_and_drop_phone_numbers() -> None:
     cleaned = action_log.redact_args({"lead_id": lead, "body": "call me on 9876543210"})
     assert cleaned["lead_id"] == lead
     assert "9876543210" not in cleaned["body"]
+
+
+async def test_a_repeated_question_s_receipt_offers_the_original_s_undo() -> None:
+    """The same question sent twice replays the first receipt, window included, so the
+    second card still offers the Undo the first change has."""
+    tenant_id, slug, token = await _make_tenant()
+    lead_id = await _lead_of(tenant_id)
+    args = json.dumps({"lead_id": str(lead_id), "status": "won"})
+    seed = f"undo-replay-{uuid.uuid4()}"
+    principal = _principal(tenant_id, _user_of(token))
+    first = await write_tools.run_immediate(
+        "lead_set_status", args, principal=principal, seed=seed, ip=None
+    )
+    again = await write_tools.run_immediate(
+        "lead_set_status", args, principal=principal, seed=seed, ip=None
+    )
+    assert again.applied is False
+    assert again.action_id == first.action_id
+    assert first.undoable_until is not None
+    assert again.undoable_until == first.undoable_until
+    async with _client() as http:
+        undone = await http.post(
+            f"/v1/copilot/actions/{again.action_id}/undo", headers=_headers(token, slug)
+        )
+    assert undone.status_code == 200, undone.text

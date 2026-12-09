@@ -327,7 +327,9 @@ export interface CopilotAction {
   action_id?: string | null;
   /**
    * Until when Undo is offered — an ISO instant — or `null` when there is nothing to undo
-   * (`applied: false`). The receipt hides its Undo button once this has passed.
+   * (a change that moved nothing). A question asked again replays the first receipt with
+   * `applied: false` and the first change's window. The receipt hides its Undo button once
+   * this has passed.
    */
   undoable_until?: string | null;
 }

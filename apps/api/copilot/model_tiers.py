@@ -25,8 +25,9 @@ paid model has to be one a reader can predict:
                  it contains a MULTI-STEP or ROUTINE marker (`PLANNING_MARKERS`)
     fast      ⇐  everything else
 
-The markers are English (and Tenglish) words. A Telugu- or Hindi-script request reaches the
-planning tier through length or numbered steps, and otherwise runs on the fast tier — which
+The markers are English (and Tenglish) words, kept in `planning_markers.json`. A Telugu- or
+Hindi-script request reaches the planning tier through length or numbered steps, and
+otherwise runs on the fast tier — which
 still has every tool and the same turn budget, so the cost of a miss is a weaker plan, not
 a refusal.
 """
@@ -37,6 +38,7 @@ import re
 from typing import Final, Literal
 
 from apps.api.agents.assist_leg import google_leg_for
+from apps.api.copilot import word_lists
 from apps.api.core.settings import get_settings
 from apps.workers.extraction import TenantModelLeg
 
@@ -45,34 +47,9 @@ ModelTier = Literal["fast", "planning"]
 #: A question this long is a brief, not a lookup.
 LONG_QUESTION_CHARS: Final = 400
 
-#: Words that mean "do several things" or "do this on a schedule". Matched case-insensitively
-#: on word boundaries, so "plan" does not match "planet" and "every" matches "every day".
-PLANNING_MARKERS: Final[tuple[str, ...]] = (
-    "and then",
-    "after that",
-    "step by step",
-    "for each",
-    "for every",
-    "every day",
-    "every morning",
-    "every evening",
-    "every week",
-    "every monday",
-    "every friday",
-    "each morning",
-    "each day",
-    "each week",
-    "daily",
-    "weekly",
-    "routine",
-    "recurring",
-    "schedule",
-    "remind me",
-    "all my leads",
-    "all leads",
-    "all of my",
-    "in bulk",
-)
+#: Words that mean "do several things" or "do this on a schedule", from
+#: `calevate_shared/planning_markers.json` (`word_lists.planning_markers`).
+PLANNING_MARKERS: Final[tuple[str, ...]] = word_lists.planning_markers()
 
 _MARKER_RE: Final = re.compile(
     r"\b(?:" + "|".join(re.escape(marker) for marker in PLANNING_MARKERS) + r")\b",

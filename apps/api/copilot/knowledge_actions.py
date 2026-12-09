@@ -146,13 +146,29 @@ async def _execute_rename(
 async def _capture_rename(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> dict[str, Any]:
+    """The name, and the source's id for the inverse: the log keeps `item` only redacted.
+    Read from `item` alone, because the after-capture is also handed the produced
+    `kb_source_id`, which the action's own arguments do not admit."""
     del actor
-    _kind, _source, _upload, name = await _source_of(session, parse_args(_RenameArgs, args).item)
-    return {"name": name}
+    _kind, source_id, _upload, name = await _source_of(session, str(args.get("item", "")))
+    return {"name": name, "source_id": str(source_id)}
 
 
 async def _invert_rename(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
-    _kind, source_id, _upload, now = await _source_of(session, str(record.args["item"]))
+    recorded = record.result_state.get("source_id")
+    if recorded:
+        source_id = UUID(str(recorded))
+        found = (
+            await session.execute(
+                text("SELECT name FROM kb_sources WHERE id = :id"), {"id": source_id}
+            )
+        ).scalar()
+        if found is None:
+            raise UndoRefusedError("that item has been removed since, so it was left alone")
+        now = strip_invisible(str(found))
+    else:
+        # Recorded before the id was captured with the action.
+        _kind, source_id, _upload, now = await _source_of(session, str(record.args["item"]))
     if now != record.result_state.get("name"):
         raise UndoRefusedError("it has been renamed again since, so it was left alone")
     await store.rename_source(

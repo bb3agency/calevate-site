@@ -204,6 +204,9 @@ async def test_buying_a_number(monkeypatch: pytest.MonkeyPatch) -> None:
             number_id=uuid.uuid4(),
         )
     )
+    # Buying is offered only on an engine that sells clients their own number, which the
+    # test engine does not; the purchase tests switch it on the same way.
+    monkeypatch.setattr(engine_number_purchase, "clients_buy_numbers", lambda: True)
     monkeypatch.setattr(engine_number_purchase, "purchase_readiness", ready)
     monkeypatch.setattr(engine_numbers, "search_available", search)
     monkeypatch.setattr(engine_number_purchase, "purchase_engine_number", purchase)

@@ -225,3 +225,43 @@ async def test_a_note_put_back_over_an_unapproved_edit_lists_as_in_use_and_keeps
     assert edit["status"] == "pending_approval"
     assert [(n.id, n.state) for n in notes] == [(live_id, "in_use")]
     assert picked == [live_id]
+
+
+async def test_pip_rename_undo_goes_by_the_note_id_recorded_with_it(s3: FakeS3) -> None:
+    """The activity log keeps arguments redacted, so what it holds for `item` is not what
+    the action ran with; Undo finds the note by the id captured when the rename ran."""
+    import json
+
+    from apps.api.copilot import write_tools
+    from apps.api.core.context import Principal
+
+    del s3
+    tenant_id, _agent = await _tenant_with_published_agent()
+    note_id = await _note(tenant_id)
+    slug = await _slug(tenant_id)
+    owner_id, owner = await _member(tenant_id, "owner")
+    receipt = await write_tools.run_immediate(
+        "knowledge_rename",
+        json.dumps({"item": f"note:{note_id}", "name": "Car park"}),
+        principal=Principal(realm="client", user_id=owner_id, tenant_id=tenant_id, role="owner"),
+        seed=f"kb-undo-{uuid.uuid4()}",
+        ip=None,
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE copilot_actions SET args_redacted = CAST(:a AS jsonb) WHERE id = :id"),
+            {
+                "a": json.dumps({"item": "note:[redacted]", "name": "Car park"}),
+                "id": receipt.action_id,
+            },
+        )
+    async with _client() as http:
+        undone = await http.post(
+            f"/v1/copilot/actions/{receipt.action_id}/undo", headers=_h(owner, slug)
+        )
+    assert undone.status_code == 200, undone.text
+    async with tenant_session(tenant_id) as session:
+        name = (
+            await session.execute(text("SELECT name FROM kb_sources WHERE id = :i"), {"i": note_id})
+        ).scalar()
+    assert name == "Parking"
