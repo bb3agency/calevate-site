@@ -869,7 +869,12 @@ _UNAVAILABLE: Final = HandOverAnswer("unavailable", HANDOFF_DEGRADED_SAY)
 
 async def hand_over(ref: str) -> HandOverAnswer:
     """Ring whoever is on duty and move the caller to them. The loop's audio ends when the phone
-    company takes the caller away, so its report follows with `handed_over`."""
+    company takes the caller away, so its report follows with `handed_over`.
+
+    The row stays locked until the phone company has answered, and the hand-over is written only
+    once it agreed. The loop asks again when its first asking times out, and a second asking that
+    read a hand-over still being asked would answer "connecting" for one that may yet be refused,
+    leaving the caller in silence until the loop gives up on it."""
     tenant_id, call_id = records.parse_call_ref(ref)
     async with tenant_session(tenant_id) as session:
         row = await records.load_call(session, call_id, lock=True)
@@ -888,6 +893,19 @@ async def hand_over(ref: str) -> HandOverAnswer:
         taker = await _taker(session, route.agent_id, agent)
         if taker is None or row.carrier_call_id is None:
             return _UNAVAILABLE
+        try:
+            await line.hand_over(
+                row.carrier_call_id,
+                ref=row.ref,
+                to=taker.destination_e164,
+                caller_id=facts.ours,
+                number=len(facts.parts) + 1,
+            )
+        except ProblemError as exc:
+            log.warning(
+                "voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code}
+            )
+            return _UNAVAILABLE
         if agent.forward is None:
             # A hand-over the client set up for itself. One made because the agent is broken is
             # not followed by a call-back from that same agent.
@@ -898,19 +916,6 @@ async def hand_over(ref: str) -> HandOverAnswer:
             ),
             {"id": call_id},
         )
-    try:
-        await line.hand_over(
-            row.carrier_call_id,
-            ref=row.ref,
-            to=taker.destination_e164,
-            caller_id=facts.ours,
-            number=len(facts.parts) + 1,
-        )
-    except ProblemError as exc:
-        log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
-        async with tenant_session(tenant_id) as session:
-            await _undo_attempt(session, row)
-        return _UNAVAILABLE
     return HandOverAnswer("connecting", taker.spoken_line, close=line.moves_on_close)
 
 
@@ -948,22 +953,6 @@ async def _record_attempt(session: AsyncSession, row: CallRow, agent_id: UUID, t
             "cid": row.id,
             "to": to,
         },
-    )
-
-
-async def _undo_attempt(session: AsyncSession, row: CallRow) -> None:
-    await session.execute(
-        text("UPDATE voice_calls SET handed_over_at = NULL, updated_at = now() WHERE id = :id"),
-        {"id": row.id},
-    )
-    await session.execute(
-        text(
-            "DELETE FROM handoff_attempts "
-            "WHERE source_execution_id = :ecid AND outcome = 'started' "
-            # The record is one per call, and an earlier try that did ring somebody is in it.
-            "AND NOT :tried"
-        ),
-        {"ecid": row.ref, "tried": bool(row.facts().parts)},
     )
 
 

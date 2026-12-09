@@ -1180,6 +1180,34 @@ async def test_a_hand_over_nobody_can_take_says_so(
         ).scalar_one() == 0
 
 
+async def test_a_hand_over_asked_again_while_the_first_is_with_the_phone_company_waits_for_it(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loop asks again when its first asking times out. A first that the phone company then
+    refuses must not leave the second told "connecting": the caller would sit in silence until
+    the loop gives up on the transfer and hangs up on them."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    asked = asyncio.Event()
+    answer = asyncio.Event()
+
+    async def slow_then_refused(*args: Any, **kwargs: Any) -> None:
+        asked.set()
+        await answer.wait()
+        raise EngineRejectedError(status=503)
+
+    monkeypatch.setattr(carrier, "hand_over", slow_then_refused)
+    first = asyncio.create_task(loop.post(f"{SESSIONS_PATH}/{handle}/hand-over"))
+    await asyncio.wait_for(asked.wait(), 10)
+    second = asyncio.create_task(loop.post(f"{SESSIONS_PATH}/{handle}/hand-over"))
+    await asyncio.sleep(0.3)
+    answer.set()
+    answers = await asyncio.gather(first, second)
+    assert [a.status_code for a in answers] == [409, 409]
+    assert (await records.read_call(handle)).handed_over_at is None
+
+
 async def test_a_broken_agents_callers_ring_the_clients_own_phone_at_once(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
 ) -> None:
