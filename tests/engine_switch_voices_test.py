@@ -233,6 +233,59 @@ async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_co
     assert await move("thinnest", on_bolna) == own
 
 
+async def test_the_client_is_shown_the_voice_its_callers_hear_after_a_move(
+    voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Moved to Bolna, the agent speaks the stand-in while its own ThinnestAI voice stays on
+    file for the way back: its page and its voice panel name the stand-in, not the voice nobody
+    hears any more. An agent still on ThinnestAI is shown its own."""
+    from apps.api.agents import publishing, roster
+
+    tenant_id, agent_id, _ = await _tenant()
+    own = await _add(voices, f"t{uuid.uuid4().hex[:8]}", gender="female", accent="te")
+    stand_in = await _add(voices, _sarvam("heard"), gender="female", accent="te")
+    async with tenant_session(tenant_id) as session:
+        await engine_voices.record_voice_move(
+            session, tenant_id=tenant_id, agent_id=agent_id, from_voice=own, to_voice=stand_in
+        )
+        await session.execute(
+            text(
+                "UPDATE agents SET status = 'live', engine_voice_id = :v, tts_voice = NULL, "
+                "engine_agent_ref = :ref WHERE id = :aid"
+            ),
+            {"v": own, "ref": f"bolna:{uuid.uuid4()}", "aid": agent_id},
+        )
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+
+    async def shown() -> tuple[str | None, str | None, str]:
+        async with tenant_session(tenant_id) as session:
+            out = await roster.agent_by_id(session, agent_id)
+            listed = {a.id: a for a in await roster.list_agents(session)}[agent_id]
+        assert out is not None and listed.engine_voice_id == out.engine_voice_id
+        state = await publishing.pending_state_for(tenant_id=tenant_id, agent_id=agent_id)
+        assert state.voice.configured is not None
+        return out.engine_voice_id, state.voice.configured.voice_id, state.voice.headline
+
+    labels = {r.voice_id: r.label for r in await _catalogue_rows()}
+    page, panel, headline = await shown()
+    assert (page, panel) == (stand_in, stand_in)
+    assert str(labels[stand_in]) in headline
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = :ref WHERE id = :aid"),
+            {"ref": f"agent_{uuid.uuid4().hex[:12]}", "aid": agent_id},
+        )
+    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    page, panel, _ = await shown()
+    assert (page, panel) == (own, own)
+
+
+async def _catalogue_rows() -> list[Any]:
+    async with untenanted_session() as session:
+        return list(await list_hosted_voices(session, scope="all"))
+
+
 async def test_the_preview_reads_the_engines_own_list_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

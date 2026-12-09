@@ -43,6 +43,7 @@ from apps.api.agents.engine_model_bands import (
     recorded_bands,
     with_recorded_bands,
 )
+from apps.api.agents.engine_voices import spoken_voice_id
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
     HostedVoiceRow,
@@ -221,6 +222,7 @@ async def _held_voice_off_offer(
         voice_id = (
             await scoped.execute(text(_AGENT_VOICE_SQL), {"aid": agent_id})
         ).scalar_one_or_none()
+        voice_id = await spoken_voice_id(scoped, agent_id=agent_id, voice_id=voice_id)
     if voice_id is None or any(row.voice_id == voice_id for row in offered):
         return None
     async with untenanted_session() as session:

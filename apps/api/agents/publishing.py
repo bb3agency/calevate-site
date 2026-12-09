@@ -561,12 +561,22 @@ _AGENT_SQL = (
     "LEFT JOIN prompt_versions l ON l.id = a.live_prompt_id "
     "WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
+_VOICE_LABEL_SQL: Final = text(
+    "SELECT COALESCE(display_label, label) FROM platform_voice_catalog WHERE voice_id = :vid"
+)
 
 
 async def _load(session: AsyncSession, agent_id: UUID) -> _AgentRow:
     row = (await session.execute(text(_AGENT_SQL), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
+    from apps.api.agents.engine_voices import spoken_voice_id
+
+    voice_id, voice_label = row[12], row[13]
+    heard = await spoken_voice_id(session, agent_id=agent_id, voice_id=voice_id)
+    if heard != voice_id:
+        voice_id = heard
+        voice_label = (await session.execute(_VOICE_LABEL_SQL, {"vid": heard})).scalar()
     return _AgentRow(
         status=str(row[0]),
         engine_agent_ref=row[1],
@@ -580,8 +590,8 @@ async def _load(session: AsyncSession, agent_id: UUID) -> _AgentRow:
         live_tts_provider=row[9],
         verify_state=str(row[10]),
         verified_at=row[11],
-        engine_voice_id=row[12],
-        engine_voice_label=row[13],
+        engine_voice_id=voice_id,
+        engine_voice_label=voice_label,
         engine_rate_key=row[14],
     )
 

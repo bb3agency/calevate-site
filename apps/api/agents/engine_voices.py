@@ -36,7 +36,7 @@ from apps.api.billing.engine_minutes import attested_rate_keys
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
-from apps.api.engine import acting_engine_name, get_engine
+from apps.api.engine import acting_engine_name, get_engine, on_engine
 from apps.api.engine.acting import moving_engine
 from apps.api.engine.hosted_platform import engine_platform_label
 
@@ -96,6 +96,20 @@ async def voice_here(session: AsyncSession, *, agent_id: UUID, voice_id: str | N
     if voice_id is None or await _usable_here(session, [voice_id], engine=engine):
         return voice_id
     return await _paired(session, agent_id=agent_id, voice_id=voice_id, engine=engine) or voice_id
+
+
+async def spoken_voice_id(
+    session: AsyncSession, *, agent_id: UUID, voice_id: str | None
+) -> str | None:
+    """The voice this agent's callers hear: `voice_here` on the engine it works on. The column
+    keeps the agent's own choice so that it comes back with the agent, so every screen that
+    names the agent's voice reads it through here, or it names a voice nobody hears."""
+    from apps.api.agents.where_it_works import engine_of_agent
+
+    if voice_id is None or parse_hosted_voice_id(voice_id) is None:
+        return voice_id
+    with on_engine(await engine_of_agent(session, agent_id=agent_id)):
+        return await voice_here(session, agent_id=agent_id, voice_id=voice_id)
 
 
 async def keeps_voice(session: AsyncSession, *, voice_id: str) -> bool:
@@ -201,5 +215,6 @@ __all__ = [
     "nearest",
     "record_voice_move",
     "settle_voice",
+    "spoken_voice_id",
     "voice_here",
 ]
