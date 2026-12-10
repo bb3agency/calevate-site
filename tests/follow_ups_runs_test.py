@@ -1136,16 +1136,14 @@ async def test_a_refusal_for_good_ends_the_run_and_a_stale_call_back_is_called_o
     ]
 
 
-async def test_a_trial_or_platform_refusal_ends_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_trial_refusal_ends_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps.api.compliance.service import DispatchDecision
     from apps.api.compliance.trial_access import TRIAL_DIAL_REFUSALS
-    from apps.api.engine.vendor_http import recipient_opted_out_error
     from apps.workers import callbacks as callback_worker
 
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _call_follow_up(tenant_id, agent_id)
     trial_rule = sorted(TRIAL_DIAL_REFUSALS)[0]
-    original_gate = callback_worker.check_dispatch
 
     async def _trial(*_a: Any, **_k: Any) -> DispatchDecision:
         return DispatchDecision(allowed=False, rule=trial_rule, reason="trial")
@@ -1156,18 +1154,6 @@ async def test_a_trial_or_platform_refusal_ends_the_run(monkeypatch: pytest.Monk
     await runner.drive(tenant_id, run_a)
     await _tick(tenant_id)
     assert (await _run_by_id(tenant_id, run_a))["end_reason"] == f"refused:{trial_rule}"
-
-    monkeypatch.setattr(callback_worker, "check_dispatch", original_gate)
-
-    async def _opted_out(*_a: Any, **_k: Any) -> str:
-        raise recipient_opted_out_error()
-
-    monkeypatch.setattr(callback_worker, "dispatch_call", _opted_out)
-    lead_b, _pb = await _lead(tenant_id, agent_id)
-    run_b = await _start(tenant_id, follow_up_id, lead_b)
-    await runner.drive(tenant_id, run_b)
-    await _tick(tenant_id)
-    assert (await _run_by_id(tenant_id, run_b))["end_reason"] == "do_not_call"
 
 
 async def test_a_call_step_with_no_agent_that_can_call_ends_the_run() -> None:

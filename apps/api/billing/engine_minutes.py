@@ -47,7 +47,8 @@ EngineRateKey = Literal["studio", "byok_llm_voice"]
 ENGINE_RATE_KEYS: Final[tuple[str, ...]] = get_args(EngineRateKey)
 
 #: The Clear minute's key and the Studio minute's.
-CLEAR_RATE_KEY: Final[EngineRateKey] = "studio"
+#: Also the band the Clear voices are listed under (`engine/catalogue.HostedVoiceBand`).
+CLEAR_RATE_KEY: Final = "studio"
 BYOK_LLM_VOICE_RATE_KEY: Final[EngineRateKey] = "byok_llm_voice"
 #: The rate keys of a minute spoken on our own Cartesia key: the Studio rung.
 OWN_VOICE_RATE_KEYS: Final[frozenset[str]] = frozenset({BYOK_LLM_VOICE_RATE_KEY})
@@ -79,7 +80,7 @@ _SIXTY: Final = Decimal(60)
 BAND_SOLD_ENGINES: Final = OWN_KEY_ENGINES
 
 
-def clear_rate_key(engine: str) -> EngineRateKey:
+def clear_rate_key(engine: str) -> Literal["studio"]:
     """The rate key `engine`'s Clear minute is priced under. Every engine on our own keys has one
     Clear voice provider, so its voices and routes read alike everywhere."""
     return CLEAR_RATE_KEY

@@ -41,7 +41,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
-from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
 from apps.api.crm.outcomes import normalise
@@ -70,7 +69,7 @@ AGAIN_WINDOW: Final = timedelta(days=30)
 
 #: Refusals that end a run as `do_not_call`: the person is on a list or said no.
 DO_NOT_CALL_RULES: Final = frozenset(
-    {"dnc", "no_consent", "consent_expired", NO_CONSENT_RECORD_RULE, *ENGINE_PERSON_REFUSALS}
+    {"dnc", "no_consent", "consent_expired", NO_CONSENT_RECORD_RULE}
 )
 
 EndReason = str

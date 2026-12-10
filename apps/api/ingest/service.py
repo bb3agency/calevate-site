@@ -64,7 +64,6 @@ from apps.api.compliance.models import (
     CALLBACK_CONSENT_WITHDRAWN_REASON,
     INQUIRY_CONSENT_WINDOW_DAYS,
 )
-from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
@@ -997,12 +996,10 @@ async def ingest_lead(
         return {"lead_id": resolved_lead, "dispatched": None, "call_id": unconfirmed.call_id}
     except ProblemError as refused:
         retry_soon = refused.code in LINE_REFUSALS or refused.kind == "transient"
-        if refused.code in ENGINE_PERSON_REFUSALS or (
-            refused.code != CALLING_HOURS_RULE and not retry_soon
-        ):
+        if refused.code != CALLING_HOURS_RULE and not retry_soon:
             # Nothing rang (`dispatch_call` raises `DialUnconfirmedError` whenever the phone
-            # may be ringing): the voice platform will not call this person, or refused the
-            # dial for a reason a resend would meet again (its balance, the agent's setup).
+            # may be ringing): the dial was refused for a reason a resend would meet again
+            # (the platform's balance, the agent's setup).
             # Recorded like a gate refusal and committed: raising would roll back the lead
             # this delivery already wrote, and the push and Meta receivers ack a refusal,
             # so the enquiry would be lost for good.

@@ -390,26 +390,6 @@ class EngineRejectedError(ProblemError):
         return self.vendor_status == 404
 
 
-#: A dial the VENDOR refused because the person opted out with it or is on its own
-#: do-not-call list. A fact about the person, not the account: a batch dialler settles the
-#: contact rather than re-asking every thirty minutes for ever, and nothing rang
-#: (`agents.service.DIAL_NOT_PLACED_CODES`).
-RECIPIENT_OPTED_OUT_CODE = "engine_recipient_opted_out"
-
-
-def recipient_opted_out_error() -> ProblemError:
-    """`engine_recipient_opted_out`: the voice platform will not call this person. A refusal
-    about one person and not an alarm, so a 4xx kind and no `failure_stage`."""
-    return ProblemError(
-        kind="business_rule",
-        code=RECIPIENT_OPTED_OUT_CODE,
-        title="This person cannot be called",
-        detail="The voice platform has this number marked as not to be called, so the call "
-        "was not placed.",
-        remediation="Remove the number from the campaign or lead list.",
-    )
-
-
 class EngineRateLimitedError(ProblemError):
     """`engine_rate_limited`, carrying the vendor's `Retry-After` when it sent one.
 
@@ -1023,7 +1003,6 @@ __all__ = [
     "ENGINE_UNREACHABLE_CODE",
     "INSUFFICIENT_BALANCE_REASONS",
     "LINES_BUSY_CODE",
-    "RECIPIENT_OPTED_OUT_CODE",
     "REQUEST_REFUSED_STATUSES",
     "REQUEST_TIMEOUT_S",
     "THROTTLE_BASE_S",
@@ -1035,7 +1014,6 @@ __all__ = [
     "EngineRejectedError",
     "assert_safe_vendor_path",
     "lines_busy_error",
-    "recipient_opted_out_error",
     "request_never_sent",
     "throttle_delay_s",
     "unreachable_error",

@@ -36,7 +36,7 @@ from apps.api.agents.hosted_voices import (
 )
 from apps.api.agents.own_model import own_model_of_choice
 from apps.api.agents.voice_offer import tts_price_is_billable
-from apps.api.billing.engine_minutes import BASE_RATE_KEY, EngineRateKey, attested_rate_keys
+from apps.api.billing.engine_minutes import EngineRateKey, attested_rate_keys, clear_rate_key
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.engine.catalogue import HostsVoices
@@ -180,7 +180,8 @@ async def require_engine_choice(
     if model_id is not None:
         raise _not_offered(MODEL_CHOICE_NOT_OFFERED, "language model")
     if voice_id is None:
-        return BASE_RATE_KEY
+        # A draft with no voice yet: priced as the Clear minute, the rung every voice starts on.
+        return clear_rate_key(engine.name)
     attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
     choice = await _check_voice(
         session,

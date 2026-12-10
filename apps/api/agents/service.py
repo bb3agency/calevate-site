@@ -228,7 +228,6 @@ from apps.api.compliance.dnc_recall import (
     enqueue_erasure_recall,
 )
 from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE, hold_person
-from apps.api.compliance.platform_dnc import PLATFORM_DNC_BLOCK_CODE, platform_dnc_refusal
 from apps.api.compliance.trial_access import (
     TRIAL_MIN_CALL_SECONDS,
     TRIAL_STUDIO_MINUTES_USED_RULE,
@@ -281,7 +280,6 @@ from apps.api.engine.outage import (
 from apps.api.engine.publish_view import publish_digest
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
-    RECIPIENT_OPTED_OUT_CODE,
     EngineRateLimitedError,
     EngineRejectedError,
     request_never_sent,
@@ -374,13 +372,6 @@ DIAL_NOT_PLACED_CODES = frozenset(
         CALL_LINES_BUSY_RULE,
         # Another dial to this person is on (`pacing.hold_person`), raised there too.
         PERSON_ON_A_CALL_RULE,
-        # The voice platform refused to call this person (opted out with it, or on its own
-        # do-not-call list): refused before dialling, and person-level
-        # (`compliance.service.PERSON_LEVEL_REFUSALS`), so the contact is settled.
-        RECIPIENT_OPTED_OUT_CODE,
-        # The same refusal when only the voice platform's shared list blocks the person
-        # (D-691, `compliance/platform_dnc.py`).
-        PLATFORM_DNC_BLOCK_CODE,
         # No number of the client's this call can ring from, raised before the intent row.
         CLIENT_NUMBER_UNAVAILABLE_RULE,
         # The holder is the retired engine's (`_on_the_dialled_engine`), before the intent row.
@@ -6823,19 +6814,6 @@ async def dispatch_call(
         # `on_reserved` wrote are already committed, which is precisely what makes that
         # cancellation survivable — the contact stays `dialing` pointing at an
         # unconfirmed call, and `_reap_stuck_dialing` settles it without a second ring.
-        platform_block = await platform_dnc_refusal(
-            session, exc, tenant_id=tenant_id, phone_e164=phone_e164
-        )
-        if platform_block is not None:
-            # Only the voice platform's shared list blocks this person (D-691): nothing
-            # rang, and our own list is left as it is.
-            await _close_unplaced_dial(
-                tenant_id,
-                call_id=call_id,
-                code=platform_block.code,
-                vendor_status=exc.vendor_status if isinstance(exc, EngineRejectedError) else None,
-            )
-            raise platform_block from exc
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         if engine_capped and isinstance(exc, EngineRateLimitedError):
             await start_dial_backoff(exc.retry_after_s)
