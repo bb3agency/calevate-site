@@ -32,7 +32,6 @@ from apps.api.billing.number_rental import ist_date, rental_period_start, today_
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import committed_value
-from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session
 from apps.api.engine.number_shapes import digits
 
@@ -140,12 +139,6 @@ async def live_tenants() -> list[UUID]:
 PLATFORM_LINE_KEYS: Final = ("trial_caller_number", "forwarding_test_second_number")
 
 
-def trial_number_ref() -> str | None:
-    """The shared trial number's digits, or None while the console names none."""
-    number = get_settings().trial_caller_number
-    return digits(number) if number else None
-
-
 async def platform_lines(session: AsyncSession) -> frozenset[str]:
     """The digits of every number Calevate's own test calls ring from: the shared free-trial
     number (D-697) and the forwarding test's second number (D-746). Each is lent per test
@@ -171,6 +164,5 @@ __all__ = [
     "live_tenants",
     "platform_lines",
     "price_recorded_number",
-    "trial_number_ref",
     "wanted_attachment",
 ]
