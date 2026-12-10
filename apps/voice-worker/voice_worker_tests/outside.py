@@ -56,21 +56,30 @@ _EXOTEL_PARAMETERS_MAX = 256
 Stream = tuple[str, dict[str, str]]
 
 
-def plivo_signed(url: str) -> dict[str, str]:
-    """Plivo's signature over a stream address it opens: HMAC-SHA256 under the account token of
-    the URL with its query sorted by name, a dot and the nonce, in Base64 (plivo-python
-    `plivo/utils/signature_v3.py`, read 10 Dec 2026). The token is the walk's own
+def plivo_signed(url: str, params: dict[str, Any] | None = None) -> dict[str, str]:
+    """Plivo's signature over a request it makes: HMAC-SHA256 under the account token of the URL
+    with its query sorted by name and, on a POST, every form field sorted by name after it, then a
+    dot and the nonce, in Base64 (plivo-python `plivo/utils/signature_v3.py`, read 10 Dec 2026).
+    `params` None is a GET or a stream's opening. The token is the walk's own
     (`scripts/walk_own_loop.py`)."""
     token = os.environ.get("PLIVO_AUTH_TOKEN", "")
     parts = urlsplit(url)
     query = parse_qs(parts.query, keep_blank_values=True)
     signed = urlunsplit((parts.scheme, parts.netloc, unquote(parts.path), "", ""))
-    if query:
-        signed += "?" + "&".join(f"{name}={query[name][0]}" for name in sorted(query))
+    pairs = "&".join(f"{name}={query[name][0]}" for name in sorted(query))
+    if pairs or params:
+        signed += f"?{pairs}"
+    if pairs and params:
+        signed += "."
+    if params:
+        signed += "".join(f"{name}{params[name]}" for name in sorted(params))
     nonce = uuid.uuid4().hex
-    made = hmac.new(token.encode(), f"{signed}.{nonce}".encode(), hashlib.sha256).digest()
+    made = base64.b64encode(
+        hmac.new(token.encode(), f"{signed}.{nonce}".encode(), hashlib.sha256).digest()
+    ).decode()
     return {
-        "X-Plivo-Signature-V3": base64.b64encode(made).decode(),
+        "X-Plivo-Signature-V3": made,
+        "X-Plivo-Signature-Ma-V3": made,
         "X-Plivo-Signature-V3-Nonce": nonce,
     }
 
@@ -197,11 +206,12 @@ class PhoneCompany:
         return self.people.get(_digits(number), Person())
 
     async def _tell(self, line: Line, url: str, fields: dict[str, Any]) -> httpx.Response | None:
-        """A callback, tried three times as Plivo does."""
+        """A callback, tried three times as Plivo does, and signed as Plivo signs every request."""
         where = urlsplit(url).path
         for number in range(3):
             try:
-                answered = await self._http.post(url, data=fields)
+                signed = plivo_signed(url, fields) if line.carrier == "plivo" else None
+                answered = await self._http.post(url, data=fields, headers=signed)
             except httpx.HTTPError as exc:
                 line.callbacks.append({"to": where, "error": type(exc).__name__})
             else:
