@@ -34,10 +34,8 @@ from apps.api.compliance.caller_memory import (
     CALLER_MEMORY_ATTESTATIONS,
 )
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings
 from apps.api.crm.attention import attention_queue
 from apps.api.db.session import tenant_session
-from calevate_shared.config import EngineName
 from calevate_shared.engine import (
     ENGINE_MEMORY_RULE,
     AgentConfig,
@@ -246,25 +244,6 @@ async def test_an_account_on_the_current_statement_is_not_asked() -> None:
     assert await _paused_item(tenant_id) is None
 
 
-@pytest.mark.parametrize(("engine", "recaps"), [("thinnest", True), ("bolna", False)])
-async def test_only_an_engine_keeping_the_memory_is_shown_as_recapping(
-    engine: EngineName, recaps: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """ThinnestAI recaps an earlier talk after the person's hello on its own. On Bolna the
-    agent is told our earlier calls and brings them up only when the person does
-    (`ENGINE_MEMORY_RULE`), so the screen must not promise the recap there. The screen asks
-    the engine the agent works on (`where_it_works.engine_of_ref`), and one that holds no engine
-    agent yet works on the selected engine, so the engine is selected here."""
-    tenant_id, agent_id, owner = await _tenant()
-    await set_caller_memory(tenant_id=tenant_id, agent_id=agent_id, enabled=True, attested_by=owner)
-    monkeypatch.setattr(get_settings(), "engine", engine)
-    async with tenant_session(tenant_id) as session:
-        shown = await agent_by_id(session, agent_id)
-    assert shown is not None
-    assert shown.caller_memory_available is True
-    assert shown.caller_memory_recaps is recaps
-
-
 async def test_re_accepting_records_the_new_version_and_resumes_every_agent() -> None:
     """Re-acceptance goes through the same switch, on an agent that is already on. It
     records the current version for the account, resumes memory, and walks the account's live
@@ -433,15 +412,15 @@ def _config(**overrides: object) -> AgentConfig:
 def test_an_agent_that_does_not_remember_carries_no_memory_section() -> None:
     """Absent entirely, which is every agent by default."""
     prompt = compose_engine_prompt(
-        _config(caller_memory_enabled=False, caller_memory_in_engine=True)
+        _config(caller_memory_enabled=False, caller_memory_from_our_calls=True)
     )
     assert ENGINE_MEMORY_RULE not in prompt
 
 
-def test_an_agent_that_remembers_on_the_engine_carries_only_the_engine_rule() -> None:
-    """The memory is the engine's (D-973); the prompt says only not to invent one."""
+def test_an_agent_told_our_earlier_calls_carries_the_memory_rule() -> None:
+    """The memory is our own calls' summaries (D-1098); the rule says when to use them."""
     prompt = compose_engine_prompt(
-        _config(caller_memory_enabled=True, caller_memory_in_engine=True)
+        _config(caller_memory_enabled=True, caller_memory_from_our_calls=True)
     )
     assert ENGINE_MEMORY_RULE in prompt
     assert prompt.index(ENGINE_MEMORY_RULE) < prompt.index(SCRIPT)
