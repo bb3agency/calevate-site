@@ -121,8 +121,8 @@ def refusals(saved: dict[str, str], left: Left) -> list[str]:
         found.append(
             f"ThinnestAI still has {left.working} agent(s), line(s), campaign(s) or number(s) "
             f"in our records and {left.calls} call(s), and nobody has said it is gone. Move "
-            "every agent and number to our own loop or Bolna, then press This engine is gone for ThinnestAI "
-            "on the release now running."
+            "every agent and number to our own loop or Bolna, then press This engine is gone "
+            "for ThinnestAI on the release now running."
         )
     if left.open_calls:
         found.append(

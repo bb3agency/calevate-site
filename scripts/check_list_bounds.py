@@ -1082,9 +1082,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/voices/hosted": BoundedByConstruction(
         by=(
             "the hosted rows of `platform_voice_catalog` (D-687): one per voice our own keys' "
-            "providers list (Sarvam for Clear, our Cartesia key for Studio). It takes no `limit` deliberately: it is "
-            "the operator's curation table, and a page of it would be a subset passing for "
-            "the whole. `scope` is a lens, not a page."
+            "providers list (Sarvam for Clear, our Cartesia key for Studio). It takes no "
+            "`limit` deliberately: it is the operator's curation table, and a page of it "
+            "would be a subset passing for the whole. `scope` is a lens, not a page."
         )
     ),
     "GET /v1/ops/tts-prices/plan-fees": BoundedByConstruction(
