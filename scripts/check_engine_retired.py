@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
+from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from calevate_shared.engine_scope import UNNAMED_HANDLE_PATTERN
 from sqlalchemy import text
@@ -108,6 +109,13 @@ async def what_is_left() -> Left:
     return total
 
 
+def counts_records(saved: dict[str, str], configured: str) -> bool:
+    """Whether unnamed handles in this database can be ThinnestAI's. Where the test double runs
+    (the engine saved on Switch engine, else `.env`'s, D-1121) they are its own
+    (`is_retired_handle`), so a CI or local database is not read as one ThinnestAI left behind."""
+    return (saved.get("engine") or configured) != "fake"
+
+
 def refusals(saved: dict[str, str], left: Left) -> list[str]:
     """Every reason this deploy must stop, as a sentence naming what to do. Pure."""
     found: list[str] = []
@@ -134,7 +142,7 @@ def refusals(saved: dict[str, str], left: Left) -> list[str]:
 
 async def main_async() -> int:
     saved = await saved_settings()
-    left = await what_is_left()
+    left = await what_is_left() if counts_records(saved, get_settings().engine) else Left()
     found = refusals(saved, left)
     for sentence in found:
         print(f"[engine_retired] {sentence}", file=sys.stderr)

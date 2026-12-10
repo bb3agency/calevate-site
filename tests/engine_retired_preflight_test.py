@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from scripts.check_engine_retired import Left, refusals
+from scripts.check_engine_retired import Left, counts_records, refusals
 
 
 def test_a_database_that_never_used_it_deploys() -> None:
@@ -31,3 +31,9 @@ def test_a_call_still_open_stops_it_even_once_closed() -> None:
         {"engine": "bolna", "closed_engines": "thinnest"}, Left(calls=2, open_calls=1)
     )
     assert "not settled" in only
+
+
+def test_unnamed_handles_are_the_test_doubles_where_it_runs() -> None:
+    assert counts_records({}, "fake") is False
+    assert counts_records({"engine": "pipecat"}, "fake") is True
+    assert counts_records({}, "bolna") is True
