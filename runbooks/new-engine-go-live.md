@@ -44,8 +44,8 @@ carriers and every provider have been proved only against doubles (`voice-worker
   - **Pipecat Cloud** in Mumbai (`ap-south`): `voice-worker.md`, "Start it on Pipecat Cloud". It needs
     our account there, and the deploy script cannot deploy it.
 
-  Either way the audio must end in India: Plivo refuses a call whose sound ends elsewhere (hang-up code
-  4590, `carriers.md`). This says what is still missing on our own server, at any point:
+  Either way the audio must end in India: Plivo refuses a call whose sound ends elsewhere (hang-up cause
+  2070 on the Voice API, `carriers.md`). This says what is still missing on our own server, at any point:
 
   ```
   cd /var/www/calevate
