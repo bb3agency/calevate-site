@@ -214,7 +214,7 @@ def _held(cfg: AgentConfig, greeting: str) -> AgentSnapshot:
 
 
 def test_the_read_back_accepts_a_woven_greeting_and_refuses_one_without_the_notice() -> None:
-    engine = FakeEngine(name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES)
+    engine = FakeEngine(name="bolna", capabilities=DICTATED_SPEECH_CAPABILITIES)
     woven = _cfg(WOVEN, ai=True, words=WOVEN_AI_WORDS)
     assert compose_first_utterance(woven) == WOVEN
     assert judge(engine, woven, _held(woven, WOVEN)).state == "applied"
@@ -335,13 +335,13 @@ async def test_the_writer_is_told_to_say_it_and_a_line_without_it_is_sent_back(
 
 
 @contextmanager
-def _on_thinnest() -> Iterator[None]:
+def _on_bolna() -> Iterator[None]:
     import apps.api.engine as engine_module
 
     reset_engine_cache()
     previous = dict(engine_module._instances)
     engine_module._instances["fake"] = FakeEngine(
-        name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES
+        name="bolna", capabilities=DICTATED_SPEECH_CAPABILITIES
     )
     try:
         yield
@@ -432,7 +432,7 @@ async def _weave(
 async def test_switching_on_speaks_the_sentence_until_pip_weaves_it_into_the_opening(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with _on_thinnest():
+    with _on_bolna():
         tenant_id, agent_id = await _agent(PLAIN)
         await set_account_notices(
             tenant_id=tenant_id,
@@ -458,7 +458,7 @@ async def test_an_opening_the_owner_saves_while_pip_writes_is_not_overwritten(
     in between is a new version, whose own publish asks for its own weave. The weave of the
     old line must not be applied over it."""
     owners = "Hello from Raghava Organics, the evening order desk."
-    with _on_thinnest():
+    with _on_bolna():
         tenant_id, agent_id = await _agent(PLAIN)
         await set_account_notices(
             tenant_id=tenant_id,
@@ -502,7 +502,7 @@ async def test_the_owner_sees_what_changed_and_can_put_their_line_back(
 ) -> None:
     """A-05 (founder, 5 Nov 2026): the woven line goes live, with what it replaced and an
     Undo; the line put back is not rewritten again and keeps the stored sentence."""
-    with _on_thinnest():
+    with _on_bolna():
         tenant_id, agent_id = await _agent(PLAIN)
         await set_account_notices(
             tenant_id=tenant_id,
@@ -532,7 +532,7 @@ async def test_the_owner_sees_what_changed_and_can_put_their_line_back(
 
 @pytest.mark.anyio
 async def test_switching_off_has_pip_take_the_notice_out(monkeypatch: pytest.MonkeyPatch) -> None:
-    with _on_thinnest():
+    with _on_bolna():
         tenant_id, agent_id = await _agent(WOVEN, WOVEN_AI_WORDS)
         async with tenant_session(tenant_id) as session:
             await session.execute(
