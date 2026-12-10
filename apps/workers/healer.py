@@ -42,8 +42,8 @@ from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import acting_engine_name, acting_for, acting_on, known_engine
-from apps.api.engine.health import SPIKE_THRESHOLD, PlatformStatus, ReportsPlatformStatus
+from apps.api.engine import acting_engine_name, acting_for, acting_on, engine_for
+from apps.api.engine.health import SPIKE_THRESHOLD
 from apps.api.healer import health, incidents, ledger, money, notices, proposals, protection
 from apps.api.healer import voice as voices
 from apps.api.healer.incidents import Incident
@@ -68,9 +68,7 @@ from apps.api.healer.playbooks import (
 )
 from apps.api.ops.maintenance import read_open_window
 from apps.api.reliability.engine_actions import check_agent_actions
-from apps.api.reliability.engine_webhooks import ensure_agent_webhook
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
-from apps.api.tenancy.engine_workspace import queue_workspace_provisioning, read_workspace_state
 from apps.workers import healer_watch, mistake_fix, voice_fallback
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk, rotating_page
 
@@ -495,22 +493,6 @@ async def _engine_failures(minutes: int, engine: str) -> int:
     return int(value)
 
 
-async def platform_status(engine: str) -> PlatformStatus | None:
-    """`engine`'s own reading of its health, or None when its adapter publishes none (only
-    ThinnestAI does). Never raises: the scorer must run whatever the status page does."""
-    adapter: object = known_engine(engine)
-    if not isinstance(adapter, ReportsPlatformStatus):
-        return None
-    try:
-        return await adapter.platform_status()
-    except Exception as exc:
-        log.warning(
-            "healer_platform_status_unreadable",
-            extra={"engine": engine, "error": type(exc).__name__},
-        )
-        return PlatformStatus(reachable=False)
-
-
 async def _watched_engines(also: Iterable[str]) -> list[str]:
     """The engines an outage is judged on: the selected one, every engine an agent, line or
     campaign of ours has not been moved off (D-1097), any that failed a request inside the
@@ -530,19 +512,6 @@ async def _watched_engines(also: Iterable[str]) -> list[str]:
         named = {str(e) for e in found}
     others = (named | set(also)) & SELECTABLE_ENGINES
     return [selected, *sorted(others - {selected})]
-
-
-def _status_words(status: PlatformStatus | None) -> str:
-    if status is None:
-        return "The platform publishes no status reading."
-    if not status.reachable:
-        return "The platform's own status reading did not answer."
-    if status.calls_operational:
-        return (
-            f"The platform reports itself operational ({status.reported}), so look at our "
-            "side first: webhook intake, the API key, our network."
-        )
-    return f"The platform itself reports a fault ({status.reported})."
 
 
 async def _detect_voice_domains(fleet: _FleetFindings, tally: Counter[str]) -> None:
@@ -618,24 +587,7 @@ async def _detect_outage(
 
 async def _detect_engine_outage(engine: str, broken: set[UUID], tally: Counter[str]) -> None:
     failures = await _engine_failures(OUTAGE_WINDOW_MIN, engine)
-    status = await platform_status(engine)
-    platform_says_down = status is not None and status.calls_operational is False
-    if status is not None and status.data_operational is False and not platform_says_down:
-        alert(
-            "CORE_LOGIC",
-            "engine_platform_status_degraded",
-            detail=(
-                f"{_status_words(status)} Calls are reported working; records such as call "
-                "results may arrive late. The reconciliation sweeps catch up once it clears."
-            ),
-            engine=engine,
-            episode=engine,
-        )
-    if (
-        len(broken) < OUTAGE_TENANTS
-        and failures < OUTAGE_ENGINE_FAILURES
-        and not platform_says_down
-    ):
+    if len(broken) < OUTAGE_TENANTS and failures < OUTAGE_ENGINE_FAILURES:
         return
     async with untenanted_session() as session:
         if engine in await incidents.open_outages(session):
@@ -659,7 +611,7 @@ async def _detect_engine_outage(engine: str, broken: set[UUID], tally: Counter[s
             detail=(
                 f"{len(broken)} client(s) with broken lines on this engine and {failures} failed "
                 f"requests to it in {OUTAGE_WINDOW_MIN} minutes. "
-                f"{_status_words(status)} Calls are never moved to another engine by "
+                "Calls are never moved to another engine by "
                 "themselves: if it will be hours, Switch engine shows whether another is ready. "
                 "Every line on this engine is being protected and the status page is posted."
             ),
@@ -1008,12 +960,6 @@ async def _act(incident: Incident, act: Act) -> None:
     )
 
 
-async def _act_webhooks(incident: Incident) -> str:
-    from apps.workers.engine_webhooks import reconcile_engine_webhooks
-
-    return await reconcile_engine_webhooks({"job_try": 1})
-
-
 async def _verify_alarm_quiet(incident: Incident) -> bool:
     """The alarm that woke the playbook has not recurred within its cooldown."""
     playbook = PLAYBOOK_BY_KEY[incident.playbook]
@@ -1028,24 +974,6 @@ async def _verify_alarm_quiet(incident: Incident) -> bool:
             )
         ).first()
     return row is None
-
-
-async def _act_workspace(incident: Incident) -> str:
-    if incident.tenant_id is None:
-        return "no_tenant"
-    async with tenant_session(incident.tenant_id) as session:
-        queued = await queue_workspace_provisioning(
-            session, tenant_id=incident.tenant_id, reopen=True
-        )
-    return "queued" if queued else "not_owed"
-
-
-async def _verify_workspace(incident: Incident) -> bool:
-    if incident.tenant_id is None:
-        return await _verify_alarm_quiet(incident)
-    async with tenant_session(incident.tenant_id) as session:
-        state = await read_workspace_state(session, incident.tenant_id)
-    return bool(state.active)
 
 
 async def _act_replay(incident: Incident) -> str:
@@ -1091,28 +1019,28 @@ async def _agent_refs(tenant_id: UUID, agent_id: UUID) -> list[str]:
 
 async def repair_agent_plumbing(tenant_id: UUID, agent_id: UUID) -> str:
     """Re-check and repair the parts of one agent that our own records decide, on each
-    engine agent that holds it: its call settings, its call-event endpoint and its in-call
-    actions. Never its script."""
+    engine agent that holds it: its call settings and its in-call actions. Never its script.
+    An engine agent of a retired engine (C2) is left alone."""
     refs = await _agent_refs(tenant_id, agent_id)
     if not refs:
         return "not_published"
     outcomes: list[str] = []
     for ref in refs:
+        if engine_for(ref) is None:
+            continue
         with acting_for(ref):
             engine = acting_engine_name()
             checked = await check_agent_settings(
                 tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
             )
-            async with tenant_session(tenant_id) as session:
-                webhook = await ensure_agent_webhook(session, engine=engine, engine_agent_ref=ref)
             actions = await check_agent_actions(
                 tenant_id=tenant_id, engine=engine, engine_agent_ref=ref
             )
         settings_outcome = (
             "unchecked" if checked is None else ("repaired" if checked.repaired else "clean")
         )
-        outcomes.append(f"settings={settings_outcome} webhook={webhook.outcome} actions={actions}")
-    return "; ".join(outcomes)
+        outcomes.append(f"settings={settings_outcome} actions={actions}")
+    return "; ".join(outcomes) or "not_published"
 
 
 async def _agent_reads_back(tenant_id: UUID, agent_id: UUID) -> bool:
@@ -1505,20 +1433,13 @@ async def _engine_outage(incident: Incident) -> None:
             incident, state="mitigated", next_in_s=5 * 60, outcome="held", attempted=True
         )
         return
-    quiet = await _engine_failures(QUIET_MINUTES, engine) == 0
-    # The engine's own word that calls are down opens this incident (`_detect_outage`), so
-    # it also keeps it open: with every line on it held few requests reach it, and a quiet
-    # error count alone would give the lines back into the fault, for the next scoring to
-    # hold them all again.
-    status = await platform_status(engine)
-    reports_down = status is not None and status.calls_operational is False
-    back = quiet and not reports_down
+    back = await _engine_failures(QUIET_MINUTES, engine) == 0
     await _record(
         playbook=incident.playbook,
         step="verify",
         outcome="ok" if back else "failed",
         incident_id=incident.id,
-        detail=f"engine={engine} platform_quiet={quiet} platform_reports_down={reports_down}",
+        detail=f"engine={engine} platform_quiet={back}",
     )
     if not back:
         # "held" re-arms the hold above, which a partial restore's "restoring" turned off.
@@ -1580,8 +1501,6 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
 
 
 _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
-    "engine_webhooks": _generic(_act_webhooks, _verify_alarm_quiet),
-    "workspace_retry": _generic(_act_workspace, _verify_workspace),
     "outbox_replay": _generic(_act_replay, _verify_dlq_empty),
     "agent_repair": _agent_repair,
     CALL_MISTAKE_FIX: mistake_fix.call_mistake_fix,

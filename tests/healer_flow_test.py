@@ -251,56 +251,6 @@ async def test_a_pause_keeps_where_a_held_line_is_so_it_is_given_back_after() ->
     assert after.state == "mitigated" and skips == 1
 
 
-async def test_an_outage_the_platform_still_reports_keeps_its_lines_held(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from apps.api.engine.health import PlatformStatus
-    from apps.workers import healer
-
-    async with untenanted_session() as session:
-        incident_id, _ = await incidents.open_incident(
-            session,
-            key=incidents.dedupe_key("engine_outage", uuid.uuid4()),
-            playbook="engine_outage",
-            trigger_code="engine_platform_outage",
-            scope="platform",
-        )
-        opened = await incidents.read_incident(session, incident_id)
-        assert opened is not None
-        assert await incidents.advance(
-            session, opened, state="mitigated", next_in_s=0, outcome="held", attempted=True
-        )
-        held = await incidents.read_incident(session, incident_id)
-    restores: list[int] = []
-
-    async def no_tenants() -> list[UUID]:
-        return []
-
-    async def restore_platform(_incident: Any, **_kw: Any) -> None:
-        restores.append(1)
-
-    async def quiet(_minutes: int, _engine: str) -> int:
-        return 0
-
-    async def says_down(_engine: str) -> PlatformStatus:
-        return PlatformStatus(reachable=True, calls_operational=False, reported="major")
-
-    monkeypatch.setattr(healer, "_platform_tenants", no_tenants)
-    monkeypatch.setattr(healer, "_restore_platform", restore_platform)
-    monkeypatch.setattr(healer, "_engine_failures", quiet)
-    monkeypatch.setattr(healer, "platform_status", says_down)
-    assert held is not None
-    await healer._engine_outage(held)
-    async with untenanted_session() as session:
-        after = await incidents.read_incident(session, incident_id)
-    # No platform errors because every line is held, but the platform says calls are down.
-    assert restores == []
-    assert after is not None and after.state == "mitigated" and after.last_outcome == "held"
-    async with untenanted_session() as session:
-        # An open outage holds every agent on its engine from the other tests' healers.
-        await incidents.close_by_person(session, incident_id)
-
-
 # --- the health score from real calls -------------------------------------------------------
 
 

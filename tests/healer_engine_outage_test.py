@@ -23,7 +23,6 @@ from uuid import UUID
 import pytest
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name
-from apps.api.engine.health import PlatformStatus
 from apps.api.healer import incidents, protection
 from apps.api.healer.incidents import Incident
 from apps.workers import healer
@@ -113,17 +112,6 @@ def _failures(monkeypatch: pytest.MonkeyPatch, by_engine: dict[str, int]) -> lis
     return asked
 
 
-def _no_status(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    asked: list[str] = []
-
-    async def status(engine: str) -> PlatformStatus | None:
-        asked.append(engine)
-        return None
-
-    monkeypatch.setattr(healer, "platform_status", status)
-    return asked
-
-
 async def _open_outages() -> dict[str, Incident]:
     async with untenanted_session() as session:
         return await incidents.open_outages(session)
@@ -170,7 +158,6 @@ async def test_an_outage_of_an_engine_not_selected_holds_only_the_agents_on_it(
     on_selected, selected_agent = await _answering("eo-s", f"agent_{uuid.uuid4().hex[:12]}")
     holds = _Holds(monkeypatch, [on_bolna, on_selected])
     _failures(monkeypatch, {"bolna": healer.OUTAGE_ENGINE_FAILURES})
-    statuses = _no_status(monkeypatch)
     monkeypatch.setattr(healer, "alert", lambda *a, **k: None)
 
     # Bolna is watched because it is failing; nothing here routes an agent to it.
@@ -178,7 +165,6 @@ async def test_an_outage_of_an_engine_not_selected_holds_only_the_agents_on_it(
     opened = await _open_outages()
     assert set(opened) == {"bolna"}, "the selected engine is healthy; only bolna's is open"
     assert opened["bolna"].dedupe_key == incidents.outage_key("bolna")
-    assert "bolna" in statuses
 
     assert await protection.outage_covers(on_bolna, bolna_agent)
     assert not await protection.outage_covers(on_selected, selected_agent)
@@ -196,7 +182,6 @@ async def test_the_lines_come_back_when_the_incidents_own_engine_is_quiet(
 ) -> None:
     on_bolna, bolna_agent = await _answering("eo-q", f"bolna:{uuid.uuid4().hex}")
     holds = _Holds(monkeypatch, [on_bolna])
-    statuses = _no_status(monkeypatch)
     async with untenanted_session() as session:
         incident_id, _ = await incidents.open_incident(
             session,
@@ -216,7 +201,7 @@ async def test_the_lines_come_back_when_the_incidents_own_engine_is_quiet(
         held = await incidents.read_incident(session, incident_id)
     assert held is not None and held.last_outcome == "held"
     await healer._engine_outage(held)
-    assert set(asked) == {"bolna"} and set(statuses) == {"bolna"}
+    assert set(asked) == {"bolna"}
     assert holds.restored == [bolna_agent]
     assert await _resolved(incident_id)
 
@@ -226,7 +211,6 @@ async def test_lines_stay_held_while_the_incidents_own_engine_still_fails(
 ) -> None:
     on_bolna, _agent = await _answering("eo-f", f"bolna:{uuid.uuid4().hex}")
     holds = _Holds(monkeypatch, [on_bolna])
-    _no_status(monkeypatch)
     _failures(monkeypatch, {"bolna": 1})
     async with untenanted_session() as session:
         incident_id, _ = await incidents.open_incident(
@@ -252,7 +236,6 @@ async def test_with_one_engine_every_line_is_held_as_before(
     third = uuid.uuid4()
     holds = _Holds(monkeypatch, [first, second])
     _failures(monkeypatch, {})
-    _no_status(monkeypatch)
     monkeypatch.setattr(healer, "alert", lambda *a, **k: None)
 
     await healer._detect_outage({selected: {first, second, third}}, Counter())
@@ -271,7 +254,7 @@ async def test_an_incident_opened_before_engines_were_named_still_resolves(
         await session.execute(
             text(
                 "INSERT INTO engine_switch_runs (id, from_engine, to_engine, status, "
-                "finished_at, created_at, updated_at) VALUES (:id, 'thinnest', 'bolna', "
+                "finished_at, created_at, updated_at) VALUES (:id, 'pipecat', 'bolna', "
                 "'done', :at, :at, :at)"
             ),
             {"id": run_id, "at": switched},
@@ -290,18 +273,17 @@ async def test_an_incident_opened_before_engines_were_named_still_resolves(
         legacy = await incidents.read_incident(session, incident_id)
         assert legacy is not None
         # Opened before the switch: the engine selected then was the one switched away from.
-        assert await incidents.outage_engine(session, legacy) == "thinnest"
+        assert await incidents.outage_engine(session, legacy) == "pipecat"
         # Opened after it: the engine it switched to.
         later = await incidents.selected_engine_at(session, datetime(2001, 1, 3, tzinfo=UTC))
         assert later == "bolna"
     try:
         holds = _Holds(monkeypatch, [])
-        _failures(monkeypatch, {"thinnest": healer.OUTAGE_ENGINE_FAILURES})
-        _no_status(monkeypatch)
+        _failures(monkeypatch, {"pipecat": healer.OUTAGE_ENGINE_FAILURES})
         monkeypatch.setattr(healer, "alert", lambda *a, **k: None)
-        # Still the thinnest outage: a scoring that finds thinnest failing opens no second one.
-        await healer._detect_outage({"thinnest": set()}, Counter())
-        assert {e: i.id for e, i in (await _open_outages()).items()} == {"thinnest": incident_id}
+        # Still the pipecat outage: a scoring that finds pipecat failing opens no second one.
+        await healer._detect_outage({"pipecat": set()}, Counter())
+        assert {e: i.id for e, i in (await _open_outages()).items()} == {"pipecat": incident_id}
 
         _failures(monkeypatch, {"bolna": 50})
         await healer._engine_outage(await _advance_to_held(legacy))
