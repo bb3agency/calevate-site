@@ -41,7 +41,7 @@ import json
 import math
 import re
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -154,7 +154,12 @@ from apps.api.engine.own_stack import (
     with_call_frame,
 )
 from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRateLimitedError,
+    EngineRejectedError,
+    vendor_request,
+)
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 
 log = get_logger(__name__)
@@ -522,6 +527,24 @@ def _dial_precondition(*, missing: str, detail: str, remediation: str) -> Proble
         detail=detail,
         remediation=remediation,
     )
+
+
+async def _before_ringing[T](read: Awaitable[T]) -> T:
+    """A read a dial makes before it asks Bolna to ring. Nothing has rung yet, so a failure is
+    refused as not placed: read as "it may have rung", a campaign contact would be finished for
+    good. A throttle is already a not-placed refusal and stays one, so the owner is not sent to
+    republish an agent that is fine."""
+    try:
+        return await read
+    except EngineRateLimitedError:
+        raise
+    except ProblemError as exc:
+        raise _dial_precondition(
+            missing="agent read",
+            detail="The voice platform did not answer while the call was being prepared, "
+            "so nobody was called.",
+            remediation="Try again in a minute. If it keeps failing, contact us.",
+        ) from exc
 
 
 def _base_language(tag: str, provider: str) -> str:
@@ -1696,7 +1719,7 @@ class BolnaEngine:
                 remediation="Give the agent a number that can place calls, then try again.",
             )
         raw = vendor_id(ref)
-        version = await self.placed_version(raw)
+        version = await _before_ringing(self.placed_version(raw))
         if version is None:
             raise _dial_precondition(
                 missing="placed version",
@@ -1707,7 +1730,7 @@ class BolnaEngine:
         values: dict[str, str | None] = {**variables}
         opening = fill_spoken_line(ctx.opening or "", values)
         if not opening:
-            agent = await self.read_agent(raw)
+            agent = await _before_ringing(self.read_agent(raw))
             held = _text(agent.get("agent_welcome_message")) or ""
             opening = fill_spoken_line(wire_text(held), values)
         if not opening:
