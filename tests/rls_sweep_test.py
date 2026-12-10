@@ -795,7 +795,7 @@ async def test_an_rls_exempt_table_refuses_an_untenanted_write(sweep: Sweep) -> 
     SUBTRACTING the exemptions.
 
     The untenanted seat is not hypothetical here: it is the one the drift sweeps
-    (`workers/engine_reconciliation`, `workers/kb_reconciliation`) and every other
+    (`workers/engine_reconciliation`) and every other
     tenant-less worker open, and the open arm was written down as deliberate BECAUSE
     those sweeps used it. They did not need it — b8e2d47f0c19 re-scoped the stamping to
     `tenant_session(candidate.tenant_id)` and kept only the batch READ untenanted — which

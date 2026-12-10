@@ -382,8 +382,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Every client's live agent is unwatched, so hard rule 5's "verified against the
     # engine on every drift sweep" has stopped being true platform-wide.
     "engine_drift_sweep_abandoned": "page",
-    "engine_kb_drift_detected": "attention",
-    "kb_drift_sweep_abandoned": "attention",
     # The alarm `core/alerting.py`'s own docstring names as "the alarm the whole system
     # exists to raise".
     "postcall_pipeline_stalled": "page",
@@ -945,9 +943,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Our margin, not a client's wallet: the engine is charging for synthesis we already
     # pay Cartesia for. Per call, re-derivable from `usage_events`, and correctable.
     "engine_billed_byok_tts": "attention",
-    "engine_kb_account_listing_incomplete": "attention",
-    "engine_kb_orphans_detected": "attention",
-    "kb_orphan_sweep_abandoned": "attention",
     # An owner's ID image held past its 30-day hold (D-692). Attention, not a page: the
     # next nightly tick retries, but a person's ID kept past its stated life is a broken
     # promise an operator should see the same day.
@@ -994,15 +989,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # cross-script questions keep missing those chunks. Degraded retrieval on one arm, and
     # the next tick re-selects the same rows by difference — attention, never a page.
     "kb_gloss_rekey_failed": "attention",
-    # A publish reached some of a client's agents and others kept the previous version
-    # (D-689). The catch-up converges it without anyone acting; attention, never a page.
-    "kb_fan_out_incomplete": "attention",
     "pinned_facts_not_delivered": "attention",
     # Pip's hourly notes pass (D-936) did not reach every account; the rest are next hour.
     "pip_notes_sweep_truncated": "attention",
-    # An archived agent's vendor copy of the client's knowledge would not come down. It
-    # stays claimed and the agent answers no calls, so it is billing and tidiness only.
-    "kb_retired_agent_copy_left": "attention",
     "caller_embed_unusable_response": "attention",
     "caller_embed_unmeterable": "attention",
     "caller_embed_worklist_failed": "attention",

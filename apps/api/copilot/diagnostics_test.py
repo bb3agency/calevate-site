@@ -245,8 +245,6 @@ async def test_an_account_with_no_knowledge_is_told_to_add_some() -> None:
     cause = _cause(result)
     assert cause.key == "added"
     assert cause.fix is not None and cause.fix.screen == "What your agents know"
-    on_agent = next(c for c in _dx(result).checks if c.key == "on_agent")
-    assert on_agent.status == "unknown"
 
 
 async def test_a_bad_id_is_a_sentence_the_model_can_act_on() -> None:

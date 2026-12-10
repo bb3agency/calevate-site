@@ -7,8 +7,7 @@ agent belongs to (`agents.reconciliation.route_holder`) and:
 1. the webhook sweep never switches off a route a line, campaign or test copy still holds;
 2. the drift sweep stamps a retiring ref `not_published` with no round trip and no repair;
 3. the settings check never repairs a ref that is not its holder's own;
-4. the knowledge sweep never scores a retiring ref, so it raises no `unaccounted` alarm;
-5. a campaign's held script is given back to an agent that holds no engine agent.
+4. a campaign's held script is given back to an agent that holds no engine agent.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """
@@ -26,8 +25,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound.publish import put_line_live
-from apps.api.kb.reconciliation import NOT_HELD, KbDriftCandidate, handles_if_no_publish_in_flight
-from apps.workers import engine_reconciliation, kb_reconciliation
+from apps.workers import engine_reconciliation
 from calevate_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
@@ -173,50 +171,6 @@ async def test_the_settings_check_never_repairs_a_ref_that_is_not_its_holders(
 
     assert checked is None
     assert probe.compared == [], "a retiring vendor agent's settings were read"
-
-
-async def test_the_knowledge_sweep_never_scores_a_retiring_ref(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id, _ = await _live_agent()
-    own = await _own_ref(tenant_id, agent_id)
-    await _forget_own_ref(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE engine_agent_routes SET kb_drift_state = 'unaccounted', "
-                "kb_drift_detected_at = now() WHERE engine_agent_ref = :r"
-            ),
-            {"r": own},
-        )
-        assert (
-            await handles_if_no_publish_in_flight(
-                session, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=own
-            )
-            == NOT_HELD
-        )
-    listed: list[str] = []
-
-    async def never_listed(candidate: KbDriftCandidate) -> list[str]:
-        listed.append(candidate.engine_agent_ref)
-        return ["doc_nobody_approved"]
-
-    monkeypatch.setattr(kb_reconciliation, "engine_list_kb", never_listed)
-    candidate = KbDriftCandidate(
-        tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=own, kb_drift_checked_at=None
-    )
-
-    assert await kb_reconciliation._observe_one(engine.name, candidate) is None
-    assert listed == [], "a retiring vendor agent's knowledge was listed"
-    row = await _sql(
-        tenant_id,
-        "SELECT kb_drift_state, kb_drift_detected_at, kb_drift_checked_at "
-        "FROM engine_agent_routes WHERE engine_agent_ref = :r",
-        r=own,
-    )
-    assert row is not None and (row[0], row[1]) == (None, None), "an old alarm stayed"
-    assert row[2] is not None, "the retiring route keeps the head of the queue"
 
 
 async def test_an_agent_with_no_engine_agent_gets_a_held_script_back_at_once() -> None:

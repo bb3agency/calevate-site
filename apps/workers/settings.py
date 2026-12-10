@@ -249,9 +249,7 @@ from apps.workers.kb_ingest import (
     publish_kb_source,
     sweep_kb_uploads,
 )
-from apps.workers.kb_orphans import ORPHAN_SWEEP_HOUR, ORPHAN_SWEEP_MINUTE, sweep_kb_orphans
 from apps.workers.kb_read import read_kb_upload
-from apps.workers.kb_reconciliation import KB_SWEEP_MINUTES, sweep_kb_drift
 from apps.workers.kb_teach import run_kb_teaching
 from apps.workers.kyc_notices import (
     OVERDUE_MINUTES as KYC_OVERDUE_MINUTES,
@@ -1723,60 +1721,6 @@ CRON_JOBS = [
         minute=set(SWEEP_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
-    # THE KNOWLEDGE DRIFT SWEEP (D-158). The same gap on the other object: our only read of
-    # what the engine is HOLDING (`kb/service._reconcile_engine_state`) runs at publish
-    # time, and a knowledge base is the thing in this system with the longest gap between
-    # publishes — so a source edited in the vendor's dashboard, or a publish that committed
-    # there and rolled back here, stayed invisible for months rather than minutes.
-    #
-    # HOURLY rather than the agent sweep's half-hourly, and 15 agents rather than 25,
-    # sized against the dearest round trip the PORT allows — an engine whose `list_kb`
-    # pulls the whole account's knowledge list and filters it on our side. That is no
-    # longer what the primary adapter does (D-488: it reads the agent's own `vector_ids`,
-    # one GET, the same price as the agent sweep's), and the bound is deliberately NOT
-    # loosened for it: the next adapter may be the dear kind, and a limit relaxed to fit
-    # today's cheapest engine is a limit discovered in production by tomorrow's.
-    # `apps/workers/kb_reconciliation.py`
-    # carries the arithmetic and asserts at import that a tick's worst case fits inside the
-    # interval, which is what lets it skip the Redis lease the campaign tick needs —
-    # `minute` therefore comes FROM the module, because two places writing "hourly" is how
-    # that assertion stops being true.
-    #
-    # `max_tries` EXPLICIT, for its neighbours' reason: `cron()`
-    # defaults it to 1, so a sweep that gave up on its first failure would leave every
-    # client's published knowledge unwatched with the console still green.
-    _cron(
-        traced_job(healer_sweep(sweep_kb_drift)),
-        walk=bounded("one claimed batch of drift candidates, capped per tick"),
-        minute=set(KB_SWEEP_MINUTES),
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # THE ACCOUNT-LEVEL KNOWLEDGE SWEEP (D-519), and it is the sweep above's blind spot
-    # rather than a duplicate of it. That one reads what an AGENT references and therefore
-    # cannot see an object no agent references — which is what every failure in this
-    # feature leaves behind, on an account shared by every tenant, holding a client's
-    # uploaded document with nothing at the vendor saying whose it is.
-    #
-    # DAILY rather than hourly, and one vendor call per tick. `list_account_kb` walks an
-    # account-wide listing that grows with every source every client has ever published —
-    # the dearest read in the adapter, and the one the drift sweep's batch size exists to
-    # avoid making per agent. The residue it finds is made by crashes and by hand; none of
-    # its verdicts becomes more actionable for being eight hours fresher.
-    #
-    # 09:40 because the hours around it are taken (08:17 expiry, 08:40 retention, 09:05
-    # the TLS probe, :23 of every hour the KB drift sweep), and `hour`/`minute` come FROM
-    # the module for its neighbours' reason.
-    #
-    # `max_tries` EXPLICIT: `cron()` defaults it to 1, and the failure this job is most
-    # likely to suffer is a slow vendor listing — precisely the one that must not be
-    # allowed to mean "nothing to report until tomorrow".
-    _cron(
-        traced_job(sweep_kb_orphans),
-        walk=bounded("one vendor listing against one untenanted read"),
-        hour=set(ORPHAN_SWEEP_HOUR),
-        minute=set(ORPHAN_SWEEP_MINUTE),
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # OWNER-ID FILES PAST THEIR 30-DAY HOLD (D-692). A person's ID image held after its
     # stated life is a broken promise, so `max_tries` is explicit for its neighbours'
     # reason and the job alerts on give-up.
@@ -2114,6 +2058,8 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "sweep_engine_retention",
         "sweep_engine_workspaces",
         "sweep_hot_facts",
+        "sweep_kb_drift",
+        "sweep_kb_orphans",
         "sweep_own_model_workspaces",
         "sweep_studio_workspaces",
         "sync_engine_call_lines",

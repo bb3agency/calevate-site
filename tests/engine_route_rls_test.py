@@ -42,7 +42,6 @@ from collections.abc import AsyncIterator
 import pytest
 from apps.api.agents.reconciliation import record_drift
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.kb.reconciliation import record_kb_drift
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
@@ -294,11 +293,11 @@ async def test_an_untenanted_session_cannot_re_tenant_deactivate_or_delete_a_rou
 async def test_the_drift_sweeps_still_record_from_the_routes_own_tenant(
     routes: _Routes,
 ) -> None:
-    """The narrowing was not a revert: both sweeps still stamp their verdict.
+    """The narrowing was not a revert: the sweep still stamps its verdict.
 
-    This is the half that makes the hole load-bearing — `record_drift` and
-    `record_kb_drift` are the two writers that used the untenanted arm. They now take the
-    tenant the batch read already handed them and write under it, which is what
+    This is the half that makes the hole load-bearing — `record_drift` is the
+    writer that used the untenanted arm. It now takes the tenant the batch read already
+    handed it and writes under it, which is what
     `dispatch_scan` (`a8d4f21c9b06`) does per tenant rather than reaching for a privileged
     role.
     """
@@ -306,21 +305,17 @@ async def test_the_drift_sweeps_still_record_from_the_routes_own_tenant(
         assert await record_drift(
             session, tenant_id=routes.tenant, engine=ENGINE, ref=routes.ref, state="not_applied"
         )
-        assert await record_kb_drift(
-            session, tenant_id=routes.tenant, engine=ENGINE, ref=routes.ref, state="unaccounted"
-        )
     async with untenanted_session() as session:
         row = (
             await session.execute(
                 text(
-                    "SELECT drift_state, drift_detected_at, kb_drift_state, kb_drift_detected_at "
+                    "SELECT drift_state, drift_detected_at "
                     "FROM engine_agent_routes WHERE engine = :e AND engine_agent_ref = :r"
                 ),
                 {"e": ENGINE, "r": routes.ref},
             )
         ).one()
     assert row[0] == "not_applied" and row[1] is not None
-    assert row[2] == "unaccounted" and row[3] is not None
 
 
 async def test_the_drift_stamp_writes_nothing_from_an_untenanted_session(
@@ -328,7 +323,7 @@ async def test_the_drift_stamp_writes_nothing_from_an_untenanted_session(
 ) -> None:
     """And the OLD call shape fails closed rather than silently working.
 
-    `False` is the value both functions already return for "the route vanished under us",
+    `False` is the value it already returns for "the route vanished under us",
     which the sweeps treat as a skip — so a future author who reaches for
     `untenanted_session()` again gets a tick that records nothing and a `skipped` count
     that says so, never a cross-tenant write.
@@ -336,9 +331,6 @@ async def test_the_drift_stamp_writes_nothing_from_an_untenanted_session(
     async with untenanted_session() as session:
         assert not await record_drift(
             session, tenant_id=routes.tenant, engine=ENGINE, ref=routes.ref, state="applied"
-        )
-        assert not await record_kb_drift(
-            session, tenant_id=routes.tenant, engine=ENGINE, ref=routes.ref, state="in_sync"
         )
 
 

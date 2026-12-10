@@ -118,8 +118,6 @@ from apps.api.core.schemas import Instant
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.engine import engines_holding_credentials, get_engine
-from apps.api.kb.orphans import KbOrphanRow
-from apps.api.kb.reconciliation import read_kb_drift
 from apps.api.ops import halt as halt_switch
 from apps.api.ops.alerts_service import (
     DEFAULT_LIMIT as ALERTS_DEFAULT_LIMIT,
@@ -160,7 +158,6 @@ from apps.api.ops.service import (
     set_tm_registration,
 )
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
-from apps.workers.kb_orphans import account_kb_report
 from apps.workers.recording_watch import RecopyRefusal, enqueue_recopy, recopy_target
 
 router = APIRouter(prefix="/v1/ops", tags=["ops"])
@@ -307,64 +304,6 @@ class EngineDriftOut(BaseModel):
     oldest_checked_at: datetime | None
 
 
-class KbDriftOut(BaseModel):
-    """How far the KNOWLEDGE on the voice platform has drifted from what we approved
-    (D-158) — the same measurement as `EngineDriftOut`, on the other object.
-
-    WHY A SECOND FIELD AND NOT A SECOND ENDPOINT: `EngineDriftOut`'s argument exactly —
-    one read, one permission, and no new entry in `ADMIN_CONSOLE_GETS` (a GET declaring
-    `ops:manage` has to be allowlisted, and `tests/impersonation_reads_test.py` warns that
-    entries are how that list "quietly becomes a hole").
-
-    WHY A SECOND FIELD AND NOT MORE COLUMNS ON `EngineDriftOut`: the two sweeps run on
-    different schedules over different objects and each `oldest_checked_at` is its OWN
-    sweep's pulse. Folding them into one panel would let a healthy agent sweep's timestamp
-    vouch for a KB sweep that had died — which is precisely the "lying by omission" the
-    pulse field exists to prevent.
-
-    THE ALARM IS `out_of_sync`, and `undetermined` is deliberately NOT folded into it. It
-    carries more weight here than on the agent panel: an empty knowledge listing is
-    ambiguous between "the documents are gone" and "the vendor's listing does not attribute
-    rows to agents" (pilot gate 8, open), so a large `undetermined` is a real and
-    actionable signal about the VENDOR rather than a count of drifted clients.
-
-    COUNTS AND TIMESTAMPS ONLY (hard rule 6). No source name, no chunk, no engine handle.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    live_agents: int
-    # Never swept. Distinct from `in_sync` for `live_verify_state`'s reason: an agent
-    # nobody has looked at must not be counted as one we looked at and liked.
-    never_checked: int
-    out_of_sync: int
-    in_sync: int
-    undetermined: int
-    # Null exactly when `out_of_sync` is 0. Age is what separates a publish that raced a
-    # sweep from a vendor-console edit nobody has noticed for a month.
-    oldest_drift_at: datetime | None
-    # THIS SWEEP'S OWN PULSE. If the cron dies every count above freezes and
-    # `out_of_sync: 0` reads as "all clear" forever. Null when nothing has been swept.
-    oldest_checked_at: datetime | None
-    # WHETHER THERE IS ANYTHING HERE TO WATCH AT ALL, and without it the panel above was
-    # permanently wrong on the engine we actually run.
-    #
-    # `sweep_kb_drift` returns `checked=0 drifted=0` on its first line when the engine has
-    # no built-in knowledge base, deliberately — asking anyway would record `unreachable`
-    # for every live agent and paint a console red about a capability the platform never
-    # had. Every selectable engine declares `knowledge_base=True` today (D-488 rebuilt the
-    # three methods on Bolna), so the early return is a fixture's state rather than a
-    # deployment's — which is exactly why the console must read this field and not assume.
-    #
-    # The console could not see that. It had counts and a null pulse, which is the same
-    # shape a DEAD CRON produces, so it told an operator "if this persists past an hour the
-    # knowledge reconciliation job is not running" — permanently, about a job running
-    # hourly and behaving exactly as designed. A panel that cries wolf forever is one
-    # nobody reads, which costs the alarm that matters. This field is what lets it say the
-    # true thing instead.
-    engine_supports_knowledge_base: bool
-
-
 class PlatformStateOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -412,14 +351,6 @@ class PlatformStateOut(BaseModel):
     # `state.engine_drift?.out_of_sync ?? 0` has a `0` for "the field is missing", which is
     # the exact conflation this whole panel exists to prevent.
     engine_drift: EngineDriftOut
-    # The third measurement, and the answer to "is the agent SAYING what we approved" —
-    # `engine_drift` above answers "is it CONFIGURED as we published". They are separate
-    # objects at the vendor, read by separate sweeps, and an agent whose prompt is
-    # perfectly in sync can still be answering questions from a knowledge base somebody
-    # pasted into Bolna's console. NO DEFAULT, for `engine_drift`'s reason: a Pydantic
-    # field with one generates an OPTIONAL TypeScript property, and `?? 0` for "the field
-    # is missing" is the conflation this panel exists to prevent.
-    kb_drift: KbDriftOut
 
 
 class TmRegistrationIn(BaseModel):
@@ -654,10 +585,6 @@ async def _platform_out(session: AsyncSession, *, load_shed_mode: str) -> Platfo
     # on an engine nobody can ask any more would be a `never_checked` nothing can ever clear.
     swept = engines_holding_credentials()
     drift = await read_engine_drift(session, engines=[e.name for e in swept])
-    # Read on the same session, so both drift panels describe the same instant as the halt and
-    # the dead-letter depth. An engine with no knowledge base is never swept for it.
-    with_knowledge = [e.name for e in swept if e.capabilities.has("knowledge_base")]
-    kb_drift = await read_kb_drift(session, engines=with_knowledge)
     return PlatformStateOut(
         load_shed_mode=load_shed_mode,
         outbound_halted=halt.outbound_halted,
@@ -693,16 +620,6 @@ async def _platform_out(session: AsyncSession, *, load_shed_mode: str) -> Platfo
             undetermined=drift.undetermined,
             oldest_drift_at=drift.oldest_drift_at,
             oldest_checked_at=drift.oldest_checked_at,
-        ),
-        kb_drift=KbDriftOut(
-            live_agents=kb_drift.live_agents,
-            never_checked=kb_drift.never_checked,
-            out_of_sync=kb_drift.out_of_sync,
-            in_sync=kb_drift.in_sync,
-            undetermined=kb_drift.undetermined,
-            oldest_drift_at=kb_drift.oldest_drift_at,
-            oldest_checked_at=kb_drift.oldest_checked_at,
-            engine_supports_knowledge_base=bool(with_knowledge),
         ),
     )
 
@@ -1286,116 +1203,6 @@ async def verify_audit_chain(
     )
 
 
-class KbOrphanRowOut(BaseModel):
-    """One finding, in the shape an operator acts on."""
-
-    verdict: str
-    handle: str | None
-    source_id: UUID | None
-    tenant_id: UUID | None
-    created_at: datetime | None
-
-
-class KbOrphanReportOut(BaseModel):
-    """Counts that are always exact, plus a bounded list of findings."""
-
-    engine: str
-    #: False when this engine keeps no account-level knowledge store to walk. Everything
-    #: below is then zero because there was nothing to look at, which is a different
-    #: answer from "we looked and found nothing" — see `listing_complete`.
-    supported: bool
-    accounted: int
-    unrecorded: int
-    unclaimed: int
-    stranded: int
-    findings: int
-    #: `rows` was cut at `MAX_ORPHAN_ROWS`. The counts above are still exact.
-    truncated: bool
-    #: The adapter's verdict on its own listing, carried through UNCHANGED. A listing that
-    #: could not be finished cannot support `unclaimed` or `stranded` at all.
-    listing_complete: bool
-    listing_incomplete_reason: str | None
-    rows: list[KbOrphanRowOut]
-
-
-def _orphan_row_out(row: KbOrphanRow) -> KbOrphanRowOut:
-    return KbOrphanRowOut(
-        verdict=row.verdict,
-        handle=row.handle,
-        source_id=row.source_id,
-        tenant_id=row.tenant_id,
-        created_at=row.created_at,
-    )
-
-
-@router.get(
-    "/kb-orphans",
-    response_model=KbOrphanReportOut,
-    openapi_extra=permission_meta("ops:manage"),
-    summary="Knowledge the platform account holds that no client of ours claims (gate 43f)",
-)
-async def read_kb_orphans(
-    _: Principal = Depends(requires("ops:manage", realm="admin")),
-) -> KbOrphanReportOut:
-    """The account-level knowledge cross-check, on demand.
-
-    **THIS ROUTE WAS NAMED BY THREE ALARM REMEDIATIONS AND BY THE SWEEP ITSELF BEFORE IT
-    EXISTED.** `workers/kb_orphans.account_kb_report` is public with the stated reason that
-    "the ops route calls it too, and the two must not be two readings of the same account
-    that can disagree about what `unclaimed` means" — and there was no ops route, so an
-    operator following `engine_kb_orphans_detected` mid-incident reached a 404. This calls
-    that same function rather than re-deriving the answer, which is the whole of why it is
-    a two-line handler.
-
-    **IT RUNS THE VENDOR WALK, WHICH IS THE DEAREST READ THIS PRODUCT MAKES** (the sweep is
-    daily for that reason). Bounded by the adapter's own paging cap; an operator triggering
-    it repeatedly costs vendor calls and nothing else.
-
-    **NO STEP-UP AND NO AUDIT ROW**, this file's stated posture for a read: it writes
-    nothing, deletes nothing, and demanding a confirmation to run a read teaches operators
-    to type past confirmations. `tenant_id` appears where a CLAIM ROW attributes an object
-    — that is an id, not caller data, and it is the column that tells an operator whose
-    document they are looking at before they decide anything.
-
-    **NOTHING IS EVER DELETED FROM HERE.** The verdicts are advisory by construction: an
-    `unclaimed` object may be a hand-made upload from an incident, and adopting an
-    `unrecorded` one by writing a claim row would invent a digest and an agent linkage
-    nobody holds.
-    """
-    engine = get_engine()
-    report = await account_kb_report()
-    if report is None:
-        # NOT AN ERROR AND NOT A ZERO REPORT WEARING A FINDING'S CLOTHES. An engine with no
-        # account-level store has nothing to walk, and saying "0 orphans" would read as
-        # "we looked", which is the silence this sweep exists to break.
-        return KbOrphanReportOut(
-            engine=engine.name,
-            supported=False,
-            accounted=0,
-            unrecorded=0,
-            unclaimed=0,
-            stranded=0,
-            findings=0,
-            truncated=False,
-            listing_complete=False,
-            listing_incomplete_reason="engine_keeps_no_account_knowledge_store",
-            rows=[],
-        )
-    return KbOrphanReportOut(
-        engine=engine.name,
-        supported=True,
-        accounted=report.accounted,
-        unrecorded=report.unrecorded,
-        unclaimed=report.unclaimed,
-        stranded=report.stranded,
-        findings=report.findings,
-        truncated=report.truncated,
-        listing_complete=report.listing_complete,
-        listing_incomplete_reason=report.listing_incomplete_reason,
-        rows=[_orphan_row_out(row) for row in report.rows],
-    )
-
-
 @router.get(
     "/reply-times",
     response_model=ReplyTimeReport,
@@ -1613,8 +1420,6 @@ async def read_alerts(
 
 __all__ = [
     "OUTBOX_REPLAY_CONFIRMATION",
-    "KbOrphanReportOut",
-    "KbOrphanRowOut",
     "outbox_replay_confirmation",
     "platform_confirmation",
     "router",

@@ -150,7 +150,8 @@ _MATERIALS_REASON = (
 
 _D1124_REASON = (
     "D-1124: ThinnestAI was taken out (its workspaces, BYOK switches, signed webhooks and "
-    "call-start secrets, content deletion, charge and agent moves, hot facts), so nothing "
+    "call-start secrets, content deletion, charge and agent moves, hot facts, the knowledge "
+    "copies on its agents and their drift check), so nothing "
     "reads or writes these columns now. Kept with their rows under hard rule 8's two-step; "
     "closes with the next release's migration that drops them"
 )
@@ -169,6 +170,9 @@ UNWIRED_BASELINE: dict[str, str] = {
     "EngineAgentRoute.call_start_secret_kek_version": _D1124_REASON,
     "EngineAgentRoute.call_start_secret_nonce": _D1124_REASON,
     "EngineAgentRoute.facts_digest": _D1124_REASON,
+    "EngineAgentRoute.kb_drift_checked_at": _D1124_REASON,
+    "EngineAgentRoute.kb_drift_detected_at": _D1124_REASON,
+    "EngineAgentRoute.kb_drift_state": _D1124_REASON,
     # No engine puts a ceiling on our instructions, so the company training is never cut.
     "EngineAgentRoute.published_training_cut_chars": _D1124_REASON,
     "EngineAgentRoute.webhook_checked_at": _D1124_REASON,
