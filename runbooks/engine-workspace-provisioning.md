@@ -199,6 +199,3 @@ one. Released numbers do not come back; the client buys new ones.
 
 - `studio_workspace_drift` / `studio_workspace_repaired` — a Studio client workspace was found
   off our Cartesia key (D-717); see `runbooks/thinnest-studio-voices.md` §4.
-- `engine_action_workspace_mismatch` — an in-call action arrived naming another workspace
-  than its agent's (`agent/custom-api.md:116-119`) and was refused. Republish the agent; if
-  it recurs, look for a copy of the action on an agent that is not ours.

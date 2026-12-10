@@ -10,7 +10,7 @@ On a CLIENT path, a `title`, `detail` or `remediation` that names something behi
 product (`calevate_shared/backstage_words.json`, D-679), carries an ID, or carries a
 `snake_case` machine name is replaced by the plain line for its kind, and the replacement is
 logged with the problem's code so the raise site gets fixed. Admin-realm paths are left
-alone: an operator needs "ThinnestAI /customers returned ..." and the client never sees
+alone: an operator needs "Bolna /agent returned ..." and the client never sees
 it. Machine paths (`/hooks`, `/v1/worker/`) are left alone because their reader is a
 vendor's retry loop.
 

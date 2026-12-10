@@ -938,8 +938,7 @@ def record_webhook_replay_divergence(*, provider: str) -> None:
     """A settled transition re-delivered with DIFFERENT body bytes.
 
     The replay signal for an engine whose deliveries are UNSIGNED (the receiver's
-    `verify_source` path; ThinnestAI's signed deliveries are verified and deduped on their
-    event id in `signed_intake` instead). Such an engine authenticates nothing in the body,
+    `verify_source` path). Such an engine authenticates nothing in the body,
     so a second delivery of one `{execution_id}:{raw_status}` whose bytes differ from the
     one we settled may be somebody composing payloads rather than a network echo.
 

@@ -437,11 +437,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "reconciliation_probe_incomplete": "record",
     "reconciliation_listing_incomplete": "attention",
     "reconciliation_workspace_unreadable": "attention",
-    # D-678: the vendor switched an agent's webhook endpoint off and the sweep put it back;
-    # deliveries in the gap were lost (the call list settles them, without transcripts
-    # for inbound calls). One agent, bounded, recovered: attention.
-    "engine_webhook_reenabled": "attention",
-    "engine_webhook_redelivery_failed": "attention",
     "engine_webhook_sweep_incomplete": "attention",
     # The endpoint is on and delivering what it holds; the vendor cannot save the newer
     # events. Nothing is lost for call results, and the fix is theirs: attention, once a day.
@@ -509,7 +504,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_agent_allowance_used": "attention",
     # Money taken back from an account that has paid: a human decision, made in the day.
     "paid_account_payment_reversed": "attention",
-    "engine_action_workspace_mismatch": "attention",
     "engine_number_rent_unfunded": "attention",
     # A number moving into a client's workspace that could not be moved after its retries:
     # it still answers where it was, or nobody; one operator task.
@@ -603,9 +597,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # An engine stopped saying which call a tool request is about, so no opt-out and no booking
     # is done on any of its calls.
     "engine_action_call_unnamed": "page",
-    # D-690. One calling number used its daily allowance: nothing rang, contacts wait for
-    # tomorrow or another number, nothing is lost.
-    "engine_number_daily_limit": "attention",
     # D-690, a live agent's call settings at the vendor. Repaired is recovered; drifted is a
     # setting still wrong (a built-in tool that could dial, a hand-over number) until fixed.
     "engine_agent_settings_repaired": "attention",
@@ -635,10 +626,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-716: a live agent's caller lookup was missing, moved or had no secret we hold, and
     # was put back. Calls in the gap went ahead without the caller's name.
     "engine_caller_lookup_repaired": "attention",
-    # D-716: the caller lookup could not be set this time (the vendor showed no secret, or
-    # could not sign). Never fails a publish; the drift sweep retries and raises the
-    # `engine_caller_lookup_repaired` alarm when it lands.
-    "engine_call_start_secret_missing": "record",
+    # D-716: the caller lookup could not be set this time (the vendor could not sign). Never
+    # fails a publish; the drift sweep retries and raises the `engine_caller_lookup_repaired`
+    # alarm when it lands.
     "engine_call_start_signing_unavailable": "record",
     # D-687: a live agent speaks a voice the platform no longer has (a deleted clone), so its
     # callers hear the platform's standard voice. The call works; the voice is wrong.

@@ -283,12 +283,9 @@ SELECTABLE_ENGINES: frozenset[str] = frozenset(get_args(EngineName))
 #: passes the dial and messaging gates at the moment it goes out, so a long run never
 #: outlives the consent it calls on.
 FOLLOW_UP_DAYS_CEILING: Final = 400
-#: Calls one campaign may have at once. ThinnestAI refuses a dial over the workspace's
-#: concurrent-call allowance with 429 (`place-call.md:288-291`), and the last figure it
-#: stated for our account is 20 (VENDOR-STATED 23 Oct 2026,
-#: `docs/vendor/thinnest-replies-2026-10-12.md:1645`; "already increased" on 30 Oct with no
-#: figure, :2293). The dispatcher further holds every campaign to the plan's ceiling, the
-#: outbound pool and the account's lines (`campaigns/service.effective_concurrency`).
+#: Calls one campaign may have at once, whatever the console says. The dispatcher further holds
+#: every campaign to the plan's ceiling, the outbound pool and the engine account's lines
+#: (`campaigns/service.effective_concurrency`, `bolna_max_concurrent_calls`).
 CAMPAIGN_CONCURRENCY_CEILING: Final = 20
 #: Tries per person on a campaign. D-773 sets 5 as the default; past 10 unanswered calls a
 #: list is being chased, not reminded, whatever the console says.
@@ -495,9 +492,9 @@ class Settings(BaseSettings):
     closed_engines: str = Field(default="", max_length=128, pattern=r"^([a-z]+(,[a-z]+)*)?$")
     #: Our Cartesia key: the Studio rung speaks on it (`engine/own_stack.py`).
     cartesia_api_key: str | None = None
-    #: A Sarvam key for its voices (Bulbul) alone, installed in our voice-comparison
-    #: workspace on ThinnestAI and nowhere else (D-946). Not `sarvam_api_key`: that key reads
-    #: raw transcripts for extraction, and this one is handed to another company to hold.
+    #: A Sarvam key for hearing and its voices (Bulbul), on which calls on our own keys run
+    #: (D-1097). Not `sarvam_api_key`: that key reads raw transcripts for extraction, and this
+    #: one is handed to Bolna to hold.
     sarvam_voice_api_key: str | None = None
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
@@ -1991,7 +1988,7 @@ class Settings(BaseSettings):
     )
 
     # THE PRICE OF ONE MORE CALL AT ONCE beyond what a client adds itself, in rupees a month
-    # (W6.6). The founder's figure: ThinnestAI has not stated what concurrency above our
+    # (W6.6). The founder's figure: the engine has not stated what concurrency above our
     # account's ceiling costs us (OPERATIONS question Q7), so there is no default, and the
     # Phone number screen says "not available yet" until it is set.
     extra_call_line_inr_per_month: Decimal | None = Field(
