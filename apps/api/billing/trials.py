@@ -839,19 +839,11 @@ async def end_trial(
     await reset_client_counters(session, tenant_id=tenant_id)
     if outcome == TRIAL_CONVERTED:
         # A converted trial may keep call-backs, which its agents were told not to offer
-        # (`agents/service._load_agent` reads the restriction at publish time), and its
-        # agents belong in its own workspace (D-859): both are owed with this write, once
-        # that workspace is active (`go_live.moves.refresh_agents_after_payment`).
+        # (`agents/service._load_agent` reads the restriction at publish time), so its agents
+        # are refreshed with this write (`go_live.moves.refresh_agents_after_payment`).
         from apps.api.go_live.moves import refresh_agents_after_payment
 
         await refresh_agents_after_payment(session, tenant_id=tenant_id, reason="trial_converted")
-        # A converted account is a paying one and is owed its own voice workspace, whether
-        # the trial ended by a first payment or by an operator. Idempotent, and the plan's
-        # customer cap is enforced where the workspace is created
-        # (`workers/engine_workspaces`), so a refusal there is alarmed, not lost.
-        from apps.api.tenancy.engine_workspace import queue_workspace_provisioning
-
-        await queue_workspace_provisioning(session, tenant_id=tenant_id)
     log.info(
         "trial_ended",
         extra={

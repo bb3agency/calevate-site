@@ -764,8 +764,8 @@ def voice_tier_not_offered(engine: str, *, studio_ready: bool) -> tuple[VoiceTie
 
     On an engine that sells its own voices by band, the rungs those bands are sold as are the
     ones on offer (`engine_minutes.client_rungs`), less a rung whose voices wait on a setup
-    step: ThinnestAI's Studio rung until our voice key is on in the workspace and its minute
-    is attested (`studio_ready`, D-688).
+    step: the Studio rung until our Cartesia key is held and its minute is attested
+    (`studio_ready`, D-688).
     Everywhere else the cheaper rung is unpriced.
     """
     sold = client_rungs(engine)

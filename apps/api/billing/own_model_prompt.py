@@ -5,7 +5,7 @@
 fixed layers (`calevate_shared.engine.engine_prompt_layers`), resent on every turn. This
 module decides that prompt size, best source first:
 
-1. **Measured**: the input tokens ThinnestAI counted on our own-model calls
+1. **Measured**: the input tokens counted on our own-model calls
    (`usage_events.meta.llm_input_tokens`, written by `workers/pipeline` beside the
    `llm_ktok_in` row), once `MIN_CALLS` calls of at least a minute exist. Each call is
    turned into the prompt size that makes `REFERENCE_CALL`'s shape reproduce that call's
@@ -13,19 +13,17 @@ module decides that prompt size, best source first:
    and not the pooled mean, because prompt size is per-agent configuration rather than a
    per-minute fluctuation, and a floor must cover the agents with the long scripts, not the
    average one; not the maximum, so one anomalous call does not set every card's floor.
-   Only this source sees what the engine adds to our prompt (its own rules, tool
-   definitions, knowledge results). Only provider-reported counts are sampled: a call whose
-   input count the engine estimated from the prompt's length (`inputTokensEstimated`,
-   snapshots/2026-10-15/pages/api-reference/calls/get-call.md:1208-1217) would feed the
-   floor the engine's guess at our prompt instead of a measurement of it (D-796). While
-   `thinnest_early_answers` is on the count is a lower bound: discarded early replies are
-   billed to our Google key but left out of `usage` (§25.0 of
-   `docs/vendor/thinnest-replies-2026-10-12.md`, D-852).
+   Only this source sees what the engine adds to our prompt (tool definitions, knowledge
+   results). Only provider-reported counts are sampled: a call whose input count was
+   estimated from the prompt's length (`llm_input_tokens_estimated`) would feed the floor a
+   guess at our prompt instead of a measurement of it (D-796).
 2. **Published**: the largest engine prompt any live agent would publish now, composed by
    the publish path itself (`agents/prompt_size.publish_config`), in tokens.
-3. **Ceiling**: the engine's own prompt ceiling (`THINNEST_LIMITS.prompt_chars`, which the
-   publish refuses above), every character counted as a token. No published prompt can be
-   larger, so it is the conservative figure for a caller with no basis at hand.
+3. **Assumed**: `ASSUMED_PROMPT_CHARS`, every character counted as a token, for a caller with
+   no basis at hand. Neither engine we run caps an agent's prompt, so this is an ASSUMPTION,
+   not a ceiling: 20,000 characters is the most any agent could publish until D-1124 (the
+   retired engine's cap), above every prompt live then. The source keeps its stored name,
+   `ceiling`.
 
 CHARACTERS TO TOKENS. Google: "For Gemini models, a token is equivalent to about 4
 characters" (https://ai.google.dev/gemini-api/docs/tokens, read 13 Oct 2026; the page says
@@ -36,7 +34,7 @@ measured path supersedes it.
 
 WHY A CACHE. The measured and published sizes need every tenant's rows (`usage_events` and
 `agents` FORCE RLS), so one figure is a walk of the client book. The hourly own-model sweep
-(`workers/own_model_key.sweep_own_model_workspaces`) walks once and stores the basis in
+(`workers/own_model_key`) walks once and stores the basis in
 Redis; the rate-card and bundle routes read it with one GET. A walk per rate-card read was
 rejected: it is the shape that cost 8,480 session checkouts per read (D-556,
 `ops/config_routes.read_rate_card`). A missing or expired basis reads as the ceiling, which
@@ -51,7 +49,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import ROUND_CEILING, Decimal
 from math import ceil
-from typing import Final, Literal, cast
+from typing import Final, Literal
 from uuid import UUID
 
 from calevate_shared.config import OWN_KEY_ENGINES
@@ -66,7 +64,6 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.engine.hosted_platform import THINNEST_LIMITS
 
 log = get_logger(__name__)
 
@@ -76,9 +73,10 @@ GEMINI_CHARS_PER_TOKEN: Final = 4
 #: outside ASCII). No vendor figure exists for these scripts; measured calls replace it.
 NON_ASCII_TOKENS_PER_CHAR: Final = 1
 
-#: The largest prompt any agent can send the engine, in characters and in tokens.
-CEILING_PROMPT_CHARS: Final[int] = cast(int, THINNEST_LIMITS.prompt_chars)
-CEILING_PROMPT_TOKENS: Final[int] = CEILING_PROMPT_CHARS * NON_ASCII_TOKENS_PER_CHAR
+#: ASSUMPTION (module docstring, source 3): the prompt size a floor is struck at with no
+#: basis at hand, in characters and in tokens.
+ASSUMED_PROMPT_CHARS: Final = 20_000
+CEILING_PROMPT_TOKENS: Final[int] = ASSUMED_PROMPT_CHARS * NON_ASCII_TOKENS_PER_CHAR
 
 #: Own-model calls needed before the measured size replaces the published one. Twenty
 #: because under nearest-rank ⌈0.95·n⌉ = n for every n < 20, so a smaller sample's "p95"
@@ -127,7 +125,7 @@ class PromptBasis:
     calls: int
     #: Live agents whose prompt was composed.
     agents: int
-    #: When the walk ran; None for the ceiling a caller assumes with no basis at hand.
+    #: When the walk ran; None for the size a caller assumes with no basis at hand.
     computed_at: datetime | None
 
     @property
@@ -146,7 +144,7 @@ class PromptBasis:
             if self.computed_at is not None
             else "no prompt size computed in the last 3 hours"
         )
-        return f"{tokens}: the engine's {CEILING_PROMPT_CHARS:,}-character prompt ceiling ({why})"
+        return f"{tokens}: an assumed {ASSUMED_PROMPT_CHARS:,}-character prompt ({why})"
 
 
 #: The basis a caller assumes when none was computed.
@@ -159,7 +157,7 @@ def basis_from(
     measured: Sequence[Decimal], published: Sequence[int], *, computed_at: datetime
 ) -> PromptBasis:
     """The best source with a figure: measured calls past `MIN_CALLS`, else the largest
-    published prompt, else the ceiling. Pure."""
+    published prompt, else the assumed size. Pure."""
     calls, agents = len(measured), len(published)
     if calls >= MIN_CALLS:
         ranked = sorted(measured)
@@ -283,12 +281,10 @@ async def current_prompt_basis() -> PromptBasis:
 
 
 async def floor_prompt_basis() -> PromptBasis | None:
-    """The basis a floor-judging route strikes the model half at while our model is switched
-    on, else None (no model half, so no Redis read). The route passes `prompt_tokens` as
-    `own_model_prompt_tokens` and shows `label` to the operator. An engine on our own keys
-    always answers on our model."""
-    settings = get_settings()
-    if not settings.thinnest_own_model and settings.engine not in OWN_KEY_ENGINES:
+    """The basis a floor-judging route strikes the model half at on an engine on our own keys,
+    which always answers on our model, else None (no model half, so no Redis read). The route
+    passes `prompt_tokens` as `own_model_prompt_tokens` and shows `label` to the operator."""
+    if get_settings().engine not in OWN_KEY_ENGINES:
         return None
     return await current_prompt_basis()
 
@@ -298,9 +294,9 @@ def tokens_of(basis: PromptBasis | None) -> int | None:
 
 
 __all__ = [
+    "ASSUMED_PROMPT_CHARS",
     "CACHE_TTL_S",
     "CEILING_BASIS",
-    "CEILING_PROMPT_CHARS",
     "CEILING_PROMPT_TOKENS",
     "GEMINI_CHARS_PER_TOKEN",
     "MIN_CALLS",

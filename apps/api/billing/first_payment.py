@@ -9,11 +9,10 @@ stated correctly). On the first such payment at or above the minimum top-up it, 
 
 1. stamps `organizations.first_paid_at` / `first_paid_via` (`WHERE first_paid_at IS NULL`,
    so a replay or a second payment changes nothing);
-2. ends a running trial as `converted` (the counters restart and the account's workspace is
-   queued, `trials.end_trial`), or keeps
-   the data of a trial that already ended without a sale (clears its pending `erase_after`);
-3. owes the account its own voice workspace (`queue_workspace_provisioning`, through the
-   outbox, in this same transaction), and the owner the go-live guide (`go_live_guides`);
+2. ends a running trial as `converted` (the counters restart and the agents are refreshed,
+   `trials.end_trial`), or keeps the data of a trial that already ended without a sale
+   (clears its pending `erase_after`) and refreshes its agents;
+3. owes the owner the go-live guide (`go_live_guides`);
 4. owes the partner who referred the account its reward, through the outbox
    (`referrals.owe_referral_reward`, D-1055).
 
@@ -34,8 +33,8 @@ operator's gesture unlock KYC, numbers and live calling for an account that has 
 dispute on a paid account moves nothing back; `alert_payment_reversed` pages an operator with
 the tenant and the payment's references.
 
-`PAID_TENANT_SQL` is THE predicate "this account has paid", in SQL, for the directory reads
-(the workspace backfill); `has_paid` is the same question for one tenant.
+`PAID_TENANT_SQL` is THE predicate "this account has paid", in SQL, for the directory reads;
+`has_paid` is the same question for one tenant.
 """
 
 from __future__ import annotations
@@ -61,10 +60,6 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
-from apps.api.tenancy.engine_workspace import (
-    queue_workspace_provisioning,
-    read_workspace_state,
-)
 
 log = get_logger(__name__)
 
@@ -142,9 +137,7 @@ async def on_payment_credited(
     if not await _claim(session, tenant_id=tenant_id, via=via, at=now):
         return False
 
-    converting, workspace_owed = await _unlock(
-        session, tenant_id=tenant_id, now=now, trial_reason=PAID_REASON
-    )
+    converting = await _unlock(session, tenant_id=tenant_id, now=now, trial_reason=PAID_REASON)
     # A PAYMENT, and only a payment, earns the partner who referred this account its reward
     # (D-1055): the complimentary and operator doors below are not money the client paid.
     referral_owed = await owe_referral_reward(session, tenant_id=tenant_id)
@@ -159,33 +152,30 @@ async def on_payment_credited(
             "via": via,
             "amount_inr": str(amount_inr),
             "trial_converted": str(converting),
-            "workspace_queued": str(workspace_owed),
             "referral_reward_owed": str(referral_owed),
         },
     )
     log.info(
         "account_first_payment",
-        extra={"tenant_id": str(tenant_id), "via": via, "workspace_queued": workspace_owed},
+        extra={"tenant_id": str(tenant_id), "via": via, "trial_converted": converting},
     )
     return True
 
 
 async def _unlock(
     session: AsyncSession, *, tenant_id: UUID, now: datetime, trial_reason: str
-) -> tuple[bool, bool]:
+) -> bool:
     """Everything an account owes the moment it became paid, after `_claim` stamped it:
-    the trial converted or its data kept, the agents refreshed, the workspace queued and the
-    go-live guide owed. One body for every door to "paid" (a payment, a complimentary
-    conversion), so the doors cannot unlock different things. Returns (converted a running
-    trial, workspace queued)."""
+    the trial converted or its data kept, the agents refreshed and the go-live guide owed.
+    One body for every door to "paid" (a payment, a complimentary conversion), so the doors
+    cannot unlock different things. True when it converted a running trial."""
     # Before the read that decides whether to convert: read outside it, a trial the sweep
     # is ending reads active, and `end_trial` then refuses this payment `no_open_trial`.
     await lock_tenant_trial(session, tenant_id)
     trial = await read_trial(session, tenant_id=tenant_id)
     converting = trial is not None and trial.status == TRIAL_ACTIVE
     if converting:
-        # Converting queues the account's workspace and refreshes its agents itself
-        # (`end_trial`).
+        # Converting refreshes the account's agents itself (`end_trial`).
         await end_trial(
             session, tenant_id=tenant_id, outcome="converted", reason=trial_reason, at=now
         )
@@ -198,23 +188,18 @@ async def _unlock(
         )
     if trial is not None and trial.status != TRIAL_ACTIVE:
         # A trial that ended unpaid kept its restrictions; paying lifts them, call-backs
-        # included (D-720), and its agents belong in its own workspace (D-859). An active
-        # trial is converted by `end_trial` above, which owes the same.
+        # included (D-720). An active trial is converted by `end_trial` above, which owes
+        # the same.
         from apps.api.go_live.moves import refresh_agents_after_payment
 
         await refresh_agents_after_payment(session, tenant_id=tenant_id, reason="first_payment")
-    workspace_owed = (
-        (await read_workspace_state(session, tenant_id)).status == "pending"
-        if converting
-        else await queue_workspace_provisioning(session, tenant_id=tenant_id)
-    )
     await _owe_go_live_guide(session, tenant_id=tenant_id, at=now)
-    return converting, workspace_owed
+    return converting
 
 
 async def on_complimentary_conversion(
     session: AsyncSession, *, tenant_id: UUID, reason: str, at: datetime | None = None
-) -> tuple[bool, bool] | None:
+) -> bool | None:
     """A super admin made this account paid with no payment behind it (D-890).
 
     From any state: a running trial is converted, an ended one keeps its data, an account
@@ -242,8 +227,8 @@ async def on_operator_conversion(
 ) -> bool:
     """An operator converted this account's trial (`trial_routes.close_trial`): it is paid.
 
-    Call it in the conversion's transaction, after `end_trial`, which has queued the workspace
-    and the agents' refresh. True only when this stamped the account; an account that already
+    Call it in the conversion's transaction, after `end_trial`, which has owed the agents'
+    refresh. True only when this stamped the account; an account that already
     paid by top-up keeps its own `first_paid_via`."""
     now = at or datetime.now(UTC)
     if not await _claim(session, tenant_id=tenant_id, via=OPERATOR_CONVERSION, at=now):
@@ -277,7 +262,7 @@ async def alert_payment_reversed(
 ) -> bool:
     """Page an operator when money is taken back from an account that has paid (D-859).
 
-    Nothing is reversed: its agents stay in its own workspace and its trial stays converted.
+    Nothing is reversed: its agents keep what paying lifted and its trial stays converted.
     The operator decides what follows. True when the alarm was raised."""
     if not await has_paid(session, tenant_id=tenant_id):
         return False
@@ -286,9 +271,8 @@ async def alert_payment_reversed(
         "paid_account_payment_reversed",
         detail=(
             f"a {kind} was recorded against a payment of an account that has paid, so its "
-            "agents may already have moved into its own voice workspace. Nothing was reversed "
-            "automatically; decide whether the account stays paid "
-            "(runbooks/agent-workspace-move.md)."
+            "trial restrictions are already lifted. Nothing was reversed automatically; "
+            "decide whether the account stays paid."
         ),
         tenant_id=str(tenant_id),
         payment_ref=payment_ref,

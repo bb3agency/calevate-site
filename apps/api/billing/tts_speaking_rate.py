@@ -7,10 +7,9 @@ the single biggest lever on the TTS line."* Nothing measured it. With the Sarvam
 fixed and self-hosting out, it is the largest cost lever still in play — ₹0.27-0.40/min
 of a ₹3.70 floor — and this module is what turns it from a sentence into a number.
 
-WHERE THE CHARACTERS COME FROM (D-796). ThinnestAI counts the characters it sent to the
-voice, greeting, fillers and cut-off text included (`usage.ttsCharacters`, thinnest-findings/
-mirror/snapshots/2026-10-15/pages/api-reference/calls/get-call.md:1218-1227); the meter stamps
-it on the call's usage rows as `meta.tts_characters` and moves the counter by it. A call with
+WHERE THE CHARACTERS COME FROM (D-796). Where the engine counts the characters it sent to
+the voice (greeting, fillers and cut-off text included), the meter stamps that count on the
+call's usage rows as `meta.tts_characters` and moves the counter by it. A call with
 no such count (an older call, an engine that does not count) falls back to OUR transcript:
 characters in the AGENT's turns. The board and the counter take the same one count per call
 (`pipeline.spoken_characters`), so they cannot disagree about a call.
