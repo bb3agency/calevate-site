@@ -144,7 +144,7 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
     "ring timeout reached": "no_answer",
     "destination out of service": "no_answer",
     # Never rang anybody, for a reason of ours or of the number: not a person who did not pick
-    # up, so not one to ring again later as if they had (the same page, read 10 Dec 2026).
+    # up, so not one to ring again later as if they had (the same page).
     "canceled (out of credits)": "failed",
     "canceled (simultaneous dial limit reached)": "failed",
     "concurrency limit breached": "failed",
