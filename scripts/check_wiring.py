@@ -169,6 +169,8 @@ UNWIRED_BASELINE: dict[str, str] = {
     "EngineAgentRoute.call_start_secret_kek_version": _D1124_REASON,
     "EngineAgentRoute.call_start_secret_nonce": _D1124_REASON,
     "EngineAgentRoute.facts_digest": _D1124_REASON,
+    # No engine puts a ceiling on our instructions, so the company training is never cut.
+    "EngineAgentRoute.published_training_cut_chars": _D1124_REASON,
     "EngineAgentRoute.webhook_checked_at": _D1124_REASON,
     "EngineAgentRoute.webhook_secret_ciphertext": _D1124_REASON,
     "EngineAgentRoute.webhook_secret_dek_nonce": _D1124_REASON,
