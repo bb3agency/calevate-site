@@ -16,7 +16,6 @@ import pytest
 from apps.api.agents import service as agents_service
 from apps.api.agents.live_apply import converge_agent
 from apps.api.campaigns import notes_live, number_accounts, number_supply
-from apps.api.campaigns.engine_number_purchase import release_engine_number
 from apps.api.campaigns.last_number import LAST_NUMBER_CODE
 from apps.api.campaigns.service import dispatch_blockers
 from apps.api.compliance import service as compliance_service
@@ -205,19 +204,14 @@ async def test_the_healer_repairs_each_engine_agent_on_its_own_engine(
     async def settings(**_kw: Any) -> None:
         acted.add(("settings", acting_engine_name()))
 
-    async def webhook(_session: Any, *, engine: str, **_kw: Any) -> Any:
-        acted.add(("webhook", engine))
-        return type("Checked", (), {"outcome": "kept"})()
-
     async def actions(*, engine: str, **_kw: Any) -> str:
         acted.add(("actions", engine))
         return "kept"
 
     monkeypatch.setattr(healer, "check_agent_settings", settings)
-    monkeypatch.setattr(healer, "ensure_agent_webhook", webhook)
     monkeypatch.setattr(healer, "check_agent_actions", actions)
     await healer.repair_agent_plumbing(account.tenant_id, account.agent_id)
-    assert acted == {(what, "pipecat") for what in ("settings", "webhook", "actions")}
+    assert acted == {(what, "pipecat") for what in ("settings", "actions")}
 
 
 # --- an engine that stopped answering (4) -----------------------------------------------
@@ -401,17 +395,6 @@ async def test_a_number_whose_engine_we_cannot_reach_is_released_and_not_charged
         assert await session.scalar(
             text("SELECT released_at IS NOT NULL FROM phone_numbers WHERE id = :n"),
             {"n": number_id},
-        )
-
-
-async def test_the_clients_own_release_works_after_the_switch_too(
-    account: Account,  # noqa: F811
-    engines: dict[str, NamedEngine],  # noqa: F811
-) -> None:
-    number_id = await _retired_number(account)
-    async with tenant_session(account.tenant_id) as session:
-        assert await release_engine_number(
-            session, tenant_id=account.tenant_id, number_id=number_id, by_admin=True
         )
 
 

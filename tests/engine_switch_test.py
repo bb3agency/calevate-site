@@ -136,14 +136,12 @@ def engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, NamedEngine]]
     async def no_actions(**_kw: Any) -> int:
         return 0
 
-    # The vendors' own webhooks, in-call actions and prices: other modules' subject, and each
-    # would reach a network or an attested price this test has none of.
-    for name in ("ensure_agent_webhook", "ensure_agent_actions", "refuse_unpriced_engine"):
+    # The vendors' in-call actions and prices: other modules' subject, and each would reach a
+    # network or an attested price this test has none of.
+    for name in ("ensure_agent_actions", "refuse_unpriced_engine"):
         monkeypatch.setattr(agents_service, name, nothing)
-    monkeypatch.setattr(agents_service, "ensure_call_start_quietly", nothing)
     monkeypatch.setattr(jobs, "call_connected_on", none_connected)
     monkeypatch.setattr(jobs, "retire_in_call_actions", no_actions)
-    monkeypatch.setattr(jobs, "retire_agent_webhook", nothing)
     monkeypatch.setattr(walk, "read_what_was_saved", nothing)
     _select(monkeypatch, "bolna")
     yield held

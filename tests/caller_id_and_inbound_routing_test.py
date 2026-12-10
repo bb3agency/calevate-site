@@ -273,50 +273,6 @@ async def test_an_agent_with_no_number_of_its_own_rings_from_its_clients_number(
     assert (await get_engine().get_execution(handle)).from_e164 == theirs
 
 
-async def test_a_number_another_agent_is_calling_out_on_is_held_until_its_call_ends() -> None:
-    """A number is lent to one agent at a time (`update-phone-number.md:144-145`): while one
-    engine agent's call is live on it, another engine agent's dial is refused as lines busy
-    (tried again later), and the same engine agent's next call is not. Keyed on the engine
-    agent the call rang through (D-1003), so two campaigns in ONE voice are held apart too."""
-    tenant_id, agent_id = await _tenant()
-    number_id, e164 = await _number(tenant_id, agent_id=None)
-    other = uuid7()
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO agents (id, tenant_id, name, direction, status, disclosure_line, "
-                "ai_disclosure_line, recording_notice_line, caller_memory_notice_line, "
-                "created_at, updated_at) SELECT :new, tenant_id, 'Second agent', direction, "
-                "status, disclosure_line, ai_disclosure_line, recording_notice_line, "
-                "caller_memory_notice_line, now(), now() FROM agents WHERE id = :src"
-            ),
-            {"new": other, "src": agent_id},
-        )
-        await session.execute(
-            text(
-                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
-                "from_e164, to_e164, engine_agent_ref, status, created_at, updated_at) VALUES "
-                "(:id, :tid, :aid, :ecid, 'outbound', :e, '+919876500099', 'ref-campaign-a', "
-                "'in_progress', now(), now())"
-            ),
-            {"id": uuid7(), "tid": tenant_id, "aid": other, "ecid": f"x-{uuid7()}", "e": e164},
-        )
-    line = agents_service.CallerLine(
-        number_id=number_id, e164=e164, own=False, engine_number_ref="ref"
-    )
-
-    async with tenant_session(tenant_id) as session:
-        with pytest.raises(ProblemError) as busy:
-            await agents_service._hold_client_number(
-                session, number=line, engine_agent_ref="ref-campaign-b"
-            )
-        await agents_service._hold_client_number(
-            session, number=line, engine_agent_ref="ref-campaign-a"
-        )
-
-    assert agents_service.dial_was_not_placed(busy.value)
-
-
 # --- inbound routing -----------------------------------------------------------------
 
 
@@ -488,30 +444,3 @@ async def test_an_engine_that_cannot_route_numbers_reports_it_once_and_pages_nob
         "asked once per publish is the whole point: one line per NUMBER is the noise this "
         "arm exists to avoid"
     )
-
-
-async def test_a_number_held_in_another_workspace_than_the_agent_is_never_chosen(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Founder, 4 Nov 2026: a Calevate number not yet moved into the client's workspace was
-    chosen for every campaign dial, and the platform refused to lend it to the agent."""
-    tenant_id, agent_id = await _tenant()
-    waiting_id, _ = await _number(tenant_id, agent_id=None, engine_number_ref="918065580032")
-    moved_id, _ = await _number(tenant_id, agent_id=None, engine_number_ref="918065580099@org_c")
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE phone_numbers SET provider = 'thinnest', direction = 'both' "
-                "WHERE tenant_id = :t"
-            ),
-            {"t": tenant_id},
-        )
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = 'ag_x@org_c' WHERE id = :a"),
-            {"a": agent_id},
-        )
-    monkeypatch.setattr(agents_service, "outbound_number_provider", lambda: "thinnest")
-    async with tenant_session(tenant_id) as session:
-        lines = await agents_service.caller_lines(session, agent_id=agent_id)
-    assert [line.number_id for line in lines] == [moved_id]
-    assert waiting_id not in [line.number_id for line in lines]

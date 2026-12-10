@@ -66,13 +66,10 @@ NOT_CLIENT_FACING: tuple[str, ...] = (
     "apps/api/admin/",
     "apps/api/ops/",
     "apps/api/engine/",
-    # Studio readiness and the developer switch are operator acts (ops/hosted_voice_routes.py).
-    # Its one client sentence, `studio_account_not_ready`, is held vendor-free by
-    # tests/thinnest_engine_seams_test.py.
+    # Studio readiness is an operator act (ops/hosted_voice_routes.py).
     "apps/api/agents/studio_voices.py",
     # Deployment settings an operator sets; the remediation names the variable.
     "apps/api/reliability/engine_actions.py",
-    "apps/api/reliability/engine_webhooks.py",
     "apps/api/compliance/kyc_admin_routes.py",
     "apps/api/copilot/admin_",
     "apps/voice-runtime/",
