@@ -25,9 +25,8 @@ A RUN, in a worker (`apps/workers/agent_test_conversations.py`):
    talk to a person) are in every set (hard rule 5: their presence never varies), in our
    own wording so every version asks them alike.
 4. **Every test is tried `trial_results.TRIALS` times**, each try one conversation with the
-   LIVE agent through the engine's sandboxed test chat (`agents/test_window.
-   send_test_message`), one worker job per try. A test works every time, some of the time
-   ("not reliable yet"), or not at all.
+   LIVE agent on our own model (`agents/test_window.send_test_message`), one worker job per
+   try. A test works every time, some of the time ("not reliable yet"), or not at all.
 5. **Rules the platform owns are decided in code** (`hard_check`), never by the AI judge and
    never sent to the improver: the AI and recording answers, the do-not-call step, hand-over
    to a person, call backs, a retired action, and the reply problems that break the task

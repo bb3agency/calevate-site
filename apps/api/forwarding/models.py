@@ -2,8 +2,8 @@
 complete. The migration is the schema of record.
 
 `forwarded_lines` and `forwarding_tests` are the client's own records and FORCE-RLS'd.
-`forwarding_test_legs` is platform machinery: the legs ring from the shared trial number in
-our developer workspace, so a free-trial call and a forwarding test must see each other's
+`forwarding_test_legs` is platform machinery: the legs ring from the shared trial number, so
+a free-trial call and a forwarding test must see each other's
 live legs across clients under one lock, and the voice platform's report of a leg arrives
 before any tenant is known. Reads are untenanted, a tenant session gets only the count
 (c2e8f4a6b9d1); writes are own-tenant only (f8a2d6c41e95).
@@ -173,7 +173,7 @@ class ForwardingTest(PKMixin, TimestampMixin, Base):
 
 
 class ForwardingTestLeg(PKMixin, TimestampMixin, Base):
-    """One outbound call of a test, rung from a platform number in our developer workspace."""
+    """One outbound call of a test, rung from the shared trial number."""
 
     __tablename__ = "forwarding_test_legs"
     __table_args__ = (

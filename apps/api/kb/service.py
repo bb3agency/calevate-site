@@ -1357,8 +1357,8 @@ async def _remember_engine_kb_ref(
     """Record (or clear) the engine's handle for a source's copy on one holder.
 
     ONE ROW PER (SOURCE, HOLDER). A source belongs to the tenant and every agent answers from
-    it (D-689), and on an engine whose knowledge is per agent (ThinnestAI: `POST
-    /agents/{id}/knowledge`, no account-level knowledge base) that is one vendor document on
+    it (D-689), and on an engine whose knowledge is per agent (the engine before Bolna; no
+    engine of ours keeps knowledge now, `_keeps_knowledge`) that is one vendor document on
     each vendor agent: the agent's own, each arm of its running script test, which is a
     vendor agent of its own (`variant_id`, D-806), its test copy (`test_copy`, D-964), and
     each of its inbound lines (`inbound_line_id`, D-997).
@@ -2387,8 +2387,7 @@ async def _publish_payload(
     * **An uploaded PDF** sends the words we read out of it (`apps/workers/kb_read.py`) as
       the document's text, and its own bytes for an engine that ingests files; it is NOT
       re-rendered, because rendering a second document from it would publish something
-      nobody read. ThinnestAI takes no file over its API (add-knowledge-document.md:7) and
-      reads no scan (pages/agent/knowledge.md:39-53), which is why the words are ours.
+      nobody read. The words are ours because an engine may take no file and read no scan.
     * **A link** sends its address and nothing else; the engine fetches the page itself.
 
     THE DIGEST IS RECOMPUTED OVER THE BYTES WE ACTUALLY READ rather than trusted from the
@@ -2730,7 +2729,7 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     targets = [
         target
         for target in live
-        if engine_for(target.engine_ref).capabilities.has("knowledge_base")
+        if _keeps_knowledge(target.engine_ref)
     ]
 
     # Rendered once, before anything is touched: a renderer that refuses must do so while
@@ -2766,7 +2765,7 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
                 continue
             for done in rollovers:
                 await _undo_attach(
-                    engine_for(done.target.engine_ref),
+                    _knowledge_engine(done.target.engine_ref),
                     done.target.engine_ref,
                     agent=done.config,
                     attached_ref=done.minted,
@@ -2831,14 +2830,14 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
         log.error("kb_publish_source_vanished", extra={"source_id": str(source_id)})
         for done in completed:
             await _undo_attach(
-                engine_for(done.target.engine_ref),
+                _knowledge_engine(done.target.engine_ref),
                 done.target.engine_ref,
                 agent=done.config,
                 attached_ref=done.minted,
                 source_id=source_id,
             )
             await _restore_withdrawn(
-                engine_for(done.target.engine_ref),
+                _knowledge_engine(done.target.engine_ref),
                 done.target.engine_ref,
                 agent=done.config,
                 withdrawn=done.withdrawn_chunks,
@@ -3048,12 +3047,28 @@ async def _holder_ref(
     return str(value) if value else None
 
 
+def _keeps_knowledge(ref: str) -> bool:
+    """Does the engine that issued `ref` keep knowledge documents of its own? False for a
+    retired handle (`engine_scope.is_retired_handle`): nothing of it can be reached, so its
+    copies are only forgotten in our records."""
+    engine = engine_for(ref)
+    return engine is not None and engine.capabilities.has("knowledge_base")
+
+
+def _knowledge_engine(ref: str) -> VoiceEngine:
+    """The engine of a ref `_keeps_knowledge` already accepted."""
+    engine = engine_for(ref)
+    if engine is None:
+        raise RuntimeError("a retired engine handle reached the knowledge fan-out")
+    return engine
+
+
 async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | None:
     """The engine agent whose knowledge a holder's claims name: the one it uses, or, when that
     engine keeps no knowledge, the one it left on an engine that does and which still answers
     a number there (D-1097, `agents/engine_moves`). None when no copy can exist, or the engine
     it is on is one we hold no key to any more."""
-    if not ref or engine_for(ref).capabilities.has("knowledge_base"):
+    if not ref or _keeps_knowledge(ref):
         return ref
     for name in ENGINE_NUMBER_PROVIDER:
         engine = engine_named(cast(EngineName, name))
@@ -3116,7 +3131,7 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
                 campaign_id=route.campaign_id,
             )
             continue
-        engine = engine_for(ref)
+        engine = _knowledge_engine(ref)
         try:
             await _detach_superseded(
                 session,
@@ -3582,7 +3597,7 @@ async def _withdraw_held(
     ref = await _ref_holding_copies(session, ref)
     if not ref:
         return 0
-    engine = engine_for(ref)
+    engine = _knowledge_engine(ref)
     attached = await _listing_or_none(engine, ref, agent_id=agent_id)
     withdrawn = 0
     for source_id, handle in routes:
