@@ -11,15 +11,13 @@ The decisions are `campaigns/number_holds.py`'s; this module makes the vendor ca
 the email. One pass over one tenant:
 
 1. Stopped? Hold every rented number not yet held. Not stopped? End every open hold and put
-   each number back on its agent (`engine_numbers.sync_number_attachment`, which reads our
-   record; the hold never touched `phone_numbers.agent_id`).
-2. Each new hold: read the platform's rent instant (`since`), set the release date, detach.
+   each number back on its agent (`agents/service.route_number`, which reads our record; the
+   hold never touched `phone_numbers.agent_id`).
+2. Each new hold: set the release date from our record of the rental, detach.
 3. Each hold whose date has come: release at the platform, in the transaction that ends the
    hold and records the release (`claim_release`), so a top-up landing at the same moment
    either wins outright or finds the number gone.
 4. Queue the emails owed, one per event for all the tenant's numbers it concerns.
-5. A closed account whose last hold ended in a release has its workspace offboarding queued
-   again (`tenancy/engine_workspace.resume_workspace_offboarding`).
 
 Every step is a CAS or idempotent at the platform, so the hourly pass and an outbox pass
 meeting on one tenant cost a round trip, not a double release or a second email. One number
@@ -42,14 +40,11 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.carrier import engine_holding
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.service import route_number
 from apps.api.billing.plans import IST
-from apps.api.campaigns.engine_number_purchase import release_engine_number
-from apps.api.campaigns.engine_numbers import sync_number_attachment
 from apps.api.campaigns.number_holds import (
     NOTICE_EVENTS,
     NOTICE_RELEASED,
@@ -75,14 +70,9 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.engine import acting_on, get_engine, number_holder_in_reach
-from apps.api.engine.thinnest_numbers import thinnest_numbers
+from apps.api.engine import get_engine, number_holder_in_reach
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.closure import read_closure
-from apps.api.tenancy.engine_workspace import (
-    WORKSPACE_ENGINES,
-    resume_workspace_offboarding,
-)
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import from_text
@@ -102,45 +92,21 @@ _NOTICE_RETRY_AFTER_S: Final = (60.0, 300.0)
 #: until released. The one statement here that runs as the admin role.
 _DIRECTORY: Final = "SELECT id FROM organizations ORDER BY id"
 
-#: What `sync_number_attachment` answers when the platform now holds what our record says.
-_SETTLED: Final = frozenset({"unchanged", "applied", "other_workspace"})
-
-
-def _own_workspace_number(hold: OpenHold) -> bool:
-    """Is it on a platform whose numbers are attached and released through its own API, in the
-    client's own workspace there? Any other is bound and given back through the engine."""
-    return engine_holding(hold.provider) in WORKSPACE_ENGINES
-
 
 async def _route(session: AsyncSession, hold: OpenHold) -> bool:
     """Make the platform agree with our record of who answers this number, which while it is
     held is nobody. True when it does."""
     if not number_holder_in_reach(hold.provider):
         return True
-    if _own_workspace_number(hold):
-        return await sync_number_attachment(session, number_id=hold.number_id) in _SETTLED
     return (await route_number(session, number_id=hold.number_id)).failed == 0
 
 
 async def _apply(tenant_id: UUID, hold: OpenHold, tally: Counter[str]) -> datetime:
-    """Set a new hold's release date from the platform's rent instant, and return it.
-
-    Our own `created_at` is always an anchor too: the client's paid period runs from it, and
-    the earliest renewal either implies is the one released before. A platform that cannot
-    be read raises, so the pass retries rather than dating the release from our record
-    alone; one that answers without `since`, whose numbers carry no rent instant, or that we
-    hold no key to, leaves our record as the only anchor, said so in `anchor_source` and the
-    log.
-    """
+    """Set a new hold's release date, and return it. Anchored on our own `created_at`: the
+    client's paid period runs from it, and no platform we use reports a number's rent day."""
     if hold.engine_number_ref is None:
         raise ValueError("a held number has no platform handle")
-    since = None
-    if _own_workspace_number(hold) and number_holder_in_reach(hold.provider):
-        with acting_on(str(hold.provider)):
-            since = (await thinnest_numbers().get_number(hold.engine_number_ref)).rented_since
-    anchors = [hold.recorded_at] if since is None else [hold.recorded_at, since]
-    if since is None:
-        log.warning("number_hold_rent_day_unread", extra={"number_id": str(hold.number_id)})
+    anchors = [hold.recorded_at]
     release_at = release_instant(held_at=hold.held_at, anchors=anchors)
     async with tenant_session(tenant_id) as session:
         applied = await apply_hold(
@@ -148,7 +114,7 @@ async def _apply(tenant_id: UUID, hold: OpenHold, tally: Counter[str]) -> dateti
             hold_id=hold.hold_id,
             release_at=release_at,
             remind_at=reminder_instant(held_at=hold.held_at, release_at=release_at),
-            anchor_source="recorded" if since is None else "vendor",
+            anchor_source="recorded",
         )
     tally["applied"] += int(applied)
     return release_at
@@ -173,20 +139,11 @@ async def _settle_hold(tenant_id: UUID, hold: OpenHold, now: datetime, tally: Co
                 # the number gone.
                 if await stopped_reason(session, tenant_id=tenant_id, now=now) is None:
                     raise _NoLongerStoppedError
-                if _own_workspace_number(hold):
-                    await release_engine_number(
-                        session,
-                        tenant_id=tenant_id,
-                        number_id=hold.number_id,
-                        by_admin=False,
-                        # A stopped client's, after three notices: nobody has answered it since the
-                        # hold began, and the claim above has just ended the hold that says so.
-                        knowingly=True,
-                    )
-                else:
-                    await release_number(
-                        session, get_engine(), number_id=hold.number_id, knowingly=True
-                    )
+                # A stopped client's, after three notices: nobody has answered it since the
+                # hold began, and the claim above has just ended the hold that says so.
+                await release_number(
+                    session, get_engine(), number_id=hold.number_id, knowingly=True
+                )
                 tally["released"] += 1
     except _NoLongerStoppedError:
         tally["kept"] += 1
@@ -214,13 +171,10 @@ async def settle_tenant(tenant_id: UUID) -> tuple[Counter[str], int]:
     for number_id in resumed:
         try:
             async with tenant_session(tenant_id) as session:
-                # Each does nothing for a number the other's kind of platform holds.
-                await sync_number_attachment(session, number_id=number_id)
                 await route_number(session, number_id=number_id)
             tally["resumed"] += 1
         except Exception as exc:
-            # The hold has ended either way; the daily number sweep puts the attachment back
-            # (`engine_numbers.reconcile_engine_number_attachments`).
+            # The hold has ended either way; the error line is what an operator acts on.
             log.error(
                 "number_hold_reattach_failed",
                 extra={"number_id": str(number_id), "error": exc.__class__.__name__},
@@ -249,13 +203,6 @@ async def settle_tenant(tenant_id: UUID) -> tuple[Counter[str], int]:
                     },
                 )
                 tally[f"notice_{event}"] += 1
-        # A hold ended by a release elsewhere (an operator's) counts too: nothing else
-        # queues the offboarding that waited on it.
-        ended_by_release = tally["released"] + tally["closed_elsewhere"]
-        if ended_by_release and not await open_holds(session):
-            tally["offboarding_resumed"] += int(
-                await resume_workspace_offboarding(session, tenant_id=tenant_id)
-            )
     if any(tally.values()) or failed:
         log.info(
             "number_holds_settled",
