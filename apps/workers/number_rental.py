@@ -64,7 +64,6 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -87,17 +86,9 @@ from apps.api.billing.number_rental import (
     today_ist,
 )
 from apps.api.billing.service import current_billing_month
-from apps.api.campaigns.engine_numbers import (
-    alarm_lapsed_business_details,
-    engine_number_provider,
-    is_platform_line,
-    price_recorded_number,
-    read_business_details,
-    reconcile_engine_number_attachments,
-)
+from apps.api.campaigns.engine_numbers import is_platform_line, price_recorded_number
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.core.alerting import alert
-from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -120,7 +111,7 @@ _LIVE_BOUGHT = (
     "FROM phone_numbers WHERE engine_owned AND released_at IS NULL ORDER BY created_at, id"
 )
 
-#: The engine whose own console rents each number provider's numbers (ThinnestAI, D-691).
+#: The engine whose own account rents each number provider's numbers.
 #: Such a number carries no USD quote: the engine charges its rent from the wallet, so it is
 #: metered at the operator-attested rent with the wallet's top-up fee (D-840).
 _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
@@ -317,16 +308,9 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     records missing from the vendor's page is reported at a lower confidence, in the same
     line, saying so.
 
-    ON AN ENGINE WHOSE NUMBERS ARE RENTED IN ITS OWN CONSOLE (ThinnestAI, D-691) the job is
-    `engine_numbers.reconcile_engine_number_attachments` instead: every number either side
-    holds, both ways, with each attachment put back to our binding, and the workspace's
-    business-details application checked.
-
     SKIPPED ENTIRELY on an engine that holds no numbers: there is nothing to reconcile. A
     deployment that may not BUY one still holds the numbers already in its account.
     """
-    if engine_number_provider() is not None:
-        return await _reconcile_console_numbers()
     if not get_engine().capabilities.provisions(PURCHASABLE_SERIES):
         log.info("number_reconciliation_skipped", extra={"reason": "supply_unavailable"})
         return "skipped"
@@ -393,21 +377,6 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     }
     log.info("number_reconciliation", extra=summary)
     return str(summary)
-
-
-async def _reconcile_console_numbers() -> str:
-    summary = await reconcile_engine_number_attachments()
-    try:
-        details = await read_business_details()
-    except ProblemError as exc:
-        # The numbers half is done and must not be retried for this; the status is read
-        # again tomorrow and on the ops page on demand.
-        log.warning("engine_business_details_unreadable", extra={"code": exc.code})
-        return str({**asdict(summary), "business_details": "unreadable"})
-    status = details.status if details is not None else "not_applicable"
-    if details is not None:
-        alarm_lapsed_business_details(details)
-    return str({**asdict(summary), "business_details": status})
 
 
 #: A tenant's numbers that renew: priced for the client, not given back, and not held. Read

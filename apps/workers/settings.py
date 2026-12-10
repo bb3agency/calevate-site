@@ -118,7 +118,6 @@ from apps.workers.account_closure import (
 from apps.workers.account_closure import notify_account_closed, sweep_due_erasures
 from apps.workers.action_audit import record_action_invocation
 from apps.workers.agent_engine_retirement import sweep_agent_engine_retirement
-from apps.workers.agent_moves import move_agents_to_workspace, sweep_agent_moves
 from apps.workers.agent_test_cases import run_agent_test_cases
 from apps.workers.agent_test_conversations import (
     improve_agent_test_run,
@@ -189,40 +188,14 @@ from apps.workers.dispatcher import (
     sweep_expired,
 )
 from apps.workers.dnc_recall import recall_dials_for_dnc
-from apps.workers.engine_charges import CHARGE_SWEEP_MINUTES, reconcile_engine_charges
-from apps.workers.engine_customer_data import (
-    delete_engine_call_content,
-    erase_engine_contact,
-    push_engine_dnc,
-    remove_engine_dnc,
-)
 from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
-from apps.workers.engine_retention import sweep_engine_retention, sync_engine_retention
-from apps.workers.engine_signals import (
-    ingest_engine_notice,
-    ingest_engine_opt_out,
-    ingest_engine_problem,
-)
 from apps.workers.engine_switch import (
     move_agent_to_engine,
     move_agents_to_engine,
     refresh_left_engine_agent,
     resume_engine_switch,
     settle_left_engine_agents,
-)
-from apps.workers.engine_tenant_erasure import erase_tenant_at_engine
-from apps.workers.engine_webhooks import WEBHOOK_SWEEP_MINUTES, reconcile_engine_webhooks
-from apps.workers.engine_workspace_events import ingest_engine_workspace_event
-from apps.workers.engine_workspaces import (
-    offboard_engine_workspace,
-    poll_business_details_in_review,
-    provision_engine_workspace,
-    retire_moved_engine_agent,
-    retry_engine_workspaces,
-    submit_engine_business_details,
-    sweep_engine_workspaces,
-    sync_engine_call_lines,
 )
 from apps.workers.extraction_reread import (
     REREAD_SWEEP_MINUTES,
@@ -319,7 +292,6 @@ from apps.workers.number_holds import (
     settle_number_holds,
     sweep_number_holds,
 )
-from apps.workers.number_moves import move_engine_number
 from apps.workers.number_rental import (
     meter_number_rentals,
     reconcile_engine_numbers,
@@ -339,11 +311,6 @@ from apps.workers.opening_notices import (
 )
 from apps.workers.outbound_webhooks import deliver_outbound_webhook, retry_outbound_deliveries
 from apps.workers.outbox_consumer import consume_outbox_once
-from apps.workers.own_model_key import (
-    push_own_model_key,
-    push_own_model_key_to_workspace,
-    sweep_own_model_workspaces,
-)
 from apps.workers.owner_digest import MORNING_HOUR as OWNER_DIGEST_MORNING_HOUR
 from apps.workers.owner_digest import MORNING_MINUTE as OWNER_DIGEST_MORNING_MINUTE
 from apps.workers.owner_digest import SEND_HOUR as OWNER_DIGEST_HOUR
@@ -398,11 +365,6 @@ from apps.workers.speech_heal import heal_agent_speech, heal_speech_habits
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
 from apps.workers.step_outcomes import sweep_step_outcomes, write_step_outcomes
-from apps.workers.studio_voice_key import (
-    push_studio_voice_key,
-    push_studio_voice_key_to_workspace,
-    sweep_studio_workspaces,
-)
 from apps.workers.teach_questions import draft_teach_question
 from apps.workers.team_alerts import deliver_team_alert, send_team_contact_code
 from apps.workers.tls_expiry import check_tls_expiry
@@ -423,7 +385,6 @@ from apps.workers.voice_calls import (
     sweep_voice_calls,
 )
 from apps.workers.voice_catalogue import REFRESH_MINUTE, refresh_voice_catalogue
-from apps.workers.voice_comparison_key import push_voice_comparison_key
 from apps.workers.voice_loop_watch import READ_SECONDS as VOICE_LOOP_READ_SECONDS
 from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
 from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
@@ -472,18 +433,6 @@ FUNCTIONS: list[Any] = [
     traced_job(alert_unreported_failure(consume_outbox_once(fn)))
     for fn in (
         ingest_engine_event,
-        # A caller's opt-out heard by the voice platform's own agent (D-691), enqueued by
-        # voice-runtime under `signed_intake.ENGINE_OPT_OUT_JOB`.
-        ingest_engine_opt_out,
-        # A lead or a hand-over the voice platform's own agent reported (D-691).
-        ingest_engine_notice,
-        # A problem on a live call the voice platform reported (`call.problem`).
-        ingest_engine_problem,
-        # A whole workspace's event: a contact erased, or its own keys changed (D-798).
-        ingest_engine_workspace_event,
-        # A client's number moved into its own voice workspace, retried while it is on a
-        # call (`campaigns/engine_numbers.move_into_client_workspace`).
-        move_engine_number,
         # The forwarding test's settlement and its legs' hang-up, deferred from the place
         # (`apps/api/forwarding/testing.py`), and the "save our number" WhatsApp from the
         # outbox (D-746).
@@ -496,11 +445,6 @@ FUNCTIONS: list[Any] = [
         seed_whatsapp_templates,
         # A pending template's verdict read from Meta once review should be over.
         check_whatsapp_template,
-        # Person-level writes in a client's OWN voice platform workspace, from the outbox
-        # (D-691): its do-not-call additions and a DPDP erasure of its contact.
-        push_engine_dnc,
-        # ...and a number the client restored, taken off that list again.
-        remove_engine_dnc,
         # An assistant background job (D-694), from the outbox (`copilot/jobs.create_job`).
         run_copilot_job,
         # An approved Pip plan (D-893), from the outbox (`copilot/plans.approve`).
@@ -615,24 +559,6 @@ FUNCTIONS: list[Any] = [
         move_agents_to_engine,
         move_agent_to_engine,
         refresh_left_engine_agent,
-        erase_engine_contact,
-        # Calls' content deleted at the voice platform: retention and erasure (D-798).
-        delete_engine_call_content,
-        # An erased account's agents, contacts and own workspace deleted at the voice
-        # platform (D-922), from the outbox and the nightly retention backstop.
-        erase_tenant_at_engine,
-        # A client workspace's call retention, from its policy (D-798).
-        sync_engine_retention,
-        # Each client's own voice platform workspace (D-693): made, its business details
-        # sent, offboarded when the account closes, and the old copy of an agent recreated
-        # in it deleted once the new one is live. All from the outbox.
-        provision_engine_workspace,
-        submit_engine_business_details,
-        offboard_engine_workspace,
-        retire_moved_engine_agent,
-        # A paying client's agents moved into its own workspace once it is active (D-859),
-        # from the outbox (`go_live/moves.queue_agent_move`).
-        move_agents_to_workspace,
         # A stopped client's rented numbers held, resumed or released, and the owner told
         # (D-860), from the outbox (`campaigns/number_holds.queue_hold_settlement`).
         settle_number_holds,
@@ -640,8 +566,6 @@ FUNCTIONS: list[Any] = [
         # What a client is asked to do next on the way to its new number (D-1117), from the outbox
         # (`campaigns/new_numbers.tell_client`).
         notify_new_number,
-        # A client's calls at once sent to its workspace (F7, `tenancy/call_lines`).
-        sync_engine_call_lines,
         # A call's English, again: an owner's "Try again" from the outbox
         # (`crm/translation.request_translation`) or the backfill below.
         translate_call_job,
@@ -770,24 +694,11 @@ FUNCTIONS: list[Any] = [
         # client list; the child sends one notice.
         fan_out_rate_card_notice,
         notify_rate_card_change,
-        # D-688, D-717. A rotated Cartesia key, pushed to our developer workspace and fanned
-        # out to every Studio client workspace, one outbox job each. Published by
-        # `ops/secret_routes.set_secret_route`; unregistered, the rotation would never reach
-        # the platform.
-        push_studio_voice_key,
-        push_studio_voice_key_to_workspace,
-        # D-946. A rotated Sarvam voice key, pushed to the voice-comparison workspace;
-        # published by `ops/secret_routes.set_secret_route`.
-        push_voice_comparison_key,
         # A key saved in the console, put in Bolna's account (D-1097).
         push_bolna_keys,
         # The agent that answers our test numbers on Bolna, after a save of its switch or of
         # a test number; published by `ops/config_service`.
         converge_bolna_trial_line,
-        # D-764. A rotated Google key, fanned out to every client workspace on our model,
-        # one outbox job each; published by `ops/secret_routes.set_secret_route`.
-        push_own_model_key,
-        push_own_model_key_to_workspace,
         # D-551. THE CREDIT CUTOVER ON THE INBOUND LEG. Published by
         # `billing.service.record_entry` on BOTH crossings of zero, in the same transaction
         # as the ledger row that earned them, and by the post-call meter as its backstop.
@@ -865,10 +776,6 @@ FUNCTIONS: list[Any] = [
 #:   re-send of that event (`webhook_claimed_without_job`: claimed, never run) and every
 #:   poller re-drive of the call, while the listing window moved past it. Duplicate
 #:   deliveries are refused by the inbox claim, not by this id.
-#: * The other signed-event jobs keep nothing, for that reason and a sharper one: no poller
-#:   re-reads an opt-out, a notice, a call problem or a workspace event, so the vendor's
-#:   re-send after a run that gave up (what `engine_optout_abandoned` asks an operator for) is
-#:   the only recovery, and a kept result refused it for an hour.
 #: * `settle_carrier_event` keeps nothing, for the same reason. Its id is the carrier's call
 #:   and what the callback says, and a run that gave up marks the inbox row failed, so the
 #:   phone company's re-send is re-claimed and must be allowed to run. The carrier sweep
@@ -884,10 +791,6 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     deliver_team_alert.__name__: OUTBOX_RESULT_WINDOW_S,
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
-    ingest_engine_opt_out.__name__: 0,
-    ingest_engine_notice.__name__: 0,
-    ingest_engine_problem.__name__: 0,
-    ingest_engine_workspace_event.__name__: 0,
     settle_carrier_event.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
@@ -1231,24 +1134,6 @@ CRON_JOBS = [
         minute={FORWARDING_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-678: what the engine charged per call against what we metered from the attested
-    # rate; alarms a drifted rate within the hour. A no-op on an engine with no billing view.
-    _cron(
-        traced_job(healer_sweep(reconcile_engine_charges)),
-        walk=bounded("one paged vendor listing, then one route read and one tenant read per row"),
-        minute=set(CHARGE_SWEEP_MINUTES),
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # D-678: an engine that switches a failing webhook endpoint OFF (ThinnestAI, after five
-    # failed deliveries) loses every later call's transcript until somebody turns it back
-    # on. This turns it back on, registers any agent left without one, and alarms. A no-op
-    # on any other engine. Bounded per tick, on minutes no other walk uses.
-    _cron(
-        traced_job(healer_sweep(reconcile_engine_webhooks)),
-        walk=bounded("one untenanted read, then one vendor round trip per route up to a budget"),
-        minute=set(WEBHOOK_SWEEP_MINUTES),
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # The DPDP §12 equivalent of the line above, and the reason it exists is that there
     # WAS no equivalent: an erasure request whose job was lost to a deploy sat open
     # forever with nothing watching (P6.5). Hourly rather than half-hourly because
@@ -1408,25 +1293,6 @@ CRON_JOBS = [
         minute={35},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # EVERY CLIENT HAS ITS OWN VOICE WORKSPACE (D-693): a tenant without one (the backfill
-    # of tenants made before D-693) or whose provisioning is still owed is queued again,
-    # at most PROVISION_SWEEP_BUDGET a tick.
-    _cron(
-        traced_job(healer_sweep(retry_engine_workspaces)),
-        walk=bounded("one directory read, then at most 50 tenant sessions that queue a job"),
-        hour={7},
-        minute={52},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # A business-details application being checked is read every five minutes until it
-    # settles: the voice platform sends no event for it and approves within minutes.
-    _cron(
-        traced_job(poll_business_details_in_review),
-        walk=bounded("one directory read, then one vendor GET per application in review"),
-        minute=set(range(4, 60, 5)),
-        second={45},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # D-710. An account whose setup was finished by a path that did not move it, or before
     # the move existed, leaves `onboarding` within the hour.
     _cron(
@@ -1461,25 +1327,6 @@ CRON_JOBS = [
         second={40},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-717. Every Studio client workspace verified on our Cartesia key, repaired when not;
-    # our developer workspace's own-keys switch alarmed if found on. One directory read,
-    # then one GET per Studio workspace (at most the plan's customer cap).
-    _cron(
-        traced_job(sweep_studio_workspaces),
-        walk=bounded("one directory read, then one vendor GET per Studio workspace"),
-        minute={37},
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # D-859. An agent left in our developer workspace after its client's own workspace is
-    # active (held by a plan or voice limit, or a lost job) is moved again within the hour.
-    _cron(
-        traced_job(sweep_agent_moves),
-        walk=bounded("one directory read, then one tenant session per active client workspace"),
-        minute={47},
-        second={10},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # D-1003. A campaign's engine agent it no longer needs is retired, and an agent a campaign
     # put its script on before D-1003 gets its own back once that campaign has its own.
     _cron(
@@ -1504,15 +1351,6 @@ CRON_JOBS = [
         second={25},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-764. Every client workspace on our model verified on our Google key, repaired when
-    # not. One directory read, then one GET per such workspace (at most the customer cap).
-    _cron(
-        traced_job(sweep_own_model_workspaces),
-        walk=bounded("one directory read, then one vendor GET per own-model workspace"),
-        minute={41},
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # D-1097. Our keys in Bolna's account, verified and put back; nothing without a Bolna key.
     _cron(
         traced_job(check_bolna_keys),
@@ -1527,24 +1365,6 @@ CRON_JOBS = [
         walk=bounded("two vendor GETs, and one write per test number or agent out of place"),
         minute={53},
         second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # D-798. Every workspace's call retention read back and set again where it drifted from
-    # the client's policy. One GET per workspace (a PATCH only on drift), resumed from a
-    # cursor.
-    _cron(
-        traced_job(sweep_engine_retention),
-        walk=bounded("at most DEFAULT_WORKSPACE_BUDGET workspaces, resumed from a cursor"),
-        minute={43},
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # And each client workspace read back: business details, clone copies.
-    _cron(
-        traced_job(healer_sweep(sweep_engine_workspaces)),
-        walk=bounded("at most DEFAULT_WORKSPACE_BUDGET workspaces, resumed from a cursor"),
-        hour={8},
-        minute={8},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE CLIENT'S HALF (D-665): debit each client-priced number's current rental period.
@@ -2271,6 +2091,63 @@ ARQ_TERMINAL_MESSAGES: dict[str, str] = {
     ARQ_JOB_FAILED_TEMPLATE: "job_killed_at_timeout",
 }
 
+#: Jobs and crons this release no longer runs, because the engine they served is gone
+#: (ThinnestAI, D-1124). A job of one of these names queued by the release before is dropped
+#: by arq as `function not found` without being retried; it is logged here rather than
+#: alarmed, because an operator can do nothing about it and every one of them is expected
+#: once, right after the deploy. A name not on this list still alarms: that is a producer
+#: ahead of its worker. Outbox rows for these names are dead-lettered, payload kept, by
+#: `reliability.service.claim_outbox_batch` after `OUTBOX_UNKNOWN_JOB_GRACE`.
+RETIRED_JOBS: Final[frozenset[str]] = frozenset(
+    {
+        "delete_engine_call_content",
+        "erase_engine_contact",
+        "erase_tenant_at_engine",
+        "ingest_engine_notice",
+        "ingest_engine_opt_out",
+        "ingest_engine_problem",
+        "ingest_engine_workspace_event",
+        "move_agents_to_workspace",
+        "move_engine_number",
+        "offboard_engine_workspace",
+        "poll_business_details_in_review",
+        "provision_engine_workspace",
+        "push_engine_dnc",
+        "push_own_model_key",
+        "push_own_model_key_to_workspace",
+        "push_studio_voice_key",
+        "push_studio_voice_key_to_workspace",
+        "push_voice_comparison_key",
+        "reconcile_engine_charges",
+        "reconcile_engine_webhooks",
+        "remove_engine_dnc",
+        "retire_moved_engine_agent",
+        "retry_engine_workspaces",
+        "submit_engine_business_details",
+        "sweep_agent_moves",
+        "sweep_engine_retention",
+        "sweep_engine_workspaces",
+        "sweep_own_model_workspaces",
+        "sweep_studio_workspaces",
+        "sync_engine_call_lines",
+        "sync_engine_retention",
+    }
+)
+
+#: arq names a cron's job `cron:<function>` (`arq.cron.cron`).
+_CRON_PREFIX: Final = "cron:"
+
+
+def _retired_job(record: logging.LogRecord) -> str | None:
+    """The retired job a `function not found` record names, or None. Defensive for
+    `_exception_class`'s reason."""
+    args = record.args
+    if not isinstance(args, tuple) or len(args) < 2:
+        return None
+    name = str(args[1]).removeprefix(_CRON_PREFIX)
+    return name if name in RETIRED_JOBS else None
+
+
 #: How much of arq's rendered message rides the alert. Bounded because the message
 #: interpolates a job id, and a job id is `"<job>:<natural key>"` — ids only by
 #: construction (`core/queue.job_id_for`), but an alert body is forwarded further than a
@@ -2306,6 +2183,9 @@ class _ArqTerminalFailureAlerter(logging.Handler):
         if code == "job_killed_at_timeout" and _exception_class(record) != ARQ_TIMEOUT_EXCEPTION:
             # The same template carries every other unhandled exception — see
             # `ARQ_JOB_FAILED_TEMPLATE` for why only the timeout is alerted from it.
+            return
+        if code == "job_function_not_registered" and (retired := _retired_job(record)):
+            log.info("retired_job_dropped", extra={"job": retired})
             return
         # `alert()` never raises (its own contract), so nothing here can turn a logging
         # call inside arq's exception handling into a second failure.
