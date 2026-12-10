@@ -1,12 +1,8 @@
 """Calls whose recording we never copied, reported while the platform still holds it (D-805).
 
 We keep our own copy of every call recording for the TRAI 90-day floor
-(docs/SECURITY-COMPLIANCE.md); ThinnestAI deletes its copy on the workspace's
-`callRetentionDays`, at most the plan's window — 30 days on pay-as-you-go, 49 Pro, 75 Scale
-(VERIFIED-VENDOR-DOCS, `thinnest-findings/mirror/snapshots/2026-10-15/pages/api-reference/
-workspace/update-workspace.md:582-598`, `channels/voice.md:819-823`). After that, a copy we
-never made cannot be made, and before it the platform's console can still download the audio
-(`channels/voice.md:821-822`).
+(docs/SECURITY-COMPLIANCE.md). A copy we never made cannot be made once the voice platform has
+deleted its own, and how long Bolna keeps one is not documented (`PLAN_FLOOR_DAYS`).
 
 The pipeline alarms on the failures it sees (`recording_copy_failed`, `recording_source_gone`)
 and arq's exhausted ladder raises `job_retries_exhausted`, but none of those fires for a call
@@ -34,7 +30,7 @@ from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.config import EngineName, engine_is_closed
 from calevate_shared.engine import PIPECAT_REF_PREFIX
-from calevate_shared.engine_scope import SCOPE_SEPARATOR, WORKSPACE_PREFIX
+from calevate_shared.engine_scope import UNNAMED_HANDLE_PATTERN, is_retired_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,11 +61,10 @@ log = get_logger(__name__)
 #: `tests/recording_watch_test.py` pins it against those numbers.
 COPY_GRACE: Final = timedelta(hours=2)
 
-#: The shortest window any ThinnestAI plan keeps recordings (pay-as-you-go,
-#: update-workspace.md:596-597). Used wherever we do not hold the number the platform
-#: confirmed: a workspace the hourly retention sweep has not yet read (`workers/
-#: engine_retention`; the developer workspace's answer is on `platform_state`, D-809). A
-#: longer real window only makes the alarm early, never late.
+#: How long after a call its missing copy is counted down to, standing in for the platform's
+#: own deletion. How long Bolna keeps a call's recording is UNKNOWN: its documentation
+#: (bolna-findings/snapshots/2026-12-02) states no retention, so this is our horizon, not a
+#: vendor figure. Our own loop's recordings are ours from the start.
 PLAN_FLOOR_DAYS: Final = 30
 
 #: The sweep's minute past the hour: one no other cron fires on.
@@ -108,33 +103,26 @@ PAST_DELETION_DAYS: Final = 3
 #: and not more than `PAST_DELETION_DAYS` past the platform's deletion. Runs in a
 #: `tenant_session`.
 #:
-#: * `completed` is the only status of ours that means the call connected
-#:   (`engine/thinnest._STATUS_MAP`); a missed, failed or cancelled call is never offered a
-#:   recording to copy (`ThinnestEngine.recording_source`), so its null pointer is not a gap.
-#:   Every agent is published with `recordCalls: true`, so every connected call has one,
-#:   except one a number forward put through to a phone (`forwarded_to_phone`): no agent
-#:   takes it, so the platform never records it (D-835).
+#: * `completed` is the only status of ours that means the call connected; a missed, failed
+#:   or cancelled call has no recording to copy, so its null pointer is not a gap. Every
+#:   connected call has one, except one a number forward put through to a phone
+#:   (`forwarded_to_phone`): no agent takes it, so the platform never records it (D-835).
 #: * A call of our own loop (a `pipecat:` ref) has a copy to point at only when its record says
 #:   one was put away (`voice_calls.recorded`); a call of the runtime removed by D-763 has no
 #:   such record, and no platform holds its audio.
-#: * A call of an engine an operator has said is gone: its audio went with it.
+#: * A call of an engine an operator has said is gone, or of the retired ThinnestAI
+#:   (`engine_scope.is_retired_handle`): its audio went with it.
 #: * `engine_content_deleted_at`: the platform has said this call's content is gone.
 #: * `erased_subject_ref`, or a whole-engagement erasure on file: the pointer is null because
 #:   an erasure cleared it, not because a copy is missing.
-#: * The platform's deletion falls the workspace's confirmed `callRetentionDays` after the
-#:   call for a call held in the client's own workspace (`<raw>@org_…`), our developer
-#:   workspace's confirmed one for any other, and the plan floor where neither has been
-#:   read. The clock is `workers/retention._call_clock`'s.
+#: * The platform's deletion is taken as `PLAN_FLOOR_DAYS` after the call. The clock is
+#:   `workers/retention._call_clock`'s.
 _MISSING_SQL: Final = """
 WITH missing AS (
   SELECT c.id,
     COALESCE(c.ended_at, c.created_at + make_interval(secs => COALESCE(c.duration_s, 0)))
       AS ended,
-    CASE WHEN strpos(c.engine_call_id, :scope_marker) > 0
-      THEN COALESCE((SELECT w.retention_days FROM tenant_engine_workspaces w
-                     WHERE w.tenant_id = c.tenant_id), :plan_floor)
-      ELSE COALESCE((SELECT s.developer_retention_days FROM platform_state s WHERE s.id = 1),
-                    :plan_floor) END AS keep_days
+    CAST(:plan_floor AS integer) AS keep_days
   FROM calls c
   WHERE c.status = 'completed'
     AND c.recording_url IS NULL
@@ -168,7 +156,6 @@ async def missing_copies(session: AsyncSession, *, now: datetime) -> list[Missin
         await session.execute(
             text(_MISSING_SQL),
             {
-                "scope_marker": f"{SCOPE_SEPARATOR}{WORKSPACE_PREFIX}",
                 "plan_floor": PLAN_FLOOR_DAYS,
                 "own_runtime_refs": f"{PIPECAT_REF_PREFIX}:%",
                 "settled_before": now - COPY_GRACE,
@@ -178,7 +165,8 @@ async def missing_copies(session: AsyncSession, *, now: datetime) -> list[Missin
                     handle_pattern(name)
                     for name in get_args(EngineName)
                     if engine_is_closed(settings, name)
-                ],
+                ]
+                + ([UNNAMED_HANDLE_PATTERN] if settings.engine != "fake" else []),
             },
         )
     ).all()
@@ -200,7 +188,13 @@ RECOPY_PER_SWEEP: Final = 50
 #: Why a call is not re-copied. The job returns it as its outcome and the operator action
 #: answers with it, so both say the same thing about the same call.
 RecopyRefusal = Literal[
-    "call_not_found", "erased", "content_deleted", "already_copied", "not_connected", "own_runtime"
+    "call_not_found",
+    "erased",
+    "content_deleted",
+    "already_copied",
+    "not_connected",
+    "own_runtime",
+    "engine_retired",
 ]
 
 #: Who asked for a re-copy. Part of the job id, so the sweep's hourly request and an
@@ -249,6 +243,9 @@ async def recopy_target(session: AsyncSession, call_id: UUID) -> RecopyTarget:
         refusal = "not_connected"
     elif str(engine_call_id).startswith(f"{PIPECAT_REF_PREFIX}:") and not put_away:
         refusal = "own_runtime"
+    elif is_retired_handle(str(engine_call_id), selected=get_settings().engine):
+        # Nothing can be asked for a retired engine's call (C2); its audio is what we copied.
+        refusal = "engine_retired"
     return RecopyTarget("" if refusal else str(engine_call_id), refusal)
 
 
@@ -270,8 +267,8 @@ async def recopy_call_recording(ctx: dict[str, Any], payload: dict[str, Any]) ->
     """Copy one call's recording(s) again, through the pipeline's own copy and nothing else.
 
     The snapshot is read the way the pipeline reads it (`post_call_truth`, no delivery in
-    hand), because ThinnestAI's recording address and fetch rules come from the call's
-    current record (`ThinnestEngine.recording_source`). `_copy_recordings` keeps its guard
+    hand), because the recording's address comes from the call's current record.
+    `_copy_recordings` keeps its guard
     per leg and its `recording_copy_failed` / `recording_source_gone` alarms, and a storage
     failure raises its own `arq.Retry`.
     """

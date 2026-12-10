@@ -1500,6 +1500,7 @@ _RECOPY_NOTES: Final[dict[str, str]] = {
     "own_runtime": (
         "Not queued: this call ran on our own call service, which put no recording away for it."
     ),
+    "engine_retired": "Not queued: this call ran on a voice platform we no longer use.",
 }
 
 

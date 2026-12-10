@@ -12,7 +12,7 @@ from apps.api.core.alarm_severity import severity_of
 from apps.api.core.logging import redact_mapping
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import tenant_session
 from apps.workers import recording_watch
 from apps.workers.pipeline import PIPELINE_STALL_AFTER
 from apps.workers.settings import WorkerSettings
@@ -93,22 +93,6 @@ def _only(*tenants: UUID) -> Any:
 
 def _parsed(result: str) -> dict[str, int]:
     return {key: int(value) for key, value in (part.split("=") for part in result.split())}
-
-
-async def _developer_retention(days: int | None) -> None:
-    async with untenanted_session() as session:
-        await session.execute(
-            text("UPDATE platform_state SET developer_retention_days = :days WHERE id = 1"),
-            {"days": days},
-        )
-
-
-@pytest.fixture(autouse=True)
-async def _developer_retention_unread() -> Any:
-    """`platform_state` is one row for every test: each starts from "never read"."""
-    await _developer_retention(None)
-    yield
-    await _developer_retention(None)
 
 
 async def test_a_connected_call_with_no_copy_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -262,67 +246,26 @@ async def test_a_copy_days_from_deletion_pages(monkeypatch: pytest.MonkeyPatch) 
     assert severity_of("recording_copy_missing") == "attention"
 
 
-async def test_a_client_workspace_deletes_on_its_confirmed_retention() -> None:
-    """A client whose transcript period is a week has the platform delete recordings at a
-    week too, so a call in its own workspace is at risk long before the plan's 30 days."""
-    tenant_id, agent_id = await _tenant("recwsret")
-    workspace = f"org_{uuid.uuid4().hex[:20]}"
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO tenant_engine_workspaces (id, tenant_id, engine, external_ref, "
-                "workspace_id, status, retention_days, retention_plan_days, created_at, "
-                "updated_at) VALUES (:id, :tid, 'thinnest', :ref, :ws, 'active', 7, 30, "
-                "now(), now())"
-            ),
-            {"id": uuid.uuid4(), "tid": tenant_id, "ref": f"calevate-{tenant_id}", "ws": workspace},
-        )
-    in_workspace = await _call(
-        tenant_id,
-        agent_id,
-        ended_ago=timedelta(days=3),
-        engine_call_id=f"call_{uuid.uuid4().hex[:16]}@{workspace}",
-    )
-    in_developer = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))
-
-    async with tenant_session(tenant_id) as session:
-        found = await recording_watch.missing_copies(session, now=datetime.now(UTC))
-    deletes = {copy.call_id: copy.deletes_at - copy.ended for copy in found}
-
-    assert deletes == {in_workspace: timedelta(days=7), in_developer: timedelta(days=30)}
-
-
 async def test_a_copy_is_not_waited_for_from_an_engine_that_is_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """An unnamed handle on a deployment not running the fake is the retired ThinnestAI's, and
+    an engine on `closed_engines` is gone too: neither has audio left to copy."""
     tenant_id, agent_id = await _tenant("recgone")
-    old = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))
+    retired = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))
     new = await _call(
         tenant_id, agent_id, ended_ago=timedelta(days=3), engine_call_id=f"bolna:{uuid.uuid4()}"
     )
+    assert await _missing(tenant_id) == {retired, new}
+
     monkeypatch.setattr(get_settings(), "engine", "bolna")
-    assert await _missing(tenant_id) == {old, new}
-
-    monkeypatch.setattr(get_settings(), "closed_engines", "thinnest")
-
     assert await _missing(tenant_id) == {new}
-
-
-async def test_a_developer_workspace_call_deletes_on_its_confirmed_retention() -> None:
-    """Once the hourly retention sweep has recorded what our developer workspace keeps
-    (D-809), a call held there is dated from that, not from the plan floor."""
-    tenant_id, agent_id = await _tenant("recdevret")
-    call_id = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))
     async with tenant_session(tenant_id) as session:
-        [unread] = await recording_watch.missing_copies(session, now=datetime.now(UTC))
-    assert unread.deletes_at - unread.ended == timedelta(days=30)
+        target = await recording_watch.recopy_target(session, retired)
+    assert target.refusal == "engine_retired"
 
-    await _developer_retention(49)
-    async with tenant_session(tenant_id) as session:
-        [read] = await recording_watch.missing_copies(session, now=datetime.now(UTC))
-
-    assert read.call_id == call_id
-    assert read.deletes_at - read.ended == timedelta(days=49)
+    monkeypatch.setattr(get_settings(), "closed_engines", "bolna")
+    assert await _missing(tenant_id) == set()
 
 
 async def test_the_at_risk_alarm_names_each_call_with_its_own_tenant(
