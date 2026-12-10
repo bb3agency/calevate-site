@@ -117,8 +117,11 @@ class Stand:
         carrier: Literal["plivo", "exotel"] = "plivo",
         query: str | None = None,
         parameters: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> FakePhone:
-        phone = FakePhone(self.address, key, carrier=carrier, query=query, parameters=parameters)
+        phone = FakePhone(
+            self.address, key, carrier=carrier, query=query, parameters=parameters, headers=headers
+        )
         self.phones.append(phone)
         await phone.connect()
         return phone

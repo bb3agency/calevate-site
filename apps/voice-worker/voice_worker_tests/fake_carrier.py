@@ -48,6 +48,7 @@ class FakePhone:
         call_id: str | None = None,
         caller: str = "+919876543210",
         called: str = "+918047491899",
+        headers: dict[str, str] | None = None,
     ) -> None:
         if query is None:
             query = claim_query(key) if carrier == "plivo" else urlencode(short_claim(key))
@@ -59,6 +60,8 @@ class FakePhone:
         self.parameters = parameters or {}
         self.key = key
         self.carrier = carrier
+        #: What the carrier sends with its request to open the socket (Plivo's signature).
+        self.headers = headers or {}
         self.closed = asyncio.Event()
         self.received = bytearray()
         self.clears: list[int] = []
@@ -71,7 +74,9 @@ class FakePhone:
         self._socket: Any = None
 
     async def connect(self) -> None:
-        self._socket = await websockets.connect(self.url, max_size=None)
+        self._socket = await websockets.connect(
+            self.url, max_size=None, additional_headers=self.headers
+        )
         self.connected_at = time.monotonic()
         if self.carrier == "exotel":
             await self._socket.send(json.dumps({"event": "connected"}))

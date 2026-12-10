@@ -34,6 +34,20 @@ _Ref = Annotated[str, Field(min_length=1, max_length=200)]
 _Phone = Annotated[str, Field(max_length=32)]
 
 
+class CarrierSignature(BaseModel):
+    """What the carrier sent with its request to open the stream, for the API to check against the
+    carrier's own key, which the loop does not hold. The headers are Plivo's
+    (`apps/api/engine/plivo_signature.py`)."""
+
+    model_config = _STRICT
+
+    #: The stream address's query exactly as it arrived; the API puts its own base before it.
+    query: str = Field(default="", max_length=4096)
+    nonce: str = Field(default="", max_length=256)
+    signature: str = Field(default="", max_length=1024)
+    main_signature: str = Field(default="", max_length=1024)
+
+
 class OpenSession(BaseModel):
     """A call whose audio has just reached the loop, as the carrier described it."""
 
@@ -50,6 +64,9 @@ class OpenSession(BaseModel):
     #: This loop tells us before it closes a stream itself, so one that closes without a word has
     #: lost its caller. False from a build that never says so: all its streams close that way.
     announces: bool = False
+    #: Set by a loop that sees the carrier's own request, which is our own server; Pipecat Cloud's
+    #: gateway hands the bot a socket of its own. Set, it must check out, or no call is opened.
+    carrier_signature: CarrierSignature | None = None
 
 
 class HearingConfig(BaseModel):
@@ -356,6 +373,7 @@ __all__ = [
     "CallSpend",
     "CameBack",
     "CarrierName",
+    "CarrierSignature",
     "EndReason",
     "HandOver",
     "HearingConfig",

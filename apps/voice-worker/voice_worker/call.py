@@ -44,6 +44,7 @@ from voice_worker.api_client import REPORT_BUDGET_S, ApiClient, ApiUnavailableEr
 from voice_worker.carrier import (
     CarrierStream,
     NotACallError,
+    carrier_signature,
     framing,
     open_request,
     shake_hands,
@@ -378,15 +379,19 @@ async def talk(
     *,
     on_arrived: Callable[[], bool] = lambda: True,
     on_connected: Callable[[Call], None] = lambda call: None,
+    sees_the_carrier: bool = False,
 ) -> Call | None:
     """Answer one accepted carrier socket and stay until the line closes. None when there was
     no call to take; otherwise the caller of this owes it a `settle`.
 
     `on_arrived` is asked for a place once a carrier has said which call this is, and before our API
-    is: calls that ring together must not all find the last place free."""
+    is: calls that ring together must not all find the last place free. `sees_the_carrier`: the
+    socket is the carrier's own, with its headers, so its signature goes to our API to be checked.
+    """
     try:
         stream = await shake_hands(websocket)
-        request = open_request(stream, body, websocket.query_params)
+        signed = carrier_signature(websocket) if sees_the_carrier else None
+        request = open_request(stream, body, websocket.query_params, signed=signed)
     except NotACallError:
         logger.warning("not_a_call")
         await _close(websocket)

@@ -13,7 +13,7 @@ import pytest
 
 from voice_worker_tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
 from voice_worker_tests.doubles import Reply
-from voice_worker_tests.fake_carrier import short_claim
+from voice_worker_tests.fake_carrier import claim_query, short_claim
 
 
 @pytest.mark.parametrize(
@@ -127,6 +127,35 @@ async def test_an_exotel_call_is_known_from_its_first_message(stand: Stand, stri
     await phone.hang_up()
     await report_of(call)
     assert (call.opened[0]["claim"], call.opened[0]["signature"]) == (key, "signed")
+
+
+async def test_plivos_signature_goes_to_our_api_with_the_address_it_signed(stand: Stand) -> None:
+    """The loop holds no Plivo key, so what Plivo signed travels to the API that does."""
+    key, call = stand.call()
+    signed = {
+        "X-Plivo-Signature-V3": "sig-1,sig-2",
+        "X-Plivo-Signature-Ma-V3": "main-sig",
+        "X-Plivo-Signature-V3-Nonce": "nonce-1",
+    }
+    phone = await stand.phone(key, query=claim_query(key) + "&serviceHost=x.y", headers=signed)
+    await phone.until_agent_speaks()
+    await phone.hang_up()
+    await report_of(call)
+    assert call.opened[0]["carrier_signature"] == {
+        "query": claim_query(key) + "&serviceHost=x.y",
+        "nonce": "nonce-1",
+        "signature": "sig-1,sig-2",
+        "main_signature": "main-sig",
+    }
+
+
+async def test_an_exotel_stream_carries_no_plivo_signature(stand: Stand) -> None:
+    key, call = stand.call()
+    phone = await stand.phone(key, "exotel", query="", parameters=short_claim(key))
+    await phone.until_agent_speaks()
+    await phone.hang_up()
+    await report_of(call)
+    assert call.opened[0]["carrier_signature"] is None
 
 
 async def test_what_a_newer_api_adds_costs_no_call(stand: Stand) -> None:
