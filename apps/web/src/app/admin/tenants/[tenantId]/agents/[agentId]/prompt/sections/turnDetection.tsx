@@ -25,8 +25,7 @@ import {
   type TurnDetection,
 } from "@/lib/api/callHandling";
 
-/** The console's own words for each mode (`config_catalog` `thinnest_turn_detection` and
- *  `own_loop_turn_detection`). */
+/** The console's own words for each mode (`config_catalog` `own_loop_turn_detection`). */
 export const TURN_DETECTION_LABELS: Record<TurnDetection, string> = {
   timer: "Silence",
   ear: "Ear",

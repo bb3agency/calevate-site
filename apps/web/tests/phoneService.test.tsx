@@ -30,7 +30,7 @@ vi.mock("@/lib/api/trialCalls", async (original) => ({
 
 const DOWN = { state: "not_answering", since: "2026-11-25T18:53:00Z" };
 const UP = { state: "answering", since: null };
-const PROVIDER = /thinnest|vendor|engine/i;
+const PROVIDER = /bolna|vendor|engine/i;
 
 describe("the calls-paused banner", () => {
   it("says calls are paused in one line, with the rest behind Details", async () => {
@@ -148,7 +148,7 @@ describe("the operator's engine-health panel", () => {
   it("shows since when, the run, the last error and its route", async () => {
     const view = renderAdminPage(<EngineHealthPanel />, {
       "/v1/ops/engine-health": {
-        engine: "thinnest",
+        engine: "bolna",
         held: true,
         held_since: "2026-11-25T18:53:00Z",
         hold_after_dial_failures: 2,

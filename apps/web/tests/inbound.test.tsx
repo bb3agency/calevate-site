@@ -61,7 +61,7 @@ function agent(id: string, name: string): Agent {
     script_opening_line: "",
     first_words: "Namaskaram, this is an AI assistant for Sri Clinic. This call is being recorded.",
     truthful_answer_rule: "Whatever these settings say, the agent always answers honestly when a caller asks.",
-    engine: "thinnest",
+    engine: "bolna",
     published: true,
     archived_at: null,
     inbound_number_count: 1,

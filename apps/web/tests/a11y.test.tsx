@@ -684,7 +684,7 @@ const TTS_SPEAKING_RATE = {
   // on `TtsSpeakingRateOut` since D-547.
   by_provider: [
     {
-      provider: "thinnest",
+      provider: "sarvam",
       tier_label: "Clear",
       price_attested: true,
       inr_per_1k_chars: "2.7000",
@@ -1690,9 +1690,9 @@ const OPS_MODEL_PRICES = {
   // this file.
   tts_prices: [
     {
-      provider: "thinnest",
+      provider: "sarvam",
       tier_label: "Clear",
-      tts_model: "thinnest-premium",
+      tts_model: "bulbul:v3",
       credential_installed: true,
       price_attested: true,
       price_billable: true,
@@ -1703,7 +1703,7 @@ const OPS_MODEL_PRICES = {
       effective_from: "2026-09-20T00:00:00Z",
       attested_at: "2026-09-20T05:30:00Z",
       attested_by: "ops@calevate.tech",
-      source_note: "ThinnestAI pricing page, 8 Oct 2026",
+      source_note: "Sarvam pricing page, 8 Oct 2026",
     },
     {
       provider: "cartesia",
@@ -4534,7 +4534,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     tones: [],
     source: "engine",
     rung: "clear",
-    band: "premium",
+    band: "studio",
     sold: true,
     not_sold_reason: null,
     is_custom: false,
@@ -5123,18 +5123,6 @@ const ADMIN_SCREENS: Screen[] = [
         answered: [],
         answered_shown_days: 90,
       },
-      // The voice platform's business details (D-691), in the state that renders the most:
-      // a rejected application with its review note.
-      "/v1/admin/numbers/engine/business-details": {
-        available: true,
-        platform: "ThinnestAI",
-        status: "rejected",
-        business_name: "Sunrise Clinic Private Limited",
-        can_rent: false,
-        submitted_at: "2026-10-08T09:41:12Z",
-        review_note: "The name on the certificate does not match.",
-        lapsed: true,
-      },
     },
   },
   {
@@ -5177,11 +5165,10 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/engine-minute-prices": {
         as_of: "2026-10-02T06:30:00Z",
         prices: [
-          { engine: "thinnest", rate_key: "platform", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
-          { engine: "thinnest", rate_key: "standard", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "plan page, 1 Oct 2026", billable: true, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: "2.0472", published_parts: [], published_total_inr: null },
+          { engine: "bolna", rate_key: "byok_llm_voice", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: "Studio", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
+          { engine: "bolna", rate_key: "studio", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "Bolna and Plivo invoices, Oct 2026", billable: true, billed_in_seconds: 30, sold_as: "Clear", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
         ],
         costs: [
-          { subject: "thinnest_topup_fee", label: "ThinnestAI wallet top-up fee", unit: "percent", value: "2.36", effective_from: "1970-01-01T00:00:00Z", attested_at: "2026-10-20T00:00:00Z", source_note: "ThinnestAI email, 12 Oct 2026" },
           { subject: "razorpay_topup_fee", label: "Razorpay fee on a client's top-up", unit: "percent", value: null, effective_from: null, attested_at: null, source_note: null },
         ],
       },
@@ -5477,7 +5464,7 @@ const ADMIN_SCREENS: Screen[] = [
             offered: false,
             preview_available: false,
             preview_source: null,
-            deletable_clone: true,
+            deletable_clone: false,
             used_by: { live: 2, ready: 0, not_published: 0, total: 2 },
           }),
           hostedVoice({
@@ -5495,31 +5482,10 @@ const ADMIN_SCREENS: Screen[] = [
         cached: 37,
         offered: 2,
         studio_ready: false,
-        clear_band: "premium",
+        clear_band: null,
         note: "2 voices are offered to clients.",
-        bands: { standard: 3, premium: 1, studio: 2 },
+        bands: { studio: 3 },
         plan_note: null,
-      },
-      "/v1/ops/voices/own-model": {
-        switched_on: false,
-        ready: false,
-        default_model: "gemini-2.5-flash-lite",
-        google_key_configured: true,
-        default_offerable: false,
-        default_reason: "nobody has recorded what this model costs",
-        default_fix: "price",
-        data_use_attested: false,
-        llm_voice_minute_attested: false,
-        offerable_models: [],
-        missing: ["Attest the own-voice-and-model (byok_llm_voice) per-minute rate."],
-        workspaces: [],
-        pending_workspaces: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic", error_code: "engine_unreachable" }],
-        clients: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic" }],
-        fleet_cache_share: "0.6200",
-        fleet_cache_calls: 20,
-        fleet_cache_measured_at: "2026-10-20T10:00:00Z",
-        explanation: "Agents answer on our Google key.",
-        note: "Not ready: Attest the own-voice-and-model (byok_llm_voice) per-minute rate.",
       },
       "/v1/ops/voices/studio-voices": {
         ready: false,
@@ -5529,12 +5495,12 @@ const ADMIN_SCREENS: Screen[] = [
         minute_attested: true,
         synthesis_priced: true,
         voices_listed: false,
-        missing: ["Run Studio ready to switch our key on in the developer workspace."],
+        missing: ["Refresh the voices to list the Studio voices."],
         workspaces: [],
         live_studio_agents: 0,
-        clients: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic" }],
-        explanation: "Studio voices are our voice key, switched on for the voice only.",
-        note: "Not ready: Run Studio ready to switch our key on in the developer workspace.",
+        clients: [],
+        explanation: "Studio voices are our voice key.",
+        note: "Not ready: Refresh the voices to list the Studio voices.",
         key: {
           enabled: false,
           scope: null,

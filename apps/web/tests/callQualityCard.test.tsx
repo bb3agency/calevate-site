@@ -69,7 +69,7 @@ describe("CallQualityCard", () => {
     expect(screen.getByText(/A reply took over 5 seconds/)).toBeTruthy();
     expect(screen.getByText(/took the caller's details/)).toBeTruthy();
     expect(screen.queryByText("Replies that failed")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/thinnest|cartesia|sarvam/i);
+    expect(document.body.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
   it("gives an operator each turn's wait step by step and marks an estimated answer", () => {

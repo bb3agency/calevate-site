@@ -28,7 +28,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 const VERDICT: Record<AgentKnowledgeItem["verdict"], { label: string; tone: NoticeTone }> = {
   held: { label: "On it", tone: "ok" },
-  missing: { label: "Missing on ThinnestAI", tone: "stop" },
+  missing: { label: "Missing on the platform", tone: "stop" },
   not_sent: { label: "Not on it", tone: "warn" },
   not_ours: { label: "Not sent by us", tone: "warn" },
 };
@@ -109,7 +109,7 @@ export function AgentKnowledgePanel({
     return (
       <p className="text-body text-ink-muted">
         Nothing carries this agent to callers yet: no live inbound line, campaign or test copy
-        holds it, so no knowledge is on ThinnestAI for it.
+        holds it, so no knowledge is on the voice platform for it.
       </p>
     );
   }
@@ -126,7 +126,7 @@ export function AgentKnowledgePanel({
           </h4>
           {!holder.listed && (
             <p className="text-meta text-ink-muted">
-              ThinnestAI&apos;s list could not be read. Rows show our records only.
+              The voice platform&apos;s list could not be read. Rows show our records only.
             </p>
           )}
           {holder.items.length === 0 ? (
@@ -186,7 +186,7 @@ export function AgentKnowledgePanel({
           }}
         >
           <p>
-            It is deleted on ThinnestAI from this engine agent only. We did not send it and hold
+            It is deleted on the voice platform from this engine agent only. We did not send it and hold
             no copy, so it cannot be put back from here.
           </p>
         </ConfirmDialog>

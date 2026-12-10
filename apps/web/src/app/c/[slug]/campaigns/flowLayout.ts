@@ -13,9 +13,8 @@
  *
  * Two kinds of way on. An EXPLICIT link is a branch or an Otherwise the script holds. An
  * IMPLICIT link is the call's own order: a scenario with no Otherwise goes on to the next
- * step once that step's outcome is reached (`call_script.OUTCOMES_LEAD`; ThinnestAI takes the
- * steps as "the conversation script, in order" with no next field, update-agent.md:818-825,
- * snapshot 2026-10-29). It always runs to the very next column; one into a scenario the
+ * step once that step's outcome is reached (`call_script.OUTCOMES_LEAD`). It always runs to
+ * the very next column; one into a scenario the
  * source already links to is not drawn twice.
  */
 

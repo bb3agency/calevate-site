@@ -918,7 +918,7 @@ describe("white label", () => {
     await search();
     fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
     await screen.findByRole("dialog");
-    expect(document.body.textContent ?? "").not.toMatch(/thinnest/i);
+    expect(document.body.textContent ?? "").not.toMatch(/bolna/i);
     expect(container.textContent ?? "").toMatch(/calling account|phone number/i);
   });
 
@@ -930,7 +930,7 @@ describe("white label", () => {
     ]) {
       const { unmount } = await renderClientPage(<PhoneNumberPage />, routes(own));
       await screen.findByText("Get a phone number in your business's name");
-      expect(document.body.textContent ?? "").not.toMatch(/thinnest/i);
+      expect(document.body.textContent ?? "").not.toMatch(/bolna/i);
       unmount();
     }
   });
@@ -982,7 +982,7 @@ describe("the step card on Verify your business", () => {
     expect(screen.getByRole("link", { name: "Go to phone numbers" }).getAttribute("href")).toContain(
       "/c/acme/phone-number",
     );
-    expect(document.body.textContent ?? "").not.toMatch(/thinnest/i);
+    expect(document.body.textContent ?? "").not.toMatch(/bolna/i);
   });
 
   it("says the number comes after credit on a trial", async () => {

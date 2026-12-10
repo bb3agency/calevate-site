@@ -98,8 +98,8 @@ const QUESTIONS: { q: string; a: string }[] = [
      * therefore CONSERVATIVE rather than false —
      * this console has a file input
      * (`app/c/[slug]/knowledge/AddDocument.tsx:133`, behind `POST /v1/kb/uploads`, D-534),
-     * and `THINNEST_CAPABILITIES.knowledge_base` is `True`: the business's knowledge also
-     * reaches the voice platform as agent-scoped documents (`apps/api/engine/thinnest.py`).
+     * and the agent asks the business's knowledge in our store during a call
+     * (`apps/api/worker/in_call_knowledge.py`, every engine).
      *
      * ⚠ UNRESOLVED CONFLICT: `docs/TRD.md:802` still says in-call retrieval is "T0 and
      * nothing else", which the code above contradicts. `docs/` wins, so this is flagged

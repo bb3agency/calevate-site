@@ -318,7 +318,7 @@ function ResetDialog({
 }
 
 
-/** A value in the form the store holds it: `0.3` for 30%, `thinnest` for ThinnestAI. */
+/** A value in the form the store holds it: `0.3` for 30%, `bolna` for Bolna. */
 function storedForm(value: ConfigValue): string {
   return typeof value === "string" ? value : String(value);
 }

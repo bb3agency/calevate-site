@@ -69,7 +69,7 @@ function agent(over: Partial<Agent> = {}): Agent {
       opening_advised: 120,
     },
     truthful_answer_rule: RULE,
-    engine: "thinnest",
+    engine: "bolna",
     published: true,
     inbound_number_count: 1,
     extraction_fields: [],

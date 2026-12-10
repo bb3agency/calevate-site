@@ -174,7 +174,7 @@ describe("the compare pages, held for counsel (K-3)", () => {
     const { container } = render(await ComparePage({ params: Promise.resolve({ slug }) }));
     const text = mainText(container);
     expect(text).toMatch(/Draft for review/);
-    expect(text).not.toMatch(/outpero|bolna|exotel|thinnest/i);
+    expect(text).not.toMatch(/outpero|bolna|exotel/i);
     expect(text).toMatch(/to be checked again by/);
     // Every cell about the alternative is a question.
     for (const row of COMPARE_COPY.find((page) => page.slug === slug)?.rows ?? []) {

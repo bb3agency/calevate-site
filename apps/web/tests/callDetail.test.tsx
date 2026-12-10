@@ -472,7 +472,7 @@ describe("the call detail screen", () => {
     );
 
     expect(await screen.findByText("Put through to your phone. Not recorded.")).toBeTruthy();
-    expect(container.innerHTML.toLowerCase()).not.toContain("thinnest");
+    expect(container.innerHTML.toLowerCase()).not.toContain("bolna");
   });
 
   it("shows the server's sentence for a call that was waiting and never rang", async () => {

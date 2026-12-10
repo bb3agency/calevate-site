@@ -17,7 +17,7 @@ import { stillLoading } from "./harness";
 
 /**
  * The auto-healer screen in plain words (founder, 11 Oct 2026: the rows read
- * "money review · engine_charge_mismatch … 0 attempts · last: escalated").
+ * "money review · bolna_wallet_low … 0 attempts · last: escalated").
  *
  * The words come from the API's one catalogue (`apps/api/healer/wording.py`, whose
  * coverage of every openable code `tests/healer_wording_test.py` enforces). These pin the
@@ -40,7 +40,7 @@ function incident(over: Partial<HealerIncident>): HealerIncident {
     id: MONEY,
     ref: "000000m1",
     playbook: "money_review",
-    trigger_code: "engine_charge_mismatch",
+    trigger_code: "bolna_wallet_low",
     scope: "platform",
     tenant_id: null,
     agent_id: null,
@@ -56,10 +56,10 @@ function incident(over: Partial<HealerIncident>): HealerIncident {
     escalated_at: "2026-10-10T12:48:00Z",
     resolved_at: null,
     kind: {
-      code: "engine_charge_mismatch",
-      title: "Call charges don't match our records",
-      meaning: "For some calls, what ThinnestAI charged differs from what we metered.",
-      next_step: "Compare the named calls in ThinnestAI's Usage → Calls with ours.",
+      code: "bolna_wallet_low",
+      title: "The voice platform wallet is low",
+      meaning: "Bolna's wallet will run out soon, and calls stop when it does.",
+      next_step: "Top up the Bolna wallet.",
     },
     group: "Money: needs your review",
     automatic: false,
@@ -140,7 +140,7 @@ const OVERVIEW: HealerOverview = {
     {
       key: "money_review",
       title: "Money: needs your review",
-      triggers: ["engine_charge_mismatch"],
+      triggers: ["bolna_wallet_low"],
       woken_by: [INCIDENTS[0]!.kind],
       action: "Open an incident and page. The healer never moves money.",
       verify: "A person resolves the incident.",
@@ -178,7 +178,7 @@ const ACTIONS: HealerAction[] = [
     attempt: 0,
     tenant_id: null,
     agent_id: null,
-    alarm_code: "engine_charge_mismatch",
+    alarm_code: "bolna_wallet_low",
     detail: null,
     actor_type: "healer",
   },
@@ -210,7 +210,7 @@ describe("auto-healer screen in plain words", () => {
   it("names each problem in words and says where it stands", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    const money = row("Call charges don't match our records");
+    const money = row("The voice platform wallet is low");
     expect(money.textContent).toContain("Money: needs your review");
     expect(money.textContent).toContain("Not fixable automatically, handed to you");
     expect(money.textContent).toContain("Needs you");
@@ -267,7 +267,7 @@ describe("auto-healer screen in plain words", () => {
     await settle();
     const text = container.textContent ?? "";
     for (const leaked of [
-      "engine_charge_mismatch",
+      "bolna_wallet_low",
       "money review",
       "0 attempts",
       "last: escalated",
@@ -281,11 +281,11 @@ describe("auto-healer screen in plain words", () => {
   it("keeps the raw code reachable behind the ⓘ for log searches", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    const money = row("Call charges don't match our records");
+    const money = row("The voice platform wallet is low");
     fireEvent.click(
-      within(money).getByRole("button", { name: "About Call charges don't match our records" }),
+      within(money).getByRole("button", { name: "About The voice platform wallet is low" }),
     );
-    expect(await screen.findByText("engine_charge_mismatch")).toBeTruthy();
+    expect(await screen.findByText("bolna_wallet_low")).toBeTruthy();
   });
 
   it("labels the counters for what they count", async () => {
@@ -314,7 +314,7 @@ describe("auto-healer screen in plain words", () => {
   it("offers a re-check only where the healer acts itself", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    const money = row("Call charges don't match our records");
+    const money = row("The voice platform wallet is low");
     expect(within(money).queryByRole("button", { name: "Check again now" })).toBeNull();
     expect(within(money).getByRole("button", { name: "Mark as handled" })).toBeTruthy();
     const webhooks = row("Some agents' call-update links could not be checked");
@@ -336,7 +336,7 @@ describe("auto-healer screen in plain words", () => {
     );
     await settle();
     fireEvent.click(
-      within(row("Call charges don't match our records")).getByRole("button", {
+      within(row("The voice platform wallet is low")).getByRole("button", {
         name: "Mark as handled",
       }),
     );
@@ -386,11 +386,11 @@ describe("auto-healer screen in plain words", () => {
     render(<Listener />);
     const { calls } = await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    const money = row("Call charges don't match our records");
+    const money = row("The voice platform wallet is low");
     fireEvent.click(within(money).getByRole("button", { name: /^Ask Pip to fix this: / }));
     expect(asked).toHaveLength(1);
     expect(asked[0]?.prompt).toContain("(ref 000000m1)");
-    expect(asked[0]?.prompt).toContain("Call charges don't match our records");
+    expect(asked[0]?.prompt).toContain("The voice platform wallet is low");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     const closed = row("Background jobs failed after every retry");
     expect(within(closed).queryByRole("button", { name: /Ask Pip/ })).toBeNull();
@@ -399,7 +399,7 @@ describe("auto-healer screen in plain words", () => {
   it("shows Pip's finding on an open money problem as a quiet notice", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    const money = row("Call charges don't match our records");
+    const money = row("The voice platform wallet is low");
     const finding = within(money).getByText(/charges imply ₹2\.75\/min/);
     expect(finding.closest("[data-notice='neutral']")).toBeTruthy();
     expect(money.textContent).toContain("Pip found:");
@@ -503,7 +503,7 @@ describe("an open problem's status page notice", () => {
   it("offers an open problem that is not public a way onto the page, and a closed one none", async () => {
     await renderAdminRoute(<OpsHealerPage />, withOutage());
     await settle();
-    const money = row("Call charges don't match our records");
+    const money = row("The voice platform wallet is low");
     expect(within(money).getByRole("button", { name: "Show on the status page" })).toBeTruthy();
     const closed = row("Background jobs failed after every retry");
     expect(within(closed).queryByRole("button", { name: "Show on the status page" })).toBeNull();

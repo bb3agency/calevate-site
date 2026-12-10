@@ -27,7 +27,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 /** A token joined by underscores (`hung_up_early`): a key, not a word. */
 const SNAKE = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b/;
 /** Vendors no client text may name (D-679). */
-const PROVIDERS = /\b(thinnest(?:ai)?|cartesia|sarvam|gemini|azure|openai|gpt-\d|pipecat|razorpay|deepgram|elevenlabs)\b/i;
+const PROVIDERS = /\b(bolna|cartesia|sarvam|gemini|azure|openai|gpt-\d|pipecat|razorpay|deepgram|elevenlabs)\b/i;
 /** Internal words that read as ours, not the owner's. */
 const INTERNAL = /\b(payload|webhook|schema|tenant|null|undefined|NaN|lead_id|call_id)\b/;
 

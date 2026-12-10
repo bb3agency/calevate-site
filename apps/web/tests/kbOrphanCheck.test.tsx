@@ -21,7 +21,7 @@ const DRIFT: KbDrift = {
 
 function report(over: Partial<KbOrphanReport> = {}): KbOrphanReport {
   return {
-    engine: "thinnest",
+    engine: "bolna",
     supported: true,
     accounted: 4,
     unrecorded: 1,

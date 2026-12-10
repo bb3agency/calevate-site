@@ -127,7 +127,7 @@ const SOLUTIONS: readonly Solution[] = [
       "It holds the call in Telugu, Hindi or English. Telugu is where a new agent starts.",
       // apps/api/crm/service.py:27 count_after_hours_calls -> after_hours_captured_7d.
       "Your dashboard counts how many enquiries arrived outside your own opening hours.",
-      // `THINNEST_CAPABILITIES.in_call_handoff` is True (apps/api/engine/thinnest.py): the
+      // Hand-over to a person works on every engine (docs/ENGINE-PARITY.md): the
       // agent puts the caller through to the on-duty person from the handover list, the one
       // phone `built_in_tools_body` fixes at publish. With nobody on duty the hand-over tool
       // answers `not_available` (`worker/in_call_tools.request_handoff_unplaced`) and the
@@ -141,8 +141,8 @@ const SOLUTIONS: readonly Solution[] = [
       "Your handover list — who should take an escalation, in what order, and the hours each is available.",
     ],
     never: [
-      // The agent DOES draw on the business's knowledge during a call
-      // (`THINNEST_CAPABILITIES.knowledge_base` is True, apps/api/engine/thinnest.py), so the
+      // The agent DOES draw on the business's knowledge during a call (it asks our store,
+      // `apps/api/worker/in_call_knowledge.py`, on every engine), so the
       // constraint that holds is about WHAT it may draw on, and that is what this line says.
       "It does not answer from anything but the sources your business added. It is not a search engine and it does not learn from your documents.",
       // The hand-over phone is the one we publish; `built_in_tools_body` clears any number

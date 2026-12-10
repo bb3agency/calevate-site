@@ -58,7 +58,7 @@ const BEYOND: readonly { title: string; body: string }[] = [
   },
   {
     // No caller count: how many calls run at once is the voice platform's per-account line
-    // limit (`Settings.thinnest_max_concurrent_calls`), not ours to promise.
+    // limit (`Settings.bolna_max_concurrent_calls`), not ours to promise.
     title: "A busy hour is not one desk",
     body:
       "Several callers at 11am are answered at the same time, not left waiting for the " +

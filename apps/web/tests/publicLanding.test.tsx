@@ -152,7 +152,7 @@ describe("the landing page's claims", () => {
 
   /**
    * How many calls run at once is the voice platform's per-account line limit
-   * (`Settings.thinnest_max_concurrent_calls`, 5 by default, inbound and outbound together),
+   * (`Settings.bolna_max_concurrent_calls`, inbound and outbound together),
    * so no public page may promise a caller count or that nobody ever waits.
    */
   it("promises no number of simultaneous callers", () => {
@@ -527,8 +527,8 @@ describe("the qualification-layer section", () => {
  * and `kind="file"` are declared on the wire and REFUSED by the service
  * (`apps/api/kb/service.py:77`). Everything else has moved: this console has a file input
  * (`app/c/[slug]/knowledge/AddDocument.tsx:133`, behind `POST /v1/kb/uploads`, D-534), and
- * `THINNEST_CAPABILITIES.knowledge_base` is `True`: the agent searches the client's knowledge
- * on the voice platform during a call. The COPY below is therefore
+ * the agent asks the client's knowledge in our store during a call
+ * (`apps/api/worker/in_call_knowledge.py`). The COPY below is therefore
  * CONSERVATIVE rather than false, and is left as it stands.
  *
  * ⚠ UNRESOLVED CONFLICT: `docs/TRD.md:802` still says in-call retrieval is "T0 and nothing

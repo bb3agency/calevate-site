@@ -7,7 +7,7 @@
  * `GET|POST /v1/admin/tenants/{tenant_id}/paid` (`apps/api/billing/comp_routes.py`). The
  * read is `billing:read`; the write is `billing:comp`, a super admin's permission. Making
  * an account paid unlocks exactly what a first top-up unlocks — any running trial is
- * converted, its scheduled erasure is cleared and its customer workspace is queued — and
+ * converted and its scheduled erasure is cleared — and
  * is recorded as `complimentary` with the super admin's reason, so it is never confused
  * with money that arrived.
  *

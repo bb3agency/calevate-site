@@ -107,7 +107,7 @@ describe("short default copy on the legal, consent and insight screens", () => {
       ...Object.values(DATA_RIGHTS_KEPT),
       ...Object.values(DNC_KEPT),
     ];
-    const vendors = /thinnest|cartesia|gemini|sarvam|azure|openai|google/i;
+    const vendors = /bolna|cartesia|gemini|sarvam|azure|openai|google/i;
     expect(every.filter((line) => vendors.test(line))).toEqual([]);
   });
 

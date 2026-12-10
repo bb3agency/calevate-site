@@ -113,7 +113,7 @@ describe("the guide", () => {
     expect(await screen.findByRole("heading", { name: "Verify your business" })).toBeTruthy();
     expect(screen.getByText("Getting your account ready. Your agents keep working.")).toBeTruthy();
     expect(screen.queryByText("Ravi")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/ThinnestAI|workspace|Move your agents/i);
+    expect(document.body.textContent).not.toMatch(/Bolna|workspace|Move your agents/i);
   });
 
   it("lists the agreements and the pledge beside the business check, each with its button", async () => {

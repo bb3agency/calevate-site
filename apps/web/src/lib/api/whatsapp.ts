@@ -77,7 +77,7 @@ export const PURPOSE_LABELS: Record<string, string> = {
 
 /**
  * Meta's rejection reason codes, as the change the owner should make. The three named are
- * the ones ThinnestAI's Meta guide documents (thinnest-findings/mirror/pages/meta/
+ * the ones the template-review guide in our vendor-docs mirror documents (pages/meta/
  * template-review.md:48-80, mirrored 7 Oct 2026); any other code gets the plain fallback
  * rather than the raw code.
  */

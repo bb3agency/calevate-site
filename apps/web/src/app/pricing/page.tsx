@@ -213,10 +213,8 @@ export default async function PricingPage() {
           rateCard === null
             ? "You are billed for the minutes your agents actually talk"
             : /* The headline quotes the voice somebody can be put on on this deployment
-                  (`headlineVoice`, from the server's `voice_not_offered`: Studio on our own
-                  voices, where hard rule 7 keeps the cheaper rung off the picker; Clear on
-                  ThinnestAI while Studio waits on our voice key and an attested minute,
-                  D-688). The other voice is in
+                  (`headlineVoice`, from the server's `voice_not_offered`: hard rule 7 keeps
+                  a rung with no attested minute off the picker). The other voice is in
                   the lede, with the server's notice saying why. */
               `Talk time on the ${tierLabel(rateCard, lead ?? "studio")} voice: ${bandSentence(rateCard, lead ?? "studio")}`
         }

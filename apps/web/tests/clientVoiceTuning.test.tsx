@@ -54,7 +54,7 @@ async function mount(routes: Routes) {
   return view;
 }
 
-const VENDOR_WORDS = /cartesia|sonic|thinnest/i;
+const VENDOR_WORDS = /cartesia|sonic|bolna/i;
 
 describe("the slider scale", () => {
   it("holds a drag that lands next to Normal on Normal", () => {

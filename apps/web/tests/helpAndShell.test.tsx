@@ -56,7 +56,7 @@ describe("help pages", () => {
 
   it("name no provider", () => {
     const text = JSON.stringify(HELP_PAGES).toLowerCase();
-    for (const vendor of ["thinnest", "cartesia", "gemini", "sarvam", "cashfree", "azure"]) {
+    for (const vendor of ["bolna", "cartesia", "gemini", "sarvam", "cashfree", "azure"]) {
       expect(text).not.toContain(vendor);
     }
   });

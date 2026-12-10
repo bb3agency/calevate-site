@@ -46,8 +46,7 @@ export function NoOwnerBanner({ tenantId, slug }: { tenantId: string; slug: stri
         title="No owner invited yet"
       >
         <p className="mt-1">
-          Nobody can sign in to this account. Invite the owner below; their voice workspace is
-          set up when they first sign in.
+          Nobody can sign in to this account. Invite the owner below.
         </p>
       </NoticeBox>
       <OwnerInvitePanel created={{ id: tenantId, slug }} />

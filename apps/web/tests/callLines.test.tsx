@@ -168,29 +168,6 @@ describe("calls at once", () => {
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
   });
 
-  it("says when the voice platform does not hold the number yet (A7-06)", async () => {
-    renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, {
-      [PATH]: lines({
-        call_lines: 4,
-        call_lines_chosen: 4,
-        source: "organization",
-        engine_state: "applying",
-        applied_lines: 2,
-        open_request: ASKED,
-      }),
-    });
-    await screen.findByText("Not on the voice platform yet");
-    expect(screen.getByText(/It still holds 2 calls at once/)).toBeTruthy();
-    expect(screen.getByText(/Answered once the voice platform holds the new number/)).toBeTruthy();
-  });
-
-  it("shows a confirmed number as confirmed", async () => {
-    renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, {
-      [PATH]: lines({ engine_state: "applied", applied_lines: 2 }),
-    });
-    await screen.findByText("2 calls at once, confirmed");
-  });
-
   it("shows the account ceiling beside the limit, and labels the row once (A7-10, A7-25)", async () => {
     renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, { [PATH]: lines() });
     await screen.findByText("20 at once; other clients hold up to 14");
