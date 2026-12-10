@@ -22,20 +22,18 @@ from apps.api.compliance.autodialer import (
     read_declaration,
 )
 from apps.api.db.session import tenant_session
-from apps.api.main import app
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy import text
-from tests.engine_number_purchase_test import _attested, _client
-from tests.engine_workspace_routes_test import _buy_headers, _client_headers
-from tests.thinnest_fake_account import FakeAccount
+from tests.bolna_own_numbers_test import _apply, _client, vendor  # noqa: F401 - the fixture
+from tests.engine_subjects.bolna import BolnaDouble
+from tests.numbers_support import attested_price as _attested
+from tests.numbers_support import buy_headers as _buy_headers
+from tests.numbers_support import client_headers as _client_headers
+from tests.numbers_support import http as _http
 
 pytestmark = [pytest.mark.rls]
 
 NOTICE = "/v1/compliance/autodialer-notice"
-
-
-def _http() -> AsyncClient:
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
 def _tick(numbers: list[str]) -> dict[str, Any]:
@@ -47,7 +45,7 @@ def _tick(numbers: list[str]) -> dict[str, Any]:
 
 
 async def _offered(http: AsyncClient, headers: dict[str, str], index: int = 0) -> dict[str, Any]:
-    page = await http.get("/v1/numbers/own/available?city=Bangalore", headers=headers)
+    page = await http.get("/v1/numbers/own/available?city=Karnataka", headers=headers)
     assert page.status_code == 200, page.text
     return dict(page.json()["numbers"][index])
 
@@ -73,10 +71,11 @@ async def _declare(tenant_id: UUID, numbers: list[str]) -> None:
 
 
 async def test_a_purchase_with_the_tick_confirms_the_new_number_beside_the_old(
-    account: FakeAccount,
+    vendor: BolnaDouble,  # noqa: F811 - the fixture
 ) -> None:
     await _attested()
-    tenant_id, _ = await _client(account)
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
     await _declare(tenant_id, ["+919848022338"])
     headers = await _client_headers(tenant_id)
     async with _http() as http:
@@ -111,10 +110,11 @@ async def test_a_purchase_with_the_tick_confirms_the_new_number_beside_the_old(
 
 
 async def test_a_purchase_without_the_tick_leaves_the_number_to_confirm(
-    account: FakeAccount,
+    vendor: BolnaDouble,  # noqa: F811 - the fixture
 ) -> None:
     await _attested()
-    tenant_id, _ = await _client(account)
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
     headers = await _client_headers(tenant_id)
     async with _http() as http:
         offer = await _offered(http, headers)
@@ -130,10 +130,11 @@ async def test_a_purchase_without_the_tick_leaves_the_number_to_confirm(
 
 
 async def test_a_list_that_is_not_the_confirmed_numbers_plus_the_new_one_buys_nothing(
-    account: FakeAccount,
+    vendor: BolnaDouble,  # noqa: F811 - the fixture
 ) -> None:
     await _attested()
-    tenant_id, workspace = await _client(account)
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
     await _declare(tenant_id, ["+919848022338"])
     headers = await _client_headers(tenant_id)
     async with _http() as http:
@@ -161,14 +162,14 @@ async def test_a_list_that_is_not_the_confirmed_numbers_plus_the_new_one_buys_no
             "/v1/numbers/own/purchase", json=stale, headers=_buy_headers(headers)
         )
         assert refused.json()["type"].endswith("/a2p_declaration_version_stale"), refused.text
-    assert not account.ws(workspace).numbers, "a number was rented behind a refused tick"
+    assert vendor.sent("POST", "/phone-numbers/buy") == [], "bought behind a refused tick"
     assert await _rows(tenant_id) == 1
 
 
 async def test_a_number_our_team_records_is_listed_unconfirmed_until_the_business_confirms(
-    account: FakeAccount,
+    vendor: BolnaDouble,  # noqa: F811 - the fixture
 ) -> None:
-    tenant_id, _ = await _client(account)
+    tenant_id = await _client()
     await _declare(tenant_id, ["+919848022338"])
     # Unique per run: a live e164 is unique across every tenant.
     recorded = f"+91804{uuid.uuid4().int % 10_000_000:07d}"

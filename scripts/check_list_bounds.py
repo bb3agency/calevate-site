@@ -946,45 +946,16 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/callbacks/bulk": BoundedByConstruction(
         by="one result per submitted id, and `callbacks/routes.MAX_PAGE` (200) bounds the request."
     ),
-    # --- D-693 a client's own voice workspace -----------------------------------------
+    # --- D-1097 a client buying its own number on Bolna ------------------------------------
     "GET /v1/numbers/own/available": BoundedByConstruction(
-        by=(
-            "one page of the vendor's search, at most twenty numbers "
-            "(`phone-numbers/search-available-phone-numbers.md:7`); further pages by `cursor`."
-        )
-    ),
-    "GET /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/available": (
-        BoundedByConstruction(by="the same one vendor search page of at most twenty numbers.")
+        by="at most `campaigns/bolna_own_numbers.SHOWN_MAX` (50) numbers of one search."
     ),
     "GET /v1/numbers/own/cities": BoundedByConstruction(
         by=(
-            "the vendor's list of Indian cities with numbers in stock, one page by definition "
-            "(`phone-numbers/list-available-cities.md:7`, `nextCursor` always null)."
+            "one entry per region among one search's Indian numbers "
+            "(`campaigns/bolna_own_numbers.available_cities`): India's states and union "
+            "territories at most."
         )
-    ),
-    "GET /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/cities": (
-        BoundedByConstruction(by="the same one-page vendor city list, never more than one page.")
-    ),
-    "GET /v1/admin/engine-workspaces/tenants/{tenant_id}": BoundedByConstruction(
-        by=(
-            "`purchase_blockers` names at most the four purchase gates "
-            "(`engine_number_purchase._BLOCKER_STEP`)."
-        )
-    ),
-    "GET /v1/admin/engine-workspaces/summary": BoundedByConstruction(
-        by=(
-            "`failures` is cut at 50 in the handler and `by_status` has the six states of "
-            "the `tenant_engine_workspaces.status` CHECK."
-        )
-    ),
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/provision": BoundedByConstruction(
-        by=(
-            "`purchase_blockers` names at most the four purchase gates "
-            "(`engine_number_purchase._BLOCKER_STEP`)."
-        )
-    ),
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/offboard": BoundedByConstruction(
-        by="the same four-gate `purchase_blockers` list."
     ),
     "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement": (
         BoundedByConstruction(
@@ -1129,12 +1100,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "and our Cartesia key's voices. It takes no `limit` deliberately: it is "
             "the operator's curation table, and a page of it would be a subset passing for "
             "the whole. `scope` is a lens, not a page."
-        )
-    ),
-    "GET /v1/admin/numbers/tenants/{tenant_id}/engine": BoundedByConstruction(
-        by=(
-            "the platform's numbers read through `ThinnestEngine._walk` (20-page cap), and "
-            "the client's published agents by `_ENGINE_PUBLISHED_AGENTS` with LIMIT 200."
         )
     ),
     "GET /v1/ops/tts-prices/plan-fees": BoundedByConstruction(

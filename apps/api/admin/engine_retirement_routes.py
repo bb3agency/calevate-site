@@ -1,4 +1,4 @@
-"""Run the adoption job (D-1019) for one client, from its voice workspace page.
+"""Run the adoption job (D-1019) for one client, from its admin page.
 
 `POST /v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement` with
 `{"dry_run": true}` reports, per agent still holding an engine agent of its own, what the job

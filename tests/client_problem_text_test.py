@@ -36,7 +36,6 @@ from tests.plain_language_guard_test import (
 #: replacement above. Each count is what the file holds today and may only fall.
 _OPERATOR_AUDIENCE: dict[str, int] = {
     # The admin console and its own settings screens.
-    "apps/api/admin/engine_workspace_routes.py": 1,
     "apps/api/ops/config_controls.py": 4,
     "apps/api/ops/config_service.py": 4,
     "apps/api/ops/voice_comparison.py": 14,

@@ -1,5 +1,5 @@
-"""A client buying its own number on Bolna (D-1097): the same screen, gates and money as in a
-ThinnestAI workspace, under the client's own compliance application.
+"""A client buying its own number on Bolna (D-1097), under the client's own compliance
+application: the screen, the gates and the money.
 
 The vendor is `tests/engine_subjects/bolna.py`, checked against `bolna-findings/snapshots/
 2026-12-02/pages/docs/api-reference/` (`phone-numbers/search.md`, `buy.md`, `get_all.md`,
@@ -31,9 +31,12 @@ from apps.api.db.session import tenant_session
 from apps.workers import number_rental
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
-from tests.engine_number_purchase_test import _attested, _balance
 from tests.engine_subjects.bolna import BolnaDouble, over
-from tests.engine_workspace_routes_test import _buy_headers, _client_headers, _http
+from tests.numbers_support import attested_price as _attested
+from tests.numbers_support import balance as _balance
+from tests.numbers_support import buy_headers as _buy_headers
+from tests.numbers_support import client_headers as _client_headers
+from tests.numbers_support import http as _http
 
 pytestmark = [pytest.mark.rls]
 
@@ -157,12 +160,8 @@ async def test_a_client_searches_buys_in_its_own_name_and_releases_on_bolna(
     async with _http() as http:
         status = (await http.get("/v1/numbers/own/status", headers=headers)).json()
         assert (status["available"], status["step"]) == (True, "ready")
-        assert (status["business_status"], status["business_details_by"]) == (
-            "accepted",
-            "our_team",
-        )
+        assert status["business_status"] == "accepted"
         assert status["inr_per_month"] == str(price)
-        assert status["can_send_business_details"] is False, "our team sends them on Bolna"
         _white_label(status)
 
         cities = (await http.get("/v1/numbers/own/cities", headers=headers)).json()
@@ -179,8 +178,7 @@ async def test_a_client_searches_buys_in_its_own_name_and_releases_on_bolna(
                     "city": "Karnataka",
                     "inr_per_month": str(price),
                 }
-            ],
-            "next_cursor": None,
+            ]
         }
         none = (
             await http.get(
@@ -380,10 +378,17 @@ async def test_with_no_attested_price_nothing_is_on_sale(
 
 async def test_a_trial_account_buys_nothing(vendor: BolnaDouble) -> None:
     from apps.api.billing.trials import start_trial
-    from tests.engine_workspace_test import _tenant
 
     await _attested()
-    tenant_id = await _tenant()
+    created = await create_org_with_receptionist(
+        name="Trial Clinic",
+        slug=f"btrial-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    tenant_id = UUID(str(created["id"]))
     async with tenant_session(tenant_id) as session:
         await start_trial(
             session, tenant_id=tenant_id, days=14, actor_user_id=None, free_minutes=30
@@ -478,13 +483,12 @@ async def test_a_refused_buy_settles_the_purchase_as_refused(vendor: BolnaDouble
         row = (
             await session.execute(
                 text(
-                    "SELECT status, engine, workspace_id FROM engine_number_purchases "
-                    "WHERE idempotency_key = :k"
+                    "SELECT status, engine FROM engine_number_purchases WHERE idempotency_key = :k"
                 ),
                 {"k": key},
             )
         ).one()
-    assert tuple(row) == ("refused", "bolna", None)
+    assert tuple(row) == ("refused", "bolna")
 
 
 async def test_only_a_number_the_client_bought_is_its_to_release(vendor: BolnaDouble) -> None:
@@ -505,9 +509,7 @@ async def test_only_a_number_the_client_bought_is_its_to_release(vendor: BolnaDo
         ).scalar_one()
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as refused:
-            await release_engine_number(
-                session, tenant_id=tenant_id, number_id=given, by_admin=False
-            )
+            await release_engine_number(session, tenant_id=tenant_id, number_id=given)
     assert refused.value.code == "not_found"
     assert vendor.number in vendor.numbers, "an operator's number stays with the operator"
 
@@ -529,16 +531,12 @@ async def test_an_unreadable_bolna_reads_as_unclear_not_as_approved(vendor: Boln
 async def test_a_number_in_no_region_is_listed_and_found_without_a_city(
     vendor: BolnaDouble,
 ) -> None:
-    from apps.api.campaigns import engine_numbers
+    from apps.api.campaigns import bolna_own_numbers
 
-    tenant_id = await _client()
     loose = _fresh("80")
     vendor.offers.append({"phone_number": loose, "price": 5})
-    async with tenant_session(tenant_id) as session:
-        cities = await engine_numbers.available_cities(session, tenant_id)
-        page = await engine_numbers.search_available(
-            session, tenant_id, city=None, pattern=None, cursor=None
-        )
+    cities = await bolna_own_numbers.available_cities()
+    page = await bolna_own_numbers.search_available(city=None, pattern=None)
     assert {c.name for c in cities} == {"Karnataka", "Maharashtra", "Other areas"}
     assert [n.city for n in page.numbers if n.e164 == loose] == ["Other areas"]
     assert len(page.numbers) == 3
@@ -570,7 +568,7 @@ async def test_releasing_a_number_twice_changes_nothing_the_second_time(
         async with tenant_session(tenant_id) as session:
             outcomes.append(
                 await release_engine_number(
-                    session, tenant_id=tenant_id, number_id=bought.number_id, by_admin=False
+                    session, tenant_id=tenant_id, number_id=bought.number_id
                 )
             )
     assert outcomes == [True, False]

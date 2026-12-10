@@ -144,22 +144,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the platform's shared free-trial number and the numbers that may be it (D-697): a "
         "platform setting, not a client's view; nothing about it is a client screen"
     ),
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}": (
-        "the operator's view of one client's voice workspace (D-693); the client's own is "
-        "GET /v1/numbers/own/status, which is org:read"
-    ),
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/cities": (
-        "the operator's purchase on a client's behalf (D-693); the client's own is "
-        "GET /v1/numbers/own/cities, which is org:read"
-    ),
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/available": (
-        "the operator's search showing OUR cost beside the client's price (D-693); the "
-        "client's own is GET /v1/numbers/own/available, which is org:read"
-    ),
-    "/v1/admin/engine-workspaces/summary": (
-        "the cross-client ops summary of voice workspaces and plan headroom (D-693) — "
-        "admin console, never impersonated"
-    ),
     "/v1/admin/kyc/reviews": (
         "the cross-client KYC review queue (D-692) — admin console, never impersonated"
     ),
@@ -170,10 +154,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/admin/tenants/{tenant_id}/kyc/documents/{document_id}": (
         "the operator's decrypted download of one KYC file for review (D-692) — admin "
         "console only; a client never downloads its stored files back"
-    ),
-    "/v1/admin/numbers/engine/business-details": (
-        "the platform account's business-details application on the voice platform "
-        "(D-691) — admin console, platform-wide, never impersonated"
     ),
     "/v1/ops/voices/hosted": (
         "the platform's hosted voice catalogue and its curation (D-687) — admin console, "
@@ -286,13 +266,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "`admin_tenant_read` row for that reason (SEC-COMP §5, D-482 L-1); an "
         "impersonated session is a client dashboard, which has no screen showing what "
         "Calevate pays a vendor"
-    ),
-    "/v1/admin/numbers/tenants/{tenant_id}/engine": (
-        "the numbers held in the voice platform's OWN console (D-678) and the console steps "
-        "an operator takes there to rent and attach one — an operator's setup screen for "
-        "an account named in the path, which writes an `admin_tenant_read` row. A client "
-        "has no screen for it: renting and attaching happen in a vendor console only an "
-        "operator holds"
     ),
     "/v1/ops/engine-minute-prices": (
         "the per-minute rate OUR account pays a voice platform that reports no call cost "
