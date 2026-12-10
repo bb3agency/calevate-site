@@ -1,39 +1,31 @@
 """The opening waits for the person's "Hello" (D-871, D-958): `agents.opening_waits_for_caller`.
 
-Default by direction at creation and in the migrations' backfills, sent as ThinnestAI's
-`voice.openingWaitsForCaller` on every write, reported and repaired as drift, and set per
-agent through the call-handling routes with their permission, audit and live apply.
+Default by direction at creation and in the migrations' backfills, carried into the published
+config (our own call loop follows it; Bolna plays its opening at once), and set per agent
+through the call-handling routes with their permission, audit and live apply.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import json
 import uuid
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents import lifecycle, prompts
 from apps.api.agents.call_handling import opening_waits_default
-from apps.api.agents.engine_settings import AGENT_SETTING_LABELS
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import thinnest
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
 from sqlalchemy import text
 from tests.authz_audit_test import _client as _full_client
 from tests.authz_audit_test import _make_admin
 from tests.call_handling_test import _client, _make_live, _runs, _tenant
 from tests.hosted_voice_fakes import HostingEngine
 from tests.impersonation_grant_test import view_as_headers
-from tests.thinnest_engine_test import WS, _cfg, tools_state
 
 pytestmark = [pytest.mark.rls]
 
-AGENT = f"ag_1@{WS}"
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 REVISION = VERSIONS / "f4b8c1d6a273_agents_opening_waits_for_caller.py"
 D958 = VERSIONS / "d958b4e1a2c7_both_direction_agents_wait_for_hello.py"
@@ -189,44 +181,7 @@ async def test_the_d958_backfill_turns_on_only_both_agents_nobody_set() -> None:
     assert await _held(tenant_a, untouched) is False
 
 
-# --- ThinnestAI: body, read-back, repair -------------------------------------------------
-
-
-@pytest.mark.parametrize("waits", [True, False])
-def test_every_write_states_the_switch(waits: bool) -> None:
-    voice = ThinnestEngine(api_key="ta_live_test")._agent_body(
-        _cfg(opening_waits_for_caller=waits)
-    )["voice"]
-    assert voice["openingWaitsForCaller"] is waits
-    # Excluded from dumps, so stored configs and their digests do not move.
-    assert "opening_waits_for_caller" not in _cfg(opening_waits_for_caller=waits).model_dump()
-
-
-async def test_the_drift_sweep_reports_and_repairs_the_switch() -> None:
-    assert "opening_waits_for_caller" in AGENT_SETTING_LABELS
-    cfg = _cfg(opening_waits_for_caller=True)
-    wanted = ThinnestEngine(api_key="ta_live_test")._agent_body(cfg)
-    # A live agent published before D-871 holds the vendor default.
-    held = {**wanted, "voice": {**wanted["voice"], "openingWaitsForCaller": False}}
-    sent: list[dict[str, Any]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/tools"):
-            return httpx.Response(200, json=tools_state(engine.built_in_tools_body(cfg)))
-        if request.method == "GET":
-            return httpx.Response(200, json=held)
-        sent.append(json.loads(request.content or b"{}"))
-        return httpx.Response(200, json={})
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)),
-    )
-    drifted = await engine.settings_drift(AGENT, cfg)
-    assert drifted == ["opening_waits_for_caller"]
-    await engine.repair_settings(AGENT, cfg, drifted)
-    assert sent == [{"voice": {"openingWaitsForCaller": True}}]
-    assert thinnest._settings_drift(wanted, wanted) == []
+# --- the published config ----------------------------------------------------------------
 
 
 async def test_publish_reads_the_agents_column() -> None:
@@ -248,6 +203,8 @@ async def test_publish_reads_the_agents_column() -> None:
             tenant_id, await _load_agent(session, tenant_id, agent_id), engine=HostingEngine()
         )
     assert cfg.opening_waits_for_caller is True
+    # Excluded from dumps, so stored configs and their digests do not move.
+    assert "opening_waits_for_caller" not in cfg.model_dump()
 
 
 # --- the routes ---------------------------------------------------------------------------

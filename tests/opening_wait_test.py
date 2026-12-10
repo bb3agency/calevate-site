@@ -1,17 +1,14 @@
 """How long a waiting opening waits, and an operator's per-agent turn detection (D-901).
 
-`voice.openingWaitSeconds` is sent only with `openingWaitsForCaller` on and only once the
-console's `thinnest_opening_wait_ms` is set; it inherits agent -> account -> console like the
-other call settings and is drift-checked under `opening_waits_for_caller`. `agents.
-turn_detection` puts one agent on its own mode over the console's.
+The wait applies only once the console's `call_opening_wait_ms` is set; it inherits agent ->
+account -> console like the other call settings. Our own call loop follows it; Bolna plays its
+opening at once. `agents.turn_detection` puts one agent on its own mode over the console's.
 """
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents import prompts
 from apps.api.agents.call_handling import (
@@ -24,84 +21,30 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.platform_config import LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import thinnest
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
 from apps.api.ops.config_service import validated_value
 from sqlalchemy import text
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
 from tests.hosted_voice_fakes import HostingEngine
-from tests.thinnest_engine_test import WS, _cfg, tools_state
 
 pytestmark = [pytest.mark.rls]
-
-AGENT = f"ag_1@{WS}"
 
 
 @pytest.fixture
 def console_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The console's wait set, as the founder will set it on 28 Oct 2026."""
-    monkeypatch.setattr(get_settings(), "thinnest_opening_wait_ms", 1500)
-
-
-def _voice(**update: object) -> dict[str, Any]:
-    voice: dict[str, Any] = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(**update))[
-        "voice"
-    ]
-    return voice
-
-
-# --- the wire -----------------------------------------------------------------------------
-
-
-def test_sent_in_seconds_only_beside_the_switch() -> None:
-    assert _voice(opening_waits_for_caller=True, opening_wait_ms=1500)["openingWaitSeconds"] == 1.5
-    # Never null: the field means nothing without the switch, and an unknown field could
-    # refuse the write before the vendor accepts it.
-    assert "openingWaitSeconds" not in _voice(opening_waits_for_caller=False, opening_wait_ms=1500)
-    assert "openingWaitSeconds" not in _voice(opening_waits_for_caller=True)
-    assert "opening_wait_ms" not in _cfg(opening_wait_ms=1500).model_dump()
-
-
-async def test_a_console_change_is_drift_and_repair_sends_both_fields() -> None:
-    cfg = _cfg(opening_waits_for_caller=True, opening_wait_ms=1500)
-    wanted = ThinnestEngine(api_key="ta_live_test")._agent_body(cfg)
-    held = {**wanted, "voice": {**wanted["voice"], "openingWaitSeconds": None}}
-    sent: list[dict[str, Any]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/tools"):
-            return httpx.Response(200, json=tools_state(engine.built_in_tools_body(cfg)))
-        if request.method == "GET":
-            return httpx.Response(200, json=held)
-        sent.append(json.loads(request.content or b"{}"))
-        return httpx.Response(200, json={})
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)),
-    )
-    drifted = await engine.settings_drift(AGENT, cfg)
-    assert drifted == ["opening_wait"]
-    await engine.repair_settings(AGENT, cfg, drifted)
-    assert sent == [{"voice": {"openingWaitsForCaller": True, "openingWaitSeconds": 1.5}}]
-    # `1.50` read back is the same wait; an unstated wait is not compared.
-    same = {**wanted, "voice": {**wanted["voice"], "openingWaitSeconds": 1.50}}
-    assert thinnest._settings_drift(wanted, same) == []
-    unstated = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg())
-    vendor_set = {**unstated, "voice": {**unstated["voice"], "openingWaitSeconds": 2}}
-    assert thinnest._settings_drift(unstated, vendor_set) == []
+    """The console's wait set."""
+    monkeypatch.setattr(get_settings(), "call_opening_wait_ms", 1500)
 
 
 # --- the console --------------------------------------------------------------------------
 
 
 def test_the_console_starts_unset_takes_tenths_and_republishes() -> None:
-    assert get_settings().thinnest_opening_wait_ms is None
-    assert validated_value("thinnest_opening_wait_ms", 1500) == 1500
+    assert get_settings().call_opening_wait_ms is None
+    assert validated_value("call_opening_wait_ms", 1500) == 1500
     for bad in (400, 1550, 10_100):
         with pytest.raises(ProblemError):
-            validated_value("thinnest_opening_wait_ms", bad)
-    assert applies_rule("thinnest_opening_wait_ms").applies == LIVE_AGENTS
+            validated_value("call_opening_wait_ms", bad)
+    assert applies_rule("call_opening_wait_ms").applies == LIVE_AGENTS
 
 
 # --- resolution and refusals --------------------------------------------------------------
@@ -138,7 +81,7 @@ def test_publish_sends_nothing_while_the_console_is_unset(
     """A wait left on a row after the console was cleared is not sent either."""
     row: Any = {"call_settings": CallSettings(opening_wait_ms=800)}
     assert _call_settings_fields(row, languages=("te-IN",))["opening_wait_ms"] is None
-    monkeypatch.setattr(get_settings(), "thinnest_opening_wait_ms", 1500)
+    monkeypatch.setattr(get_settings(), "call_opening_wait_ms", 1500)
     assert _call_settings_fields(row, languages=("te-IN",))["opening_wait_ms"] == 800
 
 
@@ -229,7 +172,7 @@ async def test_publish_uses_the_agents_mode_over_the_consoles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, agent_id, _headers = await _tenant()
-    monkeypatch.setattr(get_settings(), "thinnest_turn_detection", "ear")
+    monkeypatch.setattr(get_settings(), "own_loop_turn_detection", "ear")
     async with tenant_session(tenant_id) as session:
         await prompts.write_prompt_version(
             session,

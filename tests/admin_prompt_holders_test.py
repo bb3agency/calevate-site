@@ -2,24 +2,26 @@
 
 1. A campaign's anatomy is composed from the campaign's own script and settings, not the
    agent's, and shows the drift verdict recorded on the campaign's own route.
-2. The greeting, steps, settings and tools sections are the adapter's own body for a config.
+2. The greeting, steps and settings sections are what the published agent holds.
 3. A publish records what it sent on the route; a change to the holder reads as "changed
    since last publish" until the next publish.
 4. Another tenant's routes never appear, and the read stays admin-only and audited.
-5. The company training gives way where a script leaves it no room, rather than the publish
-   being refused, and the cut is recorded for the owner.
+5. The company training gives way where a script leaves it no room under an engine's ceiling,
+   rather than the publish being refused, and the cut is recorded for the owner.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import uuid
 from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.agents import prompt_size
 from apps.api.agents import service as agents_service
 from apps.api.agents.company_training import (
     TRAINING_HEADER,
@@ -34,27 +36,26 @@ from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.hosted_platform import OWN_KEYS_LIMITS
 from apps.api.engine.publish_view import publish_view
-from apps.api.engine.thinnest import (
-    CALL_INSTRUCTIONS_FIELD,
-    INSTRUCTIONS_MAX_CHARS,
-    ThinnestEngine,
-    _steps_body,
-)
 from calevate_shared.call_script import NativeStep
 from calevate_shared.engine import (
     LAYER_SEPARATOR,
     AgentConfig,
+    call_instructions,
     compose_engine_prompt,
     compose_first_utterance,
 )
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.agent_config_fixtures import _cfg
+from tests.bolna_published import bolna_cfg, bolna_keys, llm_config, published, task_config
 from tests.call_handling_test import _operator
 from tests.campaign_engine_agents_test import OTHER, _campaign, _live_agent, _publish
-from tests.thinnest_engine_test import _cfg
+from tests.engine_subjects.bolna import BolnaDouble, over
 
 pytestmark = pytest.mark.rls
 
@@ -154,54 +155,46 @@ async def test_each_holder_shows_the_drift_verdict_on_its_own_route() -> None:
     assert _holder(body, "agent")["drift_state"] != "not_applied"
 
 
-# --- 2. the sections are the adapter's own body -------------------------------------------
+# --- 2. the sections are what the published agent holds -----------------------------------
 
 
-def _thinnest() -> ThinnestEngine:
-    # The body builders make no request, so no transport is needed.
-    return ThinnestEngine(api_key="ta_live_test")
+def _bolna() -> BolnaEngine:
+    # The view makes no request, so the account is never reached.
+    return over(BolnaDouble())
 
 
-def test_the_settings_and_tools_sections_match_the_adapters_body() -> None:
-    engine = _thinnest()
-    cfg = _cfg(
+async def test_the_settings_section_matches_the_published_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bolna_keys(monkeypatch)
+    cfg = bolna_cfg(
         script_steps=(NativeStep(title="Greet", detail="Say who you are."),),
         temperature=0.4,
         interrupt_words=3,
         max_call_duration_s=420,
         filler_lines=("One moment.", "Let me check."),
-        turn_detection="ear",
+        engine_call_instructions=True,
     )
-    body = engine._agent_body(cfg)
-    tools = ThinnestEngine.built_in_tools_body(cfg)
+    _vendor, engine, _ref, document = await published(cfg)
 
     view = publish_view(engine, cfg)
 
-    assert view.greeting == body["greeting"]
-    assert [(s.title, s.detail) for s in view.steps] == [
-        (s["title"], s["detail"]) for s in _steps_body(cfg)
-    ]
+    assert view.greeting == compose_first_utterance(cfg)
+    assert [(s.title, s.detail) for s in view.steps] == [("Greet", "Say who you are.")]
     settings = {s.key: s.value for s in view.settings}
-    assert settings["temperature"] == f"{body['temperature']:g}"
-    assert settings["max_call_seconds"] == f"{body['voice']['maxCallSeconds']} s"
-    assert settings["interrupt_words"] == str(body["voice"]["interruptWords"])
-    assert settings["byok"] == body["byok"]
-    assert settings["acknowledgements"] == ("on" if body["voice"]["acknowledgements"] else "off")
-    assert settings["languages"] == ", ".join(body["languages"])
-    rules = body["voice"][CALL_INSTRUCTIONS_FIELD]
-    assert settings["call_instructions"] == (
-        f"ours, {len(rules):,} characters" if rules else "the platform's defaults"
-    )
-    assert list(view.thinking_lines) == body["voice"]["thinkingLines"]
-    switches = {t.key: t.on for t in view.built_in_tools}
-    assert {k: switches[k] for k in tools["tools"]} == tools["tools"]
-    assert view.digest.instructions_chars == len(body["instructions"])
+    assert settings["temperature"] == f"{llm_config(document)['temperature']:g}"
+    assert settings["max_call_seconds"] == f"{task_config(document)['call_terminate']} s"
+    assert settings["interrupt_words"] == "3"
+    assert settings["languages"] == cfg.language_primary
+    assert settings["call_instructions"] == f"ours, {len(call_instructions(cfg)):,} characters"
+    assert list(view.thinking_lines) == list(cfg.filler_lines)
+    assert view.digest.instructions_chars == len(compose_engine_prompt(cfg))
     # The hand-over phone is never in the view (hard rule 6).
     assert "phone" not in json.dumps([s.value for s in view.settings])
 
 
 def test_the_digest_moves_with_what_is_sent_and_only_with_it() -> None:
-    engine = _thinnest()
+    engine = _bolna()
     cfg = _cfg()
     same = publish_view(engine, cfg).digest
     assert publish_view(engine, cfg.model_copy()).digest == same
@@ -361,38 +354,54 @@ def _training(lines: int) -> str:
     )
 
 
-def test_the_training_gives_way_line_by_line_rather_than_the_publish_being_refused() -> None:
-    engine = _thinnest()
+def _ceiling(monkeypatch: pytest.MonkeyPatch, chars: int) -> None:
+    """An engine instructions box of `chars`: neither Bolna nor our own loop has one, but the
+    training still gives way on any engine that states one (`hosted_agent_limits`)."""
+    limits = dataclasses.replace(OWN_KEYS_LIMITS, prompt_chars=chars)
+    monkeypatch.setattr(prompt_size, "hosted_agent_limits", lambda _engine: limits)
+
+
+def test_the_training_gives_way_line_by_line_rather_than_the_publish_being_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = _bolna()
     base = _cfg(system_prompt="[IDENTITY]\n" + "You take orders for the shop. " * 300)
     training = _training(80)
 
     def compose(value: str) -> AgentConfig:
         return with_training(base, value)
 
+    ceiling = measure_config(compose(""), engine).total + 2000
+    _ceiling(monkeypatch, ceiling)
     assert not measure_config(compose(training), engine).fits, "the fixture must overflow"
     fitted = give_way(compose, training, engine)
 
     size = measure_config(fitted, engine)
-    assert size.fits and size.total <= INSTRUCTIONS_MAX_CHARS
+    assert size.fits and size.total <= ceiling
     assert fitted.training_cut_chars > 0
     assert TRAINING_HEADER in fitted.system_prompt and "Point 0:" in fitted.system_prompt
     assert "Point 79:" not in fitted.system_prompt
-    # The adapter accepts what the publish would send.
-    assert engine._agent_body(fitted)["instructions"]
 
 
 def test_a_training_that_fits_is_left_whole() -> None:
-    engine = _thinnest()
+    engine = _bolna()
     base = _cfg(system_prompt="[IDENTITY]\nYou take orders for the shop.")
     training = _training(10)
     whole = give_way(lambda value: with_training(base, value), training, engine)
     assert whole.training_cut_chars == 0 and "Point 9:" in whole.system_prompt
 
 
-def test_a_script_over_on_its_own_still_refuses_with_no_training_in_it() -> None:
-    engine = _thinnest()
+def test_a_script_over_on_its_own_still_refuses_with_no_training_in_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = _bolna()
     base = _cfg(system_prompt="[IDENTITY]\n" + "You take orders for the shop. " * 800)
-    fitted = give_way(lambda value: with_training(base, value), _training(20), engine)
+
+    def compose(value: str) -> AgentConfig:
+        return with_training(base, value)
+
+    _ceiling(monkeypatch, measure_config(compose(""), engine).total - 1)
+    fitted = give_way(compose, _training(20), engine)
     assert TRAINING_HEADER not in fitted.system_prompt
     assert not measure_config(fitted, engine).fits
     assert fitted.training_cut_chars > 0

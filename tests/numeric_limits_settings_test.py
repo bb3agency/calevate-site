@@ -14,6 +14,7 @@ from decimal import Decimal
 import pytest
 from apps.api.agents import prompts
 from apps.api.agents.call_handling import CallSettings, resolve_settings
+from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.agents.service import (
     _load_agent,
     _to_config,
@@ -28,7 +29,6 @@ from apps.api.core.platform_config import LIVE, LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
-from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.ops import config_service
 from apps.api.ops.config_service import validated_value
 from apps.api.quality.sampling import qa_sample_rate
@@ -39,10 +39,10 @@ from tests.call_handling_test import _client, _tenant
 #: Each new setting, the value the code held before it, a value inside its range and one
 #: outside, and when a save applies.
 SETTINGS = (
-    ("thinnest_turn_silence_ms", 250, 3000, 3001, LIVE_AGENTS),
-    ("thinnest_nudge_count", 1, 5, 6, LIVE_AGENTS),
-    ("thinnest_end_after_silence_seconds", 20, 5, 4, LIVE_AGENTS),
-    ("thinnest_reask_after_ms", 5000, 1500, 1450, LIVE_AGENTS),
+    ("call_turn_silence_ms", 250, 3000, 3001, LIVE_AGENTS),
+    ("call_nudge_count", 1, 5, 6, LIVE_AGENTS),
+    ("call_end_after_silence_seconds", 20, 5, 4, LIVE_AGENTS),
+    ("call_reask_after_ms", 5000, 1500, 1450, LIVE_AGENTS),
     ("agent_call_cap_default_seconds", 600, 3600, 59, LIVE_AGENTS),
     ("qa_sample_percent", 5, 100, 0, LIVE),
     ("wallet_topup_min_inr", Decimal("100.00"), "1.00", "0.50", LIVE),
@@ -71,11 +71,11 @@ def test_the_platform_level_of_the_call_settings_is_the_consoles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "thinnest_turn_silence_ms", 400)
-    monkeypatch.setattr(settings, "thinnest_nudge_count", 3)
-    monkeypatch.setattr(settings, "thinnest_end_after_silence_seconds", 45)
-    monkeypatch.setattr(settings, "thinnest_reask_after_ms", 7000)
-    monkeypatch.setattr(settings, "thinnest_thinking_delay_ms", 1200)
+    monkeypatch.setattr(settings, "call_turn_silence_ms", 400)
+    monkeypatch.setattr(settings, "call_nudge_count", 3)
+    monkeypatch.setattr(settings, "call_end_after_silence_seconds", 45)
+    monkeypatch.setattr(settings, "call_reask_after_ms", 7000)
+    monkeypatch.setattr(settings, "call_thinking_delay_ms", 1200)
     platform = resolve_settings(CallSettings(), CallSettings()).values
     assert (
         platform.turn_silence_ms,
@@ -126,7 +126,7 @@ async def test_the_published_filler_delay_resolves_agent_then_account_then_conso
         return _to_config(tenant_id, row, engine=get_engine()).thinking_delay_ms
 
     assert await published() == 3500
-    monkeypatch.setattr(get_settings(), "thinnest_thinking_delay_ms", 2500)
+    monkeypatch.setattr(get_settings(), "call_thinking_delay_ms", 2500)
     assert await published() == 2500
     async with _client() as client:
         put = await client.put(
@@ -169,15 +169,14 @@ async def test_a_filler_delay_out_of_range_is_refused_in_words(bad: int) -> None
     assert response.json()["type"].endswith("/call_setting_out_of_range")
 
 
-def test_the_call_cap_default_is_the_consoles_held_to_the_engines_ceiling(
+def test_the_call_cap_default_is_the_consoles_held_to_our_ceiling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "agent_call_cap_default_seconds", 900)
     assert effective_call_cap(None) == 900
     assert effective_call_cap(300) == 300
     monkeypatch.setattr(get_settings(), "agent_call_cap_default_seconds", 3600)
-    # ThinnestAI runs a call for at most 20 minutes.
-    assert call_cap_default_s(ThinnestEngine(api_key="ta_live_test")) == 1200
+    assert call_cap_default_s() == CALL_CAP_MAX_S == 3600
 
 
 def test_the_qa_share_is_the_consoles(monkeypatch: pytest.MonkeyPatch) -> None:

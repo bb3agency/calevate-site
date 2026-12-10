@@ -1,18 +1,11 @@
-"""The longest reply an agent may give (D-769): ThinnestAI's `maxReplyTokens`.
-
-Vendor shape: `thinnest-findings/mirror/snapshots/2026-10-13/pages/api-reference/agents/
-update-agent.md:703-709,839-845` and create-agent.md:760-768 — an integer 100-800, vendor
-default 300 (ours 800), one ceiling for chat and calls, read back on the Agent the write
-answers with.
+"""The longest reply an agent may give (D-769): 100 to 800 tokens, ours 800 by default, sent
+to Bolna as the model's `max_tokens`.
 """
 
 from __future__ import annotations
 
-import json
 import uuid
-from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents import prompts, reply_length
 from apps.api.agents.reply_length_routes import admin_router
@@ -28,23 +21,21 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from tests.bolna_published import bolna_cfg, bolna_keys, llm_config, published
 from tests.call_handling_test import _make_live, _operator, _tenant
 from tests.hosted_voice_fakes import HostingEngine
-from tests.thinnest_engine_test import WS, _cfg, _engine, _recorder
-
-REF = f"ag_1@{WS}"
-
-
-def _body(cfg: AgentConfig) -> dict[str, Any]:
-    return _engine(lambda _r: httpx.Response(500))._agent_body(cfg)
-
 
 # --- the wire ------------------------------------------------------------------------
 
 
-def test_every_agent_write_states_the_ceiling_default_or_its_own() -> None:
-    assert _body(_cfg())["maxReplyTokens"] == 800
-    assert _body(_cfg(max_reply_tokens=650))["maxReplyTokens"] == 650
+async def test_every_agent_write_states_the_ceiling_default_or_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bolna_keys(monkeypatch)
+    for own, sent in ((None, 800), (650, 650)):
+        cfg = bolna_cfg() if own is None else bolna_cfg(max_reply_tokens=own)
+        _vendor, _engine, _ref, document = await published(cfg)
+        assert llm_config(document)["max_tokens"] == sent
 
 
 @pytest.mark.parametrize("tokens", [99, 801])
@@ -62,59 +53,27 @@ def test_a_ceiling_outside_the_platforms_range_cannot_be_configured(tokens: int)
         )
 
 
-async def test_a_ceiling_the_platform_did_not_keep_refuses_the_publish() -> None:
-    handler, _seen = _recorder(
-        {("PATCH", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1", "maxReplyTokens": 300})}
-    )
-    with pytest.raises(ProblemError) as caught:
-        await _engine(handler).update_agent(REF, _cfg(max_reply_tokens=650))
-    assert caught.value.code == "engine_reply_length_not_saved"
-
-
-async def test_a_ceiling_read_back_as_a_rounded_number_is_the_one_sent() -> None:
-    handler, _seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(
-                200, json={"id": "ag_1", "maxReplyTokens": 650.0}
-            )
-        }
-    )
-    await _engine(handler).update_agent(REF, _cfg(max_reply_tokens=650))
-
-
-async def test_the_sweep_finds_a_moved_ceiling_and_puts_back_only_it() -> None:
-    cfg = _cfg(max_reply_tokens=650)
-    handler, seen = _recorder(
-        {
-            ("GET", "/agents/ag_1"): httpx.Response(
-                200, json={**_body(cfg), "id": "ag_1", "maxReplyTokens": 300}
-            ),
-            ("PATCH", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1"}),
-        }
-    )
-    engine = _engine(handler)
-    drifted = await engine.settings_drift(REF, cfg)
+async def test_the_sweep_finds_a_moved_ceiling_and_puts_it_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bolna_keys(monkeypatch)
+    cfg = bolna_cfg(max_reply_tokens=650)
+    _vendor, engine, ref, document = await published(cfg)
+    assert "reply_length" not in await engine.settings_drift(ref, cfg)
+    llm_config(document)["max_tokens"] = 300
+    drifted = await engine.settings_drift(ref, cfg)
     assert drifted == ["reply_length"]
-    await engine.repair_settings(REF, cfg, drifted)
-    [patch] = [r for r in seen if r.method == "PATCH" and r.url.path.endswith("/agents/ag_1")]
-    assert json.loads(patch.content) == {"maxReplyTokens": 650}
-
-
-async def test_a_ceiling_held_as_sent_is_not_drift() -> None:
-    cfg = _cfg(max_reply_tokens=650)
-    handler, _seen = _recorder(
-        {("GET", "/agents/ag_1"): httpx.Response(200, json={**_body(cfg), "id": "ag_1"})}
-    )
-    assert "reply_length" not in await _engine(handler).settings_drift(REF, cfg)
+    await engine.repair_settings(ref, cfg, drifted)
+    assert await engine.settings_drift(ref, cfg) == []
 
 
 # --- the console setting ---------------------------------------------------------------
 
 
 def test_the_console_setting_takes_the_platforms_range_only() -> None:
-    assert validated_value("thinnest_reply_length", 650) == 650
+    assert validated_value("call_reply_length", 650) == 650
     with pytest.raises(ProblemError) as caught:
-        validated_value("thinnest_reply_length", 900)
+        validated_value("call_reply_length", 900)
     assert caught.value.code == "config_value_invalid"
 
 
@@ -246,7 +205,7 @@ async def test_the_publish_config_carries_the_agents_ceiling_else_the_consoles(
             notes=None,
             created_by=None,
         )
-        monkeypatch.setattr(get_settings(), "thinnest_reply_length", 400)
+        monkeypatch.setattr(get_settings(), "call_reply_length", 400)
         inherited = _to_config(
             tenant_id, await _load_agent(session, tenant_id, agent_id), engine=HostingEngine()
         )

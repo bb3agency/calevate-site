@@ -222,7 +222,7 @@ async def test_an_out_of_range_setting_is_a_plain_problem(
             problem = response.json()
             assert problem["type"].endswith("/call_setting_out_of_range")
             assert problem["detail"]
-            assert "thinnest" not in response.text.lower()
+            assert "bolna" not in response.text.lower()
 
 
 async def test_an_unknown_sound_is_refused() -> None:
@@ -345,11 +345,11 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """F1 reads it: an agent gets the phone surface only once the platform holds one of its
-    numbers for it, as its line or lent to call out on (D-789). A released number, a number
-    in another workspace, or a carrier number does not count."""
+    numbers for it, as its line or lent to call out on (D-789). A released number, or a
+    number held by another provider than the selected engine, does not count."""
     from apps.api.core.settings import get_settings
 
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
     tenant_id, agent_id, _ = await _tenant()
 
     async def attached() -> bool:
@@ -364,14 +364,14 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, agent_id, e164, provider, "
                 "engine_number_ref, released_at, created_at, updated_at) VALUES (:id, :tid, "
-                ":aid, :e164, 'thinnest', :ref, now(), now(), now())"
+                ":aid, :e164, 'bolna', :ref, now(), now(), now())"
             ),
             {
                 "id": number_id,
                 "tid": tenant_id,
                 "aid": agent_id,
                 "e164": f"+9180{uuid.uuid4().int % 10**8:08d}",
-                "ref": f"{uuid.uuid4().int % 10**10}",
+                "ref": f"bolna:{uuid.uuid4()}",
             },
         )
     assert await attached() is False, "a released number is not attached"
@@ -387,7 +387,7 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
                 "UPDATE agents SET status = 'live', direction = 'inbound', "
                 "engine_agent_ref = :ref WHERE id = :aid"
             ),
-            {"ref": f"ag_{agent_id.hex[:12]}", "aid": agent_id},
+            {"ref": f"bolna:{uuid.uuid4()}", "aid": agent_id},
         )
     assert await attached() is True
     # An outbound-only agent is lent the number to call out on, and the platform places calls
@@ -397,11 +397,10 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
             text("UPDATE agents SET direction = 'outbound' WHERE id = :aid"), {"aid": agent_id}
         )
     assert await attached() is True
-    # A number in another workspace than the agent's answers nobody.
+    # A number on the client's own carrier is not one the engine holds for the agent.
     async with tenant_session(tenant_id) as session:
         await session.execute(
-            text("UPDATE agents SET direction = 'both', engine_agent_ref = :ref WHERE id = :aid"),
-            {"ref": f"ag_{agent_id.hex[:12]}@org_{uuid.uuid4().hex[:16]}", "aid": agent_id},
+            text("UPDATE phone_numbers SET provider = 'plivo' WHERE id = :id"), {"id": number_id}
         )
     assert await attached() is False
 

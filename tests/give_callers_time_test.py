@@ -1,9 +1,9 @@
 """Asking an unanswered question again as a call setting, and the "Patient caller" preset (D-907).
 
-`voice.reaskAfterSeconds` resolves agent -> account -> Calevate's 5 s like the other call
-settings, is stated on every publish (0 is never) and is drift-checked under `reask_wait`. The
-preset sets the silence settings for a caller who follows along on their phone and raises the
-longest call, on one agent, as ordinary values the owner can change after.
+The re-ask wait resolves agent -> account -> Calevate's 5 s like the other call settings (0 is
+never); our own call loop follows it and Bolna has no such field. The preset sets the silence
+settings for a caller who follows along on their phone and raises the longest call, on one
+agent, as ordinary values the owner can change after.
 """
 
 from __future__ import annotations
@@ -19,46 +19,18 @@ from apps.api.agents.call_handling import (
     resolve_settings,
 )
 from apps.api.agents.languages import BUILT_LANGUAGES
-from apps.api.agents.models import NUDGE_PHRASE_MAX_CHARS
+from apps.api.agents.models import CALL_CAP_MAX_S, NUDGE_PHRASE_MAX_CHARS
 from apps.api.agents.service import _call_settings_fields
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import thinnest
-from apps.api.engine.thinnest import PLATFORM_VOICE_VALUES, ThinnestEngine
 from calevate_shared import spoken_lines
 from sqlalchemy import text
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
-from tests.thinnest_engine_test import _cfg
 
 pytestmark = [pytest.mark.rls]
 
 
-def _voice(**update: object) -> dict[str, Any]:
-    voice: dict[str, Any] = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(**update))[
-        "voice"
-    ]
-    return voice
-
-
-# --- the re-ask wait: the wire, drift and resolution ----------------------------------------
-
-
-def test_the_wait_is_the_agents_and_always_stated() -> None:
-    assert "reaskAfterSeconds" not in PLATFORM_VOICE_VALUES
-    assert _voice()["reaskAfterSeconds"] == 5
-    assert _voice(reask_after_ms=2500)["reaskAfterSeconds"] == 2.5
-    # 0 is the vendor's "never ask again", never null, which is its 2.5 s.
-    assert _voice(reask_after_ms=0)["reaskAfterSeconds"] == 0
-    assert "reask_after_ms" not in _cfg(reask_after_ms=0).model_dump()
-
-
-def test_a_console_change_is_drift_and_the_same_seconds_are_not() -> None:
-    wanted = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(reask_after_ms=0))
-    for held_value in (2.5, None, 5):
-        held = {**wanted, "voice": {**wanted["voice"], "reaskAfterSeconds": held_value}}
-        assert thinnest._settings_drift(wanted, held) == ["reask_wait"]
-    same = {**wanted, "voice": {**wanted["voice"], "reaskAfterSeconds": 0.0}}
-    assert thinnest._settings_drift(wanted, same) == []
+# --- the re-ask wait: resolution and range ------------------------------------------------
 
 
 def test_it_resolves_agent_then_account_then_calevate() -> None:
@@ -170,7 +142,7 @@ def test_the_values_are_valid_settings_and_leave_every_question_an_answer_window
     floor = give_callers_time.NUDGE_AFTER_S * (give_callers_time.NUDGE_COUNT + 1)
     assert floor < give_callers_time.END_AFTER_SILENCE_S
     assert give_callers_time.REASK_AFTER_MS == 0
-    assert give_callers_time.CALL_CAP_S <= thinnest.CALL_SECONDS_MAX
+    assert give_callers_time.CALL_CAP_S <= CALL_CAP_MAX_S
 
 
 async def test_one_tap_sets_the_agent_and_raises_its_longest_call() -> None:
