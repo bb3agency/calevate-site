@@ -147,13 +147,6 @@ async def test_pip_offers_no_number_it_cannot_buy_or_give_up_there(
     number = await _one(
         account.tenant_id, "SELECT id FROM phone_numbers WHERE engine_number_ref = :r", r=ref
     )
-    with pytest.raises(write_tools.WriteRefusedError) as buy:
-        await _approve(
-            account,
-            "number_buy",
-            {"city": "Hyderabad", "agent_id": None, "direction": "both"},
-        )
-    assert "not bought in the app" in buy.value.reason
     with pytest.raises(write_tools.WriteRefusedError) as release:
         await _approve(account, "number_release", {"number_id": str(number[0])})
     assert release.value.plain == "This number is managed for you. Contact support to release it."

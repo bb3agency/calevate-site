@@ -91,7 +91,6 @@ def _live(viewer: Viewer | None) -> str:
                 pledge="accepted",
                 trial="converted",
                 paid=True,
-                workspace="active",
                 owner_joined=True,
                 profile_missing=(),
             ),

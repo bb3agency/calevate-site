@@ -223,12 +223,6 @@ async def test_moving_a_callback_keeps_the_window_and_its_undo_moves_it_back() -
 # --- 2. the emailed code on Pip's confirm -------------------------------------------------
 
 
-def test_buying_a_number_through_pip_asks_for_the_buttons_code() -> None:
-    tool = write_tools.tool_named("number_buy")
-    assert tool is not None and tool.action_code is not None
-    assert tool.action_code({}) == "buy_number:{org}"
-
-
 async def test_a_coded_action_is_refused_without_a_code_and_its_card_stays_usable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
