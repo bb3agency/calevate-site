@@ -213,8 +213,8 @@ PROBES: Mapping[str, Probe] = {
         verified=False,
         needs=("exotel_api_key",),
     ),
-    # The same Sarvam account read, for the key that hears and speaks on our own-key engines and
-    # in ThinnestAI's voice comparison (D-946, D-1097).
+    # The same Sarvam account read, for the key that hears and speaks on our own-key engines
+    # (D-1097).
     "sarvam_voice_api_key": Probe(
         method="GET",
         url="https://api.sarvam.ai/v1/models",

@@ -5,15 +5,16 @@
                                                          every attested cost input
     POST /v1/ops/engine-minute-prices/{engine}/{rate}   attest one; step-up
                                                          `attest_engine_minute_price:<engine>:<rate>`
-    POST /v1/ops/cost-attestations/{subject}            attest a fee or a number rent; step-up
+    POST /v1/ops/cost-attestations/{subject}            attest the gateway fee or a number
+                                                         rent; step-up
                                                          `attest_cost:<subject>`
 
 The same act as the TTS price on `ops/model_price_routes.py` — an operator reads a figure
 off an invoice this deployment cannot fetch and puts their name to it — with the same
 permission, step-up, audit-in-transaction and append-only history. Its own module because
 the subject is an ENGINE's minute, not a model's token or a voice's character. The cost
-inputs (`billing/cost_attestations`) share it because the wallet top-up fee is added to
-every minute priced here, and an operator reads the two together.
+inputs (`billing/cost_attestations`) share it because an operator reads a number's rent and
+the gateway fee from the same invoices as the minutes.
 """
 
 from __future__ import annotations
@@ -31,7 +32,6 @@ from apps.api.billing.cost_attestations import (
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
     SUBJECT_LABELS,
-    WALLET_TOPUP_FEE_SUBJECTS,
     AttestedCost,
     attest_cost,
     attested_costs,
@@ -40,13 +40,12 @@ from apps.api.billing.cost_attestations import (
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     CARRIER_RATE_KEY,
+    PULSE_SECONDS,
     EngineMinutePrice,
     attest_engine_minute_price,
     attested_minute_prices,
-    billed_step_seconds,
     clear_rate_key,
     client_rungs,
-    cost_with_fee,
     priced_rate_keys,
 )
 from apps.api.billing.floor_inputs import floor_inputs
@@ -112,31 +111,21 @@ class EngineMinutePriceOut(BaseModel):
 
     engine: str
     rate_key: str
-    #: The platform's posted ₹ per billed minute, BEFORE its wallet top-up fee, as a decimal
-    #: string; null while unattested.
+    #: What a billed minute costs us, the figure metered, as a decimal string; null while
+    #: unattested.
     inr_per_min: str | None
-    #: The wallet top-up fee we add to every minute on this engine, in percent ("2.36"); "0"
-    #: for an engine not paid from a topped-up wallet; null while the fee is unattested, when
-    #: every minute is metered unpriced.
-    topup_fee_percent: str | None
-    #: What a billed minute costs us with the fee added, at the ledger's four decimals; this
-    #: is the figure metered. Null while the rate or the fee is unattested.
-    inr_per_min_with_fee: str | None
     effective_from: str | None
     attested_at: str | None
     source_note: str | None
     #: Whether a minute on this rate may be sold (hard rule 7's one door).
     billable: bool
-    #: The step the platform bills a call on this rate in, in seconds
-    #: (`engine_minutes.billed_step_seconds`), so the panel states it rather than a copy.
+    #: The step a call on this rate is billed in, in seconds (`engine_minutes.PULSE_SECONDS`),
+    #: so the panel states it rather than a copy.
     billed_in_seconds: int
     #: The client price rung a minute on this rate is sold on ("Clear"), or null when no
-    #: client is sold this rate (on ThinnestAI only the band `thinnest_clear_voice_band` names,
-    #: Studio by default, and our own-key voice minutes are sold, D-688, D-792; the platform
-    #: rate is still attested, because it opens the engine at all).
+    #: client is sold this rate (the carrier's line).
     sold_as: str | None
-    #: The vendors' published parts this rate has to cover, on an engine that runs on our own
-    #: keys (`own_stack_costs`); empty on one that posts a price for the whole minute. Shown
+    #: The vendors' published parts this rate has to cover (`own_stack_costs`). Shown
     #: beside the box so an operator knows what to add up from the invoices. Never metered.
     published_parts: list[MinutePartOut]
     #: Those parts added up, in rupees a minute; null when there are none.
@@ -195,8 +184,7 @@ class _AttestIn(BaseModel):
 
 
 class EngineMinutePriceAttestIn(_AttestIn):
-    #: The platform's posted ₹ per billed minute, before its wallet top-up fee, as a decimal
-    #: STRING, never a JSON number (hard rule 7). The fee is added by the meter.
+    #: What a billed minute costs us, as a decimal STRING, never a JSON number (hard rule 7).
     inr_per_min: str = Field(max_length=32)
 
 
@@ -212,14 +200,6 @@ def _sold_as(engine: str, rate_key: str) -> str | None:
 
 def _percent(fee: Decimal) -> str:
     return format((fee * 100).normalize(), "f")
-
-
-def _engine_fee(engine: str, costs: dict[str, AttestedCost]) -> Decimal | None:
-    subject = WALLET_TOPUP_FEE_SUBJECTS.get(engine)
-    if subject is None:
-        return Decimal(0)
-    found = costs.get(subject)
-    return None if found is None else found.value
 
 
 def _parts(engine: str, rate_key: str, inputs: FloorInputs | None) -> tuple[MinutePart, ...]:
@@ -238,7 +218,6 @@ def _row(
     engine: str,
     rate_key: str,
     price: EngineMinutePrice | None,
-    fee: Decimal | None = None,
     inputs: FloorInputs | None = None,
 ) -> EngineMinutePriceOut:
     parts = _parts(engine, rate_key, inputs)
@@ -246,17 +225,11 @@ def _row(
         engine=engine,
         rate_key=rate_key,
         inr_per_min=str(price.inr_per_min) if price else None,
-        topup_fee_percent=None if fee is None else _percent(fee),
-        inr_per_min_with_fee=(
-            str(cost_with_fee(price.inr_per_min, fee=fee))
-            if price is not None and fee is not None
-            else None
-        ),
         effective_from=price.effective_from.isoformat() if price else None,
         attested_at=price.attested_at.isoformat() if price else None,
         source_note=price.source_note if price else None,
         billable=price is not None,
-        billed_in_seconds=billed_step_seconds(engine, rate_key),
+        billed_in_seconds=PULSE_SECONDS[engine],
         sold_as=_sold_as(engine, rate_key),
         published_parts=[
             MinutePartOut(
@@ -337,10 +310,9 @@ async def list_engine_minute_prices(
     rows: list[EngineMinutePriceOut] = []
     for engine in sorted(ATTESTED_MINUTE_ENGINES):
         attested = await attested_minute_prices(session, engine=engine, at=at)
-        fee = _engine_fee(engine, costs)
         inputs = await floor_inputs(session, engine=engine, at=at)
         rows.extend(
-            _row(engine, key, attested.get(key), fee, inputs) for key in priced_rate_keys(engine)
+            _row(engine, key, attested.get(key), inputs) for key in priced_rate_keys(engine)
         )
     return EngineMinutePricesOut(
         prices=rows,
@@ -357,12 +329,9 @@ async def list_engine_minute_prices(
     openapi_extra=permission_meta("platform:config"),
     summary="Attest one engine rate per billed minute (step-up confirmed, audited)",
     description=(
-        "Records the voice platform's posted rate per billed minute, before its wallet top-up "
-        "fee, as a NEW effective-dated row. On an engine that runs on our own keys the figure is "
-        "what a minute of that rung costs us across its vendors, which `published_parts` lists. "
-        "We add the attested fee when metering (each row's "
-        "`topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure "
-        "metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. "
+        "Records what a billed minute of that rung costs us across its vendors, which "
+        "`published_parts` lists, as a NEW effective-dated row. It is the figure metered. "
+        "Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. "
         "Until a rate exists, minutes on it are not offered and any that run are metered with "
         "no cost and alarmed."
     ),
@@ -405,8 +374,7 @@ async def attest_engine_minute(
     )
     now = datetime.now(UTC)
     current = (await attested_minute_prices(session, engine=engine, at=now)).get(rate_key)
-    fee = _engine_fee(engine, await attested_costs(session, at=now))
-    return _row(engine, rate_key, current, fee, await floor_inputs(session, engine=engine, at=now))
+    return _row(engine, rate_key, current, await floor_inputs(session, engine=engine, at=now))
 
 
 @cost_router.post(
@@ -415,9 +383,9 @@ async def attest_engine_minute(
     openapi_extra=permission_meta("platform:config"),
     summary="Attest a fee or a number rent (step-up confirmed, audited)",
     description=(
-        "Records one cost input as a NEW effective-dated row: the voice platform's wallet "
-        "top-up fee or the payment gateway's fee on a client's top-up, in PERCENT, or the "
-        "monthly rent of a number rented in the voice platform's console, in rupees. Requires "
+        "Records one cost input as a NEW effective-dated row: the payment gateway's fee on a "
+        "client's top-up, in PERCENT, or the monthly rent of a number rented at an engine or "
+        "its carrier, in rupees. Requires "
         "`X-Confirm-Action: attest_cost:<subject>`. Rows already metered are not re-priced."
     ),
 )

@@ -284,7 +284,7 @@ class ConfigControlOut(BaseModel):
     #: One line under the input saying what a valid value looks like.
     help: str | None
     #: For `entity_picker`: which live read lists the choices
-    #: (`trial_numbers` | `thinnest_workspace` | `tenants`).
+    #: (`trial_numbers` | `tenants` | `client_voices`).
     source: str | None
     #: The value is a comma-separated list of choices.
     multiple: bool
@@ -1343,10 +1343,10 @@ class CartesiaVolumeOut(BaseModel):
     floor_inr_per_min: str
     best_marginal_cost_inr_per_min: str
     #: **THE BOUND THE WRITE PATH ACTUALLY REFUSES A STUDIO RATE BELOW**, before the gateway
-    #: fee. On ThinnestAI it is the live floor itself (D-840), so `refusal_floor_frozen` is
-    #: false; on the base engine it is `rates.CARTESIA_COST_FLOOR_INR_PER_MIN`, frozen at
-    #: `refusal_usd_inr` (`rates.PLANNING_USD_INR`, D-768) so an FX tick cannot make the card
-    #: on sale unrecordable.
+    #: fee. On an engine on our own keys it is the live floor itself (D-840), so
+    #: `refusal_floor_frozen` is false; on the base engine it is
+    #: `rates.CARTESIA_COST_FLOOR_INR_PER_MIN`, frozen at `refusal_usd_inr`
+    #: (`rates.PLANNING_USD_INR`, D-768) so an FX tick cannot make the card on sale unrecordable.
     refusal_floor_inr_per_min: str
     refusal_usd_inr: str
     refusal_floor_frozen: bool
@@ -1359,8 +1359,8 @@ class CartesiaVolumeOut(BaseModel):
 
 class FloorInputsOut(BaseModel):
     """What the cells' cost floors are struck at on an engine priced by attested minute
-    (D-840): the speaking rate, the dollar, and the two attested fees. A fee that is null is
-    unattested and the floors leave it out, which `unattested` names."""
+    (D-840): the speaking rate, the dollar, and the attested gateway fee. A fee that is null
+    is unattested and the floors leave it out, which `unattested` names."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1368,8 +1368,6 @@ class FloorInputsOut(BaseModel):
     chars_per_call_minute: str
     usd_inr: str
     usd_inr_source: str
-    #: The voice platform's wallet top-up fee in percent, or null while unattested.
-    wallet_fee_percent: str | None
     #: The payment gateway's fee on a client's top-up in percent, or null while unattested.
     gateway_fee_percent: str | None
     #: The subjects the floors had to leave out (`billing/cost_attestations`).
@@ -1386,7 +1384,6 @@ def _floor_inputs_out(inputs: FloorInputs) -> FloorInputsOut:
         chars_per_call_minute=str(inputs.speaking_rate.chars_per_call_minute),
         usd_inr=str(inputs.usd_inr),
         usd_inr_source=inputs.usd_inr_source,
-        wallet_fee_percent=_fee_percent(inputs.wallet_fee),
         gateway_fee_percent=_fee_percent(inputs.gateway_fee),
         unattested=list(inputs.unattested),
     )
@@ -1451,9 +1448,9 @@ class RateCardOut(BaseModel):
     effective_from: str | None
     #: The target the thin cells are thin AGAINST, as a percentage string ("20").
     target_gross_margin_pct: str
-    #: The engine every cost is struck at (`Settings.engine`). On ThinnestAI a Clear minute is
-    #: a per-minute band price and the speaking rate prices only Studio's Cartesia characters,
-    #: so the console words the speaking-rate block by it.
+    #: The engine every cost is struck at (`Settings.engine`). On an engine priced by attested
+    #: minute a Clear minute is a per-minute price and the speaking rate prices only Studio's
+    #: Cartesia characters, so the console words the speaking-rate block by it.
     engine: str
     cells: list[RateCardCellOut]
     #: Cards already recorded whose date has not arrived. Empty is the ordinary state.
@@ -1483,8 +1480,9 @@ class RateCardOut(BaseModel):
     #: the one they read BEFORE pressing Record; `RateCardWriteOut.clients_notified` says
     #: only that the promise was written, which is a different fact.
     notice_recipients: int
-    #: While our own model answers calls (D-764), the prompt size every floor above adds its
-    #: model half at and where it came from (`billing/own_model_prompt`); null while it is off.
+    #: On an engine on our own keys, where our model answers calls (D-764), the prompt size
+    #: every floor above adds its model half at and where it came from
+    #: (`billing/own_model_prompt`); null on any other engine.
     own_model_prompt_basis: str | None
 
 
@@ -1669,7 +1667,7 @@ class _StudioMonth:
     #: Which speaking rate `chars_per_call_minute` is (`SpeakingRateBasis.label`).
     chars_basis: str
     #: The base engine refuses a Studio rate below the frozen `CARTESIA_COST_FLOOR_INR_PER_MIN`;
-    #: ThinnestAI below its live floor (D-840).
+    #: an engine on our own keys below its live floor (D-840).
     engine: str
 
     def cost_per_min(self, gateway_inr: Decimal) -> Decimal | None:
@@ -1777,8 +1775,8 @@ def _cells_out(
     the card that is currently live and no card could be recorded at all. That is the
     founder's own resolution of the tension between his two decisions of 9 Sep 2026 (the
     rate card does not change; the margin is judged at actual volume), recorded at D-556.
-    On ThinnestAI the first verdict is itself struck at the measured speaking rate, the live
-    dollar and the attested fees (`inputs`, D-840).
+    On an engine on our own keys the first verdict is itself struck at the measured speaking
+    rate, the live dollar and the attested gateway fee (`inputs`, D-840).
     """
     amounts = {pack.pack_id: pack.amount_inr for pack in card}
     cells: list[RateCardCellOut] = []

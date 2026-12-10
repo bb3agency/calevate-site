@@ -338,20 +338,12 @@ async def test_secret(
     )
 
 
-#: The credential Studio voices speak on, and the ARQ job that pushes a rotation of it to
-#: the voice platform (`apps/workers/settings.FUNCTIONS`; `check_job_wiring` holds the name).
-STUDIO_VOICE_SECRET = "cartesia_api_key"
-PUSH_STUDIO_VOICE_KEY_JOB = "push_studio_voice_key"
-#: The credential agents on our own model answer with (D-764), and its rotation job.
-OWN_MODEL_SECRET = "gemini_api_key"
-PUSH_OWN_MODEL_KEY_JOB = "push_own_model_key"
-#: The Sarvam voice key the voice comparison speaks on (D-946), and its rotation job.
-COMPARISON_VOICE_SECRET = "sarvam_voice_api_key"
-PUSH_COMPARISON_VOICE_KEY_JOB = "push_voice_comparison_key"
-#: The keys Bolna's calls run on, which its account holds, and its own, which says which account
-#: that is. Saving any of them puts ours there (D-1097, `apps/workers/bolna_keys.py`).
+#: The keys Bolna's calls run on, which its account holds (Cartesia for Studio, Gemini for the
+#: model, Sarvam for hearing and Clear), and its own, which says which account that is. Saving
+#: any of them puts ours there through the outbox (D-1097, `apps/workers/bolna_keys.py`;
+#: `check_job_wiring` holds the job name).
 BOLNA_HELD_SECRETS = frozenset(
-    {"bolna_api_key", STUDIO_VOICE_SECRET, OWN_MODEL_SECRET, COMPARISON_VOICE_SECRET}
+    {"bolna_api_key", "cartesia_api_key", "gemini_api_key", "sarvam_voice_api_key"}
 )
 PUSH_BOLNA_KEYS_JOB = "push_bolna_keys"
 
@@ -428,33 +420,6 @@ async def set_secret_route(
         config_key=key,
         actor_id=str(principal.user_id),
     )
-    if key == STUDIO_VOICE_SECRET:
-        # The voice platform holds its own copy of our Cartesia key for Studio voices
-        # (D-688): the rotation reaches it through the outbox, in this transaction, once per
-        # stored version (`apps/workers/studio_voice_key.py`).
-        await enqueue_outbox_once(
-            session,
-            job=PUSH_STUDIO_VOICE_KEY_JOB,
-            payload={"version": record.version},
-            dedupe_key=f"studio-voice-key:{record.version}",
-        )
-    if key == OWN_MODEL_SECRET:
-        # The voice platform holds a copy of our Google key in each client workspace on our
-        # model (D-764); the rotation reaches each through the outbox, in this transaction.
-        await enqueue_outbox_once(
-            session,
-            job=PUSH_OWN_MODEL_KEY_JOB,
-            payload={"version": record.version},
-            dedupe_key=f"own-model-key:{record.version}",
-        )
-    if key == COMPARISON_VOICE_SECRET:
-        # The voice-comparison workspace holds its own copy (`ops/voice_comparison`).
-        await enqueue_outbox_once(
-            session,
-            job=PUSH_COMPARISON_VOICE_KEY_JOB,
-            payload={"version": record.version},
-            dedupe_key=f"comparison-voice-key:{record.version}",
-        )
     if key in BOLNA_HELD_SECRETS:
         await enqueue_outbox_once(
             session,

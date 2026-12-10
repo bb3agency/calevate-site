@@ -59,7 +59,7 @@ class PhoneServiceOut(BaseModel):
 class EngineHealthOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: Our engine name (`thinnest`, `fake`).
+    #: Our engine name (`bolna`, `pipecat`, `fake`).
     engine: str
     #: Dials are held: the fact clients are shown.
     held: bool
