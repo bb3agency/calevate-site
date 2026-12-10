@@ -2,13 +2,12 @@
 emotion, the voice model and a pronunciation dictionary.
 
 Speed is the agent's own on both rungs (D-884), held in the one `studio_voice_speed` column:
-on a Studio voice it is the byok-voice speed below (0.6-1.5, hundredths); on a Clear voice,
-one ThinnestAI hosts, clones included, it is the agent's `voice.speakingSpeed` (0.7-1.3 in
-steps of 0.05; docs.thinnest.ai/api-reference/agents/update-agent, read 25 Oct 2026). One
-column rather than one per rung because it means the same on both ("a multiple of the
-voice's own pace", 1 being that pace), so a person who made the agent a little faster keeps
-it a little faster on a new voice; a voice change fits the value to the new rung's range
-(`fit_speed`). Volume, emotion, model and dictionary stay Studio-only.
+on a Studio voice it is the Cartesia speed below (0.6-1.5, hundredths); on a Clear voice it is
+the agent's speaking speed (`CLEAR_VOICE_SPEED_MIN` to `CLEAR_VOICE_SPEED_MAX` in steps of
+`CLEAR_VOICE_SPEED_STEP`). One column rather than one per rung because it means the same on
+both ("a multiple of the voice's own pace", 1 being that pace), so a person who made the agent
+a little faster keeps it a little faster on a new voice; a voice change fits the value to the
+new rung's range (`fit_speed`). Volume, emotion, model and dictionary stay Studio-only.
 
 Who sets what (D-843, founder 21 Oct 2026, superseding the 13 Oct operators-only decision):
 a client sets speed, loudness (volume) and emotion on its own Studio agents and hears them
@@ -16,13 +15,10 @@ on a capped sample (`voice_tuning_routes.router`); the voice model and the pronu
 dictionary stay with operators (`voice_tuning_routes.admin_router`). One service serves both
 doors, and the client route refuses the operator-only fields by its schema.
 
-A Studio agent speaks a voice of our own Cartesia key through ThinnestAI, and each agent can
-carry its own settings for that voice (`PUT /agents/{id}/byok-voice`, snapshots/2026-10-19/
-pages/api-reference/agents/set-agent-byok-voice.md, bring-your-own-keys.md:380-425). They are
-stored on the agent, refused here as the platform refuses them, sent on every publish of a
-Studio agent (`engine/thinnest.ThinnestEngine._apply_own_key_voice`), read back by the
-settings sweep (`voice_tuning`), and reach a live agent through the live apply (D-720) in the
-saving transaction.
+A Studio agent speaks a voice of our own Cartesia key, and each agent carries its own settings
+for that voice. They are stored on the agent, refused here as Cartesia refuses them, sent on
+every publish of a Studio agent, read back by the settings sweep (`voice_tuning`), and reach a
+live agent through the live apply (D-720) in the saving transaction.
 
 What the platform refuses, refused first here with our own codes:
 
@@ -31,17 +27,12 @@ What the platform refuses, refused first here with our own codes:
 * speed, volume or emotion with the agent's own model `sonic-2` (they need Sonic 3);
 * any setting but speed on an agent whose voice is not a Studio one (the settings belong to
   a voice of our own key, and the platform refuses them before one is chosen);
-* on a Clear voice, a speed outside 0.7-1.3 or off the 0.05 step.
+* on a Clear voice, a speed outside its range or off its step.
 
-Speed on a Professional Voice Clone is refused by the platform alone, at publish or preview:
-`GET /byok/voices` does not say which voices are such clones (list-byok-voices.md), so we
-cannot know beforehand. The adapter turns that refusal into `voice_speed_not_for_this_voice`.
-
-The emotion list is the eight the docs name as examples ("such as", bring-your-own-keys.md:
-400); Cartesia may accept more, and a value outside these is refused rather than guessed. The
-Cartesia playground offers emotion for Telugu on Sonic 3.6 (founder, 21 Oct 2026), and the
-written docs page still says English-only (:415). Emotion is offered on every Studio agent in
-every language (D-843), and nothing here refuses it by language.
+The emotion list is the eight Cartesia names as examples; it may accept more, and a value
+outside these is refused rather than guessed. The Cartesia playground offers emotion for Telugu
+on Sonic 3.6 (founder, 21 Oct 2026). Emotion is offered on every Studio agent in every language
+(D-843), and nothing here refuses it by language.
 
 An agent whose voice becomes a Studio one starts with no emotion (D-983: Sonic 3.6 reads the
 feeling from the words), and with no voice model set on `DEFAULT_STUDIO_MODEL`

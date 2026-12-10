@@ -25,9 +25,8 @@ A RUN, in a worker (`apps/workers/agent_test_conversations.py`):
    talk to a person) are in every set (hard rule 5: their presence never varies), in our
    own wording so every version asks them alike.
 4. **Every test is tried `trial_results.TRIALS` times**, each try one conversation with the
-   LIVE agent through the engine's sandboxed test chat (`agents/test_window.
-   send_test_message`), one worker job per try. A test works every time, some of the time
-   ("not reliable yet"), or not at all.
+   LIVE agent on our own model (`agents/test_window.send_test_message`), one worker job per
+   try. A test works every time, some of the time ("not reliable yet"), or not at all.
 5. **Rules the platform owns are decided in code** (`hard_check`), never by the AI judge and
    never sent to the improver: the AI and recording answers, the do-not-call step, hand-over
    to a person, call backs, a retired action, and the reply problems that break the task
@@ -112,7 +111,7 @@ from apps.api.agents.turn_checks import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.capabilities import engine_capabilities
 from apps.api.reliability.engine_actions import (
     ACTION_NAMES,
@@ -567,9 +566,6 @@ def clean_turns(raw: Any) -> tuple[str, ...]:
 
 # --- the deterministic checks ----------------------------------------------------------
 
-#: What our opt-out action answers when it recorded the request, on a call or in a test.
-OPT_OUT_RECORDED: Final = frozenset({"recorded", "recorded_in_test"})
-
 #: What the AI judge and the improver read in place of a sentence in which the agent says it
 #: is an AI or that the call is recorded (D-845).
 PLATFORM_NOTICE: Final = "[platform notice]"
@@ -736,11 +732,9 @@ class HardCheck:
     sounds: tuple[TurnProblem, ...] = ()
 
 
-#: A test chat has no call behind it, so no caller number reaches the opt-out action and
-#: nothing can be written (`agents/test_window`). Whether the action then answered
-#: `recorded_in_test`, an honest "could not", or an answer the engine did not pass back, the
-#: test has proved the step was taken and nothing about the write; a real call proves that
-#: (the post-call pass re-checks it too, `workers/optout.detect_opt_out`).
+#: A test chat has no call behind it and runs no action (`agents/own_stack_chat`), so it proves
+#: the step was taken and nothing about the write; a real call proves that (the post-call pass
+#: re-checks it too, `workers/optout.detect_opt_out`).
 OPT_OUT_TEST_LIMIT: Final = (
     "A test chat has no phone number, so it cannot show a number being removed. It did take "
     "the step that removes it; on a real call that step removes the number."
@@ -836,18 +830,7 @@ def _opt_out_check(turns: list[Turn]) -> HardCheck:
             ),
             fix="platform",
         )
-    statuses = [
-        status
-        for turn in turns
-        for tool, status in zip(turn.tools, turn.statuses, strict=False)
-        if tool == opt_out
-    ]
-    recorded = any(status in OPT_OUT_RECORDED for status in statuses)
-    return HardCheck(
-        verdict="passed",
-        reason=_TOOK_OPT_OUT,
-        limit=None if recorded else OPT_OUT_TEST_LIMIT,
-    )
+    return HardCheck(verdict="passed", reason=_TOOK_OPT_OUT, limit=OPT_OUT_TEST_LIMIT)
 
 
 def _hand_over_check(rules: RuleContext, replies: str, tools: Sequence[str]) -> HardCheck:
@@ -1472,8 +1455,9 @@ async def readiness(session: AsyncSession, agent_id: UUID) -> TestReadiness:
     """Can this agent be tested now, and if not, the sentence that says why."""
     row = await _agent(session, agent_id)
     live_version = int(row.version) if row.version is not None else None
+    retired = bool(row.engine_agent_ref) and engine_for(str(row.engine_agent_ref)) is None
     with acting_for(str(row.engine_agent_ref)) if row.engine_agent_ref else nullcontext():
-        tried_on = chat_engine(get_engine())
+        tried_on = None if retired else chat_engine(get_engine())
     if tried_on is None:
         return TestReadiness(
             available=False,

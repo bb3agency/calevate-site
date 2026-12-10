@@ -18,9 +18,8 @@ a request, unless a later call with that number, either way, connected to a conv
 or the call was marked handled.
 
 WHAT "MISSED" CANNOT SEE. Whether the engine reports a caller who rang off before the agent
-answered as a call at all is not known (ThinnestAI question Q2 in the 28 Nov 2026 teardown
-plan, unanswered), so such a caller may be absent; the screen says so rather than implying
-the list is complete.
+answered as a call at all is not documented, so such a caller may be absent; the screen says
+so rather than implying the list is complete.
 """
 
 from __future__ import annotations

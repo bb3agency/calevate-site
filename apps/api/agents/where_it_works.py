@@ -51,12 +51,12 @@ _ACCOUNT_REFS_SQL: Final = text(
 
 
 def engine_in_reach(ref: object) -> EngineName | None:
-    """The engine that issued `ref`, or None for no handle and for an engine we can ask nothing of
-    any more."""
+    """The engine that issued `ref`, or None for no handle, a retired one
+    (`engine_scope.is_retired_handle`) and one of an engine we can ask nothing of any more."""
     if not ref:
         return None
     issuer = engine_of_handle(str(ref), selected=get_settings().engine)
-    return issuer if in_reach(issuer) else None
+    return issuer if issuer is not None and in_reach(issuer) else None
 
 
 def engine_of_ref(ref: object) -> EngineName:

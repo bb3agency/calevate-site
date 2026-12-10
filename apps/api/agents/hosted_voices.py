@@ -1,24 +1,16 @@
 """Voices an ENGINE hosts, curated by an operator and offered to clients (D-687, D-688).
 
-On an engine that dictates the voice leg and hosts voices of its own (`engine/catalogue.
-HostsVoices`, ThinnestAI today) the voice catalogue is NOT the cached `<model>:<speaker>`
-catalogue. Its rows live in the same table (`platform_voice_catalog`) and are told apart by
-their id, which is namespaced by where the voice comes from:
+On an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: Bolna and our own
+call loop) the voice catalogue is NOT the cached `<model>:<speaker>` catalogue. Its rows live
+in the same table (`platform_voice_catalog`) and are told apart by their id, which is
+namespaced by where the voice comes from:
 
-* `engine:<id>` — the engine's own voice, or a voice our account cloned on it. Every band the
-  engine lists is cached with its band (`vendor_band`) so the operator sees the whole
-  platform, but only the band sold as Clear (`Settings.thinnest_clear_voice_band`, see
-  `sold_hosted_band`) can be added and offered. Our clones are in the ThinnestAI Studio band, so
-  they are offerable only while Clear is sold on that band. Metered at that band's rate.
-* `byok:<id>` — a voice of our Cartesia key, switched on as the voice-only own key (BYOK scope
-  `voice`) in our developer workspace, where trial agents live (D-727), and in the customer
-  workspace of each paying client that uses Studio (D-717). Metered at `byok_voice` plus
-  Cartesia's own charge to our key, sold as STUDIO. Listed and previewed in the first of those
-  that answers ready (`studio_listing_workspace`); the vendor refuses both in a workspace not
-  on its own keys (`list-byok-voices.md:7`, `preview-byok-voice.md:396-397`).
-
-Every agent says whether it speaks on our own voice key (D-688): Clear agents `byok: off`,
-Studio agents `byok: workspace`.
+* `engine:<id>` — a Clear voice: Sarvam's Bulbul on our key (`engine/own_stack.clear_voice_id`),
+  cached under the band the Clear minute is priced at (`sold_hosted_band`). Rows of the voices
+  of the engine before Bolna stay in the table for history; no engine speaks them
+  (`speaks_here`), so none is sold or offered.
+* `byok:<id>` — a voice of our Cartesia key, sold as STUDIO and metered at the own-voice rate
+  (`billing/engine_minutes.own_voice_rate_key`) plus Cartesia's own charge to our key.
 
 Neither prefix is a member of `voices.TtsModel`, and the rows store the source in
 `tts_model`, so `voice_sync.voice_from_row` drops them: the cached lookup catalogue
@@ -37,7 +29,6 @@ recorded (`studio_voices.studio_open_to`, D-806).
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
@@ -55,7 +46,6 @@ from apps.api.agents.llm_models import LlmReasonAudience
 from apps.api.agents.models import PlatformVoiceCatalogEntry
 from apps.api.agents.voice_curation import VoiceUse, use_of
 from apps.api.agents.voices import (
-    ARRIVAL_CURATION_STATE,
     GENDER_TAGS,
     TONE_TAGS,
     CurationState,
@@ -64,7 +54,6 @@ from apps.api.agents.voices import (
     VoiceTone,
 )
 from apps.api.billing.engine_minutes import (
-    BYOK_VOICE_RATE_KEY,
     OWN_VOICE_RATE_KEYS,
     EngineRateKey,
     clear_rate_key,
@@ -86,9 +75,6 @@ from apps.api.engine.catalogue import (
     OwnVoiceKeyState,
 )
 from apps.api.engine.own_stack import CLEAR_PROVIDER
-from apps.api.engine.thinnest_workspace import in_workspace
-from apps.api.engine.vendor_http import EngineRejectedError
-from apps.api.tenancy.engine_workspace import studio_workspaces
 
 log = get_logger(__name__)
 
@@ -98,9 +84,6 @@ _SEPARATOR: Final = ":"
 #: The one voice provider the Studio rung is sold on (D-687). An own voice key of another
 #: provider would sell a voice nobody priced, so its voices are not synced.
 STUDIO_VOICE_PROVIDER: Final = "cartesia"
-
-#: The console's name for the setting that picks the band sold as Clear.
-CLEAR_BAND_SETTING_LABEL: Final = "ThinnestAI voice band sold as Clear"
 
 
 def _tag_name(tag: str) -> str:
@@ -117,10 +100,6 @@ def _tag_name(tag: str) -> str:
         return row.english_name.split(" (")[0]
     return row.english_name
 
-
-#: The band every clone is in (channels/voice-clone.md:10-12): a clone is offerable as Clear
-#: only while Clear is sold on that band.
-CLONE_BAND: Final[HostedVoiceBand] = "studio"
 
 VoiceScope = Literal["added", "all"]
 
@@ -151,7 +130,7 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
 
 
 #: A Clear voice on our own keys: Sarvam's Bulbul, as `engine/own_stack.clear_voice_id` names
-#: it. Bolna and our own loop speak these; ThinnestAI speaks only voices of its own.
+#: it. Bolna and our own loop speak these.
 _OWN_STACK_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
 
 
@@ -160,12 +139,13 @@ def is_own_stack_clear(voice_id: str | None) -> bool:
 
 
 def speaks_here(engine: str, voice_id: str | None) -> bool:
-    """Can `engine` speak this hosted voice? Studio voices are ours on every engine; a Clear
-    voice belongs to the engines that list it. The fake speaks whatever a test gives it."""
+    """Can `engine` speak this hosted voice? Studio voices are ours on every engine, and so is
+    a Sarvam Clear voice; an `engine:` voice of the engine before Bolna is spoken nowhere. The
+    fake speaks whatever a test gives it."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source == "byok" or engine == "fake":
         return True
-    return is_own_stack_clear(voice_id) == (engine in OWN_KEY_ENGINES)
+    return is_own_stack_clear(voice_id) and engine in OWN_KEY_ENGINES
 
 
 def sold_hosted_band() -> HostedVoiceBand:
@@ -191,103 +171,20 @@ def rung_of_source(engine: str, source: HostedVoiceSource) -> VoiceTier:
     return rung
 
 
-#: Raised when the engine listed voices but none in the band sold as Clear: on ThinnestAI the
-#: account's plan does not list it (Studio needs Pro, list-voices.md:7). Distinct from
-#: `voice_catalogue_empty`, which is the engine answering with nothing at all.
-NO_SOLD_BAND_CODE: Final = "voice_catalogue_no_studio_band"
-
-#: How the console names each of ThinnestAI's bands, admin screens only. Always prefixed and
-#: suffixed, because our own Studio RUNG (Cartesia on our key) shares the word "Studio" and
-#: not the mechanism (D-717); a client never sees these.
-BAND_LABELS: Final[Mapping[HostedVoiceBand, str]] = {
-    "standard": "ThinnestAI Standard band",
-    "premium": "ThinnestAI Premium band",
-    "studio": "ThinnestAI Studio band",
-}
-
-
-def band_is_sold(source: HostedVoiceSource, band: str | None) -> bool:
-    """May a voice from `source` in the engine's `band` be added and offered? An own-key voice
-    is priced by its own source; one of the engine's only in the band sold as Clear."""
-    return source == "byok" or band == sold_hosted_band()
-
-
-def no_sold_band_sentence(listed: int) -> str:
-    """The operator's sentence for a listing with voices but none in the band sold as Clear."""
-    band = sold_hosted_band()
-    sentence = (
-        f"ThinnestAI listed {listed} voice(s) but none in the {BAND_LABELS[band]}, the "
-        f"band sold as Clear ('{CLEAR_BAND_SETTING_LABEL}' in the ops console)."
-    )
-    if band == "studio":
-        return f"{sentence} {STUDIO_NEEDS_PRO}"
-    return f"{sentence} Check the account on ThinnestAI, then refresh."
-
-
-#: Why no ThinnestAI Studio-tier voice reaches us below Pro, including the one its console
-#: lets every plan hear. `GET /voices` lists Studio only on Pro and above, and every id it
-#: lists is one an agent can be set to (snapshots/2026-10-08/pages/api-reference/voices/
-#: list-voices.md:7, docs.thinnest.ai read 10 Oct 2026); the free Studio voice "previews"
-#: (guides/how-your-agent-sounds.md:132-134), it is not settable. The last sentence is there
-#: because our own Studio rung (Cartesia on our key) shares the word and not the mechanism.
-STUDIO_NEEDS_PRO: Final = (
-    "ThinnestAI lists its Studio band voices and clones only on its Pro plan and above. The "
-    "one Studio band voice its console lets every plan play is a listening sample: it is not "
-    "in the voice list below Pro, so no agent can be set to it. Upgrade the ThinnestAI plan and "
-    "press Refresh, or sell Clear on Premium. Switching on Studio voices (our Cartesia key) "
-    "does not change this."
-)
-
-
-async def assert_clear_band_listed(session: AsyncSession, band: object) -> None:
-    """Refuse selling Clear on a band the last sync proved this account is not listed.
-
-    Decided on what the platform answered rather than on the plan setting, so it holds
-    whichever way the vendor behaves: refused only while the cache holds the engine's voices
-    and none in `band`. A deployment never synced, or one whose engine hosts no voices,
-    proves nothing and the write is allowed."""
-    # The bands are ThinnestAI's, whichever engine is in use when the setting is changed.
-    bands = await count_listed_bands(session, engine="thinnest")
-    listed = sum(bands.values())
-    if not listed or bands.get(cast(HostedVoiceBand, band)):
-        return
-    label = BAND_LABELS.get(cast(HostedVoiceBand, band), str(band))
-    detail = (
-        f"The last voice refresh read {listed} ThinnestAI voice(s) ({_band_summary(bands)}) "
-        f"and none in the {label}, so Clear would have no voice to sell."
-    )
-    raise ProblemError(
-        kind="business_rule",
-        code="voice_band_not_listed",
-        title=f"No {label} voice is listed on this account",
-        detail=f"{detail} {STUDIO_NEEDS_PRO}" if band == "studio" else detail,
-        remediation=(
-            "Upgrade the voice platform plan, press Refresh on the Voices page, then set this "
-            "again."
-        ),
-    )
-
-
-def band_not_sold(row: HostedVoiceRow) -> ProblemError:
-    sold = BAND_LABELS[sold_hosted_band()]
-    tier = f"the {BAND_LABELS[row.band]}" if row.band is not None else "no band we sell"
+def voice_not_sold(row: HostedVoiceRow) -> ProblemError:
+    """A voice no engine of ours speaks: a row the engine before Bolna listed."""
     return ProblemError(
         kind="business_rule",
-        code="voice_band_not_sold",
-        title=f"Only {sold} voices are sold as Clear",
-        detail=(
-            f"Only {sold} voices are sold as Clear on this platform, and {row.label} is in {tier}."
-        ),
-        remediation=(
-            f"Choose a {sold} voice, or change '{CLEAR_BAND_SETTING_LABEL}' in the ops "
-            "console and attest that band's rate."
-        ),
+        code="voice_not_sold",
+        title="This voice cannot be offered",
+        detail=f"{row.label} is not spoken on calls any more, so it cannot be offered.",
+        remediation="Choose a Clear voice or a Studio voice.",
     )
 
 
 def own_voice_key_ready(state: OwnVoiceKeyState) -> bool:
-    """Does the workspace speak on our Cartesia key, for the voice only? The one test of the
-    vendor's own report, used by the sync, the publish gate and the console."""
+    """Is our Cartesia key installed where Studio calls run? The one test of the engine's own
+    report, used by the sync, the publish gate and the console."""
     return state.speaks_on_own_voice and state.voice_provider == STUDIO_VOICE_PROVIDER
 
 
@@ -318,8 +215,8 @@ async def live_studio_agents(session: AsyncSession, *, engine: str) -> int:
 
 
 async def studio_voices_listed(session: AsyncSession) -> bool:
-    """Has a ready workspace listed our own-key voices (`sync_hosted_voices`)? Necessary for
-    offering Studio, not sufficient: whether an account's Studio publish would go through is
+    """Have our own-key voices been listed (`sync_hosted_voices`)? Necessary for offering
+    Studio, not sufficient: whether an account's Studio publish would go through is
     `studio_voices.studio_open_to`."""
     return bool(
         (
@@ -334,7 +231,7 @@ async def studio_voices_listed(session: AsyncSession) -> bool:
 def rungs_awaiting_setup(engine: str, *, studio_ready: bool) -> frozenset[VoiceTier]:
     """The rungs `engine` sells whose voices cannot be spoken until a setup step is done:
     the own-voice-key rung until Studio is open (`studio_voices.studio_open_to`)."""
-    rung = client_voice_tier(engine, BYOK_VOICE_RATE_KEY)
+    rung = client_voice_tier(engine, own_voice_rate_key(engine))
     return frozenset({rung}) if rung is not None and not studio_ready else frozenset()
 
 
@@ -373,16 +270,10 @@ class HostedSyncResult:
     pruned: int
     #: Why the Studio half was not read, or None when it was.
     studio_skipped_reason: str | None = None
-    #: How many voices the engine's own listing held, and how many of them per band.
+    #: How many voices the engine's own listing held.
     engine_listed: int = 0
-    bands: Mapping[HostedVoiceBand, int] = field(default_factory=dict)
     #: Voices the engine listed in a tier we do not read, by the engine's word.
     unread_bands: Mapping[str, int] = field(default_factory=dict)
-
-    @property
-    def sold_band_missing(self) -> bool:
-        """The engine listed voices of its own, none of them in the band sold as Clear."""
-        return self.engine_listed > 0 and not self.bands.get(sold_hosted_band())
 
 
 def _row_values(voice: HostedVoice, *, provider: str, stamp: datetime) -> dict[str, object]:
@@ -518,43 +409,21 @@ def _alert_partial(engine: str, source: HostedVoiceSource, *, listed: int) -> No
     )
 
 
-def _band_summary(bands: Mapping[HostedVoiceBand, int]) -> str:
-    """Counts per ThinnestAI band, e.g. "ThinnestAI bands 1 Standard, 1 Premium, 0 Studio"."""
-    counts = ", ".join(
-        f"{bands.get(band, 0)} {band.capitalize()}" for band in get_args(HostedVoiceBand)
-    )
-    return f"ThinnestAI bands {counts}"
-
-
 def hosted_refresh_note(result: HostedSyncResult, *, offered: int) -> str:
     """The one sentence the console prints after a refresh on an engine that hosts its voices.
     The engine answered (a refused credential raises before this), so no branch here sends
     the operator to the credential."""
-    sold = BAND_LABELS[sold_hosted_band()]
     if result.engine_listed == 0:
         note = (
             "The voice platform accepted the request but listed no voices at all, so nothing "
             f"was changed and the cached voices stand ({offered} offered to clients). Check the "
             "account on the voice platform, then refresh again."
         )
-    elif acting_engine_name() in OWN_KEY_ENGINES:
+    else:
         note = (
             f"{result.engine_listed} Clear voice(s) listed. {result.pruned} withdrawn; {offered} "
             "offered to clients. A newly seen voice must be added and enabled before a client "
             "can choose it."
-        )
-    elif result.sold_band_missing:
-        note = (
-            f"{no_sold_band_sentence(result.engine_listed)} Listed: "
-            f"{_band_summary(result.bands)}. They are cached under 'Every voice on the "
-            f"platform', but none can be offered as Clear ({offered} offered to clients)."
-        )
-    else:
-        note = (
-            f"ThinnestAI listed {result.engine_listed} voice(s): "
-            f"{_band_summary(result.bands)}. Only {sold} voices can be offered as Clear. "
-            f"{result.pruned} withdrawn by the platform; {offered} offered to clients. A newly "
-            "seen voice must be added and enabled before a client can choose it."
         )
     if result.unread_bands:
         unread = ", ".join(f"{n} in '{tier}'" for tier, n in sorted(result.unread_bands.items()))
@@ -564,106 +433,60 @@ def hosted_refresh_note(result: HostedSyncResult, *, offered: int) -> str:
     return note
 
 
-#: Why the Studio half was not read: no client workspace runs Studio yet, or none answered.
+#: Why the Studio half was not read: our Cartesia key is not installed where calls run.
 STUDIO_KEY_OFF_REASON: Final = (
-    "no client workspace runs Studio and answers ready, so Studio voices were not re-read "
-    "(the last listing is kept); name the first Studio client under Voices, Studio ready"
+    "our Cartesia key is not installed, so Studio voices were not re-read (the last listing "
+    "is kept); install it, then run Studio ready"
 )
 
 
-@dataclass(frozen=True, slots=True)
-class StudioListingWorkspace:
-    """Where Studio voices are listed and previewed: a customer workspace id, or None for
-    our developer workspace."""
-
-    workspace: str | None
-
-
-async def studio_listing_workspace(engine: HostsVoices) -> StudioListingWorkspace | None:
-    """The workspace that answers ready on our Cartesia key, where Studio voices are listed
-    and previewed: our developer workspace first (switched on since D-727), else the
-    earliest Studio client workspace. None when none is ready; the vendor answers `409` in
-    a workspace not on its own keys (`list-byok-voices.md:7`, `preview-byok-voice.md:396-397`).
-    """
+async def studio_key_ready(engine: HostsVoices) -> bool:
+    """Does `engine` answer that our Cartesia key is installed for Studio calls? An unreadable
+    answer is no: Studio voices are then neither listed nor previewed."""
     try:
-        if own_voice_key_ready(await engine.own_key_state()):
-            return StudioListingWorkspace(workspace=None)
+        return own_voice_key_ready(await engine.own_key_state())
     except ProblemError as exc:
-        log.warning("studio_listing_workspace_unreadable", extra={"reason": exc.code})
-    for row in await studio_workspaces():
-        try:
-            with in_workspace(row.workspace_id):
-                state = await engine.own_key_state()
-        except ProblemError as exc:
-            log.warning("studio_listing_workspace_unreadable", extra={"reason": exc.code})
-            continue
-        if own_voice_key_ready(state):
-            return StudioListingWorkspace(workspace=row.workspace_id)
-    return None
+        log.warning("studio_key_state_unreadable", extra={"reason": exc.code})
+        return False
 
 
 STUDIO_NOT_READ_REASON: Final = "Cartesia did not give its list, so the last one stands"
 
 
 async def _studio_listing(engine: HostsVoices) -> HostedVoiceListing | None:
-    """Our own-key voices as a ready workspace lists them, or None when none is ready (a
-    set-up state, not an outage, so the hourly job does not alarm on it)."""
-    found = await studio_listing_workspace(engine)
-    if found is None:
+    """Our own-key voices, or None while our key is not installed (a set-up state, not an
+    outage, so the hourly job does not alarm on it)."""
+    if not await studio_key_ready(engine):
         return None
-    try:
-        with in_workspace(found.workspace):
-            return await engine.list_own_key_voices()
-    except EngineRejectedError as exc:
-        if exc.vendor_status != 409:
-            raise
-        return None
+    return await engine.list_own_key_voices()
 
 
 async def sync_hosted_voices(
     session: AsyncSession, engine: HostsVoices, *, engine_name: str, now: datetime | None = None
 ) -> HostedSyncResult:
-    """Read the engine's own voices, and our own-key voices from a Studio client workspace,
-    into `platform_voice_catalog`. IDEMPOTENT; the caller commits.
+    """Read the engine's Clear voices, and our own-key voices, into `platform_voice_catalog`.
+    IDEMPOTENT; the caller commits.
 
-    No Studio workspace ready is a stated skip that KEEPS the Studio rows last listed: not
-    being able to read the list is not the list being empty, and every Studio workspace
-    holds the same key, so the voices it reaches are the same. A per-workspace fault is the
-    hourly Studio check's alarm (`workers/studio_voice_key.sweep_studio_workspaces`).
-
-    Every band the engine lists is cached. A listing with voices but none in the band sold as
-    Clear is applied (it is the vendor's whole, true answer, and the ids it stops listing are
-    ones an agent can no longer be set to) and raises `NO_SOLD_BAND_CODE`, an `attention`
-    alarm rather than `voice_catalogue_empty`: the credential works, and the fix is the plan
-    or the setting.
+    Our key not installed is a stated skip that KEEPS the Studio rows last listed: not being
+    able to read the list is not the list being empty.
     """
     name = engine_name
     stamp = now or datetime.now(UTC)
     seen = written = pruned = 0
     own = await engine.list_hosted_voices()
     seen += len(own.voices)
-    bands: dict[HostedVoiceBand, int] = dict(
-        Counter(voice.band for voice in own.voices if voice.band is not None)
-    )
     if own.voices:
         added, dropped = await _apply_listing(
             session,
             own,
             source="engine",
-            # On our own keys the company behind a Clear voice is Sarvam, not the engine.
-            provider=CLEAR_PROVIDER if name in OWN_KEY_ENGINES else name,
+            # The company behind a Clear voice is Sarvam, not the engine.
+            provider=CLEAR_PROVIDER,
             engine=name,
             stamp=stamp,
         )
         written += added
         pruned += dropped
-        if name not in OWN_KEY_ENGINES and not bands.get(sold_hosted_band()):
-            alert(
-                "CORE_LOGIC",
-                "voice_catalogue_no_studio_band",
-                detail=no_sold_band_sentence(len(own.voices)),
-                engine=name,
-            )
     else:
         _alert_empty(name, "engine")
 
@@ -671,10 +494,8 @@ async def sync_hosted_voices(
     try:
         studio = await _studio_listing(engine)
     except ProblemError as exc:
-        # On our own keys the two rungs are two companies: Cartesia not answering must not take
-        # Sarvam's voices, read above, with it. Its own rows stay as they were last listed.
-        if name not in OWN_KEY_ENGINES:
-            raise
+        # The two rungs are two companies: Cartesia not answering must not take Sarvam's
+        # voices, read above, with it. Its own rows stay as they were last listed.
         log.warning("studio_voices_not_read", extra={"engine": name, "reason": exc.code})
         studio, skipped = None, STUDIO_NOT_READ_REASON
     if studio is None:
@@ -714,7 +535,6 @@ async def sync_hosted_voices(
             "seen": seen,
             "written": written,
             "pruned": pruned,
-            "bands": dict(bands),
             "unread_bands": dict(own.unread_bands),
         },
     )
@@ -724,7 +544,6 @@ async def sync_hosted_voices(
         pruned=pruned,
         studio_skipped_reason=skipped,
         engine_listed=len(own.voices),
-        bands=bands,
         unread_bands=dict(own.unread_bands),
     )
 
@@ -819,11 +638,9 @@ class HostedVoiceRow:
 
     @property
     def rate_key(self) -> EngineRateKey:
-        """The minute rate this voice is metered at: its own band (an engine voice), or the
-        own-voice rate. A band-less engine row is never sold, so its key is the sold band's."""
-        if self.source == "byok":
-            return source_rate_key("byok")
-        return self.band or sold_hosted_band()
+        """The minute rate this voice is metered at: the Clear minute's band, or the own-voice
+        rate."""
+        return source_rate_key(self.source)
 
     @property
     def added(self) -> bool:
@@ -831,10 +648,8 @@ class HostedVoiceRow:
 
     @property
     def sold(self) -> bool:
-        """In a band we sell: an own-key voice, or one of the engine's in the sold band. The
-        band setting picks among ThinnestAI's bands, so it says nothing about a Clear voice on
-        our own keys, which is always sold."""
-        return is_own_stack_clear(self.voice_id) or band_is_sold(self.source, self.band)
+        """A voice we sell: one of our own key, or a Sarvam Clear voice."""
+        return self.source == "byok" or is_own_stack_clear(self.voice_id)
 
     @property
     def keepable(self) -> bool:
@@ -913,7 +728,7 @@ async def list_hosted_voices(
     session: AsyncSession, *, scope: VoiceScope = "added"
 ) -> tuple[HostedVoiceRow, ...]:
     """The hosted rows: those an operator added (default) or every synced one. Still-listed
-    first, then Clear before Studio, then the sold band before the rest, then label."""
+    first, then Clear before Studio, then the sold before the rest, then label."""
     statement = select(PlatformVoiceCatalogEntry).where(_hosted_rows())
     if scope == "added":
         statement = statement.where(PlatformVoiceCatalogEntry.origin == "operator")
@@ -942,14 +757,13 @@ async def count_hosted_voices(session: AsyncSession) -> int:
 
 
 async def count_listed_bands(session: AsyncSession, *, engine: str) -> dict[HostedVoiceBand, int]:
-    """How many of its own voices `engine` still lists, per band. The engines on our keys share
-    Sarvam's, every one kept as Studio, and none of them is a voice ThinnestAI has."""
-    sarvam = PlatformVoiceCatalogEntry.provider == CLEAR_PROVIDER
+    """How many Clear voices `engine` still lists, per band: Sarvam's, which the engines on our
+    keys share."""
     rows = await session.execute(
         select(PlatformVoiceCatalogEntry.vendor_band, func.count())
         .where(
             PlatformVoiceCatalogEntry.tts_model == "engine",
-            sarvam if engine in OWN_KEY_ENGINES else ~sarvam,
+            PlatformVoiceCatalogEntry.provider == CLEAR_PROVIDER,
             _listed_by(engine),
             PlatformVoiceCatalogEntry.vendor_band.is_not(None),
         )
@@ -996,7 +810,7 @@ async def add_hosted_voice(session: AsyncSession, *, voice_id: str) -> HostedVoi
             remediation="Refresh the voice list, then choose a voice it still lists.",
         )
     if not row.sold:
-        raise band_not_sold(row)
+        raise voice_not_sold(row)
     await session.execute(
         update(PlatformVoiceCatalogEntry)
         .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
@@ -1021,8 +835,7 @@ async def set_hosted_curation(
             remediation="Add the voice, check its preview, then enable it.",
         )
     if state == "enabled" and not row.sold:
-        # Added while in the sold band, then moved out of it by the engine (a re-tiered voice).
-        raise band_not_sold(row)
+        raise voice_not_sold(row)
     if state == "enabled" and (refusal := clone_offer_refusal(row)) is not None:
         raise refusal
     if state == "archived" and row.state != "archived":
@@ -1287,65 +1100,6 @@ def accent_name(tag: str | None) -> str | None:
     return _tag_name(tag.strip())
 
 
-async def record_clone(
-    session: AsyncSession,
-    *,
-    engine: str,
-    vendor_voice_id: str,
-    clone_id: str,
-    label: str,
-    language: str | None,
-    description: str | None,
-    now: datetime | None = None,
-) -> HostedVoiceRow:
-    """Write a clone we just made as an ADDED, not yet enabled catalogue row. An existing
-    row (a sync saw it first) is adopted, keeping its curation state."""
-    stamp = now or datetime.now(UTC)
-    voice = HostedVoice(
-        voice_id=vendor_voice_id,
-        label=label,
-        source="engine",
-        is_custom=True,
-        language=language,
-        description=description,
-        # Clones are in the Studio band (channels/voice-clone.md:10-12).
-        band=CLONE_BAND,
-    )
-    values = {
-        **_row_values(voice, provider=engine, stamp=stamp),
-        "origin": "operator",
-        "curation_state": ARRIVAL_CURATION_STATE,
-        "engine_clone_id": clone_id,
-    }
-    statement = insert(PlatformVoiceCatalogEntry).values(values)
-    await session.execute(
-        statement.on_conflict_do_update(
-            index_elements=[PlatformVoiceCatalogEntry.voice_id],
-            set_={
-                "origin": "operator",
-                "engine_clone_id": clone_id,
-                "label": statement.excluded.label,
-                "is_custom": True,
-                "vendor_band": CLONE_BAND,
-                "withdrawn_at": None,
-                "withdrawn_from": PlatformVoiceCatalogEntry.withdrawn_from.op("-")(engine),
-            },
-        )
-    )
-    return await read_hosted_voice(session, hosted_voice_id("engine", vendor_voice_id))
-
-
-async def withdraw_hosted_voice(
-    session: AsyncSession, *, voice_id: str, now: datetime | None = None
-) -> None:
-    """Stamp a voice as no longer on the platform (a deleted clone) and take it off offer."""
-    await session.execute(
-        update(PlatformVoiceCatalogEntry)
-        .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
-        .values(withdrawn_at=now or datetime.now(UTC), curation_state="archived")
-    )
-
-
 async def record_preview(
     session: AsyncSession, *, voice_id: str, object_key: str, content_type: str, source: str
 ) -> HostedVoiceRow:
@@ -1401,7 +1155,7 @@ def hosted_voice_unofferable_reason(
     `voice_offer.tts_price_is_billable`).
     Whether this account's Studio publish would go through is not here: it is per account,
     not per voice, and the picker asks `studio_voices.studio_open_to`. A publish asks the
-    vendor live (`agents/service._studio_in_client_workspace`)."""
+    engine live (`studio_voices.require_studio_key`)."""
     if row.rate_key not in attested:
         if audience == "client":
             return "Not available yet: this voice has not been priced."
@@ -1442,16 +1196,11 @@ async def offered_hosted_voices(session: AsyncSession) -> tuple[HostedVoiceRow, 
 
 
 __all__ = [
-    "BAND_LABELS",
-    "CLEAR_BAND_SETTING_LABEL",
-    "CLONE_BAND",
     "CLONE_CONSENT_SCOPE",
     "HOSTED_SOURCES",
     "MAX_AGENTS_ON_VOICE",
-    "NO_SOLD_BAND_CODE",
     "PARTIAL_LISTING_CODE",
     "STUDIO_KEY_OFF_REASON",
-    "STUDIO_NEEDS_PRO",
     "STUDIO_VOICE_PROVIDER",
     "VOICE_CLONE_CONSENT_MISSING",
     "VOICE_IN_USE",
@@ -1460,15 +1209,11 @@ __all__ = [
     "HostedSyncResult",
     "HostedVoiceRef",
     "HostedVoiceRow",
-    "StudioListingWorkspace",
     "VoiceScope",
     "accent_name",
     "add_hosted_voice",
     "agent_voice_withdrawn",
     "agents_on_hosted_voice",
-    "assert_clear_band_listed",
-    "band_is_sold",
-    "band_not_sold",
     "clone_consent_missing",
     "clone_offer_refusal",
     "consent_document_key",
@@ -1483,13 +1228,11 @@ __all__ = [
     "list_hosted_voices",
     "live_studio_agents",
     "name_reveals_speaker",
-    "no_sold_band_sentence",
     "offered_hosted_voices",
     "own_voice_key_ready",
     "parse_hosted_voice_id",
     "preview_object",
     "read_hosted_voice",
-    "record_clone",
     "record_clone_consent",
     "record_preview",
     "rung_of_source",
@@ -1501,8 +1244,8 @@ __all__ = [
     "sold_hosted_band",
     "source_rate_key",
     "speaks_here",
-    "studio_listing_workspace",
+    "studio_key_ready",
     "studio_voices_listed",
     "sync_hosted_voices",
-    "withdraw_hosted_voice",
+    "voice_not_sold",
 ]

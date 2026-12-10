@@ -3,8 +3,7 @@
 - **Pause before the agent replies**: the quiet after the caller's last words that ends their
   turn. Too short and a caller reading out a phone number is answered half way through it;
   too long and every reply waits. Under real-time listening (`ear`) it is the recogniser's
-  end-of-speech silence, under the timer the wait after its final words (ThinnestAI, email of
-  28 Oct 2026, VENDOR-STATED, correcting its 27 Oct one; 0.2 s is the floor either way).
+  end-of-speech silence, under the timer the wait after its final words; 0.2 s is the floor.
 - **Hang up when the conversation ends**: the agent releases the line when it has finished,
   rather than leaving it open, and billed, until the caller puts the phone down.
 - **If the caller goes quiet** (F3, F9, 12 Oct 2026): ask "are you still there?" after some
@@ -21,9 +20,8 @@
   whose callers find a filler before every reply off-putting, later.
 - **How long a waiting opening waits** (D-901): for an agent whose opening waits for the
   person's hello, the silence after which it speaks anyway. Calevate's level is the console's
-  `thinnest_opening_wait_ms`, not a constant: while it is unset the field is never sent (the
-  vendor's 4 s applies) and no client may set a wait of its own, because the vendor accepts the
-  field only from 28 Oct 2026 and a field it does not know could refuse the whole publish.
+  `call_opening_wait_ms`, not a constant: while it is unset the field is never sent and no
+  client may set a wait of its own.
 
 Each resolves agent -> organisation -> Calevate, the order the language model already uses
 (`agents/llm_models.resolve_llm_model`): NULL on `agents` inherits the account's value, NULL
@@ -45,8 +43,7 @@ reason; the adapter divides by 100.
 
 A change reaches the phone line through the live apply (D-720), queued in the saving
 transaction: one agent for an agent's own value, the client's agents for an account default
-that a live agent inherits. A call in progress finishes as it started (ThinnestAI email of
-12 Oct 2026: a connected call keeps the configuration it started with).
+that a live agent inherits. A call in progress finishes as it started.
 
 Clients change these on an agent's Settings only (founder, 27 Oct 2026): each change is for
 "just this agent" (`set_agent_call_handling`) or "all my agents"
@@ -99,14 +96,13 @@ from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.engine import acting_engine_name
 
 log = get_logger(__name__)
 
 #: Calevate's pause, how many times it asks a quiet caller, when it hangs up on silence, when it
 #: asks an unanswered question again and its filler delay are console settings
-#: (`thinnest_turn_silence_ms`, `thinnest_nudge_count`, `thinnest_end_after_silence_seconds`,
-#: `thinnest_reask_after_ms`, `thinnest_thinking_delay_ms`), filled in by `platform_settings`,
+#: (`call_turn_silence_ms`, `call_nudge_count`, `call_end_after_silence_seconds`,
+#: `call_reask_after_ms`, `call_thinking_delay_ms`), filled in by `platform_settings`,
 #: so an operator moves them without a deploy. Their defaults keep D-751's 0.25 s pause (paid
 #: on every reply, while numbers are taken a few digits at a time, D-749), F9's one question
 #: and 20 s hang-up, and D-835's 5 s re-ask.
@@ -118,9 +114,6 @@ AMBIENCE_DEFAULT: Final = "off"
 AMBIENCE_VOLUME_DEFAULT_PCT: Final = 15
 
 SettingSource = Literal["agent", "organization", "platform"]
-
-#: `Settings.engine` while calls run on our own call loop.
-OWN_LOOP: Final = "pipecat"
 
 #: The agent's own settings with no account default and no inheritance: always a value,
 #: written beside `SETTING_FIELDS` by the same writer. `opening_waits_for_caller` holds the
@@ -134,13 +127,10 @@ def opening_waits_default(direction: str) -> bool:
     their "Hello" is greeted twice; off for one that only answers, because a caller ringing a
     business expects it to speak first.
 
-    A "both" agent waits on the calls it answers too: ThinnestAI's switch is the agent's
-    (`voice.openingWaitsForCaller`) and Place Call has no per-call override for it
-    (`CallOverrides` takes voice, language, maxCallSeconds, ringSeconds and callInstructions
-    and refuses any other key, `api-reference/calls/place-call.md:1254-1288`, 29 Oct 2026
-    snapshot). A caller ringing it hears the opening after their own "Hello" or the
-    console's short silence (`thinnest_opening_wait_ms`); a greeting said twice on every
-    placed call is the worse fault."""
+    A "both" agent waits on the calls it answers too: the switch is the agent's, not the
+    call's. A caller ringing it hears the opening after their own "Hello" or the console's
+    short silence (`call_opening_wait_ms`); a greeting said twice on every placed call is the
+    worse fault."""
     return direction in ("outbound", "both")
 
 
@@ -217,56 +207,38 @@ PLATFORM_SETTINGS: Final = CallSettings(
 )
 
 
-def platform_turn_silence_ms(
-    own_turn_detection: TurnDetection | None = None, *, engine: str | None = None
-) -> int:
-    """Calevate's pause for one agent. An agent an operator put on the timer on its own
-    (D-901) starts from the console's `thinnest_timer_turn_silence_ms`: under the timer the
-    pause is counted from the recogniser's final words, after its own end-of-speech wait, and
-    ThinnestAI's advice for a first Telugu trial is 0.35-0.4 s (email of 27 Oct 2026,
-    VENDOR-STATED; no Telugu measurement exists). Every other agent keeps the console's
-    `thinnest_turn_silence_ms`: the console's mode is the founder's choice for every agent,
-    and a timer default tied to it would move every agent's pause with one switch. On our own
-    loop the pause is counted from the caller's last sound in every mode, so there is one.
-    `engine` is the one the agent works on; the one being acted on when not named."""
-    settings = get_settings()
-    if own_turn_detection == "timer" and (engine or acting_engine_name()) != OWN_LOOP:
-        return settings.thinnest_timer_turn_silence_ms
-    return settings.thinnest_turn_silence_ms
+def platform_turn_silence_ms() -> int:
+    """Calevate's pause: the console's `call_turn_silence_ms`. Our own loop counts it from the
+    caller's last sound in every turn-detection mode, and Bolna's recogniser ends the turn
+    after it whatever the mode, so one pause serves every agent."""
+    return get_settings().call_turn_silence_ms
 
 
-def platform_turn_detection(engine: str | None = None) -> TurnDetection:
-    """How an agent with no turn detection of its own knows the caller has finished, on `engine`
-    (the one being acted on when not named). Each engine has a setting: the same word is a different
-    thing on each, and what suits one says nothing about the other."""
-    settings = get_settings()
-    if (engine or acting_engine_name()) == OWN_LOOP:
-        return settings.own_loop_turn_detection
-    return settings.thinnest_turn_detection
+def platform_turn_detection() -> TurnDetection:
+    """How an agent with no turn detection of its own knows the caller has finished: the
+    console's `own_loop_turn_detection`. Only our own loop follows a mode; Bolna takes none
+    (`engine/hosted_platform.settings_not_followed`)."""
+    return get_settings().own_loop_turn_detection
 
 
-def platform_settings(
-    own_turn_detection: TurnDetection | None = None, *, engine: str | None = None
-) -> CallSettings:
-    """Calevate's level as it stands now for an agent whose own turn detection is
-    `own_turn_detection` (None follows the console's): the constants, the console's values
-    and `platform_turn_silence_ms`."""
+def platform_settings() -> CallSettings:
+    """Calevate's level as it stands now: the constants and the console's values."""
     settings = get_settings()
     return replace(
         PLATFORM_SETTINGS,
-        opening_wait_ms=settings.thinnest_opening_wait_ms,
-        nudge_after_seconds=settings.thinnest_nudge_after_seconds,
-        nudge_count=settings.thinnest_nudge_count,
-        end_after_silence_seconds=settings.thinnest_end_after_silence_seconds,
-        reask_after_ms=settings.thinnest_reask_after_ms,
-        thinking_delay_ms=settings.thinnest_thinking_delay_ms,
-        turn_silence_ms=platform_turn_silence_ms(own_turn_detection, engine=engine),
+        opening_wait_ms=settings.call_opening_wait_ms,
+        nudge_after_seconds=settings.call_nudge_after_seconds,
+        nudge_count=settings.call_nudge_count,
+        end_after_silence_seconds=settings.call_end_after_silence_seconds,
+        reask_after_ms=settings.call_reask_after_ms,
+        thinking_delay_ms=settings.call_thinking_delay_ms,
+        turn_silence_ms=platform_turn_silence_ms(),
     )
 
 
 def opening_wait_available() -> bool:
     """May a wait be set and sent? Only once an operator has set the console's."""
-    return get_settings().thinnest_opening_wait_ms is not None
+    return get_settings().call_opening_wait_ms is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,18 +261,12 @@ class ResolvedSettings:
     sources: Mapping[str, SettingSource]
 
 
-def resolve_turn_silence(
-    agent_ms: int | None,
-    organization_ms: int | None,
-    *,
-    own_turn_detection: TurnDetection | None = None,
-    engine: str | None = None,
-) -> TurnSilence:
+def resolve_turn_silence(agent_ms: int | None, organization_ms: int | None) -> TurnSilence:
     if agent_ms is not None:
         return TurnSilence(agent_ms, "agent")
     if organization_ms is not None:
         return TurnSilence(organization_ms, "organization")
-    return TurnSilence(platform_turn_silence_ms(own_turn_detection, engine=engine), "platform")
+    return TurnSilence(platform_turn_silence_ms(), "platform")
 
 
 def resolve_end_call_on_finish(agent: bool | None, organization: bool | None) -> EndCallOnFinish:
@@ -311,18 +277,12 @@ def resolve_end_call_on_finish(agent: bool | None, organization: bool | None) ->
     return EndCallOnFinish(END_CALL_ON_FINISH_DEFAULT, "platform")
 
 
-def resolve_settings(
-    own: CallSettings,
-    organization: CallSettings,
-    *,
-    own_turn_detection: TurnDetection | None = None,
-    engine: str | None = None,
-) -> ResolvedSettings:
+def resolve_settings(own: CallSettings, organization: CallSettings) -> ResolvedSettings:
     """Each field from the first level that holds a value: the agent, the account, Calevate
-    (`platform_settings` for an agent whose own turn detection is `own_turn_detection`)."""
+    (`platform_settings`)."""
     chosen: dict[str, object] = {}
     sources: dict[str, SettingSource] = {}
-    platform = platform_settings(own_turn_detection, engine=engine)
+    platform = platform_settings()
     for field in SETTING_FIELDS:
         mine, theirs = getattr(own, field), getattr(organization, field)
         if mine is not None:
@@ -522,7 +482,7 @@ class AgentCallHandling:
 
     @property
     def turn_detection_effective(self) -> TurnDetection:
-        return self.turn_detection or platform_turn_detection(self.engine)
+        return self.turn_detection or platform_turn_detection()
 
     @property
     def turn_silence_ms(self) -> int | None:
@@ -542,12 +502,7 @@ class AgentCallHandling:
 
     @property
     def turn_silence(self) -> TurnSilence:
-        return resolve_turn_silence(
-            self.own.turn_silence_ms,
-            self.organization.turn_silence_ms,
-            own_turn_detection=self.turn_detection,
-            engine=self.engine,
-        )
+        return resolve_turn_silence(self.own.turn_silence_ms, self.organization.turn_silence_ms)
 
     @property
     def end_call(self) -> EndCallOnFinish:
@@ -701,9 +656,7 @@ def _agent_state(agent_id: UUID, row: Sequence[object], engine: EngineName) -> A
         agent_id=agent_id,
         own=own,
         organization=organization,
-        resolved=resolve_settings(
-            own, organization, own_turn_detection=turn_detection, engine=engine
-        ),
+        resolved=resolve_settings(own, organization),
         engine=engine,
         opening_waits_for_caller=bool(row[2 * width]),
         turn_detection=turn_detection,
@@ -972,8 +925,8 @@ async def set_agent_turn_detection(
     """Put one agent on its own turn detection, or back on the console's (None), so a mode
     can be tried on one agent without moving every client's (D-901). An operator's setting,
     never a client's: the console's mode is a platform decision. Answers the agent's call
-    settings as they now resolve (the pause moves with the mode, `platform_turn_silence_ms`)
-    and whether it moved; a move on a published agent queues its live apply."""
+    settings as they now resolve and whether it moved; a move on a published agent queues its
+    live apply."""
     row = (
         await session.execute(text(_AGENT_TURN_DETECTION + " FOR UPDATE"), {"aid": agent_id})
     ).first()

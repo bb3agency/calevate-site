@@ -1,8 +1,8 @@
 """Calls that are still running, as the call log shows them (D-886).
 
 An outbound call has a row from the moment it is dialled (`agents/service.dispatch_call`), in
-`queued`, and that row does not move until the call is over: ThinnestAI reports nothing
-between placing a call and `call.completed` (`engine/dial_lines.ENGINE_LINE_HORIZON`). So
+`queued`, and that row does not move until the call is over: the call's results arrive when
+it ends (`engine/dial_lines.ENGINE_LINE_HORIZON`). So
 "ringing" and "on the call" are the engine's to say, and `engine_live_status` asks it, once
 per call per read, only while the row is live and young enough to still be a call. A terminal
 row, an inbound row, a row whose dial was never confirmed and a row past the horizon are
@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.dial_lines import LIVE_LINE_HORIZON
 
 log = get_logger(__name__)
@@ -39,8 +39,7 @@ log = get_logger(__name__)
 #: The statuses of a call that has not ended.
 LIVE_STATUSES: Final[frozenset[str]] = frozenset({"queued", "ringing", "in_progress"})
 
-#: How many calls one live read answers. ThinnestAI's pay-as-you-go account runs 20 calls at
-#: once (VENDOR-STATED 23 Oct 2026, replies §28), so a log never has more live rows than this.
+#: How many calls one live read answers: a bound on the vendor reads one page may cost.
 MAX_LIVE_IDS: Final = 20
 
 #: Engine reads in flight at once for one live read.
@@ -126,6 +125,8 @@ async def engine_live_status(
         or not isinstance(handle, str)
         or handle.startswith(UNCONFIRMED_ENGINE_CALL_PREFIX)
         or (unanswered is not None and unanswered.seen)
+        # A call of the retired engine (`engine_scope.is_retired_handle`) can be asked nothing.
+        or engine_for(handle) is None
     ):
         return None
     try:

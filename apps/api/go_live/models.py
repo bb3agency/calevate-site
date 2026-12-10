@@ -33,7 +33,8 @@ MOVE_STATES: Final[tuple[MoveState, ...]] = get_args(MoveState)
 
 
 class AgentWorkspaceMove(PKMixin, TimestampMixin, Base):
-    """One agent's move into one client workspace."""
+    """One agent's move into one client workspace of the engine before Bolna. Nothing writes
+    or reads it any more (D-1124); the table goes in the next release (hard rule 8)."""
 
     __tablename__ = "agent_workspace_moves"
     __table_args__ = (
@@ -78,10 +79,8 @@ class GoLiveGuide(PKMixin, TimestampMixin, Base):
 
 
 class AgentTestCopy(PKMixin, TimestampMixin, Base):
-    """An agent's developer-workspace engine agent for the owner's own tests: kept by a move
-    for test calls on the shared trial line while its client has no number of its own
-    (founder option A, D-859), and the "Just the business" holder of the agent page's chat
-    and test calls (`agents/business_only`)."""
+    """An agent's engine agent for the owner's own tests: the "Just the business" holder of
+    the agent page's chat and test calls (`agents/business_only`)."""
 
     __tablename__ = "agent_test_copies"
     __table_args__ = (
@@ -95,7 +94,7 @@ class AgentTestCopy(PKMixin, TimestampMixin, Base):
     agent_id: Mapped[UUID] = mapped_column(
         ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
     )
-    #: The copy's handle in our developer workspace (unscoped).
+    #: The copy's engine handle.
     engine_agent_ref: Mapped[str] = mapped_column(Text, nullable=False)
     #: The last test call placed through it; the idle retirement counts from here.
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -69,8 +69,8 @@ class TranscriptTurnOut(Strict):
     #: Where "play from this line" seeks: `start_ms`, or for a line with no start the start
     #: of the line before it, which comes before its words. NULL when it cannot be played.
     play_from_ms: int | None = None
-    #: `start_ms` is the voice platform's rough position, not a point in the audio
-    #: (ENGINE=thinnest). Shown as "~0:21".
+    #: `start_ms` is the voice platform's rough position, not a point in the audio (a call on
+    #: the engine before Bolna). Shown as "~0:21".
     start_approximate: bool = False
     #: An agent turn longer to say than the time before the caller's next turn: the caller
     #: probably spoke over it and may not have heard all of it (`calevate_shared.cut_off`,
@@ -271,8 +271,8 @@ class CallMomentOut(Strict):
     model (D-36). The screen does not show it: `label` is the owner's sentence for the
     moment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).
     `precision` says how much to trust the
-    TIME: `approximate` when the turn's time is the voice platform's rough position
-    (ENGINE=thinnest), shown as "~0:21" and played from a couple of seconds earlier.
+    TIME: `approximate` when the turn's time is the voice platform's rough position (a call
+    on the engine before Bolna), shown as "~0:21" and played from a couple of seconds earlier.
     """
 
     #: Null when the voice platform gives its transcript lines no times: the moment is then

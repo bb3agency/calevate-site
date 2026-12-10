@@ -1,10 +1,9 @@
 """An agent's voice on an engine that cannot speak the one it has (D-1097).
 
 A Studio voice is Cartesia on our key on every engine, so it is never changed. A Clear voice is
-the engine's own: ThinnestAI's hosted voices on ThinnestAI, Sarvam's Bulbul on Bolna and on our
-own loop (`engine/own_stack`). An agent moving between the two is given the nearest voice on
-offer there, the pair is written down (`agent_voice_moves`), and moving back gives it its own
-voice again, unless somebody chose another one meanwhile.
+Sarvam's Bulbul on Bolna and on our own loop (`engine/own_stack`). An agent on a Clear voice no
+engine of ours speaks (one of the engine before Bolna) is given the nearest voice on offer, and
+the pair is written down (`agent_voice_moves`).
 
 `service._load_agent` is the one reader of an agent's row, so it asks `voice_here` and every
 config composed from that row (the agent's, its lines', its campaigns', a dial's) speaks a

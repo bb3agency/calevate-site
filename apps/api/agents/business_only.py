@@ -7,8 +7,8 @@ actions, the company training and the client's knowledge, with no job's script.
 
 The agent's own engine agent cannot be that holder yet: until every agent's script has moved
 to its lines and campaigns (CAMPAIGN-WORKER-PLAN Phase 4), callers still hear the script it
-holds. So the holder is the agent's TEST COPY in our developer workspace (`agent_test_copies`,
-D-859), which nothing but the owner's own tests rings. Every publish of the copy composes it
+holds. So the holder is the agent's TEST COPY (`agent_test_copies`, D-859), which nothing but
+the owner's own tests rings. Every publish of the copy composes it
 from `business_row`, and so does every knowledge attach to it (`kb.service._publish_config`),
 because an attach re-sends the whole agent.
 

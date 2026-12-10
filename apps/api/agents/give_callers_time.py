@@ -12,20 +12,15 @@ other case, and nothing else: each stays an ordinary call setting the owner can 
   is still looking for the screen the question was about;
 - the longest call raised to at least 15 minutes, within what the engine accepts.
 
-Whether the voice platform's "are you still there?" restarts its hang-up count is UNKNOWN (a
-question to ThinnestAI in docs/THINNEST-INTEGRATION.md; its Voice guide says only that the
-count starts again when the CALLER says anything, thinnest-findings/mirror/snapshots/
-2026-10-19/pages/channels/voice.md:691-699). The values assume it does not, so the 120 s
-are counted from the caller's last words: that is 40 s past 20 s x (3 + 1), the floor the
-platform holds the hang-up to so the last question gets an answer window (same page,
-:666-669). If it does restart, the call only runs longer.
+The 120 s are counted from the caller's last words: 40 s past 20 s x (3 + 1), so the last
+question still gets an answer window.
 
 The phrase is the one setting with words. "Can you see it?" is written for each language an
 agent can be stored in, the agent's main language picks it, and it is set only on an agent
 whose callers follow along on a screen (D-906); any other agent keeps the platform's own
-"are you still there?" in the caller's language (D-915). The platform holds one question per
-agent (`voice.nudgePhrase`), so an agent that also answers in other languages asks it in its
-main language whatever the caller speaks. The owner may change it like any other setting.
+"are you still there?" in the caller's language (D-915). An agent holds one such question, so
+an agent that also answers in other languages asks it in its main language whatever the
+caller speaks. The owner may change it like any other setting.
 
 Switching "caller follows along on a screen" on applies the preset to every setting the
 owner has left at Calevate's default (`apply_where_default`); the button applies it to all.

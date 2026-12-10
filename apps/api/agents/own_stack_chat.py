@@ -5,8 +5,8 @@ same prompt here IS the agent, without the phone. The prompt is read back from t
 composed again: the owner is talking to what callers get, and an agent the engine does not hold
 cannot be rehearsed.
 
-A sandbox, as ThinnestAI's is (`engine/thinnest.test_chat`): the agent is offered the actions it
-has on a call and told each was done, and none is. The one that runs is the look-up in the
+A sandbox: the agent is offered the actions it has on a call and told each was done, and none
+is. The one that runs is the look-up in the
 business's own knowledge, which reaches nobody and without which every answer would be a guess.
 
 The conversation is kept in Redis for an hour after its last line, then it is gone. It is what
@@ -35,7 +35,6 @@ from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.engine.test_chat import (
     OUR_ARGUMENTS,
     TEST_CHAT_UNAVAILABLE,
-    RunsTestChat,
     TestChatTool,
     TestChatTurn,
 )
@@ -84,7 +83,7 @@ def _function(name: str, description: str, params: dict[str, tuple[str, bool]]) 
 
 
 class OwnStackChat:
-    """`RunsTestChat` for an engine that runs our own keys."""
+    """Typed test turns for an agent on an engine that runs our own keys."""
 
     def __init__(self, engine: VoiceEngine) -> None:
         self._engine = engine
@@ -177,7 +176,7 @@ class OwnStackChat:
         leg = ChatLeg(
             url=f"{google_openai_compat_base_url()}/chat/completions",
             api_key=key,
-            wire_model=cfg.thinnest_own_model_default,
+            wire_model=cfg.in_call_model_default,
             dialect="google",
         )
         try:
@@ -185,7 +184,7 @@ class OwnStackChat:
                 leg,
                 cast("list[ChatMessage]", messages),
                 timeout_s=_TIMEOUT_S,
-                temperature=cfg.thinnest_agent_temperature_tenths / 10,
+                temperature=cfg.call_temperature_tenths / 10,
                 tools=tools or None,
                 max_tokens=_MAX_REPLY_TOKENS,
                 # As on the call: a spoken reply is never made to wait for a think.
@@ -207,11 +206,8 @@ class OwnStackChat:
         message: str,
         *,
         session: str | None = None,
-        call_mode: bool = False,
     ) -> TestChatTurn:
-        """One line of a rehearsal. `call_mode` changes nothing: this agent has one prompt and
-        one model, and both are the call's."""
-        del call_mode
+        """One line of a rehearsal, on the call's own prompt and model."""
         redis = get_redis()
         kept = await redis.get(_KEY.format(session=session)) if session else None
         state = json.loads(kept) if kept else None
@@ -266,12 +262,10 @@ def _recent(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [messages[0], *tail[start:]]
 
 
-def chat_engine(engine: VoiceEngine | None = None) -> RunsTestChat | None:
-    """What an agent on `engine` (the one in use by default) is tried on by typing: the engine's
-    own sandbox where it has one, our own model where the agent runs on it, None on neither."""
+def chat_engine(engine: VoiceEngine | None = None) -> OwnStackChat | None:
+    """What an agent on `engine` (the one in use by default) is tried on by typing: our own
+    model where the agent runs on it, None on an engine that runs no call (the fake)."""
     held = engine or get_engine()
-    if isinstance(held, RunsTestChat):
-        return held
     return OwnStackChat(held) if held.name in OWN_KEY_ENGINES else None
 
 

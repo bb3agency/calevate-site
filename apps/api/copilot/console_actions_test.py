@@ -163,7 +163,6 @@ _MUST_CONFIRM = {
     "dnc_remove",
     "knowledge_link_add",
     "knowledge_remove",
-    "number_buy",
     "number_release",
     "agent_test_call",
     "business_profile_set",
@@ -982,20 +981,6 @@ async def test_knowledge_actions_refuse_what_they_cannot_name() -> None:
     assert "does not exist" in missing.value.reason
 
 
-async def test_number_actions_are_refused_where_the_platform_has_no_workspaces() -> None:
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
-
-    if engine_has_workspaces():  # pragma: no cover - the test deployment runs the fake engine
-        pytest.skip("this deployment buys numbers in the app")
-    tenant_id, _slug, token = await _make_tenant()
-    for name, args in (
-        ("number_buy", {"city": "Hyderabad", "agent_id": None, "direction": "inbound"}),
-        ("number_release", {"number_id": str(uuid.uuid4())}),
-    ):
-        with pytest.raises(write_tools.WriteRefusedError):
-            await _propose(tenant_id, token, name, args)
-
-
 # --- the action log ------------------------------------------------------------------------
 
 
@@ -1110,57 +1095,6 @@ async def test_business_profile_sections_go_through_the_profile_service() -> Non
     assert outdated.value.code == "copilot_change_outdated"
     kept = await _one(tenant_id, "SELECT services FROM business_profiles")
     assert [entry["name"] for entry in kept[0]] == ["Cleaning", "Polishing"]
-
-
-async def test_pip_buys_a_number_only_at_the_price_its_card_showed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The card's attested price is signed into the proposal and carried into the purchase,
-    so an attestation recorded between card and confirm is refused like the screen's buy."""
-    from decimal import Decimal
-    from types import SimpleNamespace
-
-    from apps.api.campaigns import engine_number_purchase, engine_numbers
-    from apps.api.copilot import console_actions
-
-    monkeypatch.setattr(engine_number_purchase, "clients_buy_numbers", lambda: True)
-
-    async def ready(_session: Any, *, tenant_id: UUID) -> Any:
-        return SimpleNamespace(step="ready", blocker=None, client_inr_per_month=Decimal("399.50"))
-
-    async def search(*_a: Any, **_k: Any) -> Any:
-        return SimpleNamespace(numbers=[SimpleNamespace(number="918012345671")])
-
-    sent: list[dict[str, Any]] = []
-
-    async def purchase(**kwargs: Any) -> Any:
-        sent.append(kwargs)
-        return SimpleNamespace(
-            replayed=False,
-            client_inr_per_month=kwargs["quoted_inr_per_month"],
-            attachment="not_applicable",
-            number_id=uuid.uuid4(),
-        )
-
-    monkeypatch.setattr(engine_number_purchase, "purchase_readiness", ready)
-    monkeypatch.setattr(engine_numbers, "search_available", search)
-    monkeypatch.setattr(engine_number_purchase, "purchase_engine_number", purchase)
-    actor = write_tools.ToolActor(
-        tenant_id=uuid.uuid4(), user_id=uuid.uuid4(), role="owner", impersonating=False
-    )
-    plan = await console_actions._plan_number_buy(
-        None,  # type: ignore[arg-type]
-        actor,
-        {"city": "Hyderabad", "agent_id": None, "direction": "both"},
-    )
-    assert plan.args["inr_per_month"] == "399.50"
-    # The signed args travel as JSON between the card and the confirm.
-    await console_actions._execute_number_buy(
-        None,  # type: ignore[arg-type]
-        actor,
-        json.loads(json.dumps(plan.args)),
-    )
-    assert sent[0]["quoted_inr_per_month"] == Decimal("399.50")
 
 
 async def test_what_pip_does_to_a_call_back_shows_on_the_call_it_was_booked_on() -> None:

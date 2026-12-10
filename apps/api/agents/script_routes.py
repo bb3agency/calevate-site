@@ -119,8 +119,6 @@ class ScriptLimitsOut(BaseModel):
     #: What the owner's script aims to stay under (`prompt_size.SCRIPT_TARGET_CHARS`); never
     #: a refusal, unlike `instructions_limit`.
     script_target_chars: int
-    #: Sections go to the engine's own step list (ThinnestAI) rather than the text.
-    native_steps: bool
     #: Branch targets that are not a section.
     special_targets: list[str]
 
@@ -314,7 +312,6 @@ def _limits(engine: str) -> ScriptLimitsOut:
         procedure_wait_max=PROCEDURE_WAIT_MAX,
         instructions_limit=limits.prompt_chars,
         script_target_chars=prompt_size.SCRIPT_TARGET_CHARS,
-        native_steps=limits.native_steps,
         special_targets=sorted(SPECIAL_TARGETS),
     )
 

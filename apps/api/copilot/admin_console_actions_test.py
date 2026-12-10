@@ -57,12 +57,10 @@ def test_the_new_admin_actions_are_appended_and_confirm_only() -> None:
     assert names[0] == "platform_halt_outbound"
     assert names[1:] == [
         "admin_kyc_review",
-        "admin_workspace_provision",
         "admin_number_release",
         "admin_voice_set",
         "healer_retry",
         "healer_resolve",
-        "healer_attest_rate",
         "admin_call_lines_raise",
         "admin_call_lines_decline",
     ]
@@ -75,13 +73,12 @@ def test_the_new_admin_actions_are_appended_and_confirm_only() -> None:
 
 def test_a_per_client_action_demands_its_console_routes_confirmation() -> None:
     """The assistant used to propose a client-page action with no confirmation while the
-    console button for the same act (provisioning a workspace, releasing a number, deciding
+    console button for the same act (releasing a number, deciding
     a KYC review) demanded step-up — so the assistant was a way around the gate."""
     tenant, number = uuid.uuid4(), uuid.uuid4()
     by_name = {tool.name: tool for tool in admin_actions.ADMIN_ACTIONS}
     expected: dict[str, tuple[dict[str, Any], str]] = {
         "admin_kyc_review": ({"decision": "approve"}, f"kyc_review:{tenant}:approve"),
-        "admin_workspace_provision": ({}, f"provision_workspace:{tenant}"),
         "admin_number_release": (
             {"number_id": str(number)},
             f"release_number:{tenant}:{number}",
@@ -224,26 +221,6 @@ async def test_an_operator_cannot_curate_voices_and_an_unknown_voice_is_refused(
     assert "no voice" in unknown.value.reason
 
 
-async def test_workspace_and_number_actions_refuse_where_there_are_no_workspaces() -> None:
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
-
-    if engine_has_workspaces():  # pragma: no cover - the test deployment runs the fake engine
-        pytest.skip("this deployment has per-client workspaces")
-    token = await _make_admin(role="operator")
-    tenant_id, _slug, _client_token = await _make_tenant()
-    for name, args in (
-        ("admin_workspace_provision", {}),
-        ("admin_number_release", {"number_id": str(uuid.uuid4())}),
-    ):
-        with pytest.raises(WriteRefusedError):
-            await admin_actions.plan_admin_action(
-                name,
-                json.dumps(args),
-                principal=_admin(token, "operator"),
-                viewing_tenant_id=tenant_id,
-            )
-
-
 async def _admin_read(name: str, role: str = "superadmin", **args: Any) -> str:
     return await tools.run_read_tool(
         name,
@@ -373,7 +350,6 @@ def test_the_admin_reads_are_appended_after_the_first_four() -> None:
         "admin_client_standing",
         "healer_incidents",
         "healer_incident",
-        "healer_money_review",
         "admin_diagnose",
         "admin_rate_card",
         # D-934 APPENDS.

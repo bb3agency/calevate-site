@@ -4,8 +4,7 @@ back (D-701, D-1097).
 On Bolna the agent-level hold (`agents/service.ForwardsLine`) depends on the broken agent obeying
 it. A number Bolna answers on our own Plivo account need not: the phone company is told to ring
 the owner before the call reaches Bolna (`engine/carrier_hold.py`), and is told to answer through
-Bolna again when the line is given back. ThinnestAI forwards its own numbers instead
-(`campaigns/engine_numbers.forward_agent_numbers`), and our own loop moves each call as it opens.
+Bolna again when the line is given back. Our own loop moves each call as it opens.
 
 Runs inside the caller's `tenant_session`; RLS scopes the numbers read.
 """
@@ -22,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.engine import carrier_hold
 
 log = get_logger(__name__)
@@ -69,7 +69,7 @@ async def _own_numbers(
     return [
         (UUID(str(r[0])), str(r[1]))
         for r in rows
-        if engine_of_handle(str(r[2]), selected="thinnest") == "bolna"
+        if engine_of_handle(str(r[2]), selected=get_settings().engine) == "bolna"
     ]
 
 

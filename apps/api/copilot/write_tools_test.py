@@ -221,7 +221,6 @@ def test_the_tool_schemas_are_the_same_bytes_for_every_caller() -> None:
         "business_hours_set",
         "knowledge_link_add",
         "knowledge_remove",
-        "number_buy",
         "number_release",
         "agent_test_call",
         "business_profile_set",

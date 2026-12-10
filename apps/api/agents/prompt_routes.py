@@ -55,9 +55,8 @@ class PromptVersionOut(BaseModel):
     active: bool
 
 
-#: The longest script body an admin may save: the hosted engine's instructions ceiling
-#: (`engine/hosted_platform.THINNEST_LIMITS.prompt_chars`, 20,000). Publish still refuses a
-#: body that no longer fits once the platform rules are added (`engine_prompt_too_long`).
+#: The longest script body an admin may save. Every character is re-sent on every reply, so
+#: this is our own ceiling on what a turn costs, not an engine's.
 PROMPT_BODY_MAX_CHARS: Final = 20_000
 
 
@@ -288,8 +287,6 @@ class HolderPromptOut(BaseModel):
     #: The engine's ceiling on the instructions; null where it has none.
     limit_chars: int | None
     over_chars: int
-    #: About what the engine adds around this on every turn (its estimate); null if unknown.
-    engine_added_chars: int | None
     caller_memory: CallerMemory
     #: The last scheduled comparison of the engine's copy with this holder's composition
     #: (`engine_agent_routes.drift_state`); null when it has not been checked.
@@ -346,7 +343,6 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
         total_chars=size.total if size is not None else 0,
         limit_chars=size.limit if size is not None else None,
         over_chars=size.over if size is not None else 0,
-        engine_added_chars=size.engine_added if size is not None else None,
         caller_memory=holder.caller_memory,
         drift_state=holder.drift_state,
         drift_checked_at=holder.drift_checked_at,

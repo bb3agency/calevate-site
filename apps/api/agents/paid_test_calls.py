@@ -1,29 +1,18 @@
 """After the first payment, the owner's TEST CALL to their own phone (D-859, founder option A).
 
-A call runs in one ThinnestAI workspace: its `agent` must answer the phone there and its `from`
-must be one of that agent's numbers (`thinnest-findings/mirror/snapshots/2026-10-19/pages/
-api-reference/calls/place-call.md:544-549,617-629`), and a number is pointed only at an agent of
-the workspace that holds it (`phone-numbers/update-phone-number.md:514`). So the shared trial
-number, held in our developer workspace, cannot ring for an agent that has moved into the
-client's own workspace. A paid test call therefore takes one of two lines:
+A paid test call takes one of two lines:
 
-* **The client's own number**, once the agent holds one there (live, its number attached):
-  an ordinary call from the agent in the client workspace.
+* **The client's own number**, once the account holds one it can call out from (D-1020): every
+  test call rings from it, through the agent's own engine agent when the agent answers a
+  number, else through its TEST COPY (`agent_test_copies`), kept an hour after its last use
+  and given back (`service.retire_idle_client_test_copies`).
 * **The shared trial line**, before that: exactly a trial call's path (the platform-wide trial
-  line lock, `lend_trial_line`, the per-call limit) through a developer-workspace engine agent
-  of this agent. That is the agent's own engine agent while it has not moved yet, and after the
-  move its TEST COPY (`agent_test_copies`): the trial copy kept by the move while the client
-  has no number, or made again. Before each such call the copy is republished from the agent's
-  current config through `publish_agent(onto_test_copy=True)`, so it never lags the agent.
+  line lock, the per-call limit) through the agent's test copy. Before each such call the copy
+  is republished from the agent's current config through `publish_agent(onto_test_copy=True)`,
+  so it never lags the agent.
 
 An agent with no engine agent of its own (D-1019: only inbound lines and campaigns hold one)
 rings through its test copy holding "Just the business".
-
-Once the client holds a number of its own in its workspace (`own_test_workspace`), every test
-call rings from it (D-1020): the test copy is then made in the client's workspace, beside its
-numbers, kept an hour after its last use and given back
-(`service.retire_idle_client_test_copies`); with no free engine agent there, it is made in
-ours and rings from the shared line as before.
 
 Either way the call is marked `calls.paid_test_call`, billed at the normal rates through the
 ordinary post-call metering (the meter debits any call a trial does not cover,
@@ -44,8 +33,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine_scope import engine_of_handle, scope_of
+from calevate_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,23 +41,21 @@ from apps.api.billing.first_payment import has_paid
 from apps.api.compliance.trial_access import ist_day_start
 from apps.api.core.settings import get_settings
 from apps.api.engine import acting_engine_name
-from apps.api.tenancy.engine_workspace import resolve_workspace
 
 DAILY_CAP_RULE: Final = "paid_test_daily_cap"
 
-#: Which line a paid test call rings from: the client's own number, or the shared trial line
-#: through the agent's developer-workspace engine agent (`copy` when that is its test copy,
-#: republished first; `own` when the agent has not moved yet and is itself there). An agent
-#: holding no engine agent (D-1019) is always `copy`.
-PaidLine = Literal["own_number", "trial_line_own", "trial_line_copy"]
+#: Which line a paid test call of an agent rings through: its own engine agent from its own
+#: number, or its test copy (from the account's own number once it holds one, else from the
+#: shared trial line). An agent holding no engine agent (D-1019) is always `copy`.
+PaidLine = Literal["own_number", "trial_line_copy"]
 
 PLACED_TODAY_SQL: Final = (
     "SELECT count(*) FROM calls WHERE tenant_id = :tid AND paid_test_call "
     "AND created_at >= :since AND not_placed_reason IS NULL"
 )
 #: The agent's status, direction, vendor agent, the vendor handles of every number its client
-#: can call out from (a client's number serves all its agents, lent per call), and its own
-#: longest-call setting.
+#: can call out from (a client's number serves all its agents), and its own longest-call
+#: setting.
 _AGENT_LINE_SQL: Final = (
     "SELECT a.status, a.direction, a.engine_agent_ref, ARRAY(SELECT p.engine_number_ref "
     "FROM phone_numbers p WHERE p.released_at IS NULL AND p.engine_number_ref IS NOT NULL "
@@ -87,51 +73,31 @@ _CALLING_NUMBERS_SQL: Final = (
 )
 
 
-#: Where a client's agents and numbers live on an engine with no workspaces: our one account
-#: there (D-1097). Stands where a workspace id does below, so every test-call rule reads alike.
-OUR_ACCOUNT: Final = "our-account"
-
-
 def shared_test_line_ready() -> bool:
     """Is there a shared test number for a paying account with none of its own?"""
     return bool(get_settings().trial_caller_number)
 
 
-async def _test_place(session: AsyncSession, tenant_id: UUID) -> str | None:
-    """Where this client's own-number test calls are placed on the engine in use."""
-    if acting_engine_name() in OWN_KEY_ENGINES:
-        return OUR_ACCOUNT
-    return await resolve_workspace(session, tenant_id)
-
-
-def _is_in(ref: str | None, place: str | None) -> bool:
-    """Does this engine agent or number live in `place`?"""
-    if not ref or place is None:
+def _on_this_engine(ref: str | None) -> bool:
+    """Was this engine agent or number made by the engine being acted on? One of another
+    engine, or of the retired one, cannot place this engine's call."""
+    if not ref:
         return False
-    if place == OUR_ACCOUNT:
-        return engine_of_handle(ref, selected=get_settings().engine) == acting_engine_name()
-    return scope_of(ref) == place
+    return engine_of_handle(ref, selected=get_settings().engine) == acting_engine_name()
 
 
-async def own_test_workspace(session: AsyncSession, *, tenant_id: UUID) -> str | None:
-    """The client's own workspace when this account's test calls ring from its own number
-    (D-1020, founder 18 Nov 2026): it has paid and holds at least one number there it can
-    call out from. None for a free trial or a paid account with no number yet, whose test
-    calls ring from the shared test number. A call's `agent` must answer the phone in the
-    workspace placing it and its `from` must be one of that agent's numbers
-    (`thinnest-findings/mirror/snapshots/2026-10-19/pages/api-reference/calls/
-    place-call.md:544-547,617-620`), so a number in another workspace does not count."""
+async def tests_from_own_number(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Do this account's test calls ring from its own number (D-1020, founder 18 Nov 2026)? Once
+    it has paid and holds at least one number on the engine in use it can call out from. A free
+    trial, or a paid account with no number yet, rings from the shared test number."""
     from apps.api.agents.service import outbound_number_provider
 
     if not await has_paid(session, tenant_id=tenant_id):
-        return None
-    workspace = await _test_place(session, tenant_id)
-    if workspace is None:
-        return None
+        return False
     refs = (
         await session.execute(text(_CALLING_NUMBERS_SQL), {"carrier": outbound_number_provider()})
     ).scalars()
-    return workspace if any(_is_in(str(ref), workspace) for ref in refs) else None
+    return any(_on_this_engine(str(ref)) for ref in refs)
 
 
 async def own_caller_number(
@@ -148,17 +114,12 @@ async def own_caller_number(
     own first). For the screen before the call; the dial chooses again with the same order."""
     from apps.api.agents.service import caller_lines
 
-    workspace = await own_test_workspace(session, tenant_id=tenant_id)
-    if workspace is None:
+    if not await tests_from_own_number(session, tenant_id=tenant_id):
         return None
     lines = [
         line
-        for line in await caller_lines(
-            session,
-            agent_id=agent_id,
-            workspace=None if workspace == OUR_ACCOUNT else workspace,
-        )
-        if _is_in(line.engine_number_ref, workspace)
+        for line in await caller_lines(session, agent_id=agent_id)
+        if _on_this_engine(line.engine_number_ref)
     ]
     preferred: set[UUID] = set()
     if line_id is not None:
@@ -188,9 +149,7 @@ class RingsFrom:
 
     #: The account's own number, E.164; None when it rings from our test number.
     own_number: str | None = None
-    #: It would ring from our test number only because the workspace has no free setup.
-    setups_busy: bool = False
-    #: Why it cannot ring at all right now: no free setup and no shared number to fall back to.
+    #: Why it cannot ring at all right now: no shared number is set.
     unavailable: str | None = None
 
 
@@ -202,75 +161,18 @@ async def rings_from(
     line_id: UUID | None = None,
     campaign_id: UUID | None = None,
 ) -> RingsFrom:
-    """`own_caller_number`, checked against the workspace's free setups: a test that must make
-    a new engine agent in a full workspace rings from our test number, or not at all when that
-    is not set (`trial_calls.place_trial_call` decides the same way when the owner presses)."""
-    from apps.api.agents.service import allowance_refusal, test_copy_ref
+    """`own_caller_number`, or the shared test number while one is set
+    (`trial_calls.place_trial_call` decides the same way when the owner presses)."""
     from apps.api.agents.trial_calls import NOT_READY_REASON, trial_calling_ready
 
     number = await own_caller_number(
         session, tenant_id=tenant_id, agent_id=agent_id, line_id=line_id, campaign_id=campaign_id
     )
-    if number is None:
-        # It would ring from our test number, which the trial panel and the press both refuse
-        # while none is set: said here in the same words, so no screen promises a ring.
-        return RingsFrom() if trial_calling_ready() else RingsFrom(unavailable=NOT_READY_REASON)
-    workspace = await _test_place(session, tenant_id)
-    if not await _needs_new_setup(
-        session,
-        tenant_id=tenant_id,
-        workspace=workspace,
-        agent_id=agent_id,
-        line_id=line_id,
-        campaign_id=campaign_id,
-        copy_ref=await test_copy_ref(session, agent_id),
-    ):
+    if number is not None:
         return RingsFrom(own_number=number)
-    refusal = await allowance_refusal(
-        session, tenant_id=tenant_id, workspace=workspace, context="test_call"
-    )
-    if refusal is None:
-        return RingsFrom(own_number=number)
-    if trial_calling_ready():
-        return RingsFrom(setups_busy=True)
-    return RingsFrom(
-        unavailable=" ".join(part for part in (refusal.detail, refusal.remediation) if part)
-    )
-
-
-async def _needs_new_setup(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    workspace: str | None,
-    agent_id: UUID,
-    line_id: UUID | None,
-    campaign_id: UUID | None,
-    copy_ref: str | None,
-) -> bool:
-    """Whether this test has nothing in the client's workspace to ring through yet: a
-    campaign's or line's own engine agent, the agent's own on a number, or a test copy made
-    there for an earlier test."""
-    if campaign_id is not None:
-        ref = (
-            await session.execute(
-                text("SELECT engine_agent_ref FROM campaigns WHERE id = :id"), {"id": campaign_id}
-            )
-        ).scalar_one_or_none()
-        return not _is_in(None if ref is None else str(ref), workspace)
-    if line_id is not None:
-        ref = (
-            await session.execute(
-                text("SELECT engine_agent_ref FROM inbound_lines WHERE id = :id"), {"id": line_id}
-            )
-        ).scalar_one_or_none()
-        return not _is_in(None if ref is None else str(ref), workspace)
-    row = (
-        await session.execute(text(_AGENT_LINE_SQL), {"tid": tenant_id, "aid": agent_id})
-    ).first()
-    if row is not None and line_of(row, workspace) == "own_number":
-        return False
-    return not _is_in(copy_ref, workspace)
+    # It would ring from our test number, which the trial panel and the press both refuse
+    # while none is set: said here in the same words, so no screen promises a ring.
+    return RingsFrom() if trial_calling_ready() else RingsFrom(unavailable=NOT_READY_REASON)
 
 
 def own_number_call_seconds(max_call_duration_s: int | None) -> int:
@@ -301,21 +203,19 @@ class PaidTestAccess:
     blocker: tuple[str, str] | None
     #: The line the asked-about agent rings from; None without an agent.
     line: PaidLine | None = None
-    #: The client's workspace when its test calls ring from its own number (D-1020).
-    own_workspace: str | None = None
+    #: The account's test calls ring from its own number (D-1020).
+    from_own_number: bool = False
 
 
-def line_of(row: Any, workspace: str | None) -> PaidLine:
-    """Which line this agent's paid test call rings from."""
+def line_of(row: Any) -> PaidLine:
+    """Which line this agent's paid test call rings through."""
     from apps.api.agents.service import holds_a_number
 
     status, direction, ref, numbers = row[:4]
     if not ref:
         # Nothing of its own to ring from or to dial through (D-1019): its test copy.
         return "trial_line_copy"
-    if workspace != OUR_ACCOUNT and scope_of(str(ref)) is None:
-        return "trial_line_own"
-    if _is_in(str(ref), workspace) and holds_a_number(
+    if _on_this_engine(str(ref)) and holds_a_number(
         status=str(status),
         direction=str(direction),
         engine_agent_ref=ref,
@@ -347,21 +247,17 @@ async def read_paid_test_access(
     blocker: tuple[str, str] | None = None
     line: PaidLine | None = None
     call_seconds = settings.trial_call_max_seconds
-    own_workspace = await own_test_workspace(session, tenant_id=tenant_id)
+    own = await tests_from_own_number(session, tenant_id=tenant_id)
     if agent_id is not None:
         row = (
             await session.execute(text(_AGENT_LINE_SQL), {"tid": tenant_id, "aid": agent_id})
         ).first()
         # A missing agent is worded by the dial gate; nothing to add here.
         if row is not None:
-            line = line_of(row, await _test_place(session, tenant_id))
-            if line == "own_number" or own_workspace is not None:
+            line = line_of(row)
+            if line == "own_number" or own:
                 call_seconds = own_number_call_seconds(row[4])
-    if (
-        own_workspace is None
-        and line in ("trial_line_own", "trial_line_copy")
-        and not shared_test_line_ready()
-    ):
+    if not own and line == "trial_line_copy" and not shared_test_line_ready():
         from apps.api.agents.trial_calls import NOT_READY_REASON, NOT_READY_RULE
 
         blocker = (NOT_READY_RULE, NOT_READY_REASON)
@@ -374,13 +270,13 @@ async def read_paid_test_access(
         day_start=since,
         blocker=blocker,
         line=line,
-        own_workspace=own_workspace,
+        from_own_number=own,
     )
 
 
 #: A test call of this agent through its test copy that has not ended: one on the shared
-#: trial line (every call through a developer-workspace copy takes it), or a paying account's
-#: own-number call through a copy in its workspace (D-1020), which names the copy it rang.
+#: trial line, or a paying account's own-number call through the copy (D-1020), which names
+#: the copy it rang.
 _COPY_CALL_LIVE_SQL: Final = (
     "SELECT EXISTS (SELECT 1 FROM calls WHERE agent_id = :aid AND inbound_line_id IS NULL "
     "AND (trial_call OR (paid_test_call AND engine_agent_ref = "
@@ -417,7 +313,6 @@ async def refresh_test_copy(
     tenant_id: UUID,
     agent_id: UUID,
     business: bool = False,
-    in_client: bool | None = None,
     for_chat: bool = False,
 ) -> str:
     """Republish the agent's current config onto its test copy (made again if it is gone) and
@@ -425,17 +320,12 @@ async def refresh_test_copy(
     it. `business` publishes it as "Just the business" (`agents/business_only`). Returns the
     copy's handle.
 
-    `in_client` is where the copy must be: True in the client's own workspace, for a test
-    call from the client's own number (D-1020); False in our developer workspace, for one on
-    the shared test line; None wherever it already is (a chat, which places no call), and in
-    ours when there is none.
-
     `for_chat` is a refresh for a typed chat, which is not asked the agreements (D-1116,
     `publish_agent`); a test call's refresh never passes it.
 
     Refused as `trial_line_busy` while a test call may be on the copy (`copy_call_live`);
     that call would hold the shared line anyway, so the dial behind this could not ring."""
-    from apps.api.agents.service import TRIAL_LINE_BUSY_RULE, publish_agent, test_copy_ref
+    from apps.api.agents.service import TRIAL_LINE_BUSY_RULE, publish_agent
     from apps.api.core.errors import ProblemError
     from apps.api.db.session import tenant_session
 
@@ -446,9 +336,6 @@ async def refresh_test_copy(
                 "Another test call is in progress.",
                 remediation="Try again in a minute.",
             )
-        if in_client is None:
-            held = await test_copy_ref(session, agent_id)
-            in_client = held is not None and scope_of(held) is not None
         ref = await publish_agent(
             session,
             tenant_id=tenant_id,
@@ -456,7 +343,6 @@ async def refresh_test_copy(
             take_calls=False,
             onto_test_copy=True,
             business_only=business,
-            in_client=in_client,
             for_chat=for_chat,
         )
         await session.execute(
@@ -514,9 +400,9 @@ __all__ = [
     "copy_call_live",
     "line_of",
     "own_caller_number",
-    "own_test_workspace",
     "paid_daily_cap_reason",
     "read_paid_test_access",
     "refresh_test_copy",
     "rings_from",
+    "tests_from_own_number",
 ]

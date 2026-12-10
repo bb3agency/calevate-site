@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import voice_tuning
 from apps.api.agents.engine_catalogue_routes import PREVIEW_RESPONSES
-from apps.api.agents.hosted_voices import parse_hosted_voice_id, studio_listing_workspace
+from apps.api.agents.hosted_voices import parse_hosted_voice_id, studio_key_ready
 from apps.api.agents.voice_tuning import Audience, VoiceTuningState
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
@@ -52,7 +52,6 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import CallSetting, settings_not_followed
-from apps.api.engine.thinnest_workspace import in_workspace
 
 log = get_logger(__name__)
 
@@ -271,7 +270,7 @@ def _preview_unavailable(
     audience: Audience, *, code: str, title: str, detail: str, fix: str
 ) -> ProblemError:
     """An operator reads the ground they can fix; a client reads that samples are not
-    available, with no workspace or platform named (D-679)."""
+    available, with no platform named (D-679)."""
     if audience == "client":
         return ProblemError(
             kind="business_rule",
@@ -286,8 +285,8 @@ def _preview_unavailable(
     )
 
 
-async def _speaking_engine(audience: Audience) -> tuple[HostsVoices, str | None]:
-    """The engine and the workspace a Studio voice is spoken in, or a refusal."""
+async def _speaking_engine(audience: Audience) -> HostsVoices:
+    """The engine a Studio voice is spoken on, or a refusal."""
     engine = get_engine()
     if not isinstance(engine, HostsVoices):
         raise _preview_unavailable(
@@ -297,17 +296,15 @@ async def _speaking_engine(audience: Audience) -> tuple[HostsVoices, str | None]
             detail="Voices on this deployment come from Calevate's own catalogue.",
             fix="Manage voices from the Voices panel instead.",
         )
-    found = await studio_listing_workspace(engine)
-    if found is None:
+    if not await studio_key_ready(engine):
         raise _preview_unavailable(
             audience,
-            code="studio_preview_no_workspace",
-            title="No workspace runs Studio yet",
-            detail="A Studio voice is spoken on our key in a workspace where it is switched "
-            "on, and none answers as ready.",
+            code="studio_preview_key_missing",
+            title="Studio voices are not set up yet",
+            detail="A Studio voice is spoken on our Cartesia key, and it is not installed.",
             fix="Run Studio ready, then try again.",
         )
-    return engine, found.workspace
+    return engine
 
 
 def _audio(data: bytes, content_type: str) -> Response:
@@ -418,7 +415,7 @@ async def preview_agent_voice_tuning(
     ref = parse_hosted_voice_id(state.voice_id)
     if not state.studio or ref is None:
         raise _not_studio("client")
-    engine, workspace = await _speaking_engine("client")
+    engine = await _speaking_engine("client")
     line = voice_tuning.sample_line(
         language=str(language) if language else None,
         direction=str(direction),
@@ -426,13 +423,12 @@ async def preview_agent_voice_tuning(
     )
     counted = await voice_tuning.take_client_preview(tenant_id)
     try:
-        with in_workspace(workspace):
-            audio = await engine.preview_own_key_voice(
-                voice_id=ref.vendor_id,
-                text=line,
-                language=str(language) if language else None,
-                tuning=tuning,
-            )
+        audio = await engine.preview_own_key_voice(
+            voice_id=ref.vendor_id,
+            text=line,
+            language=str(language) if language else None,
+            tuning=tuning,
+        )
     except Exception:
         await voice_tuning.refund_client_preview(counted)
         raise
@@ -495,15 +491,14 @@ async def preview_agent_line(agent_id: UUID, payload: PreviewLineIn, principal: 
     ref = parse_hosted_voice_id(state.voice_id)
     if not state.studio or ref is None:
         raise _not_studio("client")
-    engine, workspace = await _speaking_engine("client")
+    engine = await _speaking_engine("client")
     line = spoken_part(payload.text)
     spoken_in = payload.language or (str(language) if language else None)
     counted = await voice_tuning.take_client_preview(tenant_id)
     try:
-        with in_workspace(workspace):
-            audio = await engine.preview_own_key_voice(
-                voice_id=ref.vendor_id, text=line, language=spoken_in, tuning=state.tuning
-            )
+        audio = await engine.preview_own_key_voice(
+            voice_id=ref.vendor_id, text=line, language=spoken_in, tuning=state.tuning
+        )
     except Exception:
         await voice_tuning.refund_client_preview(counted)
         raise
@@ -580,8 +575,8 @@ _LANGUAGE_SQL = "SELECT language_primary FROM agents WHERE id = :aid AND deleted
     description=(
         "Speaks one short line in the agent's Studio voice with the settings sent (the saved "
         "ones are not read), on our voice key, which the provider charges per character. "
-        "Refused while the agent's voice is not a Studio one, or while no workspace runs "
-        "Studio."
+        "Refused while the agent's voice is not a Studio one, or while our Studio key is "
+        "not installed."
     ),
     responses=PREVIEW_RESPONSES,
 )
@@ -603,15 +598,14 @@ async def admin_preview_voice_tuning(
     ref = parse_hosted_voice_id(state.voice_id)
     if not state.studio or ref is None:
         raise _not_studio("operator")
-    engine, workspace = await _speaking_engine("operator")
+    engine = await _speaking_engine("operator")
     line = (payload.text or "").strip() or None
-    with in_workspace(workspace):
-        audio = await engine.preview_own_key_voice(
-            voice_id=ref.vendor_id,
-            text=line,
-            language=str(language) if language else None,
-            tuning=tuning,
-        )
+    audio = await engine.preview_own_key_voice(
+        voice_id=ref.vendor_id,
+        text=line,
+        language=str(language) if language else None,
+        tuning=tuning,
+    )
     log.info(
         "admin_voice_preview_spoken",
         extra={

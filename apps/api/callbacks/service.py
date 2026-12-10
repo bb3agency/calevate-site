@@ -267,7 +267,7 @@ def context_note(requested_at: datetime, note: str | None, *, source: str | None
     IST, because it is read out to a person in India.
 
     The note goes through the transcript redactor (D-905): the agent wrote it from what the
-    caller said, and on ThinnestAI it reaches the agent's instructions as a call variable.
+    caller said, and it reaches the agent's instructions as a call variable.
     """
     note = redact(note).text if note else note
     when = requested_at.astimezone(IST).strftime("%d %b at %H:%M")

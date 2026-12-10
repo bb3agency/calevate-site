@@ -41,7 +41,6 @@ import re
 from collections.abc import Iterable
 from contextlib import nullcontext
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Final, cast
 from uuid import UUID
 
@@ -53,9 +52,7 @@ from calevate_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.engine_facts import recorded_facts_handles
 from apps.api.agents.engine_moves import kept_ref
-from apps.api.agents.hot_facts import request_recompute
 from apps.api.agents.languages import client_language_tags
 from apps.api.agents.llm_tiers import client_model_label
 from apps.api.agents.t0 import KnowledgeFact, recompile_t0
@@ -429,7 +426,7 @@ def chunk_groups(groups: Iterable[Group]) -> list[SectionChunk]:
 
     NOT PACKED ACROSS SECTIONS, unlike `chunk_text`: a chunk is one answer under one
     heading, which is what retrieval returns and what "What it knows" shows as one item,
-    and a section is one line-joined paragraph, so `hot_facts` reads it as one fact. A
+    and a section is one line-joined paragraph, read as one fact. A
     section past the cap is cut on its own lines, then sentences, then words, and every
     piece carries the title again so none is retrieved without its context.
     """
@@ -1359,8 +1356,8 @@ async def _remember_engine_kb_ref(
     """Record (or clear) the engine's handle for a source's copy on one holder.
 
     ONE ROW PER (SOURCE, HOLDER). A source belongs to the tenant and every agent answers from
-    it (D-689), and on an engine whose knowledge is per agent (ThinnestAI: `POST
-    /agents/{id}/knowledge`, no account-level knowledge base) that is one vendor document on
+    it (D-689), and on an engine whose knowledge is per agent (the engine before Bolna; no
+    engine of ours keeps knowledge now, `_keeps_knowledge`) that is one vendor document on
     each vendor agent: the agent's own, each arm of its running script test, which is a
     vendor agent of its own (`variant_id`, D-806), its test copy (`test_copy`, D-964), and
     each of its inbound lines (`inbound_line_id`, D-997).
@@ -1963,16 +1960,7 @@ async def recorded_handles_of_agent(
             _holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
         )
     ).scalars()
-    # The business-facts document an engine that keeps facts out of the prompt holds for
-    # this vendor agent (`agents/engine_facts.py`) is ours too.
-    return {str(row) for row in rows} | await recorded_facts_handles(
-        session,
-        agent_id=agent_id,
-        variant_id=variant_id,
-        test_copy=test_copy,
-        inbound_line_id=inbound_line_id,
-        campaign_id=campaign_id,
-    )
+    return {str(row) for row in rows}
 
 
 async def _reconcile_engine_state(
@@ -2272,50 +2260,6 @@ async def delivered_source_count(session: AsyncSession) -> int:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class LiveChunk:
-    """One chunk of a LIVE source, as the known-facts chooser reads it
-    (`agents/hot_facts.py`): the approved text, its English gloss when it has one (a matching
-    key only, never said), the source's name and when the chunk was written."""
-
-    source: str
-    content: str
-    gloss: str | None
-    written_at: datetime
-
-
-#: The most chunks the known-facts chooser reads per client. The client's knowledge is
-#: bounded already (`teach/facts.MAX_FACTS` facts, chunked sources); a larger corpus is a
-#: catalogue that stays searchable rather than a list to rank.
-MAX_LIVE_CHUNKS: Final = 600
-
-
-async def live_chunks(session: AsyncSession, *, tenant_id: UUID) -> list[LiveChunk]:
-    """Every chunk of the tenant's LIVE sources, in source then reading order.
-
-    The twin of `active_knowledge` for a reader that needs the chunks rather than whole
-    sources: "live" is `s.is_active`, which only `publish_source` sets, so the approval gate
-    is inherited, and a link's read copy does not count (`_DELIVERED_HEAD`), so a fact chosen
-    by heart is never one the agents are not otherwise given. `tenant_id` is restated on top
-    of RLS for `live_glosses`' reason.
-    """
-    rows = (
-        await session.execute(
-            text(
-                "SELECT s.name, d.content, d.gloss, d.created_at "
-                "FROM kb_sources s JOIN kb_documents d ON d.source_id = s.id "
-                f"WHERE s.tenant_id = :tid AND s.is_active = true AND {_DELIVERED_BY_SOURCE} "
-                "ORDER BY s.name, d.idx LIMIT :cap"
-            ),
-            {"tid": tenant_id, "cap": MAX_LIVE_CHUNKS},
-        )
-    ).all()
-    return [
-        LiveChunk(source=str(r[0]), content=str(r[1] or ""), gloss=r[2], written_at=r[3])
-        for r in rows
-    ]
-
-
 async def live_glosses(session: AsyncSession, *, tenant_id: UUID) -> list[tuple[str, str]]:
     """(source name, English gloss) for every LIVE source of the tenant that has one.
 
@@ -2433,8 +2377,7 @@ async def _publish_payload(
     * **An uploaded PDF** sends the words we read out of it (`apps/workers/kb_read.py`) as
       the document's text, and its own bytes for an engine that ingests files; it is NOT
       re-rendered, because rendering a second document from it would publish something
-      nobody read. ThinnestAI takes no file over its API (add-knowledge-document.md:7) and
-      reads no scan (pages/agent/knowledge.md:39-53), which is why the words are ours.
+      nobody read. The words are ours because an engine may take no file and read no scan.
     * **A link** sends its address and nothing else; the engine fetches the page itself.
 
     THE DIGEST IS RECOMPUTED OVER THE BYTES WE ACTUALLY READ rather than trusted from the
@@ -2773,11 +2716,7 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # store, which `project_chunks` fills below (D-1097). Agents still on an engine that has
     # one, during a switch, are given their copies as before.
     live = await vendor_targets(session, tenant_id=tenant_id)
-    targets = [
-        target
-        for target in live
-        if engine_for(target.engine_ref).capabilities.has("knowledge_base")
-    ]
+    targets = [target for target in live if _keeps_knowledge(target.engine_ref)]
 
     # Rendered once, before anything is touched: a renderer that refuses must do so while
     # the client's knowledge is still whole. One document serves every agent.
@@ -2812,7 +2751,7 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
                 continue
             for done in rollovers:
                 await _undo_attach(
-                    engine_for(done.target.engine_ref),
+                    _knowledge_engine(done.target.engine_ref),
                     done.target.engine_ref,
                     agent=done.config,
                     attached_ref=done.minted,
@@ -2877,14 +2816,14 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
         log.error("kb_publish_source_vanished", extra={"source_id": str(source_id)})
         for done in completed:
             await _undo_attach(
-                engine_for(done.target.engine_ref),
+                _knowledge_engine(done.target.engine_ref),
                 done.target.engine_ref,
                 agent=done.config,
                 attached_ref=done.minted,
                 source_id=source_id,
             )
             await _restore_withdrawn(
-                engine_for(done.target.engine_ref),
+                _knowledge_engine(done.target.engine_ref),
                 done.target.engine_ref,
                 agent=done.config,
                 withdrawn=done.withdrawn_chunks,
@@ -2997,8 +2936,6 @@ async def _refresh_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
             "kb_agent_refreshed",
             extra={"agent_id": str(agent_id), "prompt_version": prompt_version},
         )
-    # What is live changed, so each agent's facts known by heart are chosen again (D-896).
-    await request_recompute(session, tenant_id=tenant_id)
     return len(agents)
 
 
@@ -3096,12 +3033,28 @@ async def _holder_ref(
     return str(value) if value else None
 
 
+def _keeps_knowledge(ref: str) -> bool:
+    """Does the engine that issued `ref` keep knowledge documents of its own? False for a
+    retired handle (`engine_scope.is_retired_handle`): nothing of it can be reached, so its
+    copies are only forgotten in our records."""
+    engine = engine_for(ref)
+    return engine is not None and engine.capabilities.has("knowledge_base")
+
+
+def _knowledge_engine(ref: str) -> VoiceEngine:
+    """The engine of a ref `_keeps_knowledge` already accepted."""
+    engine = engine_for(ref)
+    if engine is None:
+        raise RuntimeError("a retired engine handle reached the knowledge fan-out")
+    return engine
+
+
 async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | None:
     """The engine agent whose knowledge a holder's claims name: the one it uses, or, when that
     engine keeps no knowledge, the one it left on an engine that does and which still answers
     a number there (D-1097, `agents/engine_moves`). None when no copy can exist, or the engine
     it is on is one we hold no key to any more."""
-    if not ref or engine_for(ref).capabilities.has("knowledge_base"):
+    if not ref or _keeps_knowledge(ref):
         return ref
     for name in ENGINE_NUMBER_PROVIDER:
         engine = engine_named(cast(EngineName, name))
@@ -3164,7 +3117,7 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
                 campaign_id=route.campaign_id,
             )
             continue
-        engine = engine_for(ref)
+        engine = _knowledge_engine(ref)
         try:
             await _detach_superseded(
                 session,
@@ -3630,7 +3583,7 @@ async def _withdraw_held(
     ref = await _ref_holding_copies(session, ref)
     if not ref:
         return 0
-    engine = engine_for(ref)
+    engine = _knowledge_engine(ref)
     attached = await _listing_or_none(engine, ref, agent_id=agent_id)
     withdrawn = 0
     for source_id, handle in routes:
@@ -4006,13 +3959,11 @@ async def list_sources(
 
 __all__ = [
     "MAX_CHUNK_CHARS",
-    "MAX_LIVE_CHUNKS",
     "PUBLISH_KB_SOURCE_JOB",
     "SUPPORTED_SUBMISSION_KINDS",
     "CatchUp",
     "KbRoute",
     "KbTarget",
-    "LiveChunk",
     "active_knowledge",
     "approve_source",
     "catch_up_agent",
@@ -4023,7 +3974,6 @@ __all__ = [
     "enqueue_publish",
     "knowledge_agents",
     "list_sources",
-    "live_chunks",
     "lock_tenant_knowledge",
     "preview",
     "project_chunks",

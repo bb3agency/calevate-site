@@ -5,11 +5,9 @@ blank lines), so every heading, separator and table row became a "fact" of its o
 and all, and that noise reached the engine's knowledge, the embeddings and the owner's
 "What it knows" list. Worse, a guide written for the agent ("Say who you are", "If he says
 he is busy, ask when to call back") was stored as knowledge to look up, when it is
-behaviour: the engine's own docs keep the two apart (instructions are "tone and subject
-matter" sent on every reply; knowledge is "material" searched to answer a question,
-`thinnest-findings/mirror/snapshots/2026-10-29/pages/agent/behaviour.md:33-47`,
-`agent/knowledge.md:9-11`), and a retrieved instruction is followed only if the caller's
-question happens to retrieve it.
+behaviour: instructions are sent on every reply, knowledge is searched to answer a question,
+and a retrieved instruction is followed only if the caller's question happens to retrieve
+it.
 
 HOW. The established pattern is heading-aware splitting: chunk under each heading and carry
 the heading with the chunk (LangChain `MarkdownHeaderTextSplitter`, which keeps headers as

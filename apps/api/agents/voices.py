@@ -10,7 +10,7 @@ Studio is chosen, never inherited.
 The catalogue itself is DATA, cached in `platform_voice_catalog` and installed as a process
 snapshot by `agents/voice_sync.load_voice_catalogue`, so a stored voice id from an earlier
 catalogue still reads back as itself (`get_voice`, `speech_for_voice_id`). Voices an engine
-HOSTS (ThinnestAI, D-687) are read and curated by `agents/hosted_voices.py`.
+HOSTS (Bolna and our own loop, D-687) are read and curated by `agents/hosted_voices.py`.
 """
 
 from __future__ import annotations

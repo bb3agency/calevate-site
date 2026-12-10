@@ -35,14 +35,10 @@ from uuid import UUID
 
 from calevate_shared.call_script import (
     CallScript,
-    Capabilities,
     CollectField,
     call_backs_withheld,
     compile_call_script,
-    native_steps,
-    render_steps,
     splice_quick_facts,
-    without_outline,
 )
 from calevate_shared.call_words import LivePattern, say
 from calevate_shared.engine import (
@@ -514,12 +510,10 @@ class Preview:
     """The compiled script as the engine will hold it, and how much of its box it fills."""
 
     compiled: str
-    #: The length of the instructions text alone (steps sent separately are not in it).
+    #: The length of the instructions text.
     instructions_chars: int
     #: The engine's ceiling on that text, or None where there is none.
     instructions_limit: int | None
-    #: How many stages go as the engine's own step list (0 where they stay in the text).
-    native_steps: int
     #: The same count by layer and script section, and how far over the box it is.
     size: prompt_size.PromptSize
 
@@ -563,12 +557,6 @@ async def _compiled_preview(session: AsyncSession, agent_id: UUID, script: CallS
         )
     ).scalar_one()
     can_call_back = await call_backs_available(session, tenant_id) and not call_backs_withheld(body)
-    steps = (
-        native_steps(script, can=Capabilities(call_backs=can_call_back))
-        if limits.native_steps
-        else ()
-    )
-    instructions = without_outline(body) if steps else body
     # THE PREVIEW SHOWS WHAT THIS DEPLOYMENT'S ENGINE WILL ACTUALLY HOLD — the opening's
     # recording sentence and clause 2 of the truthful-answer floor both follow this fact. A
     # preview that showed the recorded wording on a leg that records nothing would be the
@@ -580,15 +568,13 @@ async def _compiled_preview(session: AsyncSession, agent_id: UUID, script: CallS
         name=str(row.name),
         direction=row.direction,
         language_primary=str(row.language_primary),
-        system_prompt=instructions,
+        system_prompt=body,
         **notice_fields(_posture(row), call_is_recorded=call_is_recorded),
         call_is_recorded=call_is_recorded,
-        facts_in_knowledge=limits.facts_in_knowledge,
         knowledge_tool=limits.knowledge_tool,
         callbacks_offered=can_call_back,
         # The hand-over destination is decided at publish from who is on duty then, so the
         # preview shows the wording for nobody on duty.
-        script_steps=steps,
     )
     # The meter counts what a publish sends, built the way a publish builds it (languages,
     # caller memory, a forwarded line, who is on duty); `fallback` serves only an agent a
@@ -607,14 +593,10 @@ async def _compiled_preview(session: AsyncSession, agent_id: UUID, script: CallS
         config = fallback
     prompt = compose_engine_prompt(config)
     size = prompt_size.measure_config(config, engine)
-    # On an engine with its own step list the stages are sent there, not in the prompt.
-    sent_steps = config.script_steps
-    compiled = f"{prompt}\n\n{render_steps(sent_steps)}" if sent_steps else prompt
     return Preview(
-        compiled=compiled,
+        compiled=prompt,
         instructions_chars=len(prompt),
         instructions_limit=limits.prompt_chars,
-        native_steps=len(sent_steps),
         size=size,
     )
 

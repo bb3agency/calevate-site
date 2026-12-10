@@ -164,7 +164,6 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
         "[ref]; `find` = words in a name, or a [ref] to read it a page at a time",
     ),
     AreaEntry("numbers_list", "numbers", "the account's numbers and their agents"),
-    AreaEntry("numbers_available", "numbers", "cities with numbers to buy"),
     AreaEntry(
         "billing_overview", "billing", "credit balance and statements; limits: billing_settings"
     ),
@@ -243,7 +242,6 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
         "knowledge",
         "remove a file, photo, link or note by [ref]; put_back restores a removed note",
     ),
-    AreaEntry("number_buy", "numbers", "rent a number in a city; spends credit"),
     AreaEntry("number_release", "numbers", "give up a number"),
     AreaEntry(
         "agent_test_call", "agents", "free-trial test call to one lead; paying account: call_place"
@@ -298,9 +296,6 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     ),
     AreaEntry(
         "knowledge_questions", "knowledge", "questions the agents need answered, with drafts"
-    ),
-    AreaEntry(
-        "agent_known_facts", "knowledge", "facts one agent answers at once and how many it looks up"
     ),
     # D-893 L4: the agent page's buttons.
     AreaEntry("agent_restore", "agents", "bring a deleted agent back, paused"),

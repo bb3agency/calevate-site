@@ -77,7 +77,6 @@ from apps.api.engine.hosted_platform import (
     CallSetting,
     settings_not_followed,
     turn_detection_modes,
-    turn_pause_counts,
 )
 
 Session = Annotated[AsyncSession, Depends(db)]
@@ -147,30 +146,26 @@ class CallHandlingBoundsOut(BaseModel):
     platform_thinking_delay_ms: int
 
 
-def _bounds(
-    own_turn_detection: TurnDetection | None = None, *, engine: str | None = None
-) -> CallHandlingBoundsOut:
+def _bounds(*, engine: str | None = None) -> CallHandlingBoundsOut:
     """`engine` is the one the agent works on; the account's defaults speak of the one in use."""
     on = engine or get_settings().engine
-    platform = call_handling.platform_settings(own_turn_detection, engine=on)
+    platform = call_handling.platform_settings()
     return CallHandlingBoundsOut(
         not_followed=sorted(settings_not_followed(on)),
         turn_silence_min_ms=TURN_SILENCE_MIN_MS,
         turn_silence_max_ms=TURN_SILENCE_MAX_MS,
-        platform_turn_silence_ms=call_handling.platform_turn_silence_ms(
-            own_turn_detection, engine=on
-        ),
+        platform_turn_silence_ms=call_handling.platform_turn_silence_ms(),
         platform_end_call_on_finish=END_CALL_ON_FINISH_DEFAULT,
         nudge_after_min_s=NUDGE_AFTER_MIN_S,
         nudge_after_max_s=NUDGE_AFTER_MAX_S,
-        platform_nudge_after_seconds=get_settings().thinnest_nudge_after_seconds,
+        platform_nudge_after_seconds=get_settings().call_nudge_after_seconds,
         nudge_count_min=NUDGE_COUNT_MIN,
         nudge_count_max=NUDGE_COUNT_MAX,
-        platform_nudge_count=get_settings().thinnest_nudge_count,
+        platform_nudge_count=get_settings().call_nudge_count,
         nudge_phrase_max_chars=NUDGE_PHRASE_MAX_CHARS,
         end_after_silence_min_s=END_AFTER_SILENCE_MIN_S,
         end_after_silence_max_s=END_AFTER_SILENCE_MAX_S,
-        platform_end_after_silence_seconds=get_settings().thinnest_end_after_silence_seconds,
+        platform_end_after_silence_seconds=get_settings().call_end_after_silence_seconds,
         filler_lines_max=FILLER_LINES_MAX,
         filler_line_max_chars=FILLER_LINE_MAX_CHARS,
         ambiences=["off", "office", "office-quiet"],
@@ -186,10 +181,10 @@ def _bounds(
         reask_after_min_ms=REASK_AFTER_MIN_MS,
         reask_after_max_ms=REASK_AFTER_MAX_MS,
         reask_after_step_ms=REASK_AFTER_STEP_MS,
-        platform_reask_after_ms=get_settings().thinnest_reask_after_ms,
+        platform_reask_after_ms=get_settings().call_reask_after_ms,
         thinking_delay_min_ms=THINKING_DELAY_MIN_MS,
         thinking_delay_max_ms=THINKING_DELAY_MAX_MS,
-        platform_thinking_delay_ms=get_settings().thinnest_thinking_delay_ms,
+        platform_thinking_delay_ms=get_settings().call_thinking_delay_ms,
     )
 
 
@@ -500,7 +495,7 @@ def _agent_out(
             },
             "opening_waits_for_caller": state.opening_waits_for_caller,
             **_own(state.organization, "organization_"),
-            "bounds": _bounds(state.turn_detection, engine=state.engine),
+            "bounds": _bounds(engine=state.engine),
             "give_callers_time": _give_callers_time_out(preset),
         }
     )
@@ -1032,11 +1027,7 @@ class AgentTurnDetectionOut(BaseModel):
     console_turn_detection: TurnDetection
     #: The modes a call on that engine tells apart, in the order a screen offers them.
     modes: list[TurnDetection]
-    #: Whether the pause below counts in the mode this agent's calls use.
-    uses_pause: bool
-    #: The pause this agent's calls are sent, and the level that chose it. On an agent put
-    #: on `timer` here with no pause of its own or its account's it is the console's
-    #: `thinnest_timer_turn_silence_ms` (D-903).
+    #: The pause this agent's calls are sent, and the level that chose it.
     turn_silence_ms_effective: int
     turn_silence_source: SettingSource
 
@@ -1053,9 +1044,8 @@ def _turn_out(handling: AgentCallHandling) -> AgentTurnDetectionOut:
         agent_id=handling.agent_id,
         turn_detection=handling.turn_detection,
         turn_detection_effective=handling.turn_detection_effective,
-        console_turn_detection=call_handling.platform_turn_detection(handling.engine),
+        console_turn_detection=call_handling.platform_turn_detection(),
         modes=list(turn_detection_modes(handling.engine)),
-        uses_pause=turn_pause_counts(handling.engine, handling.turn_detection_effective),
         turn_silence_ms_effective=pause.ms,
         turn_silence_source=pause.source,
     )

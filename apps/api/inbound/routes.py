@@ -28,7 +28,6 @@ from apps.api.agents import give_callers_time, script_gate
 from apps.api.agents import service as agents_service
 from apps.api.agents.mistake_fixes import Holder
 from apps.api.agents.trial_calls import attest_own_number, place_trial_call
-from apps.api.agents.workspace_slots import SLOTS_FULL_RESPONSES
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns import notes as job_notes
 from apps.api.campaigns import (
@@ -416,7 +415,6 @@ async def line_notes_read(line_id: UUID, session: Session, _: Reader) -> JobNote
 @router.put(
     "/{line_id}/notes",
     response_model=JobNotesOut,
-    responses=SLOTS_FULL_RESPONSES,
     openapi_extra=permission_meta("org:manage"),
     summary="Set what this line's calls note, and put a live line live again",
 )
@@ -466,7 +464,7 @@ class InboundLineScriptIn(BaseModel):
 @router.put(
     "/{line_id}/script",
     response_model=InboundLineOut,
-    responses={**SLOTS_FULL_RESPONSES, **SCRIPT_CHANGED_RESPONSES},
+    responses=SCRIPT_CHANGED_RESPONSES,
     openapi_extra=permission_meta("org:manage"),
     summary="Save the line's script and put it live on its numbers",
 )
@@ -600,7 +598,6 @@ async def _restore(
     "/{line_id}/script/restore-before-pip",
     response_model=InboundLineOut,
     responses={
-        **SLOTS_FULL_RESPONSES,
         409: {"description": "Nothing to put back, or the script changed since"},
     },
     openapi_extra=permission_meta("org:manage"),
@@ -622,7 +619,6 @@ async def restore_script_before_pip(
     "/{line_id}/script/versions/{script_version_id}/restore",
     response_model=InboundLineOut,
     responses={
-        **SLOTS_FULL_RESPONSES,
         409: {"description": "That version is the script now, or it changed since"},
     },
     openapi_extra=permission_meta("org:manage"),
@@ -678,7 +674,7 @@ async def stream_script_draft(
 @router.post(
     "/{line_id}/script-draft/{line_proposal_id}/keep-live",
     response_model=InboundLineOut,
-    responses={**SLOTS_FULL_RESPONSES, 409: {"description": "The draft is not the one ready now"}},
+    responses={409: {"description": "The draft is not the one ready now"}},
     openapi_extra=permission_meta("org:manage"),
     summary="Keep Pip's written draft as the line's script and put it live, as Save does",
 )
@@ -713,7 +709,6 @@ async def cancel_script_draft(
 @router.post(
     "/{line_id}/publish",
     response_model=InboundLineOut,
-    responses=SLOTS_FULL_RESPONSES,
     openapi_extra=permission_meta("org:manage"),
     summary="Put the line's saved script live on its numbers again",
 )
@@ -1083,7 +1078,6 @@ async def set_line_give_time(
 @router.post(
     "/{line_id}/test-call",
     response_model=CampaignTestCallOut,
-    responses=SLOTS_FULL_RESPONSES,
     openapi_extra=permission_meta("leads:dispatch"),
     summary="Ring your own phone with this line, as a caller would hear it",
     description=(
@@ -1128,7 +1122,6 @@ async def line_test_call(
         blocked_reason=result.blocked_reason,
         blocked_rule=result.blocked_rule,
         call_id=result.call_id,
-        shared_fallback=result.shared_fallback,
     )
 
 

@@ -12,7 +12,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from apps.api.agents import call_handling, prompts
+from apps.api.agents import prompts
 from apps.api.agents.call_handling import CallSettings, resolve_settings
 from apps.api.agents.service import (
     _load_agent,
@@ -84,10 +84,6 @@ def test_the_platform_level_of_the_call_settings_is_the_consoles(
         platform.reask_after_ms,
         platform.thinking_delay_ms,
     ) == (400, 3, 45, 7000, 1200)
-    # The timer agent keeps its own console value.
-    assert (
-        call_handling.platform_turn_silence_ms("timer") == settings.thinnest_timer_turn_silence_ms
-    )
     # An agent's and an account's values still win.
     chosen = resolve_settings(CallSettings(thinking_delay_ms=900), CallSettings(nudge_count=2))
     assert chosen.values.thinking_delay_ms == 900

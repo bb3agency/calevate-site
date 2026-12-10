@@ -27,8 +27,7 @@ from apps.api.inbound import lines
 
 #: A live line's numbers its engine agent answers right now, as `route_line_numbers` and the
 #: platform's attachment decide it: not while its voice is switched off, deleted or under the
-#: compliance silence, nor a number on hold. A test call rings from one of these unlent; any
-#: other number is lent to the line's engine agent for the call.
+#: compliance silence, nor a number on hold.
 _ANSWERED_NUMBERS_SQL: Final = (
     "SELECT n.id FROM phone_numbers n JOIN inbound_lines l ON l.id = n.inbound_line_id "
     "JOIN agents a ON a.id = l.agent_id WHERE l.id = :lid AND n.released_at IS NULL "
@@ -53,16 +52,15 @@ _LINE_NUMBERS_SQL: Final = (
 
 
 async def line_test_dial(
-    *, tenant_id: UUID, line_id: UUID, in_client: bool = False
+    *, tenant_id: UUID, line_id: UUID, from_own_number: bool = False
 ) -> LineTestDial:
     """Get the line's engine agent ready for the owner's test call, in its own committed
     transaction before the dial (`paid_test_calls.refresh_test_copy`'s shape). A live line is
     put live again, so the call hears the script saved now; a draft is published as a test
-    holder (`publish_line(test=True)`), which leaves it a draft and its numbers unrouted: in
-    our developer workspace, ringing from the shared test line (D-1018), or with `in_client`
-    in the client's own, ringing from one of the line's numbers, else the account's first,
-    lent to it for the call (D-1020). A full client workspace is refused there
-    (`engine_agent_allowance_full`), for the caller to fall back on ours."""
+    holder (`publish_line(test=True)`), which leaves it a draft and its numbers unrouted. A
+    draft's test rings from the shared test line (D-1018), or with `from_own_number` (a paying
+    account with a number of its own, D-1020) from one of the line's numbers, else the
+    account's first."""
     async with tenant_session(tenant_id) as session:
         live = (await lines.read_line(session, line_id)).live
     if live:
@@ -76,10 +74,10 @@ async def line_test_dial(
         return LineTestDial(ref=ref, line_id=line_id, routed_number_ids=routed)
     async with tenant_session(tenant_id) as session:
         ref = await agents_service.publish_line(
-            session, tenant_id=tenant_id, line_id=line_id, test=True, in_client=in_client
+            session, tenant_id=tenant_id, line_id=line_id, test=True
         )
-    if not in_client:
-        return LineTestDial(ref=ref, line_id=line_id, developer=True)
+    if not from_own_number:
+        return LineTestDial(ref=ref, line_id=line_id, shared_line=True)
     async with tenant_session(tenant_id) as session:
         numbers = await session.execute(text(_LINE_NUMBERS_SQL), {"lid": line_id})
         own = frozenset(UUID(str(number_id)) for number_id in numbers.scalars())
@@ -97,8 +95,8 @@ async def onto_first_line(*, tenant_id: UUID, number_id: UUID) -> UUID | None:
     """A newly bought number is answered by the account's first inbound line whose agent can
     still speak (D-997, D-1012; `lines.first_line`), or by none yet, which the owner is asked
     to fix by making one. A number already on a line (a replayed purchase) keeps it. Every
-    purchase door calls this for a number bought to take calls: the client's Buy, Pip's
-    `number_buy` and an operator's purchase, since only a line answers a number (D-1019)."""
+    purchase door calls this for a number bought to take calls: the client's Buy and an
+    operator's purchase, since only a line answers a number (D-1019)."""
     async with tenant_session(tenant_id) as session:
         current = (
             await session.execute(

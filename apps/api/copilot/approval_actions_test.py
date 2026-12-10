@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Callable, Mapping
-from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
@@ -185,42 +184,6 @@ async def test_a_whatsapp_approved_twice_carries_one_key(monkeypatch: pytest.Mon
         twice=True,
     )
     _one_key(calls)
-
-
-async def test_buying_a_number(monkeypatch: pytest.MonkeyPatch) -> None:
-    from apps.api.campaigns import engine_number_purchase, engine_numbers
-    from apps.api.tenancy import engine_workspace
-
-    monkeypatch.setattr(engine_workspace, "engine_has_workspaces", lambda: True)
-    _asked, ready = _recorder(
-        SimpleNamespace(step="ready", blocker=None, client_inr_per_month=Decimal("399.50"))
-    )
-    _found, search = _recorder(SimpleNamespace(numbers=[SimpleNamespace(number="918012345671")]))
-    bought, purchase = _recorder(
-        SimpleNamespace(
-            replayed=False,
-            client_inr_per_month=Decimal("399.50"),
-            attachment="not_applicable",
-            number_id=uuid.uuid4(),
-        )
-    )
-    # Buying is offered only on an engine that sells clients their own number, which the
-    # test engine does not; the purchase tests switch it on the same way.
-    monkeypatch.setattr(engine_number_purchase, "clients_buy_numbers", lambda: True)
-    monkeypatch.setattr(engine_number_purchase, "purchase_readiness", ready)
-    monkeypatch.setattr(engine_numbers, "search_available", search)
-    monkeypatch.setattr(engine_number_purchase, "purchase_engine_number", purchase)
-    tenant_id, _slug, token = await _make_tenant()
-    await _through_the_inbox(
-        tenant_id,
-        _user_of(token),
-        "number_buy",
-        {"city": "Hyderabad", "agent_id": None, "direction": "outbound"},
-        twice=True,
-    )
-    _one_key(bought)
-    assert bought[-1]["number"] == "918012345671"
-    assert bought[-1]["quoted_inr_per_month"] == Decimal("399.50")
 
 
 async def test_testing_a_forwarded_number(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -73,10 +73,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_handling import opening_waits_default
 from apps.api.agents.company_training import schedule_first_write
-from apps.api.agents.engine_choice import (
-    refuse_choice_under_byok,
-    require_engine_choice,
-)
+from apps.api.agents.engine_choice import require_engine_choice
 from apps.api.agents.languages import (
     account_languages,
     default_extra_languages,
@@ -509,16 +506,10 @@ async def _check_engine_choice(
     voice an agent holds even when it is no longer offered (D-880), so it cannot tell a
     voice kept from one chosen just now, and only an offered voice may be chosen.
 
-    Clearing a choice is allowed: the adapter sends `null`, which puts the vendor agent back
-    on its default (`engine/thinnest.ThinnestEngine._agent_body`). A cleared VOICE on a live
-    agent is then refused by its republish (`engine_choice.VOICE_REQUIRED`), because the
-    vendor's default voice bills at a band that is not on sale; a cleared model is not.
+    Clearing a choice is allowed. A cleared VOICE on a live agent is then refused by its
+    republish (`engine_choice.VOICE_REQUIRED`), because no voice of ours is priced for it; a
+    cleared model answers on the console's default.
     """
-    refuse_choice_under_byok(
-        get_engine(),
-        voice_id=voice[1] if voice[0] else None,
-        model_id=model[1] if model[0] else None,
-    )
     if model[0] and model[1] is not None:
         # A model of OUR key (D-764) is checked here even on a live agent: its republish
         # would otherwise fall back to the default without saying so.
@@ -1332,8 +1323,8 @@ async def _lock_knowledge_first(session: AsyncSession, *, tenant_id: UUID) -> No
     """Take the tenant's knowledge lock before this transaction locks any agent row.
 
     A knowledge publish holds `kb/service.lock_tenant_knowledge` and then writes every agent
-    row; a mover that held its agent row and then took the knowledge lock (the republish's
-    `engine_facts.sync_business_facts`, archiving's `withdraw_agent_knowledge`) closed a
+    row; a mover that held its agent row and then took the knowledge lock (archiving's
+    `withdraw_agent_knowledge`) closed a
     cycle that PostgreSQL broke by aborting one side. Taken first, the mover waits for the
     publish instead, and the later takes are re-entrant.
     """

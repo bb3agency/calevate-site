@@ -136,19 +136,12 @@ def test_a_studio_voice_reads_figures_the_way_the_founder_has_them_said() -> Non
     assert session(languages_extra=("hi-IN",)).speaking.other_languages == ["hi-IN"]
 
 
-def test_each_engine_has_its_own_way_for_agents_with_none(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_agent_with_none_follows_the_console(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = get_settings()
-    monkeypatch.setattr(cfg, "thinnest_turn_detection", "timer")
     monkeypatch.setattr(cfg, "own_loop_turn_detection", "timer_v2")
-    monkeypatch.setattr(cfg, "thinnest_timer_turn_silence_ms", 400)
-    monkeypatch.setattr(cfg, "thinnest_turn_silence_ms", 250)
-    monkeypatch.setattr(cfg, "engine", "thinnest")
-    assert platform_turn_detection() == "timer"
-    assert platform_turn_detection("pipecat") == "timer_v2"
-    assert platform_turn_silence_ms("timer") == 400
-    monkeypatch.setattr(cfg, "engine", "pipecat")
+    monkeypatch.setattr(cfg, "call_turn_silence_ms", 250)
     assert platform_turn_detection() == "timer_v2"
-    assert platform_turn_silence_ms("timer") == 250, "ours counts from the last sound in any mode"
+    assert platform_turn_silence_ms() == 250, "one pause, counted from the last sound"
 
 
 def test_what_a_screen_may_offer_on_each_engine() -> None:

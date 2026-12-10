@@ -5,9 +5,8 @@ you take walk-ins, what does X cost — so the same normalised question recurs a
 repeat that never reaches the store is the only headroom this design can buy without
 knowing who wins the D-28 bake-off.
 
-**THAT HEADROOM IS FOR THE DASHBOARD LEG ONLY.** In-call retrieval is the voice engine's own
-knowledge base (ThinnestAI hosts the whole call), so nothing on the caller's audio path reads
-this cache, and `retrieval/__init__.py` mounts no in-call route.
+The same look-up serves the dashboard and the agent's own knowledge search on a call
+(`worker/in_call_knowledge`), so a hit also shortens a caller's wait.
 
 **INVALIDATION IS THE HARD PART AND IT IS SOLVED STRUCTURALLY, NOT BY AN EVENT.** A stale
 cached answer after an owner corrects their opening hours is a WRONG ANSWER ON A LIVE CALL.

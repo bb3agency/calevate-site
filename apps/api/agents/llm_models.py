@@ -425,7 +425,7 @@ def _operator_unofferable_reason(
     `off_call` widens only the merit condition, to `OFF_CALL_LLM_MODELS` (D-786); the
     key and the billable price are asked exactly as for a call.
 
-    `own_model_call` asks for ThinnestAI calls on our Google key (D-817): the merit condition
+    `own_model_call` asks for calls on our Google key (D-817): the merit condition
     is `OWN_MODEL_CALL_LLM_MODELS`, and a model Google limits to earlier users
     (`ModelLifecycle.access_restriction`) is refused before the key is asked, because no key
     or price makes it answer our project.
@@ -520,7 +520,7 @@ def off_call_offerable_models() -> frozenset[str]:
 
 
 def own_model_offerable_models() -> frozenset[str]:
-    """The Google models a ThinnestAI call on our key may run right now (D-817): permitted on
+    """The Google models a call on our key may run right now (D-817): permitted on
     that leg (`OWN_MODEL_CALL_LLM_MODELS`), not limited by Google to earlier users, our key
     installed and the price attested. Clients choose none of them (D-750); this is what an
     operator may put an agent on and what the console default must be."""

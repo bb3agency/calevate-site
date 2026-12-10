@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from apps.api.agents import call_handling, publishing, roster, script_builder, service
+from apps.api.agents import publishing, roster, script_builder, service
 from apps.api.agents.transfer_providers.registry import PLATFORM_CANNOT_TRANSFER
 from apps.api.agents.where_it_works import engine_of_agent, engines_of_account
 from apps.api.core.settings import get_settings
@@ -78,26 +78,6 @@ async def test_the_settings_a_call_ignores_are_its_own_engines(moved: Account) -
         "emotion"
         not in (await _get(f"{admin}/voice-tuning", await _operator()))["options"]["not_followed"]
     )
-
-
-async def test_the_pause_and_the_mode_are_those_of_the_engine_it_is_published_on(
-    moved: Account, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The timer's own pause is ThinnestAI's; on our loop there is one pause for every mode."""
-    cfg = get_settings()
-    monkeypatch.setattr(cfg, "engine", "thinnest")
-    monkeypatch.setattr(cfg, "thinnest_timer_turn_silence_ms", 777)
-    monkeypatch.setattr(cfg, "thinnest_turn_silence_ms", 555)
-    with on_engine("pipecat"):
-        assert call_handling.platform_turn_silence_ms("timer") == 555
-    assert call_handling.platform_turn_silence_ms("timer") == 777
-    async with tenant_session(moved.tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET turn_detection = 'timer' WHERE id = :a"),
-            {"a": moved.agent_id},
-        )
-        held = await call_handling.read_agent_call_handling(session, moved.agent_id)
-    assert (held.engine, held.turn_silence.ms) == ("pipecat", 555)
 
 
 async def test_the_hand_over_note_is_about_its_own_engine(

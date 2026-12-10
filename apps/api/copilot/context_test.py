@@ -61,7 +61,6 @@ WORST_ACCOUNT = context.LiveAccount(
     pledge="not_accepted",
     trial="converted",
     paid=False,
-    workspace="not_provisioned",
     owner_joined=False,
     profile_missing=(
         "business_hours_missing",
@@ -85,7 +84,6 @@ def test_the_account_standing_is_stated_not_inferred() -> None:
         pledge="accepted",
         trial="active",
         paid=False,
-        workspace="not_provisioned",
         owner_joined=True,
         profile_missing=(),
     )

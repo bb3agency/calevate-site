@@ -638,6 +638,9 @@ async def hang_up_legs(tenant_id: UUID, test_id: UUID) -> int:
     for (handle,) in rows:
         # The leg's own engine: after a switch it is still ended and settled there (D-1097).
         engine = engine_for(str(handle))
+        # A leg of the retired engine (`engine_scope.is_retired_handle`) can be asked nothing.
+        if engine is None:
+            continue
         if not isinstance(engine, PlacesForwardingTests):
             continue
         try:

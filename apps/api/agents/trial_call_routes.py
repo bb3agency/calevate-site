@@ -69,9 +69,6 @@ class TrialCallOut(Strict):
     #: The shared trial number the call rings from, E.164; null when the account's own line
     #: places it, whose number the engine picks.
     caller_number: str | None = None
-    #: The account tests from its own number, but this call rang from our test number because
-    #: every calling setup of its own was in use (D-1020).
-    shared_fallback: bool = False
 
 
 @router.get(
@@ -89,10 +86,8 @@ class RingsFromOut(Strict):
     #: The account's own number a test call would ring from, E.164; null when it rings from
     #: our test number (a free trial, or a paid account with no number yet, D-1020).
     own_number: str | None = None
-    #: It rings from our test number because every calling setup of the account is in use.
-    setups_busy: bool = False
-    #: Why a test call cannot ring right now (no free calling setup and nothing to fall back
-    #: to), with what the owner can do; null when it can.
+    #: Why a test call cannot ring right now (no shared test number is set), with what the
+    #: owner can do; null when it can.
     unavailable: str | None = None
 
 
@@ -117,9 +112,7 @@ async def read_rings_from(
         line_id=line_id,
         campaign_id=campaign_id,
     )
-    return RingsFromOut(
-        own_number=found.own_number, setups_busy=found.setups_busy, unavailable=found.unavailable
-    )
+    return RingsFromOut(own_number=found.own_number, unavailable=found.unavailable)
 
 
 @router.post(
@@ -163,7 +156,6 @@ async def create_trial_call(
         blocked_rule=result.blocked_rule,
         call_id=result.call_id,
         caller_number=result.caller_number,
-        shared_fallback=result.shared_fallback,
     )
 
 

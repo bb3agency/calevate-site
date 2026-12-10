@@ -33,10 +33,9 @@ from apps.api.kb.service import HeldDocument, held_documents
 #: Who writes a layer: the platform's code, the client's script, or the engine on each call.
 LayerOwner = Literal["platform", "client", "per_call"]
 
-#: How caller memory stands on this agent. `kept_by_engine`: the engine keeps and supplies
-#: memory itself on each call, and the prompt carries only the rule not to invent one.
-#: `from_our_calls`: each call brings what our own calls with that person said (D-1098).
-CallerMemory = Literal["off", "kept_by_engine", "from_our_calls"]
+#: How caller memory stands on this agent. `from_our_calls`: each call brings what our own
+#: calls with that person said (D-1098).
+CallerMemory = Literal["off", "from_our_calls"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,9 +182,7 @@ class AgentAnatomy:
 def caller_memory_of(cfg: AgentConfig) -> CallerMemory:
     if not cfg.caller_memory_enabled:
         return "off"
-    if cfg.caller_memory_from_our_calls:
-        return "from_our_calls"
-    return "kept_by_engine" if cfg.caller_memory_in_engine else "off"
+    return "from_our_calls" if cfg.caller_memory_from_our_calls else "off"
 
 
 def _published(row: Any) -> Published | None:

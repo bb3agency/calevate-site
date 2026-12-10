@@ -115,24 +115,15 @@ class PromptSize:
     layers: tuple[SizePart, ...]
     #: The client script's own sections, which add up to the `client_script` layer.
     script_parts: tuple[SizePart, ...]
-    #: Sections sent as the engine's own step list, outside the box.
-    native_steps: int = 0
-    #: About how much the engine adds around this on every turn, outside the box
-    #: (`HostedAgentLimits.added_prompt_chars`); None where nothing is known.
-    engine_added: int | None = None
-    #: The call rules read on top of `engine_added` on every turn: the engine's defaults
-    #: (`HostedAgentLimits.default_call_rules_chars`), or ours when they replace them
-    #: (`call_rules_ours`, D-850).
+    #: Our call rules (`engine.call_instructions`, D-850), read beside the prompt on every
+    #: turn; 0 where none are sent.
     call_rules: int = 0
-    call_rules_ours: bool = False
 
     @property
-    def per_turn(self) -> int | None:
+    def per_turn(self) -> int:
         """About what the model reads as instructions each turn, before the history and the
-        tool schemas: ours, the engine's own and the call rules."""
-        if self.engine_added is None:
-            return None
-        return self.total + self.engine_added + self.call_rules
+        tool schemas: the prompt and the call rules."""
+        return self.total + self.call_rules
 
     @property
     def over(self) -> int:
@@ -206,10 +197,7 @@ def measure(
     cfg: AgentConfig,
     limit: int | None,
     *,
-    native_steps: int = 0,
-    engine_added: int | None = None,
     call_rules: int = 0,
-    call_rules_ours: bool = False,
 ) -> PromptSize:
     """The size of `compose_engine_prompt(cfg)` by layer. Counts only."""
     layers = engine_prompt_layers(cfg)
@@ -225,10 +213,7 @@ def measure(
         limit=limit,
         layers=tuple(parts),
         script_parts=script_parts(script) if script else (),
-        native_steps=native_steps,
-        engine_added=engine_added,
         call_rules=call_rules,
-        call_rules_ours=call_rules_ours,
     )
 
 
@@ -267,19 +252,11 @@ async def publish_config(
 
 
 def measure_config(cfg: AgentConfig, engine: VoiceEngine) -> PromptSize:
-    limits = hosted_agent_limits(engine)
-    # Ours replace the engine's default call rules where it has them (D-850), and are the only
-    # ones on our own keys.
-    ours = sends_our_call_rules(cfg) and (
-        limits.default_call_rules_chars is not None or engine.name in OWN_KEY_ENGINES
-    )
+    ours = sends_our_call_rules(cfg) and engine.name in OWN_KEY_ENGINES
     return measure(
         cfg,
-        limits.prompt_chars,
-        native_steps=len(cfg.script_steps),
-        engine_added=limits.added_prompt_chars,
-        call_rules=len(call_instructions(cfg)) if ours else limits.default_call_rules_chars or 0,
-        call_rules_ours=ours,
+        hosted_agent_limits(engine).prompt_chars,
+        call_rules=len(call_instructions(cfg)) if ours else 0,
     )
 
 
@@ -308,20 +285,13 @@ def lines(size: PromptSize) -> Sequence[str]:
     if size.script_parts:
         out.append("  of which, your script:")
         out += [f"    {p.label:<40} {p.chars:>6,}" for p in size.script_parts]
-    if size.native_steps:
-        out.append(f"Steps sent separately (outside the box)       {size.native_steps:>6}")
     if size.limit is None:
         out.append(f"{'TOTAL':<44} {size.total:>6,}  (this engine has no limit)")
     else:
         verdict = f"OVER by {size.over:,}" if size.over else f"{size.headroom:,} to spare"
         out.append(f"{'TOTAL':<44} {size.total:>6,} of {size.limit:,}  {verdict}")
-    if size.per_turn is not None and size.engine_added is not None:
-        out.append(f"{'Added by the calling system (its estimate)':<44} {size.engine_added:>6,}")
-        if size.call_rules:
-            whose = (
-                "  plus our call rules" if size.call_rules_ours else "  plus its default call rules"
-            )
-            out.append(f"{whose:<44} {size.call_rules:>6,}")
+    if size.call_rules:
+        out.append(f"{'  plus our call rules':<44} {size.call_rules:>6,}")
         out.append(f"{'Read by the model each turn, before history':<44} {size.per_turn:>6,}")
     return out
 

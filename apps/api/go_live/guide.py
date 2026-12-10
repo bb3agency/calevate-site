@@ -6,17 +6,12 @@ the guide can never say something the screens it links to disagree with:
 1. **Verify your business**: the KYC record (`compliance/kyc.read_kyc`), the agreements
    (`legal/service.agreements_blocker`, which refuses a publish) and the no-cold-calls pledge
    (`compliance/outbound_pledge`, which refuses outbound only, so it never holds the step).
-2. **Get your number**: the account's numbers and the purchase gates
-   (`campaigns/engine_number_purchase.purchase_readiness`), each gate its own state so the
-   screen names the real reason a number cannot be bought yet. Where clients do not buy numbers
-   themselves, the number is asked for and its state is the new number's journey
-   (`campaigns/new_numbers.read_journey`, D-1117).
+2. **Get your number**: the account's numbers, and while it has none the new number's journey
+   (`campaigns/new_numbers.read_journey`, D-1117), each state naming the real reason there is no
+   number yet.
 3. **Switch it on**: whether calls are answered. With inbound lines that is a line live on a
    number whose agent is switched on (the line and the agent each have their own switch and
    gate reasons); an account with no lines answers through any agent switched on.
-
-The agents' move into the account's own calling set-up (`go_live.moves`) is published beside
-the steps but is never one of them: it is our work, and the owner carries on while it runs.
 
 The guide is owed from the first payment (`go_live_guides`, written by
 `billing/first_payment`) until the owner finishes it or puts it aside. Plain words only: no
@@ -35,44 +30,21 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.service import INBOUND_SILENCE_TRUTHFUL_ANSWER
-from apps.api.campaigns.engine_business_details import RESUBMITTABLE
-from apps.api.campaigns.engine_number_purchase import PurchaseReadiness, purchase_readiness
 from apps.api.campaigns.new_numbers import read_journey
 from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.trial_access import trial_blocker
 from apps.api.core.settings import get_settings
-from apps.api.go_live.moves import MoveProgress, read_move_progress
 from apps.api.legal.service import agreements_blocker
-from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
 
 VerifyState = Literal["todo", "in_review", "needs_attention", "done"]
-#: Why a number cannot be bought yet, one state per purchase gate (`PurchaseStep`):
-#: `locked` the business is not verified; `add_credit` the free trial; `setting_up` the
-#: account's own calling set-up is not active; `send_details` the business details were never
-#: sent; `waiting_approval` they are being checked; `needs_attention` they were rejected, have
-#: expired or were withdrawn; `not_on_sale` no monthly price is set yet. Where the number is
-#: asked for instead of bought: `ask` nobody asked yet; `send_certificate` one more certificate is
-#: wanted; `being_got` it is ours or the phone network's to finish.
-NumberState = Literal[
-    "locked",
-    "add_credit",
-    "setting_up",
-    "send_details",
-    "waiting_approval",
-    "needs_attention",
-    "not_on_sale",
-    "ask",
-    "send_certificate",
-    "being_got",
-    "todo",
-    "done",
-]
+#: Why the account has no number yet: `locked` the business is not verified; `add_credit` the
+#: free trial; `ask` nobody asked for one yet; `send_certificate` one more certificate is
+#: wanted; `being_got` it is ours or the phone network's to finish. `done` once it has one.
+NumberState = Literal["locked", "add_credit", "ask", "send_certificate", "being_got", "done"]
 SwitchState = Literal["todo", "done"]
 AcceptState = Literal["todo", "done"]
-#: `move` stays on the wire for readers built before the move left the steps; `current` no
-#: longer answers it.
-GuideStep = Literal["move", "verify", "number", "switch_on", "done"]
+GuideStep = Literal["verify", "number", "switch_on", "done"]
 
 _VERIFY_OF_KYC: Final[dict[str, VerifyState]] = {
     "verified": "done",
@@ -97,15 +69,12 @@ class GuideMarker:
 @dataclass(frozen=True, slots=True)
 class GoLive:
     marker: GuideMarker | None
-    move: MoveProgress
     verify: VerifyState
     #: The agreements going live needs (`assert_agreements_accepted`).
     agreements: AcceptState
     #: The no-cold-calls pledge every outbound call needs; inbound never waits on it.
     pledge: AcceptState
     number: NumberState
-    #: On a rejected application, what to correct; otherwise None.
-    business_review_note: str | None
     numbers: int
     switch_on: SwitchState
     live_agents: int
@@ -126,49 +95,11 @@ class GoLive:
         return "done"
 
 
-def number_state(readiness: PurchaseReadiness, *, numbers: int) -> NumberState:
-    """Where the number step stands, from the purchase gate that stops it first."""
-    if numbers > 0:
-        return "done"
-    match readiness.step:
-        case "ready":
-            return "todo"
-        case "add_credit":
-            return "add_credit"
-        case "workspace":
-            return "setting_up"
-        case "verify_business":
-            return "locked"
-        case "price":
-            return "not_on_sale"
-        case "business_details":
-            if readiness.business_details_by == "our_team":
-                return _sent_by_us_state(readiness.business_status)
-            return _details_state(readiness.business_status)
-
-
-def _sent_by_us_state(status: str | None) -> NumberState:
-    """Where our team sends the business details (Bolna): nothing for the owner to send, so
-    it waits on us, unless they were rejected or the business has no GST registration."""
-    return "needs_attention" if status in ("rejected", "needs_gst") else "waiting_approval"
-
-
-def _details_state(status: str | None) -> NumberState:
-    """The business-details application, as the owner can act on it. `accepted` without
-    `canRent` is still the vendor's to finish, so it waits like a submission."""
-    if status is None or status in ("none", "draft"):
-        return "send_details"
-    if status in RESUBMITTABLE or status == "suspended":
-        return "needs_attention"
-    return "waiting_approval"
-
-
 async def asked_number_state(
     session: AsyncSession, *, tenant_id: UUID, verified: bool
 ) -> NumberState:
-    """Where an account without a number stands when the number is asked for, not bought: no
-    client has a calling set-up of its own there, so the purchase gates would leave the owner
-    waiting for one that never comes."""
+    """Where an account without a number stands: the number is asked for, and its state is
+    the new number's journey."""
     if await trial_blocker(session, tenant_id=tenant_id, locked="numbers") is not None:
         return "add_credit"
     if not verified:
@@ -211,17 +142,6 @@ def _providers_elsewhere() -> list[str]:
 async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
     """The guide's state, in the caller's tenant session."""
     marker = await read_marker(session, tenant_id=tenant_id)
-    in_workspaces = engine_has_workspaces()
-    if in_workspaces:
-        workspace = await read_workspace_state(session, tenant_id)
-        move = await read_move_progress(
-            session,
-            tenant_id=tenant_id,
-            workspace=workspace.workspace_id if workspace.active else None,
-        )
-    else:
-        # There is no account of its own to move the agents into.
-        move = MoveProgress(state="done", agents=(), total=0)
     kyc = await read_kyc(session, tenant_id=tenant_id)
     verify = _VERIFY_OF_KYC.get(kyc.status or "", "todo")
     agreements: AcceptState = (
@@ -242,13 +162,11 @@ async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
             )
         ).scalar_one()
     )
-    readiness: PurchaseReadiness | None = None
-    number: NumberState = "done"
-    if numbers == 0 and in_workspaces:
-        readiness = await purchase_readiness(session, tenant_id=tenant_id)
-        number = number_state(readiness, numbers=numbers)
-    elif numbers == 0:
-        number = await asked_number_state(session, tenant_id=tenant_id, verified=kyc.is_verified)
+    number: NumberState = (
+        "done"
+        if numbers
+        else await asked_number_state(session, tenant_id=tenant_id, verified=kyc.is_verified)
+    )
     live, answering_agents = (
         await session.execute(
             text(
@@ -297,16 +215,10 @@ async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
     answering = live_lines if has_lines else int(answering_agents)
     return GoLive(
         marker=marker,
-        move=move,
         verify=verify,
         agreements=agreements,
         pledge=pledge,
         number=number,
-        business_review_note=(
-            readiness.business_review_note
-            if readiness is not None and number == "needs_attention"
-            else None
-        ),
         numbers=numbers,
         switch_on="done" if answering > 0 else "todo",
         live_agents=int(live),
@@ -348,7 +260,6 @@ __all__ = [
     "VerifyState",
     "asked_number_state",
     "mark",
-    "number_state",
     "read_go_live",
     "read_marker",
 ]

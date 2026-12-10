@@ -1,12 +1,10 @@
 """The longest reply one agent may give, in tokens (D-769, operators only).
 
-ThinnestAI cuts an agent's reply off where it reaches `maxReplyTokens`, an integer 100-800
-whose default is 300, one ceiling for chat and calls (`thinnest-findings/mirror/snapshots/
-2026-10-13/pages/api-reference/agents/update-agent.md:839-845`, create-agent.md:760-768).
-Every publish states it: the agent's own `agents.max_reply_tokens` when an operator set one,
-else the console's `thinnest_reply_length`. Stating it on every write, rather than only
-when set, is what lets the settings sweep read it back and repair a console edit
-(`reply_length`), the way `voice.turnDetection` is held.
+The model's reply is cut off where it reaches this many tokens (`REPLY_TOKENS_MIN` to
+`REPLY_TOKENS_MAX`): on Bolna the agent's `max_tokens`, on our own loop the request's. Every
+publish states it: the agent's own `agents.max_reply_tokens` when an operator set one, else
+the console's `call_reply_length`. Stating it on every write, rather than only when set, is
+what lets the settings sweep read it back and repair a console edit (`reply_length`).
 
 Operators only, like the Studio voice tuning (`agents/voice_tuning`): a client neither sees
 nor sets it, because the number is a model-token budget whose effect depends on the model
@@ -59,16 +57,14 @@ class ReplyLengthState:
 
 def resolve_max_reply_tokens(own: object) -> int:
     """The ceiling a publish sends: the agent's own, else the console's."""
-    return own if isinstance(own, int) else get_settings().thinnest_reply_length
+    return own if isinstance(own, int) else get_settings().call_reply_length
 
 
 async def read_reply_length(session: AsyncSession, agent_id: UUID) -> ReplyLengthState:
     row = (await session.execute(text(_READ_SQL), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
-    return ReplyLengthState(
-        agent_id=agent_id, own=row[0], default=get_settings().thinnest_reply_length
-    )
+    return ReplyLengthState(agent_id=agent_id, own=row[0], default=get_settings().call_reply_length)
 
 
 async def set_reply_length(
@@ -95,7 +91,7 @@ async def set_reply_length(
             )
     log.info("agent_reply_length_set", extra={"agent_id": str(agent_id), "moved": moved})
     state = ReplyLengthState(
-        agent_id=agent_id, own=tokens, default=get_settings().thinnest_reply_length
+        agent_id=agent_id, own=tokens, default=get_settings().call_reply_length
     )
     return state, moved
 

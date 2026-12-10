@@ -489,12 +489,9 @@ async def _numbers_list(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
     """The phone-number screen's own route function, `campaigns.routes.list_numbers`,
-    called directly rather than copying its query; plus `purchase_readiness`, which says
-    whether a new number can be bought and at what monthly price."""
+    called directly rather than copying its query."""
     del args
-    from apps.api.campaigns.engine_number_purchase import purchase_readiness
     from apps.api.campaigns.routes import list_numbers
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
 
     assert context.tenant_id is not None
     numbers = await list_numbers(session, _principal(context))
@@ -519,20 +516,6 @@ async def _numbers_list(
         shown_of="numbers",
         nothing=_nothing("phone numbers", next_step="One is bought on the Phone numbers screen."),
     )
-    if engine_has_workspaces():
-        readiness = await purchase_readiness(session, tenant_id=context.tenant_id)
-        if readiness.step == "ready":
-            price = readiness.client_inr_per_month
-            body += (
-                "\nA new number can be bought"
-                + (f" at {display_inr(price)} a month" if price is not None else "")
-                + " (`number_buy`)."
-            )
-        else:
-            body += (
-                f"\nA new number cannot be bought yet: {readiness.blocker or readiness.step}. "
-                "The Phone numbers screen walks through it."
-            )
     body += await _new_number(session, context.tenant_id)
     return body + await _forwarding_and_lines(session, context.tenant_id)
 
@@ -615,40 +598,6 @@ async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
         else "No backup phone is set for when the agent cannot take calls."
     )
     return "\n" + "\n".join(out)
-
-
-async def _numbers_available(
-    session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
-) -> str:
-    """`engine_numbers.available_cities` / `search_available` — the buy panel's reads.
-    The numbers are masked by `_clean`; `number_buy` picks one itself, by city."""
-    from apps.api.campaigns import engine_numbers
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
-
-    assert context.tenant_id is not None
-    if not engine_has_workspaces():
-        return "Numbers are not bought in the app on this account's phone system."
-    city = args.get("city")
-    if not isinstance(city, str) or not city.strip():
-        cities = await engine_numbers.available_cities(session, context.tenant_id)
-        return _clean(
-            "Cities with numbers available: "
-            + ", ".join(f"{c.name} ({c.available})" for c in cities[:MAX_ROWS])
-            if cities
-            else "No numbers are available in any city right now."
-        )
-    named = city.strip()[:60]
-    page = await engine_numbers.search_available(
-        session, context.tenant_id, city=named, pattern=None, cursor=None
-    )
-    if not page.numbers:
-        return _clean(f"No numbers are available in {named} right now.")
-    return _clean(
-        f"{len(page.numbers)} number(s) available in {named}, e.g. "
-        + ", ".join(str(n.number) for n in page.numbers[:5])
-        + ". `number_buy` with this city takes the first one available when the person "
-        "confirms."
-    )
 
 
 # --- billing_overview ------------------------------------------------------------------
@@ -1310,54 +1259,6 @@ def _id_param(key: str, where: str) -> dict[str, Any]:
     return {key: {"type": "string", "description": description}}
 
 
-# --- agent_known_facts -----------------------------------------------------------------
-
-#: Facts known by heart quoted to the model; the rest are counted.
-MAX_KNOWN_SHOWN: Final = 15
-
-
-async def _agent_known_facts(
-    session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
-) -> str:
-    """`agents/hot_facts.view` — `GET /v1/agents/{id}/known-facts`'s reader (D-896)."""
-    from apps.api.agents import hot_facts
-    from apps.api.agents.where_it_works import engine_of_agent
-    from apps.api.engine import engine_named
-
-    agent_id = _uuid_arg(args, "agent_id")
-    if agent_id is None:
-        return _missing_id("agent_id", "an `agents_list` lookup")
-    if context.tenant_id is None or await roster.agent_by_id(session, agent_id) is None:
-        return await unread_id(session, "agent_id", agent_id)
-    found = await hot_facts.view(
-        session,
-        tenant_id=context.tenant_id,
-        agent_id=agent_id,
-        engine=engine_named(await engine_of_agent(session, agent_id=agent_id)),
-    )
-    if not found.applies:
-        return "This agent carries every fact in its instructions, so it never looks one up."
-    if not found.enabled:
-        return (
-            "Knowing facts by heart is switched off for every agent, so this agent looks "
-            "each fact up when a caller asks."
-        )
-    lines = [
-        f"Knows {len(found.by_heart)} fact(s) by heart and looks up "
-        f"{found.looked_up_total} other(s) when asked."
-    ]
-    lines += [
-        _clean(f"- by heart: {item.text} (asked on {item.asks} recent call(s))")
-        for item in found.by_heart[:MAX_KNOWN_SHOWN]
-    ]
-    if found.computed_at is None:
-        lines.append("Its facts have not been chosen yet; that happens within the day.")
-    else:
-        lines.append(f"Last chosen {ist_stamp(found.computed_at)} from {found.calls_read} call(s).")
-    lines.append("The owner sees the same on the agent's What it knows tab.")
-    return "\n".join(lines)
-
-
 _LIMIT: Final = {
     "anyOf": [{"type": "integer"}, {"type": "null"}],
     "description": f"How many to return, at most {MAX_ROWS}. Null means {MAX_ROWS}.",
@@ -1435,23 +1336,6 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         parameters=_object({}),
         permission="org:read",
         run=_numbers_list,
-    ),
-    ReadTool(
-        name="numbers_available",
-        description=(
-            "Phone numbers available to buy. With a null city it lists the cities that "
-            "have numbers; with a city it says how many are available there."
-        ),
-        parameters=_object(
-            {
-                "city": {
-                    "anyOf": [{"type": "string"}, {"type": "null"}],
-                    "description": "A city name from the city list, or null for the list.",
-                }
-            }
-        ),
-        permission="org:read",
-        run=_numbers_available,
     ),
     ReadTool(
         name="billing_overview",
@@ -1565,16 +1449,6 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         # `GET /v1/teach/questions`' permission: it quotes callers' redacted words.
         permission="calls:read",
         run=_knowledge_questions,
-    ),
-    ReadTool(
-        name="agent_known_facts",
-        description=(
-            "Which facts one agent knows by heart (answered at once) and how many it looks "
-            "up when asked (about a second slower)."
-        ),
-        parameters=_object(_id_param("agent_id", "agent")),
-        permission="agents:read",
-        run=_agent_known_facts,
     ),
 )
 

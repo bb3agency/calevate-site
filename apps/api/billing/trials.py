@@ -840,8 +840,8 @@ async def end_trial(
     if outcome == TRIAL_CONVERTED:
         # A converted trial may keep call-backs, which its agents were told not to offer
         # (`agents/service._load_agent` reads the restriction at publish time), so its agents
-        # are refreshed with this write (`go_live.moves.refresh_agents_after_payment`).
-        from apps.api.go_live.moves import refresh_agents_after_payment
+        # are refreshed with this write (`go_live.after_payment.refresh_agents_after_payment`).
+        from apps.api.go_live.after_payment import refresh_agents_after_payment
 
         await refresh_agents_after_payment(session, tenant_id=tenant_id, reason="trial_converted")
     log.info(

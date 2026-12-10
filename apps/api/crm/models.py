@@ -435,9 +435,9 @@ class Call(PKMixin, TimestampMixin, Base):
     # different question and stays where it is.
     crm_notified_at: Mapped[datetime | None]
     engine_payload_ref: Mapped[str | None] = mapped_column(Text)  # raw vendor payload (debug only)
-    #: What the voice platform says it charged for this call, in rupees, set once when it
-    #: settles (ThinnestAI `costMicro`). A reconciliation input, never `unit_cost_paid`
-    #: (hard rule 7): `workers/engine_charges.reconcile_call_charge`.
+    #: What the engine before Bolna said it charged for this call, in rupees. Nothing writes
+    #: it any more (D-1124); it goes in the next release (hard rule 8). Never `unit_cost_paid`
+    #: (hard rule 7).
     engine_charged_inr: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
     #: How the call went as the voice platform measured it once it ended
     #: (`calevate_shared.events.CallQuality`, dumped): reply times, silences, interruptions,
@@ -520,8 +520,8 @@ class TranscriptTurn(PKMixin, TimestampMixin, Base):
     lang: Mapped[str | None] = mapped_column(Text)
     start_ms: Mapped[int | None] = mapped_column(Integer)
     end_ms: Mapped[int | None] = mapped_column(Integer)
-    #: `start_ms` is a rough position, not a point in the audio (ThinnestAI's turn time is
-    #: when the line was written down). e2b8c4d17a63.
+    #: `start_ms` is a rough position, not a point in the audio (a stored line time of the
+    #: engine before Bolna is when the line was written down, `crm/turn_times`). e2b8c4d17a63.
     start_approximate: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
 
 
@@ -769,8 +769,8 @@ class CallEngineLatency(PKMixin, TimestampMixin, Base):
     """Per-turn STT/LLM/TTS timings our former Pipecat loop reported for one call.
 
     **NOTHING WRITES OR READS THIS TABLE ANY MORE (D-770).** D-763 removed the Pipecat
-    loop, the only producer; ThinnestAI reports per-call reply times instead, kept on
-    `calls.engine_quality` and read by `apps/api/ops/reply_times.py`. The table and this
+    loop, the only producer; per-call reply times are kept on `calls.engine_quality` and read
+    by `apps/api/ops/reply_times.py`. The table and this
     model stay until a later release drops them (hard rule 8: never drop in the release
     that stops writing). Its rows are numbers only (the CHECK in `b7d3e91c4a05`), and
     `call_id` is `ON DELETE CASCADE`, so an erased call takes its row with it.

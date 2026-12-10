@@ -410,9 +410,9 @@ async def close_account(
     await place_holds(session, tenant_id=tenant_id, reason="account_closed")
     await queue_hold_settlement(session, tenant_id=tenant_id)
     # Its engine agents are deleted at the engine, in this transaction, through the outbox.
-    from apps.api.agents.service import retire_developer_workspace_agents
+    from apps.api.agents.service import retire_closing_account_agents
 
-    await retire_developer_workspace_agents(session, tenant_id=tenant_id)
+    await retire_closing_account_agents(session, tenant_id=tenant_id)
     return _record(tenant_id, row)
 
 

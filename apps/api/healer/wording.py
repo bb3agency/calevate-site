@@ -7,8 +7,8 @@ code still travels beside the words, since ops searches logs by it.
 
 Each `meaning` and `next_step` restates the code's row in `runbooks/alarm-index.md` (and
 `runbooks/auto-healer.md` for the healer's own codes), so a change of behaviour there must
-change the line here. Admin-only copy: it may name ThinnestAI where the alarm is specific to
-that engine; client screens never read this module.
+change the line here. Admin-only copy: it may name a vendor where the alarm is specific to
+it; client screens never read this module.
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ from apps.api.healer.playbooks import (
     AGENT_VOICE_FAILED,
     CALL_MISTAKE_SEEN,
     ENGINE_PLATFORM_OUTAGE,
-    MONEY_REVIEW,
     STATUS_POST,
     VOICE_DOMAIN_FAILING,
 )
@@ -44,27 +43,6 @@ class IncidentKind:
 #: Every code an incident can be opened with: each playbook trigger, plus a status post an
 #: operator wrote by hand. `tests/healer_wording_test.py` fails when one is missing.
 INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
-    "engine_webhook_redelivery_failed": IncidentKind(
-        title="Missed call updates could not be re-sent",
-        meaning="An agent's call-update link was switched back on, but ThinnestAI refused to "
-        "re-send the updates that failed in the last 7 days.",
-        next_step="In ThinnestAI's console, open the agent's webhook and press Re-send "
-        "failed. Updates we already have are skipped.",
-    ),
-    "engine_webhook_sweep_incomplete": IncidentKind(
-        title="Some agents' call-update links could not be checked",
-        meaning="The check could not reach some agents' links (ThinnestAI's API, our "
-        "credentials or our intake key), so a switched-off link may still be losing updates.",
-        next_step="Nothing at first: the check runs again every 20 minutes. If it stays, the "
-        "worker log line engine_webhook_check_failed says why.",
-    ),
-    "engine_workspace_provisioning_failed": IncidentKind(
-        title="A client's ThinnestAI workspace could not be set up",
-        meaning="After its retries, the client's own workspace could not be found or created "
-        "(credentials, a missing key or ThinnestAI down; not the plan limit).",
-        next_step="Open the client's admin page for the error, fix the cause, then press "
-        "Retry provisioning.",
-    ),
     "outbox_dead_letter": IncidentKind(
         title="Background jobs failed after every retry",
         meaning="Some queued jobs used up all their attempts. The healer puts them back on "
@@ -94,29 +72,6 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         next_step="Confirm with that engine. Do not mark it handled while it still fails: "
         "the healer gives its lines back after 15 quiet minutes.",
     ),
-    "engine_charge_mismatch": IncidentKind(
-        title="Call charges don't match our records",
-        meaning="For some calls, what ThinnestAI charged differs from what we metered by more "
-        "than ₹0.10 or 2%, so the per-minute rate we hold is wrong.",
-        next_step="Ask Pip to fix this: it lists the calls that differ, the rate we hold and "
-        "the rate the charges imply, and prepares the attestation. You type the posted rate, "
-        "before the top-up fee, as read in ThinnestAI's console, and confirm.",
-    ),
-    "engine_charge_unmatched": IncidentKind(
-        title="ThinnestAI's charges could not be matched to our calls",
-        meaning="None of the charged calls in ThinnestAI's call log matched a call we "
-        "metered, so charges are not being checked.",
-        next_step="Ask Pip to look: it counts the calls with and without a recorded charge. "
-        "If metered calls still have none, compare one call's id in Usage → Calls with ours.",
-    ),
-    "engine_call_cost_variance": IncidentKind(
-        title="A call cost differently than we metered",
-        meaning="ThinnestAI's charge for a call, with the wallet top-up fee, differs from our "
-        "metered cost by more than ₹0.10 or 2%.",
-        next_step="Ask Pip to fix this: it shows the call, the rate we hold and the rate the "
-        "charge implies, and prepares the attestation of the posted rate you read in "
-        "ThinnestAI's console. Past calls are not re-priced.",
-    ),
     CALL_MISTAKE_SEEN: IncidentKind(
         title="A mistake on real calls, drafted as a fix for the owner",
         meaning="A real call showed a mistake that the script it was spoken from can cause. "
@@ -127,11 +82,11 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
     ),
     AGENT_VOICE_FAILED: IncidentKind(
         title="Callers could not hear an agent's voice",
-        meaning="ThinnestAI reported the voice failed on a live call. The healer moves the "
+        meaning="A finished call showed the voice failed. The healer moves the "
         "agent to its last working voice (Clear or Studio), tells the owner, and moves it "
         "back once the failed voice is proven working.",
         next_step="Nothing unless it is handed to you. Then check the voice (Studio: our "
-        "Cartesia key and balance in ops Voices; Clear: ThinnestAI's status) and choose.",
+        "Cartesia key and balance in ops Voices; Clear: Sarvam's status) and choose.",
     ),
     AGENT_SILENT_CALL: IncidentKind(
         title="An answered call was silent",
@@ -149,7 +104,7 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         title="Callers hear failures on many agents of one voice",
         meaning="Agents on our Studio voice key, on one Clear voice, or on several voices at "
         "once had calls callers could not hear. One incident for all of them.",
-        next_step="Check Cartesia's status and our key (Studio) or ThinnestAI's status "
+        next_step="Check Cartesia's status and our key (Studio) or Sarvam's status "
         "(Clear). It closes itself once the calls are clean again.",
     ),
     STATUS_POST: IncidentKind(
@@ -208,8 +163,6 @@ def progress(
             return "Dry run: recorded what it would do, changed nothing"
         if outcome == "stood_down":
             return "The owner chose the agent's voice; the healer stood down"
-        if outcome == "verified" and playbook == MONEY_REVIEW:
-            return "Closed automatically: new calls' charges match what we metered"
         if outcome == "verified" and escalated:
             return "Cleared on its own after it was handed to you"
         if outcome == "verified":

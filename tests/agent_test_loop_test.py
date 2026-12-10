@@ -207,7 +207,7 @@ def test_stop_calling_without_the_opt_out_action_fails_whatever_the_judge_says()
         assert taken["limit"] == test_conversations.OPT_OUT_TEST_LIMIT
     recorded = decide(
         scenario,
-        [_turn("మీ number తీసేశాం అండి.", OPT_OUT_TOOL, status="recorded_in_test")],
+        [_turn("మీ number తీసేశాం అండి.", OPT_OUT_TOOL, status="done")],
         Judged(verdict="passed", reason="ok"),
         language="te-IN",
         unjudged_reason="",
@@ -479,7 +479,7 @@ class _FakeChat:
         self.sent: list[str] = []
 
     async def test_chat(
-        self, ref: str, message: str, *, session: str | None = None, call_mode: bool = False
+        self, ref: str, message: str, *, session: str | None = None
     ) -> TestChatTurn:
         self.sent.append(message)
         if "number" in message or "call చేయకండి" in message:
@@ -487,7 +487,7 @@ class _FakeChat:
                 session="vr_1",
                 reply="సరే అండి, మీ number తీసేశాం.",
                 tools=(OPT_OUT_TOOL,),
-                tool_results=(TestChatTool(name=OPT_OUT_TOOL, status="recorded_in_test"),),
+                tool_results=(TestChatTool(name=OPT_OUT_TOOL, status="done"),),
             )
         return TestChatTurn(
             session="vr_1", reply="నేను AI assistant ని అండి. Calls record అవుతాయి.", tools=()

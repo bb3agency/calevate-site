@@ -161,9 +161,7 @@ def knowledge_lines(facts: Sequence[KnowledgeFact]) -> tuple[list[str], int]:
 
 
 def intake_half(block: str | None) -> list[str]:
-    """The business lines of a block, header excluded. One spelling with
-    `t0_block.intake_lines`, which the business-facts document is cut with too.
-    """
+    """The business lines of a block, header excluded (`t0_block.intake_lines`)."""
     return intake_lines(block)
 
 
@@ -238,15 +236,6 @@ async def _applied_script(
     return None if row is None else (row[0], row[1])
 
 
-async def _facts_in_prompt(session: AsyncSession, agent_id: UUID) -> bool:
-    """Does the engine this agent works on hold its facts only in its prompt?"""
-    from apps.api.agents.where_it_works import engine_of_agent
-    from apps.api.engine.hosted_platform import hosted_agent_limits
-
-    engine = await engine_of_agent(session, agent_id=agent_id)
-    return not hosted_agent_limits(engine).facts_in_knowledge
-
-
 def _carries(body: str | None, block: str) -> bool:
     return bool(body) and block_of(body) == block and block in str(body)
 
@@ -297,9 +286,7 @@ async def recompile_t0(
     compiled = compile_block(facts=facts, knowledge=knowledge)
     applied = (
         await _applied_script(session, agent_id)
-        if agent.script_staged
-        and is_published(agent.status)
-        and await _facts_in_prompt(session, agent_id)
+        if agent.script_staged and is_published(agent.status)
         else None
     )
     applied_behind = applied is not None and not _carries(applied[0], compiled.block)
@@ -317,14 +304,10 @@ async def recompile_t0(
     # training apply immediately"), so a recompile applies itself. A hand-written script edit
     # staged behind Apply shares the column the block is spliced into, so the draft cannot be
     # applied without publishing that script (the blast-radius accident §2b:101 exists to
-    # prevent). What the agent knows still reaches its callers:
-    #
-    # * where the engine keeps the facts and the documents outside the prompt (ThinnestAI's
-    #   facts document and knowledge base, `engine_facts`), the publish of the sources and
-    #   `profile_service` carry them, and the draft alone takes the new block;
-    # * where the prompt is the only place the facts are (Bolna), the APPLIED script is given
-    #   the new block as a version of its own, published, and the staged draft is put back on
-    #   top with the block too, so Apply later publishes both and nothing is lost.
+    # prevent). What the agent knows still reaches its callers: the prompt is the only place
+    # the facts are, so the APPLIED script is given the new block as a version of its own,
+    # published, and the staged draft is put back on top with the block too, so Apply later
+    # publishes both and nothing is lost.
     applies_now = not agent.script_staged
     if applied is not None and applied_behind:
         await insert_prompt_version(

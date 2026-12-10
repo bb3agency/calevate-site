@@ -153,7 +153,7 @@ class RouteHolder:
 
     `retiring` is a vendor agent nothing of the agent's names any more: an agent ref, a line
     test holder or an archived line's or campaign's engine agent given back and waiting for
-    its deletion (`workers/engine_workspaces.retire_moved_engine_agent`), which keeps its
+    its deletion (`service.retire_engine_agent`), which keeps its
     route active so the results of its last calls still land. Since D-1019 an agent holds
     no engine agent of its own, so every agent's former ref passes through this state."""
 

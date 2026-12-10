@@ -7,8 +7,7 @@ value OUR row decides and nobody edits for a good reason — the voice and model
 recording, the call cap, caller memory, escalation, call-backs, collected fields, the call
 language, the built-in tools and the hand-over number — and several are compliance or money
 (a built-in tool that dials outside our dial gate, a hand-over to a number nobody chose). So
-they are put back, the way the own-voice-key switch already is, and the sweep alarms naming
-which ones moved.
+they are put back, and the sweep alarms naming which ones moved.
 
 The config compared against is the one a publish RIGHT NOW would send, built by the same
 `service._to_config` and `handoff.spec_for` the publish uses, for `engine_drift_for`'s reason:
@@ -19,13 +18,12 @@ so in the step list and business line the script carries.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 from uuid import UUID
 
 from calevate_shared.engine import AgentConfig, EngineAgentRef
-from calevate_shared.engine_scope import is_customer_workspace, scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -130,21 +128,9 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
 
 
 @runtime_checkable
-class ReportsAnswerSurfaces(Protocol):
-    """An adapter that can say where else a live agent answers besides the phone, for the
-    admin drift panel (`engine/thinnest.ThinnestEngine`). Agents answer the phone only
-    (founder decision F1, 12 Oct 2026, superseding D-720), so anything listed here is the
-    `surfaces` drift the settings sweep repairs."""
-
-    async def answer_surfaces(self, ref: EngineAgentRef) -> list[str]:
-        """Plain names of the places besides the phone it answers, e.g. "WhatsApp"."""
-        ...
-
-
-@runtime_checkable
 class ReconcilesAgentSettings(Protocol):
     """An adapter that can compare a live agent's call settings with a config and repair
-    them (`ThinnestEngine`, `BolnaEngine`)."""
+    them (`BolnaEngine`)."""
 
     async def settings_drift(self, ref: EngineAgentRef, cfg: AgentConfig) -> list[str]:
         """The labels (`AGENT_SETTING_LABELS`) whose live value differs from `cfg`'s."""
@@ -163,36 +149,6 @@ class SettingsCheck:
     drifted: tuple[str, ...]
     #: Every drifted setting was written back.
     repaired: bool
-
-
-async def _voice_as_workspace_holds(
-    session: AsyncSession,
-    engine: object,
-    *,
-    row: Mapping[str, object],
-    config: AgentConfig,
-    workspace: str,
-) -> AgentConfig:
-    """`config` with its voice as the customer `workspace` names it. When that workspace
-    does not list our clone (`shared_clone_not_listed`: the clone was deleted, or the plan
-    lists no shared clones) the voice is left out of the comparison rather than the whole
-    check skipped, so recording, the call cap, the hand-over and every other setting are
-    still compared and repaired, and no repair sends a voice id the workspace cannot hold.
-    The voice itself is the withdrawn-voice alarm's (`workers/engine_reconciliation`)."""
-    from apps.api.agents.shared_clones import SHARED_CLONE_NOT_LISTED, voice_in_workspace
-
-    try:
-        return await voice_in_workspace(
-            session,
-            engine,
-            catalogue_voice=row.get("engine_voice_id"),
-            config=config,
-            workspace=workspace,
-        )
-    except ProblemError as exc:
-        if exc.code != SHARED_CLONE_NOT_LISTED:
-            raise
-        return config.model_copy(update={"engine_voice_id": None})
 
 
 async def _arm_config(
@@ -295,14 +251,6 @@ async def check_agent_settings(
                 )
                 handoff, _duty = await spec_for(session, dict(row))
                 config = _to_config(tenant_id, held, engine=engine, handoff=handoff)
-            # In a client's workspace one of our clones is spoken under the id that
-            # workspace lists for it, as the publish sent it (`shared_clones`). An agent
-            # still on a pre-D-797 copy reads as voice drift and is repaired onto it.
-            workspace = scope_of(engine_agent_ref)
-            if is_customer_workspace(workspace):
-                config = await _voice_as_workspace_holds(
-                    session, engine, row=row, config=config, workspace=str(workspace)
-                )
         drifted = await settings.settings_drift(engine_agent_ref, config)
     except ProblemError as exc:
         log.info(
@@ -326,7 +274,6 @@ async def check_agent_settings(
 __all__ = [
     "AGENT_SETTING_LABELS",
     "ReconcilesAgentSettings",
-    "ReportsAnswerSurfaces",
     "SettingsCheck",
     "check_agent_settings",
 ]

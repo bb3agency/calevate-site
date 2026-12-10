@@ -2,9 +2,7 @@
 
 A leaf module because its callers sit on opposite sides of an import cycle:
 `agents/t0.py` (which imports `agents/service.py` to republish), `agents/service.py`
-itself, which on an engine that holds business facts in its knowledge base publishes the
-script WITHOUT the block (`engine/hosted_platform.HostedAgentLimits.facts_in_knowledge`),
-and `agents/script_builder.py`, which carries the current block into every builder save
+itself, and `agents/script_builder.py`, which carries the current block into every builder save
 (`agents/starters.py` imports it from under `agents/lifecycle.py`).
 
 A section runs from its header line to the next line starting with `[` at column 0, the
@@ -60,20 +58,6 @@ def intake_lines(block: str | None) -> list[str]:
         lines = lines[1:]
     boundary = max((i for i, line in enumerate(lines) if line == T0_KNOWLEDGE_MARKER), default=None)
     return lines[:boundary] if boundary is not None else lines
-
-
-def facts_without_knowledge(block: str | None) -> str | None:
-    """`block` with its "Published knowledge:" half removed, or None if nothing is left.
-
-    For an engine that holds business facts as a knowledge document (`agents/engine_facts.py`):
-    each published source already reaches that engine as its own document (`kb/service.py`),
-    so a facts document carrying the knowledge half too would hand the engine every source
-    twice, and a withdrawn source would survive in the facts copy until the next publish.
-    """
-    lines = [line for line in intake_lines(block) if line.strip()]
-    if not lines:
-        return None
-    return "\n".join([T0_HEADER, *lines])
 
 
 def without_block(body: str) -> str:
@@ -178,7 +162,6 @@ __all__ = [
     "T0_HEADER",
     "T0_KNOWLEDGE_MARKER",
     "block_of",
-    "facts_without_knowledge",
     "intake_lines",
     "splice_t0_block",
     "with_knowledge_of",
