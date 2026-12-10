@@ -145,9 +145,7 @@ async def _close_whole(
     session: AsyncSession, row: CallRow, *, seconds: int | None = None, recorded: bool = False
 ) -> None:
     """Settle a transferred call at the caller's whole leg, the person's part included: what the
-    client is billed for, as on a line the other engine rents us
-    (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/phone-numbers.md`, "A
-    transferred call"). What our loop's part and each leg cost is `pipeline._transferred_line`."""
+    client is billed for. What our loop's part and each leg cost is `pipeline._transferred_line`."""
     length = row.carrier_s or seconds
     if length is None and row.answered_at is not None:
         over = row.carrier_over_at or datetime.now(UTC)

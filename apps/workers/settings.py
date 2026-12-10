@@ -1285,10 +1285,7 @@ CRON_JOBS = [
     # and changes nothing, deliberately (see the job).
     _cron(
         traced_job(healer_sweep(reconcile_engine_numbers)),
-        walk=bounded(
-            "one vendor listing per workspace (developer and each active client workspace) "
-            "against one read per tenant"
-        ),
+        walk=bounded("one vendor listing against one read per tenant"),
         hour={7},
         minute={35},
         max_tries=WORKER_MAX_TRIES,

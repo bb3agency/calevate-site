@@ -19,7 +19,6 @@ from calevate_shared.calling_window import ist_wall_clock
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
-from apps.api.agents.workspace_slots import SLOTS_FULL_CODES
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
@@ -116,10 +115,6 @@ CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
 #: Ended at the promised time with the gate's own sentence, which names the fix, rather than
 #: retried for two hours and shown as run out of time.
 _SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE})
-
-#: Said after a full workspace's refusal (`campaigns/engine_agent.hold_for_direct_call`): the
-#: call-back is over, and this is how the owner still reaches the person.
-CALL_BACK_NOW_STEP = "Once one is free, press Call back now on the call they asked on."
 
 
 async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
@@ -318,30 +313,12 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
                 blocked += 1
                 log.warning("callback_hold_failed", extra={"code": code})
-                if isinstance(exc, ProblemError) and code in SLOTS_FULL_CODES:
-                    # Freeing a setup is the owner's decision, so the promise ends now in
-                    # words naming what to free, not two hours later as run out of time.
-                    record_compliance_block(rule=code)
-                    await callbacks.settle(
-                        session,
-                        callback.id,
-                        status="refused",
-                        rule=code,
-                        reason=" ".join(
-                            part
-                            for part in (exc.detail, exc.remediation, CALL_BACK_NOW_STEP)
-                            if part
-                        ),
-                    )
-                    if step_call is not None:
-                        await follow_up_runner.call_refused(session, step_call, rule=code)
-                else:
-                    await callbacks.defer(
-                        session,
-                        callback.id,
-                        rule=code,
-                        reason=_WAIT_REFUSALS.get(code, DIAL_FAILED_REASON),
-                    )
+                await callbacks.defer(
+                    session,
+                    callback.id,
+                    rule=code,
+                    reason=_WAIT_REFUSALS.get(code, DIAL_FAILED_REASON),
+                )
                 continue
 
             link = callbacks.link_callback_to_call(

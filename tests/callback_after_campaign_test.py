@@ -24,17 +24,10 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import service as agents_service
 from apps.api.agents.dial_through import (
     dial_through,
     hold_for_dial,
     lead_campaign_resolves_sql,
-)
-from apps.api.agents.workspace_slots import (
-    DIRECT_CALL_LEAD,
-    ENGINE_AGENT_ALLOWANCE_FULL_RULE,
-    EngineAgentAllowanceFull,
-    SlotHolder,
 )
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import engine_agent
@@ -46,7 +39,7 @@ from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.api.follow_ups import runner
 from apps.workers import callbacks as callback_worker
-from apps.workers.callbacks import CALL_BACK_NOW_STEP, dispatch_due_callbacks
+from apps.workers.callbacks import dispatch_due_callbacks
 from apps.workers.campaign_engine_agents import _retire_unneeded
 from calevate_shared.calling_window import IST
 from sqlalchemy import text
@@ -274,44 +267,11 @@ async def test_a_called_off_call_back_and_a_stopped_campaigns_never_dial() -> No
     assert await _held_ref(tenant_id, stopped) is None
 
 
-# --- 4. a full workspace is said at the call-back's time ----------------------------------
+# --- 4. a call-back that can never go ---------------------------------------------------
 
 
-async def test_no_free_setup_ends_the_call_back_at_its_time_naming_what_to_free(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id = await _employee()
-    campaign_id = await _campaign(tenant_id, agent_id, status="completed")
-    callback_id = await _due(tenant_id, agent_id, campaign_id)
-    holders = [
-        SlotHolder(kind="campaign", id=uuid7(), name="Other", removing=False),
-        SlotHolder(kind="inbound_line", id=uuid7(), name="Front desk", removing=False),
-    ]
-
-    async def _full(*_a: Any, **_k: Any) -> None:
-        raise ProblemError.business_rule(
-            ENGINE_AGENT_ALLOWANCE_FULL_RULE,
-            "Starting needs a free calling setup.",
-            extensions=EngineAgentAllowanceFull(context="start", limit=2, holders=holders),
-        )
-
-    monkeypatch.setattr(agents_service, "_refuse_if_allowance_full", _full)
-
-    outcome = await dispatch_due_callbacks(tenant_id, slots=5)
-
-    assert outcome["dialled"] == 0
-    row = await _row(tenant_id, callback_id)
-    assert row["status"] == "refused", "a full workspace was left to run out of time"
-    assert row["last_refusal_rule"] == ENGINE_AGENT_ALLOWANCE_FULL_RULE
-    reason = str(row["last_refusal_reason"])
-    assert reason.startswith(f"{DIRECT_CALL_LEAD} Your account can have 2, and both are in use")
-    assert "stop a campaign" in reason.lower() and reason.endswith(CALL_BACK_NOW_STEP)
-    assert await _held_ref(tenant_id, campaign_id) is None
-
-
-@pytest.mark.parametrize("refusal", ["full", "nothing_to_ring_through"])
 async def test_a_follow_ups_call_back_that_can_never_go_ends_its_follow_up(
-    monkeypatch: pytest.MonkeyPatch, refusal: str
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The run hears the reason now, rather than waiting on a call nobody will place."""
     tenant_id, agent_id = await _employee()
@@ -324,22 +284,8 @@ async def test_a_follow_ups_call_back_that_can_never_go_ends_its_follow_up(
         k=runner.callback_key(run_id, "s1", 0),
         c=callback_id,
     )
-    if refusal == "full":
-
-        async def _full(*_a: Any, **_k: Any) -> None:
-            raise ProblemError.business_rule(
-                ENGINE_AGENT_ALLOWANCE_FULL_RULE,
-                "Starting needs a free calling setup.",
-                extensions=EngineAgentAllowanceFull(context="start", limit=2, holders=[]),
-            )
-
-        monkeypatch.setattr(agents_service, "_refuse_if_allowance_full", _full)
-        rule = ENGINE_AGENT_ALLOWANCE_FULL_RULE
-    else:
-        await _exec(
-            tenant_id, "UPDATE campaigns SET archived_at = now() WHERE id = :c", c=campaign_id
-        )
-        rule = NO_ASSIGNMENT_RULE
+    await _exec(tenant_id, "UPDATE campaigns SET archived_at = now() WHERE id = :c", c=campaign_id)
+    rule = NO_ASSIGNMENT_RULE
     ended: list[tuple[UUID, str]] = []
 
     async def _refused(_session: Any, ref: runner.CallbackRef, *, rule: str) -> None:

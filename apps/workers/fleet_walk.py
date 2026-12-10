@@ -163,7 +163,6 @@ def bounded(cost: str) -> WalkShape:
 # stops at the same place, so the clients past the cut are never reached however often the
 # job runs. `WalkCursor` keeps, per walk, the last tenant a pass reached, and the next pass
 # starts after it and wraps round, so consecutive truncated passes cover the whole fleet.
-# `workspace_walk` keeps its vendor-workspace cursor the same way, through this class.
 #
 # In Redis, as a hint rather than a record: a lost cursor restarts the rotation at the
 # first tenant and skips nothing, and an unreachable Redis degrades to the id order these

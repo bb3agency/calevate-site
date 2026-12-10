@@ -7,20 +7,16 @@ Four jobs, one walk over the accounts that have an engine agent routed:
   this catches any status change that did not pass through them, the test holder of a
   campaign that never started once it has sat unused for `TEST_HOLDER_IDLE`, and an ended
   campaign's engine agent held for one direct call once no call is on it
-  (`campaigns/engine_agent.give_back_unneeded`, which the call-back tick runs too). Each one
-  held is one of the workspace's few agents (`thinnest_agents_per_workspace`). A scheduled
+  (`campaigns/engine_agent.give_back_unneeded`, which the call-back tick runs too). A scheduled
   campaign holds none (D-1010): one published when its start was set, before D-1010, or a
   test holder made while it waits, is retired on the same idle rule, and the start makes
   it again when it fires. `TEST_HOLDER_IDLE` is also what keeps this off a start firing
   now, whose engine agent is minutes old when the campaign turns running.
 * **Retire a draft line's idle test holder.** A draft line's test call is rung through an
-  engine agent of its own, made in our developer workspace (D-1018), whose 100 agents every
-  account's test calls share, or in the client's own when it tests from its own number
-  (D-1020); one unused for `TEST_HOLDER_IDLE` is retired wherever it is, and the next test
-  call makes it again.
-* **Retire an agent's idle client-workspace test copy.** A paying account with a number of
-  its own tests an agent through a test copy in its own workspace (D-1020), which holds one
-  of that workspace's engine agents; one unused for `TEST_HOLDER_IDLE` is given back
+  engine agent of its own (D-1018); one unused for `TEST_HOLDER_IDLE` is retired, and the next
+  test call makes it again.
+* **Retire an agent's idle test copy.** A paying account with a number of its own tests an
+  agent through a test copy (D-1020); one unused for `TEST_HOLDER_IDLE` is given back
   (`agents/service.retire_idle_client_test_copies`), and the next test call makes it again.
 * **Give an agent its own script back.** Before D-1003, Start put the campaign's script ON
   the agent as a new prompt version noted "Campaign: <name>" and marked the campaign

@@ -878,7 +878,7 @@ async def read_engine_payload(key: str) -> bytes | None:
     """An archived engine document (`archive_payload`), or None when it is GONE.
 
     `read_kb_object`'s contract on the other prefix. Its one reader rebuilds a snapshot for
-    a call the engine will not serve by id (an inbound ThinnestAI call, D-678), where the
+    a call the engine will not serve by id (`engine_delivery.post_call_truth`), where the
     archived signed delivery is the only record left.
     """
     if not key.startswith(f"{ENGINE_PAYLOAD_PREFIX}/"):
