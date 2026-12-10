@@ -201,7 +201,7 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
   bundled, BYOK platform fee unpublished — selected by D-31 and deleted by D-639; Trikon ₹5/min
   all-in (no public API, no BYOK); Bolti ₹6/min; Ringg ₹6/min (no BYOK); ThinnestAI ₹1.5/min —
   retired on vendor risk by D-31, adopted as the engine by D-678 (6 Oct 2026), and taken out
-  when it closed (D-1124); Bolna is the production engine. Non-India platforms are not competitive for us:
+  when it closed (D-1124); our own call loop on Plivo is the production engine and Bolna the backup (D-1125). Non-India platforms are not competitive for us:
   **Vapi** eliminated (₹4.40/min hosting fee survives BYOK + no India region),
   Retell ₹8–12, Bland unusable in India, ElevenLabs ₹7–10.5. Our own orchestration loop was
   built (D-592), removed (D-763) and built again beside Bolna when ThinnestAI announced its end (D-1097).
@@ -356,7 +356,7 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 
 ## 10. Assumptions Log (all remaining assumptions — everything else is decided/verified)
 
-A-1 WITHDRAWN with Bolna (D-639). Bolna is the engine again (D-1097, D-1124); the published
+A-1 WITHDRAWN with Bolna (D-639). Bolna is an engine again, the backup to our own loop (D-1097, D-1125); the published
     parts of a minute reach money only through an operator's attestation (§6.2).
 A-2 WITHDRAWN with the rented engine (D-639): it was about that vendor's bundled voices.
 A-3 WITHDRAWN: the Telugu ear test is now OPERATIONS §2 gate T-6 (R-10).

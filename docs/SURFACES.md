@@ -735,7 +735,7 @@ referrers and browser history (hard rule 6).
 
 ## 3. Integration Layer (our site ⇄ engine [Bolna, D-31]) — DECIDED doctrine
 
-> Bolna is the production engine (D-1097, D-1124). Its webhooks arrive at voice-runtime's
+> Our own call loop is the production engine and Bolna the backup (D-1097, D-1125). Bolna's webhooks arrive at voice-runtime's
 > `/hooks/v1/engine/{engine}` route (`apps/voice-runtime/webhook_routes.py`), and its in-call
 > actions reach the api at `/v1/worker/engine-actions/bolna/<tool>`. Our own loop's carrier
 > callbacks arrive at voice-runtime too (`carrier_routes.py`). The doctrine below — verify,
