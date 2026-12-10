@@ -33,7 +33,6 @@ from sqlalchemy import text
 from tests.conftest import fund_wallet
 from tests.engine_choice_test import (  # noqa: F401 - pytest fixtures
     _agent,
-    _clear,
     _set_columns,
     attested,
     no_webhook,
@@ -60,7 +59,7 @@ def alarms(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, str]]]:
 async def _paid_client(hosted_rows: CatalogueRows) -> tuple[UUID, UUID, str]:
     """A paying client, and one hosted voice."""
     tenant_id, agent_id = await _agent()
-    voice = await _clear(hosted_rows)
+    voice = await hosted_rows.add("engine")
     await _set_columns(tenant_id, agent_id, voice, None)
     await fund_wallet(UUID(str(tenant_id)))
     return UUID(str(tenant_id)), UUID(str(agent_id)), voice

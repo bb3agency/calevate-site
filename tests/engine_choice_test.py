@@ -124,11 +124,6 @@ async def _publish(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
         return await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
 
 
-async def _clear(rows: CatalogueRows, **kw: Any) -> str:
-    """A Clear voice as we sell it: a Sarvam one."""
-    return await rows.add("engine", vendor_id=f"sarvam-v3-{uuid.uuid4().hex[:8]}", **kw)
-
-
 async def _choose(engine: FakeEngine | None = None, *, for_publish: bool = False, **kw: Any) -> str:
     async with tenant_session(uuid.uuid4()) as session:
         return await engine_choice.require_engine_choice(
@@ -146,7 +141,7 @@ async def test_no_voice_yet_is_priced_as_the_clear_minute(attested: set[str]) ->
 async def test_a_clear_voice_meters_at_the_clear_minute_and_a_studio_voice_at_its_own(
     attested: set[str], hosted_rows: CatalogueRows
 ) -> None:
-    clear = await _clear(hosted_rows)
+    clear = await hosted_rows.add("engine")
     studio = await hosted_rows.add("byok")
     assert await _choose(voice_id=clear, model_id=None) == CLEAR
     assert await _choose(voice_id=studio, model_id=None, for_publish=True) == STUDIO
@@ -176,11 +171,11 @@ async def test_a_choice_that_is_not_allowed_is_refused_by_name(
     elif case == "missing":
         voice = "engine:not-in-the-table"
     elif case == "disabled":
-        voice = await _clear(hosted_rows, state="disabled")
+        voice = await hosted_rows.add("engine", state="disabled")
     elif case == "not_added":
-        voice = await _clear(hosted_rows, origin="synced")
+        voice = await hosted_rows.add("engine", origin="synced")
     elif case == "withdrawn":
-        voice = await _clear(hosted_rows, withdrawn=True)
+        voice = await hosted_rows.add("engine", withdrawn=True)
     with pytest.raises(ProblemError) as caught:
         await _choose(voice_id=voice, model_id=model_id)
     assert caught.value.code == code
@@ -195,9 +190,9 @@ async def test_our_own_model_is_not_a_choice_of_the_engines(attested: set[str]) 
 async def test_a_held_voice_is_kept_while_usable_and_priced(
     attested: set[str], hosted_rows: CatalogueRows
 ) -> None:
-    disabled = await _clear(hosted_rows, state="disabled")
-    archived = await _clear(hosted_rows, state="archived")
-    withdrawn = await _clear(hosted_rows, withdrawn=True)
+    disabled = await hosted_rows.add("engine", state="disabled")
+    archived = await hosted_rows.add("engine", state="archived")
+    withdrawn = await hosted_rows.add("engine", withdrawn=True)
     for voice in (disabled, archived):
         assert await _choose(voice_id=voice, model_id=None, held_voice_id=voice) == CLEAR
     with pytest.raises(ProblemError) as gone:
@@ -213,7 +208,7 @@ async def test_an_unpriced_rung_is_refused_as_unpriced(
     attested: set[str], hosted_rows: CatalogueRows
 ) -> None:
     attested.discard(CLEAR)
-    voice = await _clear(hosted_rows)
+    voice = await hosted_rows.add("engine")
     with pytest.raises(ProblemError) as caught:
         await _choose(voice_id=voice, model_id=None)
     assert caught.value.code == engine_choice.VOICE_TIER_UNPRICED
@@ -254,7 +249,7 @@ async def test_publish_sends_a_clear_voice_kept_off_our_key_and_meters_the_clear
     attested: set[str], no_webhook: None, hosted_rows: CatalogueRows
 ) -> None:
     tenant_id, agent_id = await _agent()
-    voice = await _clear(hosted_rows)
+    voice = await hosted_rows.add("engine")
     await _set_columns(tenant_id, agent_id, voice, None)
     with selected(HostingEngine()) as engine:
         ref = await _publish(tenant_id, agent_id)
@@ -287,7 +282,7 @@ async def test_a_rung_switch_is_a_field_change_on_the_same_agent(
     """D-688: switching Clear to Studio updates the engine's agent in place; its number and
     knowledge stay where they are."""
     tenant_id, agent_id = await _agent()
-    clear = await _clear(hosted_rows)
+    clear = await hosted_rows.add("engine")
     studio = await hosted_rows.add("byok")
     await _set_columns(tenant_id, agent_id, clear, None)
     with selected(HostingEngine()) as engine:
@@ -306,7 +301,7 @@ async def test_a_publish_the_platform_holds_on_the_wrong_key_is_not_applied(
     """A Clear agent the platform still holds on our Cartesia key would bill at the Studio
     rate: the read-back refuses it."""
     tenant_id, agent_id = await _agent()
-    voice = await _clear(hosted_rows)
+    voice = await hosted_rows.add("engine")
     await _set_columns(tenant_id, agent_id, voice, None)
     engine = HostingEngine()
     real_create = engine.create_agent
@@ -333,7 +328,7 @@ async def test_publish_refuses_no_voice_and_a_withdrawn_voice_before_any_vendor_
     code: str,
 ) -> None:
     tenant_id, agent_id = await _agent()
-    voice = None if withdrawn is None else await _clear(hosted_rows, withdrawn=True)
+    voice = None if withdrawn is None else await hosted_rows.add("engine", withdrawn=True)
     await _set_columns(tenant_id, agent_id, voice, None)
     with selected(HostingEngine()) as engine, pytest.raises(ProblemError) as caught:
         await _publish(tenant_id, agent_id)
@@ -347,7 +342,7 @@ async def test_an_agent_keeps_a_voice_no_longer_offered_and_is_republished_on_it
 ) -> None:
     """D-880: an operator stopping a voice stops new choices, not the agents already on it."""
     tenant_id, agent_id = await _agent()
-    voice = await _clear(hosted_rows, state=state)
+    voice = await hosted_rows.add("engine", state=state)
     await _set_columns(tenant_id, agent_id, voice, None)
     with selected(HostingEngine()) as engine:
         ref = await _publish(tenant_id, agent_id)
@@ -363,8 +358,8 @@ async def test_a_voice_no_longer_offered_cannot_be_chosen_anew_but_can_be_kept(
     """On a draft and on a ready agent (republished by the edit, D-876) alike: switching to a
     disabled voice is refused before the write, and re-sending the voice it holds is not."""
     tenant_id, agent_id = await _agent()
-    held = await _clear(hosted_rows, state="disabled")
-    other = await _clear(hosted_rows, state="disabled")
+    held = await hosted_rows.add("engine", state="disabled")
+    other = await hosted_rows.add("engine", state="disabled")
     await _set_columns(tenant_id, agent_id, held, None)
     if status == "paused":
         async with tenant_session(tenant_id) as session:
@@ -442,7 +437,7 @@ async def test_a_draft_stores_a_valid_choice_and_refuses_an_invalid_one(
     attested: set[str], hosted_rows: CatalogueRows
 ) -> None:
     tenant_id, agent_id = await _agent()
-    voice = await _clear(hosted_rows)
+    voice = await hosted_rows.add("engine")
     with selected(HostingEngine()):
         async with tenant_session(tenant_id) as session:
             await lifecycle.update_agent(

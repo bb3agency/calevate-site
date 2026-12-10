@@ -42,16 +42,12 @@ from tests.hosted_voice_fakes import (
     WAV,
     CatalogueRows,
     HostingEngine,
+    clear_vendor_id,
     selected,
 )
 
 #: The engine `HostingEngine` answers as; the sync files withdrawals under it.
 ENGINE = "bolna"
-
-
-def _clear_id() -> str:
-    """A vendor id of a Sarvam Clear voice, the only platform voice we sell."""
-    return f"sarvam-v3-{uuid.uuid4().hex[:8]}"
 
 
 def _client() -> AsyncClient:
@@ -124,7 +120,7 @@ async def _entry(voice_id: str) -> PlatformVoiceCatalogEntry:
 async def test_a_refresh_reads_the_hosted_lists_and_never_list_voices(
     hosted_rows: CatalogueRows,
 ) -> None:
-    vendor_id = _clear_id()
+    vendor_id = clear_vendor_id()
     hosted_rows.track(f"engine:{vendor_id}")
     engine = HostingEngine(
         hosted=[HostedVoice(voice_id=vendor_id, label="Priya", source="engine", language="hi")],
@@ -240,7 +236,7 @@ async def test_our_voice_provider_not_answering_keeps_the_clear_voices_it_read(
     from apps.api.engine.vendor_http import EngineRejectedError
 
     monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
-    vendor_id = _clear_id()
+    vendor_id = clear_vendor_id()
     hosted_rows.track(f"engine:{vendor_id}")
     engine = HostingEngine(hosted=[HostedVoice(voice_id=vendor_id, label="P", source="engine")])
 
@@ -384,9 +380,7 @@ async def test_a_client_cannot_reach_the_panel() -> None:
 async def test_add_then_enable_puts_a_voice_on_offer(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    voice = await hosted_rows.add(
-        "engine", origin="synced", state="disabled", label="Rakesh", vendor_id=_clear_id()
-    )
+    voice = await hosted_rows.add("engine", origin="synced", state="disabled", label="Rakesh")
     with selected(HostingEngine()):
         async with _client() as http:
             refused = await http.patch(
@@ -445,11 +439,11 @@ async def test_every_agent_on_a_voice_counts_and_an_archive_waits_for_none(
 ) -> None:
     """D-880, production 24 Oct 2026: a voice a READY agent used read "Not in use" and was
     archived from under it. Every non-deleted agent counts, by use, in every account."""
-    voice = await hosted_rows.add("engine", label="Anusha", vendor_id=_clear_id())
+    voice = await hosted_rows.add("engine", label="Anusha")
     await _agent_on(voice, status="live", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Ravi")
     await _agent_on(voice, status="paused", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Anjali")
     await _agent_on(voice, status="draft", ref=None, name="Meena")
-    unused = await hosted_rows.add("engine", label="Spare", vendor_id=_clear_id())
+    unused = await hosted_rows.add("engine", label="Spare")
     with selected(HostingEngine()):
         async with _client() as http:
             listed = await http.get("/v1/ops/voices/hosted", headers=admin)
@@ -493,7 +487,7 @@ async def test_every_agent_on_a_voice_counts_and_an_archive_waits_for_none(
 async def test_a_withdrawn_voice_cannot_be_added(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    voice = await hosted_rows.add("engine", origin="synced", withdrawn=True, vendor_id=_clear_id())
+    voice = await hosted_rows.add("engine", origin="synced", withdrawn=True)
     with selected(HostingEngine()):
         async with _client() as http:
             response = await http.post(
@@ -505,9 +499,7 @@ async def test_a_withdrawn_voice_cannot_be_added(
 async def test_an_added_voice_with_a_preview_says_enable_next(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    voice = await hosted_rows.add(
-        "engine", origin="synced", state="disabled", preview=True, vendor_id=_clear_id()
-    )
+    voice = await hosted_rows.add("engine", origin="synced", state="disabled", preview=True)
     with selected(HostingEngine()):
         async with _client() as http:
             added = await http.post(
@@ -640,7 +632,7 @@ async def _refresh_on(engine: HostingEngine, admin: dict[str, str]) -> dict[str,
 
 
 def _voice(*, label: str = "V") -> HostedVoice:
-    return HostedVoice(voice_id=_clear_id(), label=label, source="engine")
+    return HostedVoice(voice_id=clear_vendor_id(), label=label, source="engine")
 
 
 async def test_a_refresh_counts_the_clear_voices_and_says_why_studio_was_not_read(

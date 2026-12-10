@@ -27,7 +27,7 @@ from apps.api.engine.catalogue import (
     VoiceCloneSample,
 )
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.own_stack import CLEAR_PROVIDER
+from apps.api.engine.own_stack import CLEAR_PROVIDER, clear_voice_id
 from calevate_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 from sqlalchemy import text
 
@@ -187,6 +187,14 @@ def selected(instance: FakeEngine) -> Iterator[FakeEngine]:
         engine_module._instances.update(previous)
 
 
+def clear_vendor_id() -> str:
+    """A fresh vendor id of a Sarvam Clear voice, the only platform voice we sell, in the shape
+    `own_stack.clear_voice_id` gives one."""
+    vendor = clear_voice_id("bulbul:v3", f"t{uuid.uuid4().hex[:12]}")
+    assert vendor is not None
+    return vendor
+
+
 class CatalogueRows:
     """Writes hosted catalogue rows for one test and removes them afterwards."""
 
@@ -208,7 +216,9 @@ class CatalogueRows:
         # The band Clear is sold on by default (D-792); a test about another band names it.
         band: str | None = "studio",
     ) -> str:
-        vendor = vendor_id or f"t{uuid.uuid4().hex[:12]}"
+        vendor = vendor_id or (
+            clear_vendor_id() if source == "engine" else f"t{uuid.uuid4().hex[:12]}"
+        )
         voice_id = hosted_voice_id(source, vendor)
         self.ids.append(voice_id)
         async with admin_session() as session:

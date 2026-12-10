@@ -24,7 +24,6 @@ from calevate_shared.invisible_text import plain_joins
 from sqlalchemy import text
 from tests.engine_choice_test import (  # noqa: F401 - pytest fixtures
     _agent,
-    _clear,
     attested,
     no_webhook,
 )
@@ -71,7 +70,7 @@ async def _live_agent(
     """A live "both" agent on a voice of `source`, notices on and a script edit staged;
     returns what the engine was last sent."""
     tenant_id, agent_id = (UUID(str(v)) for v in await _agent())
-    voice = await (_clear(rows) if source == "engine" else rows.add("byok"))
+    voice = await (rows.add("engine") if source == "engine" else rows.add("byok"))
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE agents SET engine_voice_id = :v, direction = 'both' WHERE id = :aid"),
@@ -125,7 +124,7 @@ async def test_a_voice_change_sends_only_the_voice(
     held = await engine.get_agent(ref)
     opening = await _placed_call_opening(tenant_id, agent_id, engine)
     pointers = await _pointers(tenant_id, agent_id)
-    new_voice = await (_clear(hosted_rows) if after == "engine" else hosted_rows.add("byok"))
+    new_voice = await (hosted_rows.add("engine") if after == "engine" else hosted_rows.add("byok"))
 
     with selected(engine):
         async with tenant_session(tenant_id) as session:
