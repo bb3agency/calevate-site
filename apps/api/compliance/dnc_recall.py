@@ -76,8 +76,8 @@ async def enqueue_dnc_recall(
 
 #: Outbound dials of the session's tenant the vendor accepted and has not been asked to
 #: stop, narrowed to `:ids` when given. `ringing` is matched so the worker's read of the
-#: vendor, not our row, decides whether a dial has rung (a ThinnestAI row stays `queued`
-#: while it rings). The other predicates are `queued_dial_scan`'s.
+#: vendor, not our row, decides whether a dial has rung. The other predicates are
+#: `queued_dial_scan`'s.
 _ERASURE_DIALS_SQL = (
     "SELECT id FROM calls WHERE direction = 'outbound' AND status IN ('queued', 'ringing') "
     "AND recall_requested_at IS NULL AND engine_call_id NOT LIKE 'local:%' "

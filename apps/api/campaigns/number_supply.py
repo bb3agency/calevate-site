@@ -68,7 +68,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import service as agents_service
 from apps.api.agents.models import series_for_e164
 from apps.api.billing.number_rental import record_number_rental
-from apps.api.campaigns.engine_numbers import engine_number_provider
 from apps.api.campaigns.last_number import refuse_last_number
 from apps.api.campaigns.provisioning import (
     PURCHASABLE_SERIES,
@@ -78,10 +77,8 @@ from apps.api.compliance.trial_access import refuse_trial_numbers
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_ZONE
 from apps.api.engine import acting_on, engine_named, number_holder_in_reach
-from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES
 
 log = get_logger(__name__)
 
@@ -327,25 +324,8 @@ async def release_number(
     if row is None:
         raise ProblemError.not_found("Number")
     e164, series, provider, engine_number_ref, engine_owned, released_at, tenant_id = row
-    # A number the voice platform holds is released in the workspace its handle names
-    # (`engine_number_purchase.release_engine_number`), which also stops our rental; this
-    # path would release it without either check.
     holder_name = engine_holding(provider)
     in_reach = number_holder_in_reach(provider)
-    if (
-        in_reach
-        and provider is not None
-        and (
-            provider == engine_number_provider()
-            or (holder_name in WORKSPACE_ENGINES and get_settings().engine != "fake")
-        )
-    ):
-        raise ProblemError.business_rule(
-            "number_released_in_voice_workspace",
-            "This number is held by the voice platform, so it is released from the client's "
-            "voice workspace, not here.",
-            remediation="Use Release on the number in the Numbers on the voice platform panel.",
-        )
     if not engine_owned:
         raise ProblemError.business_rule(
             "number_not_ours_to_release",

@@ -96,7 +96,6 @@ async def test_each_caller_is_listed_once_per_agent_by_the_last_four_digits() ->
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["memory_on"] is True
-    assert body["engine_memory_clearable"] is False
     [row] = body["callers"]
     assert row["last4"] == phone[-4:]
     assert row["calls"] == 2
@@ -135,7 +134,6 @@ async def test_forget_files_the_erasure_for_that_caller_and_claims_nothing_of_th
         first = await http.post(f"{BASE}/{call_id}/forget", headers=_headers(token, slug))
         again = await http.post(f"{BASE}/{call_id}/forget", headers=_headers(token, slug))
     assert first.status_code == 201, first.text
-    assert first.json()["engine_memory_cleared"] is False
     assert again.status_code == 200
     assert again.json()["already_open"] is True
     assert phone not in first.text

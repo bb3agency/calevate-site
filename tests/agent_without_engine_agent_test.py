@@ -24,7 +24,6 @@ from uuid import UUID
 import pytest
 from apps.api.agents import engine_limits, lifecycle, publishing
 from apps.api.agents import service as agents_service
-from apps.api.campaigns import engine_numbers
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
@@ -268,60 +267,6 @@ async def test_the_compliance_silence_unbinds_and_restores_a_ref_less_agents_lin
         )
     assert restored == "restored"
     assert engine.inbound_agent_for("num_truth_1") == line_ref
-
-
-# --- 4. number moves -------------------------------------------------------------------------
-
-
-async def test_a_number_move_decides_from_the_clients_workspace_for_a_ref_less_agent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id, _ = await _tenant()
-
-    async def workspace(session: Any, tid: UUID) -> str | None:
-        return "org_client_wpb" if tid == tenant_id else None
-
-    monkeypatch.setattr(engine_numbers, "resolve_workspace", workspace)
-    async with tenant_session(tenant_id) as session:
-        assert await engine_numbers._agent_in_other_workspace(
-            session, number_ref="919000000001", agent_id=agent_id
-        ), "a platform-held number was not seen as outside the client's workspace"
-        assert not await engine_numbers._agent_in_other_workspace(
-            session, number_ref="919000000001@org_client_wpb", agent_id=agent_id
-        )
-        await engine_numbers.assert_same_workspace(
-            session, number_ref="919000000001@org_client_wpb", agent_id=agent_id
-        )
-        with pytest.raises(ProblemError) as refused:
-            await engine_numbers.assert_same_workspace(
-                session, number_ref="919000000001", agent_id=agent_id
-            )
-    assert refused.value.code == "engine_number_other_workspace"
-
-    monkeypatch.setattr(engine_numbers, "resolve_workspace", lambda *_: _none())
-    async with tenant_session(tenant_id) as session:
-        assert not await engine_numbers._agent_in_other_workspace(
-            session, number_ref="919000000001", agent_id=agent_id
-        ), "an agent answering nowhere refused a number"
-
-
-async def _none() -> None:
-    return None
-
-
-@pytest.mark.usefixtures("no_own_engine_agent")
-async def test_a_lines_engine_agent_is_this_clients_and_not_another_clients() -> None:
-    _fresh_engine()
-    tenant_id, agent_id, _ = await _live_agent()
-    other_tenant, _other_agent, _ = await _tenant()
-    line_ref = await put_line_live(tenant_id=tenant_id, line_id=await _line(tenant_id, agent_id))
-
-    async with tenant_session(tenant_id) as session:
-        assert await engine_numbers._is_this_clients_agent(session, line_ref, tenant_id=tenant_id)
-    async with tenant_session(other_tenant) as session:
-        assert not await engine_numbers._is_this_clients_agent(
-            session, line_ref, tenant_id=other_tenant
-        )
 
 
 # --- 5. the healer ---------------------------------------------------------------------------

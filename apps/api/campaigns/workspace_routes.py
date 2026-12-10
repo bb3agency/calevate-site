@@ -60,7 +60,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
-from apps.api.engine.thinnest_numbers import digits
+from apps.api.engine.number_shapes import digits
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import uploads as kb_uploads
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
@@ -1555,7 +1555,7 @@ async def test_call_items(rows: Iterable[Any]) -> list[CampaignTestCallItem]:
         line = row[7]
         if own_line is None and line is not None and str(row[2]) in _LIVE_CALL_STATUSES:
             engine = engine_for(str(row[5]))
-            if isinstance(engine, EndsSomeCalls):
+            if engine is not None and isinstance(engine, EndsSomeCalls):
                 key = (engine.name, digits(str(line)))
                 if key not in on_own_account:
                     on_own_account[key] = await _platform_line_carrier(engine, str(line))
@@ -1661,7 +1661,7 @@ async def end_campaign_test_call(
     if str(row[1]) not in _LIVE_CALL_STATUSES:
         return
     engine = engine_for(str(row[0]))
-    if not isinstance(engine, HangsUpCalls):
+    if engine is None or not isinstance(engine, HangsUpCalls):
         raise ProblemError.business_rule(
             "call_not_endable", "This call can't be ended from here. Hang up on your phone."
         )

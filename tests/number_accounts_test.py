@@ -17,7 +17,6 @@ from typing import Any
 import pytest
 from apps.api.agents.trial_calls import trial_calling_ready
 from apps.api.campaigns import new_number_papers, number_accounts
-from apps.api.campaigns.engine_numbers import lend_trial_line
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
@@ -277,8 +276,6 @@ async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account
     number = _e164()
     monkeypatch.setattr(get_settings(), "trial_caller_number", number)
     assert trial_calling_ready()
-    # Nothing to lend: any of our agents there may call out on it.
-    assert await lend_trial_line("bolna:agent")
     # And it is never offered to a client.
     await platform_line("trial_caller_number", number)
     _hold(monkeypatch, engines["bolna"], number)
@@ -286,7 +283,6 @@ async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account
 
 
 async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert settings_not_followed("thinnest") == frozenset()
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
     assert {"loudness", "emotion", "waits_for_hello"} <= settings_not_followed("bolna")
     assert "background_sound" not in settings_not_followed("bolna")

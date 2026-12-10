@@ -325,19 +325,18 @@ RECALLED_DIALS_KEY: Final = "booked_dials_recall_requested"
 UNIDENTIFIED_OUTCOME: Final = "unidentified_caller_not_matchable"
 
 #: THE VOICE PLATFORM THAT RUNS THE CALL. Our record of the call (call row, turns, outcome)
-#: is in our database and the erasure reaches it. ThinnestAI deletes one call's recording,
-#: transcript, summary and collected fields on request (`snapshots/2026-10-15/pages/
-#: api-reference/post-call/delete-call-content.md:443-533`), so every erasure asks it per
-#: call, in whichever workspace holds the call (D-798). `DELETE /contacts/{id}` is
-#: workspace-wide, so the person's contact entry is erased only in the client's own
-#: workspace (D-691). Asked after the erasure commits, through the outbox; the proof's
-#: `voice_platform` sentence and the `voice_engine` task carry the outcome.
+#: is in our database and the erasure reaches it. Bolna documents no deletion of one call:
+#: its only deletion is a whole agent with "ALL agent data including all batches, all
+#: executions" (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/
+#: delete.md`), which would erase every other caller of that agent. So each erasure writes
+#: to its support address quoting the call ids (`processor_erasure.MANUAL_ERASURE_ENGINES`),
+#: and the `voice_engine_manual` task carries the answer.
 #:
 #: The PROOF's `engine_deletion: "unconfirmed_pending_vendor_api"` is a separate, durable
 #: wire token and is not renamed (hard rule 4 forbids back-filling proofs already issued).
 #: This value is the REGISTER's, rendered fresh on every read, so changing it changes
 #: `limitations_version` and nothing stored.
-ENGINE_OUTCOME: Final = "deletion_requested_per_call"
+ENGINE_OUTCOME: Final = "deletion_requested_in_writing"
 
 #: The speech and language processors, which the register did not name at all until D-433.
 #: Sarvam receives the call audio and the RAW transcript (the first post-call extraction
@@ -355,8 +354,8 @@ PROCESSOR_OUTCOME: Final = "not_reached_no_api"
 #: needs to tell "we hold this deliberately" from "this expires shortly".
 BACKUP_OUTCOME: Final = "expires_with_backup"
 
-#: THE TELEPHONE CARRIER, where the call's audio terminates: ThinnestAI's, or the client's
-#: own phone company for a number the client brought. We hold no account with it, so no
+#: THE TELEPHONE CARRIER, where the call's audio terminates: the voice platform's, or the
+#: client's own phone company for a number the client brought. We hold no account with it, so no
 #: route of ours deletes what it keeps. Its own word rather than `PROCESSOR_OUTCOME`, which
 #: is the speech and language vendors' single entry.
 TELEPHONY_OUTCOME: Final = "not_reached_no_carrier_api"
@@ -470,12 +469,9 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "The conversation itself runs on a third-party voice platform. Calevate's own record "
     "of each call — the call itself, the transcript and the outcome — is in Calevate's "
     "database and is erased by this request. The voice platform keeps its own record of "
-    "the call. Where the platform holds this business's calls in a workspace of the "
-    "business's own, the person's record there is erased too, recordings included, and the "
-    "certificate says the erasure was requested and where its outcome is recorded. Where "
-    "it does not, the record is not deleted there — the platform's only deletion would "
-    "remove the person's history for every business sharing the account — and the "
-    "certificate says the copy expires with the platform plan's retention period.",
+    "the call and offers no way to delete one call, so a written request naming these calls "
+    "is sent to it; the certificate says so, and the platform's answer is recorded on the "
+    "erasure task.",
     "Two further processors handle what is said on a call and are not reached by this "
     "request either: the speech service that turns the call audio into text, and the "
     "language model that produces the agent's replies. Neither publishes a way for us "
@@ -708,32 +704,23 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "The conversation itself runs on a third-party voice platform. Calevate's own "
             "record of each call — the call itself, the transcript and the outcome — is in "
             "Calevate's database and was erased by this request. The voice platform keeps "
-            "its own copy of each call, and this request asks it to delete that copy call "
-            "by call: the recording, the transcript, the summary and the details collected "
-            "on the call. The platform keeps only the fact of the call, its length and its "
-            "cost. In a workspace of the business's own on that platform the person's "
-            "contact entry is erased too; in a workspace shared with other businesses it is "
-            "not, because erasing it there would remove the person's history with every "
-            "business sharing it. The deletion is asked once this request completes, "
-            "except where Calevate does not yet hold its own copy of a connected call's "
-            f"recording that is still inside the {RECORDING_FLOOR_DAYS}-day floor: that "
-            "call's copy, and the contact entry, are asked deleted once Calevate holds its "
-            "copy or the floor has passed, so no recording the floor keeps is destroyed at "
-            "the platform before Calevate holds it. The platform may take a few nights to "
-            "remove a recording it was still writing. Do not tell the data principal that "
-            "copy is gone until the task for this request says the platform confirmed it."
+            "its own copy of each call: the recording, the transcript and the call's "
+            "details. It offers no way to delete one call; its only deletion removes an "
+            "agent together with every call that agent ever took, which would erase other "
+            "people's calls too. So a written request naming these calls is sent to the "
+            "platform once this request completes, asking it to delete them and confirm in "
+            "writing. Do not tell the data principal that copy is gone until the task for "
+            "this request records the platform's confirmation."
         ),
         # `apps/web/src/lib/legal/subprocessors.ts` is the client-facing copy this entry
-        # must agree with. Per-call deletion: snapshots/2026-10-15/pages/api-reference/
-        # post-call/delete-call-content.md:443-533; the contact delete is workspace-wide
-        # (D-691).
+        # must agree with. Bolna's deletion: bolna-findings/snapshots/2026-12-02/pages/docs/
+        # api-reference/agent/v2/delete.md; its support address: getting-help.md:49.
         authority=(
             "DPDP §8(7) storage limitation and §12(3) erasure, read against the voice "
-            "platform's published API documentation: it deletes one call's content on "
-            "request and confirms each deletion, and its deletion of a person applies to a "
-            "whole workspace. A deletion term in our contract with that platform is still "
-            "being sought; until it is signed, the platform's documentation is the only "
-            "commitment behind it."
+            "platform's published API documentation, which offers no deletion of one call. "
+            "A deletion term in our contract with that platform is still being sought; "
+            "until it is signed, the written request and the platform's answer are the "
+            "only record behind it."
         ),
     ),
     ErasureLimitation(

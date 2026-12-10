@@ -1,16 +1,15 @@
-"""The client's own phone numbers on the voice platform: verify, details, buy, release (D-693).
+"""The client's own phone numbers on the voice platform: status, search, buy, release (D-1097).
 
-On a deployment where each client has its own voice workspace, or on Bolna (D-1097), a client
-buys its numbers here, in its own business name: verify the business (KYC, D-692), have its
-business details approved, then pick a city, search, see OUR monthly price, buy, and point the
-number at an agent. Every gate is `engine_number_purchase.purchase_readiness`, the same one the
-admin console reads. On Bolna our team sends the business details from New numbers
+A client buys its numbers here, in its own business name: verify the business (KYC, D-692),
+have its business details approved, then pick a city, search, see OUR monthly price, buy, and
+point the number at an agent. Every gate is `engine_number_purchase.purchase_readiness`, the
+same one the admin console reads. Our team sends the business details from New numbers
 (`new_number_papers`), and this screen reads where they stand (`bolna_own_numbers`).
 
 WHITE-LABEL. Nothing a client reads here names the voice platform, its plans or its
 prices: the price is the attested Calevate rate, never the vendor's `monthlyPrice`.
 
-`org:manage` for anything that spends money or sends the business's details; `org:read` for
+`org:manage` for anything that spends money; `org:read` for
 the screens, so support impersonating a client can read them.
 """
 
@@ -28,11 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.first_payment import has_paid
 from apps.api.billing.number_rental import RentalOutcome
 from apps.api.billing.service import refuse_json_float
-from apps.api.campaigns import engine_numbers
-from apps.api.campaigns.engine_business_details import (
-    RESUBMITTABLE,
-    submit_business_details,
-)
+from apps.api.campaigns import bolna_own_numbers
 from apps.api.campaigns.engine_number_purchase import (
     PurchaseStep,
     clients_buy_numbers,
@@ -60,8 +55,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest_numbers import BusinessDetails, digits
-from apps.api.tenancy.engine_workspace import engine_has_workspaces
+from apps.api.engine.number_shapes import digits
 
 log = get_logger(__name__)
 
@@ -112,25 +106,17 @@ class OwnNumbersStatusOut(BaseModel):
     #: restricting_trial`): `running` while test calls may still be placed, `ended` once its
     #: days or free minutes are used. None when nothing restricts the account.
     trial: TrialStage | None
-    #: `add_credit` (on a trial), `workspace` (being set up), `verify_business`,
-    #: `business_details`, `price`, `ready`.
+    #: `add_credit` (on a trial), `verify_business`, `business_details`, `price`, `ready`.
     step: PurchaseStep | None
     blocker: str | None
-    #: `pending`, `active`, `plan_limit`, `failed`, ... — `active` means set up.
-    account_setup: str | None
     kyc_status: str | None
-    #: The business-details application: `none`, `submitted`, `accepted`, `rejected`,
-    #: `suspended`, `expired`, `draft` or `unknown`; None before anything was sent. Also
-    #: `needs_gst` where our team sends them: the business has no GST registration on record,
-    #: which that application needs.
+    #: The business-details application our team sends: `none`, `needs_gst` (no GST
+    #: registration on record, which the application needs), `submitted`, `accepted`,
+    #: `rejected` or `unknown`; None before the business is verified.
     business_status: str | None
-    #: Who sends the business details: `client` (the button below) or `us` (our team).
-    business_details_by: Literal["client", "our_team"] = "client"
     #: On a rejected application, what to correct.
     business_review_note: str | None
     business_submitted_at: datetime | None
-    #: The details may be sent (again) now: verified business, application not live.
-    can_send_business_details: bool
     #: What a number costs this account each month, in rupees, when numbers are on sale.
     inr_per_month: str | None
 
@@ -152,12 +138,10 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
             trial=trial,
             step=None,
             blocker=None,
-            account_setup=None,
             kyc_status=None,
             business_status=None,
             business_review_note=None,
             business_submitted_at=None,
-            can_send_business_details=False,
             inr_per_month=None,
         )
     readiness = await purchase_readiness(
@@ -165,76 +149,21 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
         tenant_id=principal.tenant_id,
         application_read=await refresh_bolna_application(principal.tenant_id),
     )
-    from apps.api.tenancy.engine_workspace import read_workspace_state
-
-    state = await read_workspace_state(session, principal.tenant_id)
-    sends = readiness.business_details_by == "client"
     return OwnNumbersStatusOut(
         available=True,
         paid=paid,
         trial=trial,
         step=readiness.step,
         blocker=readiness.blocker,
-        account_setup=readiness.workspace_status,
         kyc_status=readiness.kyc_status,
         business_status=readiness.business_status,
         business_review_note=readiness.business_review_note,
         business_submitted_at=readiness.business_submitted_at,
-        business_details_by=readiness.business_details_by,
-        can_send_business_details=(
-            sends
-            and state.active
-            and readiness.kyc_verified
-            and (readiness.business_status is None or readiness.business_status in RESUBMITTABLE)
-        ),
         inr_per_month=(
             str(readiness.client_inr_per_month)
             if readiness.client_inr_per_month is not None
             else None
         ),
-    )
-
-
-class BusinessDetailsSentOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    business_status: str
-    business_review_note: str | None
-
-
-@router.post(
-    "/business-details",
-    response_model=BusinessDetailsSentOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Send the verified business details for phone numbers (again, after a rejection)",
-    description=(
-        "Sends the business's verified legal name, GST status and certificate, as recorded "
-        "under Verify your business, for approval for phone numbers. Refused with "
-        "`business_details_kyc_not_verified` until the business is verified. Approval "
-        "usually takes a few minutes; read it from the status."
-    ),
-)
-async def send_business_details(request: Request, principal: NumberBuyer) -> BusinessDetailsSentOut:
-    assert principal.tenant_id is not None
-    if not engine_has_workspaces():
-        raise _off()
-    tenant_id = principal.tenant_id
-
-    async def audit_sent(session: AsyncSession, details: BusinessDetails) -> None:
-        await write_audit(
-            session,
-            action="numbers.business_details_sent",
-            actor=principal,
-            tenant_id=tenant_id,
-            object_type="organization",
-            object_id=str(tenant_id),
-            ip=client_request_ip(request),
-            summary={"status": details.status},
-        )
-
-    details = await submit_business_details(tenant_id, audit=audit_sent)
-    return BusinessDetailsSentOut(
-        business_status=details.status, business_review_note=details.review_note
     )
 
 
@@ -251,13 +180,13 @@ class CityOut(BaseModel):
     openapi_extra=permission_meta("org:read"),
     summary="The cities numbers can be searched in",
 )
-async def own_number_cities(session: Session, principal: NumberViewer) -> list[CityOut]:
+async def own_number_cities(principal: NumberViewer) -> list[CityOut]:
     assert principal.tenant_id is not None
     if not clients_buy_numbers():
         raise _off()
     return [
         CityOut(name=c.name, available=c.available)
-        for c in await engine_numbers.available_cities(session, principal.tenant_id)
+        for c in await bolna_own_numbers.available_cities()
     ]
 
 
@@ -276,22 +205,19 @@ class AvailableOwnNumbersOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     numbers: list[AvailableOwnNumberOut]
-    #: Pass back as `cursor` for the next page; None when there are no more.
-    next_cursor: str | None
 
 
 @router.get(
     "/available",
     response_model=AvailableOwnNumbersOut,
     openapi_extra=permission_meta("org:read"),
-    summary="Numbers this account could buy, a page at a time, at its monthly price",
+    summary="Numbers this account could buy, at its monthly price",
 )
 async def own_numbers_available(
     session: Session,
     principal: NumberViewer,
     city: Annotated[str | None, Query(max_length=60)] = None,
     pattern: Annotated[str | None, Query(pattern=r"^[0-9]{1,10}$")] = None,
-    cursor: Annotated[str | None, Query(pattern=r"^[0-9]{1,9}$")] = None,
 ) -> AvailableOwnNumbersOut:
     assert principal.tenant_id is not None
     if not clients_buy_numbers():
@@ -301,9 +227,7 @@ async def own_numbers_available(
         tenant_id=principal.tenant_id,
         application_read=await refresh_bolna_application(principal.tenant_id),
     )
-    page = await engine_numbers.search_available(
-        session, principal.tenant_id, city=city, pattern=pattern, cursor=cursor
-    )
+    page = await bolna_own_numbers.search_available(city=city, pattern=pattern)
     price = (
         str(readiness.client_inr_per_month) if readiness.client_inr_per_month is not None else None
     )
@@ -311,8 +235,7 @@ async def own_numbers_available(
         numbers=[
             AvailableOwnNumberOut(number=n.number, e164=n.e164, city=n.city, inr_per_month=price)
             for n in page.numbers
-        ],
-        next_cursor=page.next_cursor,
+        ]
     )
 
 
@@ -560,7 +483,7 @@ async def release_own_number(
     assert principal.tenant_id is not None
     async with tenant_session(principal.tenant_id) as session:
         released = await release_engine_number(
-            session, tenant_id=principal.tenant_id, number_id=number_id, by_admin=False
+            session, tenant_id=principal.tenant_id, number_id=number_id
         )
         if released:
             await write_audit(

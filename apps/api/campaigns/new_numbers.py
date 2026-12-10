@@ -55,7 +55,6 @@ from apps.api.engine.number_papers import (
 from apps.api.forwarding import service as forwarding
 from apps.api.forwarding.testing import forwarding_calls_ready
 from apps.api.reliability.service import enqueue_outbox
-from apps.api.tenancy.engine_workspace import engine_has_workspaces
 
 Step = Literal[
     "business",
@@ -550,7 +549,7 @@ async def given(session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engi
     """A client was given a number on an account of ours: its journey goes on from there, and the
     number it stands in for is remembered so the client pays one rent
     (`billing/number_rental.covered_by_old_number`)."""
-    if engine_has_workspaces(engine) or engine not in ENGINE_NUMBER_PROVIDER:
+    if engine not in ENGINE_NUMBER_PROVIDER:
         return
     await start(session, tenant_id=tenant_id)
     await session.execute(

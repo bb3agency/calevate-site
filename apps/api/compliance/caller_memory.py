@@ -1,15 +1,12 @@
 """Whether an agent may remember its callers: the switch's gates, not the memory.
 
-`agents.caller_memory_enabled` is followed in one of two ways. ThinnestAI keeps the memory
-itself (D-973): its `voice.pastConversations` is published as `recap` or `fresh`
-(`engine/thinnest.py`). On our own keys the engine keeps none, so each call brings what our own
-calls with that person said, read at that moment (`crm/caller_lookup.earlier_calls`, D-1098),
-and switching memory off or erasing the caller stops it at the next call. This module holds
-what decides whether the switch may be on and whether it counts: the SPDI refusal (D-507(b)),
-the owner's versioned statement (D-513, D-900, D-971), and `MEMORY_ON_SQL`, the one predicate
-every reader of the switch uses. It also lists the callers those agents may remember
-(`remembered_callers`, W7.3), from our own calls: ThinnestAI offers no per-contact list yet
-(Q6), and elsewhere our calls are the memory.
+`agents.caller_memory_enabled` is followed by our own calls: the engine keeps no memory, so
+each call brings what our own calls with that person said, read at that moment
+(`crm/caller_lookup.earlier_calls`, D-1098), and switching memory off or erasing the caller stops it
+at the next call. This module holds what decides whether the switch may be on and whether it counts:
+the SPDI refusal (D-507(b)), the owner's versioned statement (D-513, D-900, D-971), and
+`MEMORY_ON_SQL`, the one predicate every reader of the switch uses. It also lists the callers those
+agents may remember (`remembered_callers`, W7.3), from our own calls, which are the memory.
 
 Our own store of notes is retired (D-973): nothing writes or reads `caller_memories` or
 `calls.caller_memory_state` any more. Rows written before then are still erased by DPDP
@@ -169,12 +166,11 @@ _PARTY: Final = (
 )
 _PARTY_LEAD: Final = "LEFT JOIN leads pl ON pl.id = c.lead_id AND pl.deleted_at IS NULL"
 
-#: WHO THE AGENTS MAY REMEMBER, FROM OUR OWN CALLS. The engine keeps the memory (D-973) and
-#: has no documented way to list or delete it per contact (ThinnestAI Q6, unanswered), so
-#: this lists the callers an agent whose memory is on now (`MEMORY_ON_SQL`) has spoken to,
-#: one row per caller and agent: what it may remember, not what it holds. Whether the
-#: switch was on for each earlier call is not recorded anywhere, so it is not asked.
-#: The number leaves as its last four digits only (the Find rule, `crm/find.py`).
+#: WHO THE AGENTS MAY REMEMBER, FROM OUR OWN CALLS (D-1098): this lists the callers an agent
+#: whose memory is on now (`MEMORY_ON_SQL`) has spoken to, one row per caller and agent: what it may
+#: remember, not what it holds. Whether the switch was on for each earlier call is not recorded
+#: anywhere, so it is not asked. The number leaves as its last four digits only (the Find
+#: rule, `crm/find.py`).
 _REMEMBERED_CALLERS_SQL: Final = (
     "WITH party AS ("
     " SELECT c.id, c.agent_id, COALESCE(c.started_at, c.created_at) AS at,"

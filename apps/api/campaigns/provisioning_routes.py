@@ -1,10 +1,10 @@
 """The client's own surface for a phone number it holds: who it is registered to, and which
 agent answers it.
 
-Clients buy numbers in their own business name, in their own customer workspace (D-693),
-so the routes that let a client browse and buy a number through Calevate
-(`GET /v1/numbers/available`, `POST /v1/numbers/holder`, `POST /v1/numbers/purchase`) are
-retired; the number service behind them keeps its own gate (`campaigns/number_catalog.py`).
+Clients buy numbers in their own business name on `/v1/numbers/own` (D-1097), so the
+routes that let a client browse and buy a number through Calevate (`GET /v1/numbers/available`,
+`POST /v1/numbers/holder`, `POST /v1/numbers/purchase`) are retired; the number service behind
+them keeps its own gate (`campaigns/number_catalog.py`).
 
 **KYC GATES ACTIVATION.** A number cannot be given to an agent until its holder is
 verified, and binding to an agent is the only thing that puts a number on a handset in

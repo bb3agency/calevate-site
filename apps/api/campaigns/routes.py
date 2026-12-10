@@ -21,7 +21,6 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from calevate_shared.carrier import engine_holding
 from calevate_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 from calevate_shared.extraction import GoalVerdict
 from fastapi import APIRouter, Depends, Query, Request
@@ -55,7 +54,6 @@ from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import MAX_OFFSET, Instant, Strict
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.session import tenant_session
-from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
 
@@ -452,14 +450,11 @@ class CampaignPageOut(Strict):
 #:
 #: `custom` is stored as `campaign_contacts.custom` jsonb AND sent with every call placed for
 #: the contact as Place Call variables, which the agent reads on its THIS CALL lines and as
-#: `{{column}}` (D-905, `calevate_shared.engine.contact_call_variables`). ThinnestAI takes
-#: up to 20 variables and cuts each value at 150 characters (docs.thinnest.ai api-reference/
-#: calls/place-call `variables`, read 27 Oct 2026). Both halves were bounded only by the 2 MiB
-#: body cap, so
-#: one `POST` of 5,000 contacts could durably store — and later speak from — megabytes of
-#: caller-authored text. Storage growth decided by a caller is the same defect the list
-#: ceilings above answer, seen from the write side; text that reaches a PROMPT is the
-#: worse half, because an unbounded value is the most useful shape an injection can take.
+#: `{{column}}` (D-905, `calevate_shared.engine.contact_call_variables`). Both halves were
+#: bounded only by the 2 MiB body cap, so one `POST` of 5,000 contacts could durably store — and
+#: later speak from — megabytes of caller-authored text. Storage growth decided by a caller is the
+#: same defect the list ceilings above answer, seen from the write side; text that reaches a PROMPT
+#: is the worse half, because an unbounded value is the most useful shape an injection can take.
 #:
 #: The numbers follow the house precedent for the other caller-supplied map in this repo
 #: (`ingest.service.MAX_MAPPING_ENTRIES` / `MAX_MAPPING_FIELD_LEN`), sized for what these
@@ -838,8 +833,7 @@ class NumberOut(Strict):
     #: (`campaigns/number_catalog.assign_number_to_agent`).
     activated: bool = False
     #: Will `POST /v1/numbers/own/{id}/release` accept it from this account? Only a number
-    #: rented in this account's own calling account; one we lent it for testing, or a line
-    #: on another carrier, is not the client's to give up.
+    #: the client bought itself; one an operator gave it stays an operator's to take back.
     releasable: bool = False
     #: Can this number carry the platform's outgoing calls? The launch gate's own predicate
     #: (`service.number_dial_refusal`), so the campaign picker offers only numbers a launch
@@ -935,7 +929,7 @@ async def list_numbers(
                 "SELECT n.id, n.e164, n.series, n.dlt_status, n.engine_owned, "
                 "n.agent_id, n.direction, n.client_inr_per_month, "
                 "n.activated_at IS NOT NULL, n.provider, n.engine_number_ref, "
-                # What answers it, as `engine_numbers._ATTACHMENT_SQL` reads it: a live
+                # What answers it, as `engine_numbers.answers_calls` reads it: a live
                 # line's own engine agent, else the agent's own (D-997, D-1019).
                 "COALESCE(CASE WHEN l.published_at IS NOT NULL THEN l.engine_agent_ref END, "
                 "a.engine_agent_ref), a.status, "
@@ -954,9 +948,6 @@ async def list_numbers(
         )
     ).all()
     holding = outbound_number_provider()
-    own_workspace: str | None = None
-    if any(engine_holding(r[9]) in WORKSPACE_ENGINES for r in rows):
-        own_workspace = (await read_workspace_state(session, principal.tenant_id)).workspace_id
     held = await number_holds.held_numbers(session)
     bought_on_bolna = (
         await bolna_own_numbers.bought_by_client(session)
@@ -997,14 +988,7 @@ async def list_numbers(
                 places_calls=not on_hold and service.number_dial_refusal(r[9], r[6]) is None,
                 held=on_hold,
                 release_at=held.get(r[0]),
-                releasable=(
-                    engine_holding(r[9]) in WORKSPACE_ENGINES
-                    and bool(r[10])
-                    and engine_numbers.releasable_by(
-                        str(r[10]), own_workspace=own_workspace, by_admin=False
-                    )
-                )
-                or r[0] in bought_on_bolna,
+                releasable=r[0] in bought_on_bolna,
             )
         )
     return out

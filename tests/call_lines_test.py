@@ -1,9 +1,7 @@
 """How many calls one client may have at once (founder decision F7, 12 Oct 2026).
 
-Calevate's default (2 paying, 1 on a free trial) and an operator's choice; the paying client's
-own workspace is sent the value when provisioned and when it changes, read back, and repaired
-by the daily sweep; a free trial's cap is held by our dial gate, which counts the client's own
-calls in progress and no one else's.
+Calevate's default (2 paying, 1 on a free trial) and an operator's choice; a free trial's cap
+is held by our dial gate, which counts the client's own calls in progress and no one else's.
 """
 
 from __future__ import annotations
@@ -16,16 +14,14 @@ from apps.api.billing.trials import start_trial
 from apps.api.compliance.service import check_dispatch
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import tenant_session
 from apps.api.tenancy.call_lines import (
     CALL_LINES_BUSY_RULE,
-    CALL_LINES_SYNC_JOB,
     call_lines_blocker,
     read_call_lines,
     set_call_lines,
 )
 from apps.api.tenancy.call_lines_routes import call_lines_confirmation, router
-from apps.workers import engine_workspaces
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -46,28 +42,6 @@ def _client() -> AsyncClient:
 async def _on_trial(tenant_id: uuid.UUID) -> None:
     async with tenant_session(tenant_id) as session:
         await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None)
-
-
-async def _sync_jobs(tenant_id: uuid.UUID) -> int:
-    async with untenanted_session() as session:
-        return int(
-            (
-                await session.execute(
-                    text(
-                        "SELECT count(*) FROM outbox_messages WHERE job = :job "
-                        "AND payload->>'tenant_id' = :tid"
-                    ),
-                    {"job": CALL_LINES_SYNC_JOB, "tid": str(tenant_id)},
-                )
-            ).scalar_one()
-        )
-
-
-@pytest.fixture
-def on_thinnest(monkeypatch: pytest.MonkeyPatch) -> None:
-    from apps.api.core.settings import get_settings
-
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
 
 
 # --- the value -----------------------------------------------------------------------
@@ -96,7 +70,7 @@ async def test_the_column_holds_its_range() -> None:
                 )
 
 
-async def test_an_operator_sets_it_and_the_workspace_is_owed_it(on_thinnest: None) -> None:
+async def test_an_operator_sets_it() -> None:
     tenant_id, _agent, _h = await _tenant()
     headers = await _operator()
     async with _client() as client:
@@ -120,22 +94,13 @@ async def test_an_operator_sets_it_and_the_workspace_is_owed_it(on_thinnest: Non
         )
         assert set_.status_code == 200, set_.text
         assert set_.json()["call_lines"] == 4 and set_.json()["source"] == "organization"
-        assert await _sync_jobs(tenant_id) == 1
-        # The same value again moves nothing and owes nothing.
-        await client.put(
-            f"/v1/admin/organizations/{tenant_id}/call-lines",
-            headers=headers,
-            json={"call_lines": 4},
-        )
-        assert await _sync_jobs(tenant_id) == 1
-        # Back to the default, which is a different number: owed again.
+        # Back to the default.
         cleared = await client.put(
             f"/v1/admin/organizations/{tenant_id}/call-lines",
             headers=headers,
             json={"call_lines": None},
         )
         assert cleared.json()["call_lines"] == 2
-        assert await _sync_jobs(tenant_id) == 2
 
         bad = await client.put(
             f"/v1/admin/organizations/{tenant_id}/call-lines",
@@ -186,95 +151,6 @@ async def test_one_clients_value_is_invisible_to_another() -> None:
             )
         ).all()
     assert seen == []
-
-
-# --- a paying client's own workspace ---------------------------------------------------
-
-
-class _Customers:
-    def __init__(self, held: int | None) -> None:
-        self.held = held
-        self.sent: list[tuple[str, int]] = []
-
-    async def read_customer_call_lines(self, workspace_id: str) -> int | None:
-        return self.held
-
-    async def set_customer_call_lines(self, workspace_id: str, lines: int) -> int:
-        self.sent.append((workspace_id, lines))
-        self.held = lines
-        return lines
-
-
-async def _with_workspace(tenant_id: uuid.UUID) -> str:
-    workspace = f"org_{uuid.uuid4().hex[:20]}"
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO tenant_engine_workspaces (id, tenant_id, engine, external_ref, "
-                "workspace_id, status, created_at, updated_at) VALUES (:id, :tid, 'thinnest', "
-                ":ref, :ws, 'active', now(), now())"
-            ),
-            {"id": uuid.uuid4(), "tid": tenant_id, "ref": f"calevate-{tenant_id}", "ws": workspace},
-        )
-    return workspace
-
-
-async def test_the_job_sends_the_value_to_the_clients_own_workspace(
-    on_thinnest: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    tenant_id, _agent, _h = await _tenant()
-    customers = _Customers(held=None)
-    monkeypatch.setattr(engine_workspaces, "thinnest_customers", lambda: customers)
-    payload: dict[str, Any] = {"tenant_id": str(tenant_id)}
-    # No workspace yet: nothing to send (a trial's cap is the dial gate's).
-    assert await engine_workspaces.sync_engine_call_lines({}, payload) == "no_workspace"
-    workspace = await _with_workspace(tenant_id)
-    assert await engine_workspaces.sync_engine_call_lines({}, payload) == "set"
-    assert customers.sent == [(workspace, 2)]
-    async with tenant_session(tenant_id) as session:
-        await set_call_lines(session, tenant_id=tenant_id, lines=3)
-        # A7-06: saved, and not yet held by the workspace.
-        assert (await read_call_lines(session, tenant_id=tenant_id)).engine_state == "applying"
-    await engine_workspaces.sync_engine_call_lines({}, payload)
-    assert customers.sent[-1] == (workspace, 3)
-    async with tenant_session(tenant_id) as session:
-        state = await read_call_lines(session, tenant_id=tenant_id)
-    assert state.engine_state == "applied" and state.applied == 3
-    assert state.applied_at is not None
-
-
-async def test_the_sweep_repairs_a_value_changed_in_the_vendors_console(
-    on_thinnest: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    tenant_id, _agent, _h = await _tenant()
-    workspace = await _with_workspace(tenant_id)
-    customers = _Customers(held=2)
-    raised: list[str] = []
-    monkeypatch.setattr(engine_workspaces, "thinnest_customers", lambda: customers)
-    monkeypatch.setattr(engine_workspaces, "alert", lambda _stage, code, **_kw: raised.append(code))
-    assert await engine_workspaces._call_lines_leg(tenant_id, workspace, repair=True) == "in_step"
-    assert customers.sent == []
-    assert raised == []
-    customers.held = 10
-    assert await engine_workspaces._call_lines_leg(tenant_id, workspace, repair=True) == "repaired"
-    assert customers.sent == [(workspace, 2)]
-    # A7-06: drift is an alarm an operator sees, not only a log line.
-    assert raised == ["engine_call_lines_drift"]
-
-
-async def test_a_new_workspace_is_owed_its_call_lines(on_thinnest: None) -> None:
-    tenant_id, _agent, _h = await _tenant()
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO tenant_engine_workspaces (id, tenant_id, engine, external_ref, "
-                "status, created_at, updated_at) VALUES (:id, :tid, 'thinnest', :ref, "
-                "'pending', now(), now())"
-            ),
-            {"id": uuid.uuid4(), "tid": tenant_id, "ref": f"calevate-{tenant_id}"},
-        )
-    await engine_workspaces._activate(tenant_id, f"org_{uuid.uuid4().hex[:20]}")
-    assert await _sync_jobs(tenant_id) == 1
 
 
 # --- a free trial: our dial gate -------------------------------------------------------

@@ -18,8 +18,9 @@ from calevate_shared.config import SELECTABLE_ENGINES
 NumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 
 #: The providers an operator may record a NEW number under: a client's own Plivo connection
-#: (Model B) or a number held on the engine.
-RecordableNumberProvider = NumberProvider
+#: (Model B) or a number held on an engine we run. `thinnest` stays in `NumberProvider` for the
+#: rows the retired platform left (D-1124) and is never recorded again.
+RecordableNumberProvider = Literal["plivo", "bolna", "pipecat"]
 
 #: The provider a number must carry to be presented, or answered, on an engine: each dials and
 #: answers on its own account, so a number one of them holds does nothing on another (D-678,

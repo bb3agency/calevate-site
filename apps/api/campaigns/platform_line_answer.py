@@ -1,7 +1,6 @@
 """Someone ringing Calevate's test numbers back on Bolna hears what they are (D-1097).
 
-On ThinnestAI the shared trial number keeps a never-answering line agent that plays our message
-(`engine_numbers.converge_trial_line`). Bolna has no such agent: a number is answered by an agent
+Bolna has no agent that only plays a message: a number is answered by an agent
 mapped to it or by nothing, and its documents do not say what a caller to an unmapped number
 hears (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/inbound/agent.md`,
 `inbound/receiving-calls.md`). So while the console switch `bolna_trial_line_answers` is on, a
@@ -39,8 +38,8 @@ from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import committed_value
 from apps.api.db.session import untenanted_session
 from apps.api.engine import known_engine
+from apps.api.engine.number_shapes import digits
 from apps.api.engine.sarvam_voices import every_language_voice
-from apps.api.engine.thinnest_numbers import digits
 
 log = get_logger(__name__)
 
@@ -50,8 +49,8 @@ SWITCH_KEY: Final = "bolna_trial_line_answers"
 #: queues a convergence (`ops/config_service.CONVERGE_LINE_ANSWER_JOB`).
 CONVERGE_ON_KEYS: Final = frozenset({SWITCH_KEY, *PLATFORM_LINE_KEYS})
 
-#: The only engine with this agent: ThinnestAI has its own line agent, and our own loop refuses
-#: a call to a platform line itself (`worker/voice_service`).
+#: The only engine with this agent: our own loop refuses a call to a platform line itself
+#: (`worker/voice_service`).
 _ENGINE: Final = "bolna"
 
 #: The engine agent's name on Bolna. Its tag is derived from the fixed identity below, so it is

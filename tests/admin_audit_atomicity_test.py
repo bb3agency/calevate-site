@@ -28,7 +28,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.admin import number_routes
-from apps.api.admin.engine_workspace_routes import buy_number_confirmation
+from apps.api.admin.number_routes import buy_number_confirmation
 from apps.api.compliance import audit as audit_module
 from apps.api.core.context import Principal
 from apps.api.core.stepup import StepUp

@@ -7,7 +7,7 @@ tenant B in the path and a REAL child id that belongs to tenant A
 (`/v1/admin/tenants/{B}/agents/{A's agent}/publish`). An operator copies both ids off
 console URLs, so the mismatch is one paste away, and a handler that looked the child up
 outside `tenant_session(tenant_id)` would act on A's object while the audit row, the step-up
-string and the engine workspace all name B.
+string all name B.
 
 Every such route must answer 404 `not_found` and write nothing. Derived from the live route
 table, so a route added later is in the sweep on the day it lands.
@@ -36,13 +36,6 @@ _NOT_AN_OBJECT: frozenset[str] = frozenset({"tenant_id", "flag", "capability"})
 #: Bodies for the admin routes outside `absent_tenant_answer_test`'s prefix, which this sweep
 #: also drives because they name a tenant and a number in one path.
 _EXTRA_BODIES: dict[str, dict[str, Any] | None] = {
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/forget": {
-        "confirm": True
-    },
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/move": None,
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/release": {
-        "confirm": True
-    },
     "POST /v1/admin/numbers/tenants/{tenant_id}/{number_id}/engine-ref": {
         "engine_number_ref": "census-ref"
     },
@@ -140,22 +133,9 @@ def test_every_swept_route_has_a_body() -> None:
     assert not missing, f"add a body for: {missing}"
 
 
-async def test_a_neighbours_child_id_under_another_clients_path_is_not_found(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_neighbours_child_id_under_another_clients_path_is_not_found() -> None:
     """Tenant B in the path, tenant A's real child ids after it: 404 everywhere, and no
     audit row lands on A (B legitimately records the operator's read of its own pages)."""
-    from apps.api.admin import engine_workspace_routes
-
-    # Otherwise the engine-workspace routes refuse with `engine_workspaces_not_used`
-    # before they read anything, and their entries would pass on the wrong refusal.
-    monkeypatch.setattr(engine_workspace_routes, "engine_has_workspaces", lambda: True)
-    # The test engine records numbers under no provider, and the number moves refuse that
-    # before they read the number.
-    from apps.api.campaigns import engine_numbers
-
-    monkeypatch.setattr(engine_numbers, "engine_number_provider", lambda: "thinnest")
-
     org_a, org_b = await _make_org(), await _make_org()
     tenant_a, tenant_b = uuid.UUID(str(org_a["id"])), uuid.UUID(str(org_b["id"]))
     user_a, _ = await _make_member(tenant_a)

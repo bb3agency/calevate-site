@@ -48,7 +48,7 @@ from apps.api.billing.display import display_inr
 from apps.api.billing.number_rental import collect_number_rental, is_prepaid, ist_date
 from apps.api.billing.service import get_balance
 from apps.api.billing.trials import trial_billing_active
-from apps.api.campaigns import engine_numbers, number_supply
+from apps.api.campaigns import number_supply
 from apps.api.campaigns.number_holder import HolderIdentity, require_holder
 from apps.api.campaigns.number_pricing import AttestedNumberPrice, require_attested_price_inr
 from apps.api.campaigns.provisioning import (
@@ -356,10 +356,6 @@ async def assign_number_to_agent(
     if row is None:
         raise ProblemError.not_found("Number")
     activated_at, released_at = row
-    # A voice-platform number answers only an agent in its own workspace (D-693).
-    await engine_numbers.assert_number_can_answer(
-        session, tenant_id=tenant_id, number_id=number_id, agent_id=agent_id
-    )
     if agent_id is not None and released_at is None and activated_at is None:
         # RAISES on an unverified holder, in `provisioning.py` where the other two gates
         # live, so the three refusals a client can meet on a number are written once each.
@@ -377,13 +373,9 @@ async def assign_number_to_agent(
             text("UPDATE phone_numbers SET direction = :dir, updated_at = now() WHERE id = :nid"),
             {"dir": direction, "nid": number_id},
         )
-    routing = await agents_service.attach_number_to_agent(
+    return await agents_service.attach_number_to_agent(
         session, number_id=number_id, agent_id=agent_id, onto_line=onto_line
     )
-    # On a voice platform whose numbers are attached through its own API (D-691); a
-    # refusal there alarms and the daily number sweep retries it.
-    await engine_numbers.sync_number_attachment(session, number_id=number_id)
-    return routing
 
 
 __all__ = [

@@ -51,7 +51,6 @@ from typing import Any, Final, cast
 from uuid import UUID
 
 from calevate_shared.calling_window import IST
-from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -135,7 +134,6 @@ from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import events as integration_events
 from apps.api.legal.service import agreements_blocker
 from apps.api.tenancy.call_lines import read_call_lines
-from apps.api.tenancy.engine_workspace import engine_has_workspaces, resolve_workspace
 
 log = get_logger(__name__)
 
@@ -297,16 +295,9 @@ PURCHASED_LIST_REASON = (
     "This list is recorded as purchased. Calevate does not dial bought or rented "
     "contact lists, because there is no record of the customers having agreed to be called."
 )
-#: The campaign's number is still in Calevate's account, so its agent cannot call from it.
-NUMBER_NOT_MOVED_RULE = "number_not_in_agent_account"
-NUMBER_NOT_MOVED_REASON = (
-    "This number is still being moved into your account, so your agent can't call from it "
-    "yet. Calevate moves it; nothing to do on your side."
-)
-
 #: A start whose campaign has no engine agent published for its calls: the platform refused
 #: it, maintenance, a read-back that did not hold, our own account's plan being full. Those
-#: are ours to fix. The client workspace's allowance keeps the gate's own rule
+#: are ours to fix. The engine-agent allowance keeps the gate's own rule
 #: (`engine_agent_allowance_full`), so the owner reads the launch gate's words and knows that
 #: fix is theirs. Also the rule `scheduling.claim_slot_at_start` records a refused start under.
 START_NOT_READY_RULE: Final = "campaign_not_ready_to_call"
@@ -346,24 +337,11 @@ class _CampaignFacts:
     #: until `_consent_age_blocker` below — the column existed, the date was true, and a
     #: list collected in 2019 launched today with a green gate.
     consent_collected_at: datetime | None
-    #: The number's and the agent's handles on the voice platform: a number is lent only
-    #: to an agent in the workspace that holds it.
-    number_engine_ref: str | None = None
-    agent_engine_ref: str | None = None
-    #: The client's own workspace, where the campaign's engine agent is made, for an agent
-    #: that holds no engine agent of its own (D-1019); None otherwise.
-    client_workspace: str | None = None
     #: The number is on another engine's account than the campaign is on, or was given up, and
     #: another of the client's numbers makes its calls instead (`agents.service._chosen_line`).
     another_number_calls: bool = False
     #: It chose no number, and the client has none its calls could be made from.
     no_number: bool = False
-
-    @property
-    def dialler_scope(self) -> str | None:
-        """The workspace the call is placed from: the agent's own engine agent's while it
-        holds one, else the client's workspace."""
-        return scope_of(self.agent_engine_ref) if self.agent_engine_ref else self.client_workspace
 
 
 async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _CampaignFacts:
@@ -382,8 +360,7 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
                 # the tenant's own decision, and never a launch blocker.
                 "  a.status AS agent_status, a.ai_disclosure_line, "
                 "  a.direction AS agent_direction, a.deleted_at AS agent_deleted_at, "
-                "  c.consent_source, c.consent_collected_at, "
-                "  n.engine_number_ref, a.engine_agent_ref, c.tenant_id "
+                "  c.consent_source, c.consent_collected_at "
                 "FROM campaigns c "
                 "LEFT JOIN phone_numbers n ON n.id = c.number_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -394,11 +371,8 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
     ).first()
     if row is None:
         raise ProblemError.not_found("Campaign")
-    # Only asked when the agent holds no engine agent of its own (D-1019): the campaign's own
-    # engine agent is then made in the client's workspace.
-    client_workspace = None if row[13] else await resolve_workspace(session, UUID(str(row[14])))
     callable_lines = (
-        await caller_lines(session, agent_id=row[3], workspace=client_workspace)
+        await caller_lines(session, agent_id=row[3])
         if outbound_number_provider() is not None
         else None
     )
@@ -416,12 +390,9 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
         agent_deleted=row[9] is not None,
         consent_source=row[10],
         consent_collected_at=row[11],
-        number_engine_ref=row[12],
-        agent_engine_ref=row[13],
-        client_workspace=client_workspace,
         another_number_calls=stood_in
         and bool(
-            await caller_lines(session, agent_id=row[3], workspace=client_workspace)
+            await caller_lines(session, agent_id=row[3])
             if callable_lines is None
             else callable_lines
         ),
@@ -538,19 +509,7 @@ def _channel_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     # the dial lends it to the campaign's agent (`agents.service._lend_client_number`).
     refused = number_dial_refusal(facts.number_provider, facts.number_direction)
     if refused is not None:
-        # One reason per number: a number this engine does not hold has no workspace in it.
-        return [*blockers, refused]
-    # The number is lent to the campaign's agent at each dial, which the platform does only
-    # inside one workspace: a Calevate-held number recorded for the client but not yet moved
-    # into its workspace refuses every dial (`engine_number_other_workspace`).
-    if (
-        outbound_number_provider() is not None
-        and facts.number_engine_ref
-        and (facts.agent_engine_ref or facts.client_workspace)
-        and scope_of(facts.number_engine_ref) != facts.dialler_scope
-    ):
-        blockers.append(LaunchBlocker(NUMBER_NOT_MOVED_RULE, NUMBER_NOT_MOVED_REASON))
-
+        blockers.append(refused)
     return blockers
 
 
@@ -782,7 +741,7 @@ async def _calls_from(
     facts = await _campaign_facts(session, campaign_id)
     if not facts.another_number_calls:
         return chosen
-    lines = await caller_lines(session, agent_id=facts.agent_id, workspace=facts.client_workspace)
+    lines = await caller_lines(session, agent_id=facts.agent_id)
     return lines[0].e164
 
 
@@ -1664,7 +1623,7 @@ async def launch_blockers(
         if drifted is not None:
             blockers.append(LaunchBlocker(*drifted))
             break
-    # Room in the client's workspace for the campaign's own engine agent, when it has none
+    # Room for the campaign's own engine agent, when it has none
     # yet (D-1003): Start refuses the same way, with the same words. Asked only of a campaign
     # Start would make one for: one that dials through its agent's own takes no setup.
     if await campaign_engine_agent.needs_its_own(session, campaign_id):
@@ -1785,16 +1744,12 @@ async def put_live_for_start(*, tenant_id: UUID, campaign_id: UUID) -> str | Non
     asks the same gate and makes the same publish. When the gate passes, the campaign's own
     engine agent is made or brought up to date and read back
     (`engine_agent.put_campaign_live`), in its own committed transaction, so the first dial
-    rings what the campaign says now.
-
-    That publish is also what takes a campaign off a test holder: one held in our developer
-    workspace for the shared test line is recreated in the client's, and one made in the
-    client's for an own-number test (D-1020) is republished as the campaign's live engine
-    agent. `launch_campaign` refuses a campaign still holding one outside the client's
-    workspace (`_start_not_ready`).
+    rings what the campaign says now. That publish is also what takes a campaign off a test
+    holder made for an own-number test (D-1020): it is republished as the campaign's live
+    engine agent.
 
     Nothing is made while the gate would refuse, so a refused start leaves no engine agent
-    holding the workspace's allowance; `launch_campaign`'s own gate then names the refusal.
+    holding an allowance; `launch_campaign`'s own gate then names the refusal.
     Returns the engine agent's handle, or None when the gate refuses or the campaign dials
     through its agent's own engine agent."""
     async with tenant_session(tenant_id) as session:
@@ -1803,28 +1758,6 @@ async def put_live_for_start(*, tenant_id: UUID, campaign_id: UUID) -> str | Non
     return await campaign_engine_agent.put_campaign_live(
         tenant_id=tenant_id, campaign_id=campaign_id
     )
-
-
-async def _start_not_ready(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
-) -> LaunchBlocker | None:
-    """A campaign about to go `running` still holding an engine agent outside its client's
-    workspace: a test holder made in ours for the shared test line, which its start did not
-    replace (`put_live_for_start` was refused, or not called). `dial_for` rings whatever a
-    running campaign holds, so starting it would call its contacts from our test setup."""
-    if not engine_has_workspaces():
-        return None
-    ref = (
-        await session.execute(
-            text("SELECT engine_agent_ref FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
-        )
-    ).scalar_one_or_none()
-    if not ref:
-        return None
-    workspace = await resolve_workspace(session, tenant_id)
-    if workspace is None or scope_of(str(ref)) == workspace:
-        return None
-    return LaunchBlocker(START_NOT_READY_RULE, START_NOT_READY_REASON)
 
 
 async def launch_campaign(
@@ -1872,12 +1805,6 @@ async def launch_campaign(
         text("SELECT 1 FROM campaigns WHERE id = :cid FOR UPDATE"), {"cid": campaign_id}
     )
     blockers = await launch_blockers(session, tenant_id=tenant_id, campaign_id=campaign_id)
-    if not blockers:
-        # Asked under the row lock above, after the gate: a gate refusal is the owner's
-        # list to fix, and this one only means the start's publish did not happen.
-        unready = await _start_not_ready(session, tenant_id=tenant_id, campaign_id=campaign_id)
-        if unready is not None:
-            blockers.append(unready)
     if blockers:
         raise ProblemError(
             kind="business_rule",

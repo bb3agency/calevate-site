@@ -3,8 +3,7 @@
     GET  /v1/admin/organizations/{org_id}/call-lines   the value in force, where it comes from,
                                                        and the client's open request
     PUT  /v1/admin/organizations/{org_id}/call-lines   set it, or null for Calevate's default;
-                                                       a raise closes the open request once
-                                                       the client's workspace holds it
+                                                       a raise closes the open request
     POST /v1/admin/organizations/{org_id}/call-lines/requests/{request_id}/decline
                                                        answer a request with "no", and why
     GET  /v1/admin/call-line-requests                  every open request, for the console bell
@@ -15,8 +14,7 @@
 The number is a commercial decision about the client, so an operator sets it; the client asks
 (`tenancy/call_line_requests`), except that it may add up to four itself while the platform's
 shared ceiling has room (W6.6, `tenancy/call_lines.raise_call_lines_self_serve`). The writer
-(`tenancy/call_lines.set_call_lines`) owes the client's own workspace the new value in the
-saving transaction.
+(`tenancy/call_lines.set_call_lines`) holds the new value from the saving transaction.
 """
 
 from __future__ import annotations
@@ -47,7 +45,6 @@ from apps.api.tenancy.call_lines import (
     SELF_SERVE_LINES_MAX,
     TRIAL_CALL_LINES_DEFAULT,
     CallLines,
-    EngineState,
     SelfServeRefusal,
     calls_in_progress,
     committed_call_lines,
@@ -97,12 +94,6 @@ class CallLinesOut(BaseModel):
     max_lines: int
     paid_default: int
     trial_default: int
-    #: Where the number in force holds (`tenancy/call_lines.EngineState`): `ours` at once,
-    #: `applied` once the client's own workspace read it back, `applying` until then.
-    engine_state: EngineState
-    #: What the client's own workspace last read back, and when; null before a sync.
-    applied_lines: int | None
-    applied_at: datetime | None
     #: The voice platform account's ceiling on calls at once, shared by every client; null on
     #: an engine that holds none of ours.
     account_ceiling: int | None
@@ -156,9 +147,6 @@ def _out(
         max_lines=CALL_LINES_MAX,
         paid_default=PAID_CALL_LINES_DEFAULT,
         trial_default=TRIAL_CALL_LINES_DEFAULT,
-        engine_state=state.engine_state,
-        applied_lines=state.applied,
-        applied_at=state.applied_at,
         account_ceiling=engine_concurrency_cap(),
         lines_elsewhere_at_most=elsewhere,
         open_request=open_request,
@@ -184,12 +172,10 @@ async def _admin_request(
 _DESCRIPTION = (
     "How many calls this client may have at once. `null` is Calevate's default: "
     f"{PAID_CALL_LINES_DEFAULT} for a paying client, {TRIAL_CALL_LINES_DEFAULT} on a free "
-    f"trial; a chosen value is {CALL_LINES_MIN}-{CALL_LINES_MAX}. A paying client's own voice "
-    "workspace is capped at it; a free trial's calls are counted by our dial gate, which "
-    "refuses one more with `call_lines_busy`. `open_request` is the client's request for "
-    "more, if one waits; raising the lines above what the client had closes it, at once when "
-    "the cap is ours and once the client's own workspace reads it back otherwise "
-    "(`engine_state`)."
+    f"trial; a chosen value is {CALL_LINES_MIN}-{CALL_LINES_MAX}. Every dial counts the "
+    "client's calls in progress and refuses one more with `call_lines_busy`. `open_request` "
+    "is the client's request for more, if one waits; raising the lines above what the client "
+    "had closes it at once."
 )
 
 
@@ -410,9 +396,6 @@ class ClientCallLinesOut(BaseModel):
     on_trial: bool
     #: The most an account can have; a request asks for at most this.
     max_lines: int
-    #: True while a change to `call_lines` is sent to the voice platform and not yet confirmed:
-    #: until then the account still has its previous number.
-    being_applied: bool
     #: The open request, or one answered in the last week; null when there is neither.
     request: CallLineRequestOut | None = None
     #: The most the client can give itself on the Phone number screen (W6.6).
@@ -447,7 +430,6 @@ async def get_my_call_lines(principal: ClientReader) -> ClientCallLinesOut:
         in_progress=busy,
         on_trial=state.on_trial,
         max_lines=CALL_LINES_MAX,
-        being_applied=state.engine_state == "applying",
         request=_client_request(latest) if latest is not None else None,
         self_serve_up_to=SELF_SERVE_LINES_MAX,
         self_serve_blocked=room.refusal,
@@ -465,11 +447,10 @@ class SelfServeLinesIn(BaseModel):
 class SelfServeLinesOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: `raised`: the account has `call_lines` now (the phone system confirms it shortly);
-    #: `queued`: our team was asked, and `reason` says why.
+    #: `raised`: the account has `call_lines` now; `queued`: our team was asked, and
+    #: `reason` says why.
     outcome: Literal["raised", "queued"]
     call_lines: int
-    being_applied: bool
     reason: str | None
     request: CallLineRequestOut | None
 
@@ -482,8 +463,7 @@ class SelfServeLinesOut(BaseModel):
     description=(
         "Applied at once when it is within four and the platform's shared ceiling has room; "
         "otherwise it becomes a request our team answers (`outcome: queued`). Refused on a "
-        "free trial (`call_lines_self_serve_on_trial`) and while a change is still being "
-        "applied (`call_lines_self_serve_being_applied`)."
+        "free trial (`call_lines_self_serve_on_trial`)."
     ),
     tags=["numbers"],
 )
@@ -524,7 +504,6 @@ async def add_call_lines_self_serve(
     return SelfServeLinesOut(
         outcome=done.outcome,
         call_lines=done.lines.lines,
-        being_applied=done.lines.engine_state == "applying",
         reason=done.reason,
         request=_client_request(done.request) if done.request is not None else None,
     )

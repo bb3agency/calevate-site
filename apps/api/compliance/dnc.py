@@ -65,7 +65,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks.service import cancel_for_phones, cancel_for_phones_fleet_wide
 from apps.api.compliance.dnc_recall import enqueue_dnc_recall
-from apps.api.compliance.engine_dnc import queue_engine_dnc_push, queue_engine_dnc_removal
 from apps.api.compliance.export import subject_ref
 from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON, DNC_REMOVABLE_SOURCES
 from apps.api.compliance.optout import CALL_OPTOUT_SOURCE, OPTOUT_PURPOSE
@@ -232,8 +231,6 @@ async def add_numbers(
         # twice costs a scan, while missing one leaves a suppressed number's dial sitting
         # in the vendor's queue. The two questions have different safe directions.
         await enqueue_dnc_recall(session, tenant_id=tenant_id, phones=fresh)
-        # D-691: and onto the client's own voice platform workspace list, where it has one.
-        await queue_engine_dnc_push(session, tenant_id=tenant_id, phones=fresh)
         # D-514: and the call-backs this client's agents PROMISED these people, which are
         # dials that have not been placed yet and so are invisible to the recall above.
         #
@@ -445,10 +442,6 @@ def _consumer_optout_refusal() -> ProblemError:
 async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID) -> Removal:
     """Delete one hand-added tenant entry. Returns the audit row's payload.
 
-    The addition was pushed to the client's own workspace list (`add_numbers`), so the
-    removal is queued there too, in this transaction — otherwise our list says callable
-    while the platform's agent and campaigns keep refusing the number.
-
     Deliberately NOT an admin-realm route. It cannot be one: `admin:tenants` is a
     MUTATING permission, and D-22 refuses mutating permissions while impersonating —
     so an admin-realm principal reaching a tenant's suppression list has either no
@@ -496,9 +489,6 @@ async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
             raise _consumer_optout_refusal()
         # RLS refusing the write looks exactly like this. Do not report success.
         raise ProblemError.not_found("Do-not-call entry")
-    await queue_engine_dnc_removal(
-        session, tenant_id=tenant_id, entry_id=entry_id, phone_e164=str(row[2])
-    )
     return Removal(source=str(source), subject_ref=subject_ref(row[2]))
 
 
@@ -514,9 +504,7 @@ async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
 # * `never_asked` — the person never asked to stop being called;
 # * `asked_to_be_called` — they did, and have since asked to be called again. The note says
 #   how and when. TCCCPR bars SEEKING consent from an opted-out subscriber for 90 days; it
-#   does not bar the subscriber from giving it, and ThinnestAI's own API asks the same of
-#   us before removing a `source: call` entry ("be sure they have since agreed",
-#   `api-reference/do-not-call/remove-do-not-call-number.md:7`).
+#   does not bar the subscriber from giving it.
 #
 # `regulator` entries and platform-wide (`global`) ones are never restorable here.
 #
@@ -730,9 +718,6 @@ async def restore_optout(
     if rowcount_of(result) != 1:
         # RLS refusing the write looks exactly like this. Do not report success.
         raise ProblemError.not_found("Do-not-call entry")
-    await queue_engine_dnc_removal(
-        session, tenant_id=tenant_id, entry_id=entry_id, phone_e164=phone
-    )
     log.info(
         "dnc_optout_restored",
         extra={"tenant_id": str(tenant_id), "entry_id": str(entry_id), "ground": ground},
