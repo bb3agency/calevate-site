@@ -137,7 +137,6 @@ from apps.api.campaigns.waiting import waiting_reason
 # on what time it is.
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.pacing import RECENTLY_CALLED_RULE, recently_called_opens_at
-from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
@@ -1881,10 +1880,7 @@ async def _refuse_contact(
         "rule": rule,
         "reason": waiting_reason(rule, reason),
     }
-    # The voice platform's own opt-out or do-not-call list (`platform_dnc.
-    # ENGINE_PERSON_REFUSALS`) is a fact about the person too; it is the vendor's refusal and
-    # not the gate's, so it is not a member of the gate's set.
-    if rule in PERSON_LEVEL_REFUSALS or rule in ENGINE_PERSON_REFUSALS:
+    if rule in PERSON_LEVEL_REFUSALS:
         settle = _SETTLE_PERSON_REFUSED_UNDIALLED
     elif rule in _LINE_LIMIT_RULES:
         settle = _SETTLE_LINE_WAIT

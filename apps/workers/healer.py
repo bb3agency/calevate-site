@@ -44,7 +44,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, acting_for, acting_on, engine_for
 from apps.api.engine.health import SPIKE_THRESHOLD
-from apps.api.healer import health, incidents, ledger, money, notices, proposals, protection
+from apps.api.healer import health, incidents, ledger, notices, proposals, protection
 from apps.api.healer import voice as voices
 from apps.api.healer.incidents import Incident
 from apps.api.healer.playbooks import (
@@ -56,7 +56,6 @@ from apps.api.healer.playbooks import (
     CALL_MISTAKE_FIX,
     CALL_MISTAKE_SEEN,
     ENGINE_PLATFORM_OUTAGE,
-    MONEY_REVIEW,
     PLAYBOOK_BY_JOB,
     PLAYBOOK_BY_KEY,
     PLAYBOOK_BY_TRIGGER,
@@ -102,8 +101,6 @@ MIN_HOLD: Final = timedelta(minutes=30)
 ESCALATED_RECHECK_S: Final = 6 * 60 * 60
 #: How long an incident with no calls since its repair waits before closing as quiet.
 QUIET_CLOSE: Final = timedelta(hours=2)
-#: How often a money incident's evidence is read again: the charge sweep's own cadence.
-MONEY_RECHECK_S: Final = 60 * 60
 
 #: The alarm codes the scorer raises itself; their incidents are opened by the scorer
 #: with the agent they are about, never from the alarm episode, which names only one.
@@ -845,49 +842,6 @@ async def _escalate_only(incident: Incident) -> None:
         await _advance(incident, state="escalated", next_in_s=ESCALATED_RECHECK_S)
 
 
-async def _money_review(incident: Incident) -> None:
-    """Hand a charge alarm to a person WITH its evidence, then re-read the evidence hourly
-    and close the incident once the calls show the problem is over (`MoneyEvidence.
-    settled`). Nothing is attested, restated or re-priced here: a rate is the operator's to
-    attest (hard rules 7 and 11), which Pip prepares for them to confirm."""
-    try:
-        evidence = await money.gather(since=incident.opened_at - money.LOOKBACK)
-    except Exception as exc:
-        log.warning(
-            "healer_money_evidence_failed",
-            extra={"incident_id": str(incident.id), "error": type(exc).__name__},
-        )
-        if incident.state == "open":
-            await _escalate(
-                incident,
-                why="the healer does not act on money, and its evidence could not be read",
-                recheck_s=MONEY_RECHECK_S,
-            )
-        else:
-            await _advance(incident, state="escalated", next_in_s=MONEY_RECHECK_S)
-        return
-    finding = evidence.summary()
-    if incident.state == "open":
-        await _escalate(incident, why=finding, recheck_s=MONEY_RECHECK_S)
-        return
-    settled = evidence.settled(incident.trigger_code, after=incident.opened_at)
-    async with untenanted_session() as session:
-        last = (await ledger.latest_findings(session, [incident.id])).get(incident.id)
-    if settled or last != finding:
-        await _record(
-            playbook=incident.playbook,
-            step="verify",
-            outcome="ok" if settled else "failed",
-            incident_id=incident.id,
-            alarm_code=incident.trigger_code,
-            detail=finding,
-        )
-    if settled:
-        await _advance(incident, state="resolved", next_in_s=None, outcome="verified")
-    else:
-        await _advance(incident, state="escalated", next_in_s=MONEY_RECHECK_S)
-
-
 async def _wait_for_person(incident: Incident) -> None:
     """A status post an operator wrote: nothing to do and nobody to page."""
     await _advance(incident, state=incident.state, next_in_s=ESCALATED_RECHECK_S)  # type: ignore[arg-type]
@@ -1508,7 +1462,6 @@ _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
     VOICE_DOMAIN_OUTAGE: _wait_for_person,
     "line_protection": _line_protection,
     "engine_outage": _engine_outage,
-    MONEY_REVIEW: _money_review,
     "status_post": _wait_for_person,
 }
 

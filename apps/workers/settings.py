@@ -228,9 +228,6 @@ from apps.workers.forwarding import (
 from apps.workers.fx_pull import PULL_MINUTES, pull_fx_rate
 from apps.workers.gap_topics import name_gap_topics
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
-from apps.workers.hot_facts import SWEEP_HOUR as HOT_FACTS_SWEEP_HOUR
-from apps.workers.hot_facts import SWEEP_MINUTE as HOT_FACTS_SWEEP_MINUTE
-from apps.workers.hot_facts import recompute_hot_facts, sweep_hot_facts
 from apps.workers.inbound_cutover import apply_inbound_credit_state
 from apps.workers.interrupted_work import SWEEP_MINUTES as INTERRUPTED_SWEEP_MINUTES
 from apps.workers.interrupted_work import end_interrupted_work
@@ -542,9 +539,6 @@ FUNCTIONS: list[Any] = [
         judge_caller_help,
         # Pinned facts re-spliced into every agent (founder decision 9).
         recompile_pinned_facts,
-        # Each agent's facts known by heart chosen again (D-896), from the outbox
-        # (`agents/hot_facts.request_recompute`) and the daily `sweep_hot_facts`.
-        recompute_hot_facts,
         # Pip's detectors for one account (D-936), queued hourly by `sweep_pip_notes`.
         detect_pip_notes,
         # D-720. A saved setting brought onto every live agent it changes: the walk in
@@ -1604,16 +1598,6 @@ CRON_JOBS = [
         second={15},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-896. Daily: every open client's facts known by heart are chosen again, because what
-    # callers ask moves with the calls. Idempotent per IST day (`enqueue_outbox_once`); a
-    # choice that changes nothing republishes nothing.
-    _cron(
-        traced_job(sweep_hot_facts),
-        walk=fleet_wide("one tenant_session per open organization, under a time budget"),
-        hour={HOT_FACTS_SWEEP_HOUR},
-        minute={HOT_FACTS_SWEEP_MINUTE},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # D-936. Hourly in the IST working day: one bulk `detect_pip_notes` per open account,
     # keyed by account and hour so a retried tick queues nothing twice. In-app notes only.
     _cron(
@@ -2115,6 +2099,7 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "push_studio_voice_key",
         "push_studio_voice_key_to_workspace",
         "push_voice_comparison_key",
+        "recompute_hot_facts",
         "reconcile_engine_charges",
         "reconcile_engine_webhooks",
         "remove_engine_dnc",
@@ -2124,6 +2109,7 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "sweep_agent_moves",
         "sweep_engine_retention",
         "sweep_engine_workspaces",
+        "sweep_hot_facts",
         "sweep_own_model_workspaces",
         "sweep_studio_workspaces",
         "sync_engine_call_lines",

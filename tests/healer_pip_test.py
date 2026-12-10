@@ -321,36 +321,6 @@ async def test_an_escalated_repair_is_rechecked_on_its_cooldown_and_quietly() ->
     assert [(s.step, s.outcome) for s in await _steps(incident.id)] == [("verify", "ok")]
 
 
-async def test_a_money_problem_is_handed_over_with_its_evidence_then_closes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    incident = await _open()
-    differing = [_call(at=datetime.now(UTC), metered="5.1180", charged="5.50")]
-    current = {"evidence": _evidence(differing, open_alarms=frozenset({incident.trigger_code}))}
-
-    async def fake_gather(**_: Any) -> money.MoneyEvidence:
-        return current["evidence"]
-
-    monkeypatch.setattr(money, "gather", fake_gather)
-    monkeypatch.setattr(healer_jobs, "alert", lambda *a, **k: None)
-    await healer_jobs._money_review(incident)
-    escalated = await _read(incident.id)
-    assert escalated.state == "escalated"
-    assert escalated.next_attempt_at is not None
-    assert escalated.next_attempt_at - datetime.now(UTC) <= timedelta(hours=1)
-    steps = await _steps(incident.id)
-    assert steps[0].step == "escalate" and "charges imply ₹2.75/min" in (steps[0].detail or "")
-    # The same reading again writes nothing new.
-    await healer_jobs._money_review(escalated)
-    assert len(await _steps(incident.id)) == 1
-    # The alarm closed and a call after the newest attestation matches: it closes itself.
-    current["evidence"] = _evidence([_call(at=datetime.now(UTC), metered="5.1180", charged="5.00")])
-    await healer_jobs._money_review(await _read(incident.id))
-    closed = await _read(incident.id)
-    assert (closed.state, closed.last_outcome) == ("resolved", "verified")
-    assert (await _steps(incident.id))[0].outcome == "ok"
-
-
 async def test_the_evidence_reads_our_own_rows() -> None:
     tenant_id, agent_id = await _seed_tenant(f"pip_{uuid.uuid4().hex[:10]}")
     rows = (("5.50", "5.1180"), ("5.00", "5.1180"))

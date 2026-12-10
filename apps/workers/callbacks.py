@@ -22,7 +22,6 @@ from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
-from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_REASON,
     BIG_RED_SWITCH_RULE,
@@ -81,9 +80,6 @@ LINES_BUSY_REASON = "All our phone lines were busy; we will try again shortly."
 ACCOUNT_LINES_BUSY_REASON = (
     "As many calls were on as your account can have at once; we will try again shortly."
 )
-
-#: ...and when the phone system has this person marked as not to be called.
-OPTED_OUT_REASON = "This number is marked as not to be called, so the call-back was not placed."
 
 #: ...and when the phone system was not answering, so nothing was placed.
 ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shortly."
@@ -386,22 +382,6 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 # what stops that being for ever. A failure that may have rung somebody is
                 # `DialUnconfirmedError`, handled above, and is never retried.
                 code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
-                if code in ENGINE_PERSON_REFUSALS:
-                    # The voice platform will not call this person: a fact about the
-                    # person, settled like a gate's person-level refusal rather than
-                    # re-asked until the grace window runs out.
-                    record_compliance_block(rule=code)
-                    await callbacks.settle(
-                        session,
-                        callback.id,
-                        status="refused",
-                        rule=code,
-                        reason=OPTED_OUT_REASON,
-                    )
-                    if step_call is not None:
-                        await follow_up_runner.call_refused(session, step_call, rule=code)
-                    blocked += 1
-                    continue
                 if code in _WAIT_REFUSALS:
                     await callbacks.defer(
                         session, callback.id, rule=code, reason=_WAIT_REFUSALS[code]
