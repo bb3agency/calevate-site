@@ -5003,7 +5003,7 @@ export interface paths {
         get?: never;
         /**
          * Replace an opening line in the script callers hear, and put it live
-         * @description For shortening the opening line where a notice switch was refused for want of room (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live, and when the line would not fit after the notices switched on.
+         * @description For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live.
          */
         put: operations["replace_opening_line_v1_agents__agent_id__script_opening_line_put"];
         post?: never;

@@ -345,9 +345,9 @@ export type OpeningWhen = components["schemas"]["OpeningLineIn"]["when"];
 
 /**
  * Replace an opening line in the script callers hear and put it live, keeping the rest
- * (D-846). The way back from a notice switch refused for want of room, and with `when:
+ * (D-846). The way back from a notice switch the opening line refused, and with `when:
  * "calls"` the way to set a "both" agent's line for the calls it places (D-920). Awaits the
- * agent reads too, so a retried switch is measured against the new line.
+ * agent reads too, so a retried switch is checked against the new line.
  */
 export function useReplaceOpeningLine(
   session: Session,

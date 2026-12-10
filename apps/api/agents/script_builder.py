@@ -921,9 +921,8 @@ async def replace_opening_line(
     `placed` replaces the opening a "both" agent says on the calls it places (D-920) instead
     of the one it answers with, under the same rules.
 
-    The way back from a notice switch refused for want of room: the owner shortens the line
-    where they were refused, and it goes live at once, which "Put it live" would also do but
-    with the whole working copy. So it is refused while another script change is waiting to
+    The owner changes the one line and it goes live at once, which "Put it live" would also
+    do but with the whole working copy. So it is refused while another script change is waiting to
     go live, since applying this would either carry that change with it or leave it behind.
     An autosaved working copy still holding the old line gets the new one too; one that the
     owner had already changed there is theirs and is left alone.

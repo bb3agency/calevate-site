@@ -240,8 +240,7 @@ def unwoven_notice_problems(
 
 def opening_max_chars(base: int, text: str) -> int:
     """The longest `text` may be: `base`, plus room for each notice it may say. A word match
-    is enough here because it only lengthens the allowance; the engine's greeting ceiling is
-    still measured on the real first words at publish."""
+    is enough here because it only lengthens the allowance."""
     return (
         base
         + (WOVEN_AI_CHARS if says_ai(text) else 0)

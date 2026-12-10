@@ -4,8 +4,8 @@ Queued by `agents/opening_notices.queue_opening_notices` when an opening line pu
 notice switch moved, leaves the line not saying exactly the notices switched on. The opening
 writer (`opening_line.write_opening`) is asked to repair the line with those problems named,
 from the same brief every script writer reads, and the line is put live through
-`script_builder.replace_opening_line`, which measures it against the engine's greeting
-ceiling and refuses while other script changes wait to go live.
+`script_builder.replace_opening_line`, which refuses while other script changes wait to go
+live.
 
 Every answer or refusal from a paid leg is metered under `ASSIST_FEATURE_SCRIPT_DRAFT`, as
 Pip's other script writing is (hard rule 7).
