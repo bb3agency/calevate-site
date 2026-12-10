@@ -145,7 +145,6 @@ from apps.api.agents import (
     caller_help,
     company_training,
     field_suggestions,
-    hot_facts,
     speech_heal,
     voice_notes,
 )
@@ -314,6 +313,8 @@ CAMPAIGN_HOLDING_STATUSES: Final = ("running", "paused")
 
 #: Another test call holds the shared trial number (`_hold_trial_line`).
 TRIAL_LINE_BUSY_RULE: Final = "trial_line_busy"
+#: The engine agent a dial would ring through belongs to the retired engine.
+ENGINE_AGENT_RETIRED_RULE: Final = "engine_agent_retired"
 #: There is no number of the client's this call can ring from.
 CLIENT_NUMBER_UNAVAILABLE_RULE: Final = "client_number_unavailable"
 
@@ -382,6 +383,8 @@ DIAL_NOT_PLACED_CODES = frozenset(
         PLATFORM_DNC_BLOCK_CODE,
         # No number of the client's this call can ring from, raised before the intent row.
         CLIENT_NUMBER_UNAVAILABLE_RULE,
+        # The holder is the retired engine's (`_on_the_dialled_engine`), before the intent row.
+        ENGINE_AGENT_RETIRED_RULE,
         # Test-call holds refused inside the intent transaction, which rolls back.
         TRIAL_LINE_BUSY_RULE,
         PAID_TEST_DAILY_CAP_RULE,
@@ -607,8 +610,6 @@ class AgentRow(TypedDict):
     business_name: NotRequired[str | None]
     #: The opening waits for the person who picked up to speak (D-871).
     opening_waits_for_caller: NotRequired[bool]
-    # The facts the agent knows by heart, in rank order (D-896, `agents/hot_facts`).
-    hot_facts: NotRequired[tuple[str, ...]]
     #: How the owner taught the agent to sound, (language, note) (`agents/voice_notes`).
     voice_notes: NotRequired[tuple[tuple[str, str], ...]]
     #: The client's company training, the first section of every agent's script
@@ -827,8 +828,6 @@ async def _load_agent(
         "detect_machines": await machine_detection_on(session),
         # The hidden-caller instruction is carried only by a client with a forwarded number.
         "forwarded_line": await has_forwarded_line(session),
-        # The facts this agent knows by heart, in rank order (D-896, `agents/hot_facts`).
-        "hot_facts": await hot_facts.load_texts(session, agent_id=agent_id),
         "voice_notes": await voice_notes.load(session, agent_id=agent_id),
         "company_training": await company_training.live_text(session),
         "speech_habits": await speech_heal.live_block(session, agent_id=agent_id),
@@ -997,7 +996,7 @@ def _call_settings_fields(agent: AgentRow, *, languages: Sequence[str]) -> dict[
         turn_silence_ms=agent.get("organization_turn_silence_ms"),
         end_call_on_finish=agent.get("organization_end_call_on_finish"),
     )
-    resolved = resolve_settings(own, organization, own_turn_detection=agent.get("turn_detection"))
+    resolved = resolve_settings(own, organization)
     v = resolved.values
     if agent.get("holder_gives_time"):
         # Imported here: `give_callers_time` imports this module.
@@ -1122,7 +1121,6 @@ def _to_config(
         # person may not be written onto an agent object every caller shares. The same column
         # also governs auto-reschedule callbacks (D-514): one switch, one reader.
         caller_memory_enabled=bool(agent["caller_memory_enabled"]),
-        caller_memory_in_engine=hosted_agent_limits(engine).remembers_callers,
         caller_memory_from_our_calls=hosted_agent_limits(engine).recalls_our_calls,
         models=ModelConfig(
             **_model_legs(agent, engine=engine),
@@ -1177,8 +1175,7 @@ def _with_client_sections(
     def compose(training: str) -> AgentConfig:
         cfg = company_training.with_training(base, training)
         cfg = voice_notes.with_voice_notes(cfg, agent.get("voice_notes") or ())
-        # A no-op on every engine that holds the facts in the prompt already.
-        return hot_facts.with_known_facts(cfg, agent.get("hot_facts") or (), engine)
+        return cfg
 
     training = str(agent.get("company_training") or "")
     if not training_gives_way:
@@ -1784,6 +1781,9 @@ async def retire_in_call_actions(*, agent_id: UUID, ref: str | None) -> int:
     route, so what is left is a vendor object to tidy rather than a caller misled.
     """
     engine = get_engine() if ref is None else engine_for(ref)
+    if engine is None:
+        # The retired engine's: no vendor holds its actions any more.
+        return 0
     try:
         return await retire_agent_actions(engine=engine.name, engine_agent_ref=ref)
     except ProblemError as exc:
@@ -2057,7 +2057,7 @@ async def _override_answering(
 
     async def say(target: str) -> None:
         speaker = _adapter_of(target, engine)
-        if speaker.capabilities.has("script_override"):
+        if speaker is not None and speaker.capabilities.has("script_override"):
             await speaker.override_call_script(
                 target, opening_line=opening_line, system_prompt=system_prompt
             )
@@ -2088,9 +2088,12 @@ def publishes_where_it_works[**P, R](
     return placed
 
 
-def _adapter_of(ref: str, engine: VoiceEngine) -> VoiceEngine:
-    """`engine`, or the engine that issued `ref` when that is another one."""
+def _adapter_of(ref: str, engine: VoiceEngine) -> VoiceEngine | None:
+    """`engine`, or the engine that issued `ref` when that is another one; None for a ref of
+    the retired engine, which no adapter reaches (`engine_scope.is_retired_handle`)."""
     issuer = engine_of_handle(ref, selected=get_settings().engine)
+    if issuer is None:
+        return None
     return engine if issuer == acting_engine_name() else engine_named(issuer)
 
 
@@ -2320,11 +2323,7 @@ class ForwardsLine(Protocol):
 
 def can_forward_line(engine: VoiceEngine) -> bool:
     """Can a broken agent's callers be rung through to the client's own phone?"""
-    from apps.api.campaigns.engine_numbers import numbers_can_forward
-
-    return numbers_can_forward() or (
-        isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
-    )
+    return isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
 
 
 def line_forward_best_effort(engine: VoiceEngine) -> bool:
@@ -2380,22 +2379,13 @@ async def apply_healer_silence(
         return "held"
     recorded = engine.capabilities.records_audio
     posture = _posture_of_row(row)
-    from apps.api.campaigns.engine_numbers import forward_agent_numbers, numbers_can_forward
-
-    if forward_to and numbers_can_forward() and engine.capabilities.has("script_override"):
-        # A number-level forward (D-743): every call to the agent's numbers rings the
-        # client's own phone, whether or not the agent answers (OPERATIONS gate T-26). The
-        # agent is paused first, so a number the platform refuses to forward still answers
-        # with the polite sentence rather than the broken agent.
-        await _override_answering(session, engine, row=row, **_credit_stop_words(engine, row))
-        forwarded = await forward_agent_numbers(
-            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=forward_to
-        )
-        held: HealerHold = "forwarded" if forwarded else "paused"
-    elif forward_to and isinstance(engine, ForwardsLine) and can_forward_line(engine):
+    held: HealerHold
+    if forward_to and isinstance(engine, ForwardsLine) and can_forward_line(engine):
 
         async def forward(target: str) -> None:
             speaker = _adapter_of(target, engine)
+            if speaker is None:
+                return
             if isinstance(speaker, ForwardsLine):
                 await speaker.forward_line(
                     target,
@@ -2458,11 +2448,6 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
     ).first()
     if moved is None:
         return False
-    from apps.api.campaigns.engine_numbers import clear_agent_forwards, numbers_can_forward
-
-    if numbers_can_forward():
-        # The healer's forward (D-743) goes before the publish switches the agent back on.
-        await clear_agent_forwards(session, tenant_id=tenant_id, agent_id=agent_id)
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
@@ -3013,7 +2998,14 @@ async def _record_test_copy(
             "tenant_id = EXCLUDED.tenant_id, agent_id = EXCLUDED.agent_id, active = true, "
             "left_at = NULL, updated_at = now()"
         ),
-        {"engine": (engine or engine_for(ref)).name, "ref": ref, "tid": tenant_id, "aid": agent_id},
+        {
+            "engine": engine.name
+            if engine is not None
+            else engine_of_handle(ref, selected=get_settings().engine) or acting_engine_name(),
+            "ref": ref,
+            "tid": tenant_id,
+            "aid": agent_id,
+        },
     )
     if previous is not None and previous != ref:
         await retire_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=previous)
@@ -5408,14 +5400,16 @@ async def _delete_holder_now(
     not charged or copied yet, or when the platform would not delete it; the caller then owes
     the deletion through the outbox, which waits the call out, and the slot frees when that runs.
 
-    The vendor agent is deleted before its webhook and in-call actions are retired, not
-    after: a delete refused for a call that connected since the check leaves that call its
-    results webhook and its actions, which the call still needs."""
+    The vendor agent is deleted before its in-call actions are retired, not after: a delete
+    refused for a call that connected since the check leaves that call its actions."""
     # Imported here: it reads `compliance.deletion`, which imports this module.
     from apps.api.reliability.agent_calls import call_not_kept_in
-    from apps.api.reliability.engine_webhooks import retire_agent_webhook
 
-    engine = _adapter_of(ref, engine)
+    adapter = _adapter_of(ref, engine)
+    if adapter is None:
+        # The retired engine's: nothing at a vendor to delete; the caller closes our record.
+        return True
+    engine = adapter
     try:
         if await call_connected_on(engine=engine.name, engine_agent_ref=ref):
             log.info(
@@ -5433,7 +5427,6 @@ async def _delete_holder_now(
             return False
         await engine.delete_agent(ref)
         await retire_in_call_actions(agent_id=agent_id, ref=ref)
-        await retire_agent_webhook(session, engine=engine.name, engine_agent_ref=ref)
     except Exception as exc:
         log.warning(
             "test_holder_give_back_deferred",
@@ -5561,7 +5554,7 @@ def number_holder(provider: str | None, engine_number_ref: str | None) -> str | 
     """Who holds a number being recorded. A handle that names its engine says so itself,
     whatever carrier the engine bought the number on; otherwise the recorded name does."""
     issuer = engine_of_handle(engine_number_ref or "", selected=get_settings().engine)
-    if issuer not in UNNAMED_HANDLES:
+    if issuer is not None and issuer not in UNNAMED_HANDLES:
         return ENGINE_NUMBER_PROVIDER.get(issuer)
     return carrier_of_provider(provider)
 
@@ -6382,7 +6375,16 @@ def _on_the_dialled_engine[**P](
         )
         if not ref:
             return await dial(*args, **kwargs)
-        with on_engine(engine_of_handle(ref, selected=get_settings().engine)):
+        issuer = engine_of_handle(ref, selected=get_settings().engine)
+        if issuer is None:
+            # A holder of the retired engine reaches no vendor (`engine_scope.
+            # is_retired_handle`); refused before anything is written, so nothing rang.
+            raise ProblemError.business_rule(
+                ENGINE_AGENT_RETIRED_RULE,
+                "This agent cannot place calls until it is set up again.",
+                remediation="Get the agent ready again, then try the call.",
+            )
+        with on_engine(issuer):
             return await dial(*args, **kwargs)
 
     return placed
