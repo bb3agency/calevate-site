@@ -1,19 +1,14 @@
 """Know who we are calling BEFORE we dial (D-700, caller lookup on outbound calls).
 
-On an outbound call the lookup costs the caller nothing if it runs before the dial: ThinnestAI
-takes the lead's `name` (at most 120 characters) and up to 20 `variables` "the agent's
-instructions use as `{{name}}`", values cut to 150 characters
-(`thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/calls/place-call.md:
-895-899, :912-917`). So `agents.service.dispatch_call` — the platform's one outbound entry
-point — asks the agent's live `caller_lookup` action here and passes what it found as the
-call's name and `caller_name` / `caller_details` variables.
+On an outbound call the lookup costs the caller nothing if it runs before the dial: the call
+carries variables the agent's prompt reads (Bolna's `user_data`, "inject variables into your
+agent's prompt and welcome message", `bolna-findings/snapshots/2026-12-02/pages/docs/
+api-reference/calls/make.md:32`). So `agents.service.dispatch_call` — the platform's one
+outbound entry point — asks the agent's live `caller_lookup` action here and passes what it
+found as the call's name and `caller_name` / `caller_details` variables.
 
-On an INBOUND call no pre-answer hook is documented (the webhook events are lead.captured,
-conversation.escalated/resolved, call.completed, call.analysed and contact.opted_out,
-`api-reference/webhooks.md:79-85`; nothing fires on ringing), so the lookup there is the
-agent's first action, right after its opening line (`reliability/engine_actions`
-`client_definitions`). Whether a ThinnestAI contact's name reaches an inbound agent is not
-documented either (OPERATIONS gate A-11).
+On an INBOUND call nothing runs before the answer, so the lookup there is the agent's first
+action, right after its opening line (`reliability/engine_actions` `client_definitions`).
 
 The lookup reads only the number being dialled, in the dialling tenant's session, through
 the same executor as every action; what comes back was redacted by it (`for_model`). A
