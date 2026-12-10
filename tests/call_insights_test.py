@@ -1,6 +1,6 @@
-"""The voice platform's call insights (D-940): read by the adapter into our own model, stored
-on the call with the customer's words redacted, shown on the call detail, and cleared with
-the call's other transcript-derived prose."""
+"""A call's insights (D-940): an engine's reading in our own model, stored on the call with
+the customer's words redacted, shown on the call detail, and cleared with the call's other
+transcript-derived prose."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ import pytest
 from apps.api.crm import service as crm
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import ThinnestEngine, parse_insights
 from apps.workers import retention
 from apps.workers.pipeline import _record_reading, stored_insights
 from calevate_shared.engine import ExecutionSnapshot
@@ -21,66 +20,22 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import create_org_with_receptionist
 
-# The example on `call.analysed` (snapshots/2026-10-29/pages/api-reference/webhooks.md:453-465).
 _INSIGHTS: dict[str, Any] = {
     "outcome": "interested",
-    "noReason": None,
+    "no_reason": None,
     "objections": [{"text": "Budget is tight", "kind": "price"}],
     "issues": [],
-    "nextStep": {
+    "next_step": {
         "kind": "visit",
         "at": "2026-10-31T04:30:00.000Z",
         "note": "Site visit on Saturday",
         "status": "open",
-        "followedUpAt": None,
     },
 }
 
 
-def test_the_documented_reading_parses_into_our_names() -> None:
-    insights = parse_insights(_INSIGHTS)
-    assert insights is not None
-    assert (insights.outcome, insights.no_reason) == ("interested", None)
-    assert [(o.text, o.kind) for o in insights.objections] == [("Budget is tight", "price")]
-    assert insights.issues == []
-    step = insights.next_step
-    assert step is not None
-    assert (step.kind, step.note, step.status) == ("visit", "Site visit on Saturday", "open")
-    assert step.at == datetime(2026, 10, 31, 4, 30, tzinfo=UTC)
-
-
-def test_no_reading_and_an_unknown_outcome_are_no_insights() -> None:
-    assert parse_insights(None) is None
-    assert parse_insights({**_INSIGHTS, "outcome": "maybe"}) is None
-
-
-def test_unknown_kinds_are_other_blank_texts_dropped_and_limits_held() -> None:
-    insights = parse_insights(
-        {
-            "outcome": "not_interested",
-            "noReason": "weather",
-            "objections": [{"text": " ", "kind": "price"}]
-            + [{"text": "x" * 200, "kind": "mood"}] * 7,
-            "issues": [{"text": "App login fails", "kind": "login"}, "junk"],
-            "nextStep": {"kind": "teleport"},
-        }
-    )
-    assert insights is not None
-    assert insights.no_reason is None
-    assert len(insights.objections) == 4
-    assert {o.kind for o in insights.objections} == {"other"}
-    assert all(len(o.text) == 120 for o in insights.objections)
-    assert [(i.text, i.kind) for i in insights.issues] == [("App login fails", "login")]
-    assert insights.next_step is None
-
-
-def test_the_snapshot_carries_insights_only_once_the_call_is_read() -> None:
-    engine = ThinnestEngine(api_key="ta_live_test")
-    call = {"id": "call_1", "status": "completed", "insights": _INSIGHTS}
-    assert engine._snapshot(call, workspace=None).insights is None
-    read = engine._snapshot({**call, "analysedAt": "2026-10-29T10:00:00Z"}, workspace=None)
-    assert read.insights is not None and read.insights.outcome == "interested"
-    assert "Budget is tight" not in repr(read)
+def _insights(said: dict[str, Any]) -> CallInsights:
+    return CallInsights.model_validate(said)
 
 
 def test_the_customers_words_are_redacted_before_they_are_stored() -> None:
@@ -107,7 +62,7 @@ async def test_the_reading_step_stores_it_redacted_and_a_reading_without_one_kee
         raw_status="completed",
         terminal=True,
         billable_ready=True,
-        insights=parse_insights(said),
+        insights=_insights(said),
     )
     await _record_reading(tenant_id, call_id, read, None)
     await _record_reading(tenant_id, call_id, read.model_copy(update={"insights": None}), None)
@@ -133,7 +88,7 @@ async def _call_with_insights(*, stored: bool = True) -> tuple[uuid.UUID, uuid.U
     )
     tenant_id, agent_id = uuid.UUID(str(created["id"])), uuid.UUID(str(created["agent_id"]))
     call_id = uuid7()
-    insights = parse_insights(_INSIGHTS)
+    insights = _insights(_INSIGHTS)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(

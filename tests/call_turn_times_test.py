@@ -1,59 +1,50 @@
 """Where each transcript line falls in the recording on the call page (`crm/turn_times`).
 
-ThinnestAI writes a caller line down once the caller has stopped and the agent's answer
-just after, so on the calls of 28 Oct and 19 Nov 2026 every agent line showed the time of
-the caller line before it (0:03/0:03, 0:12/0:12 ...). The call timeline (D-902) says when
-each answer was heard.
+Calls taken on the engine before Bolna stored each line with the time it was written down: a
+caller line once the caller had stopped and the agent's answer just after, so on the calls of
+28 Oct and 19 Nov 2026 every agent line showed the time of the caller line before it
+(0:03/0:03, 0:12/0:12 ...). The call timeline (D-902) says when each answer was heard. Those
+calls stay readable from our records, so the rows here are stored lines and a stored timeline.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
-from apps.api.crm.turn_times import LineTime, TimedLine, line_times
-from apps.api.engine.thinnest import parse_timeline, parse_transcript
+from apps.api.crm.turn_times import LineTime, TimedLine, line_times, stored_timeline
 from calevate_shared.events import CallTimeline, TurnTiming
 
-ANSWERED = "2026-11-19T06:00:05.000+00:00"
-
-#: Shaped like Get Call Transcript's `turns` (thinnest-findings snapshots/2026-10-29/pages/
-#: api-reference/calls/get-call-transcript.md:500-511): each agent line written down a few
-#: hundred ms after the caller line it answers, which is written once the caller stopped.
-VENDOR_TURNS: list[dict[str, Any]] = [
-    {"speaker": "customer", "text": "Hello.", "at": "2026-11-19T06:00:08.100Z", "offset": 8},
-    {"speaker": "agent", "text": "Namaskaram.", "at": "2026-11-19T06:00:08.400Z", "offset": 8},
-    {"speaker": "customer", "text": "Go ahead.", "at": "2026-11-19T06:00:17.200Z", "offset": 17},
-    {"speaker": "agent", "text": "You registered.", "at": "2026-11-19T06:00:17.500Z", "offset": 17},
-    {
-        "speaker": "customer",
-        "text": "Not using it.",
-        "at": "2026-11-19T06:00:42.000Z",
-        "offset": 42,
-    },
-    {"speaker": "agent", "text": "No problem.", "at": "2026-11-19T06:00:42.300Z", "offset": 42},
+#: A stored call's lines, counted from the answer: each agent line written down a few hundred
+#: ms after the caller line it answers, which is written once the caller stopped.
+STORED_LINES: list[tuple[str, str, int]] = [
+    ("caller", "Hello.", 3_100),
+    ("agent", "Namaskaram.", 3_400),
+    ("caller", "Go ahead.", 12_200),
+    ("agent", "You registered.", 12_500),
+    ("caller", "Not using it.", 37_000),
+    ("agent", "No problem.", 37_300),
 ]
 
-#: Get Call Timeline's `timeline` for the same call (get-call-timeline.md:503-523), counted
-#: from `startedAt`, five seconds of ring before `answeredAt`.
-VENDOR_TIMELINE: dict[str, Any] = {
-    "v": 1,
-    "turns": [
-        {"turn": 1, "callerStoppedAtMs": 7_400, "answerAudioMs": 1_900, "firstAudioMs": 1_900},
-        {"turn": 2, "callerStoppedAtMs": 16_500, "answerAudioMs": 2_100, "firstAudioMs": 900},
-        {"turn": 3, "callerStoppedAtMs": 41_300, "answerAudioMs": 1_800, "firstAudioMs": 1_800},
-    ],
-}
+#: The same call's stored `calls.engine_timeline`, counted from the start of the call, five
+#: seconds of ring before the answer.
+STORED_TIMELINE: dict[str, Any] = CallTimeline(
+    turns=[
+        TurnTiming(turn=1, caller_stopped_at_ms=7_400, answer_ms=1_900, first_sound_ms=1_900),
+        TurnTiming(turn=2, caller_stopped_at_ms=16_500, answer_ms=2_100, first_sound_ms=900),
+        TurnTiming(turn=3, caller_stopped_at_ms=41_300, answer_ms=1_800, first_sound_ms=1_800),
+    ]
+).model_dump(mode="json")
 
 
-def _vendor_lines() -> list[TimedLine]:
-    turns, lost = parse_transcript(VENDOR_TURNS, "c1", answered=datetime.fromisoformat(ANSWERED))
-    assert lost == 0
-    return [TimedLine(t.idx, t.speaker, t.start_ms, t.start_approximate) for t in turns]
+def _stored_lines() -> list[TimedLine]:
+    return [
+        TimedLine(idx, speaker, start_ms, True)
+        for idx, (speaker, _text, start_ms) in enumerate(STORED_LINES)
+    ]
 
 
-def test_a_vendor_call_gives_caller_lines_no_start_and_agent_lines_where_they_were_heard() -> None:
-    times = line_times(_vendor_lines(), parse_timeline(VENDOR_TIMELINE))
+def test_a_stored_call_gives_caller_lines_no_start_and_agent_lines_where_they_were_heard() -> None:
+    times = line_times(_stored_lines(), stored_timeline(STORED_TIMELINE))
     # Ring measured from the lines: the most a caller line trails its stop is 41.3 - 37.0.
     ring = 41_300 - 37_000
     assert times == {
@@ -70,7 +61,7 @@ def test_a_vendor_call_gives_caller_lines_no_start_and_agent_lines_where_they_we
 
 
 def test_without_a_timeline_an_agent_line_keeps_its_own_written_time() -> None:
-    times = line_times(_vendor_lines(), None)
+    times = line_times(_stored_lines(), None)
     assert [times[i].start_ms for i in range(6)] == [None, 3_400, None, 12_500, None, 37_300]
     # "Play from" a caller line starts at the line before, never after their words.
     assert [times[i].play_from_ms for i in range(6)] == [0, 3_400, 3_400, 12_500, 12_500, 37_300]

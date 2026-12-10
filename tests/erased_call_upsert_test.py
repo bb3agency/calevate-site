@@ -15,7 +15,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import pipeline, retention
 from calevate_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
-from tests.thinnest_erasure_test import _request, _tenant_with_a_platform_call
+from tests.erasure_fixtures import _request, _tenant_with_a_call
 
 
 def _redelivered(engine_call_id: str, to_e164: str) -> ExecutionSnapshot:
@@ -56,7 +56,7 @@ async def _upsert_again(tenant_id: uuid.UUID, call_id: uuid.UUID, ecid: str, pho
 
 
 async def test_a_redelivery_does_not_restore_an_erased_subjects_number() -> None:
-    tenant_id, call_id, phone, ecid = await _tenant_with_a_platform_call()
+    tenant_id, call_id, phone, ecid = await _tenant_with_a_call()
     request_id = await _request(tenant_id, phone)
     await retention.execute_deletion_request(
         {}, {"tenant_id": str(tenant_id), "request_id": str(request_id)}
@@ -69,7 +69,7 @@ async def test_a_redelivery_does_not_restore_an_erased_subjects_number() -> None
 
 
 async def test_a_redelivery_does_not_restore_a_number_under_an_engagement_erasure() -> None:
-    tenant_id, call_id, phone, ecid = await _tenant_with_a_platform_call()
+    tenant_id, call_id, phone, ecid = await _tenant_with_a_call()
     # What `retention._erase_tenant_calls` leaves: the request on file and the numbers
     # cleared, with no per-subject marker on the call.
     async with tenant_session(tenant_id) as session:
@@ -92,7 +92,7 @@ async def test_a_redelivery_does_not_restore_a_number_under_an_engagement_erasur
 
 
 async def test_a_call_that_was_never_erased_still_gets_its_number() -> None:
-    tenant_id, call_id, phone, ecid = await _tenant_with_a_platform_call()
+    tenant_id, call_id, phone, ecid = await _tenant_with_a_call()
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE calls SET to_e164 = NULL WHERE id = :c"), {"c": call_id})
 

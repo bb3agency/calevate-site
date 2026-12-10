@@ -1,14 +1,10 @@
-"""Backend audit round 3, lane V2 (9 Nov 2026): the engine adapter's failure handling and
-the call-end path.
+"""Backend audit round 3, lane V2 (9 Nov 2026): the engine's failure handling and the
+call-end path.
 
-- V2-01: a list page with no `items` is refused, never read as an empty, complete listing.
-- V2-02: a dial whose answer was lost is adopted by the `reference` the engine echoes,
+- V2-02: a dial whose answer was lost is adopted by the reference the engine echoes,
   instead of the call getting a second row and the intent row staying `queued`.
 - V2-03: an engine 5xx is retried on the ingest and post-call ladders; a 4xx is not.
 - V2-04: the outstanding-call probe never asks the engine about our placeholder ids.
-- V2-05: a recall whose status read failed never hangs up a call that may be connected.
-
-Vendor shapes: `thinnest-findings/mirror/snapshots/2026-10-28/pages/api-reference/`.
 """
 
 from __future__ import annotations
@@ -18,56 +14,19 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_engine_call_id
-from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers import pipeline
 from apps.workers.engine_delivery import placed_call_id
-from calevate_shared.engine import ExecutionSnapshot, RecallOutcome
+from calevate_shared.engine import ExecutionSnapshot
 from calevate_shared.events import TERMINAL_STATUSES
 from sqlalchemy import text
 from tests.call_fixtures import routed_tenant as _routed_tenant
-
-
-def _engine(answer: dict[str, Any]) -> ThinnestEngine:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=answer)
-
-    return ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(
-            base_url=BASE_URL,
-            headers={"Authorization": "Bearer ta_live_test"},
-            transport=httpx.MockTransport(handler),
-        ),
-    )
-
-
-# --- V2-01 --------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("answer", [{"nextCursor": None}, {"items": None, "nextCursor": None}])
-async def test_a_call_list_page_without_items_is_refused_not_read_as_no_calls(
-    answer: dict[str, Any],
-) -> None:
-    with pytest.raises(ProblemError) as raised:
-        await _engine(answer).list_executions(since=datetime.now(UTC) - timedelta(minutes=30))
-    assert raised.value.code == "engine_bad_response"
-
-
-async def test_an_empty_call_list_is_still_a_complete_listing() -> None:
-    listing = await _engine({"items": [], "nextCursor": None}).list_executions(
-        since=datetime.now(UTC) - timedelta(minutes=30)
-    )
-    assert listing.complete and listing.snapshots == []
-
 
 # --- V2-03 --------------------------------------------------------------------
 
@@ -101,16 +60,21 @@ def _snapshot(engine_call_id: str, *, document: dict[str, Any] | None = None) ->
     )
 
 
-def test_the_reference_we_placed_a_call_under_is_read_from_a_fetch_and_a_delivery() -> None:
-    engine = ThinnestEngine(api_key="ta_live_test")
+class _EchoesReference(FakeEngine):
+    """An engine whose call record echoes the id we placed the call under as `reference`."""
+
+    def placed_reference(self, snapshot: ExecutionSnapshot) -> str | None:
+        if snapshot.raw_document is None:
+            return None
+        reference = json.loads(snapshot.raw_document).get("reference")
+        return reference if isinstance(reference, str) else None
+
+
+def test_the_reference_we_placed_a_call_under_is_read_back_as_our_call_id() -> None:
+    engine = _EchoesReference()
     ours = uuid.uuid4()
     fetched = _snapshot("out_a", document={"id": "out_a", "reference": str(ours)})
-    delivered = _snapshot(
-        "out_a",
-        document={"id": "evt_1", "event": "call.completed", "data": {"reference": str(ours)}},
-    )
     assert placed_call_id(engine, fetched) == ours
-    assert placed_call_id(engine, delivered) == ours
     assert placed_call_id(engine, _snapshot("out_a", document={"reference": "LSQ-42"})) is None
     assert placed_call_id(engine, _snapshot("out_a")) is None
     inbound = _snapshot("in_a", document={"reference": str(ours)}).model_copy(
@@ -248,46 +212,3 @@ async def test_the_outstanding_probe_never_asks_about_a_placeholder_id() -> None
         assert unconfirmed_engine_call_id(call_id) not in [str(row[0]) for row in listed]
     finally:
         await _settle(tenant_id)
-
-
-# --- V2-05 --------------------------------------------------------------------
-
-
-def _routes(responses: dict[tuple[str, str], httpx.Response]) -> tuple[ThinnestEngine, list[str]]:
-    seen: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.method)
-        path = request.url.path.removeprefix("/api/v1")
-        return responses.get((request.method, path), httpx.Response(404, json={"error": "x"}))
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(
-            base_url=BASE_URL,
-            headers={"Authorization": "Bearer ta_live_test"},
-            transport=httpx.MockTransport(handler),
-        ),
-    )
-    return engine, seen
-
-
-@pytest.mark.parametrize("status", [500, 503])
-async def test_a_recall_that_cannot_read_the_call_never_hangs_up_on_it(status: int) -> None:
-    engine, seen = _routes(
-        {
-            ("GET", "/calls/out_1"): httpx.Response(status, json={"error": "down"}),
-            ("DELETE", "/calls/out_1"): httpx.Response(202, json={"status": "connected"}),
-        }
-    )
-    with pytest.raises(ProblemError):
-        await engine.end_call("out_1")
-    assert seen == ["GET"]
-
-
-async def test_a_recall_of_a_call_the_platform_does_not_hold_still_asks_to_stop_it() -> None:
-    engine, seen = _routes(
-        {("DELETE", "/calls/out_1"): httpx.Response(200, json={"status": "cancelled"})}
-    )
-    assert await engine.end_call("out_1") == RecallOutcome.PREVENTED
-    assert seen == ["GET", "DELETE"]

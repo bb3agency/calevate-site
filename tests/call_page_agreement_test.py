@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -23,10 +22,9 @@ from apps.api.crm import service as crm
 from apps.api.crm.captured import with_list_columns
 from apps.api.crm.routes import get_lead_captured
 from apps.api.crm.schemas import CapturedFieldOut
-from apps.api.crm.turn_times import TimedLine, line_times
+from apps.api.crm.turn_times import TimedLine, line_times, stored_timeline
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import parse_timeline, parse_transcript
 from apps.workers import call_translation
 from apps.workers.call_language import LanguagePass
 from apps.workers.extraction import ExtractionOutput
@@ -35,7 +33,7 @@ from calevate_shared.cut_off import likely_cut_off_rows
 from calevate_shared.extraction import ExtractionField, without_feelings
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
-from tests.call_turn_times_test import ANSWERED, VENDOR_TIMELINE, VENDOR_TURNS
+from tests.call_turn_times_test import STORED_LINES, STORED_TIMELINE
 from tests.pipeline_audit_test import _completed_call
 
 #: 489 characters, about 24.5 s to say: inside the gap from where it was written down (12.5 s)
@@ -43,29 +41,33 @@ from tests.pipeline_audit_test import _completed_call
 LONG_AGENT_LINE = ("word " * 98).strip()
 
 
-async def _vendor_call(*, agent_line: str = "You registered.") -> tuple[UUID, UUID]:
-    """A completed call holding the vendor-shaped transcript and timeline."""
+def _lines(agent_line: str) -> list[tuple[int, str, str, int]]:
+    """The stored call's lines, with the agent's second line replaced."""
+    return [
+        (idx, speaker, agent_line if idx == 3 else words, start_ms)
+        for idx, (speaker, words, start_ms) in enumerate(STORED_LINES)
+    ]
+
+
+async def _stored_call(*, agent_line: str = "You registered.") -> tuple[UUID, UUID]:
+    """A completed call holding lines timed when they were written down, and a timeline."""
     tenant_id, _execution_id, call_id = await _completed_call("agree")
-    shaped = [dict(t) for t in VENDOR_TURNS]
-    shaped[3]["text"] = agent_line
-    turns, _lost = parse_transcript(shaped, "c1", answered=datetime.fromisoformat(ANSWERED))
     async with tenant_session(tenant_id) as session:
-        for turn in turns:
+        for idx, speaker, words, start_ms in _lines(agent_line):
             await session.execute(
                 text(
                     "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
                     "text_redacted, start_ms, start_approximate, created_at, updated_at) VALUES "
-                    "(:i, :t, :c, :idx, :s, :x, :x, :ms, :approx, now(), now())"
+                    "(:i, :t, :c, :idx, :s, :x, :x, :ms, true, now(), now())"
                 ),
                 {
                     "i": uuid7(),
                     "t": tenant_id,
                     "c": call_id,
-                    "idx": turn.idx,
-                    "s": turn.speaker,
-                    "x": turn.text,
-                    "ms": turn.start_ms,
-                    "approx": turn.start_approximate,
+                    "idx": idx,
+                    "s": speaker,
+                    "x": words,
+                    "ms": start_ms,
                 },
             )
         await session.execute(
@@ -73,7 +75,7 @@ async def _vendor_call(*, agent_line: str = "You registered.") -> tuple[UUID, UU
                 "UPDATE calls SET status = 'completed', "
                 "engine_timeline = CAST(:tl AS jsonb) WHERE id = :c"
             ),
-            {"tl": parse_timeline(VENDOR_TIMELINE).model_dump_json(), "c": call_id},
+            {"tl": json.dumps(STORED_TIMELINE), "c": call_id},
         )
     return tenant_id, call_id
 
@@ -95,7 +97,7 @@ def _marker(turn_idx: int, at_ms: int) -> dict[str, Any]:
 
 
 async def test_the_lead_page_times_and_filters_a_moment_as_the_call_page_does() -> None:
-    tenant_id, call_id = await _vendor_call()
+    tenant_id, call_id = await _stored_call()
     await _persist_extraction(
         tenant_id,
         call_id,
@@ -116,25 +118,19 @@ async def test_the_lead_page_times_and_filters_a_moment_as_the_call_page_does() 
 
 
 async def test_the_page_flags_the_lines_the_reading_treated_as_unheard() -> None:
-    tenant_id, call_id = await _vendor_call(agent_line=LONG_AGENT_LINE)
+    tenant_id, call_id = await _stored_call(agent_line=LONG_AGENT_LINE)
     async with tenant_session(tenant_id) as session:
         detail = await crm.get_call(session, call_id)
     flagged = {t.idx for t in detail.transcript if t.likely_cut_off}
-    turns, _lost = parse_transcript(
-        [dict(t, text=LONG_AGENT_LINE) if i == 3 else t for i, t in enumerate(VENDOR_TURNS)],
-        "c1",
-        answered=datetime.fromisoformat(ANSWERED),
-    )
+    lines = _lines(LONG_AGENT_LINE)
     # What the pipeline's `likely_cut_off` reads: the stored written-down times.
-    reading = likely_cut_off_rows((t.idx, t.speaker, len(t.text), t.start_ms) for t in turns)
+    reading = likely_cut_off_rows((i, s, len(w), ms) for i, s, w, ms in lines)
     assert flagged == set(reading) == set()
     placed = line_times(
-        [TimedLine(t.idx, t.speaker, t.start_ms, t.start_approximate) for t in turns],
-        parse_timeline(VENDOR_TIMELINE),
+        [TimedLine(i, s, ms, True) for i, s, _w, ms in lines], stored_timeline(STORED_TIMELINE)
     )
     from_placed = likely_cut_off_rows(
-        (t.idx, t.speaker, len(t.text), (placed[t.idx] if t.speaker == "agent" else t).start_ms)
-        for t in turns
+        (i, s, len(w), placed[i].start_ms if s == "agent" else ms) for i, s, w, ms in lines
     )
     assert from_placed == {3}, "the case where the two measures part, so the test can tell"
 
@@ -204,7 +200,7 @@ def test_an_engine_call_language_summary_beside_cleaned_english_is_written_again
 async def test_the_language_pass_cleans_its_english_and_restates_the_call_language(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, call_id = await _vendor_call()
+    tenant_id, call_id = await _stored_call()
     engine_local = "కాల్"
     restated = "బుక్"
     async with tenant_session(tenant_id) as session:

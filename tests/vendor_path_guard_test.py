@@ -11,17 +11,15 @@ from __future__ import annotations
 import httpx
 import pytest
 from apps.api.core.errors import ProblemError
-from apps.api.engine.thinnest_customer_data import ThinnestCustomerData
 from apps.api.engine.vendor_http import assert_safe_vendor_path
-
-WORKSPACE = "org_3fKq9TzQ1mN8vB2xR7cLpA"
+from tests.engine_subjects.bolna import over
 
 
 @pytest.mark.parametrize(
     "path",
     [
         "/agents/agt_123",
-        "/agents/agt_123@org_3fKq9TzQ1mN8vB2xR7cLpA/tools",
+        "/v2/agent/3c90c3cc-0d44-4b50-8888-8dd25736052a",
         "/do-not-call/919876543210",
         "/Account/MA123/numbers/+918012345678/application",
         "/voice-clones/a%2Fb",
@@ -56,24 +54,16 @@ def test_ids_that_would_reach_another_endpoint_are_refused(path: str) -> None:
     assert refused.value.code == "engine_path_refused"
 
 
-async def test_a_contact_id_with_a_dot_segment_stays_inside_contacts() -> None:
-    """The erasure deletes the contact the vendor named. An id that climbs out of
-    `/contacts/` must not become a DELETE on some other object of the client's workspace:
-    the id is escaped into one segment, so its slashes cannot open another route."""
+async def test_an_adapter_never_sends_a_call_id_that_climbs_out_of_its_route() -> None:
+    """A call id holding a dot segment would turn `GET /executions/{id}` into a read of some
+    other object of the account; the adapter's request is refused before anything leaves."""
     sent: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         sent.append(f"{request.method} {request.url.raw_path.decode()}")
-        return httpx.Response(204)
+        return httpx.Response(200, json={})
 
-    client = ThinnestCustomerData(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(
-            transport=httpx.MockTransport(handler), base_url="https://app.thinnest.ai/api/v1"
-        ),
-    )
-    await client.delete_contact(WORKSPACE, "../agents/agt_1")
-    assert sent == ["DELETE /api/v1/contacts/..%2Fagents%2Fagt_1"]
-
-    assert await client.delete_contact(WORKSPACE, "cust_1") == 0
-    assert sent[-1] == "DELETE /api/v1/contacts/cust_1"
+    with pytest.raises(ProblemError) as refused:
+        await over(handler).get_execution("bolna:../agent/x")
+    assert refused.value.code == "engine_path_refused"
+    assert sent == []

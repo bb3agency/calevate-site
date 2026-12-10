@@ -7,12 +7,10 @@ The Telugu lines here are the ones `opening_continues_test` already uses: no new
 
 from __future__ import annotations
 
-from apps.api.engine.thinnest import ENGINE_DEFAULT_CALL_RULES_CHARS
-from apps.api.ops.config_catalog import FIELD_META
 from apps.workers.agent_test_ai import IMPROVE_INSTRUCTION
 from apps.workers.script_assist import language_problems
 from calevate_shared.call_script import CallScript, ConversationStage, ExampleLine, SpeakingStyle
-from calevate_shared.engine import CALL_INSTRUCTIONS, VOICE_STYLE_GUIDANCE
+from calevate_shared.engine import VOICE_STYLE_GUIDANCE
 from calevate_shared.spoken_guard import (
     SPOKEN_LINE_RULES,
     WRITTEN_FORM_RULE,
@@ -101,13 +99,3 @@ def test_the_owners_own_line_and_the_names_are_theirs() -> None:
     # "Sri Estates" is a name and stays as written: only "call" is named.
     (problem,) = _latin(_script(stages=[stage]))
     assert "Sri" not in problem.split("writes")[1].split(";")[0]
-
-
-# --- R8: the console's help text ----------------------------------------------------------
-
-
-def test_the_call_rules_help_text_gives_each_size_to_its_owner() -> None:
-    details = FIELD_META["thinnest_call_instructions"].details or ""
-    assert f"Ours are {len(CALL_INSTRUCTIONS)} characters" in details
-    assert f"ThinnestAI's are about {ENGINE_DEFAULT_CALL_RULES_CHARS:,}" in details
-    assert "Ours are about 1,675" not in details

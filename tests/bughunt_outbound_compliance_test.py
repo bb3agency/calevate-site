@@ -31,8 +31,8 @@ from tests.dial_intent_confirm_test import (
     _dialable_tenant,
     _settle_what_this_module_started,  # noqa: F401
 )
+from tests.erasure_fixtures import _request
 from tests.erasure_recall_test import _Vendor
-from tests.thinnest_erasure_test import _request
 
 
 @pytest.fixture(autouse=True)

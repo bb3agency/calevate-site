@@ -1,11 +1,9 @@
 """An erasure calls off the dials the voice platform has booked to the erased and not rung.
 
 `check_dispatch` refuses an erased number for a NEW dial; a dial handed to the platform
-before the erasure would still ring, and the platform refuses to delete a booked call's
-content until it is cancelled (409, `thinnest-findings/mirror/snapshots/2026-10-15/pages/
-api-reference/post-call/delete-call-content.md:506-509`). The erasure enqueues the DNC
-recall job with call ids, and the job stops only dials the platform still holds unrung
-(`calls/cancel-call.md:7`: a call ringing or connected would be ended on the line).
+before the erasure would still ring. The erasure enqueues the DNC recall job with call ids,
+and the job stops only dials the platform still holds unrung: stopping a call that is
+ringing or connected would end it on the line.
 """
 
 from __future__ import annotations
@@ -16,14 +14,13 @@ from typing import Any
 import pytest
 from apps.api.compliance.deletion import RECALLED_DIALS_KEY
 from apps.api.compliance.deletion_proof import certificate
-from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import dnc_recall, retention
 from calevate_shared.engine import ExecutionSnapshot, RecallOutcome
 from sqlalchemy import text
 from tests.dial_recall_test import _quiet_platform, _tenant_with_dials
-from tests.thinnest_erasure_test import _request
+from tests.erasure_fixtures import _request
 
 # Re-exported so pytest applies the halt file's autouse fixture here too: it settles the
 # `queued` rows these cases create.
@@ -220,31 +217,3 @@ async def test_a_retried_erasure_and_a_redelivered_recall_stop_nothing_twice(
     await _run(monkeypatch, vendor, payload)
     assert await _run(monkeypatch, vendor, payload) == "found=0"
     assert vendor.stopped == [ref]
-
-
-async def test_a_dial_called_off_before_ringing_has_its_content_asked_deleted(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The erasure marks the booked call owed but holds it back (our row reads `queued`, and
-    the platform answers 409 for it); once the platform says it was cancelled unrung, the
-    deletion is sent."""
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    ref = f"out_{uuid.uuid4()}"
-    tenant_id, (call_id,) = await _tenant_with_dials([{"engine_call_id": ref, "to": ERASED}])
-
-    await _erase_subject(tenant_id, ERASED)
-
-    async def content_jobs() -> list[dict[str, Any]]:
-        async with untenanted_session() as session:
-            rows = (
-                await session.execute(
-                    text("SELECT payload FROM outbox_messages WHERE job = :j"),
-                    {"j": "delete_engine_call_content"},
-                )
-            ).scalars()
-            return [row for row in rows if row.get("tenant_id") == str(tenant_id)]
-
-    assert await content_jobs() == []
-    [payload] = await _recall_payloads(tenant_id)
-    await _run(monkeypatch, _Vendor(), payload)
-    assert await content_jobs() == [{"tenant_id": str(tenant_id), "call_ids": [str(call_id)]}]

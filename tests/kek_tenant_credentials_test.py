@@ -39,7 +39,6 @@ from apps.api.ops.secret_service import (
     rewrap_voice_consents,
 )
 from apps.api.reliability.engine_actions import action_secret_context
-from apps.api.reliability.engine_lookups import call_start_secret_context
 from apps.workers import storage
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
@@ -199,8 +198,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
     tenant = await _tenant()
     old, rotating, only_new = _ring(b"\x71"), _ring(b"\x72", retired=b"\x71"), _ring(b"\x72")
     ref, source, call = f"kek-{uuid.uuid4().hex}", uuid.uuid4(), uuid.uuid4()
-    action = seal("action", context=action_secret_context("thinnest", ref), ring=old)
-    start = seal("start", context=call_start_secret_context("thinnest", ref), ring=old)
+    action = seal("action", context=action_secret_context("bolna", ref), ring=old)
     held = [
         sealed_secret._packed(seal(value, context=source_secret_context(tenant, source), ring=old))
         for value in ("now", "before")
@@ -211,11 +209,8 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, action_secret_ciphertext, action_secret_nonce, action_secret_dek_wrapped, "
-                "action_secret_dek_nonce, action_secret_kek_version, call_start_secret_ciphertext, "
-                "call_start_secret_nonce, call_start_secret_dek_wrapped, "
-                "call_start_secret_dek_nonce, call_start_secret_kek_version, created_at, "
-                "updated_at) VALUES ('thinnest', :ref, :tid, :aid, true, :ac, :an, :aw, :adn, :k, "
-                ":sc, :sn, :sw, :sdn, :k, now(), now())"
+                "action_secret_dek_nonce, action_secret_kek_version, created_at, updated_at) "
+                "VALUES ('bolna', :ref, :tid, :aid, true, :ac, :an, :aw, :adn, :k, now(), now())"
             ),
             {
                 "ref": ref,
@@ -225,10 +220,6 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
                 "an": action.nonce,
                 "aw": action.dek_wrapped,
                 "adn": action.dek_nonce,
-                "sc": start.ciphertext,
-                "sn": start.nonce,
-                "sw": start.dek_wrapped,
-                "sdn": start.dek_nonce,
                 "k": old.active.kek_id,
             },
         )
@@ -251,9 +242,9 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
         )
 
     counted = await count_tenant_credential_keks(ring=rotating, tenant_ids=[tenant])
-    assert (counted.total, counted.pending) == (5, 5)
+    assert (counted.total, counted.pending) == (4, 4)
     result = await rewrap_tenant_credentials(ring=rotating, tenant_ids=[tenant])
-    assert (result.examined, result.rewrapped, result.unreadable) == (4, 4, ())
+    assert (result.examined, result.rewrapped, result.unreadable) == (3, 3, ())
 
     async with tenant_session(tenant) as session:
         row = (
@@ -261,9 +252,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
                 text(
                     "SELECT action_secret_ciphertext, action_secret_nonce, "
                     "action_secret_dek_wrapped, action_secret_dek_nonce, "
-                    "action_secret_kek_version, call_start_secret_ciphertext, "
-                    "call_start_secret_nonce, call_start_secret_dek_wrapped, "
-                    "call_start_secret_dek_nonce, call_start_secret_kek_version "
+                    "action_secret_kek_version "
                     "FROM engine_agent_routes WHERE engine_agent_ref = :ref"
                 ),
                 {"ref": ref},
@@ -276,10 +265,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
             )
         ).one()
     opened = [
-        unseal(Envelope(*row[:5]), context=action_secret_context("thinnest", ref), ring=only_new),
-        unseal(
-            Envelope(*row[5:]), context=call_start_secret_context("thinnest", ref), ring=only_new
-        ),
+        unseal(Envelope(*row), context=action_secret_context("bolna", ref), ring=only_new),
         *(
             unseal(
                 sealed_secret._unpacked(value),
@@ -289,7 +275,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
             for value in sources
         ),
     ]
-    assert opened == ["action", "start", "now", "before"]
+    assert opened == ["action", "now", "before"]
 
     # Only the call on the line still needs the old key, and only until it ends.
     assert (await count_tenant_credential_keks(ring=only_new, tenant_ids=[tenant])).pending == 1

@@ -2,8 +2,7 @@
 
 What is pinned here, cheapest first:
 
-1. ThinnestAI turns get a time at all, and it is marked approximate (the vendor says its
-   turn time is "when it was written down, not where it falls in the audio").
+1. A derived marker on an approximate turn is kept and labelled approximate.
 2. The moments ride in the SAME extraction request: the prompt asks for them only when
    given a brief, numbers the lines it asks about, and never assumes a business type.
 3. A suggested moment lands on the turn its line names, with OUR label for a captured
@@ -21,7 +20,6 @@ import json
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -32,7 +30,6 @@ from apps.api.billing.models import ASSIST_FEATURE_CALL_EXTRACTION
 from apps.api.crm.service import _call_moments, get_call
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import parse_transcript
 from apps.workers import pipeline
 from apps.workers.chat import TokenUsage
 from apps.workers.extraction import SarvamExtractor, extract_call
@@ -96,40 +93,12 @@ TURNS = [
 ]
 
 
-# --- 1. the engine's turn times ---------------------------------------------------------
-
-
-def test_a_thinnest_turn_is_timed_from_the_answer_and_marked_approximate() -> None:
-    started = datetime(2026, 10, 6, 4, 30, 2, 118_000, tzinfo=UTC)
-    answered = datetime(2026, 10, 6, 4, 30, 9, 540_000, tzinfo=UTC)
-    turns, lost = parse_transcript(
-        [
-            {"speaker": "agent", "text": "Hello", "at": "2026-10-06T04:30:10.204Z"},
-            {"speaker": "customer", "text": "Haan", "offset": 15},
-            {"speaker": "customer", "text": "No time at all"},
-        ],
-        "out_x",
-        started=started,
-        answered=answered,
-    )
-    assert lost == 0
-    assert [t.start_ms for t in turns] == [664, 15_000 - 7_422, None]
-    assert [t.start_approximate for t in turns] == [True, True, False]
-
-
-def test_a_turn_time_never_goes_before_the_start_of_the_recording() -> None:
-    answered = datetime(2026, 10, 6, 4, 30, 9, tzinfo=UTC)
-    turns, _ = parse_transcript(
-        [{"speaker": "agent", "text": "ring", "at": "2026-10-06T04:30:05Z"}],
-        "out_y",
-        answered=answered,
-    )
-    assert turns[0].start_ms == 0
+# --- 1. approximate turn times ---------------------------------------------------------
 
 
 def test_a_derived_marker_on_an_approximate_turn_is_kept_and_says_so() -> None:
-    """Exact proof of the second is impossible on this engine; the marker is not dropped
-    for it, it is anchored to the turn and labelled approximate."""
+    """A turn time that is only approximate does not drop the marker: it is anchored to the
+    turn and labelled approximate."""
     moments = derive_moments(
         turns=TURNS, extraction={"product": "Guntur chilli powder"}, field_labels={}
     )

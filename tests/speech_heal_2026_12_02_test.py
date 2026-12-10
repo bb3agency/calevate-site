@@ -24,12 +24,8 @@ from apps.api.agents.speech_heal import Habits, Heal, Phrase, Swap, Tally
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import CALL_INSTRUCTIONS_MAX_CHARS
 from apps.workers import speech_heal as worker
-from calevate_shared.config import Settings
 from calevate_shared.engine import (
-    COMPUTER_SCREEN_CALL_INSTRUCTIONS,
-    SCREEN_CALL_INSTRUCTIONS,
     AgentConfig,
     call_instructions,
 )
@@ -205,13 +201,6 @@ def test_the_block_rides_last_in_the_call_rules_and_nowhere_else() -> None:
     assert "speech_habits" not in _cfg(speech_habits=block).model_dump()
 
 
-def test_the_longest_block_fits_the_engines_call_rules() -> None:
-    longest = Settings.model_fields["speech_heal_block_max_chars"].metadata
-    ceiling = max(m.le for m in longest if hasattr(m, "le"))
-    frames = (SCREEN_CALL_INSTRUCTIONS, COMPUTER_SCREEN_CALL_INSTRUCTIONS)
-    assert max(len(f) for f in frames) + 1 + ceiling <= CALL_INSTRUCTIONS_MAX_CHARS
-
-
 # --- the watch -----------------------------------------------------------------------------
 
 KINDS = ("same_opening", "said_again")
@@ -296,8 +285,7 @@ def test_a_block_put_back_over_another_kind_leaves_the_older_fix_standing() -> N
 @pytest.fixture
 def _on(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "engine", "thinnest")
-    monkeypatch.setattr(settings, "thinnest_call_instructions", True)
+    monkeypatch.setattr(settings, "engine", "bolna")
     monkeypatch.setattr(settings, "healer_enabled", True)
     monkeypatch.setattr(settings, "healer_paused_playbooks", "")
     monkeypatch.setattr(settings, "healer_shadow_playbooks", "")
@@ -485,17 +473,18 @@ async def test_the_sweep_queues_each_due_agent_once_an_hour(
 
 @pytest.mark.rls
 @pytest.mark.parametrize("engine", ["bolna", "pipecat"])
-async def test_an_agent_on_our_own_keys_is_healed_whatever_the_old_switch_says(
+async def test_an_agent_on_our_call_rules_is_healed(
     _on: None, monkeypatch: pytest.MonkeyPatch, engine: str
 ) -> None:
     monkeypatch.setattr(get_settings(), "engine", engine)
-    monkeypatch.setattr(get_settings(), "thinnest_call_instructions", False)
     assert (await worker._sweep(datetime.now(UTC))).startswith("due=")
 
 
 @pytest.mark.rls
-async def test_off_with_our_call_rules_off(_on: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(get_settings(), "thinnest_call_instructions", False)
+async def test_off_on_an_engine_without_our_call_rules(
+    _on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "engine", "fake")
     assert await worker._sweep(datetime.now(UTC)) == "skipped:call_rules_off"
 
 
