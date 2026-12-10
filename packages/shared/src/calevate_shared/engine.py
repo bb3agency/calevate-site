@@ -4063,8 +4063,8 @@ def call_variable_key(header: str) -> str | None:
     """A list column's header as a variable name: `Village Name` -> `village_name`.
 
     Spaces and every other non-letter are folded into `_`, so a header names the same
-    variable whichever way it is spelt. A header with no Latin letter (a Telugu `ఊరు`) has no such name: its value
-    still reaches the agent through `DETAILS_LINE`."""
+    variable whichever way it is spelt. A header with no Latin letter (a Telugu `ఊరు`) has
+    no such name: its value still reaches the agent through `DETAILS_LINE`."""
     key = re.sub(r"[^a-z0-9]+", "_", header.strip().lower()).strip("_")
     return key if _CALL_VARIABLE_KEY.match(key) else None
 
