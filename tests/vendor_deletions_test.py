@@ -1,8 +1,8 @@
 """The operator's list of copies a vendor must be asked in writing to delete (D-1097).
 
 Pinned: a task a person closes is listed with what to ask and the ids to quote, a deleted
-client's too; one our code closes is neither listed nor writable; the two steps go in order,
-need the proof, are audited and cannot be repeated; only an operator of the platform sees it.
+client's too; the two steps go in order, need the proof, are audited and cannot be repeated;
+only an operator of the platform sees it.
 """
 
 from __future__ import annotations
@@ -109,36 +109,22 @@ async def test_each_one_says_whom_to_ask_for_what_and_is_closed_with_proof() -> 
     assert list(actions) == ["vendor_deletion.sent", "vendor_deletion.answered"]
 
 
-async def test_once_the_platforms_key_is_gone_its_deletions_are_asked_for_in_writing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """ThinnestAI closes and its key is taken out: nothing of ours can ask any more, and the task
-    raised its alarm every month with nowhere on any screen to close it."""
-    monkeypatch.setattr(routes, "deletes_call_content", lambda: False)
+async def test_the_retired_platforms_deletions_are_asked_for_in_writing() -> None:
+    """ThinnestAI closed and its key is gone: nothing of ours can ask any more, so a task it
+    holds is listed for a person to close."""
     tenant_id = await _tenant()
     task = await _open(tenant_id, "voice_engine")
     headers = await _headers()
     async with _http() as http:
         waiting = (await http.get(PATH, headers=headers)).json()["waiting"]
         row = next(row for row in waiting if row["task_id"] == task)
-        assert (row["holder"], row["vendor_refs"]) == ("ThinnestAI", ["exec_one", "exec_two"])
+        assert row["holder"] == routes._ASKS["voice_engine"].holder
+        assert row["vendor_refs"] == ["exec_one", "exec_two"]
         sent = await http.post(f"{PATH}/{tenant_id}/{task}/sent", json={}, headers=headers)
         assert sent.status_code == 204, sent.text
 
 
-async def test_a_deletion_our_code_confirms_cannot_be_ticked_by_hand(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(routes, "deletes_call_content", lambda: True)
-    tenant_id = await _tenant()
-    ours = await _open(tenant_id, "voice_engine")
-    other = await _tenant()
-    theirs = await _open(other, "telephony")
-    headers = await _headers()
+async def test_only_an_operator_of_the_platform_sees_the_list() -> None:
+    headers = await _headers("operator")
     async with _http() as http:
-        waiting = (await http.get(PATH, headers=headers)).json()["waiting"]
-        assert ours not in {row["task_id"] for row in waiting}
-        for path in (f"{PATH}/{tenant_id}/{ours}/sent", f"{PATH}/{tenant_id}/{theirs}/sent"):
-            assert (await http.post(path, json={}, headers=headers)).status_code == 404
-        operator = await _headers("operator")
-        assert (await http.get(PATH, headers=operator)).status_code == 403
+        assert (await http.get(PATH, headers=headers)).status_code == 403

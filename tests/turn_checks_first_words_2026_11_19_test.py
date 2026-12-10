@@ -1,32 +1,23 @@
 """The stall check heard only on bare acknowledgements, whole-word sign-offs, a campaign
-opening said as taught, and the opening's room and held-back message counted exactly."""
+opening said as taught, and a held-back opening's message counted exactly."""
 
 from __future__ import annotations
 
-import uuid
 from typing import Any, cast
 
 import pytest
 from apps.api.agents import live_apply, turn_checks
 from apps.api.agents import service as agents_service
 from apps.api.agents.call_mistakes import mistakes_in
-from apps.api.agents.engine_limits import (
-    OPENING_TOO_LONG,
-    OpeningTooLongError,
-    greeting_budget,
-    refuse_over_engine_limits,
-)
+from apps.api.agents.engine_limits import OPENING_TOO_LONG, OpeningTooLongError
 from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import LintContext
-from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
 from calevate_shared import call_words
 from calevate_shared.call_script import (
     PRONOUNCE_LEAD,
     CallScript,
     ConversationStage,
-    compile_call_script,
 )
-from calevate_shared.engine import AgentConfig, DisclosurePosture, notice_fields
 
 
 @pytest.fixture
@@ -248,44 +239,7 @@ def test_a_campaign_opening_keeps_its_reason_after_the_introduction() -> None:
     assert "Asha here" not in named and "Aasha here" not in named
 
 
-# --- the opening's room is exact and a held-back opening names how far over -----------------
-
-AI = "Idi Raghava Organics AI assistant."
-RECORDING = "Ee call record avutundi."
-
-
-def _cfg(posture: DisclosurePosture, opening: str) -> AgentConfig:
-    return AgentConfig(
-        tenant_id=str(uuid.uuid4()),
-        agent_id=str(uuid.uuid4()),
-        name="Receptionist",
-        direction="inbound",
-        system_prompt=compile_call_script(CallScript(opening_line=opening), collect=[]),
-        **notice_fields(posture, call_is_recorded=True),
-    )
-
-
-@pytest.mark.parametrize("ai", [True, False])
-def test_the_room_is_exact_for_an_opening_that_ends_on_its_mark(ai: bool) -> None:
-    engine = FakeEngine(name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES)
-    posture = DisclosurePosture(
-        ai_disclosure_line=AI,
-        ai_disclosure_enabled=ai,
-        recording_notice_line=RECORDING,
-        recording_notice_enabled=True,
-        caller_memory_notice_line="",
-        caller_memory_enabled=False,
-    )
-    budget = greeting_budget(
-        engine, posture=posture, opening="", direction="inbound", language="te-IN"
-    )
-    assert budget is not None
-    fits = "a" * (budget.opening_room - 1) + "."
-    refuse_over_engine_limits(engine, _cfg(posture, fits))
-    with pytest.raises(OpeningTooLongError) as refused:
-        refuse_over_engine_limits(engine, _cfg(posture, f"a{fits}"))
-    assert refused.value.code == OPENING_TOO_LONG
-    assert refused.value.length - refused.value.cap == 1
+# --- a held-back opening names how far over --------------------------------------------------
 
 
 def test_a_held_back_opening_names_the_characters_over() -> None:

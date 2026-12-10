@@ -196,7 +196,7 @@ def _admin_gates(t: str) -> list[tuple[str, str, dict[str, Any] | None, str]]:
     ]
 
 
-GATE_COUNT = 20
+GATE_COUNT = 19
 
 
 def test_the_gate_list_is_the_one_this_file_claims() -> None:

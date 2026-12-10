@@ -412,67 +412,6 @@ async def test_a_fresh_task_is_not_yet_overdue() -> None:
 
 
 @asyncio_test
-async def test_a_real_erasure_opens_a_voice_platform_task_naming_the_executions() -> None:
-    """END TO END, through the actual worker.
-
-    The failure this catches is the one CLAUDE.md calls a defect that looks like
-    progress: a table, a runbook, an alarm and a script, and nothing in production
-    writing a row. If `execute_deletion_request` stops opening tasks, every other test in
-    this file still passes and the obligation silently stops being recorded.
-    """
-    from apps.workers.retention import execute_deletion_request
-
-    tenant_id = await _tenant()
-    phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-    execution_id = str(uuid.uuid4())
-    async with tenant_session(tenant_id) as session:
-        agent_id = (
-            await session.execute(
-                text("SELECT id FROM agents WHERE tenant_id = :t"), {"t": tenant_id}
-            )
-        ).scalar()
-        await session.execute(
-            text(
-                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
-                " status, from_e164, to_e164, started_at, created_at, updated_at) "
-                "VALUES (gen_random_uuid(), :t, :a, :e, 'inbound', 'completed', :p, :p, "
-                " now(), now(), now())"
-            ),
-            {"t": tenant_id, "a": agent_id, "e": execution_id, "p": phone},
-        )
-        request_id = (
-            await session.execute(
-                text(
-                    "INSERT INTO deletion_requests (id, tenant_id, phone_e164, subject_ref, "
-                    " scope, requested_at, created_at) "
-                    "VALUES (gen_random_uuid(), :t, :p, :r, 'all', now(), now()) "
-                    "RETURNING id"
-                ),
-                {"t": tenant_id, "p": phone, "r": "deadbeef"},
-            )
-        ).scalar()
-
-    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(request_id)})
-
-    async with tenant_session(tenant_id) as session:
-        rows = (
-            await session.execute(
-                text(
-                    "SELECT processor, status, vendor_refs FROM processor_erasure_tasks "
-                    "WHERE request_ref = :r"
-                ),
-                {"r": request_id},
-            )
-        ).all()
-    # Exactly one, and it is the platform whose copy a person can actually get deleted.
-    assert [r.processor for r in rows] == ["voice_engine"]
-    assert rows[0].status == "open"
-    # The vendor's OWN execution id, which is what makes the request actionable rather
-    # than a letter asking them to find "some calls".
-    assert rows[0].vendor_refs == [execution_id]
-
-
-@asyncio_test
 async def test_a_former_runtime_call_erases_and_opens_a_carrier_task_naming_its_call_ids() -> None:
     """END TO END over a call our former runtime ran: its own `engine_call_id` and a
     carrier `carrier_call_id`.

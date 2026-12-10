@@ -1,8 +1,8 @@
 """The campaign holder, caller and dial-path branches of `agents/service` (D-1003, D-1019,
 D-1020) that the full run left unexercised: a campaign that is not there or archived, a
-campaign engine agent that must be recreated in another workspace, a publish the platform
-does not run or that fails after the create, a campaign's calling number no longer usable,
-first words of a call placed through an inbound line, and the dial's own argument checks.
+publish the platform does not run or that fails after the create, an idle test copy, a
+campaign's calling number no longer usable, first words of a call placed through an inbound
+line, and the dial's own argument checks.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """
@@ -21,16 +21,11 @@ from apps.api.agents import service as agents_service
 from apps.api.compliance.call_notices import AccountNotices, read_account_notices
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import SCRIPT, _campaign, _live_agent, _publish
 
 pytestmark = pytest.mark.rls
-
-
-def _workspace() -> str:
-    return f"org_{uuid.uuid4().hex[:12]}"
 
 
 async def _campaign_ref(tenant_id: UUID, campaign_id: UUID) -> str | None:
@@ -41,14 +36,6 @@ async def _campaign_ref(tenant_id: UUID, campaign_id: UUID) -> str | None:
             )
         ).scalar_one()
     return None if ref is None else str(ref)
-
-
-async def _set_campaign_ref(tenant_id: UUID, campaign_id: UUID, ref: str) -> None:
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE campaigns SET engine_agent_ref = :r WHERE id = :c"),
-            {"r": ref, "c": campaign_id},
-        )
 
 
 async def _retire_jobs(tenant_id: UUID, ref: str) -> int:
@@ -115,76 +102,7 @@ async def test_an_archived_campaign_is_never_published() -> None:
     assert await _campaign_ref(tenant_id, campaign_id) is None
 
 
-# --- the Start pre-flight ------------------------------------------------------------------
-
-
-async def test_the_start_preflight_passes_a_campaign_already_in_the_workspace_or_with_room(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    campaign_id = await _campaign(tenant_id, agent_id, status="running")
-
-    async def resolve(_session: Any, _tenant: UUID) -> str:
-        return workspace
-
-    monkeypatch.setattr(agents_service, "engine_has_workspaces", lambda *_a, **_k: True)
-    monkeypatch.setattr(agents_service, "resolve_workspace", resolve)
-    monkeypatch.setattr(agents_service.get_settings(), "thinnest_agents_per_workspace", 2)
-    async with tenant_session(tenant_id) as session:
-        # No engine agent yet, but the workspace has room.
-        room = await agents_service.engine_agent_allowance_blocker(
-            session, tenant_id=tenant_id, campaign_id=campaign_id
-        )
-        for n in range(2):
-            await session.execute(
-                text(
-                    "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
-                    "agent_id, active, created_at, updated_at) VALUES ('fake', :r, :t, :a, "
-                    "true, now(), now())"
-                ),
-                {
-                    "r": f"agent_{n}_{uuid.uuid4().hex[:6]}@{workspace}",
-                    "t": tenant_id,
-                    "a": agent_id,
-                },
-            )
-        full = await agents_service.engine_agent_allowance_blocker(
-            session, tenant_id=tenant_id, campaign_id=campaign_id
-        )
-        # Its own engine agent is already there: Start makes none, so a full workspace is fine.
-        await session.execute(
-            text("UPDATE campaigns SET engine_agent_ref = :r WHERE id = :c"),
-            {"r": f"agent_own@{workspace}", "c": campaign_id},
-        )
-        held = await agents_service.engine_agent_allowance_blocker(
-            session, tenant_id=tenant_id, campaign_id=campaign_id
-        )
-    assert room is None
-    assert full is not None and full[0] == agents_service.ENGINE_AGENT_ALLOWANCE_FULL_RULE
-    assert held is None
-
-
 # --- publishing a campaign's engine agent --------------------------------------------------
-
-
-async def test_a_test_holder_in_a_client_workspace_is_recreated_in_ours_and_the_old_retired() -> (
-    None
-):
-    engine = _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    campaign_id = await _campaign(tenant_id, agent_id)  # a draft: its test is made in ours
-    old = f"agent_old_{uuid.uuid4().hex[:6]}@{_workspace()}"
-    await _set_campaign_ref(tenant_id, campaign_id, old)
-
-    async with tenant_session(tenant_id) as session:
-        ref = await agents_service.publish_campaign_agent(
-            session, tenant_id=tenant_id, campaign_id=campaign_id, test=True
-        )
-
-    assert ref != old and ref in engine._agents
-    assert await _campaign_ref(tenant_id, campaign_id) == ref
-    assert await _retire_jobs(tenant_id, old) == 1, "the old engine agent's deletion is owed"
 
 
 async def test_a_campaign_publish_the_platform_does_not_run_is_refused_and_its_agent_reclaimed(
@@ -234,7 +152,7 @@ async def test_a_campaign_publish_failing_after_the_create_reclaims_the_new_agen
     campaign_id = await _campaign(tenant_id, agent_id, status="running")
     before = set(engine._agents)
 
-    async def webhook_down(*_a: Any, **_k: Any) -> None:
+    async def actions_down(*_a: Any, **_k: Any) -> None:
         raise ProblemError(
             kind="dependency",
             code="engine_unreachable",
@@ -242,7 +160,7 @@ async def test_a_campaign_publish_failing_after_the_create_reclaims_the_new_agen
             detail="Nothing changed.",
         )
 
-    monkeypatch.setattr(agents_service, "_ensure_results_webhook", webhook_down)
+    monkeypatch.setattr(agents_service, "_ensure_in_call_actions", actions_down)
     with pytest.raises(ProblemError) as failed:
         await _publish(tenant_id, campaign_id)
     assert failed.value.code == "engine_unreachable"
@@ -276,14 +194,14 @@ async def test_retiring_a_campaign_with_no_engine_agent_retires_nothing() -> Non
     assert retired is None
 
 
-# --- idle test copies in the client's workspace -------------------------------------------
+# --- idle test copies ---------------------------------------------------------------------
 
 
 async def test_a_test_copy_used_between_the_idle_read_and_its_deletion_is_kept(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, agent_id = await _live_agent()
-    ref = f"agent_copy_{uuid.uuid4().hex[:6]}@{_workspace()}"
+    ref = f"agent_copy_{uuid.uuid4().hex[:6]}"
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
@@ -316,35 +234,6 @@ async def test_a_test_copy_used_between_the_idle_read_and_its_deletion_is_kept(
     assert await _retire_jobs(tenant_id, ref) == 0
 
 
-async def test_a_test_copy_in_our_own_workspace_takes_no_client_setup_and_is_left() -> None:
-    tenant_id, agent_id = await _live_agent()
-    ref = f"agent_ours_{uuid.uuid4().hex[:6]}"
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, "
-                "business_only, last_used_at) VALUES (:i, :t, :a, :r, false, "
-                "now() - interval '2 hours')"
-            ),
-            {"i": uuid.uuid4(), "t": tenant_id, "a": agent_id, "r": ref},
-        )
-        assert not await agents_service.retire_idle_client_test_copies(
-            session, tenant_id=tenant_id, idle_seconds=3600
-        )
-        assert await agents_service.test_copy_ref(session, agent_id) == ref
-
-
-async def test_stored_steps_that_cannot_be_read_leave_the_script_whole(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The agent still follows its steps, from its instructions."""
-    agent = {"id": uuid.uuid4(), "structured_script": {"stages": "not a list"}}
-    limits = SimpleNamespace(native_steps=True)
-    monkeypatch.setattr(agents_service, "hosted_agent_limits", lambda _engine: limits)
-    steps, body = agents_service._steps_for(get_engine(), agent, "The whole script.", handoff=None)  # type: ignore[arg-type]
-    assert (steps, body) == ((), "The whole script.")
-
-
 async def test_an_account_that_is_gone_reads_as_saying_both_notices() -> None:
     gone = uuid.uuid4()
     async with tenant_session(gone) as session:
@@ -359,7 +248,7 @@ async def test_an_account_that_is_gone_reads_as_saying_both_notices() -> None:
 async def test_a_campaign_number_no_longer_usable_is_refused_and_declares_nothing() -> None:
     tenant_id, agent_id = await _live_agent()
     gone = uuid.uuid4()
-    ref = f"agent_c_{uuid.uuid4().hex[:6]}@{_workspace()}"
+    ref = f"agent_c_{uuid.uuid4().hex[:6]}"
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as refused:
             await agents_service._campaign_caller(
@@ -443,11 +332,9 @@ async def test_a_dial_refuses_a_line_test_or_copy_test_outside_a_test_call() -> 
             )
 
 
-async def test_a_copy_test_with_no_number_left_in_its_workspace_is_refused_before_the_dial() -> (
-    None
-):
+async def test_a_copy_test_with_no_number_of_its_own_is_refused_before_the_dial() -> None:
     tenant_id, agent_id = await _live_agent()
-    copy = agents_service.CopyTestDial(ref=f"agent_copy_{uuid.uuid4().hex[:6]}@{_workspace()}")
+    copy = agents_service.CopyTestDial(ref=f"agent_copy_{uuid.uuid4().hex[:6]}")
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as refused:
             await agents_service.dispatch_call(
