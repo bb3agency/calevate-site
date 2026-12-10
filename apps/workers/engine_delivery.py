@@ -1,13 +1,9 @@
 """Where the post-call pipeline reads a call's truth from, when it is not `get_execution`.
 
-D-31 makes the authenticated fetch the truth and the webhook a hint. ThinnestAI's first docs
-broke that premise for inbound calls: `GET /calls/{id}` answered 404 for a call the API did
-not place (`thinnest-findings/mirror/pages/api-reference/get-call.md:50-52`), leaving its
-transcript only in the signed `call.analysed` delivery. The current docs say the endpoint
-takes the call reference of any call (`snapshots/2026-10-07/pages/api-reference/calls/
-get-call.md:7`), so the fetch usually answers now; the fallbacks below are for when it does
-not. A delivery whose HMAC verified is authenticated, which is the property D-31 wanted the
-fetch for.
+D-31 makes the authenticated fetch the truth and the webhook a hint. An engine whose call
+record is also delivered to us (`ReadsDeliveries`: our own loop) can have a call the fetch does
+not answer for, and a delivery that was verified on arrival is authenticated, which is the
+property D-31 wanted the fetch for.
 
 So, in order:
 
@@ -34,7 +30,6 @@ from uuid import UUID
 
 from calevate_shared.config import EngineName
 from calevate_shared.engine import ExecutionSnapshot, VoiceEngine
-from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,7 +39,6 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.engine import engines_holding_credentials
 from apps.api.engine.acting import handle_pattern
-from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.engine_intake_keys import open_delivery, seal_delivery
 from apps.workers.storage import read_engine_payload
@@ -64,12 +58,7 @@ def awaiting_transcript(snapshot: ExecutionSnapshot) -> bool:
     """An answered call whose record carries no turns, and not because they were deleted.
 
     That is the record before the engine finished analysing the call, or a loss; never a
-    call in which nothing was said (D-848). A `call.completed` delivery is the first kind:
-    ThinnestAI sends it "the moment it ends" with how it ended and how long it lasted, and
-    the transcript only with `call.analysed` (snapshots/2026-10-19/pages/api-reference/
-    webhooks/create-webhook.md:281-285); it never carries `analysedAt`, so it is
-    `billable_ready` only for a call that was never placed (ThinnestAI's email of 21 Oct
-    2026, §23 item 5)."""
+    call in which nothing was said (D-848)."""
     return talked(snapshot) and not snapshot.transcript and not snapshot.content_deleted
 
 
@@ -80,7 +69,7 @@ def content_final(snapshot: ExecutionSnapshot) -> bool:
 
 @runtime_checkable
 class ReadsDeliveries(Protocol):
-    """An adapter that can read a verified delivery body (`ThinnestEngine` today)."""
+    """An adapter that can read a verified delivery body (our own loop's)."""
 
     def snapshot_from_delivery(self, payload: dict[str, Any]) -> ExecutionSnapshot: ...
 
@@ -98,7 +87,7 @@ class FindsPlacedCalls(Protocol):
 
     `agent_ref` is the agent it was placed through, for an engine that keeps its calls by agent.
     `find_placed_call` returns the engine's handle, or None only when the engine positively
-    holds no such call in the ambient workspace; any answer it cannot vouch for raises."""
+    holds no such call; any answer it cannot vouch for raises."""
 
     async def find_placed_call(
         self, reference: str, *, agent_ref: str | None = None
@@ -156,9 +145,7 @@ def snapshot_of_document(
         raise _unreadable("the delivered document is not JSON") from exc
     if not isinstance(payload, dict):
         raise _unreadable("the delivered document is not an object")
-    # Read in the workspace the call was keyed in (D-693), so its ids come back as ours.
-    with in_workspace(scope_of(execution_id)):
-        snapshot = engine.snapshot_from_delivery(payload)
+    snapshot = engine.snapshot_from_delivery(payload)
     if snapshot.engine_call_id != execution_id:
         raise _unreadable("the delivered document names a different call than its job")
     return snapshot.model_copy(update={"raw_document": document})
@@ -182,10 +169,9 @@ def seal_listing(engine: VoiceEngine, snapshot: ExecutionSnapshot) -> dict[str, 
     """A reconciliation listing row, sealed for the ingest job — `{}` for an engine whose
     every call can be fetched by id.
 
-    For an inbound ThinnestAI call whose webhook was lost, the call list is the ONLY record
-    left (no transcript, no recording: list-calls.md:250-252), so the poller's re-drive must
-    carry the row. It is OUR snapshot (no vendor field), sealed because it holds the caller's
-    number (hard rule 6).
+    For a call whose delivery was lost and that the engine will not serve by id, the call list
+    is the only record left, so the poller's re-drive must carry the row. It is OUR snapshot
+    (no vendor field), sealed because it holds the caller's number (hard rule 6).
     """
     if not isinstance(engine, ReadsDeliveries):
         return {}
@@ -226,11 +212,10 @@ async def execution_truth(
     """The ingest job's read: a delivery, else the fetch, else (404) the listing row.
 
     A delivery stands alone while the call is still live, or when it is the call's final
-    record. Otherwise the fetch is asked first: a `call.completed` body (its `outcome`, no
-    `analysedAt`) because Get Call may already hold the analysed call, which queues the
-    post-call job now rather than at the next delivery; and a delivery stating no status at
-    all because that reads as `failed`, which is terminal and would stop the later
-    `call.analysed` from recording `no_answer`, `busy` or `voicemail`. When the fetch cannot
+    record. Otherwise the fetch is asked first: the engine may already hold the finished call,
+    which queues the post-call job now rather than at the next delivery; and a delivery
+    stating no status at all reads as `failed`, which is terminal and would stop a later
+    delivery from recording `no_answer`, `busy` or `voicemail`. When the fetch cannot
     answer, the delivery's snapshot stands."""
     document = delivered_document(engine.name, execution_id, delivery)
     if document is not None:
@@ -289,8 +274,8 @@ async def post_call_truth(
     """The post-call read: a whole delivery, else the fetch, else (404) the archived
     delivery, else the listing row.
 
-    A delivery that is not `content_final` is a hint: a `call.completed` body, or one sent
-    before the engine finished the call. Settling content from it wrote an answered call
+    A delivery that is not `content_final` is a hint: one sent before the engine finished the
+    call. Settling content from it wrote an answered call
     with no turns, no recording and outcome `missed` (D-848), so the fetch is asked and the
     hint stands only when the engine will not serve the call by id."""
     document = delivered_document(engine.name, execution_id, delivery)
