@@ -278,6 +278,10 @@ def up(api_venv: str, loop_venv: str) -> None:
     ):
         ask = f"import urllib.request as u; u.urlopen('http://127.0.0.1:{port}{path}', timeout=3)"
         until(name, "exec", f"{NAME}-{name}", "python", "-c", ask)
+    # Plivo's requests are refused until the workers have kept its token for voice-runtime
+    # (`reliability/carrier_signing.KEY`; this script runs on the host, without the app).
+    kept = '[ "$(redis-cli exists calevate:carrier:plivo_signing)" = 1 ]'
+    until("workers", "exec", f"{NAME}-redis", "sh", "-c", kept)
 
 
 def down() -> None:
