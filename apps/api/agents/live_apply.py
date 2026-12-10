@@ -622,7 +622,7 @@ async def converge_agent(
         publish_agent,
     )
     from apps.api.db.session import tenant_session
-    from apps.api.engine import acting_for
+    from apps.api.engine import acting_for, engine_for
     from apps.api.engine.acting import moving_to
 
     async with tenant_session(tenant_id) as session:
@@ -645,6 +645,9 @@ async def converge_agent(
     if refused:
         raise refused[0]
     for ref in holders:
+        if engine_for(ref) is None:
+            # A holder still on the retired engine: nothing there can be read or repaired.
+            continue
         with acting_for(ref):
             checked = await check_agent_settings(
                 tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref

@@ -52,7 +52,6 @@ from calevate_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.engine_facts import recorded_facts_handles
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.languages import client_language_tags
 from apps.api.agents.llm_tiers import client_model_label
@@ -1961,16 +1960,7 @@ async def recorded_handles_of_agent(
             _holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
         )
     ).scalars()
-    # The business-facts document an engine that keeps facts out of the prompt holds for
-    # this vendor agent (`agents/engine_facts.py`) is ours too.
-    return {str(row) for row in rows} | await recorded_facts_handles(
-        session,
-        agent_id=agent_id,
-        variant_id=variant_id,
-        test_copy=test_copy,
-        inbound_line_id=inbound_line_id,
-        campaign_id=campaign_id,
-    )
+    return {str(row) for row in rows}
 
 
 async def _reconcile_engine_state(
@@ -2726,11 +2716,7 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # store, which `project_chunks` fills below (D-1097). Agents still on an engine that has
     # one, during a switch, are given their copies as before.
     live = await vendor_targets(session, tenant_id=tenant_id)
-    targets = [
-        target
-        for target in live
-        if _keeps_knowledge(target.engine_ref)
-    ]
+    targets = [target for target in live if _keeps_knowledge(target.engine_ref)]
 
     # Rendered once, before anything is touched: a renderer that refuses must do so while
     # the client's knowledge is still whole. One document serves every agent.

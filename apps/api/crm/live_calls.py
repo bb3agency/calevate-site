@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.dial_lines import LIVE_LINE_HORIZON
 
 log = get_logger(__name__)
@@ -125,6 +125,8 @@ async def engine_live_status(
         or not isinstance(handle, str)
         or handle.startswith(UNCONFIRMED_ENGINE_CALL_PREFIX)
         or (unanswered is not None and unanswered.seen)
+        # A call of the retired engine (`engine_scope.is_retired_handle`) can be asked nothing.
+        or engine_for(handle) is None
     ):
         return None
     try:

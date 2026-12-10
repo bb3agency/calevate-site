@@ -64,9 +64,7 @@ async def read_reply_length(session: AsyncSession, agent_id: UUID) -> ReplyLengt
     row = (await session.execute(text(_READ_SQL), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
-    return ReplyLengthState(
-        agent_id=agent_id, own=row[0], default=get_settings().call_reply_length
-    )
+    return ReplyLengthState(agent_id=agent_id, own=row[0], default=get_settings().call_reply_length)
 
 
 async def set_reply_length(

@@ -39,7 +39,7 @@ from apps.api.agents.test_conversations import readiness
 from apps.api.agents.test_window import send_test_message
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.core.errors import ProblemError
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.engine.test_chat import TestChatTool, TestChatTurn
 from apps.api.reliability.engine_actions import (
@@ -74,6 +74,9 @@ async def _say(
 ) -> tuple[TestChatTurn, str]:
     """One line to the agent on the engine that holds it, which after an engine switch may not
     be the selected one until the agent is moved; and the name its knowledge look-up goes by."""
+    if engine_for(ref) is None:
+        # An engine agent of the retired engine: nothing of it can be asked.
+        raise ProblemError.business_rule("try_chat_unavailable", CANNOT_CHAT)
     with acting_for(ref):
         engine = get_engine()
         tried_on = chat_engine(engine)

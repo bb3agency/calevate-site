@@ -111,7 +111,7 @@ from apps.api.agents.turn_checks import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.capabilities import engine_capabilities
 from apps.api.reliability.engine_actions import (
     ACTION_NAMES,
@@ -1455,8 +1455,9 @@ async def readiness(session: AsyncSession, agent_id: UUID) -> TestReadiness:
     """Can this agent be tested now, and if not, the sentence that says why."""
     row = await _agent(session, agent_id)
     live_version = int(row.version) if row.version is not None else None
+    retired = bool(row.engine_agent_ref) and engine_for(str(row.engine_agent_ref)) is None
     with acting_for(str(row.engine_agent_ref)) if row.engine_agent_ref else nullcontext():
-        tried_on = chat_engine(get_engine())
+        tried_on = None if retired else chat_engine(get_engine())
     if tried_on is None:
         return TestReadiness(
             available=False,

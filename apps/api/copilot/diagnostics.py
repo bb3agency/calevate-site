@@ -372,6 +372,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
     from apps.api.campaigns.routes import list_numbers
     from apps.api.compliance.service import credits_exhausted
     from apps.api.core.context import Principal
+
     row = await _agent_row(session, agent_id)
     name = _named(row) if row is not None else "this agent"
 
