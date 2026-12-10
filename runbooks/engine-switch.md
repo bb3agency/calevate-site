@@ -1,6 +1,7 @@
 # Switching the voice engine
 
-`ENGINE` decides where NEW work goes: `bolna` (production, D-1124) or `pipecat` (our own call loop).
+`ENGINE` decides where NEW work goes: `pipecat` (our own call loop with Plivo, production, D-1125) or
+`bolna` (the backup engine, kept ready, `bolna.md`).
 Changing it moves nothing that already exists (D-1097, TRD §5.0):
 
 - a call in progress finishes, is recorded and is billed on the engine it started on;
@@ -119,13 +120,14 @@ The release with D-1124 has no ThinnestAI engine. A handle ThinnestAI issued res
 there and is left as it is in our records, so the release may reach production only once nothing of
 ours still runs on ThinnestAI. Do these three on the release now running, in this order:
 
-1. **Finish the switch to Bolna** (sections 1 to 5, with ThinnestAI as the old engine): every agent,
-   inbound line and campaign moved, and every client on a number that answers on Bolna.
+1. **Finish the switch to our own call loop** (sections 1 to 5, with ThinnestAI as the old engine and
+   `pipecat` as the new one, D-1125): every agent, inbound line and campaign moved, and every client on
+   a number of our Plivo account that answers on the loop (`carriers.md`, Numbers in each client's name).
 2. **Copy the recordings and call results of ThinnestAI's calls** into our own store, and clear every
    missing-copy alarm: step 3 stops asking ThinnestAI for them.
 3. **Press This engine is gone for ThinnestAI** (section 7), so `closed_engines` names `thinnest`.
 
-Then, in the server's `.env`, set `ENGINE=bolna` and delete `THINNEST_API_KEY`,
+Then, in the server's `.env`, set `ENGINE=pipecat` and delete `THINNEST_API_KEY`,
 `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` and `THINNEST_ACTION_SOURCE_IPS`: the new
 release refuses to boot with any of the four.
 

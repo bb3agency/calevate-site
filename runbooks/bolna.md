@@ -1,11 +1,15 @@
-# Bolna (`ENGINE=bolna`)
+# Bolna (`ENGINE=bolna`), the backup engine
+
+Production runs on our own call loop with Plivo (D-1125, `voice-worker.md`, `carriers.md`). Bolna is
+the engine an operator switches to when the loop cannot carry the calls, so it is kept set up, paid and
+tested: Keep it ready, below.
 
 Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam (Clear) or Cartesia
 (Studio), all on our own keys (D-1097). Vendor facts are from
 `bolna-findings/snapshots/2026-12-02/pages/docs/`, read on 2 Dec 2026. The adapter is
 `apps/api/engine/bolna.py`.
 
-**Three things to know before choosing it.**
+**Three things to know before switching to it.**
 
 - **Calls run on servers in the United States.** Connecting any key of ours sends a call there
   "regardless of other configuration settings" (`enterprise/indian-server-configuration.md`), and we
@@ -41,6 +45,33 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 7. Record the rates (`engine-switch.md`, Price per minute). Bolna's own fee is $0.02 a minute while all three legs
    run on our keys (`frequently-asked-questions.md`). Wait a minute before the first
    call: the workers read new rates twice a minute, and a call settled before that has no cost.
+
+## Keep it ready
+
+Once, then whenever something below changes:
+
+1. **Set it up** (above), steps 1 to 7: the account, its key, our three keys in Bolna, the rates.
+2. **The phone line**: our Plivo account connected under Integrations in Bolna, and **Phone carrier
+   Bolna uses** `plivo`, with the same account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` (step 4). A
+   number of a carrier Bolna is not connected to cannot answer an agent on Bolna (`engine-switch.md`,
+   section 4).
+3. **Money in the wallet**, and **Tell us when the Bolna wallet is low** above 0, so `bolna_wallet_low`
+   says when it runs down.
+4. **One test agent** of our own account: **Try it with one agent**, OPERATIONS §2 gates E-1 to E-3 on
+   it, then **Move back** (`engine-switch.md`, section 2). Do it again after a release that changes
+   `apps/api/engine/bolna*.py`.
+5. **Before a release**, `uv run python scripts/walk_bolna.py` (Prove the whole path without Bolna, below).
+6. **Before it carries a client's call**: Bolna's written answers on deleting one call (gate E-4) and on
+   carrying Indian numbers on its United States servers (gate E-8), and the public pages changed to say
+   so: version B of `docs/legal/DRAFT-engine-switch.md`, with the notice DPA clause 5 promises. Have the
+   lawyer read that text while there is time, not on the day of an outage.
+
+## Switching to it
+
+There is no automatic switch (`engine-switch.md`, section 8). When our loop is down and will stay down
+for hours: Ops, **Switch engine**, Bolna, then sections 4 and 5 of `engine-switch.md`. Agents move one at
+a time and each is checked on Bolna before it leaves the loop; one that fails stays where it was. Going
+back is the same button (section 6).
 
 ## When something is wrong
 
