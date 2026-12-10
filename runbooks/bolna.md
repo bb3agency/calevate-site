@@ -119,7 +119,7 @@ one in Bolna. The next request uses the new one. Nothing is restarted.
 
 The client's Your phone number screen sells numbers on Bolna: verify the
 business, have its business details approved, pick a region, see our monthly price, buy. It is
-offered only while **Phone carrier Bolna uses** is `plivo`, `vobiz` or `twilio` (not `trunk`), the
+offered only while **Phone carrier Bolna uses** is not `trunk` (`hosted_platform.number_buying_place`), the
 written permission to supply numbers is recorded (OPERATIONS gate 47) and a monthly number price is
 attested; until then the screen says "Contact us".
 
