@@ -1,18 +1,15 @@
 # Switching the voice engine
 
-`ENGINE` decides where NEW work goes: `thinnest`, `bolna` or `pipecat` (our own call loop). Changing
-it moves nothing that already exists (D-1097, TRD §5.0):
+`ENGINE` decides where NEW work goes: `bolna` (production, D-1124) or `pipecat` (our own call loop).
+Changing it moves nothing that already exists (D-1097, TRD §5.0):
 
 - a call in progress finishes, is recorded and is billed on the engine it started on;
 - a live agent keeps answering on the engine that made it until it is moved;
 - a phone number stays with the engine or carrier that rents it.
 
-**Dates.** ThinnestAI switches off on 31 Dec 2026. After that an agent still on it answers nobody.
-The whole way there, accounts and first calls included, is one page: `new-engine-go-live.md`.
-
 ## 1. Get the new engine ready
 
-Do all of this while the old engine is still carrying calls. Ops console, **Switch engine**, then **Set up**
+Do all of this while the engine in use is still carrying calls. Ops console, **Switch engine**, then **Set up**
 beside the engine. Each thing it needs is a step on that page, with the keys and settings that finish it.
 `bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from. The call loop's shared
 secret is ours: **Make one** on its row, copy it, and put it on the loop's server too.
@@ -20,7 +17,7 @@ secret is ours: **Make one** on its row, copy it, and put it on the loop's serve
 1. **Account key or phone carrier, and where our call loop runs.** Press **Test with the vendor**
    before saving a key.
 2. **Hearing, thinking and voice keys.** `gemini_api_key` and `cartesia_api_key` are the ones used today.
-3. **What Google may do with callers' speech.** On both new engines every call is answered through that key.
+3. **What Google may do with callers' speech.** On both engines every call is answered through that key.
 4. **Language model.** The model calls answer with needs its price. Publishing refuses one without, so
    every agent would be left behind.
 5. **Our address for call results.** Both addresses are public `https://` ones. On the server,
@@ -63,8 +60,8 @@ will not answer on the new engine. Start it, and watch the list: agents move one
 and checked on the new engine before the old one is retired. A failure leaves that agent where it
 was, working, with the reason beside it and a retry.
 
-**Numbers are the part that needs a person.** A number rented by ThinnestAI cannot answer an agent
-on Bolna or on our loop. Rent a replacement, have the client publish it or forward the old one to it,
+**Numbers are the part that needs a person.** A number Bolna rents cannot answer an agent on our
+loop, and a number of a carrier Bolna is not connected to cannot answer one on Bolna. Rent a replacement, have the client publish it or forward the old one to it,
 and only then let the old number go. A campaign whose number stayed behind calls from another of the
 client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
 client's Needs attention, and goes on by itself once the client has one. The switch screen says
@@ -89,8 +86,7 @@ names every agent whose voice changes; one on a voice the new engine lacks is gi
 
 Switch to the old engine on the same screen. New work goes there at once, and agents already moved are
 moved back the same way. Nothing has to be undone by hand, and an agent's old Clear voice returns with
-it. **After 31 Dec 2026 ThinnestAI is not somewhere to go back to**: the way back is the other new
-engine, so keep its keys, rates and one test agent ready.
+it. Keep the other engine's keys, rates and one test agent ready, so going back is always possible.
 
 ## 7. When the old engine is gone for good
 
@@ -105,11 +101,8 @@ Recordings we have not copied yet go with it, and are no longer asked for: clear
 
 Our checks stop asking it from then on, whatever key is still saved: its name is on **Engines that are gone**
 (`closed_engines`, Platform configuration). Trying it with an agent or switching to it takes it off again. Its
-key can go when convenient: ThinnestAI's is `THINNEST_API_KEY` in the server's `.env`, Bolna's is on Platform
-configuration. Removing a key alone also stops the number charges, but leaves the records.
-
-After ThinnestAI, take `ENGINE=thinnest` and `THINNEST_API_KEY` out of the server's `.env` together: the
-deploy refuses the one without the other.
+key can go when convenient (Platform configuration). Removing a key alone also stops the number charges, but
+leaves the records.
 
 ## 8. If the engine in use goes down
 
@@ -119,3 +112,30 @@ campaign is still on, opens one incident per engine (`engine_outage:<engine>`) a
 answering agents on the engine that failed, so agents still on another engine keep answering. The admin
 healer screen names the engine. Check the vendor's status page, and if it will be hours, do section 4
 with the engine you kept ready.
+
+## 9. Before deploying the release that removes ThinnestAI
+
+The release with D-1124 has no ThinnestAI engine. A handle ThinnestAI issued resolves to no engine
+there and is left as it is in our records, so the release may reach production only once nothing of
+ours still runs on ThinnestAI. Do these three on the release now running, in this order:
+
+1. **Finish the switch to Bolna** (sections 1 to 5, with ThinnestAI as the old engine): every agent,
+   inbound line and campaign moved, and every client on a number that answers on Bolna.
+2. **Copy the recordings and call results of ThinnestAI's calls** into our own store, and clear every
+   missing-copy alarm: step 3 stops asking ThinnestAI for them.
+3. **Press This engine is gone for ThinnestAI** (section 7), so `closed_engines` names `thinnest`.
+
+Then, in the server's `.env`, set `ENGINE=bolna` and delete `THINNEST_API_KEY`,
+`THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` and `THINNEST_ACTION_SOURCE_IPS`: the new
+release refuses to boot with any of the four.
+
+The deploy refuses to go ahead otherwise, before migrations and before any container is swapped:
+
+- `scripts/check_deploy_env.py` refuses `ENGINE=thinnest` in `.env` (`engine_retired`) and names the
+  line to change.
+- `scripts/check_engine_retired.py`, which `scripts/vps-deploy.sh` runs, reads the database and refuses
+  while the engine saved on Switch engine is `thinnest`, while ThinnestAI left records and
+  `closed_engines` does not name it, or while a ThinnestAI call has not settled. It also prints how
+  many answered ThinnestAI calls have no copied recording; it cannot tell a missing copy from a call
+  that was never recorded, so that count is for the operator to judge and does not stop the deploy.
+  Run it by hand first: `uv run python -m scripts.check_engine_retired`.
