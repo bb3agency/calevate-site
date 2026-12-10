@@ -414,7 +414,7 @@ Admin tools are flat. With a client's account open, every client READ tool (e.g.
 | ops | "Is outbound halted / platform state?" | platform_ops_state | read | COVERED |
 | ops | Halt all outbound (big red switch) | platform_halt_outbound | confirm | COVERED |
 | ops | Resume outbound | (none) | confirm | MISSING |
-| ops | Attest engine minute price | healer_attest_rate | confirm | COVERED |
+| ops | Attest engine minute price | (none) | confirm | MISSING |
 | ops | Attest model / LLM / TTS / number / embedding prices, FX, data-use | (none) | confirm | MISSING |
 | ops | "What are the credit-pack rates and margins?" | admin_rate_card | read | BUILT (D-938) |
 | ops | Record / cancel a rate card | (none) | confirm | MISSING |
@@ -430,7 +430,6 @@ Admin tools are flat. With a client's account open, every client READ tool (e.g.
 | ops/dnc | Find a number on the global DNC | (none) | read | MISSING |
 | ops/dnc | Suppress / release globally | (none) | confirm | MISSING |
 | ops/healer | "Open healer incidents?" | healer_incidents / healer_incident | read | COVERED |
-| ops/healer | "Money problems to review?" | healer_money_review | read | COVERED |
 | ops/healer | Retry an incident | healer_retry | confirm | COVERED |
 | ops/healer | Resolve an incident | healer_resolve | confirm | COVERED |
 | ops/healer | Post a status update | (none) | confirm | MISSING |
