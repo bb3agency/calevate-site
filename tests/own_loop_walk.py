@@ -1103,13 +1103,13 @@ async def is_one_call(shop: Client, call: dict[str, Any], person: str, words: li
 async def settled_unreported(
     world: World, shop: Client, phone: Phone, person: str
 ) -> dict[str, Any]:
-    """A call whose loop is never heard of again is left ten minutes for its report. The walk does
+    """A call whose loop is never heard of again is left 15 minutes for its report. The walk does
     not wait for them: it moves the call's clock back, and the sweep does the rest."""
 
     async def told() -> bool | None:
         ended = await rows(
             shop.tenant,
-            "UPDATE voice_calls SET carrier_over_at = carrier_over_at - interval '11 minutes', "
+            "UPDATE voice_calls SET carrier_over_at = carrier_over_at - interval '16 minutes', "
             "created_at = created_at - interval '20 minutes' "
             "WHERE carrier_call_id = :call AND carrier_over_at > now() - interval '5 minutes' "
             "RETURNING id",
