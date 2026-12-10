@@ -74,8 +74,8 @@ been updated to match; changing any of these needs a new entry.
 
 ## What still blocks a client going live
 
-Bolna is the production engine and our own call loop the second one; an operator switches
-between them (D-1097). ThinnestAI was taken out of the code (D-1124). What still stands between
+Our own call loop with Plivo as the carrier is the production engine, and Bolna the backup one
+(D-1125); an operator switches between them (D-1097). ThinnestAI was taken out of the code (D-1124). What still stands between
 that and a client's calls is outside the code: the accounts, keys and first real calls of
 `runbooks/new-engine-go-live.md` (OPERATIONS §2, the E-series gates), and each client's KYC and
 no-cold-calls pledge for outbound (D-692). [docs/README.md](docs/README.md) lists them with their gates. The
