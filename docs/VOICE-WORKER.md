@@ -347,6 +347,10 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   `Authorization: Bearer` with the loop's own secret.
 - `calls` on `/healthz`, and the room it leaves, count only calls our API has opened. Anybody can open
   the address, so a socket that has not named a call of ours takes no caller's place.
+- On our own server a Plivo stream must also carry Plivo's own signature over its address
+  (`X-Plivo-Signature-V3`), which the API checks with the account's token
+  (`apps/api/engine/plivo_signature.py`). Pipecat Cloud's gateway hands the bot a socket of its own,
+  so there only our claim is checked.
 - A stream whose address carries no claim of ours is looked up at the phone company, for at most 30
   of them a minute.
 - Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
