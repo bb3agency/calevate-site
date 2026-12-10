@@ -352,8 +352,6 @@ class EngineRejectedError(ProblemError):
         vendor_error: int | None = None,
         refused_statuses: frozenset[int] = REQUEST_REFUSED_STATUSES,
         vendor_code: str | None = None,
-        vendor_reason: str | None = None,
-        vendor_field: str | None = None,
     ) -> None:
         super().__init__(
             kind="dependency",
@@ -367,12 +365,6 @@ class EngineRejectedError(ProblemError):
         #: The vendor's machine-readable refusal code, for a vendor whose envelope names
         #: one (`_vendor_error_name`). Two refusals sharing a status are told apart by it.
         self.vendor_code = vendor_code
-        #: The vendor's own reason word on a refusal that carries one, from a closed set
-        #: (`_vendor_reason`), so it is never free text.
-        self.vendor_reason = vendor_reason
-        #: The request field a `validation_failed` refusal names (`_vendor_error_field`), an
-        #: identifier and never free text.
-        self.vendor_field = vendor_field
         #: A dial refused because OUR set-up at the vendor is wrong (the agent, its number or
         #: the phone provider), which nobody but us can fix. Set by the adapter's dial
         #: refusal mapping, so a caller can word it without reading vendor codes.
@@ -458,48 +450,18 @@ def _vendor_error_code(envelope: dict[str, Any] | None) -> int | None:
 #: A vendor refusal code is admitted only in this shape: lower-case words and underscores,
 #: which structurally cannot carry a phone number, a name or a sentence.
 _VENDOR_CODE_RE: Final = re.compile(r"[a-z][a-z0-9_]{0,63}")
-#: A request field name as a refusal names it (`speed`, `pronunciationDictId`, `voice.surfaces`).
-_VENDOR_FIELD_RE: Final = re.compile(r"[A-Za-z][A-Za-z0-9_.]{0,63}")
-
-#: The `reason` words ThinnestAI documents on a `402 insufficient_balance` from `POST /calls`
-#: (thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/errors.md:56-59). Any
-#: other value is dropped rather than logged.
-INSUFFICIENT_BALANCE_REASONS: Final = frozenset(
-    {
-        "no balance",
-        "trial spent",
-        "overdrawn",
-        "too many calls",
-        "balance unknown",
-        "retry buffer",
-    }
-)
 
 
 def _vendor_error_name(envelope: dict[str, Any] | None) -> str | None:
-    """The string `code` of a `{error, code}` envelope (ThinnestAI, errors.md:9-37), or None.
+    """The string `code` of a `{error, code}` envelope, or None.
 
-    Bolna's `error` was an integer and other vendors send an object, so only an envelope whose
-    `code` is a
-    short identifier is read: a vendor that never sends one is unchanged.
+    Bolna's `error` is an integer and other vendors send an object, so only an envelope whose
+    `code` is a short identifier is read: a vendor that never sends one is unchanged.
     """
     if envelope is None:
         return None
     code = envelope.get("code")
     return code if isinstance(code, str) and _VENDOR_CODE_RE.fullmatch(code) else None
-
-
-def _vendor_error_field(envelope: dict[str, Any] | None) -> str | None:
-    """The `field` a ThinnestAI `validation_failed` refusal names (snapshots/2026-10-13/
-    pages/api-reference/bring-your-own-keys.md:390-391), when it is a short identifier."""
-    field = envelope.get("field") if envelope is not None else None
-    return field if isinstance(field, str) and _VENDOR_FIELD_RE.fullmatch(field) else None
-
-
-def _vendor_reason(envelope: dict[str, Any] | None) -> str | None:
-    """The documented `reason` of a 402, or None."""
-    reason = envelope.get("reason") if envelope is not None else None
-    return reason if isinstance(reason, str) and reason in INSUFFICIENT_BALANCE_REASONS else None
 
 
 def _vendor_error_message(envelope: dict[str, Any] | None) -> str | None:
@@ -555,11 +517,9 @@ def _vendor_error_message(envelope: dict[str, Any] | None) -> str | None:
     """
     if envelope is None:
         return None
-    # `message`, or ThinnestAI's `error` sentence when the body is their documented
-    # `{error, code}` envelope (`api-reference/actions/create-action.md` `Error`). Their
-    # `code` names only the class (`validation_failed`); the sentence is what says which
-    # field broke which rule, and without it a 400 cannot be diagnosed. Requiring a string
-    # `code` beside it keeps a body that is not the vendor's (an edge page) from being read.
+    # `message`, or the `error` sentence of a `{error, code}` envelope: the `code` names only
+    # the class, the sentence says which field broke which rule. Requiring a string `code`
+    # beside it keeps a body that is not the vendor's (an edge page) from being read.
     raw = envelope.get("message")
     if not isinstance(raw, str) and isinstance(envelope.get("code"), str):
         raw = envelope.get("error")
@@ -834,7 +794,6 @@ async def _vendor_response(
         envelope = _error_envelope(response)
         vendor_error = _vendor_error_code(envelope)
         vendor_code = _vendor_error_name(envelope)
-        vendor_reason = _vendor_reason(envelope)
         log.warning(
             "engine_error",
             extra={
@@ -846,7 +805,6 @@ async def _vendor_response(
                 "route": route,
                 "vendor_error": vendor_error,
                 "vendor_code": vendor_code,
-                "vendor_reason": vendor_reason,
                 "vendor_message": _vendor_error_message(envelope),
             },
         )
@@ -863,8 +821,6 @@ async def _vendor_response(
             vendor_error=vendor_error,
             refused_statuses=REQUEST_REFUSED_STATUSES | extra_refused_statuses,
             vendor_code=vendor_code,
-            vendor_reason=vendor_reason,
-            vendor_field=_vendor_error_field(envelope),
         )
     return response
 
@@ -892,8 +848,8 @@ async def vendor_request(
     new call site cannot log a concrete path by omission.
 
     `extra_refused_statuses` widens `REQUEST_REFUSED_STATUSES` for ONE call site, and only
-    with a status that vendor's own documentation defines as a refusal of that request
-    (ThinnestAI's `402` and `409`). The default set is unchanged
+    with a status that vendor's own documentation defines as a refusal of that request.
+    The default set is unchanged
     for every other caller.
 
     `parse_float` is handed to `json.loads` for the success body, so a caller reading money
@@ -1001,7 +957,6 @@ __all__ = [
     "AUDIO_MAX_BYTES",
     "CPS_LIMIT_TYPE",
     "ENGINE_UNREACHABLE_CODE",
-    "INSUFFICIENT_BALANCE_REASONS",
     "LINES_BUSY_CODE",
     "REQUEST_REFUSED_STATUSES",
     "REQUEST_TIMEOUT_S",

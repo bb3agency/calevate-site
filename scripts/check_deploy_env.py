@@ -719,8 +719,9 @@ def retired_engine(env: Mapping[str, str]) -> list[Finding]:
             "engine_retired",
             ("ENGINE",),
             f"is {engine}, an engine this release no longer has ({RETIRED_ENGINES[engine]}). "
-            "Change the line to ENGINE=bolna in the .env this deploy reads, once the switch "
-            "to Bolna has finished on the release now running.",
+            "Change the line to the engine production runs on (ENGINE=pipecat or ENGINE=bolna) "
+            "in the .env this deploy reads, once the switch to it has finished on the release "
+            "now running.",
         )
     ]
 

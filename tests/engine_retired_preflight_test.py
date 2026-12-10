@@ -17,7 +17,7 @@ def test_everything_moved_closed_and_settled_deploys() -> None:
 
 def test_the_engine_saved_on_switch_engine_stops_it() -> None:
     (only,) = refusals({"engine": "thinnest", "closed_engines": "thinnest"}, Left())
-    assert "Switch to Bolna" in only
+    assert "Switch to our own loop or Bolna" in only
 
 
 @pytest.mark.parametrize("left", [Left(working=1), Left(calls=1)])

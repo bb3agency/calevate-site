@@ -113,15 +113,15 @@ def refusals(saved: dict[str, str], left: Left) -> list[str]:
     found: list[str] = []
     if saved.get("engine") == RETIRED:
         found.append(
-            "The engine saved on Switch engine is ThinnestAI. Switch to Bolna on the release "
-            "now running, then deploy again."
+            "The engine saved on Switch engine is ThinnestAI. Switch to our own loop or Bolna "
+            "on the release now running, then deploy again."
         )
     closed = RETIRED in saved.get("closed_engines", "").split(",")
     if (left.working or left.calls) and not closed:
         found.append(
             f"ThinnestAI still has {left.working} agent(s), line(s), campaign(s) or number(s) "
             f"in our records and {left.calls} call(s), and nobody has said it is gone. Move "
-            "every agent and number to Bolna, then press This engine is gone for ThinnestAI "
+            "every agent and number to our own loop or Bolna, then press This engine is gone for ThinnestAI "
             "on the release now running."
         )
     if left.open_calls:

@@ -729,12 +729,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="`teach.questions.MAX_QUESTIONS` gap topics in the LIMIT plus at most three "
         "practice and setup questions."
     ),
-    "GET /v1/agents/{agent_id}/known-facts": BoundedByConstruction(
-        by=(
-            "facts by heart capped by `agents.hot_facts.MAX_ITEMS` when chosen, looked-up "
-            "facts by `hot_facts.LOOKED_UP_SHOWN` in the read (D-896)."
-        )
-    ),
     "GET /v1/agents/{agent_id}/voice-notes": BoundedByConstruction(
         by=(
             "active notes capped by `agents.voice_notes.MAX_ACTIVE_NOTES` under a per-agent "
@@ -882,9 +876,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     # --- D-697 the shared free-trial number -------------------------------------------------
     "GET /v1/ops/trial-number": BoundedByConstruction(
         by=(
-            "the numbers our ONE developer workspace holds unrecorded: what we rent, which "
-            "the ThinnestAI plan bounds, read through the engine's capped listing walk "
-            "(`engine/thinnest.py` `_LISTING_MAX_PAGES`)."
+            "the numbers our ONE engine account holds that no client has recorded: what we rent "
+            "on that account, read in one listing (Bolna `GET /phone-numbers/all`; the trunk "
+            "and our own loop list the carrier numbers we configured)."
         )
     ),
     # --- D-699 Razorpay payments ----------------------------------------------------------
@@ -1081,16 +1075,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/agents/engine-catalogue": BoundedByConstruction(
         by=(
             "the voices an operator added and enabled out of `platform_voice_catalog`'s hosted "
-            "rows (D-687), which are the vendor account's own Studio band and clones plus our "
-            "voice key's voices, tens of rows; and the vendor's model list read through "
-            "`ThinnestEngine._walk`, which stops at `_LISTING_MAX_PAGES` (20) pages."
+            "rows (D-687), our voice keys' voices, tens of rows; and the models of our own key, "
+            "the constant catalogue `calevate_shared.engine.LLM_MODELS`."
         )
     ),
     "GET /v1/ops/voices/hosted": BoundedByConstruction(
         by=(
-            "the hosted rows of `platform_voice_catalog` (D-687): one per voice our ONE "
-            "vendor account lists in the band we sell, its clones (10 on Pro, 20 on Scale) "
-            "and our Cartesia key's voices. It takes no `limit` deliberately: it is "
+            "the hosted rows of `platform_voice_catalog` (D-687): one per voice our own keys' "
+            "providers list (Sarvam for Clear, our Cartesia key for Studio). It takes no `limit` deliberately: it is "
             "the operator's curation table, and a page of it would be a subset passing for "
             "the whole. `scope` is a lens, not a page."
         )
