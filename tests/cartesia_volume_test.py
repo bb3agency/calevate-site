@@ -51,7 +51,7 @@ def _studio(
     minutes: str | None, characters: str | None, *, inputs: FloorInputs | None = None
 ) -> config_routes._StudioMonth:
     """A whole month (no projection) of `minutes` and `characters` on the base engine."""
-    inputs = inputs or _floor_inputs(wallet_fee=None)
+    inputs = inputs or _floor_inputs()
     return config_routes._StudioMonth(
         minute_inr=studio_minute_inr_per_min(engine="fake", inputs=inputs),
         chars_per_call_minute=inputs.speaking_rate.chars_per_call_minute,
@@ -186,7 +186,7 @@ def test_the_wire_carries_the_volume_the_fx_and_a_breakeven_for_every_studio_run
         studio=_studio("100", "54000"),
         clear=clear_cost_floor_at(ASSUMED_SPEAKING_RATE),
         own_model_prompt_tokens=None,
-        inputs=_floor_inputs(wallet_fee=None),
+        inputs=_floor_inputs(),
     )
     studio = [cell for cell in cells if cell.voice_tier == "studio"]
     assert len(studio) == len(PACK_CATALOGUE)
@@ -238,7 +238,7 @@ def test_the_volume_block_names_its_fx_rate_and_its_fallback() -> None:
             as_of=datetime.now(UTC).date(),
             basis="published",
         ),
-        studio=_studio("200", "108000", inputs=_floor_inputs(usd_inr="95.66", wallet_fee=None)),
+        studio=_studio("200", "108000", inputs=_floor_inputs(usd_inr="95.66")),
     )
     assert published.fx_usd_inr == "95.66"
     assert published.fx_source == "frankfurter:FBIL"
@@ -291,7 +291,7 @@ def test_a_month_with_no_studio_minutes_states_the_absence_rather_than_a_zero() 
             as_of=None,
             basis="manual_no_quote",
         ),
-        studio=_studio(None, None, inputs=_floor_inputs(usd_inr="88", wallet_fee=None)),
+        studio=_studio(None, None, inputs=_floor_inputs(usd_inr="88")),
     )
     assert published.cost_inr_per_min is None
     assert published.plan_id is None

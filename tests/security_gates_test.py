@@ -158,38 +158,7 @@ def _admin_gates(t: str) -> list[tuple[str, str, dict[str, Any] | None, str]]:
             f"buy_number:{t}",
         ),
         ("POST", f"/v1/admin/numbers/tenants/{t}/{n}/release", None, f"release_number:{t}:{n}"),
-        (
-            "POST",
-            f"/v1/admin/engine-workspaces/tenants/{t}/provision",
-            None,
-            f"provision_workspace:{t}",
-        ),
-        (
-            "POST",
-            f"/v1/admin/engine-workspaces/tenants/{t}/offboard",
-            None,
-            f"offboard_workspace:{t}",
-        ),
-        (
-            "POST",
-            f"/v1/admin/engine-workspaces/tenants/{t}/numbers/purchase",
-            {"number": "+918000000002", "request_key": "gate-probe-key"},
-            f"buy_number:{t}",
-        ),
-        (
-            "POST",
-            f"/v1/admin/engine-workspaces/tenants/{t}/numbers/{n}/release",
-            {"confirm": True},
-            f"release_number:{t}:{n}",
-        ),
         ("POST", f"/v1/admin/copilot/actions/{a}/undo", None, f"undo_copilot_action:{a}"),
-        (
-            "POST",
-            f"/v1/admin/engine-workspaces/tenants/{t}/numbers/{n}/move",
-            None,
-            f"move_number:{t}:{n}",
-        ),
-        ("POST", "/v1/ops/trial-number/line", None, "set_up_trial_line"),
         (
             "PUT",
             f"/v1/admin/organizations/{t}/call-lines",
@@ -223,13 +192,6 @@ def _admin_gates(t: str) -> list[tuple[str, str, dict[str, Any] | None, str]]:
             f"/v1/admin/numbers/tenants/{t}/{n}/engine-ref",
             {"engine_number_ref": "pn_gate_probe"},
             f"set_engine_ref:{t}:{n}",
-        ),
-        # Past what ThinnestAI really allows, every new setup in the workspace is refused.
-        (
-            "PUT",
-            f"/v1/admin/engine-workspaces/tenants/{t}/agent-allowance",
-            {"agent_allowance": 3},
-            f"set_agent_allowance:{t}",
         ),
     ]
 

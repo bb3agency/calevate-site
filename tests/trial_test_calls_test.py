@@ -630,11 +630,8 @@ def test_a_trial_agent_may_be_created_in_the_developer_workspace_and_nothing_els
 # --- the first payment -----------------------------------------------------------------
 
 
-async def test_the_first_payment_ends_the_trial_and_owes_a_workspace(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_the_first_payment_ends_the_trial_once() -> None:
     tenant_id, _ = await _trial_tenant()
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
     async with tenant_session(tenant_id) as session:
         await record_entry(
             session, tenant_id=tenant_id, delta=Decimal("500.00"), reason="topup", ref="pay_1"
@@ -643,21 +640,6 @@ async def test_the_first_payment_ends_the_trial_and_owes_a_workspace(
             session, tenant_id=tenant_id, amount_inr=Decimal("500.00"), via="wallet_topup"
         )
         trial = await read_trial(session, tenant_id=tenant_id)
-        workspace = (
-            await session.execute(
-                text("SELECT status FROM tenant_engine_workspaces WHERE tenant_id = :t"),
-                {"t": tenant_id},
-            )
-        ).scalar()
-        owed = (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM outbox_messages WHERE job = 'provision_engine_workspace' "
-                    "AND payload ->> 'tenant_id' = :t"
-                ),
-                {"t": str(tenant_id)},
-            )
-        ).scalar()
         assert await has_paid(session, tenant_id=tenant_id)
         assert await restricting_trial(session, tenant_id=tenant_id) is None
         # Once: a second payment changes nothing.
@@ -665,8 +647,6 @@ async def test_the_first_payment_ends_the_trial_and_owes_a_workspace(
             session, tenant_id=tenant_id, amount_inr=Decimal("500.00"), via="wallet_topup"
         )
     assert trial is not None and trial.status == "converted" and trial.erase_after is None
-    assert workspace == "pending"
-    assert owed == 1
 
 
 async def test_a_payment_under_the_minimum_is_not_the_first_payment() -> None:

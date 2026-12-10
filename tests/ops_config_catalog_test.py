@@ -19,8 +19,8 @@ import pytest
 from apps.api.agents.llm_models import unofferable_reason
 from apps.api.core import platform_config as pc
 from apps.api.core.settings import ENV_ONLY_DISPLAY, get_settings
+from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES
-from apps.api.engine.thinnest import THINNEST_CAPABILITIES
 from apps.api.ops import config_catalog as catalog
 from apps.api.ops.config_routes import _options, _out, _sections
 from calevate_shared.config import Settings
@@ -65,7 +65,7 @@ def test_every_setting_on_the_console_is_read_by_something() -> None:
             found = re.findall(r"\.(\w+)|[\"'](\w+)[\"']", path.read_text(encoding="utf-8"))
             used.update(name for pair in found for name in pair)
     # `engine/dial_lines` reads each engine's limit under a name it builds.
-    built = {f"{engine}_max_concurrent_calls" for engine in ("thinnest", "bolna", "pipecat")}
+    built = {f"{engine}_max_concurrent_calls" for engine in ("bolna", "pipecat")}
     assert set(pc.managed_fields()) - used - built == set()
 
 
@@ -233,17 +233,10 @@ def test_labels_and_descriptions_carry_no_internal_notes() -> None:
 
 def test_details_reach_the_console() -> None:
     """What moved out of a description must still be readable under Details."""
-    field = next(f for f in _fields() if f.key == "thinnest_max_concurrent_calls")
-    out = _out(field, ("thinnest", THINNEST_CAPABILITIES))
-    assert out.details is not None and "VENDOR-STATED" in out.details
-    assert "5 on pay-as-you-go" not in out.description
-
-
-def test_the_plan_row_does_not_repeat_a_workspace_cap() -> None:
-    """A7-11: the description said 3 workspaces on pay-as-you-go while the option said 100.
-    The figures live once, on the options (`PLAN_CUSTOMER_CAPS`)."""
-    meta = catalog.FIELD_META["thinnest_customer_plan"]
-    assert not re.search(r"\d", meta.description), meta.description
+    field = next(f for f in _fields() if f.key == "bolna_max_concurrent_calls")
+    out = _out(field, ("bolna", BOLNA_CAPABILITIES))
+    assert out.details is not None and "concurrency page" in out.details
+    assert "concurrency page" not in out.description
 
 
 # --- engine scope -------------------------------------------------------------------
@@ -251,24 +244,23 @@ def test_the_plan_row_does_not_repeat_a_workspace_cap() -> None:
 
 def test_engine_scoped_settings_follow_the_engine_in_force() -> None:
     by_key = {field.key: field for field in _fields()}
-    thinnest_only = by_key["thinnest_max_concurrent_calls"]
+    bolna_only = by_key["bolna_max_concurrent_calls"]
     runtime_only = by_key["carrier_concurrency"]
     unscoped = by_key["inbound_reserved_lines"]
 
     on_fake = ("fake", DEFAULT_FAKE_CAPABILITIES)
-    assert _out(thinnest_only, on_fake).used_by_current_engine is False
+    assert _out(bolna_only, on_fake).used_by_current_engine is False
     assert _out(runtime_only, on_fake).used_by_current_engine is True
 
-    on_thinnest = ("thinnest", THINNEST_CAPABILITIES)
-    assert _out(thinnest_only, on_thinnest).used_by_current_engine is True
-    assert _out(runtime_only, on_thinnest).used_by_current_engine is False
-    assert _out(by_key["sarvam_stt_model"], on_thinnest).used_by_current_engine is False
+    on_bolna = ("bolna", BOLNA_CAPABILITIES)
+    assert _out(bolna_only, on_bolna).used_by_current_engine is True
+    assert _out(runtime_only, on_bolna).used_by_current_engine is False
 
-    for engine in (on_fake, on_thinnest, ("fake", None)):
+    for engine in (on_fake, on_bolna, ("fake", None)):
         assert _out(unscoped, engine).used_by_current_engine is True
     # Unreadable capabilities hide nothing.
-    assert _out(thinnest_only, ("fake", None)).used_by_current_engine is True
-    assert _out(thinnest_only, on_fake).engine_scope is not None
+    assert _out(bolna_only, ("fake", None)).used_by_current_engine is True
+    assert _out(bolna_only, on_fake).engine_scope is not None
 
 
 def test_an_engine_that_cannot_be_built_still_renders_the_screen_that_fixes_it(
@@ -277,11 +269,11 @@ def test_an_engine_that_cannot_be_built_still_renders_the_screen_that_fixes_it(
     from apps.api.ops import config_routes
 
     def _broken() -> Any:
-        raise RuntimeError("THINNEST_API_KEY is not set")
+        raise RuntimeError("BOLNA_API_KEY is not set")
 
     monkeypatch.setattr(config_routes, "get_engine", _broken)
     name, capabilities = config_routes._engine_in_force()
     assert name == get_settings().engine
     assert capabilities is None, "unknown capabilities mark nothing as unused"
-    thinnest_only = {field.key: field for field in _fields()}["thinnest_max_concurrent_calls"]
-    assert _out(thinnest_only, (name, capabilities)).used_by_current_engine is True
+    bolna_only = {field.key: field for field in _fields()}["bolna_max_concurrent_calls"]
+    assert _out(bolna_only, (name, capabilities)).used_by_current_engine is True

@@ -74,10 +74,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "platform record, never a client view; the client's own is GET /v1/phone-service, "
         "which is org:read"
     ),
-    "/v1/ops/engine-model-bands": (
-        "whether each of the voice platform's models costs extra (D-750): a platform "
-        "record an operator keeps, never a client view"
-    ),
     "/v1/admin/forwarding/tenants/{tenant_id}": (
         "the operator's view of one client's forwarded numbers (D-746); the client's own is "
         "GET /v1/forwarding, which is org:read"
@@ -144,22 +140,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the platform's shared free-trial number and the numbers that may be it (D-697): a "
         "platform setting, not a client's view; nothing about it is a client screen"
     ),
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}": (
-        "the operator's view of one client's voice workspace (D-693); the client's own is "
-        "GET /v1/numbers/own/status, which is org:read"
-    ),
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/cities": (
-        "the operator's purchase on a client's behalf (D-693); the client's own is "
-        "GET /v1/numbers/own/cities, which is org:read"
-    ),
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/available": (
-        "the operator's search showing OUR cost beside the client's price (D-693); the "
-        "client's own is GET /v1/numbers/own/available, which is org:read"
-    ),
-    "/v1/admin/engine-workspaces/summary": (
-        "the cross-client ops summary of voice workspaces and plan headroom (D-693) — "
-        "admin console, never impersonated"
-    ),
     "/v1/admin/kyc/reviews": (
         "the cross-client KYC review queue (D-692) — admin console, never impersonated"
     ),
@@ -184,12 +164,12 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "console, platform-wide, never impersonated"
     ),
     "/v1/ops/voices/studio-voices": (
-        "whether our Cartesia key is on in the voice platform workspace (D-688) — admin "
-        "console, platform-wide, never impersonated"
+        "whether Studio voices can be sold on our Cartesia key (D-688) — admin console, "
+        "platform-wide, never impersonated"
     ),
     "/v1/ops/voices/own-model": (
-        "whether our Google key can answer calls and which client workspaces hold it (D-764) "
-        "— admin console, platform-wide, never impersonated"
+        "whether our Google key can answer calls (D-764) — admin console, platform-wide, "
+        "never impersonated"
     ),
     "/v1/ops/voices/own-model/cache-shares": (
         "how much of each listed own-model call's input was cached (D-839) — the admin "
@@ -451,10 +431,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "platform configuration — superadmin surface, and the one thing a view-as "
         "session has no business seeing: it is OUR deployment's settings, not the "
         "client's. Nothing on a client screen depends on it"
-    ),
-    "/v1/ops/config-sources/thinnest-workspace": (
-        "our own ThinnestAI workspace, read live so the operator picks it rather than "
-        "typing it into the platform configuration — a platform setting, not a client view"
     ),
     "/v1/ops/model-prices": (
         "the founder's attested per-model prices (D-459) — superadmin ops surface, "

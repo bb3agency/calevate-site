@@ -36,13 +36,6 @@ _NOT_AN_OBJECT: frozenset[str] = frozenset({"tenant_id", "flag", "capability"})
 #: Bodies for the admin routes outside `absent_tenant_answer_test`'s prefix, which this sweep
 #: also drives because they name a tenant and a number in one path.
 _EXTRA_BODIES: dict[str, dict[str, Any] | None] = {
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/forget": {
-        "confirm": True
-    },
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/move": None,
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/release": {
-        "confirm": True
-    },
     "POST /v1/admin/numbers/tenants/{tenant_id}/{number_id}/engine-ref": {
         "engine_number_ref": "census-ref"
     },

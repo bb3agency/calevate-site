@@ -1,65 +1,66 @@
 """The blind Cartesia / Sarvam voice comparison (D-946): admin only, no client touched.
 
-The Sarvam key goes into a comparison workspace of its own, never our developer workspace
-(which holds the Cartesia key free-trial Studio agents speak on) and never a client's. A round
-pairs every Cartesia voice with every Sarvam voice on every sentence; what the page renders
-before the round is finished names no voice and no provider. Clips are cached, so a pair
-heard twice costs the provider nothing more.
+Both providers are ours on an engine that runs on our own keys: a Clear voice is Sarvam's and a
+Studio voice Cartesia's, and the engine speaks either through its provider. A round pairs every
+Cartesia voice with every Sarvam voice on every sentence; what the page renders before the
+round is finished names no voice and no provider. Clips are cached, so a pair heard twice costs
+the provider nothing more.
 """
 
 from __future__ import annotations
 
 import csv
 import io
-import logging
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.core.errors import ProblemError
+from apps.api.agents.hosted_voices import hosted_voice_id
 from apps.api.core.platform_config import is_secret_key
-from apps.api.engine.catalogue import HostedVoice, PreviewAudio
-from apps.api.engine.thinnest_customers import Customer
-from apps.api.engine.thinnest_workspace import current_workspace
+from apps.api.db.session import admin_session
+from apps.api.engine.catalogue import (
+    HostedVoiceListing,
+    OwnVoiceKeyState,
+    PreviewAudio,
+    VoiceClone,
+    VoiceCloneSample,
+)
+from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.api.ops import voice_comparison as vc
-from apps.api.ops import voice_comparison_routes as routes
 from apps.api.ops.secret_probes import PROBES
 from apps.api.ops.secret_service import manageable_secret_keys
-from apps.workers import storage, voice_comparison_key
+from apps.workers import storage
 from calevate_shared.engine import ByokVoiceTuning
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.hosted_voice_fakes import (
-    MP3,
-    OFF_KEY,
-    READY_KEY,
-    WAV,
-    CatalogueRows,
-    HostingEngine,
-    selected,
-)
 
-LAB = "org_voice-lab-fixture"
-DEVELOPER = "org_developer-fixture"
-SARVAM_KEY = "sk_sarvam_" + "x" * 24
-SARVAM = [
-    HostedVoice(voice_id="anushka", label="Anushka", source="byok", language="te-IN"),
-    HostedVoice(voice_id="abhilash", label="Abhilash", source="byok", language="te-IN"),
+MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 64
+WAV = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 32
+#: Two Clear (Sarvam) voices, as our own-key engines name them.
+SARVAM_IDS = [
+    f"bulbul:v3:anushka-{uuid.uuid4().hex[:6]}",
+    f"bulbul:v3:abhilash-{uuid.uuid4().hex[:6]}",
 ]
 
 
-class LabEngine(HostingEngine):
-    """Speaks MP3 where Cartesia is (our developer workspace) and WAV in the lab, as the
-    platform does for Sarvam (bring-your-own-keys.md:321), listing Sarvam voices there."""
+class OwnKeysEngine(FakeEngine):
+    """An engine on our own keys that hosts voices: Sarvam speaks WAV and Cartesia MP3, and
+    every line it is asked to speak is recorded."""
 
-    async def list_own_key_voices(self) -> Any:
-        listing = await super().list_own_key_voices()
-        if current_workspace() == LAB:
-            return listing.model_copy(update={"voices": SARVAM, "provider": "sarvam"})
-        return listing
+    def __init__(self) -> None:
+        super().__init__(name="bolna")
+        self.previews: list[str] = []
+        self.preview_lines: list[tuple[str | None, str | None]] = []
+
+    async def list_hosted_voices(self) -> HostedVoiceListing:
+        return HostedVoiceListing()
+
+    async def list_own_key_voices(self) -> HostedVoiceListing:
+        return HostedVoiceListing()
 
     async def preview_own_key_voice(
         self,
@@ -69,53 +70,102 @@ class LabEngine(HostingEngine):
         language: str | None,
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio:
-        await super().preview_own_key_voice(
-            voice_id=voice_id, text=text, language=language, tuning=tuning
-        )
-        if current_workspace() == LAB:
+        self.previews.append(voice_id)
+        self.preview_lines.append((text, language))
+        if voice_id in SARVAM_IDS:
             return PreviewAudio(data=WAV, content_type="audio/wav")
         return PreviewAudio(data=MP3, content_type="audio/mpeg")
 
+    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
+        raise NotImplementedError
 
-class FakeCustomers:
-    def __init__(self, *, exists: bool = False) -> None:
-        self.exists = exists
-        self.created: list[str] = []
+    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
+        return None
 
-    async def developer_workspace_id(self) -> str:
-        return DEVELOPER
+    async def delete_voice_clone(self, clone_id: str) -> int:
+        raise NotImplementedError
 
-    async def find(self, external_id: str, *, archived: bool = False) -> Customer | None:
-        if external_id != vc.VOICE_LAB_REF or not self.exists:
-            return None
-        return Customer(
-            workspace_id=LAB, external_id=external_id, archived_at=None, erase_after=None
+    async def own_key_state(self) -> OwnVoiceKeyState:
+        return OwnVoiceKeyState(
+            enabled=True, scope="voice", complete=True, using="own", voice_provider="cartesia"
         )
 
-    async def create(self, *, name: str, external_id: str, timezone: str) -> Customer:
-        self.created.append(external_id)
-        self.exists = True
-        return Customer(
-            workspace_id=LAB, external_id=external_id, archived_at=None, erase_after=None
+    async def install_own_voice_key(
+        self, *, provider: str, api_key: str, model: str | None
+    ) -> None:
+        return None
+
+    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
+        return await self.own_key_state()
+
+    async def agent_own_voice_key(self, ref: str) -> bool | None:
+        return None
+
+    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
+        return None
+
+
+@contextmanager
+def selected(instance: FakeEngine) -> Iterator[FakeEngine]:
+    """Make `get_engine()` answer `instance`."""
+    import apps.api.engine as engine_module
+
+    previous = dict(engine_module._instances)
+    engine_module._instances["fake"] = instance
+    try:
+        yield instance
+    finally:
+        engine_module._instances.clear()
+        engine_module._instances.update(previous)
+
+
+async def _catalogue_row(source: str, provider: str, vendor_id: str, label: str) -> str:
+    voice_id = hosted_voice_id(source, vendor_id)  # type: ignore[arg-type]
+    async with admin_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO platform_voice_catalog (voice_id, engine_voice_id, label, "
+                "tts_model, provider, languages, is_custom, synced_at, curation_state, origin, "
+                "accent) VALUES (:id, :vendor, :label, :source, :provider, "
+                "ARRAY['te-IN'], false, now(), 'enabled', 'operator', 'te')"
+            ),
+            {
+                "id": voice_id,
+                "vendor": vendor_id,
+                "label": label,
+                "source": source,
+                "provider": provider,
+            },
+        )
+    return voice_id
+
+
+async def _drop_rows(ids: list[str]) -> None:
+    async with admin_session() as session:
+        await session.execute(
+            text("DELETE FROM platform_voice_catalog WHERE voice_id = ANY(:ids)"), {"ids": ids}
         )
 
 
 @pytest.fixture
-def customers(monkeypatch: pytest.MonkeyPatch) -> FakeCustomers:
-    fake = FakeCustomers()
-    monkeypatch.setattr(vc, "thinnest_customers", lambda: fake)
-    return fake
+async def cartesia_rows() -> AsyncIterator[list[str]]:
+    vendor_ids = [f"car{uuid.uuid4().hex[:8]}", f"car{uuid.uuid4().hex[:8]}"]
+    ids = [
+        await _catalogue_row("byok", "cartesia", vendor, f"Cartesia {i}")
+        for i, vendor in enumerate(vendor_ids)
+    ]
+    yield vendor_ids
+    await _drop_rows(ids)
 
 
 @pytest.fixture
-def sarvam_key(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    from apps.api.core.settings import get_settings
-
-    monkeypatch.setenv("SARVAM_VOICE_API_KEY", SARVAM_KEY)
-    get_settings.cache_clear()
-    yield
-    monkeypatch.delenv("SARVAM_VOICE_API_KEY", raising=False)
-    get_settings.cache_clear()
+async def sarvam_rows() -> AsyncIterator[list[str]]:
+    ids = [
+        await _catalogue_row("engine", "sarvam", vendor, label)
+        for vendor, label in zip(SARVAM_IDS, ("Anushka", "Abhilash"), strict=True)
+    ]
+    yield SARVAM_IDS
+    await _drop_rows(ids)
 
 
 @pytest.fixture
@@ -150,137 +200,49 @@ async def admin() -> AsyncIterator[dict[str, str]]:
     yield {"Authorization": f"Bearer dev:admin:{admin_id}"}
 
 
-@pytest.fixture
-async def cartesia_rows() -> AsyncIterator[list[str]]:
-    rows = CatalogueRows()
-    vendor_ids = [f"car{uuid.uuid4().hex[:8]}", f"car{uuid.uuid4().hex[:8]}"]
-    for i, vendor in enumerate(vendor_ids):
-        await rows.add("byok", label=f"Cartesia {i}", vendor_id=vendor, accent="te")
-    yield vendor_ids
-    await rows.cleanup()
-
-
 def _client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://api")
 
 
-def _lab_engine(*, lab_ready: bool = True) -> LabEngine:
-    engine = LabEngine()
-    sarvam_ready = READY_KEY.model_copy(update={"voice_provider": "sarvam"})
-    engine.workspace_keys[LAB] = sarvam_ready if lab_ready else OFF_KEY
-    return engine
-
-
-SETUP = {"X-Confirm-Action": routes.SETUP_CONFIRMATION}
-
-
-# --- the credential ---------------------------------------------------------------------
+# --- the credential and readiness ---------------------------------------------------------------
 
 
 def test_the_sarvam_voice_key_is_a_sealed_console_credential_with_a_probe() -> None:
-    """Stored like the Cartesia key: a secret the console seals and rotates, never a config
-    value, with the same Sarvam probe the extraction key has."""
-    assert is_secret_key(vc.SARVAM_VOICE_SECRET)
-    assert vc.SARVAM_VOICE_SECRET in manageable_secret_keys()
-    assert PROBES[vc.SARVAM_VOICE_SECRET].url == PROBES["sarvam_api_key"].url
+    """A secret the console seals and rotates, never a config value, with the same Sarvam probe
+    the extraction key has."""
+    assert is_secret_key("sarvam_voice_api_key")
+    assert "sarvam_voice_api_key" in manageable_secret_keys()
+    assert PROBES["sarvam_voice_api_key"].url == PROBES["sarvam_api_key"].url
 
 
-async def test_set_up_installs_sarvam_only_in_the_comparison_workspace(
-    admin: dict[str, str],
-    customers: FakeCustomers,
-    sarvam_key: None,
-    caplog: pytest.LogCaptureFixture,
+async def test_set_up_names_each_key_still_missing(
+    admin: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    engine = _lab_engine(lab_ready=False)
-    caplog.set_level(logging.DEBUG)
-    with selected(engine):
-        async with _client() as http:
-            refused = await http.post("/v1/ops/voice-comparison/setup", headers=admin)
-            done = await http.post("/v1/ops/voice-comparison/setup", headers={**admin, **SETUP})
-    assert refused.json()["type"].rsplit("/", 1)[-1] == "step_up_required"
-    assert done.status_code == 200, done.text
-    body = done.json()
-    assert body["sarvam_ready"] is True and body["voice_provider"] == "sarvam"
-    assert customers.created == [vc.VOICE_LAB_REF]
-    # Only the lab: never our developer workspace (None) and never a client's.
-    assert engine.installed == [("sarvam", None)]
-    assert engine.installed_in == [LAB]
-    assert engine.enabled_in == [LAB]
-    assert engine.key_state.voice_provider == "cartesia"
-    assert SARVAM_KEY not in caplog.text
-    assert SARVAM_KEY not in done.text
+    from apps.api.core.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_voice_api_key", None)
+    monkeypatch.setattr(get_settings(), "cartesia_api_key", "sk_car_test")
+    async with _client() as http:
+        body = (await http.get("/v1/ops/voice-comparison/setup", headers=admin)).json()
+    assert (body["sarvam_ready"], body["cartesia_ready"]) == (False, True)
+    assert body["steps"] == ["Save the Sarvam Voice API Key in Settings, Credentials."]
 
 
-async def test_set_up_without_a_stored_key_is_refused_before_anything_is_made(
-    admin: dict[str, str], customers: FakeCustomers
+async def test_the_voices_are_the_clear_and_studio_rows_of_the_catalogue(
+    admin: dict[str, str], cartesia_rows: list[str], sarvam_rows: list[str]
 ) -> None:
-    engine = _lab_engine()
-    with selected(engine):
-        async with _client() as http:
-            response = await http.post("/v1/ops/voice-comparison/setup", headers={**admin, **SETUP})
-    assert response.json()["type"].rsplit("/", 1)[-1] == "voice_comparison_no_sarvam_key"
-    assert customers.created == [] and engine.installed == []
-
-
-async def test_a_lab_that_resolves_to_our_own_workspace_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class Same(FakeCustomers):
-        async def find(self, external_id: str, *, archived: bool = False) -> Customer | None:
-            return Customer(
-                workspace_id=DEVELOPER, external_id=external_id, archived_at=None, erase_after=None
-            )
-
-    monkeypatch.setattr(vc, "thinnest_customers", lambda: Same())
-    with pytest.raises(ProblemError) as raised:
-        await vc.find_voice_lab()
-    assert raised.value.code == "voice_comparison_workspace_is_ours"
-
-
-async def test_a_rotation_reinstalls_the_key_in_the_lab(
-    customers: FakeCustomers, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    customers.exists = True
-    engine = _lab_engine()
-
-    async def _key() -> str:
-        return SARVAM_KEY
-
-    monkeypatch.setattr(voice_comparison_key, "_current_key", _key)
-    with selected(engine):
-        assert await voice_comparison_key.push_voice_comparison_key({}, {"version": 2}) == "pushed"
-    assert engine.installed_in == [LAB]
-
-
-async def test_a_rotation_with_no_lab_pushes_nothing(
-    customers: FakeCustomers, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    engine = _lab_engine()
-
-    async def _key() -> str:
-        return SARVAM_KEY
-
-    monkeypatch.setattr(voice_comparison_key, "_current_key", _key)
-    with selected(engine):
-        assert await voice_comparison_key.push_voice_comparison_key({}, {}) == "no_workspace"
-    assert engine.installed == []
-
-
-# --- catalogue and sentences --------------------------------------------------------------
-
-
-async def test_the_sarvam_voices_come_from_the_platforms_listing_in_the_lab(
-    admin: dict[str, str], customers: FakeCustomers, cartesia_rows: list[str]
-) -> None:
-    customers.exists = True
-    engine = _lab_engine()
-    with selected(engine):
+    with selected(OwnKeysEngine()):
         async with _client() as http:
             response = await http.get("/v1/ops/voice-comparison/voices", headers=admin)
     body = response.json()
-    assert [v["vendor_id"] for v in body["sarvam"]] == ["anushka", "abhilash"]
+    assert set(sarvam_rows) <= {v["vendor_id"] for v in body["sarvam"]}
     assert set(cartesia_rows) <= {v["vendor_id"] for v in body["cartesia"]}
-    assert LAB in engine.listed_in
+
+
+async def test_an_engine_not_on_our_own_keys_cannot_compare(admin: dict[str, str]) -> None:
+    async with _client() as http:
+        response = await http.get("/v1/ops/voice-comparison/voices", headers=admin)
+    assert response.json()["type"].rsplit("/", 1)[-1] == "voices_not_hosted"
 
 
 async def test_the_default_sentences_are_our_telugu_spoken_style_lines(
@@ -317,7 +279,7 @@ async def _round(
         json={
             "title": "Telugu test",
             "cartesia_voice_ids": cartesia,
-            "sarvam_voice_ids": ["anushka"],
+            "sarvam_voice_ids": [SARVAM_IDS[0]],
             "sentences": sentences,
         },
     )
@@ -337,12 +299,11 @@ async def _drop(round_id: str) -> None:
 
 async def test_the_page_is_blind_until_the_round_is_finished(
     admin: dict[str, str],
-    customers: FakeCustomers,
     cartesia_rows: list[str],
+    sarvam_rows: list[str],
     clips: dict[str, bytes],
 ) -> None:
-    customers.exists = True
-    engine = _lab_engine()
+    engine = OwnKeysEngine()
     sentences = ["నమస్కారం అండి", "వన్ ట్వంటీ రూపీస్"]
     with selected(engine):
         async with _client() as http:
@@ -363,7 +324,7 @@ async def test_the_page_is_blind_until_the_round_is_finished(
                 await _drop(created["id"])
     assert created["pairs"] == 2 * 1 * 2 == len(read["trials"])
     rendered = str(created) + str(read)
-    for secret in (*cartesia_rows, "anushka", "Anushka", "Cartesia 0", "provider", "vendor"):
+    for secret in (*cartesia_rows, *SARVAM_IDS, "Anushka", "Cartesia 0", "provider", "vendor"):
         assert secret not in rendered
     assert set(read["trials"][0]) == {
         "id",
@@ -379,12 +340,11 @@ async def test_the_page_is_blind_until_the_round_is_finished(
 
 async def test_rating_finishing_revealing_and_exporting_a_round(
     admin: dict[str, str],
-    customers: FakeCustomers,
     cartesia_rows: list[str],
+    sarvam_rows: list[str],
     clips: dict[str, bytes],
 ) -> None:
-    customers.exists = True
-    engine = _lab_engine()
+    engine = OwnKeysEngine()
     sentence = "వన్ ట్వంటీ రూపీస్"
     with selected(engine):
         async with _client() as http:
@@ -466,10 +426,9 @@ async def _audit_counts(round_id: str, trial_id: str) -> dict[str, int]:
 
 
 async def test_a_round_with_an_unlisted_voice_is_refused(
-    admin: dict[str, str], customers: FakeCustomers, cartesia_rows: list[str]
+    admin: dict[str, str], cartesia_rows: list[str], sarvam_rows: list[str]
 ) -> None:
-    customers.exists = True
-    with selected(_lab_engine()):
+    with selected(OwnKeysEngine()):
         async with _client() as http:
             response = await http.post(
                 "/v1/ops/voice-comparison/rounds",

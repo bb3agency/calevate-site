@@ -14,9 +14,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 
-from apps.api.billing.engine_minutes import engine_minute_cost
 from apps.api.crm.service import NOT_PLACED_WORDS, get_call
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -25,7 +23,6 @@ from apps.workers import pipeline
 from calevate_shared.engine import ExecutionSnapshot
 from calevate_shared.events import NOT_PLACED_REASONS
 from sqlalchemy import text
-from tests.healer_number_forward_test import _attest
 from tests.smoke_pipeline_test import _seed_tenant
 
 _LENT = "The number this call was to ring from is no longer on this agent."
@@ -171,71 +168,6 @@ async def test_an_outbound_call_never_takes_the_agents_number() -> None:
     snapshot = _snapshot(direction="outbound", to_e164=None)
     call_id = await pipeline._upsert_call(tenant_id, agent_id, snapshot, None)
     assert await _to_e164(tenant_id, call_id) is None
-
-
-# --- the brought-number check without a number on the row ----------------------------------
-
-
-async def _forward_cost(
-    tenant_id: uuid.UUID, agent_id: uuid.UUID, at: datetime, rate_key: str = "premium"
-) -> Decimal:
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
-                "agent_id, active, engine_rate_key, created_at, updated_at) VALUES "
-                "('thinnest', :r, :t, :a, true, :k, now(), now())"
-            ),
-            {"r": f"np_{uuid.uuid4().hex}", "t": tenant_id, "a": agent_id, "k": rate_key},
-        )
-    call_id = await pipeline._upsert_call(tenant_id, agent_id, _snapshot(forwarded=True), None)
-    assert await _to_e164(tenant_id, call_id) is None
-    async with tenant_session(tenant_id) as session:
-        cost = await engine_minute_cost(
-            session,
-            engine="thinnest",
-            tenant_id=tenant_id,
-            call_id=call_id,
-            seconds=Decimal(60),
-            at=at,
-            forwarded=True,
-        )
-    assert cost.inr_per_min is not None
-    return cost.inr_per_min
-
-
-async def test_a_forward_to_an_agent_whose_numbers_are_all_brought_costs_nothing() -> None:
-    at = datetime(2002, 2, 4, tzinfo=UTC) + timedelta(
-        microseconds=uuid.uuid4().int % 86_400_000_000
-    )
-    await _attest(at, {"premium": "2.50"})
-    tenant_id, agent_id = await _seed_tenant(f"npall_{uuid.uuid4().hex[:10]}")
-    await _attach(tenant_id, agent_id, owned=False)
-    await _attach(tenant_id, agent_id, owned=False)
-    assert await _forward_cost(tenant_id, agent_id, at) == Decimal(0)
-
-
-async def test_a_forward_to_an_own_key_agent_with_only_brought_numbers_costs_nothing() -> None:
-    """A brought-number forward bills zero seconds on every key set (§25.0, D-852)."""
-    at = datetime(2002, 2, 6, tzinfo=UTC) + timedelta(
-        microseconds=uuid.uuid4().int % 86_400_000_000
-    )
-    await _attest(at, {"byok_voice": "1.50"})
-    tenant_id, agent_id = await _seed_tenant(f"npown_{uuid.uuid4().hex[:10]}")
-    await _attach(tenant_id, agent_id, owned=False)
-    await _attach(tenant_id, agent_id, owned=False)
-    assert await _forward_cost(tenant_id, agent_id, at, "byok_voice") == Decimal(0)
-
-
-async def test_a_forward_to_an_agent_holding_a_rented_number_stays_rented() -> None:
-    at = datetime(2002, 2, 5, tzinfo=UTC) + timedelta(
-        microseconds=uuid.uuid4().int % 86_400_000_000
-    )
-    await _attest(at, {"premium": "2.50"})
-    tenant_id, agent_id = await _seed_tenant(f"npmix_{uuid.uuid4().hex[:10]}")
-    await _attach(tenant_id, agent_id, owned=False)
-    await _attach(tenant_id, agent_id, owned=True)
-    assert await _forward_cost(tenant_id, agent_id, at) == Decimal("2.50")
 
 
 # --- the reason is stored as our code and shown in our words --------------------------------

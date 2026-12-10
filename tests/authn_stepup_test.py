@@ -460,12 +460,6 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # prices the client's monthly number rental (D-681). Both write append-only figures that
     # reach `unit_cost_paid` or a client's bill.
     #
-    # THE FORTY-FIRST TO FORTY-FOURTH are the hosted-voice writes that cannot be undone or
-    # carry an attestation (`ops/hosted_voice_routes.py`, D-687, D-688): cloning a voice
-    # records the operator's two legal promises about a person's voice and spends a plan slot;
-    # deleting a clone moves every agent on it to a standard voice and cannot be undone;
-    # switching Studio voices on installs our Cartesia key and changes which voice every agent
-    # not kept off speaks; switching them off moves every Studio agent to the default voice.
     # THE FORTY-FIFTH is the ADMIN ASSISTANT'S CONFIRM DOOR
     # (`copilot/admin_routes.py::confirm_admin_copilot_proposal`, D-694): an operator
     # confirming an action the admin assistant proposed. It demands the SAME confirmation
@@ -495,14 +489,11 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # changing a member's role, recording a number, recording KYC, a feature flag, a fee
     # waiver, a fee paid offline, a payment recorded onto the wallet, ending a trial,
     # reconciling payments, buying and releasing a number (both routers), provisioning and
-    # offboarding a voice workspace, undoing an admin assistant action, moving a number into a
-    # client's workspace, and setting up the shared trial number's line.
+    # offboarding a voice workspace, undoing an admin assistant action, and moving a number
+    # into a client's workspace.
     # ONE MORE publishes a language's reviewed spoken style (D-744,
     # `ops/spoken_style_routes.py`, `publish_confirmation`, bound to the language): it
     # republishes every live agent with the new words.
-    # ONE MORE records an engine model's per-minute band (`ops/engine_model_band_routes.py`,
-    # `engine_model_band_confirmation`, bound to engine and model): it decides whether the
-    # model is sold and beside which voice rate.
     # ONE MORE sets how many calls one client may have at once
     # (`tenancy/call_lines_routes.py`, `call_lines_confirmation`, bound to the client): more
     # lines is more calls billed at the same moment.
@@ -512,12 +503,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # ONE MORE sets which language model one client's agents follow (D-794,
     # `agents/llm_routes.py`, `llm_default_confirmation`, bound to the client): it changes
     # what their calls cost and republishes every following live agent.
-    # ONE MORE installs our Google key in one client's own voice workspace (D-764,
-    # `ops/hosted_voice_routes.py`, `OWN_MODEL_ENABLE_CONFIRMATION`): it installs a credential
-    # and switches that workspace's own keys on.
     # ONE MORE attests a cost input (D-840, `ops/engine_minute_routes.py::attest_cost_input`,
-    # `cost_confirmation`, bound to the subject): the wallet top-up fee and a rented number's
-    # rent reach `unit_cost_paid`, the gateway fee the cost floor.
+    # `cost_confirmation`, bound to the subject): a rented number's rent reaches
+    # `unit_cost_paid`, the gateway fee the cost floor.
     # ONE MORE attests a provider's data-use terms for callers' speech (D-839,
     # `ops/in_call_data_use_routes.py`, `attest_confirmation`, bound to the provider): our own
     # model is switched on on the strength of it.
@@ -540,9 +528,6 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # (`clear_digilocker_confirmation`) lifts an outbound block; recording a number's voice
     # platform handle (`admin/number_routes.py::set_engine_ref`, `engine_ref_confirmation`,
     # bound to client and number) decides which line rings the client's agent.
-    # ONE MORE sets up the voice comparison's Sarvam voices
-    # (`ops/voice_comparison_routes.py::post_setup`, `set_up_sarvam_voices`, D-946): it makes a
-    # workspace on the voice platform and installs one of our credentials there.
     # TWO MORE archive and delete a client's campaign from the console (F-10,
     # `campaigns/archive_admin_routes.py`, `archive_confirmation` / `delete_confirmation`,
     # bound to the campaign): each takes something away from the client and tells them.
@@ -566,7 +551,7 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # agent to another engine, and "This engine is gone" closes its records for good.
     # TWO MORE are on the new-numbers board (D-1117, `campaigns/new_number_routes.py`): sending a
     # business's papers to a phone company, and giving up a client's old number.
-    assert sites == 104, f"found {sites} step-up call sites, expected 104; the census went stale"
+    assert sites == 96, f"found {sites} step-up call sites, expected 96; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
