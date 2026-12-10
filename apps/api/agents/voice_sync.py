@@ -76,7 +76,7 @@ class VoiceSyncResult:
     #: so, and `installed` stays False either way because neither writes a catalogue.
     skipped_reason: str | None = None
     #: Something the sync did not read, said for the operator, or None (D-687: the Studio
-    #: half of an engine-hosted catalogue while no Studio workspace is set up).
+    #: half of an engine-hosted catalogue while our Cartesia key is not installed).
     note: str | None = None
     #: The hosted sync's own result on an engine that hosts its voices, None on any other.
     #: The refresh route words its answer from it (bands, the plan) rather than from the
@@ -104,8 +104,8 @@ async def sync_voice_catalogue(
 ) -> VoiceSyncResult:
     """Re-read the voices this engine hosts into `platform_voice_catalog`. The caller COMMITS.
 
-    An engine that hosts its voices (D-687) is read through its own list and the Studio
-    workspace's own-key list. Any other engine has no catalogue of its own to re-read, and
+    An engine that hosts its voices (D-687) is read through its own list and our own-key
+    list. Any other engine has no catalogue of its own to re-read, and
     the result says so (`skipped_reason`) rather than reporting a zero that reads like a
     failed read.
     """

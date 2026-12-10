@@ -13,7 +13,7 @@ Each executor calls the function the page's own button calls (`docs/COPILOT-CONT
   it takes no new agent place (a republish keeps the engine agent it holds, or none). Undo
   deletes it again.
 * `agent_prepare` — `lifecycle.prepare_agent` ("Get it ready"). Confirm: it publishes to the
-  voice platform, which holds one of the workspace's agent places.
+  voice platform.
 * `agent_settings_set` — the Settings tab's voice, call-handling, longest-call, model and
   caller-memory controls, each through its own writer; `scope` `all_agents` is the
   call-handling rows' "All my agents" (`call_handling.set_call_handling_for_all_agents`).
