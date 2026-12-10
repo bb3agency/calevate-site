@@ -841,8 +841,8 @@ async def end_trial(
         # A converted trial may keep call-backs, which its agents were told not to offer
         # (`agents/service._load_agent` reads the restriction at publish time), and its
         # agents belong in its own workspace (D-859): both are owed with this write, once
-        # that workspace is active (`go_live.moves.refresh_agents_after_payment`).
-        from apps.api.go_live.moves import refresh_agents_after_payment
+        # that workspace is active (`go_live.after_payment.refresh_agents_after_payment`).
+        from apps.api.go_live.after_payment import refresh_agents_after_payment
 
         await refresh_agents_after_payment(session, tenant_id=tenant_id, reason="trial_converted")
         # A converted account is a paying one and is owed its own voice workspace, whether

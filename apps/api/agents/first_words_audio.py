@@ -54,7 +54,6 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.catalogue import PreviewAudio
-from apps.api.engine.thinnest_workspace import in_workspace
 
 log = get_logger(__name__)
 
@@ -406,14 +405,13 @@ async def hear_first_words(
     held = [await _cached(key) for key in keys]
     missing = [index for index, part in enumerate(held) if part is None]
     if missing:
-        engine, workspace = await _speaking_engine("client")
+        engine = await _speaking_engine("client")
         counted = await voice_tuning.take_client_preview(tenant_id)
 
         async def speak(piece: str) -> PreviewAudio:
-            with in_workspace(workspace):
-                return await engine.preview_own_key_voice(
-                    voice_id=ref.vendor_id, text=piece, language=language, tuning=state.tuning
-                )
+            return await engine.preview_own_key_voice(
+                voice_id=ref.vendor_id, text=piece, language=language, tuning=state.tuning
+            )
 
         try:
             spoken = await asyncio.gather(*(speak(pieces[index]) for index in missing))

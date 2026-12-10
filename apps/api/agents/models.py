@@ -127,8 +127,6 @@ def is_published(status: object) -> bool:
 #: different constraint text per interpreter run, and `alembic revision --autogenerate`
 #: would offer a spurious diff on every invocation.
 #:
-#: ThinnestAI is absent because D-31 retired it — do not re-add. It cannot come back by
-#: accident now: it would have to be added to `EngineName`, where the decision is cited.
 ENGINES = tuple(sorted(SELECTABLE_ENGINES))
 NUMBER_SERIES = ("140", "160", "standard")
 DLT_STATUSES = ("pending", "registered", "blocked")
@@ -187,19 +185,17 @@ def series_for_e164(e164: str) -> str | None:
 CALL_CAP_MIN_S = 60
 CALL_CAP_MAX_S = 3600
 
-# The pause before an agent replies (D-751): ThinnestAI's `voice.turnSilenceSeconds` range,
-# 0.2 to 3 seconds (docs.thinnest.ai api-reference/agents/update-agent, read 11 Oct 2026), in
-# milliseconds. NULL inherits (`agents/call_handling.resolve_turn_silence`). Migration
-# c2e7a9d4f6b1; the account default on `organizations` carries the same range.
+# The pause before an agent replies (D-751): 0.2 to 3 seconds, in milliseconds. NULL inherits
+# (`agents/call_handling.resolve_turn_silence`). Migration c2e7a9d4f6b1; the account default
+# on `organizations` carries the same range.
 TURN_SILENCE_MIN_MS = 200
 TURN_SILENCE_MAX_MS = 3000
 
-# The client's voice settings of founder decisions F3 and F9 (12 Oct 2026), ThinnestAI's `voice`
-# ranges (ThinnestAI email of 12 Oct 2026, VENDOR-STATED). NULL inherits
+# The client's voice settings of founder decisions F3 and F9 (12 Oct 2026). NULL inherits
 # (`agents/call_handling`); migration e7c3a1f9d2b4 carries the same ranges on `organizations`.
-#: Ask "are you still there?" after this many seconds; 0 is "never ask". The engine accepts 5,
-#: but the floor is 10: the founder's ruling of 6 Nov 2026 is that an agent waits "at least 10
-#: secs" before asking (migration a7d3e9c1b5f2 raised stored values and the CHECKs).
+#: Ask "are you still there?" after this many seconds; 0 is "never ask". The floor is 10: the
+#: founder's ruling of 6 Nov 2026 is that an agent waits "at least 10 secs" before asking
+#: (migration a7d3e9c1b5f2 raised stored values and the CHECKs).
 NUDGE_AFTER_MIN_S = 10
 NUDGE_AFTER_MAX_S = 180
 NUDGE_NEVER = 0
@@ -215,38 +211,33 @@ AMBIENCES: tuple[str, ...] = ("off", "office", "office-quiet")
 AMBIENCE_VOLUME_MIN_PCT = 5
 AMBIENCE_VOLUME_MAX_PCT = 100
 #: How long an opening that waits for the person's hello waits through silence before it
-#: plays (D-901): ThinnestAI's `voice.openingWaitSeconds`, 0.5 to 10 s to a tenth (ThinnestAI
-#: email of 27 Oct 2026, VENDOR-STATED), in milliseconds on whole tenths.
+#: plays (D-901): 0.5 to 10 s to a tenth, in milliseconds on whole tenths.
 OPENING_WAIT_MIN_MS = 500
 OPENING_WAIT_MAX_MS = 10_000
 OPENING_WAIT_STEP_MS = 100
 #: How long the agent waits, after a question of its own has had no answer, before asking it
-#: again (D-907): ThinnestAI's `voice.reaskAfterSeconds`, `0` never, otherwise 1.5 to 10 s to
-#: one decimal (thinnest-findings/mirror/snapshots/2026-10-19/pages/api-reference/agents/
-#: update-agent.md:1452-1460), in milliseconds on whole tenths.
+#: again (D-907): `0` never, otherwise 1.5 to 10 s to one decimal, in milliseconds on whole
+#: tenths.
 REASK_NEVER = 0
 REASK_AFTER_MIN_MS = 1500
 REASK_AFTER_MAX_MS = 10_000
 REASK_AFTER_STEP_MS = 100
 #: How long a slow reply waits before the agent says a short filler line (D-1064):
-#: ThinnestAI's `voice.thinkingDelayMs`, 200 to 5,000 ms (thinnest-findings/mirror/snapshots/
-#: 2026-11-12 update-agent.md:1424-1433). The console's `call_thinking_delay_ms` carries
-#: the same range.
+#: 200 to 5,000 ms. The console's `call_thinking_delay_ms` carries the same range.
 THINKING_DELAY_MIN_MS = 200
 THINKING_DELAY_MAX_MS = 5000
-#: `voice.turnDetection`'s values (`calevate_shared.engine.TurnDetection`), spelled here for
+#: The turn detections (`calevate_shared.engine.TurnDetection`), spelled here for
 #: the CHECK on `agents.turn_detection`.
 TURN_DETECTIONS: tuple[str, ...] = ("timer", "ear", "smart", "timer_v2")
 
 
-# How a Studio voice sounds on one agent (`agents/voice_tuning`): the ranges and values
-# ThinnestAI's `PUT /agents/{id}/byok-voice` accepts for a Cartesia voice (snapshots/
-# 2026-10-13/pages/api-reference/agents/set-agent-byok-voice.md:587-627).
+# How a Studio voice sounds on one agent (`agents/voice_tuning`): the ranges and values we
+# send Cartesia for a voice of our key.
 STUDIO_VOICE_SPEED_MIN = Decimal("0.6")
 STUDIO_VOICE_SPEED_MAX = Decimal("1.5")
 STUDIO_VOICE_VOLUME_MIN = Decimal("0.5")
 STUDIO_VOICE_VOLUME_MAX = Decimal("2.0")
-#: The emotions the docs name (bring-your-own-keys.md:384, "such as").
+#: The emotions Cartesia names as examples ("such as").
 STUDIO_VOICE_EMOTIONS: tuple[str, ...] = (
     "neutral",
     "calm",
@@ -265,19 +256,17 @@ STUDIO_VOICE_MODELS: tuple[str, ...] = (
     "sonic-2",
 )
 #: The model a Studio agent speaks on unless an operator picks another (D-977, D-983).
-#: `sonic-3.6`, which "follows Cartesia's latest stable snapshot" (snapshots/2026-10-29/pages/
-#: api-reference/agents/set-agent-byok-voice.md:9), rather than the dated
+#: `sonic-3.6`, which follows Cartesia's latest stable snapshot, rather than the dated
 #: `sonic-3.6-2026-08-27` (founder, 12 Nov 2026): agents take Cartesia's 3.6 improvements as
 #: they ship, and a model is still stated so the key's own (`sonic-3`) is never spoken.
 STUDIO_VOICE_DEFAULT_MODEL = "sonic-3.6"
 #: The one model that takes no speed, volume or emotion.
 STUDIO_VOICE_OLD_MODEL = "sonic-2"
 STUDIO_VOICE_DICTIONARY_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$"
-# Speed on a Clear voice (one ThinnestAI hosts, clones included): `voice.speakingSpeed`,
-# 0.7 to 1.3, "as a multiple of the voice's own pace", null or 1 the voice's own; the console
-# slider moves in steps of 0.05 (docs.thinnest.ai/api-reference/agents/update-agent, read
-# 25 Oct 2026). The same `studio_voice_speed` column holds it (D-884), so the column CHECK
-# stays the Studio range, which contains this one; the step is ours, the console's.
+# Speed on a Clear voice: 0.7 to 1.3 "as a multiple of the voice's own pace", null or 1 the
+# voice's own, in steps of 0.05. Our bounds, inside Sarvam's own pace range. The same
+# `studio_voice_speed` column holds it (D-884), so the column CHECK stays the Studio range,
+# which contains this one.
 CLEAR_VOICE_SPEED_MIN = Decimal("0.7")
 CLEAR_VOICE_SPEED_MAX = Decimal("1.3")
 CLEAR_VOICE_SPEED_STEP = Decimal("0.05")
@@ -587,10 +576,10 @@ class Agent(PKMixin, TimestampMixin, Base):
     # (`agents/llm_models.resolve_llm_model`). Bounded by
     # `ck_agents_llm_model_allowed` above.
     llm_model: Mapped[str | None] = mapped_column(Text)
-    # A voice and a model from the ENGINE'S OWN catalogue, on an engine that dictates its
-    # speech and model legs (ThinnestAI, D-678); NULL is the engine's default. Separate
-    # from `tts_voice`/`llm_model`, which name OUR catalogue: the two vocabularies share
-    # no value, and one column holding either would send one engine's id to the other.
+    # A voice from the hosted catalogue (`agents/hosted_voices`) and our model choice
+    # (`byok:<model>`, `agents/own_model`) on an engine that hosts its voices (D-678, D-764);
+    # NULL is the default. Separate from `tts_voice`/`llm_model`, which name OUR cached
+    # catalogue: the two vocabularies share no value.
     engine_voice_id: Mapped[str | None] = mapped_column(Text)
     engine_model_id: Mapped[str | None] = mapped_column(Text)
     #: The builder's autosaved working copy of the script (a `CallScript` as JSON), saved
@@ -690,7 +679,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     # account's, then the console's `call_thinking_delay_ms`.
     thinking_delay_ms: Mapped[int | None] = mapped_column(Integer)
     # An operator's turn detection for this agent alone (D-901), over the console's
-    # `thinnest_turn_detection`; NULL follows the console. Never offered to clients.
+    # `own_loop_turn_detection`; NULL follows the console. Never offered to clients.
     turn_detection: Mapped[str | None] = mapped_column(Text)
     # How a Studio voice sounds on this agent (`agents/voice_tuning`); NULL is the voice
     # provider's own default. Sent only while the agent's voice is a Studio one, except the
@@ -1348,8 +1337,9 @@ class AgentVoiceNote(PKMixin, TimestampMixin, Base):
 
 
 class AgentHotFacts(PKMixin, TimestampMixin, Base):
-    """The facts one agent knows by heart (D-896): chosen from the client's live knowledge by
-    what its callers ask (`agents/hot_facts.py`) and spliced into its instructions at publish.
+    """The facts one agent knew by heart (D-896), on the engine that kept business facts out
+    of the prompt. Nothing writes or reads it any more: the facts live in the prompt (D-1124),
+    and the table goes in the next release (hard rule 8).
 
     One row per agent, replaced whole by each choice. `items` holds the chosen facts in
     rank order, each `{key, text, asks}`: the client's own approved words and a count, never
@@ -1878,10 +1868,8 @@ class PlatformVoiceCatalogEntry(Base):
     preview_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     preview_content_type: Mapped[str | None] = mapped_column(Text, nullable=True)
     preview_source: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: The engine's own price band for one of its voices (`engine/catalogue.HostedVoiceBand`:
-    #: `standard`, `premium`, `studio`), NULL on cached catalogue and own-key (`byok:`) rows. Every
-    #: band is cached so an operator sees what the platform lists; only
-    #: `catalogue.SOLD_HOSTED_BAND` can be added and offered (`hosted_voices.band_is_sold`).
+    #: The band a Clear voice's minute is priced under (`engine/catalogue.HostedVoiceBand`),
+    #: NULL on cached catalogue and own-key (`byok:`) rows.
     vendor_band: Mapped[str | None] = mapped_column(Text, nullable=True)
     #: The provider's word for the voice's gender, when its listing gives one (own-key voices
     #: only). Written by the sync.

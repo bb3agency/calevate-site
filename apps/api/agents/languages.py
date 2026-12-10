@@ -146,9 +146,9 @@ class StagedLanguageReadiness:
     sentences_reviewed_on: date | None = None
     #: The day one test call in this language was listened to end to end.
     test_call_checked_on: date | None = None
-    #: Where ThinnestAI confirmed the language works on a phone call (a reply's reference).
-    #: Its docs list the language by name (mirror snapshots/2026-10-19/pages/api-reference/
-    #: agents/create-agent.md:827-837); that is not the same as a call in it working.
+    #: Where the voice engine's vendor confirmed the language works on a phone call (a
+    #: reply's reference). A language listed by name in its docs is not the same as a call in
+    #: it working.
     engine_confirmation: str | None = None
     #: The language's BCP-47 tag, for the checks read from data rather than recorded here.
     tag: str = ""
@@ -165,7 +165,7 @@ class StagedLanguageReadiness:
         if self.test_call_checked_on is None:
             gaps.append("one test call checked")
         if not self.engine_confirmation:
-            gaps.append("ThinnestAI's confirmation that it works on a call")
+            gaps.append("the voice engine's confirmation that it works on a call")
         return tuple(gaps)
 
     @property
@@ -410,10 +410,8 @@ def refuse_unoffered_language(language_primary: str, *, tenant_id: UUID) -> None
 
 # --- reply languages -----------------------------------------------------------------
 
-#: The most languages an agent replies in, its main one included: the voice platform's own
-#: ceiling ("one, or up to four", thinnest-findings/mirror/snapshots/2026-10-18/pages/
-#: agent/behaviour.md:66-80; `languages` `maxItems: 4`, api-reference/agents/
-#: update-agent.md:754-768).
+#: The most languages an agent replies in, its main one included. Our own ceiling: each
+#: language adds to the prompt read on every reply, and the recogniser listens best for few.
 MAX_REPLY_LANGUAGES: Final = 4
 
 #: The language every new agent can also reply in when its creator names nothing else,

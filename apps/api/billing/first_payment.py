@@ -200,7 +200,7 @@ async def _unlock(
         # A trial that ended unpaid kept its restrictions; paying lifts them, call-backs
         # included (D-720), and its agents belong in its own workspace (D-859). An active
         # trial is converted by `end_trial` above, which owes the same.
-        from apps.api.go_live.moves import refresh_agents_after_payment
+        from apps.api.go_live.after_payment import refresh_agents_after_payment
 
         await refresh_agents_after_payment(session, tenant_id=tenant_id, reason="first_payment")
     workspace_owed = (

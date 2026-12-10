@@ -19,27 +19,6 @@ NOT_OUR_CARRIER_LEG: Final = "not_our_carrier_leg"
 PLATFORM_CANNOT_TRANSFER: Final = "platform_cannot_transfer"
 
 
-#: Engines whose in-call hand-over is a live transfer only on some carriers' numbers, and the
-#: sentence the hand-over screen shows about it. ThinnestAI transfers on numbers it rents and
-#: on Plivo or Telnyx numbers; on any other it falls back to flagging the conversation, and its
-#: agent says somebody will follow up (thinnest-findings/mirror/snapshots/2026-10-08/pages/
-#: channels/voice.md:483-492). Client copy, so no vendor is named (D-679).
-CARRIER_LIMITED_TRANSFER_NOTES: Final[dict[str, str]] = {
-    "thinnest": (
-        "Live transfer works on numbers rented through Calevate. Where a number from "
-        "another phone company cannot transfer, we note the request and tell the caller "
-        "your team will follow up."
-    ),
-}
-
-
-def transfer_platform_note(engine: VoiceEngine) -> str | None:
-    """What the hand-over screen should say about where live transfer works, or None."""
-    if not engine.capabilities.in_call_handoff:
-        return None
-    return CARRIER_LIMITED_TRANSFER_NOTES.get(engine.name)
-
-
 def transfer_blocked_reason(engine: VoiceEngine) -> str | None:
     """Can THIS engine hand a caller to a person at all? None if it can.
 
@@ -51,9 +30,7 @@ def transfer_blocked_reason(engine: VoiceEngine) -> str | None:
 
 
 __all__ = [
-    "CARRIER_LIMITED_TRANSFER_NOTES",
     "NOT_OUR_CARRIER_LEG",
     "PLATFORM_CANNOT_TRANSFER",
     "transfer_blocked_reason",
-    "transfer_platform_note",
 ]

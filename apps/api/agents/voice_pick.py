@@ -1,7 +1,7 @@
 """A voice chosen for a new agent, so its first test call can happen at all (D-855).
 
-Publishing refuses an agent with no voice (`engine_choice.VOICE_REQUIRED`): the vendor's
-default voice bills at a band we do not sell. An owner meeting their first agent has not
+Publishing refuses an agent with no voice (`engine_choice.VOICE_REQUIRED`): a call on no
+chosen voice could not be priced. An owner meeting their first agent has not
 chosen one, so "Meet your agent" chooses for them and shows the choice with "Hear it" and
 "Change" before the call.
 
@@ -9,9 +9,8 @@ A STUDIO VOICE FIRST (founder, 23 Oct 2026, superseding the same day's "a Clear 
 the clients the full potential"). Clear is offered under "Change". Studio is chosen only when
 the account could really use it:
 
-* Studio is open to this account (`studio_voices.studio_open_to`): for a free trial, our
-  developer workspace answered ready at its last check (a trial's Studio publish needs it,
-  `require_developer_studio`); and Studio voices are listed at all;
+* Studio is open (`studio_voices.studio_open_to`): our Cartesia key is held and Studio voices
+  are listed;
 * on a trial, its Studio test minutes are not used up: a Studio test call is refused once they
   reach the console's `trial_studio_minutes` (`trial_access.refuse_trial_studio_over_cap`).
 

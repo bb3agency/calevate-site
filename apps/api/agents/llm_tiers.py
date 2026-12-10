@@ -46,7 +46,6 @@ from apps.api.billing.rates import is_surchargeable_llm_model
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine import get_engine
-from apps.api.engine.catalogue import EngineCatalogue, HoldsCatalogue
 
 #: Cheapest first; the order every picker renders in.
 LLM_TIERS: Final[tuple[LlmTier, ...]] = get_args(LlmTier)
@@ -188,25 +187,19 @@ TIER_INCLUDED_NOTE: Final = "The language model is included in your per-minute p
 def tiers_choosable() -> bool:
     """May a client choose a tier at all? Not where our keys run the call
     (`OWN_KEY_ENGINES`): every agent answers on the model an operator set
-    (`own_model.own_model_for`). And not on an engine that runs its own models
-    (ThinnestAI): the tier settings point at models that engine never runs, and Calevate
-    offers there only the engine's models included in the per-minute price, chosen by an
-    operator (founder, 11 Oct 2026, D-750). Refusing a choice, rather than storing one that
-    changes nothing, keeps the screen from claiming a control it does not have. Clearing a
-    choice (`None`) stays allowed so an old one can be removed."""
+    (`own_model.own_model_for`). Refusing a choice, rather than storing one that changes
+    nothing, keeps the screen from claiming a control it does not have. Clearing a choice
+    (`None`) stays allowed so an old one can be removed."""
     return model_chosen_on() == "account"
 
 
-#: Where the model a call answers with is chosen on the engine in use: for every agent at once on
-#: the engine's own page, agent by agent, or by the account's default.
-ModelChosenOn = Literal["engine", "agent", "account"]
+#: Where the model a call answers with is chosen on the engine in use: by an operator for the
+#: engine, or by the account's default (the fake, which runs no call).
+ModelChosenOn = Literal["engine", "account"]
 
 
 def model_chosen_on() -> ModelChosenOn:
-    engine = get_engine()
-    if engine.name in OWN_KEY_ENGINES:
-        return "engine"
-    return "agent" if isinstance(engine, HoldsCatalogue) else "account"
+    return "engine" if get_engine().name in OWN_KEY_ENGINES else "account"
 
 
 def refuse_unused_account_model(model: str | None) -> None:
@@ -219,9 +212,7 @@ def refuse_unused_account_model(model: str | None) -> None:
         code=TIER_NOT_CHOSEN_HERE,
         title="The language model is not chosen for a client here",
         detail="On the engine in use, a client's own model changes none of its calls.",
-        remediation="Choose the model on the engine's page."
-        if model_chosen_on() == "engine"
-        else "Choose the model on each agent's page.",
+        remediation="Choose the model on the engine's page.",
     )
 
 
@@ -298,51 +289,36 @@ async def resolve_agent_tier(
     )
 
 
-# --- The engine's own catalogue (D-678) ---------------------------------------------------
+# --- Our models, as a client's token -------------------------------------------------------
 
-#: Prefix of the opaque id a client is given for an engine catalogue model.
+#: Prefix of the opaque id a client is given for a model.
 ENGINE_MODEL_TOKEN_PREFIX: Final = "m_"
 
 
 def engine_model_token(model_id: str) -> str:
-    """The id a client sees for one of the engine's own models. Deterministic, so the token in
-    an agent's read-back matches the picker row; it names nothing a client could read."""
+    """The id a client sees for a model. Deterministic, so the token in an agent's read-back
+    matches the picker row; it names nothing a client could read."""
     digest = hashlib.sha256(model_id.encode("utf-8")).hexdigest()[:16]
     return f"{ENGINE_MODEL_TOKEN_PREFIX}{digest}"
 
 
-def engine_model_for_token(catalogue: EngineCatalogue, token: str) -> str | None:
-    """The engine model id behind a client's token, or `None` when the catalogue holds none."""
-    return next(
-        (m.model_id for m in catalogue.models if engine_model_token(m.model_id) == token), None
-    )
-
-
 async def engine_model_from_client(value: str | None) -> str | None:
-    """The engine model id a client's token names, read off the live catalogue.
+    """Our model choice (`byok:<id>`, `agents/own_model`) a client's token names.
 
-    Anything that is not a token, or a token the catalogue no longer holds, passes through
-    unchanged — `engine_choice.require_engine_choice` then refuses it with the same
-    not-in-catalogue (or incomplete-catalogue) answer it gives any unknown id, so this adds
-    no second refusal path.
+    Anything that is not a token, or a token no model of ours matches, passes through
+    unchanged — `engine_choice.require_engine_choice` then refuses it as it refuses any
+    unknown id, so this adds no second refusal path.
     """
     if value is None or not value.startswith(ENGINE_MODEL_TOKEN_PREFIX):
         return value
-    # A model of OUR key (D-764) is named `byok:<id>` and checked by `agents/own_model`.
-    own = next(
+    return next(
         (
             own_model_choice_id(model)
             for model in sorted(GOOGLE_DIRECT_MODELS)
             if engine_model_token(own_model_choice_id(model)) == value
         ),
-        None,
+        value,
     )
-    if own is not None:
-        return own
-    engine = get_engine()
-    if not isinstance(engine, HoldsCatalogue):
-        return value
-    return engine_model_for_token(await engine.read_catalogue(), value) or value
 
 
 __all__ = [
@@ -360,7 +336,6 @@ __all__ = [
     "client_model_label",
     "client_model_labels",
     "cost_tier",
-    "engine_model_for_token",
     "engine_model_from_client",
     "engine_model_token",
     "model_chosen_on",
