@@ -953,38 +953,11 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "(`phone-numbers/search-available-phone-numbers.md:7`); further pages by `cursor`."
         )
     ),
-    "GET /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/available": (
-        BoundedByConstruction(by="the same one vendor search page of at most twenty numbers.")
-    ),
     "GET /v1/numbers/own/cities": BoundedByConstruction(
         by=(
             "the vendor's list of Indian cities with numbers in stock, one page by definition "
             "(`phone-numbers/list-available-cities.md:7`, `nextCursor` always null)."
         )
-    ),
-    "GET /v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/cities": (
-        BoundedByConstruction(by="the same one-page vendor city list, never more than one page.")
-    ),
-    "GET /v1/admin/engine-workspaces/tenants/{tenant_id}": BoundedByConstruction(
-        by=(
-            "`purchase_blockers` names at most the four purchase gates "
-            "(`engine_number_purchase._BLOCKER_STEP`)."
-        )
-    ),
-    "GET /v1/admin/engine-workspaces/summary": BoundedByConstruction(
-        by=(
-            "`failures` is cut at 50 in the handler and `by_status` has the six states of "
-            "the `tenant_engine_workspaces.status` CHECK."
-        )
-    ),
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/provision": BoundedByConstruction(
-        by=(
-            "`purchase_blockers` names at most the four purchase gates "
-            "(`engine_number_purchase._BLOCKER_STEP`)."
-        )
-    ),
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/offboard": BoundedByConstruction(
-        by="the same four-gate `purchase_blockers` list."
     ),
     "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement": (
         BoundedByConstruction(
@@ -1083,13 +1056,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by=(
             "one row: `published_parts` are the four vendors of one minute, code constants in "
             "`billing/own_stack_costs.py`."
-        )
-    ),
-    "GET /v1/ops/engine-model-bands": BoundedByConstruction(
-        by=(
-            "the selected engine's own model list (`HoldsCatalogue.read_catalogue`), which the "
-            "adapter walks at most `_LISTING_MAX_PAGES` pages of; one row per model, each the "
-            "band in force, never the history."
         )
     ),
     "GET /v1/billing/platform-fee": BoundedByConstruction(
@@ -1526,9 +1492,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/voices/hosted/preview/fetch": BoundedByConstruction(
         by="one `HostedVoiceOut`; `languages` is the one voice's vendor-listed languages."
     ),
-    "POST /v1/ops/voices/clones": BoundedByConstruction(
-        by="one `HostedVoiceOut` for the clone just made; `languages` is that voice's own."
-    ),
     # D-720: the surfaces besides the phone the engine reports for one agent.
     "GET /v1/agents/{agent_id}/engine-state": BoundedByConstruction(
         by="`answers_also_on` is the engine's `voice.surfaces` for ONE agent less the phone: "
@@ -1548,16 +1511,13 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "product list whose size is a product decision."
     ),
     # D-946: the comparison set-up answers its readiness, whose only list is the steps left.
-    "POST /v1/ops/voice-comparison/setup": BoundedByConstruction(
-        by="`steps` is at most the three set-up steps `VoiceComparisonSetupOut.of` can name."
-    ),
     "GET /v1/ops/voice-comparison/setup": BoundedByConstruction(
-        by="`steps` is at most the three set-up steps `VoiceComparisonSetupOut.of` can name."
+        by="`steps` is at most the two set-up steps `VoiceComparisonSetupOut.of` can name."
     ),
     "GET /v1/ops/voice-comparison/voices": BoundedByConstruction(
-        by="`cartesia` is the Studio voices an operator ADDED under Voices; `sarvam` is the "
-        "vendor's listing of our own Sarvam key's voices (`GET /byok/voices`, one request, "
-        "no paging), which the picker must show whole to be chosen from."
+        by="`cartesia` is the Studio voices an operator ADDED under Voices; `sarvam` is every "
+        "Clear voice the last voice sync wrote to the catalogue, which the picker must show "
+        "whole to be chosen from."
     ),
     "GET /v1/ops/voice-comparison/sentences": BoundedByConstruction(
         by="at most `ops/voice_comparison.MAX_SENTENCES` (20) lines from `spoken_style.json`."
@@ -1577,22 +1537,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one round; `trials` is at most `ops/voice_comparison.MAX_TRIALS` (120) pairs, "
         "refused at creation and read with that LIMIT."
     ),
-    "POST /v1/ops/voices/studio-voices/enable": BoundedByConstruction(
-        by="the same `StudioVoicesOut` as `GET /v1/ops/voices/studio-voices`, re-read after "
-        "the switch."
-    ),
     "GET /v1/ops/voices/own-model": BoundedByConstruction(
         by="`missing` is at most the four readiness steps in `OwnModelReadiness.missing`; "
         "`offerable_models` is a subset of the Google models `calevate_shared.engine."
-        "GoogleDirectModel` declares; `workspaces` is one row per signed client on our model "
-        "(`tenancy.engine_workspace.own_model_workspaces`, LIMIT 1000), bounded by the clients "
-        "we provision."
-    ),
-    "POST /v1/ops/voices/own-model/enable": BoundedByConstruction(
-        by="the same `OwnModelOut` as `GET /v1/ops/voices/own-model`, re-read after the act."
-    ),
-    "POST /v1/ops/voices/own-model/developer": BoundedByConstruction(
-        by="the same `OwnModelOut` as `GET /v1/ops/voices/own-model`, re-read after the act."
+        "GoogleDirectModel` declares."
     ),
     "GET /v1/billing/topups/packs": BoundedByConstruction(
         by="`packs` is one row per member of `billing.credit_packs.PACK_CATALOGUE`, a static "
