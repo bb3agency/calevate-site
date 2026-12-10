@@ -28,7 +28,6 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.inbound.publish import put_line_live
 from apps.api.kb.reconciliation import NOT_HELD, KbDriftCandidate, handles_if_no_publish_in_flight
 from apps.workers import engine_reconciliation, kb_reconciliation
-from apps.workers.engine_webhooks import _retire_if_orphaned
 from calevate_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
@@ -112,40 +111,6 @@ async def test_each_holder_of_a_routed_vendor_agent_is_named() -> None:
             text("UPDATE agents SET deleted_at = now() WHERE id = :a"), {"a": agent_id}
         )
     assert await _kind(tenant_id, agent_id, line_ref) is None, "a deleted agent holds nothing"
-
-
-async def test_a_route_a_line_or_test_copy_holds_is_never_switched_off_as_orphaned() -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id, _ = await _live_agent()
-    own = await _own_ref(tenant_id, agent_id)
-    line_id = await _line(tenant_id, agent_id)
-    line_ref = await put_line_live(tenant_id=tenant_id, line_id=line_id)
-    await _forget_own_ref(tenant_id, agent_id)
-
-    assert not await _retire_if_orphaned(tenant_id, engine.name, line_ref), (
-        "the route of a live line of a ref-less agent was switched off"
-    )
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref) "
-                "VALUES (:id, :t, :a, :r)"
-            ),
-            {"id": uuid7(), "t": tenant_id, "a": agent_id, "r": own},
-        )
-    assert not await _retire_if_orphaned(tenant_id, engine.name, own)
-
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("DELETE FROM agent_test_copies WHERE agent_id = :a"), {"a": agent_id}
-        )
-        await session.execute(
-            text("UPDATE inbound_lines SET archived_at = now() WHERE id = :l"), {"l": line_id}
-        )
-    assert await _retire_if_orphaned(tenant_id, engine.name, own)
-    assert await _retire_if_orphaned(tenant_id, engine.name, line_ref), (
-        "an archived line's vendor agent the vendor no longer has kept its route"
-    )
 
 
 async def test_the_drift_sweep_stamps_a_retiring_ref_and_touches_nothing(

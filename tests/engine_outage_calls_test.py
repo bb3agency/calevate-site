@@ -23,12 +23,10 @@ from apps.api.crm import live_calls
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import vendor_http
-from apps.api.engine.charges import EngineChargeListing
+from apps.api.engine.bolna import BASE_URL, BolnaEngine
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
-from apps.api.engine.thinnest_workspace import current_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
-from apps.workers import call_timeline, engine_charges, engine_outage, pipeline
+from apps.workers import call_timeline, engine_outage, pipeline
 from apps.workers.set_aside import set_aside_ids
 from apps.workers.settings import WorkerSettings
 from arq import Retry
@@ -36,7 +34,6 @@ from arq.worker import Function
 from calevate_shared.engine import ExecutionListing, ExecutionSnapshot
 from sqlalchemy import text
 from tests.call_fixtures import routed_tenant as _routed_tenant
-from tests.engine_workspace_test import _two_client_workspaces
 
 RUN = uuid.uuid4().hex[:10]
 
@@ -66,12 +63,12 @@ class _Alerts:
 # --- the adapter: a timeout and a refused connection are the platform not answering --------
 
 
-def _thinnest(handler: Any) -> ThinnestEngine:
-    return ThinnestEngine(
-        api_key="ta_live_test",
+def _bolna(handler: Any) -> BolnaEngine:
+    return BolnaEngine(
+        api_key="bn_test",
         client=httpx.AsyncClient(
             base_url=BASE_URL,
-            headers={"Authorization": "Bearer ta_live_test"},
+            headers={"Authorization": "Bearer bn_test"},
             transport=httpx.MockTransport(handler),
         ),
     )
@@ -94,7 +91,7 @@ async def test_a_request_the_platform_never_answers_reads_as_an_outage(
         raise failure
 
     with pytest.raises(ProblemError) as raised:
-        await _thinnest(handler).get_execution("out_live1")
+        await _bolna(handler).get_execution("bolna:out_live1")
 
     assert raised.value.code == "engine_unreachable"
     assert engine_outage.engine_unavailable(raised.value) is True
@@ -461,33 +458,6 @@ async def test_a_watermark_redis_cannot_give_falls_back_to_the_window(
     assert abs((engine.since[-1] - window).total_seconds()) < 60
 
 
-async def test_a_platform_down_in_every_workspace_stops_the_walk_with_one_alarm(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    read_in: list[str | None] = []
-
-    class _Down:
-        name = "thinnest"
-
-        async def list_executions(self, *, since: Any) -> ExecutionListing:
-            read_in.append(current_workspace())
-            raise _unreachable()
-
-    alerts = _Alerts()
-    _two_client_workspaces(monkeypatch)
-    monkeypatch.setattr(pipeline, "get_engine", lambda: _Down())
-    monkeypatch.setattr(pipeline, "alert", alerts)
-    monkeypatch.setattr(engine_outage, "OUTAGE_STOP_AFTER", 2)
-    heard = await get_redis().get(pipeline._LISTING_HEARD_KEY.format(engine="thinnest"))
-
-    assert await pipeline.reconcile_executions({}) == "engine_unavailable"
-
-    assert len(read_in) == engine_outage.OUTAGE_STOP_AFTER
-    assert alerts.codes() == ["reconciliation_fetch_failed"]
-    # Not heard, so the watermark did not move.
-    assert await get_redis().get(pipeline._LISTING_HEARD_KEY.format(engine="thinnest")) == heard
-
-
 # --- post-call work ------------------------------------------------------------------------
 
 
@@ -566,96 +536,7 @@ async def test_a_timeline_fetch_waits_out_the_platform_instead_of_giving_up(
 # --- billing: the charge sweep against a platform that is down -----------------------------
 
 
-async def test_the_charge_sweep_stops_at_an_unanswering_platform_and_charges_nothing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    read_in: list[str | None] = []
-
-    class _Down:
-        name = "thinnest"
-
-        def holds_credentials(self) -> bool:
-            return True
-
-        async def list_call_charges(self, *, since: Any) -> EngineChargeListing:
-            read_in.append(current_workspace())
-            raise _unreachable()
-
-    late_checks: list[Any] = []
-
-    async def _late(engine: Any, **_kw: Any) -> int:
-        late_checks.append(engine)
-        return 0
-
-    alerts = _Alerts()
-    _two_client_workspaces(monkeypatch)
-    monkeypatch.setattr(engine_outage, "OUTAGE_STOP_AFTER", 2)
-    monkeypatch.setattr(engine_charges, "get_engine", lambda: _Down())
-    monkeypatch.setattr(engine_charges, "alert", alerts)
-    monkeypatch.setattr(engine_charges, "check_late_billing", _late)
-
-    outcome = await engine_charges.reconcile_engine_charges({})
-
-    assert len(read_in) == 2
-    assert "compared=0" in outcome and "complete=False" in outcome
-    assert late_checks == []
-    [(code, detail, _ids)] = alerts.raised
-    assert code == "engine_charge_workspace_unreadable" and "stopped answering" in (detail or "")
-
-
-async def test_the_late_billing_listing_stops_at_an_unanswering_platform(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    asked: list[str | None] = []
-
-    class _Down:
-        name = "thinnest"
-
-        async def list_executions(self, *, since: Any) -> ExecutionListing:
-            asked.append(current_workspace())
-            raise _unreachable()
-
-    monkeypatch.setattr(engine_outage, "OUTAGE_STOP_AFTER", 2)
-    ids = {f"out_{n}@org_w{n}" for n in range(4)}
-
-    rows = await engine_charges.listed_billing(
-        _Down(),  # type: ignore[arg-type]
-        ids,
-        since=datetime.now(UTC),
-    )
-
-    assert rows == {} and len(asked) == 2
-
-
 # --- webhook endpoints: the sweep that re-enables them -------------------------------------
-
-
-async def test_the_webhook_sweep_stops_at_an_unanswering_platform(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from apps.api.core.settings import get_settings
-    from apps.workers import engine_webhooks as sweep
-    from tests.thinnest_webhook_registration_test import _aged, _route
-
-    for index in range(4):
-        tenant_id, ref = await _route()
-        await _aged(tenant_id, ref, f"1990-01-0{index + 1}")
-    asked: list[str] = []
-
-    async def _down(_session: Any, *, engine: str, engine_agent_ref: str) -> Any:
-        asked.append(engine_agent_ref)
-        raise _unreachable()
-
-    alerts = _Alerts()
-    monkeypatch.setattr(sweep, "ensure_agent_webhook", _down)
-    monkeypatch.setattr(sweep, "alert", alerts)
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-
-    await sweep.reconcile_engine_webhooks({})
-
-    assert len(asked) == engine_outage.OUTAGE_STOP_AFTER
-    [(code, detail, _ids)] = alerts.raised
-    assert code == "engine_webhook_sweep_incomplete" and "stopped answering" in (detail or "")
 
 
 # --- the call log's live read --------------------------------------------------------------
