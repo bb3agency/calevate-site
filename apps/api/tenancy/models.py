@@ -44,9 +44,8 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 CALL_LINES_MIN = 1
 CALL_LINES_MAX = 50
 
-#: How many engine agents an operator may record for one client's workspace
-#: (`tenant_engine_workspaces.agent_allowance`, migration c3a9f5e2b7d1); the upper bound is
-#: the console default's own.
+#: The range `tenant_engine_workspaces.agent_allowance` was checked against (migration
+#: c3a9f5e2b7d1); kept with the table's CHECK constraint until that table is dropped.
 AGENT_ALLOWANCE_MIN = 1
 AGENT_ALLOWANCE_MAX = 1000
 
@@ -262,8 +261,8 @@ class Organization(PKMixin, TimestampMixin, Base):
     #: How many calls this client may have at once (F7, `tenancy/call_lines`): NULL is
     #: Calevate's default, 2 for a paying client and 1 on a free trial.
     call_lines: Mapped[int | None] = mapped_column(Integer)
-    #: The calls at once the client's own voice workspace read back (`sync_engine_call_lines`),
-    #: and when. NULL until a sync succeeded. Migration f4c2a8e1b7d3.
+    #: Written only while a client's own voice workspace held its cap (D-693, retired D-1124);
+    #: nothing writes or reads them now. Kept until a later release drops them.
     call_lines_applied: Mapped[int | None] = mapped_column(Integer)
     call_lines_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Where the client wants to be warned that credit is running low, in rupees; NULL is
@@ -415,9 +414,8 @@ class Organization(PKMixin, TimestampMixin, Base):
     #: WHEN THIS ACCOUNT FIRST PAID, and how (D-697, migration a2f7c4e9d61b). NULL until
     #: then. Written once, by `billing/first_payment.record_first_payment` only, in the
     #: transaction that credits the payment. It ends a free trial, unlocks KYC, numbers and
-    #: live calling, and is what owes the account its own voice workspace
-    #: (`first_payment.PAID_TENANT_SQL`). `before_d697` marks an account that existed
-    #: before the rule and keeps what it had.
+    #: live calling. `before_d697` marks an account that existed before the rule and keeps
+    #: what it had.
     first_paid_at: Mapped[datetime | None]
     first_paid_via: Mapped[str | None] = mapped_column(Text)
     #: Why a super admin made the account paid without a payment, in their words (D-890).
@@ -731,15 +729,10 @@ class AdminUser(PKMixin, TimestampMixin, Base):
 
 
 class TenantEngineWorkspace(PKMixin, TimestampMixin, Base):
-    """The tenant's own ThinnestAI customer workspace (D-693; migration d93b6f2a4c18).
+    """A tenant's customer workspace on the retired voice platform (D-693, D-1124).
 
-    ONE ROW PER TENANT. `external_ref` is OUR reference, sent as the customer's `externalId`,
-    so provisioning finds a workspace it already made before creating one
-    (`api-reference/customers/list-customers.md:20-30`). `workspace_id` is the vendor's `org_`
-    id once it exists; `tenancy/engine_workspace.workspace_for_tenant` answers it only while
-    `status = 'active'`, and nothing ever falls back to our developer workspace for a client
-    resource. The `business_*` columns are the workspace's business-details application as
-    last read (`phone-numbers/get-business-details.md:412-470`); the vendor is the truth.
+    Nothing writes or reads it any more: the platform closed on 31 Dec 2026. The model stays
+    so the table matches its migrations until the release that drops it (hard rule 8).
     """
 
     __tablename__ = "tenant_engine_workspaces"
@@ -826,9 +819,6 @@ class TenantEngineWorkspace(PKMixin, TimestampMixin, Base):
     retention_plan_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     retention_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     retention_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: How many engine agents the vendor lets THIS workspace hold, once raised on request;
-    #: None means the console's `thinnest_agents_per_workspace` (migration c3a9f5e2b7d1).
-    #: Read only through `agents/workspace_slots.workspace_agent_allowance`.
     agent_allowance: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 

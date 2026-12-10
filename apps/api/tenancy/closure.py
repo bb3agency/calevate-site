@@ -404,21 +404,12 @@ async def close_account(
     )
     # The numbers it rents are HELD, not released (D-860): nobody answers them, no rent is
     # charged, and each is released before its next renewal unless the account is reopened
-    # first. The rows are written here so the offboarding queued below finds them and
-    # waits; the hold job does the vendor work.
+    # first. The hold job does the vendor work.
     from apps.api.campaigns.number_holds import place_holds, queue_hold_settlement
 
     await place_holds(session, tenant_id=tenant_id, reason="account_closed")
     await queue_hold_settlement(session, tenant_id=tenant_id)
-    # The client's own voice workspace is offboarded with the account (D-693): its agents
-    # deleted and the customer deleted, once no number there is held (the platform refuses
-    # to delete a customer that still rents one, and a restore inside the hold needs the
-    # agent its number answered for). In this transaction, through the outbox.
-    from apps.api.tenancy.engine_workspace import queue_workspace_offboarding
-
-    await queue_workspace_offboarding(session, tenant_id=tenant_id)
-    # Its agents in OUR developer workspace too (a free-trial account's, D-697): they are not
-    # in its own workspace, so the offboarding above does not reach them.
+    # Its engine agents are deleted at the engine, in this transaction, through the outbox.
     from apps.api.agents.service import retire_developer_workspace_agents
 
     await retire_developer_workspace_agents(session, tenant_id=tenant_id)
@@ -526,14 +517,6 @@ async def restore_account(
         return await read_closure(session, tenant_id=tenant_id)
 
     log.warning("account_restored", extra={"tenant_id": str(tenant_id), "status": to_status})
-    # A restored account gets its voice workspace back: the deleted customer is restored
-    # while the vendor still holds it, or a new one is made (D-693) — if it had paid: a
-    # workspace is owed from the first payment and never to an unpaid account (D-697).
-    from apps.api.billing.first_payment import has_paid
-    from apps.api.tenancy.engine_workspace import queue_workspace_provisioning
-
-    if await has_paid(session, tenant_id=tenant_id):
-        await queue_workspace_provisioning(session, tenant_id=tenant_id, reopen=True)
     # Its held numbers answer again on the agents they were on (D-860), unless its wallet
     # still holds them.
     from apps.api.campaigns.number_holds import queue_hold_settlement

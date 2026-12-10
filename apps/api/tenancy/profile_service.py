@@ -16,9 +16,6 @@ knowledge publish uses (`kb/service._refresh_agents`' shape):
 * the languages are the STARTING reply languages of an agent created from now on
   (`agents/lifecycle.create_agent`, D-815); a save never rewrites an existing agent's own
   list, which the client changes on that agent;
-* on an engine that keeps facts in its knowledge base (ThinnestAI, `agents/engine_facts`), a
-  live agent whose block changed behind a staged script edit gets its new facts there,
-  because there the facts are not part of the script.
 
 The client never republishes anything by hand. An engine refusal fails the save whole,
 exactly as a refused knowledge publish does, so our tables never claim facts the voice
@@ -434,20 +431,8 @@ async def record_setup(
 
 _AGENT_STATE: Final = (
     "SELECT a.status, a.system_prompt_id IS NOT NULL, "
-    "(a.system_prompt_id IS DISTINCT FROM a.live_prompt_id), pv.compiled_t0_context "
-    "FROM agents a LEFT JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-    "WHERE a.id = :aid AND a.deleted_at IS NULL"
-)
-#: The engine agents that speak for one agent and carry its business facts (D-1019): its
-#: own while it holds one, its live lines' and its going campaigns', each with the holder
-#: `sync_business_facts` files the knowledge claim under.
-_FACT_HOLDERS: Final = (
-    "SELECT engine_agent_ref, NULL::uuid, NULL::uuid FROM agents "
-    "WHERE id = :aid AND engine_agent_ref IS NOT NULL "
-    "UNION ALL SELECT engine_agent_ref, id, NULL::uuid FROM inbound_lines WHERE agent_id = :aid "
-    "AND archived_at IS NULL AND published_at IS NOT NULL AND engine_agent_ref IS NOT NULL "
-    "UNION ALL SELECT engine_agent_ref, NULL::uuid, id FROM campaigns WHERE agent_id = :aid "
-    "AND archived_at IS NULL AND engine_agent_ref IS NOT NULL AND status = ANY(:holding)"
+    "(a.system_prompt_id IS DISTINCT FROM a.live_prompt_id) "
+    "FROM agents a WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
 
 
@@ -458,12 +443,8 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
     """
     if not changed:
         return 0
-    from apps.api.agents.engine_facts import sync_business_facts
     from apps.api.agents.live_apply import queue_live_apply
-    from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
     from apps.api.agents.t0 import recompile_t0
-    from apps.api.engine import acting_for, engine_for
-    from apps.api.engine.hosted_platform import hosted_agent_limits
     from apps.api.kb.service import active_knowledge, knowledge_agents
     from apps.api.tenancy.business_profile import profile_fact_lines
 
@@ -494,28 +475,6 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
             config_reaches_live = True
             if version is None:
                 touched += 1
-        elif version is not None:
-            block = (await session.execute(text(_AGENT_STATE), {"aid": agent_id})).first()
-            holders = (
-                await session.execute(
-                    text(_FACT_HOLDERS),
-                    {"aid": agent_id, "holding": list(CAMPAIGN_HOLDING_STATUSES)},
-                )
-            ).all()
-            for ref, line_id, campaign_id in holders:
-                engine = engine_for(str(ref))
-                if not hosted_agent_limits(engine).facts_in_knowledge:
-                    continue
-                with acting_for(str(ref)):
-                    await sync_business_facts(
-                        session,
-                        engine,
-                        agent_id=agent_id,
-                        ref=str(ref),
-                        facts=block[3] if block else None,
-                        inbound_line_id=line_id,
-                        campaign_id=campaign_id,
-                    )
     if facts_changed:
         # The profile's lines are facts an agent may know by heart (D-896).
         from apps.api.agents.hot_facts import request_recompute
