@@ -8,8 +8,7 @@ pinned here so they cannot come back (D-380):
 
     THE KB SWEEP CRIED WOLF     `handles_if_no_publish_in_flight` returned the AGENT's
                                 recorded handles for an ARM's route. The arm's own
-                                listing never held the agent's documents (an arm holds
-                                its own copies since D-806, before that none), so
+                                listing never held the agent's documents, so
                                 `recorded - attached` was non-empty on EVERY tick:
                                 verdict `missing`, counted as a PROVEN divergence,
                                 `engine_kb_drift_detected` alerting every hour for as
@@ -195,11 +194,8 @@ async def test_an_arms_route_is_not_reported_as_lost_knowledge() -> None:
     tenant_id, agent_id, agent_ref = await _agent_with_knowledge(engine, ("fees", FEES))
     _, arm_ref = await _running_arm(engine, tenant_id, agent_id)
 
-    # Since D-806 the arm holds its own copy of the client's knowledge, recorded as its own
-    # claims, which is what its route is compared against.
+    # The arm's route is compared against the arm's own claims, never the agent's.
     assert await engine.list_kb(agent_ref), "fixture: the agent should hold its published KB"
-    assert await engine.list_kb(arm_ref), "the arm holds the client's knowledge too"
-    assert not set(await engine.list_kb(arm_ref)) & set(await engine.list_kb(agent_ref))
 
     with _engine(engine), _batch_size(50):
         summary = await kb_reconciliation._sweep()

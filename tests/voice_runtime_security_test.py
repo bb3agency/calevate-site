@@ -38,6 +38,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import get_engine, tenant_session, untenanted_session
 from apps.api.reliability.service import InboxClaim, body_hash
+from carrier_routes import CARRIER_EVENT_JOB
 from engine_intake import KNOWN_ENGINES, execution_key, extract, scalar_hint, verify_source
 from fastapi import Response
 from httpx import ASGITransport, AsyncClient
@@ -613,7 +614,7 @@ async def test_the_fake_engine_hook_is_closed_on_a_deployment_that_runs_another_
     settings = get_settings()
     execution_id, status, body = _event()
 
-    monkeypatch.setattr(settings, "engine", "thinnest")
+    monkeypatch.setattr(settings, "engine", "bolna")
     async with _client(ATTACKER_IP) as http:
         refused = await http.post("/hooks/v1/engine/fake", json=body)
     assert refused.status_code == 401, "the fake hook must be shut on any other engine"
@@ -655,9 +656,9 @@ def test_an_engine_that_signs_is_refused_until_a_verifier_exists_not_waved_throu
 
     # The declaration is what makes it hmac — not the engine's name — so the real adapter
     # that declares the same method gets the same answer here.
-    assert verify_source("thinnest", ENGINE_EGRESS_IP).ok is False
+    assert verify_source("pipecat", ENGINE_EGRESS_IP).ok is False
     # And the caller's address does not rescue it: an address is not signature evidence.
-    assert verify_source("thinnest", ENGINE_EGRESS_IP) == verify_source("thinnest", ATTACKER_IP)
+    assert verify_source("pipecat", ENGINE_EGRESS_IP) == verify_source("pipecat", ATTACKER_IP)
 
 
 def test_an_engine_this_deployment_never_heard_of_is_refused_and_never_labelled() -> None:
@@ -685,8 +686,8 @@ def test_an_engine_this_deployment_never_heard_of_is_refused_and_never_labelled(
         record=lambda elapsed, *, provider: labels.append(provider),
     )
     webhook_routes._refuse(time.perf_counter(), "twilio", meter=spy)
-    webhook_routes._refuse(time.perf_counter(), "thinnest", meter=spy)
-    assert labels == ["unknown", "thinnest"], "a stranger's engine name must not become a label"
+    webhook_routes._refuse(time.perf_counter(), "bolna", meter=spy)
+    assert labels == ["unknown", "bolna"], "a stranger's engine name must not become a label"
 
 
 async def test_a_strangers_engine_name_reaches_no_alert_field_either(
@@ -1144,9 +1145,9 @@ def test_an_acked_response_cannot_mint_a_metric_label_either() -> None:
         Response(), time.perf_counter(), "../../etc/passwd\n", {"status": "ignored"}, meter=meter
     )
     webhook_routes._ack(
-        Response(), time.perf_counter(), "thinnest", {"status": "ignored"}, meter=meter
+        Response(), time.perf_counter(), "bolna", {"status": "ignored"}, meter=meter
     )
-    assert labels == ["unknown", "thinnest"], labels
+    assert labels == ["unknown", "bolna"], labels
 
 
 # --- 15. a claimed transition with no job behind it --------------------------
@@ -1189,11 +1190,10 @@ async def test_a_claim_whose_job_arq_refused_is_not_left_silent(
     assert await _counts(execution_id=execution_id, event_type=status) == (1, 1)
 
 
-async def test_an_opt_out_claimed_with_no_job_behind_it_raises_an_alarm() -> None:
-    """L5-12: a call event is re-read by the execution poller whatever the receiver does; an
-    opt-out (or an erasure, a captured lead, an escalation) has no poller, so a claim arq
-    refused is work nobody will do, and a missed opt-out is hard rule 5. A warning line was
-    all it got."""
+async def test_a_carrier_event_claimed_with_no_job_behind_it_raises_an_alarm() -> None:
+    """L5-12: a call event is re-read by the execution poller whatever the receiver does; a
+    carrier's event has no poller, so a claim arq refused is work nobody will do. A warning
+    line was all it got."""
     token = uuid.uuid4().hex[:12]
     raised: list[str] = []
 
@@ -1203,11 +1203,11 @@ async def test_an_opt_out_claimed_with_no_job_behind_it_raises_an_alarm() -> Non
     work = webhook_routes.InboxWork(
         provider="fake",
         key_id=f"evt_{token}",
-        event_name="contact.opted_out",
+        event_name="hangup:completed",
         payload_hash=body_hash({"evt": token}),
-        redis_key=f"calevate:wh:fake:evt_{token}:contact.opted_out",
-        job=webhook_routes.ENGINE_OPT_OUT_JOB,
-        job_id=f"{webhook_routes.ENGINE_OPT_OUT_JOB}:fake:evt_{token}",
+        redis_key=f"calevate:wh:fake:evt_{token}:hangup:completed",
+        job=CARRIER_EVENT_JOB,
+        job_id=f"{CARRIER_EVENT_JOB}:fake:evt_{token}",
         job_payload={"engine": "fake", "execution_id": f"evt_{token}"},
     )
     with pytest.MonkeyPatch.context() as patch:

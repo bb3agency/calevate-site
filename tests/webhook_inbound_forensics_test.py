@@ -40,6 +40,13 @@ from apps.api.integrations import service as integrations
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RECEIVER = REPO_ROOT / "apps" / "voice-runtime" / "webhook_routes.py"
+#: The carriers' requests to our own call loop arrive on voice-runtime too, through
+#: `settle` like the engines' deliveries, and refuse with the same alert codes.
+CARRIER_RECEIVER = REPO_ROOT / "apps" / "voice-runtime" / "carrier_routes.py"
+
+
+def _receivers() -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in (RECEIVER, CARRIER_RECEIVER))
 
 
 def test_every_named_refusal_alert_is_actually_raised_by_the_receiver() -> None:
@@ -50,8 +57,8 @@ def test_every_named_refusal_alert_is_actually_raised_by_the_receiver() -> None:
     nothing emits is worse than no pointer, because it reads as "we looked and there was
     nothing".
     """
-    receiver = RECEIVER.read_text(encoding="utf-8")
-    missing = [code for code in integrations.INBOUND_REFUSAL_ALERTS if f'"{code}"' not in receiver]
+    receivers = _receivers()
+    missing = [code for code in integrations.INBOUND_REFUSAL_ALERTS if f'"{code}"' not in receivers]
     assert not missing, f"INBOUND_REFUSAL_ALERTS names codes the receiver does not raise: {missing}"
 
 
@@ -67,11 +74,12 @@ def test_the_receiver_raises_no_refusal_alert_the_list_has_missed() -> None:
     therefore DOES leave a row. This list is the refusals that leave nothing.
     """
     receiver = RECEIVER.read_text(encoding="utf-8")
+    receivers = _receivers()
     # The whole `alert(` call, not the line: two of the four are written inline
     # (`alert("ROUTE_HANDLER", "webhook_unkeyable", engine=engine)`) and a line-oriented
     # scan finds only the two that are wrapped — which is a probe that passes because it
     # cannot see, the failure mode `check_alarm_wiring` was written to avoid.
-    raised = set(re.findall(r'alert\(\s*"[A-Z_]+"\s*,\s*"(webhook_[a-z_]+)"', receiver))
+    raised = set(re.findall(r'alert\(\s*"[A-Z_]+"\s*,\s*"(webhook_[a-z_]+)"', receivers))
     assert len(raised) >= len(integrations.INBOUND_REFUSAL_ALERTS), (
         f"the scan found only {sorted(raised)} — it has stopped matching the receiver's "
         "alert calls, so its silence proves nothing"

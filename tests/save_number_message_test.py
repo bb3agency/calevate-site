@@ -41,9 +41,10 @@ class Transport:
 def transport(monkeypatch: pytest.MonkeyPatch) -> Transport:
     fake = Transport()
     monkeypatch.setattr(worker, "get_whatsapp_transport", lambda: fake)
-    # The engine the client's ThinnestAI number lives on, so its inbound-only number is not a
-    # caller id (`agents.service.resolve_caller_id`) and the message names the line called.
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    # An engine that calls only from numbers on its own account, so the client's number, which
+    # is not one, is no caller id (`agents.service.resolve_caller_id`) and the message names
+    # the line called.
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
 
     async def _gate(
         session: Any, *, tenant_id: UUID, phone_e164: str, **_: Any

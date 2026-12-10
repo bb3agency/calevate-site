@@ -287,7 +287,7 @@ def test_per_call_values_the_engine_fills_cannot_write_a_platform_marker() -> No
     """A lead's name or captured detail is filled into the instructions by the engine."""
     import json
 
-    from apps.api.worker.engine_lookups import _answer_with
+    from apps.api.worker.engine_lookups import _bolna_body
 
-    answered = json.loads(_answer_with({"lead_name": _FORGERY}).body)["variables"]
+    answered = json.loads(_bolna_body({"lead_name": _FORGERY}).body)
     assert not _markers(answered["lead_name"]) and _LIE in answered["lead_name"]

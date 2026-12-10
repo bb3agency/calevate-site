@@ -443,20 +443,11 @@ async def test_rollback_still_applies_immediately_because_it_is_itself_an_apply(
     assert state.has_pending is False
 
 
-@pytest.mark.parametrize("facts_in_prompt", [True, False])
-async def test_training_reaches_callers_behind_a_staged_script_without_applying_it(
-    facts_in_prompt: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_training_reaches_callers_behind_a_staged_script_without_applying_it() -> None:
     """Training is a fast-lane field (§2b); a staged script edit shares the column the block
-    is spliced into, so the draft is never applied by a recompile. Where the prompt is the only
-    place the facts are (Bolna, and the test engine), the APPLIED script takes the new block
-    and is published, and the draft keeps the edit with the block too. Where the engine keeps
-    the facts outside the prompt (ThinnestAI), the draft alone takes it."""
-
-    async def in_prompt(*_a: object, **_kw: object) -> bool:
-        return facts_in_prompt
-
-    monkeypatch.setattr(t0, "_facts_in_prompt", in_prompt)
+    is spliced into, so the draft is never applied by a recompile. The prompt is the only place
+    the facts are, so the APPLIED script takes the new block and is published, and the draft
+    keeps the edit with the block too."""
     reset_engine_cache()
     tenant_id, agent_id = await _tenant()
     async with tenant_session(tenant_id) as session:
@@ -508,7 +499,7 @@ async def test_training_reaches_callers_behind_a_staged_script_without_applying_
     assert second is not None, "the recompile still minted a version"
     heard = engine._agents[ref].system_prompt
     assert STAGED not in heard, "a recompile published the staged script"
-    assert ("Sundays" in heard) is facts_in_prompt
+    assert "Sundays" in heard
     draft, applied = await _pointers(tenant_id, agent_id)
     assert draft == second and applied is not None and applied < second
     async with tenant_session(tenant_id) as session:
@@ -525,7 +516,7 @@ async def test_training_reaches_callers_behind_a_staged_script_without_applying_
         )
     assert STAGED in bodies[draft] and "Sundays" in bodies[draft], "Apply would lose a change"
     assert STAGED not in bodies[applied]
-    assert ("Sundays" in bodies[applied]) is facts_in_prompt
+    assert "Sundays" in bodies[applied]
     assert (
         await publishing.pending_state_for(tenant_id=tenant_id, agent_id=agent_id)
     ).has_pending is True

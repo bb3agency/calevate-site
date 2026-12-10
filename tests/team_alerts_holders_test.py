@@ -254,13 +254,16 @@ async def test_the_in_call_switch_reaches_every_engine_agent_its_jobs_hold(
     await _verified_contact(t)
     campaign_id = await _campaign(t, [VISIT_DAY])
     line_id = await _line(t, [VISIT_DAY])
-    refs = {f"ag_c_{campaign_id.hex[:8]}": campaign_id, f"ag_l_{line_id.hex[:8]}": line_id}
+    refs = {
+        f"bolna:ag_c_{campaign_id.hex[:8]}": campaign_id,
+        f"bolna:ag_l_{line_id.hex[:8]}": line_id,
+    }
     async with tenant_session(t.tenant_id) as session:
         for ref, holder in refs.items():
             await session.execute(
                 text(
                     "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
-                    "agent_id, campaign_id, inbound_line_id, active) VALUES ('thinnest', :r, :t, "
+                    "agent_id, campaign_id, inbound_line_id, active) VALUES ('bolna', :r, :t, "
                     ":a, :g, :l, true)"
                 ),
                 {

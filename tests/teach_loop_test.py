@@ -507,7 +507,7 @@ async def test_a_test_from_a_call_takes_only_the_callers_redacted_lines_and_reru
     async def _no_pause() -> None:
         return None
 
-    monkeypatch.setattr(case_worker, "get_engine", lambda: fake)
+    monkeypatch.setattr(case_worker, "chat_engine", lambda _engine: fake)
     monkeypatch.setattr(case_worker, "_pause", _no_pause)
     monkeypatch.setattr(
         case_worker,
@@ -569,7 +569,7 @@ async def test_saved_tests_run_one_per_job_and_a_dead_run_can_be_started_again(
     async def _no_pause() -> None:
         return None
 
-    monkeypatch.setattr(case_worker, "get_engine", lambda: _FakeChat())
+    monkeypatch.setattr(case_worker, "chat_engine", lambda _engine: _FakeChat())
     monkeypatch.setattr(case_worker, "_pause", _no_pause)
     monkeypatch.setattr(
         case_worker,
