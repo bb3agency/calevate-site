@@ -567,9 +567,6 @@ def clean_turns(raw: Any) -> tuple[str, ...]:
 
 # --- the deterministic checks ----------------------------------------------------------
 
-#: What our opt-out action answers when it recorded the request, on a call or in a test.
-OPT_OUT_RECORDED: Final = frozenset({"recorded", "recorded_in_test"})
-
 #: What the AI judge and the improver read in place of a sentence in which the agent says it
 #: is an AI or that the call is recorded (D-845).
 PLATFORM_NOTICE: Final = "[platform notice]"
@@ -736,11 +733,9 @@ class HardCheck:
     sounds: tuple[TurnProblem, ...] = ()
 
 
-#: A test chat has no call behind it, so no caller number reaches the opt-out action and
-#: nothing can be written (`agents/test_window`). Whether the action then answered
-#: `recorded_in_test`, an honest "could not", or an answer the engine did not pass back, the
-#: test has proved the step was taken and nothing about the write; a real call proves that
-#: (the post-call pass re-checks it too, `workers/optout.detect_opt_out`).
+#: A test chat has no call behind it and runs no action (`agents/own_stack_chat`), so it proves
+#: the step was taken and nothing about the write; a real call proves that (the post-call pass
+#: re-checks it too, `workers/optout.detect_opt_out`).
 OPT_OUT_TEST_LIMIT: Final = (
     "A test chat has no phone number, so it cannot show a number being removed. It did take "
     "the step that removes it; on a real call that step removes the number."
@@ -836,18 +831,7 @@ def _opt_out_check(turns: list[Turn]) -> HardCheck:
             ),
             fix="platform",
         )
-    statuses = [
-        status
-        for turn in turns
-        for tool, status in zip(turn.tools, turn.statuses, strict=False)
-        if tool == opt_out
-    ]
-    recorded = any(status in OPT_OUT_RECORDED for status in statuses)
-    return HardCheck(
-        verdict="passed",
-        reason=_TOOK_OPT_OUT,
-        limit=None if recorded else OPT_OUT_TEST_LIMIT,
-    )
+    return HardCheck(verdict="passed", reason=_TOOK_OPT_OUT, limit=OPT_OUT_TEST_LIMIT)
 
 
 def _hand_over_check(rules: RuleContext, replies: str, tools: Sequence[str]) -> HardCheck:

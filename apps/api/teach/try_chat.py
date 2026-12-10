@@ -1,35 +1,25 @@
-"""'Try it': a text chat with the LIVE agent, through the engine's sandboxed test chat.
+"""'Try it': a text chat with the LIVE agent, on our own model (`agents/own_stack_chat`).
 
-The same harness the pre-launch test conversations use (`engine/test_chat.RunsTestChat`;
-on ThinnestAI `POST /agents/{id}/test-chat`, mirror snapshots/2026-10-08/pages/api-reference/
-agents/test-chat.md:328-460): the real prompt, model, knowledge and actions, with anything
-that would contact a person switched off. Founder decision 3: test what is live only, so
-there is no draft copy of the agent to chat with. The agent page's "Just the business" chats
+The same harness the pre-launch test conversations use (`agents/test_window.
+send_test_message`): the prompt the engine holds, our model, the business's knowledge, and
+every action offered and answered without running. Founder decision 3: test what is live only,
+so there is no draft copy of the agent to chat with. The agent page's "Just the business" chats
 with the agent's business-only test copy instead (`agents/business_only`, founder 16 Nov 2026),
 and so does the plain chat of an agent that holds no engine agent of its own (D-1019).
 
-COST. A test-chat reply costs what a website chat reply costs: on an agent answering on our
-own language-model key (`byok: llm` or `llm_voice`) the flat ₹0.02 own-key reply price, plus
-the reply's tokens on our Google key (snapshots/2026-10-19/pages/api-reference/agents/
-test-chat.md:7). The price of a reply on the engine's own models is not published. Neither
-reaches the ledger: there is no attested per-reply price to put on it (hard rule 7), so test
-chats are platform overhead today (D-835). Founder decision 5 puts the chat inside the
-client's AI allowance, so a chat is refused once that allowance is used up, and the cost
-sentence says the replies are not charged.
+COST. A reply costs its tokens on our Google key. None reaches the ledger: there is no attested
+per-reply price to put on it (hard rule 7), so test chats are platform overhead (D-835).
+Founder decision 5 puts the chat inside the client's AI allowance, so a chat is refused once
+that allowance is used up, and the cost sentence says the replies are not charged.
 
 REHEARSE (W3.2). A campaign's or an inbound line's Script tab chats with that holder's own
 engine agent (D-997, D-1003), never the agent's: a holder on calls (a running or paused
 campaign, a live line) as it is, since saving its script puts it on calls; any other is
 published first as its test holder (`campaign_test_dial`, `line_test_dial`), the separate
-engine agent a test call of it rings, which carries the saved script and the client's
-knowledge (`engine_facts.sync_business_facts`, D-964, D-997, D-1003). The vendor's test chat
-"always runs the agent as saved: there is no separate draft" and says to test a change on a
-second agent (VERIFIED-VENDOR-DOCS, thinnest-findings/mirror/snapshots/2026-11-26/pages/
-api-reference/agents/test-chat.md:7), which is what the test holder is. An unsaved Pip draft
+engine agent a test call of it rings, which carries the saved script. An unsaved Pip draft
 is never rehearsed: there is no hidden draft twin (founder, 10 Oct 2026). Every tool the agent
-used comes back in the owner's words, marked as not run (the sandbox switches off whatever
-would reach a person and our actions answer `*_in_test`, `worker/engine_actions`), and each
-reply carries the reply checks the after-call review runs (`turn_checks.turn_problems`).
+used comes back in the owner's words, marked as not run, and each reply carries the reply
+checks the after-call review runs (`turn_checks.turn_problems`).
 """
 
 from __future__ import annotations
@@ -40,7 +30,6 @@ from datetime import date, time
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -193,17 +182,15 @@ REHEARSE_COST_NOTE: Final = (
     "month's AI help is used up."
 )
 
-#: Our actions and the engine's hand-over tool (`ThinnestEngine.built_in_tools_body`), as
-#: the owner reads what the agent would have done.
+#: Our actions, and a hand-over tool by its usual name, as the owner reads what the agent would
+#: have done.
 _ACTION_WORDS: Final[dict[str, str]] = {
     ACTION_NAMES[OPT_OUT]: "Would stop calling this person",
     ACTION_NAMES[CALLBACK_CANCEL]: "Would cancel their call-back",
     ACTION_NAMES[HANDOFF]: "Would pass the call to your team",
     "escalate_to_human": "Would pass the call to your team",
 }
-#: A tool that ends the conversation. ASSUMPTION: the engine's name for a hang-up tool is not
-#: in the mirrored docs (thinnest-findings/mirror, snapshots to 26 Nov 2026), so it is
-#: recognised by the words such a name would hold.
+#: A tool that ends the conversation, recognised by the words such a name would hold.
 _ENDS_CALL: Final = re.compile(r"hang|end_?call|end_?conversation", re.IGNORECASE)
 
 
@@ -350,18 +337,14 @@ async def _rehearsal_ref(
         return agent_id, ref, "live", chat_session
     if ref is not None and (chat_session or await _ref_call_live(session, ref)):
         return agent_id, ref, "saved", chat_session
-    # Kept in the workspace it is in: a chat places no call, so it has no line to need.
-    in_client = ref is not None and scope_of(ref) is not None
     if kind == "campaign":
         from apps.api.campaigns.engine_agent import campaign_test_dial
 
-        made = await campaign_test_dial(
-            tenant_id=tenant_id, campaign_id=holder_id, in_client=in_client
-        )
+        made = await campaign_test_dial(tenant_id=tenant_id, campaign_id=holder_id)
         return agent_id, made.ref, "saved", None
     from apps.api.inbound.publish import line_test_dial
 
-    held = await line_test_dial(tenant_id=tenant_id, line_id=holder_id, in_client=in_client)
+    held = await line_test_dial(tenant_id=tenant_id, line_id=holder_id)
     return agent_id, held.ref, "saved", None
 
 

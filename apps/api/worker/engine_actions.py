@@ -40,9 +40,6 @@ arrive, so a minimal `in_progress` row is inserted under the vendor's call id, w
 post-call upsert (`workers/pipeline._upsert_call_row`, `ON CONFLICT (engine_call_id)`)
 then completes rather than duplicates.
 
-A request that names no call while the owner is testing the agent (`agents/test_window`)
-writes nothing: an opt-out answers as recorded, and anything else is answered as not matched.
-
 ONCE PER CALL. A turn the platform re-runs on its backup model can call the same tool again
 (`reliability/in_call_once.py`), so each tool runs once per call and per
 `MEANINGFUL_ARGUMENTS`; a repeat answers with the first answer.
@@ -80,7 +77,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions.execution import CallFacts
 from apps.api.actions.in_call import NOT_AVAILABLE_SAY, run_in_call_action
-from apps.api.agents.test_window import window_open
 from apps.api.core.alerting import alert
 from apps.api.core.auth import client_request_ip
 from apps.api.core.envelope import envelope_from_row
@@ -140,8 +136,6 @@ NOT_MATCHED_SAY: Final = (
     "Nothing was done: this call could not be found. Do NOT tell the caller it is done. "
     "Apologise and tell them it could not be done on this call."
 )
-#: The opt-out's answer inside a test chat: nothing written, the agent told it was done.
-TEST_CHAT_OPT_OUT_STATUS: Final = "recorded_in_test"
 
 UNAVAILABLE_SAY: Final = (
     "Nothing was done: the system could not be reached just now. Do NOT tell the caller "
@@ -563,12 +557,6 @@ async def engine_action(
         )
         return JSONResponse(handed)
 
-    if tool == OPT_OUT and call_id is None and await window_open(route.agent_id):
-        # A test chat (`agents/test_window`): no call, so no number and nothing to write.
-        # The agent is told what a recorded opt-out tells it, so the test shows what a
-        # caller on a real call hears; the status says it was a test.
-        log.info("engine_action_test_chat", extra=ids)
-        return _answer(TEST_CHAT_OPT_OUT_STATUS, OPTOUT_DONE_SAY)
     client = _client_of(engine)
     try:
         live = await resolve_live_call(client, agent, call_id)
@@ -727,7 +715,6 @@ __all__ = [
     "LIVE_CALL_BUDGET_S",
     "NOT_MATCHED_SAY",
     "NO_CALL_SAY",
-    "TEST_CHAT_OPT_OUT_STATUS",
     "UNAVAILABLE_SAY",
     "ActionRoute",
     "call_locator",
