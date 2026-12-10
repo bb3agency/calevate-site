@@ -25,7 +25,6 @@ from apps.api.db.session import untenanted_session
 from apps.workers import storage
 from botocore.exceptions import ClientError
 from sqlalchemy import text
-from tests.thinnest_fake_account import account  # noqa: F401 - the fake ThinnestAI account (D-693)
 
 
 async def create_org_with_receptionist(*, language: str = "te-IN", **kwargs: Any) -> dict[str, Any]:
@@ -807,7 +806,7 @@ def _no_ambient_credentials() -> Iterator[None]:
     from apps.api.engine import all_credential_env_keys
     from apps.api.ops.secret_service import manageable_secret_keys
 
-    # The env-only credentials too (the ThinnestAI key, the engine intake keys):
+    # The env-only credentials too (the engine intake keys):
     # `manageable_secret_keys()` excludes them by construction, and a real value in a
     # developer's `.env` changes what the adapter and the webhook routes do.
     stripped = (

@@ -155,12 +155,6 @@ def test_the_cross_cases_play_one_language_to_another_agent() -> None:
     assert harness.cases_for(FIXTURE, ["hi-IN"], cross=False)[0].id == "hi-IN"
 
 
-def test_the_vendor_rules_are_the_quoted_paragraph() -> None:
-    rules = harness.vendor_rules()
-    assert rules.startswith("You are speaking with this person on a phone call, out loud.")
-    assert rules.endswith("unless they ask.")
-
-
 def test_a_reply_is_scored_by_the_test_loop_checks() -> None:
     kinds, formal = harness.score_reply(
         "ధన్యవాదాలు అండి. ఒక kg ఆరు వందల రూపాయలు.", caller_said="rate ఎంత?", language="te-IN"
@@ -195,12 +189,11 @@ def test_a_cross_reply_in_another_language_is_wrong_language_only() -> None:
 def _plan(case_id: str = "te-IN", lines: int = 3, runs: int = 2) -> harness.Plan:
     case = next(c for c in harness.cases_for(FIXTURE, ["te-IN"], cross=True) if c.id == case_id)
     case = harness.Case(case.id, case.primary, case.extra, case.caller_language, case.lines[:lines])
-    return harness.plan_for(case, CURRENT, FIXTURE, with_vendor=True, runs=runs)
+    return harness.plan_for(case, CURRENT, FIXTURE, runs=runs)
 
 
 async def test_a_run_tallies_rates_tokens_and_cost() -> None:
     plan = _plan()
-    assert plan.system.endswith(harness.vendor_rules())
     replies_by_line = {
         plan.case.lines[0]: ChatOutcome(
             content="ధన్యవాదాలు అండి, ఉంది.",
@@ -234,7 +227,7 @@ async def test_a_run_tallies_rates_tokens_and_cost() -> None:
     # 2 x (600 x 0.02 + 400 x 0.002 + 20 x 0.12) + 2 x (1000 x 0.02 + 20 x 0.12), per 1,000
     assert harness.cost_inr(replies, PRICE) == Decimal("0.0752")
     record = harness.record_of(
-        replies, variants=["current"], model="m", runs=2, vendor=True, price=PRICE, stopped=False
+        replies, variants=["current"], model="m", runs=2, price=PRICE, stopped=False
     )
     assert "ధన్యవాదాలు అండి" not in json.dumps(record, ensure_ascii=False)
     assert "formal_words" in harness.render(record)
@@ -253,13 +246,13 @@ async def test_one_budget_covers_the_invocation() -> None:
     said: list[str] = []
     estimate = harness.estimate_inr(plans, PRICE)
     refused = await harness.evaluate(
-        plans, ask, price=PRICE, max_inr=estimate - 1, model="m", vendor=True, say=said.append
+        plans, ask, price=PRICE, max_inr=estimate - 1, model="m", say=said.append
     )
     assert isinstance(refused, str) and "over --max-inr" in refused
     assert calls == [] and "40 replies" in said[0] and "ESTIMATE" in said[0]
     # Within the estimate, the spend itself still stops at the budget, cutting every plan.
     record = await harness.evaluate(
-        plans, ask, price=PRICE, max_inr=estimate, model="m", vendor=True, say=said.append
+        plans, ask, price=PRICE, max_inr=estimate, model="m", say=said.append
     )
     assert isinstance(record, dict) and record["stopped_at_budget"]
     assert 0 < len(calls) < 40
@@ -274,7 +267,6 @@ def test_the_multi_compare_marks_a_win_and_what_rose() -> None:
         "variants": ["current", "pack-en", "pack-native"],
         "model": "m",
         "runs": 5,
-        "vendor_rules": True,
         "tally": {
             "current": {"te-IN": _tally(100, formal_words=46, too_long=5)},
             "pack-en": {"te-IN": _tally(100, formal_words=20, too_long=6)},
@@ -324,8 +316,6 @@ def test_the_files_the_eval_reads_ship_in_the_production_image() -> None:
     # `*.md`; a file read from either is missing there and the run dies before its first call.
     ignored = (harness.ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert "docs" in ignored and "*.md" in ignored
-    for path in (harness.FIXTURE, harness.VENDOR_RULES):
-        relative = path.relative_to(harness.ROOT)
-        assert relative.parts[0] == "scripts" and path.suffix != ".md", relative
-        assert path.is_file(), relative
-    assert harness.vendor_rules()
+    relative = harness.FIXTURE.relative_to(harness.ROOT)
+    assert relative.parts[0] == "scripts" and harness.FIXTURE.suffix != ".md", relative
+    assert harness.FIXTURE.is_file(), relative

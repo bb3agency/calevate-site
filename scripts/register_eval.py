@@ -12,15 +12,13 @@ This measures one thing, the speaking register, on a fixed set:
 
 - the REAL in-call system prompt, `compose_engine_prompt` over the retail starter of a
   reference shop with its pinned facts (`scripts/fixtures/register_eval_callers.json`), one per
-  language, followed by ThinnestAI's own speaking rules, which it reads to the model after
-  our instructions (`scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`,
-  VENDOR-STATED);
+  language;
 - the agent's real first words, then one fixed caller line, each line asked `--runs` times;
 - the cross-language cases of the fixture's `cross` section: a caller speaking another
   language than the agent's main one, with and without it among the agent's languages.
   Every agent follows the caller (founder, 19 Oct 2026), so the right reply is in the
   caller's language, and `wrong_language` there means a reply in any other;
-- the in-call model (`Settings.thinnest_own_model_default`, or `--model`) on our Google key
+- the in-call model (`Settings.in_call_model_default`, or `--model`) on our Google key
   through the same OpenAI-compatible endpoint and transport the platform uses
   (`google_openai_compat_base_url`, `apps/workers/chat.complete`), with the agent's reply
   ceiling (`AgentConfig.max_reply_tokens`) and no temperature, as the engine is sent none;
@@ -38,8 +36,7 @@ with `-pairs` or `-noavoid` for how the words not to say are named), composed by
 confidentiality and truthful-answer layers are never touched. `--dry-run` prints each
 variant's size against the platform budget and the run's estimated cost.
 
-What it does not reproduce: the script's stages, which ThinnestAI holds as separate steps in a
-form it does not publish, and its knowledge search (no tool is offered, so a question the
+What it does not reproduce: the knowledge search (no tool is offered, so a question the
 pinned facts do not answer is answered without one).
 
 Hard rule 6: stdout and `--out` carry counts, check kinds, the spoken-style list words a
@@ -77,8 +74,8 @@ from calevate_shared.call_script import (
     without_outline,
 )
 from calevate_shared.engine import (
+    IN_CALL_MODEL_DEFAULT,
     LAYER_SEPARATOR,
-    THINNEST_OWN_MODEL_DEFAULT,
     AgentConfig,
     DisclosurePosture,
     compose_first_utterance,
@@ -103,9 +100,6 @@ from calevate_shared.spoken_style import (
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 FIXTURE: Final = ROOT / "scripts" / "fixtures" / "register_eval_callers.json"
-VENDOR_RULES: Final = (
-    ROOT / "scripts" / "fixtures" / "vendor" / "thinnest-speaking-rules-2026-10-18.txt"
-)
 
 LANGUAGES: Final = ("te-IN", "hi-IN", "en-IN")
 #: English replies were clean on production (19 Oct 2026), so it runs only when asked.
@@ -136,7 +130,7 @@ RETRIES: Final = 3
 #: `examples` adds the language's drafted examples awaiting the founder
 #: (`spoken_style.candidate_prompt_examples`); `late` moves the section after the client's
 #: script, the latest place it may sit: the confidentiality and truthful-answer blocks stay
-#: last, and ThinnestAI's speaking rules follow everything we send.
+#: last.
 VARIANT_FEATURES: Final = ("positive", "persona", "examples", "late")
 CURRENT: Final = "current"
 PACK_PREFIX: Final = "pack-"
@@ -193,14 +187,6 @@ def load_fixture(path: Path = FIXTURE) -> Fixture:
             for c in raw.get("cross", ())
         ),
     )
-
-
-def vendor_rules(path: Path = VENDOR_RULES) -> str:
-    """ThinnestAI's speaking rules, the quoted paragraph of the verbatim record."""
-    quoted = [
-        line[2:] for line in path.read_text(encoding="utf-8").splitlines() if line[:2] == "> "
-    ]
-    return " ".join(quoted).strip()
 
 
 # --- the reference agents -------------------------------------------------------------------
@@ -603,12 +589,10 @@ class Plan:
 
 
 def plan_for(
-    case: Case, variant: Variant, fixture: Fixture, *, with_vendor: bool, runs: int
+    case: Case, variant: Variant, fixture: Fixture, *, runs: int
 ) -> Plan:
     cfg = reference_agent(case.primary, fixture, case.extra)
     system = compose_variant(cfg, variant, fixture)
-    if with_vendor:
-        system = f"{system}{LAYER_SEPARATOR}{vendor_rules()}"
     return Plan(
         variant=variant.name,
         case=case,
@@ -740,8 +724,8 @@ def render(record: Mapping[str, Any]) -> str:
     for v in variants:
         cases += [c for c in tallies[v] if c not in cases]
     lines = [
-        f"model {record.get('model', '?')} | runs {record.get('runs', '?')} | vendor rules "
-        f"{'on' if record.get('vendor_rules', True) else 'off'} | reference {variants[0]}"
+        f"model {record.get('model', '?')} | runs {record.get('runs', '?')} | "
+        f"reference {variants[0]}"
     ]
     width = max(len(v) for v in variants) + 2
     for case in cases:
@@ -795,7 +779,6 @@ def merged(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             out["tally"][name] = record["tally"][v]
         out.setdefault("model", record.get("model"))
         out.setdefault("runs", record.get("runs"))
-        out.setdefault("vendor_rules", record.get("vendor_rules", True))
     return out
 
 
@@ -805,7 +788,6 @@ def record_of(
     variants: Sequence[str],
     model: str,
     runs: int,
-    vendor: bool,
     price: Price,
     stopped: bool,
 ) -> dict[str, Any]:
@@ -814,7 +796,6 @@ def record_of(
         "variants": list(variants),
         "model": model,
         "runs": runs,
-        "vendor_rules": vendor,
         "tally": {
             v: {case: asdict(t) for case, t in sorted(tallies.get(v, {}).items())} for v in variants
         },
@@ -868,7 +849,7 @@ async def _prepare() -> tuple[str | None, str]:
     install_pricing_readers()
     await refresh_pricing_snapshot()
     settings = get_settings()
-    return settings.gemini_api_key or None, settings.thinnest_own_model_default
+    return settings.gemini_api_key or None, settings.in_call_model_default
 
 
 def _languages(values: Sequence[str] | None) -> list[str]:
@@ -896,7 +877,6 @@ async def evaluate(
     price: Price,
     max_inr: Decimal,
     model: str,
-    vendor: bool,
     say: Callable[[str], None] = print,
 ) -> dict[str, Any] | str:
     """The whole invocation under one budget: the estimate first, a refusal when it is over
@@ -910,7 +890,6 @@ async def evaluate(
         variants=list(dict.fromkeys(p.variant for p in plans)),
         model=model,
         runs=max((p.runs for p in plans), default=0),
-        vendor=vendor,
         price=price,
         stopped=stopped,
     )
@@ -932,7 +911,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--cross-runs", type=int, default=2, help="runs of each cross case")
     parser.add_argument("--model", help="default: the console's in-call model")
-    parser.add_argument("--no-vendor-rules", action="store_true")
     parser.add_argument("--spend", action="store_true", help="required: the run calls a paid model")
     parser.add_argument("--max-inr", type=Decimal, default=Decimal(80))
     parser.add_argument("--out", type=Path, help="write the record (counts only) here")
@@ -951,13 +929,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(exc)
         return CANNOT_RUN
     fixture = load_fixture()
-    vendor = not args.no_vendor_rules
     plans = [
         plan_for(
             case,
             variant,
             fixture,
-            with_vendor=vendor,
             runs=args.cross_runs if case.cross else args.runs,
         )
         for variant in variants
@@ -965,7 +941,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     if args.dry_run:
         print(sizes(fixture, variants))
-        print(_estimate_line(plans, price_for(args.model or THINNEST_OWN_MODEL_DEFAULT)))
+        print(_estimate_line(plans, price_for(args.model or IN_CALL_MODEL_DEFAULT)))
         return 0
     if not args.spend:
         print("CANNOT RUN: every reply is a paid model call; add --spend")
@@ -984,7 +960,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             price=price_for(model),
             max_inr=args.max_inr,
             model=model,
-            vendor=vendor,
         )
 
     record = asyncio.run(spend())

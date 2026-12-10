@@ -20,7 +20,7 @@ than `live-baseline.json` holds. A reviewed run becomes that baseline with
 
 The caller personas (`call_sim/personas.py`) meet the agent. The agent side is what we
 publish: the holder's composed engine prompt, its steps and its settings (`call_sim/agent.py`),
-on the in-call model the console names (`Settings.thinnest_own_model_default`). Scoring is code
+on the in-call model the console names (`Settings.in_call_model_default`). Scoring is code
 (`call_sim/scorecard.py`): every in-call check and mistake kind the product uses, plus the step
 reading against how far a good call gets each persona, moved-on-after-unclear, a known value
 asked, the truthful AI answer and the do-not-call step. The model is not what is measured: the
@@ -440,9 +440,7 @@ async def run(args: argparse.Namespace) -> int:
             f"{len(cards)} run(s) per persona; the table is run 1"
         ]
         meta.append(f"Prompt sha256 {agent.prompt_sha[:12]}")
-        meta.append(
-            "The step list is merged as text; ThinnestAI's own step handling is not published."
-        )
+        meta.append("The step list is merged into the prompt as text, as every engine gets it.")
         text = sc.render(card, title="Simulated calls (live)", meta=meta)
         counted = sc.tally(agent.holder, agent.prompt_sha, cards)
         text += sc.render_tally(counted)

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
-from apps.api.engine.thinnest_actions import (
+from apps.api.engine.in_call_actions import (
     ActionDefinition,
     ActionParam,
     action_problems,
@@ -30,16 +30,16 @@ def _action(**overrides: object) -> ActionDefinition:
     fields: dict[str, object] = {
         "name": "book_visit",
         "description": "Call this when the caller wants to book a visit.",
-        "url": "https://api.calevate.tech/v1/actions/thinnest/client?agent=ag_1",
+        "url": "https://api.calevate.tech/v1/actions/bolna/client?agent=ag_1",
         "parameters": (ActionParam("visit_time", "The time they asked for.", True),),
     }
     fields.update(overrides)
     return ActionDefinition(**fields)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("agent_ref", ["ag_f469b456", "ag_f469b456@org_3fKq9TzQ1mN8vB2xR7cLpA"])
-def test_the_platform_actions_meet_every_rule(public_base: None, agent_ref: str) -> None:
-    for definition in engine_actions.definitions("thinnest", agent_ref):
+@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+def test_the_platform_actions_meet_every_rule(public_base: None, engine: str) -> None:
+    for definition in engine_actions.definitions(engine, f"{engine}:ag_f469b456"):
         assert action_problems(definition) == [], definition.name
 
 
@@ -77,15 +77,5 @@ def test_a_broken_action_is_refused_in_words_before_any_request() -> None:
     assert "'Book Visit'" in refused.value.detail
 
 
-@pytest.mark.parametrize("name", ["schedule_callback", "schedule_call_back", "send_s_m_s"])
-def test_a_name_that_reads_as_a_built_in_tool_is_refused(name: str) -> None:
-    problems = action_problems(_action(name=name))
-    assert any("taken by one of the agent's own tools" in p for p in problems), problems
-
-
-def test_no_platform_action_name_reads_as_a_built_in_tool() -> None:
-    from apps.api.engine.thinnest_actions import clashes_with_built_in
-
-    for name in engine_actions.ACTION_NAMES.values():
-        assert not clashes_with_built_in(name), name
+def test_no_platform_action_reuses_a_retired_name() -> None:
     assert not set(engine_actions.ACTION_NAMES.values()) & engine_actions.LEGACY_ACTION_NAMES

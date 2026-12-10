@@ -131,12 +131,6 @@ def _agent_config(
         webhook_url="https://hooks.calevate.tech/v1/engine/fake",
         handoff=handoff,
         action_tools=action_tools,
-        # ThinnestAI creates an agent only in the client's own workspace (D-693) and
-        # refuses before any request without one; production resolves it per tenant.
-        engine_workspace=CONFORMANCE_WORKSPACE if engine.name == "thinnest" else None,
-        # ThinnestAI refuses an agent that does not state whether it speaks on our voice key
-        # (D-727); production always states it (`agents/service._engine_voice_fields`).
-        engine_own_voice_key=False if engine.name == "thinnest" else None,
         # The engines on our own keys refuse an agent whose voice is not one of theirs;
         # production always sets one (`agents/engine_choice`).
         engine_voice_id=OWN_KEYS_VOICE if engine.name in ("bolna", "pipecat") else None,
@@ -145,10 +139,6 @@ def _agent_config(
 
 #: A Clear voice both of those engines speak, in every language.
 OWN_KEYS_VOICE = "sarvam-v3-priya"
-
-
-#: A customer workspace id in ThinnestAI's `org_…` shape, for the adapter that needs one.
-CONFORMANCE_WORKSPACE = "org_conformance"
 
 
 #: One during-call action, as a publish carries it (D-615). Deliberately the SIMPLEST tool
@@ -2456,13 +2446,13 @@ CONFORMANCE_CALLER_ID = "+911160000001"
 #: OPERATIONS §2 gate 25 is open on what that string even looks like.
 LINKED_NUMBER = ProvisionedNumber(
     e164="+911160000001",
-    provider="thinnest",
+    provider="bolna",
     # An id in the form every platform we know uses, so a stand-in that checks the form takes it.
     engine_number_ref="0d1f6c7e-0000-4000-8000-0000000000aa",
     series="160",
 )
 UNLINKED_NUMBER = ProvisionedNumber(
-    e164="+911160000002", provider="thinnest", engine_number_ref=None, series="160"
+    e164="+911160000002", provider="bolna", engine_number_ref=None, series="160"
 )
 
 

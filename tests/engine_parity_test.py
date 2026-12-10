@@ -15,11 +15,10 @@ from apps.api.engine import hosted_platform
 from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.hosted_platform import settings_not_followed
 from apps.api.engine.pipecat import PipecatEngine
-from apps.api.engine.thinnest import ThinnestEngine
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC = (ROOT / "docs" / "ENGINE-PARITY.md").read_text(encoding="utf-8")
-ADAPTERS = (ThinnestEngine, BolnaEngine, PipecatEngine)
+ADAPTERS = (BolnaEngine, PipecatEngine)
 
 
 def _table(heading: str) -> dict[str, list[str]]:
@@ -45,7 +44,7 @@ def _abilities() -> dict[str, list[str]]:
 
 def test_the_abilities_table_is_what_the_adapters_answer() -> None:
     written = _table("What each adapter can do beyond the common contract (checked)")
-    assert {name: cells[:3] for name, cells in written.items()} == _abilities()
+    assert {name: cells[:2] for name, cells in written.items()} == _abilities()
 
 
 def test_the_ignored_settings_table_is_what_the_screens_hide(
@@ -78,7 +77,6 @@ def test_every_file_the_list_points_at_exists() -> None:
     ("handle", "status", "own_line", "can_end"),
     [
         ("pipecat:a.b", "in_progress", None, True),
-        ("thinnest-call", "ringing", None, True),
         # Bolna ends a connected call only on a number of our own Plivo account, whatever
         # carrier it is set to dial new calls through.
         ("bolna:e-1", "in_progress", None, False),
@@ -95,7 +93,7 @@ def test_end_call_is_offered_by_what_the_calls_own_engine_and_line_can_do(
 ) -> None:
     from apps.api.core.settings import get_settings
 
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "exotel")
     monkeypatch.setattr(get_settings(), "plivo_auth_id", "MATEST")
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "t" * 40)

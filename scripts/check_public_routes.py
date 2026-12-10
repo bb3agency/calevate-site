@@ -554,18 +554,6 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_agent_secret",
     ),
-    "POST /v1/worker/engine-lookups/{engine}": PublicRoute(
-        why=(
-            "The voice platform's caller lookup (D-716): before its agent answers an "
-            "inbound call it asks who is ringing. READ-ONLY. The credential is the "
-            "platform's v2 webhook signature over `<delivered-at>.<body>` under the secret "
-            "it minted for that agent, which we hold sealed on the agent's engine route; "
-            "compared in constant time with a five-minute freshness window, and the body's "
-            "agent must be the one the url names. Every failure is one 401. The answer is "
-            "a few short values from that route's tenant only, never a number or a note."
-        ),
-        credential="verify_lookup_signature",
-    ),
     "GET /v1/worker/engine-lookups/bolna": PublicRoute(
         why=(
             "The same caller lookup as Bolna asks it (D-1097): a GET with the number, the "
@@ -582,7 +570,7 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
             "CRM, caller lookup, their API) called by the voice platform as its agent's "
             "custom action. MUTATING on the client's own systems. The same credential as "
             "the platform's four actions: the per-vendor-agent secret, compared in constant "
-            "time, one 401 for every failure, plus the workspace header check. It acts only "
+            "time, one 401 for every failure. It acts only "
             "on a live call the platform reports for that agent, the caller's number is the "
             "platform's record of the call, and only an action that is live on that agent "
             "in our database runs, under the route's tenant RLS."

@@ -163,19 +163,13 @@ async def test_no_delivery_has_ever_been_filed_as_signed() -> None:
     notices if one starts to — including through a path no test in this file walks, which
     is the kind of path that gets added later by someone solving a different problem.
     """
-    # D-678: an engine in `signed_intake.SIGNED_INTAKES` DOES verify its signature, over
-    # the raw body with the agent's own secret, so its rows are legitimately signed.
-    from signed_intake import SIGNED_INTAKES
-
     async with untenanted_session() as session:
         signed = (
             await session.execute(
                 text(
                     "SELECT count(*) FROM webhook_deliveries "
-                    "WHERE direction = 'in' AND signature_valid IS TRUE "
-                    "AND NOT (source = ANY(:verified))"
-                ),
-                {"verified": sorted(SIGNED_INTAKES)},
+                    "WHERE direction = 'in' AND signature_valid IS TRUE"
+                )
             )
         ).scalar()
     assert signed == 0, (
@@ -275,10 +269,10 @@ def test_a_refused_delivery_is_labelled_with_its_engine_and_not_unknown() -> Non
         webhook_routes.WEBHOOK_ACK,
         record=lambda elapsed, *, provider: labels.append(provider),
     )
-    for engine in ("thinnest", "fake", "twilio"):
+    for engine in ("bolna", "fake", "twilio"):
         webhook_routes._refuse(time.perf_counter(), engine, meter=spy)
 
-    assert labels == ["thinnest", "fake", "unknown"]
+    assert labels == ["bolna", "fake", "unknown"]
 
 
 def test_the_set_the_receiver_labels_is_the_set_it_authenticates() -> None:

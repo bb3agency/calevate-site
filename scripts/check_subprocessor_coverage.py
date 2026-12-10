@@ -117,7 +117,7 @@ VENDOR_OF: dict[str, str | None] = {
     "plivo": "Plivo",
     "exotel": "Exotel",
     "supermemory": "Supermemory",
-    # Our Cartesia key, installed in ThinnestAI workspaces as the Studio voice key (D-688).
+    # Our Cartesia key, the Studio voice (D-688).
     "cartesia": "Cartesia",
     # R2 is Cloudflare's object storage; the endpoint is how we address it.
     "object_store": "Cloudflare",
@@ -126,8 +126,6 @@ VENDOR_OF: dict[str, str | None] = {
     # The public `monitoring` category describes it; choosing a vendor for it adds a
     # register row and replaces this `None`.
     "otel_exporter_otlp": None,
-    # `Settings.thinnest_api_base_url` (D-678); the engine token itself is derived below.
-    "thinnest_api": "ThinnestAI",
     "razorpay": "Razorpay",
     # The DigiLocker identity-verification provider (D-692).
     "kyc_verification": "Cashfree",
@@ -193,6 +191,11 @@ REGISTER_ONLY: dict[str, str] = {
         "is `apps/api/actions/whatsapp.py::build_aisensy`, outside the two directories this "
         "scan treats as vendor-adapter homes."
     ),
+    "ThinnestAI": (
+        "The voice engine before D-1124, taken out of the code with this release. It held "
+        "the recordings, transcripts and numbers of the calls it ran, so it stays on the "
+        "register until its deletion of them is recorded, then the row and this entry go."
+    ),
     "Interakt": (
         "The alternative Solution Provider beside AiSensy, on the same client-supplied "
         "credential and built by the same module. Same reason, same file."
@@ -220,8 +223,6 @@ def _engine_vendor(engine: str) -> str | None:
     """
     if engine == "fake":
         return None  # an in-process double; there is no company behind it.
-    if engine == "thinnest":
-        return "ThinnestAI"
     if engine == "bolna":
         return "Bolna"
     if engine == "pipecat":
