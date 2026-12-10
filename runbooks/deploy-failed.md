@@ -346,10 +346,11 @@ paragraph above states, made executable. If the checker cannot answer, the deplo
 rather than guessing, because guessing "rollback" on a forward deploy would swap new code
 onto an old schema.
 
-**If `voice-runtime` is the unhealthy one**, that is the urgent case: it receives Bolna's
-call events and our own loop's carrier callbacks (answer, hand-over, status), so while it is
-down no finished Bolna call is recorded and our own loop's numbers cannot be answered. Calls
-on Bolna themselves are unaffected (Bolna runs them). A lost Bolna event is settled later by
+**If `voice-runtime` is the unhealthy one**, that is the urgent case: it receives our own
+loop's carrier callbacks (answer, hand-over, status) and Bolna's call events, so while it is
+down the numbers of our own loop, which runs production (D-1125), cannot be answered, and no
+finished Bolna call is recorded. Calls on Bolna, the backup engine, are themselves unaffected
+(Bolna runs them). A lost Bolna event is settled later by
 the reconciliation poller, which reads the call back by id, so expect transcripts, leads and
 costs to land late rather than go missing. Roll back rather than debug forward.
 
