@@ -192,10 +192,10 @@ async def test_a_reply_with_two_actions_is_flagged_for_the_script(
             tool_results=(
                 TestChatTool(
                     name=ACTION_NAMES[CALLBACK],
-                    status="booked_in_test",
+                    status="done",
                     arguments=(("callback_date", "2026-12-03"), ("callback_time", "17:00")),
                 ),
-                TestChatTool(name=ACTION_NAMES[OPT_OUT], status="recorded_in_test"),
+                TestChatTool(name=ACTION_NAMES[OPT_OUT], status="done"),
             ),
         )
     )

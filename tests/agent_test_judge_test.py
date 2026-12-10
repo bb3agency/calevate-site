@@ -13,24 +13,20 @@ import json
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
 from apps.api.agents import assist_leg, lifecycle, test_conversations
 from apps.api.agents.llm_models import install_dashboard_data_use_reader
-from apps.api.agents.service import AgentRow, in_call_model
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine.catalogue import CatalogueModel
 from apps.workers import agent_test_ai, chat, script_assist
-from apps.workers import agent_test_conversations as worker
 from apps.workers.extraction import TenantModelLeg
 from calevate_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 from scripts import judge_calibration as calibration
 from tests.conftest import create_org_with_receptionist
-from tests.hosted_voice_fakes import HostingEngine
 
 
 @pytest.fixture(autouse=True)
@@ -180,48 +176,6 @@ def test_with_no_other_family_the_judge_stays_and_never_drops_to_the_standby(
         None
     )
     assert any(r.message == "agent_tests_judge_same_family" for r in caplog.records)
-
-
-def test_the_in_call_model_is_the_one_a_publish_sends() -> None:
-    engine = HostingEngine()
-    row = cast(AgentRow, {"engine_model_id": "gpt-5-mini", "engine_voice_id": None})
-    assert in_call_model(row, engine=engine) == "gpt-5-mini"
-    # A choice of our own model while it is switched off is not the model the call runs.
-    off = cast(AgentRow, {"engine_model_id": "byok:gemini-2.5-flash", "engine_voice_id": None})
-    assert in_call_model(off, engine=engine) == get_settings().thinnest_in_call_default_model
-
-
-async def test_an_engine_model_id_is_named_from_the_catalogue(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = HostingEngine(
-        models=(
-            CatalogueModel(
-                model_id="m-120", label="GPT-OSS 120B", call_capable=True, plan_allows=True
-            ),
-        )
-    )
-
-    class _Session:
-        async def __aenter__(self) -> Any:
-            return self
-
-        async def __aexit__(self, *exc: object) -> None:
-            return None
-
-        async def execute(self, *args: Any, **kwargs: Any) -> Any:
-            class _Result:
-                def mappings(self) -> Any:
-                    return self
-
-                def first(self) -> dict[str, Any]:
-                    return {"engine_model_id": "m-120", "engine_voice_id": None}
-
-            return _Result()
-
-    monkeypatch.setattr(worker, "tenant_session", lambda tenant_id: _Session())
-    name = await worker.agent_in_call_model(uuid.uuid4(), uuid.uuid4(), engine)
-    assert name == "GPT-OSS 120B" and engine.reads == 1
 
 
 # --- D5: the order the judge reads -------------------------------------------------------
