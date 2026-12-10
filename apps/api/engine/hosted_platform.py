@@ -28,14 +28,8 @@ from apps.api.engine.bolna import (
 
 @dataclass(frozen=True, slots=True)
 class HostedAgentLimits:
-    """The ceilings an engine puts on the text we hand it. `None` is "no ceiling known"."""
+    """What an engine does with the text and settings we hand it."""
 
-    #: The agent's whole system prompt, as `compose_engine_prompt` renders it.
-    prompt_chars: int | None
-    #: The agent-level first utterance (spoken on an inbound call).
-    greeting_chars: int | None
-    #: The per-call first utterance on an outbound dial.
-    call_opening_chars: int | None
     #: Does an outbound dial REQUIRE a first utterance? Where it does, an agent with no
     #: first words at all (both notices off AND no opening line written) cannot place a call.
     call_opening_required: bool
@@ -58,24 +52,16 @@ class HostedAgentLimits:
     knowledge_is_ours: bool = False
 
 
-NO_HOSTED_LIMITS: Final = HostedAgentLimits(
-    prompt_chars=None,
-    greeting_chars=None,
-    call_opening_chars=None,
-    call_opening_required=False,
-)
+NO_HOSTED_LIMITS: Final = HostedAgentLimits(call_opening_required=False)
 
 
 #: Our tool that searches the business's knowledge, where the engine has no search of its own.
 #: One name on every engine, so a prompt, a practice test and a call record say one thing.
 OWN_KNOWLEDGE_TOOL: Final = "search_knowledge"
 
-#: Bolna and our own call loop: no ceiling of theirs on our text, the opening line spoken
-#: exactly as we send it, and knowledge answered by us.
+#: Bolna and our own call loop: the opening line spoken exactly as we send it, and knowledge
+#: answered by us.
 OWN_KEYS_LIMITS: Final = HostedAgentLimits(
-    prompt_chars=None,
-    greeting_chars=None,
-    call_opening_chars=None,
     call_opening_required=True,
     greeting_is_first_words=True,
     knowledge_tool=OWN_KNOWLEDGE_TOOL,
@@ -99,8 +85,9 @@ PLATFORM_AGENT_VALUES: Final[dict[str, dict[str, Any]]] = {
 
 
 def hosted_agent_limits(engine: VoiceEngine | str) -> HostedAgentLimits:
-    """The text ceilings of `engine`, or `NO_HOSTED_LIMITS`. Takes the NAME as well as an
-    adapter, for callers that hold only the engine a row or a request names."""
+    """What `engine` does with our agents (`HostedAgentLimits`), or `NO_HOSTED_LIMITS`. Takes
+    the NAME as well as an adapter, for callers that hold only the engine a row or a request
+    names."""
     name = engine if isinstance(engine, str) else engine.name
     return _LIMITS_BY_ENGINE.get(name, NO_HOSTED_LIMITS)
 
@@ -184,10 +171,10 @@ def bolna_lookup_values(values: dict[str, str]) -> dict[str, str]:
 
 
 def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> str:
-    """What `engine` holds as an agent's greeting: the field the publish limits measure and
-    the read-back compares. `first_words` (the notices and the opening line,
-    `compose_first_utterance`) where the engine speaks one field as the whole first
-    utterance; `notices` alone where the model greets after them.
+    """What `engine` holds as an agent's greeting: the field the read-back compares.
+    `first_words` (the notices and the opening line, `compose_first_utterance`) where the
+    engine speaks one field as the whole first utterance; `notices` alone where the model
+    greets after them.
 
     Takes the two strings rather than the agent's config so this module renders nothing:
     every agent rendering in `engine/` goes through `compose_engine_prompt` (hard rule 5's

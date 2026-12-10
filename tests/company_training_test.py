@@ -15,14 +15,11 @@ to its own ids. The model is never called: the ladder is replaced.
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
-from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.agents import company_training, prompts
 from apps.api.agents.prompt_size import publish_config
-from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
@@ -150,81 +147,6 @@ async def test_a_save_moves_the_version_and_queues_the_live_agents() -> None:
     assert (first, second) == (1, 2)
     assert read.training == "" and read.version == 2
     assert any("company_training" in str(r) for r in reasons)
-
-
-async def test_a_training_that_would_overflow_an_agent_is_refused_unsaved(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant, _ = await _org()
-    from apps.api.agents import prompt_size
-
-    real = prompt_size.measure_config
-
-    def tiny_box(cfg: AgentConfig, engine: Any) -> Any:
-        size = real(cfg, engine)
-        return (
-            SimpleNamespace(fits=False, over=size.total)
-            if "Kompally" in cfg.system_prompt
-            else size
-        )
-
-    monkeypatch.setattr(prompt_size, "measure_config", tiny_box)
-    async with tenant_session(tenant) as session:
-        with pytest.raises(ProblemError) as refused:
-            await company_training.save_training(session, tenant, TRAINING, saved_by=None)
-    assert refused.value.code == "company_training_too_long"
-    body = refused.value.as_problem()
-    assert body["agent_id"] and "inbound_line_id" not in body and "campaign_id" not in body
-    async with tenant_session(tenant) as session:
-        assert await company_training.live_text(session) == ""
-
-
-async def test_a_training_that_would_overflow_a_published_inbound_line_is_refused_unsaved(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from apps.api.agents import prompt_size
-    from apps.api.inbound import lines
-    from calevate_shared.call_script import CallScript, ConversationStage
-
-    tenant, agent = await _org()
-    async with tenant_session(tenant) as session:
-        line_id = await lines.create_line(
-            session,
-            tenant_id=tenant,
-            agent_id=agent,
-            name="Site visits desk",
-            main_task="Book site visits.",
-            script=CallScript(
-                schema_version=2,
-                opening_line="Namaste, this is Asha from Sunrise Homes.",
-                stages=[ConversationStage(id="book", name="Book", instruction="Book a visit.")],
-            ),
-            created_by=None,
-        )
-        await session.execute(
-            text(
-                "UPDATE inbound_lines SET engine_agent_ref = 'ag_line', published_at = now() "
-                "WHERE id = :l"
-            ),
-            {"l": line_id},
-        )
-    real = prompt_size.measure_config
-
-    def full_line(cfg: AgentConfig, engine: Any) -> Any:
-        size = real(cfg, engine)
-        # Only the line's config overflows with the training; the agent's own still fits.
-        over = cfg.holder == str(line_id) and "Kompally" in cfg.system_prompt
-        return SimpleNamespace(fits=False, over=size.total) if over else size
-
-    monkeypatch.setattr(prompt_size, "measure_config", full_line)
-    async with tenant_session(tenant) as session:
-        with pytest.raises(ProblemError) as refused:
-            await company_training.save_training(session, tenant, TRAINING, saved_by=None)
-    assert refused.value.code == "company_training_too_long"
-    assert "Site visits desk" in str(refused.value.detail)
-    assert refused.value.as_problem()["inbound_line_id"] == str(line_id)
-    async with tenant_session(tenant) as session:
-        assert await company_training.live_text(session) == ""
 
 
 # --- 4. Pip ------------------------------------------------------------------------------

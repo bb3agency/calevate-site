@@ -34,7 +34,6 @@ from uuid import UUID
 from calevate_shared.call_script import (
     MAX_SCRIPT_STAGES,
     CallScript,
-    ConversationStage,
     StepExamples,
 )
 from sqlalchemy import text
@@ -49,7 +48,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.db.session import tenant_session
 from apps.workers.call_language import is_english
-from apps.workers.campaign_script_ask import FLOW_PART, TOO_LONG_RULE, task_steps_note
+from apps.workers.campaign_script_ask import FLOW_PART, task_steps_note
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, LeftOut
 from apps.workers.script_context import HolderKind, ScriptContext, holder_context, measured
 from apps.workers.script_sim_gate import queue_try
@@ -416,35 +415,8 @@ def write_request(context: ScriptContext, started: float) -> WriteRequest:
     return WriteRequest("whole", context, started, base=base)
 
 
-#: Rounds of trim-then-measure before the script is left over the box with a warning.
+#: Rounds of trim-then-measure before the script is left over its target as it is.
 _FIT_ROUNDS: Final = 6
-
-
-def _procedure_chars(stage: ConversationStage) -> int:
-    return sum(len(p.action) + len(p.wait_for) + 12 for p in stage.procedure)
-
-
-def trimmed_procedures(script: CallScript, cut: int) -> CallScript | None:
-    """`script` with about `cut` characters of step-by-step actions taken off, always from
-    the step whose list is longest, last action first; None when no list is left to trim.
-
-    Why the lists and not the examples or the owner's words: a step's instruction already
-    holds the owner's own text with every action in it (`script_plan.owners_text`), so a
-    shorter list loses no action the agent is told, while the examples are what the in-call
-    model copies, and the instruction is the owner's."""
-    stages = list(script.stages)
-    taken = 0
-    while taken < cut:
-        index = max(range(len(stages)), key=lambda i: _procedure_chars(stages[i]), default=-1)
-        if index < 0 or not stages[index].procedure:
-            break
-        stage = stages[index]
-        last = stage.procedure[-1]
-        taken += len(last.action) + len(last.wait_for) + 12
-        stages[index] = stage.model_copy(update={"procedure": stage.procedure[:-1]})
-    if taken == 0:
-        return None
-    return CallScript.model_validate(script.model_copy(update={"stages": stages}).model_dump())
 
 
 def _said_chars(said: StepExamples) -> int:
@@ -586,48 +558,27 @@ def trimmed_repetition(script: CallScript, cut: int) -> CallScript | None:
     return CallScript.model_validate(script.model_copy(update={"stages": stages}).model_dump())
 
 
-async def fitted_to_box(
+async def fitted_to_target(
     context: ScriptContext, script: CallScript
 ) -> tuple[CallScript, PromptSize | None]:
-    """The written script trimmed until the engine's box holds it, then toward the script's
-    target (`prompt_size.SCRIPT_TARGET_CHARS`), with its last measure.
+    """The written script trimmed toward the script's target (`prompt_size.
+    SCRIPT_TARGET_CHARS`), with its last measure (`measured`, `script_builder.job_size`).
 
-    Measured by the save's own measure (`measured`, `script_builder.job_size`), so a draft
-    this passes is one Keep and Put it live accept. A script the lists cannot bring inside
-    comes back as it is, and its measure becomes the "too long" warning. Toward the target only
-    example lines are taken (`trimmed_examples`, which never takes the call language's own
-    turns below the minimum): a step's actions are the call's task, and past the box the
-    target is a length the calls are faster and steadier under, not a refusal (28 Nov 2026:
-    11,472 characters against 8,000)."""
+    Only repetition and example lines are taken (`trimmed_examples`, which never takes the
+    call language's own turns below the minimum): a step's actions are the call's task, and
+    the target is a length the calls are faster and steadier under, not a refusal (28 Nov
+    2026: 11,472 characters against 8,000)."""
     size = await measured(context, script)
     for _ in range(_FIT_ROUNDS):
-        if size is None or (size.fits and not size.over_target):
+        if size is None or not size.over_target:
             break
-        if size.fits:
-            cut = size.script_chars - SCRIPT_TARGET_CHARS + 50
-            shorter = trimmed_repetition(script, cut) or trimmed_examples(
-                script, cut, context.language
-            )
-        else:
-            cut = size.over + size.over // 10 + 50
-            shorter = (
-                trimmed_repetition(script, cut)
-                or trimmed_procedures(script, cut)
-                or trimmed_examples(script, cut, context.language)
-            )
+        cut = size.script_chars - SCRIPT_TARGET_CHARS + 50
+        shorter = trimmed_repetition(script, cut) or trimmed_examples(script, cut, context.language)
         if shorter is None:
             break
         script = shorter
         size = await measured(context, script)
     return script, size
-
-
-def too_long_left(size: PromptSize | None) -> list[LeftOut]:
-    """The warning for a script that would not fit the engine's box."""
-    if size is None or size.fits:
-        return []
-    parts = ", ".join(part.label for part in size.longest_script_parts(2)) or "the steps"
-    return [LeftOut("script", "", TOO_LONG_RULE.format(over=size.over, parts=parts), unfixed=True)]
 
 
 def over_plan_left(context: ScriptContext) -> list[LeftOut]:
@@ -713,12 +664,8 @@ async def _write_draft(
         unmetered.clear()
         log.info("holder_script_cancelled", extra={**log_ids, "spends": len(result.spends)})
         return "cancelled"
-    result.script, size = await fitted_to_box(context, result.script)
-    left_out = [
-        *result.left_out,
-        *too_long_left(size),
-        *over_plan_left(context),
-    ]
+    result.script, _size = await fitted_to_target(context, result.script)
+    left_out = [*result.left_out, *over_plan_left(context)]
     why = {"step_outcomes": task_steps_note(result.task_plan)} if result.task_plan else {}
     why.update(result.changed)
     update = {
@@ -764,6 +711,5 @@ __all__ = [
     "draft_campaign_script",
     "draft_line_script",
     "over_plan_left",
-    "too_long_left",
     "write_request",
 ]

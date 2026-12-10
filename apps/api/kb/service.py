@@ -1259,8 +1259,7 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
 async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str) -> None:
     """What the agents know changed, so Pip rewrites the company training from it (D-1034).
     The taught facts reach every agent as known facts already and are not written from."""
-    # Deferred: `teach.facts` imports this module, and `agents/company_training` reaches
-    # `agents/service` through the box measure.
+    # Deferred: `teach.facts` imports this module.
     from apps.api.agents.company_training import schedule_write
     from apps.api.teach.facts import FACTS_SOURCE_NAME
     from apps.api.tenancy.business_copy import queue_on_change

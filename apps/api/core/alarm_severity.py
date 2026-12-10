@@ -1,11 +1,10 @@
 """How loud each alarm is — the one thing `alert()` never asked (D-591).
 
-WHY THIS FILE EXISTS. `core/alerting.py` had good delivery machinery and no sense of
-proportion: every code was mailed, so an evening of four ordinary deploys, one browser
-extension and one already-diagnosed FX outage put thirty-odd messages in the founder's
-inbox beside the single one that mattered (`kb_detach_failed`'s family — an operational
-failure worth reading). Their instruction was exact: *"I need to see about failures in
-admin panel only. I want high priority things only through mail."*
+WHY THIS FILE EXISTS. `core/alerting.py` had good delivery machinery and no sense of proportion:
+every code was mailed, so an evening of four ordinary deploys, one browser extension and one
+already-diagnosed FX outage put thirty-odd messages in the founder's inbox beside the single one
+that mattered (an operational failure worth reading). Their instruction was exact: *"I need to see
+about failures in admin panel only. I want high priority things only through mail."*
 
 The defect was never the throttling. `ALERT_REPEAT_INTERVAL_S` and the token bucket both
 work; they bound HOW OFTEN a code is sent and had nothing to say about WHETHER it should
@@ -188,7 +187,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # ── attention: SOMETHING IS MISCONFIGURED OR A VENDOR IS MISBEHAVING. Nobody is
     # woken, and the operator sees it on the board next time they look, which is the
     # right latency for "a capability is off" — it was already off yesterday.
-    "kb_detach_failed": "attention",
     # A mistake marked fixed came back on a real call (D-949). Our platform rule did not
     # hold; the call itself already happened, so this is work, not an outage.
     "call_mistake_back": "attention",
@@ -205,7 +203,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # habits wait for the next hour: work, not an outage.
     "speech_habit_sweep_abandoned": "attention",
     # D-1034: Pip's background rewrite of a client's company training failed its grounding
-    # review or would not fit the box. The previous training stays live: work, not an outage.
+    # review. The previous training stays live: work, not an outage.
     "company_training_not_saved": "attention",
     # D-985: a real call showed a mistake and the healer opened its fix. Expected and
     # handled without anyone; the incident is the record.

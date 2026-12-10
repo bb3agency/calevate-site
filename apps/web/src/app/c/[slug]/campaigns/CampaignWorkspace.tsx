@@ -22,9 +22,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { TEXT_ACTION } from "@/components/console/section";
-import { SHORTER_ASK, ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
-import { TooLongDraft } from "@/components/scriptDraft/ScriptDraftView";
-import { ScriptSizeMeter, scriptSizeOf } from "@/components/scriptDraft/ScriptSizeMeter";
+import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import {
   useAddCampaignSource,
@@ -55,7 +53,6 @@ import {
   SHOW_FINDING_EVENT,
   findingWarnings,
   isOpeningFinding,
-  isPromptTooLong,
   isScriptNeedsFix,
   showRequestOf,
   useScriptChecks,
@@ -378,7 +375,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const proposal = space.proposal;
   const script = space.script;
   const checks = useScriptChecks(session, { kind: "campaign", id: campaignId }, script);
-  const size = scriptSizeOf(checks.data);
   const warnings = useMemo(
     () => (checks.isSuccess ? findingWarnings(checks.data.findings) : []),
     [checks.isSuccess, checks.data],
@@ -546,19 +542,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
           ) : isScriptNeedsFix(save.error) ? (
             <ScriptNeedsFix holder={{ kind: "campaign", id: campaignId }} canWrite={canWrite} refusal={refusal} />
-          ) : proposal?.status === "ready" && isPromptTooLong(save.error) ? (
-            <TooLongDraft
-              detail={save.error.message}
-              shorter={{
-                status: askFeedback.status,
-                retryable: askFeedback.retryable,
-                run: () => {
-                  save.reset();
-                  askFeedback.run(SHORTER_ASK);
-                },
-              }}
-              discard={{ status: stopFeedback.status, retryable: stopFeedback.retryable, run: () => stopFeedback.run(proposal.id) }}
-            />
           ) : (
             <ProblemNotice error={save.error} />
           )}
@@ -631,11 +614,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             <>
               {/* A campaign only places calls, and they open on `opening_line` (`openingOf`). */}
               <ScriptSummary script={script} direction="outbound" />
-              {size && (
-                <div className="mt-3">
-                  <ScriptSizeMeter size={size} />
-                </div>
-              )}
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   ref={editButton}

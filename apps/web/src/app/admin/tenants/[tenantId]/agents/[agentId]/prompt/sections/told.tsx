@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { Accordion } from "@/components/arc/accordion";
-import { UsageMeter } from "@/components/arc/usage-meter";
 import { EmptyState } from "@/components/console/emptyState";
 import { StatusPill } from "@/components/admin/kit";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -198,7 +197,6 @@ function SentSections({ sent }: { sent: SentNow }) {
 }
 
 function HolderDetail({ holder }: { holder: PromptHolder }) {
-  const limit = holder.limit_chars ?? 0;
   return (
     <section aria-labelledby={`holder-${holder.kind}-${holder.holder_id ?? "own"}`} className="space-y-5">
       <div className="space-y-2">
@@ -223,20 +221,9 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
         />
       ) : (
         <>
-          <UsageMeter
-            label="Length of the instructions"
-            used={holder.total_chars}
-            limit={limit}
-            usedText={`${formatCount(holder.total_chars)} characters`}
-            limitText={limit > 0 ? `${formatCount(limit)}` : undefined}
-            noLimitText="no limit on this platform"
-            overTone="danger"
-            hint={
-              holder.over_chars > 0
-                ? `${formatCount(holder.over_chars)} characters over: a publish is refused until the script is shorter.`
-                : undefined
-            }
-          />
+          <p className="text-body text-ink">
+            Length of the instructions: {formatCount(holder.total_chars)} characters
+          </p>
           {holder.caller_memory === "from_our_calls" && (
             <p className="max-w-prose text-meta text-ink-muted">
               Each call adds short summaries of this caller&apos;s earlier calls, so they are not

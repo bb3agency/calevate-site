@@ -167,7 +167,6 @@ from apps.api.agents.call_handling import (
 )
 from apps.api.agents.engine_choice import engine_rate_key_for
 from apps.api.agents.engine_limits import (
-    OPENING_TOO_LONG,
     refuse_over_engine_limits,
     refuse_unpriced_engine,
 )
@@ -204,7 +203,6 @@ from apps.api.agents.voice_stamp import stamp_of
 from apps.api.agents.voice_tuning import TUNING_COLUMNS, config_speaking_speed, config_tuning
 from apps.api.agents.voices import get_voice, speech_for_voice_id, voice_id_of
 from apps.api.agents.where_it_works import (
-    acting_where_it_works,
     engine_in_reach,
     engine_of_agent,
     engine_of_holder,
@@ -3424,10 +3422,9 @@ async def publish_agent(
     )
     composed = config
 
-    # Before the vendor write: an engine whose fields cannot hold this agent as composed
-    # refuses here rather than truncating (see `agents/engine_limits.py`). A no-op on an
-    # engine that declares no limits. Not asked of an agent holding no engine agent: this
-    # config is sent nowhere, and its lines and campaigns are each measured on their own
+    # Before the vendor write: an agent that places calls with no first words is refused
+    # here (see `agents/engine_limits.py`). Not asked of an agent holding no engine agent:
+    # this config is sent nowhere, and its lines and campaigns are each asked on their own
     # publish, so asking here would refuse it for an opening line it has nowhere to write.
     if not holds_none:
         refuse_over_engine_limits(engine, config)
@@ -3993,8 +3990,8 @@ async def publish_variant(
         handoff=handoff,
     )
     composed = config
-    # An arm's script lands in the same engine fields as its agent's, so it fits the same
-    # ceilings or is refused before the write (`agents/engine_limits.py`).
+    # An arm's script lands in the same engine fields as its agent's, so it is asked the
+    # same before the write (`agents/engine_limits.py`).
     refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
     voice_choice, model_choice = _engine_choice(agent, engine=engine)
@@ -4212,12 +4209,10 @@ async def line_config(
 ) -> AgentConfig:
     """An inbound line's engine agent as our tables say it should be (D-997): the agent's
     config over the line's script, named for the line, with
-    the agent's actions the line switches off left out. What `publish_line` writes, and what a
-    knowledge attach on the line's ref re-sends, because an attach replaces the whole agent
-    on the platform (`kb/service._publish_config`, D-488), as it does for an arm.
+    the agent's actions the line switches off left out. What `publish_line` writes, and what
+    the length measure reads (`script_builder.job_size`).
 
-    `script` stands in for the saved one, so a save is measured on what put-live would send
-    before it is stored (`script_builder.refuse_job_if_too_long`)."""
+    `script` stands in for the saved one, for a script measured before it is stored."""
     from apps.api.actions import service as actions_service
     from apps.api.agents.give_callers_time import holder_row
     from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
@@ -4685,8 +4680,8 @@ async def campaign_agent_row(
     one reader for the config, the dial's first words and the dial gate, so the three agree.
 
     A campaign with no script of its own (made before D-992) speaks the agent's script,
-    asking for the campaign's own list. `script` stands in for the saved one, for a save
-    measured before it is stored (`script_builder.refuse_job_if_too_long`)."""
+    asking for the campaign's own list. `script` stands in for the saved one, for a script
+    measured before it is stored (`script_builder.job_size`)."""
     from apps.api.agents.give_callers_time import holder_row
     from apps.api.agents.script_builder import asking_only_noted, campaign_collect_fields
     from apps.api.campaigns.settings import apply_overrides
@@ -5973,39 +5968,6 @@ def campaign_first_words(agent: AgentRow, opening_line: str, *, call_is_recorded
         ai_notice=spoken_ai_notice(posture),
         language=str(agent["language_primary"]),
         names=introduction_names(name=str(agent["name"]), business="", body=body),
-    )
-
-
-async def refuse_campaign_opening_over_limit(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, opening_line: str
-) -> None:
-    """Refuse a campaign opening whose first words, composed exactly as the dial composes them
-    (`campaign_first_words` over `campaign_agent_row`), would not fit the engine's per-call
-    ceiling, on an engine that declares one (`HostedAgentLimits.call_opening_chars`); refused at
-    save time rather than at the dial."""
-    with await acting_where_it_works(session, campaign_id=campaign_id):
-        engine = get_engine()
-        limit = hosted_agent_limits(engine).call_opening_chars
-        if limit is None:
-            return
-        speaker = await campaign_agent_row(session, tenant_id=tenant_id, campaign_id=campaign_id)
-    length = len(
-        campaign_first_words(
-            speaker, opening_line, call_is_recorded=engine.capabilities.records_audio
-        )
-    )
-    if length <= limit:
-        return
-    raise ProblemError(
-        kind="business_rule",
-        code=OPENING_TOO_LONG,
-        title="This opening line is too long",
-        detail=(
-            f"With the notices said with it, what the agent says first would be "
-            f"{length:,} characters, and at most {limit:,} can be spoken there. Nothing was "
-            "saved."
-        ),
-        remediation=f"Shorten it by at least {length - limit:,} characters.",
     )
 
 
@@ -7573,7 +7535,6 @@ __all__ = [
     "publish_variants",
     "reconcile_inbound_answering",
     "reconcile_inbound_truthful_answer",
-    "refuse_campaign_opening_over_limit",
     "republish_lines",
     "republish_running_variants",
     "resolve_caller_id",

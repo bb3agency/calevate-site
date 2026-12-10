@@ -33,7 +33,6 @@ what proves that rather than this sentence.
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import Any, cast
 from uuid import UUID
 
@@ -51,12 +50,11 @@ from calevate_shared.lead_fields import business_only
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.engine_limits import greeting_budget
 from apps.api.agents.languages import Language, published_extra_languages
 from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.llm_tiers import engine_model_token, tier_label, tier_of_model
 from apps.api.agents.models import AgentStatus, is_published
-from apps.api.agents.schemas import AgentOut, GreetingBudgetOut
+from apps.api.agents.schemas import AgentOut
 from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.rates import llm_surcharge_applies
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
@@ -176,14 +174,6 @@ def agent_out(r: Any) -> AgentOut:
     notices = compose_opening_line(posture, call_is_recorded=recorded)
     opening = opening_line_of(r[21])
     said = said_notices_of(r[21])
-    budget = greeting_budget(
-        engine,
-        posture=posture,
-        opening=opening,
-        direction=str(r[2]),
-        language=str(r[4]),
-        said=said,
-    )
     # The switch on and the statement accepted out of date: `MEMORY_ON_SQL`'s other half.
     paused = bool(r[18]) and not statement_is_current(None if r[24] is None else int(r[24]))
     return AgentOut(
@@ -248,7 +238,6 @@ def agent_out(r: Any) -> AgentOut:
         )
         if r[2] == "both"
         else None,
-        greeting_budget=None if budget is None else GreetingBudgetOut(**asdict(budget)),
         truthful_answer_rule=truthful_answer_promise(call_is_recorded=recorded),
     )
 

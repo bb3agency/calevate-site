@@ -4,9 +4,7 @@
    campaign's own sources (a figure from them is not "a figure no fact gives").
 2. The review pass stores one "why" per part Pip wrote, turns a claim no source backs into a
    warning on its part, and is metered with the draft. Its failure keeps the draft.
-3. A draft too long for the agent's box is shortened once, never touching the openings, and
-   one still too long is offered with a warning rather than refused at Keep.
-4. The route stores the tone and instruction, keeps the typed text out of the audit row and
+3. The route stores the tone and instruction, keeps the typed text out of the audit row and
    refuses a tone it does not offer.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here and every assertion is scoped
@@ -20,7 +18,6 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents.prompt_size import PromptSize, SizePart
 from apps.api.agents.script_lint import LintContext
 from apps.api.campaigns import workspace
 from apps.api.db.session import tenant_session
@@ -36,15 +33,6 @@ from tests.campaign_script_writer_2026_11_15_test import (
 pytestmark = pytest.mark.rls
 
 LINT = LintContext(promo=False)
-
-
-def _size(over: int) -> PromptSize:
-    return PromptSize(
-        total=20_000 + over,
-        limit=20_000,
-        layers=(SizePart("client_script", "Your script", 9_000),),
-        script_parts=(SizePart("[CONVERSATION]", "Steps", 6_000),),
-    )
 
 
 async def _route_campaign() -> tuple[UUID, UUID, str]:

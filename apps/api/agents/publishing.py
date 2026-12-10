@@ -79,12 +79,12 @@ from one (hard rule 6) — version NUMBERS only.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, ClassVar, Final, Literal, cast
+from typing import Any, ClassVar, Final, Literal
 from uuid import UUID
 
 from calevate_shared.call_script import opening_line_of, said_notices_of
@@ -101,12 +101,6 @@ from calevate_shared.spoken_guard import introduced_opening_problem, without_gre
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.engine_limits import (
-    NOTICE_NEEDS_ROOM,
-    FirstWordsOver,
-    first_words_over_limit,
-    refuse_notice_without_room,
-)
 from apps.api.agents.give_callers_time import apply_where_default
 from apps.api.agents.hosted_voices import parse_hosted_voice_id, source_rate_key
 from apps.api.agents.live_apply import queue_live_apply
@@ -124,7 +118,6 @@ from apps.api.agents.verification import EngineDrift, PublishVerification, verif
 from apps.api.agents.voices import Voice, get_voice
 from apps.api.agents.where_it_works import (
     AGENT_REF_COLUMN,
-    acting_where_it_works,
     engine_of_ref,
 )
 from apps.api.billing.engine_minutes import client_voice_tier
@@ -147,8 +140,7 @@ from apps.api.core.errors import ProblemError, ProblemExtension, problem_respons
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
-from apps.api.engine import acting_for, engine_capabilities, engine_named, get_engine
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine import acting_for, engine_capabilities, get_engine
 from apps.api.tenancy.business_copy import capabilities_for
 
 log = get_logger(__name__)
@@ -1585,52 +1577,6 @@ _APPLIED_BODY_SQL: Final = (
     "WHERE pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id))"
 )
 
-#: What each switch adds to the first words, for the refusal that names it (D-846).
-_NOTICE_ADDED: Final[dict[str, str]] = {
-    "ai_disclosure_enabled": (
-        "Saying that it is an AI assistant adds a sentence your agent says at the start of "
-        "every call, with its opening line."
-    ),
-    "recording_notice_enabled": (
-        "Saying that the call is recorded adds a sentence your agent says at the start of "
-        "every call, right after its opening line."
-    ),
-}
-
-
-def _refuse_notices_without_room(
-    engine: VoiceEngine,
-    *,
-    agent_id: UUID,
-    direction: str,
-    posture: DisclosurePosture,
-    body: str | None,
-    language: str,
-    turned_on: tuple[str, ...],
-) -> None:
-    """Refuse switching on a notice the first words have no room for, before anything is
-    written, naming the switch. Switching a notice OFF is never refused here: it only
-    makes room."""
-    if not turned_on:
-        return
-    cause = (
-        _NOTICE_ADDED[turned_on[0]]
-        if len(turned_on) == 1
-        else "These notices add sentences your agent says at the start of every call, "
-        "with its opening line."
-    )
-    refuse_notice_without_room(
-        engine,
-        agent_id=str(agent_id),
-        direction=direction,
-        posture=posture,
-        opening=opening_line_of(body),
-        language=language,
-        cause=cause,
-        said=said_notices_of(body),
-    )
-
-
 #: The refusal to switch the AI notice on over an opening line that already says who is
 #: calling; its repair is `script_routes.request_opening_after_introduction`.
 OPENING_INTRODUCES_CODE: Final = "opening_introduces_agent"
@@ -1667,25 +1613,6 @@ def _refuse_introduction_twice(
     )
 
 
-class NoticeNeedsRoomOnAgent(ProblemExtension):
-    """Switching a notice on for the account was refused: these first words have no room for
-    it. Names the agent, and the Inbound line or campaign when the words are its own script's,
-    so the screen can open the one thing to fix. `agent_id` is the line's or campaign's voice
-    then."""
-
-    code: ClassVar[str] = NOTICE_NEEDS_ROOM
-    status: ClassVar[int] = 422
-
-    agent_id: UUID
-    agent_name: str
-    line_id: UUID | None = None
-    line_name: str | None = None
-    campaign_id: UUID | None = None
-    campaign_name: str | None = None
-    #: Which of the campaign's openings: its script's own ("a") or the one tested beside it.
-    campaign_opening: Literal["a", "b"] | None = None
-
-
 class OpeningIntroducesOnAgent(ProblemExtension):
     """Switching the AI notice on for the account was refused: this agent's opening line
     already says who is calling, so callers would hear it twice."""
@@ -1698,9 +1625,7 @@ class OpeningIntroducesOnAgent(ProblemExtension):
 
 
 #: `responses=` for the route that switches the account's notices.
-ACCOUNT_NOTICE_RESPONSES: Final = problem_responses(
-    NoticeNeedsRoomOnAgent, OpeningIntroducesOnAgent
-)
+ACCOUNT_NOTICE_RESPONSES: Final = problem_responses(OpeningIntroducesOnAgent)
 
 #: Every agent of the account not archived or deleted, a draft included: its opening is spoken
 #: once it is put live. The two sentences on file and what the first words are measured from.
@@ -1714,242 +1639,33 @@ _ACCOUNT_AGENTS_SQL: Final = (
 )
 
 
-def _refuse_for_agent(row: Any, *, ai: bool, recording: bool, turned_on: tuple[str, ...]) -> None:
-    """The per-agent refusals of switching a notice on, re-raised naming the agent."""
+def _refuse_for_agent(row: Any) -> None:
+    """Refuse switching the AI notice on over this agent's opening line when it already says
+    who is calling, re-raised naming the agent."""
     agent_id = UUID(str(row[0]))
     name = str(row[1] or "")
-    posture = DisclosurePosture(
-        ai_disclosure_line=str(row[3]),
-        ai_disclosure_enabled=ai,
-        recording_notice_line=str(row[4]),
-        recording_notice_enabled=recording,
-        caller_memory_notice_line=str(row[5]),
-        caller_memory_enabled=bool(row[6]),
-    )
     try:
-        _refuse_notices_without_room(
-            engine_named(engine_of_ref(row[11])),
-            agent_id=agent_id,
-            direction=str(row[7]),
-            posture=posture,
-            body=row[8],
+        _refuse_introduction_twice(
+            ai_line=str(row[3]),
             language=str(row[9]),
-            turned_on=turned_on,
+            body=row[8],
+            names=(name, str(row[10] or "")),
         )
-        if "ai_disclosure_enabled" in turned_on:
-            _refuse_introduction_twice(
-                ai_line=posture.ai_disclosure_line,
-                language=str(row[9]),
-                body=row[8],
-                names=(name, str(row[10] or "")),
-            )
     except ProblemError as refused:
-        extension: ProblemExtension
-        if refused.code == NOTICE_NEEDS_ROOM:
-            extension = NoticeNeedsRoomOnAgent(agent_id=agent_id, agent_name=name)
-        elif refused.code == OPENING_INTRODUCES_CODE:
-            extension = OpeningIntroducesOnAgent(agent_id=agent_id, agent_name=name)
-        else:
+        if refused.code != OPENING_INTRODUCES_CODE:
             raise
-        who = name or "One of your agents"
-        remediation = (
-            f"Open {name or 'that agent'}'s script and change its opening line, then "
-            "switch this on again."
-        )
-        # Each refusal's kind written out, both 4xx: a kind read off the caught error is one
-        # `scripts/check_alarm_wiring.py` cannot resolve, so it would count it as an alarm.
-        if isinstance(extension, OpeningIntroducesOnAgent):
-            raise ProblemError(
-                kind="conflict",
-                code=refused.code,
-                title=refused.title,
-                detail=f"{who}: {refused.detail}",
-                remediation=remediation,
-                status=refused.status,
-                extensions=extension,
-            ) from refused
         raise ProblemError(
-            kind="business_rule",
+            kind="conflict",
             code=refused.code,
             title=refused.title,
-            detail=f"{who}: {refused.detail}",
-            remediation=remediation,
+            detail=f"{name or 'One of your agents'}: {refused.detail}",
+            remediation=(
+                f"Open {name or 'that agent'}'s script and change its opening line, then "
+                "switch this on again."
+            ),
             status=refused.status,
-            extensions=extension,
+            extensions=OpeningIntroducesOnAgent(agent_id=agent_id, agent_name=name),
         ) from refused
-
-
-#: The Inbound lines and campaigns that will still speak their own openings: a line not
-#: archived, a campaign not archived and not ended. Each with its voice agent and its name.
-_ACCOUNT_HOLDERS_FOR_ROOM_SQL: Final = (
-    "SELECT 'line' AS kind, l.id, l.name, l.agent_id, NULL AS opening_b FROM inbound_lines l "
-    "JOIN agents a ON a.id = l.agent_id WHERE l.archived_at IS NULL AND l.script IS NOT NULL "
-    "AND a.deleted_at IS NULL AND a.archived_at IS NULL "
-    "UNION ALL SELECT 'campaign', c.id, c.name, c.agent_id, c.opening_b FROM campaigns c "
-    "JOIN agents a ON a.id = c.agent_id WHERE c.archived_at IS NULL "
-    "AND c.status NOT IN ('completed', 'cancelled') "
-    "AND a.deleted_at IS NULL AND a.archived_at IS NULL ORDER BY 1, 2"
-)
-
-
-def _room_refusal(
-    over: FirstWordsOver, *, where: str, cause: str, extension: NoticeNeedsRoomOnAgent
-) -> ProblemError:
-    """`refuse_notice_without_room`'s refusal, for first words measured from a whole config."""
-    return ProblemError(
-        kind="business_rule",
-        code=NOTICE_NEEDS_ROOM,
-        title="Shorten the opening line to switch this on",
-        detail=(
-            f"{where}: {cause} With it, what is said first"
-            f"{' on the calls it places' if over.placed else ''} would be {over.length:,} "
-            f"characters, and at most {over.cap:,} can be spoken there. Nothing was changed."
-        ),
-        remediation=(
-            f"Shorten the opening line of {where} by at least {over.length - over.cap:,} "
-            "characters, then switch this on again."
-        ),
-        extensions=extension,
-    )
-
-
-async def _refuse_where_first_words_have_no_room(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    agents: Sequence[Any],
-    ai: bool,
-    recording: bool,
-    turned_on: tuple[str, ...],
-) -> None:
-    """Refuse switching a notice on when any first words that are not an agent's answering
-    greeting would be over the engine's ceiling with it: a "both" agent's placed-call opening,
-    each Inbound line's openings, each campaign's script opening and its tested opening B.
-    Each is measured from the config its own publish or dial composes, with the switches as
-    they would be, and the refusal names the agent, line or campaign that has no room."""
-    from apps.api.agents.service import (
-        _load_agent,
-        _to_config,
-        campaign_agent_row,
-        campaign_config,
-        campaign_first_words,
-        line_config,
-    )
-
-    cause = (
-        _NOTICE_ADDED[turned_on[0]]
-        if len(turned_on) == 1
-        else "These notices add sentences your agent says at the start of every call, "
-        "with its opening line."
-    )
-    switched = {"ai_disclosure_enabled": ai, "recording_notice_enabled": recording}
-    voices: dict[UUID, AgentRow] = {}
-
-    async def voice(agent_id: UUID) -> AgentRow:
-        if agent_id not in voices:
-            row = await _load_agent(session, tenant_id, agent_id)
-            voices[agent_id] = cast(AgentRow, {**row, **switched})
-        return voices[agent_id]
-
-    for row in agents:
-        if row[8] is None or str(row[7]) != "both":
-            continue
-        agent_id, name = UUID(str(row[0])), str(row[1] or "")
-        with await acting_where_it_works(session, agent_id=agent_id):
-            engine = get_engine()
-            over = first_words_over_limit(
-                engine, _to_config(tenant_id, await voice(agent_id), engine=engine)
-            )
-        if over is not None and over.placed:
-            raise _room_refusal(
-                over,
-                where=name or "One of your agents",
-                cause=cause,
-                extension=NoticeNeedsRoomOnAgent(agent_id=agent_id, agent_name=name),
-            )
-    for kind, holder_id, holder_name, agent_id, opening_b in (
-        await session.execute(text(_ACCOUNT_HOLDERS_FOR_ROOM_SQL))
-    ).all():
-        with await acting_where_it_works(
-            session,
-            line_id=holder_id if kind == "line" else None,
-            campaign_id=holder_id if kind == "campaign" else None,
-        ):
-            engine = get_engine()
-            dial_cap = hosted_agent_limits(engine).call_opening_chars
-            agent = await voice(UUID(str(agent_id)))
-            name = str(holder_name or "")
-            try:
-                cfg = (
-                    await line_config(session, tenant_id=tenant_id, line_id=holder_id, agent=agent)
-                    if kind == "line"
-                    else await campaign_config(
-                        session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
-                    )
-                )
-            except ProblemError:
-                # Nothing to speak yet (a campaign in the voice of an agent with no script): its
-                # own publish refuses it until there is, so it has no first words to measure.
-                cfg = None
-            if kind == "line":
-                if cfg is None:
-                    continue
-                extension = NoticeNeedsRoomOnAgent(
-                    agent_id=agent_id,
-                    agent_name=str(agent["name"]),
-                    line_id=holder_id,
-                    line_name=name,
-                )
-                # A line answers in its voice's direction and may place call-backs with its own
-                # placed-call opening (D-1019 D2), measured as a "both" agent's.
-                placed = first_words_over_limit(
-                    engine, cfg.model_copy(update={"direction": "both"})
-                )
-                over = first_words_over_limit(engine, cfg) or (
-                    placed if placed is not None and placed.placed else None
-                )
-                if over is not None:
-                    raise _room_refusal(
-                        over, where=name or "One of your lines", cause=cause, extension=extension
-                    )
-                continue
-            over = first_words_over_limit(engine, cfg) if cfg is not None else None
-            if over is not None:
-                raise _room_refusal(
-                    over,
-                    where=name or "One of your campaigns",
-                    cause=cause,
-                    extension=NoticeNeedsRoomOnAgent(
-                        agent_id=agent_id,
-                        agent_name=str(agent["name"]),
-                        campaign_id=holder_id,
-                        campaign_name=name,
-                        campaign_opening="a",
-                    ),
-                )
-            if not (opening_b and str(opening_b).strip()) or dial_cap is None:
-                continue
-            speaker = await campaign_agent_row(
-                session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
-            )
-            length = len(
-                campaign_first_words(
-                    speaker, str(opening_b), call_is_recorded=engine.capabilities.records_audio
-                )
-            )
-            if length > dial_cap:
-                raise _room_refusal(
-                    FirstWordsOver(length=length, cap=dial_cap, placed=True),
-                    where=f"{name or 'One of your campaigns'} (its second opening)",
-                    cause=cause,
-                    extension=NoticeNeedsRoomOnAgent(
-                        agent_id=agent_id,
-                        agent_name=str(agent["name"]),
-                        campaign_id=holder_id,
-                        campaign_name=name,
-                        campaign_opening="b",
-                    ),
-                )
 
 
 async def queue_notices_reach_calls(
@@ -1988,10 +1704,8 @@ async def set_account_notices(
     call, always: `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, appended to every prompt
     and verified on every publish read-back (hard rule 5).
 
-    SWITCHING ON IS REFUSED, NAMING THE AGENT, LINE OR CAMPAIGN, when any first words would
-    then be over the engine's greeting ceiling or say who is calling twice: an account switch
-    that one line could not honour would publish that line with an error and leave it
-    saying what it said before. Switching OFF is never refused.
+    SWITCHING THE AI NOTICE ON IS REFUSED, NAMING THE AGENT, when its opening line would then
+    say who is calling twice. Switching OFF is never refused.
 
     THE CHANGE REACHES THE PHONE LINES THROUGH THE ONE SEAM FOR A CLIENT SETTING
     (`live_apply.queue_live_apply`, D-720), queued in this transaction: every live agent of
@@ -2021,23 +1735,10 @@ async def set_account_notices(
         if changed:
             turned_on = tuple(key for key in changed if wanted[key])
             agents = (await session.execute(text(_ACCOUNT_AGENTS_SQL))).all()
-            if turned_on:
+            if "ai_disclosure_enabled" in turned_on:
                 for row in agents:
                     if row[8] is not None:
-                        _refuse_for_agent(
-                            row,
-                            ai=wanted["ai_disclosure_enabled"],
-                            recording=wanted["recording_notice_enabled"],
-                            turned_on=turned_on,
-                        )
-                await _refuse_where_first_words_have_no_room(
-                    session,
-                    tenant_id=tenant_id,
-                    agents=agents,
-                    ai=wanted["ai_disclosure_enabled"],
-                    recording=wanted["recording_notice_enabled"],
-                    turned_on=turned_on,
-                )
+                        _refuse_for_agent(row)
             await session.execute(
                 text(
                     "UPDATE organizations SET notice_ai_enabled = :ai, "
@@ -2247,9 +1948,6 @@ async def set_caller_memory(
             caller_memory_notice_line=str(row[5]),
             caller_memory_enabled=enabled,
         )
-        # No room check: nothing about memory is said on a call (D-971), so switching memory
-        # on adds nothing to the first turn.
-        #
         # An acceptance of an older statement does not cover memory now (D-900): the account
         # is asked again exactly as one that never accepted.
         covered = attested_at is not None and statement_is_current(attested_version)
@@ -2419,7 +2117,6 @@ __all__ = [
     "HoldersDrift",
     "Lane",
     "LaneEntry",
-    "NoticeNeedsRoomOnAgent",
     "OpeningIntroducesOnAgent",
     "PendingChange",
     "PendingState",

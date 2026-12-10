@@ -1,4 +1,4 @@
-"""How long an agent's instructions are, layer by layer, against the calling system's box.
+"""How long an agent's instructions are, layer by layer.
 
 Read-only. It composes exactly what a publish would send right now (`agents/prompt_size`,
 over `service._to_config`, after loading the ops console settings and the published spoken
@@ -13,8 +13,7 @@ On the VPS:
     docker compose -p calevate -f compose.prod.yml run --rm --no-deps --entrypoint python \
         api -m scripts.prompt_size --agent <uuid>
 
-Exit 0 when everything measured fits, 1 when something is over the box, 2 when an agent
-could not be measured.
+Exit 0 when everything was measured, 2 when an agent could not be.
 """
 
 from __future__ import annotations
@@ -85,13 +84,13 @@ async def one(agent_id: UUID) -> int:
     print(f"agent {agent_id} (engine {get_engine().name})")
     for line in lines(size):
         print(line)
-    return 0 if size.fits else 1
+    return 0
 
 
 async def all_live() -> int:
     await _prepare()
     worst = 0
-    print(f"{'agent':<36}  {'total':>6}  {'limit':>6}  {'headroom':>8}")
+    print(f"{'agent':<36}  {'total':>6}  {'per turn':>8}")
     async with admin_session() as directory:
         tenants = [UUID(str(t)) for t in (await directory.execute(text(_DIRECTORY))).scalars()]
     for tenant_id in tenants:
@@ -107,11 +106,7 @@ async def all_live() -> int:
                 print(f"{agent_id!s:<36}  cannot be measured ({reason_code(exc)})")
                 worst = max(worst, 2)
                 continue
-            limit = "-" if size.limit is None else f"{size.limit}"
-            headroom = "-" if size.headroom is None else f"{size.headroom}"
-            print(f"{agent_id!s:<36}  {size.total:>6}  {limit:>6}  {headroom:>8}")
-            if not size.fits:
-                worst = max(worst, 1)
+            print(f"{agent_id!s:<36}  {size.total:>6}  {size.per_turn:>8}")
     return worst
 
 

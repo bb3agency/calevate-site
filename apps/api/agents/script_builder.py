@@ -49,22 +49,21 @@ from calevate_shared.engine import (
 )
 from calevate_shared.extraction import ExtractionField, whole_call_detail
 from calevate_shared.lead_fields import CORE_KEYS, core_fields
-from calevate_shared.opening_notices import OpeningNotices, said_in
+from calevate_shared.opening_notices import OpeningNotices
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import caller_help, prompt_size
-from apps.api.agents.engine_limits import PromptTooLongError, refuse_opening_over_limit
 from apps.api.agents.field_suggestions import queue_agent as queue_lead_suggestions
 from apps.api.agents.models import is_published
 from apps.api.agents.prompts import insert_prompt_version, write_prompt_version
 from apps.api.agents.t0_block import block_of, splice_t0_block
-from apps.api.agents.where_it_works import acting_where_it_works, engine_of_agent
+from apps.api.agents.where_it_works import acting_where_it_works
 from apps.api.agents.write_guard import archived_refusal
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
-from apps.api.engine import engine_capabilities, engine_named, get_engine
+from apps.api.engine import engine_capabilities, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.teach import pinned as pinned_facts
 from apps.api.tenancy.core_labels import core_labels
@@ -507,14 +506,12 @@ async def save_agent_script(
 
 @dataclass(frozen=True, slots=True)
 class Preview:
-    """The compiled script as the engine will hold it, and how much of its box it fills."""
+    """The compiled script as the engine will hold it, and how long it is."""
 
     compiled: str
     #: The length of the instructions text.
     instructions_chars: int
-    #: The engine's ceiling on that text, or None where there is none.
-    instructions_limit: int | None
-    #: The same count by layer and script section, and how far over the box it is.
+    #: The same count by layer and script section.
     size: prompt_size.PromptSize
 
 
@@ -528,11 +525,11 @@ async def compiled_preview(session: AsyncSession, agent_id: UUID, script: CallSc
     underneath their own script and cannot make them disappear from the preview.
 
     The config is the publish's own (`prompt_size.publish_config`, over `service._to_config`)
-    with this unsaved script standing in for the applied one, so the length meter and the
-    publish refusal count the same text (D-752). A minimal config built from the agent row
-    serves only an agent a publish would refuse anyway, such as one with no script yet.
+    with this unsaved script standing in for the applied one, so the length meter counts the
+    text a publish sends (D-752). A minimal config built from the agent row serves only an
+    agent a publish would refuse anyway, such as one with no script yet.
 
-    Asked of the engine the agent works on, whose limits are the ones that count."""
+    Asked of the engine the agent works on."""
     with await acting_where_it_works(session, agent_id=agent_id):
         return await _compiled_preview(session, agent_id, script)
 
@@ -596,18 +593,8 @@ async def _compiled_preview(session: AsyncSession, agent_id: UUID, script: CallS
     return Preview(
         compiled=prompt,
         instructions_chars=len(prompt),
-        instructions_limit=limits.prompt_chars,
         size=size,
     )
-
-
-async def refuse_if_too_long(session: AsyncSession, agent_id: UUID, script: CallScript) -> None:
-    """Refuse a save or a "Put it live" whose instructions would not fit the engine's box,
-    before anything is stored or sent (`engine_limits.PromptTooLongError`, the publish
-    refusal's own sentence). The autosaved draft is never refused: it reaches no call."""
-    size = (await compiled_preview(session, agent_id, script)).size
-    if not size.fits:
-        raise PromptTooLongError(size)
 
 
 #: What `line_config` / `campaign_config` refuse with when a job has no script to measure.
@@ -624,10 +611,9 @@ async def job_size(
 ) -> prompt_size.PromptSize | None:
     """The engine instructions a campaign's or line's script makes, measured on the job's
     own engine agent as Start or put-live builds it (`service.campaign_config`,
-    `service.line_config`). The ONE length measure of a job's script: the save's refusal
-    (`refuse_job_if_too_long`) and the writer's shortening and warning
-    (`workers/campaign_script._size`) both read it, so a draft the writer says fits is one
-    the save keeps. None when the job has nothing to measure."""
+    `service.line_config`). The ONE length measure of a job's script, which the writer's
+    shortening reads (`workers/campaign_script._size`). None when the job has nothing to
+    measure."""
     from apps.api.agents.service import campaign_config, line_config
 
     with await acting_where_it_works(
@@ -649,39 +635,6 @@ async def job_size(
                 return None
             raise
         return prompt_size.measure_config(config, get_engine())
-
-
-async def refuse_job_if_too_long(
-    session: AsyncSession,
-    *,
-    kind: Literal["campaign", "line"],
-    tenant_id: UUID,
-    job_id: UUID,
-    script: CallScript | None = None,
-    for_notes: bool = False,
-) -> None:
-    """`refuse_if_too_long` for a campaign or an inbound line, measured on the job's own
-    engine agent as Start or put-live builds it (`service.campaign_config`,
-    `service.line_config`): the job's script with its "What it notes", and for a line the
-    placed opening and its call-back rules, none of which the agent's own config carries, so
-    measuring the agent would pass a job its publish then refuses. `script` is the one being
-    saved, else the stored one; a job with neither has nothing to measure.
-
-    `for_notes` words the refusal for a notes save, whose fix is fewer details as much as a
-    shorter script."""
-    size = await job_size(session, kind=kind, tenant_id=tenant_id, job_id=job_id, script=script)
-    if size is None or size.fits:
-        return
-    if for_notes:
-        raise PromptTooLongError(
-            size,
-            title=f"These details make the {kind}'s script too long for the calling system",
-            remediation=(
-                f"Note fewer details, or shorten the {kind}'s script, then save again. Each "
-                "detail a call notes adds a question to the script."
-            ),
-        )
-    raise PromptTooLongError(size)
 
 
 async def recompile_collect(
@@ -1023,16 +976,6 @@ async def replace_opening_line(
             "Only an agent that answers calls and also calls people has a second opening line.",
             remediation="Change the opening line it has, or give the agent both jobs first.",
         )
-    refuse_opening_over_limit(
-        engine_named(await engine_of_agent(session, agent_id=agent_id)),
-        agent_id=str(agent_id),
-        direction=str(row.direction),
-        posture=_posture(row),
-        opening=line,
-        language=str(row.language_primary),
-        placed=placed,
-        said=said_in(record, line),
-    )
     field = "outbound_opening_line" if placed else "opening_line"
     record_field = "outbound_opening_notices" if placed else "opening_notices"
     script = CallScript.model_validate(row.structured_script)

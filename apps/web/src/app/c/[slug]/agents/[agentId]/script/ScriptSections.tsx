@@ -299,9 +299,8 @@ export function variablesNote(direction?: string): string {
 /**
  * HOW THE CALL OPENS: the words said verbatim at the start of a call, in the kit's
  * `ScriptEditor` — the opening line and, on an agent that places calls, why it is calling.
- * Each has its budget: the opening line the room the server measured after the notices
- * switched on (D-846, `greeting_budget.opening_room`), the reason its 300 characters. Over
- * budget is marked and holds nothing back here: the autosave keeps it, and the server's
+ * Each has its budget: the opening line the room it is given (`room`), the reason its 300
+ * characters. Over budget is marked and holds nothing back here: the autosave keeps it, and the server's
  * own checks decide at "Put it live".
  *
  * The parts that are instructions to the agent rather than words it says (the goal, the

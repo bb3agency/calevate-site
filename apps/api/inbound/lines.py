@@ -400,14 +400,11 @@ async def save_script(
     `expected_version` is the `version` the editor opened, checked under the row lock: a save
     landed since (another person's, or one of Pip's passes) is refused, never written over.
     None for the platform's own writes, which make their own check."""
-    from apps.api.agents import script_builder, script_heal
+    from apps.api.agents import script_heal
 
     row = await _lock(session, line_id)
     if expected_version is not None and int(row.version) != expected_version:
         raise script_history.script_changed_elsewhere()
-    await script_builder.refuse_job_if_too_long(
-        session, kind="line", tenant_id=UUID(str(row.tenant_id)), job_id=line_id, script=script
-    )
     version = (
         await session.execute(
             text(

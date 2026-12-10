@@ -1,22 +1,19 @@
 /**
- * A Pip draft whose Keep is refused as too long for calls (founder, 27 Nov 2026: the owner
- * read the button's "Try again" as "ask Pip again" and kept pressing it). A refusal another
- * press cannot cure never wears "Try again"; a too-long draft offers a shorter one instead.
- * And the script's length against its target, on the campaign and line script screens.
+ * A Pip draft whose Keep is refused (founder, 27 Nov 2026: the owner read the button's "Try
+ * again" as "ask Pip again" and kept pressing it). A refusal another press cannot cure never
+ * wears "Try again".
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { SHORTER_ASK, ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
-import { ScriptSizeMeter, scriptSizeOf } from "@/components/scriptDraft/ScriptSizeMeter";
+import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import { API_BASE, type Session } from "@/lib/api/client";
 import type { DraftChange } from "@/lib/scriptDraft/stream";
 
-import { expectNoA11yViolations } from "./a11y";
 
 const SESSION: Session = { orgSlug: "acme" };
 
@@ -37,14 +34,6 @@ const READY = [
   frame("phase", { phase: "ready", detail: null }),
   frame("diff", { changes: CHANGES, proposal_id: "p1" }),
 ];
-
-const TOO_LONG = {
-  type: "urn:calevate:business_rule/engine_prompt_too_long",
-  title: "This script is too long for the calling system",
-  detail: "Your script is 412 characters too long for the calling system; shorten it to put it live.",
-  kind: "business_rule",
-  retryable: false,
-};
 
 const UNAVAILABLE = {
   type: "urn:calevate:dependency/engine_unavailable",
@@ -97,13 +86,6 @@ function withQuery(children: ReactNode) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-/** Buttons showing their error face with "Try again" on it (every face is in the DOM; only the status picks one). */
-function wearingTryAgain(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLButtonElement>('button[data-status="error"]')]
-    .filter((button) => button.textContent?.includes("Try again"))
-    .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "");
-}
-
 async function pressKeep(holder: { kind: "campaign" | "inbound_line"; id: string }) {
   const { container } = render(withQuery(<ScriptDraftLive session={SESSION} holder={holder} proposalId="p1" />));
   const keep = await screen.findByRole("button", { name: "Keep" });
@@ -113,58 +95,6 @@ async function pressKeep(holder: { kind: "campaign" | "inbound_line"; id: string
   return container;
 }
 
-describe("Keep refused as too long", () => {
-  it("never shows Try again, and offers a shorter draft and Discard instead of Keep", async () => {
-    stubRoutes(() => json(TOO_LONG, 422));
-    const container = await pressKeep({ kind: "campaign", id: "c1" });
-    expect(await screen.findByRole("heading", { name: "Too long for calls" })).toBeTruthy();
-    expect(wearingTryAgain(container)).toEqual([]);
-    expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Ask Pip for a shorter one" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Discard" })).toBeTruthy();
-    // The measured sentence is behind Why, not in the main line; no code anywhere.
-    expect(screen.getByText("This draft is longer than a call can take, so it cannot go live.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Why" })).toBeTruthy();
-    expect(screen.getByText(TOO_LONG.detail)).toBeTruthy();
-    expect(container.textContent).not.toContain("engine_prompt_too_long");
-    await expectNoA11yViolations(container, "script draft too long");
-  });
-
-  it("the shorter draft is a new request for the whole script, which replaces this one", async () => {
-    const sent = stubRoutes(() => json(TOO_LONG, 422));
-    await pressKeep({ kind: "campaign", id: "c1" });
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Ask Pip for a shorter one" }));
-    });
-    const asked = sent.filter((s) => s.method === "POST" && s.path === "/v1/campaigns/c1/script/proposal");
-    expect(asked).toHaveLength(1);
-    expect(asked[0].body).toEqual(SHORTER_ASK);
-    // Asking does not keep or discard anything first.
-    expect(sent.filter((s) => s.path.endsWith("/keep-live"))).toHaveLength(1);
-    expect(sent.some((s) => s.method === "DELETE")).toBe(false);
-  });
-
-  it("Discard still discards the draft", async () => {
-    const sent = stubRoutes(() => json(TOO_LONG, 422));
-    await pressKeep({ kind: "campaign", id: "c1" });
-    await screen.findByRole("heading", { name: "Too long for calls" });
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
-    });
-    expect(sent.some((s) => s.method === "DELETE" && s.path === "/v1/campaigns/c1/script/proposal/p1")).toBe(true);
-    expect(await screen.findByText("Discarded. Your script stays as it was.")).toBeTruthy();
-  });
-
-  it("an Inbound line asks through its own request route", async () => {
-    const sent = stubRoutes(() => json(TOO_LONG, 422));
-    await pressKeep({ kind: "inbound_line", id: "l1" });
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Ask Pip for a shorter one" }));
-    });
-    expect(sent.some((s) => s.method === "POST" && s.path === "/v1/inbound-lines/l1/proposal")).toBe(true);
-  });
-});
-
 describe("other refusals of Keep", () => {
   it("a failure a retry can cure keeps Try again on Keep", async () => {
     stubRoutes(() => json(UNAVAILABLE, 503));
@@ -172,10 +102,9 @@ describe("other refusals of Keep", () => {
     const keep = await screen.findByRole("button", { name: "Keep" });
     await vi.waitFor(() => expect(keep.getAttribute("data-status")).toBe("error"));
     expect(keep.textContent).toContain("Try again");
-    expect(screen.queryByRole("heading", { name: "Too long for calls" })).toBeNull();
   });
 
-  it("a final refusal that is not about length keeps Keep's own label", async () => {
+  it("a final refusal keeps Keep's own label", async () => {
     stubRoutes(() =>
       json({ type: "urn:calevate:conflict/draft_not_ready", detail: "Not this draft.", kind: "conflict", retryable: false }, 409),
     );
@@ -196,37 +125,5 @@ describe("ActionButton's error face", () => {
       </ActionButton>,
     );
     expect(screen.getByRole("button", { name: "Save" }).textContent).not.toContain("Try again");
-  });
-});
-
-describe("the script's length", () => {
-  it("hides when the server sends no size, or one it cannot read", () => {
-    expect(scriptSizeOf(undefined)).toBeNull();
-    expect(scriptSizeOf({ size: null })).toBeNull();
-    expect(scriptSizeOf({ size: { script_chars: 10 } })).toBeNull();
-    expect(scriptSizeOf({ size: { script_chars: 10, target_chars: 0, limit_chars: 8000 } })).toBeNull();
-    expect(scriptSizeOf({ size: { script_chars: 6812, target_chars: 7000, limit_chars: 8000 } })).toEqual({
-      chars: 6812,
-      target_chars: 7000,
-      limit_chars: 8000,
-    });
-  });
-
-  it("reads as one line against the target, with the call's limit behind a tap", () => {
-    render(<ScriptSizeMeter size={{ chars: 6812, target_chars: 7000, limit_chars: 8000 }} />);
-    const meter = within(screen.getByTestId("script-size"));
-    expect(meter.getByText("Length: about 6,800 of 7,000 characters")).toBeTruthy();
-    expect(screen.getByRole("meter", { name: "Script length" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "About length" })).toBeTruthy();
-    expect(screen.getByText(/A call takes up to 8,000 characters\./)).toBeTruthy();
-  });
-
-  it("says plainly when the script is too long to go live", () => {
-    render(<ScriptSizeMeter size={{ chars: 8412, target_chars: 7000, limit_chars: 8000 }} />);
-    expect(screen.getByRole("meter", { name: "Script length" }).getAttribute("aria-valuetext")).toContain(
-      "Too long to put live",
-    );
-    expect(screen.getByRole("heading", { name: "About length" })).toBeTruthy();
-    expect(screen.getByText(/so this script cannot go live/)).toBeTruthy();
   });
 });

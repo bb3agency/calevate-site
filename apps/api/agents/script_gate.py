@@ -61,8 +61,8 @@ class ScriptCheckOut(BaseModel):
 
 
 class ScriptSizeOut(BaseModel):
-    """How long the saved script is against its target and its box, in characters, as a
-    publish would send it (`script_builder.job_size`). The target never refuses anything."""
+    """How long the saved script is against its target, in characters, as a publish would
+    send it (`script_builder.job_size`). The target never refuses anything."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -71,10 +71,6 @@ class ScriptSizeOut(BaseModel):
     #: `prompt_size.SCRIPT_TARGET_CHARS`.
     target_chars: int
     over_target: bool
-    #: The longest the script can be beside the platform's layers now; null where the
-    #: engine has no box. Over it, Put it live and Start refuse (`PromptTooLongError`).
-    limit_chars: int | None
-    fits: bool
 
 
 class ScriptChecksOut(BaseModel):
@@ -129,8 +125,6 @@ def size_out(size: PromptSize | None) -> ScriptSizeOut | None:
         script_chars=size.script_chars,
         target_chars=SCRIPT_TARGET_CHARS,
         over_target=size.over_target,
-        limit_chars=size.script_limit,
-        fits=size.fits,
     )
 
 
@@ -176,7 +170,7 @@ async def holder_checks(
     session: AsyncSession, kind: HolderKind, holder_id: UUID
 ) -> ScriptChecksOut:
     """The checks endpoint's answer: every finding on the holder's saved script, and its
-    size against the target and the box."""
+    size against the target."""
     tenant_id, agent_id, script = await _holder(session, kind, holder_id)
     if script is None:
         return checks_out([])

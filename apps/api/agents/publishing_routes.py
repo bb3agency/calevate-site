@@ -328,11 +328,6 @@ class VoiceTierRateOut(Strict):
     further_open_lots: int
 
 
-class SizeOut(Strict):
-    label: str
-    chars: int
-
-
 class HeldBackOut(Strict):
     """An update the live agent did not take, so callers still hear its previous settings.
 
@@ -342,13 +337,6 @@ class HeldBackOut(Strict):
     code: str
     message: str
     failed_at: datetime | None
-    #: For a script over the calling system's box, or first words over its ceiling: the
-    #: length, the limit and how far over.
-    total_chars: int | None = None
-    limit_chars: int | None = None
-    over_chars: int | None = None
-    #: The script's longest sections, to shorten first. Counts only.
-    longest: list[SizeOut] = Field(default_factory=list)
 
 
 class PendingOut(Strict):
@@ -570,10 +558,6 @@ def _render(
             code=held.code,
             message=held.message,
             failed_at=held.failed_at,
-            total_chars=held.total_chars,
-            limit_chars=held.limit_chars,
-            over_chars=held.over_chars,
-            longest=[SizeOut(label=label, chars=chars) for label, chars in held.longest],
         ),
     )
 

@@ -2355,46 +2355,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Everything one agent's engine agents hold on the voice platform
-         * @description Per engine agent carrying the agent (its own while it has one, each published inbound line, each campaign holding one, its test copy, each running script test arm): our copies (held, or missing on the platform), the client's live items not on it and why, and documents the platform holds that we did not send.
-         */
-        get: operations["admin_agent_knowledge_v1_admin_tenants__tenant_id__agents__agent_id__knowledge_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Remove a document we did not send from one agent
-         * @description Deletes, on the voice platform, a document one of this agent's engine agents (`holder_ref`) holds that no record of ours names. 409 for one of the client's own items (removed from their page instead); 404 when that engine agent is not one of this agent's or does not hold it.
-         */
-        post: operations["admin_remove_unrecorded_document_v1_admin_tenants__tenant_id__agents__agent_id__knowledge_remove_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt": {
         parameters: {
             query?: never;
@@ -3504,8 +3464,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Push to the engine KB and make this the active version
-         * @description Not a step after approval: approving already publishes (D-951). This is the rollback door (republish an earlier version, FLOWS §7) and the repair door `runbooks/kb-out-of-sync.md` re-runs after a refused publish.
+         * Make this the active version
+         * @description Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS §7).
          */
         post: operations["publish_kb_v1_admin_tenants__tenant_id__kb__source_id__publish_post"];
         delete?: never;
@@ -8259,8 +8219,7 @@ export interface paths {
         /**
          * Test a second opening line against the script's own, or stop the test
          * @description Half the people hear this opening, half the script's own. The agent's notices are
-         *     said beside it whenever it does not say them itself (`agents.service.campaign_first_words`),
-         *     and the two together must fit what a call may say first.
+         *     said beside it whenever it does not say them itself (`agents.service.campaign_first_words`).
          */
         put: operations["save_opening_b_v1_campaigns__campaign_id__opening_b_put"];
         post?: never;
@@ -15459,49 +15418,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/kb-orphans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Knowledge the platform account holds that no client of ours claims (gate 43f)
-         * @description The account-level knowledge cross-check, on demand.
-         *
-         *     **THIS ROUTE WAS NAMED BY THREE ALARM REMEDIATIONS AND BY THE SWEEP ITSELF BEFORE IT
-         *     EXISTED.** `workers/kb_orphans.account_kb_report` is public with the stated reason that
-         *     "the ops route calls it too, and the two must not be two readings of the same account
-         *     that can disagree about what `unclaimed` means" — and there was no ops route, so an
-         *     operator following `engine_kb_orphans_detected` mid-incident reached a 404. This calls
-         *     that same function rather than re-deriving the answer, which is the whole of why it is
-         *     a two-line handler.
-         *
-         *     **IT RUNS THE VENDOR WALK, WHICH IS THE DEAREST READ THIS PRODUCT MAKES** (the sweep is
-         *     daily for that reason). Bounded by the adapter's own paging cap; an operator triggering
-         *     it repeatedly costs vendor calls and nothing else.
-         *
-         *     **NO STEP-UP AND NO AUDIT ROW**, this file's stated posture for a read: it writes
-         *     nothing, deletes nothing, and demanding a confirmation to run a read teaches operators
-         *     to type past confirmations. `tenant_id` appears where a CLAIM ROW attributes an object
-         *     — that is an id, not caller data, and it is the column that tells an operator whose
-         *     document they are looking at before they decide anything.
-         *
-         *     **NOTHING IS EVER DELETED FROM HERE.** The verdicts are advisory by construction: an
-         *     `unclaimed` object may be a hand-made upload from an incident, and adopting an
-         *     `unrecorded` one by writing a claim row would invent a digest and an agent linkage
-         *     nobody holds.
-         */
-        get: operations["read_kb_orphans_v1_ops_kb_orphans_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/ops/live-apply": {
         parameters: {
             query?: never;
@@ -18342,36 +18258,6 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** AgentKnowledgeItemOut */
-        AgentKnowledgeItemOut: {
-            /** Detail */
-            detail?: string | null;
-            /** Handle */
-            handle?: string | null;
-            /** Kind */
-            kind?: string | null;
-            /** Name */
-            name?: string | null;
-            /** Source Id */
-            source_id?: string | null;
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "held" | "missing" | "not_sent" | "not_ours";
-        };
-        /** AgentKnowledgeOut */
-        AgentKnowledgeOut: {
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /** From Our Store */
-            from_our_store: boolean;
-            /** Holders */
-            holders: components["schemas"]["HolderKnowledgeOut"][];
-        };
         /** AgentLanguageOut */
         AgentLanguageOut: {
             /** Default Extra */
@@ -18539,7 +18425,6 @@ export interface components {
             first_words: string;
             /** First Words When Calling */
             first_words_when_calling?: string | null;
-            greeting_budget?: components["schemas"]["GreetingBudgetOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -23701,19 +23586,6 @@ export interface components {
             /** Version */
             version: number;
         };
-        /**
-         * CompanyTrainingTooLong
-         * @description What the training would push past the calling system's box, so the screen can link
-         *     straight to it. Exactly one of the three is set.
-         */
-        CompanyTrainingTooLong: components["schemas"]["ProblemBody"] & {
-            /** Agent Id */
-            agent_id?: string | null;
-            /** Campaign Id */
-            campaign_id?: string | null;
-            /** Inbound Line Id */
-            inbound_line_id?: string | null;
-        };
         /** CompareOut */
         CompareOut: {
             /** Best Chance */
@@ -27129,8 +27001,6 @@ export interface components {
         };
         /** EngineLeftOut */
         EngineLeftOut: {
-            /** Documents */
-            documents: number;
             /** Numbers */
             numbers: number;
             /** Routes */
@@ -29110,29 +28980,6 @@ export interface components {
             tenant_id: string;
         };
         /**
-         * GreetingBudgetOut
-         * @description What the agent says first, against the most the calling system speaks there (D-846).
-         *
-         *     Each room is how many characters the opening line may have after the notices: with
-         *     the switches as they are, and with that one switch turned on. Negative when the notices
-         *     alone leave none. Counted the way the publish counts (`engine_limits.greeting_chars`),
-         *     so a screen counting down from here and the publish refusal agree.
-         */
-        GreetingBudgetOut: {
-            /** Limit */
-            limit: number;
-            /** Opening Advised */
-            opening_advised: number;
-            /** Opening Chars */
-            opening_chars: number;
-            /** Opening Room */
-            opening_room: number;
-            /** Opening Room With Ai Disclosure */
-            opening_room_with_ai_disclosure: number;
-            /** Opening Room With Recording Notice */
-            opening_room_with_recording_notice: number;
-        };
-        /**
          * HandoffAttemptOut
          * @description One handover that actually happened, as the client sees it.
          *
@@ -29382,23 +29229,8 @@ export interface components {
             code: string;
             /** Failed At */
             failed_at: string | null;
-            /** Limit Chars */
-            limit_chars?: number | null;
-            /** Longest */
-            longest?: components["schemas"]["SizeOut"][];
             /** Message */
             message: string;
-            /** Over Chars */
-            over_chars?: number | null;
-            /** Total Chars */
-            total_chars?: number | null;
-        };
-        /** HeldDocumentOut */
-        HeldDocumentOut: {
-            /** Kind */
-            kind: string;
-            /** Name */
-            name: string;
         };
         /** HeldLeadOut */
         HeldLeadOut: {
@@ -29511,25 +29343,6 @@ export interface components {
             /** Script Asks */
             script_asks: boolean;
         };
-        /**
-         * HolderKnowledgeOut
-         * @description One engine agent carrying this agent's work (D-1019) and what it holds.
-         */
-        HolderKnowledgeOut: {
-            /** Engine Agent Ref */
-            engine_agent_ref: string;
-            /** Items */
-            items: components["schemas"]["AgentKnowledgeItemOut"][];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "agent" | "line" | "campaign" | "test_copy" | "arm";
-            /** Listed */
-            listed: boolean;
-            /** Name */
-            name: string | null;
-        };
         /** HolderMistakeOut */
         HolderMistakeOut: {
             /** Calls */
@@ -29577,10 +29390,6 @@ export interface components {
             caller_memory: "off" | "from_our_calls";
             /** Changed Since Publish */
             changed_since_publish: boolean | null;
-            /** Documents */
-            documents: components["schemas"]["HeldDocumentOut"][];
-            /** Documents Total */
-            documents_total: number;
             /** Drift Checked At */
             drift_checked_at: string | null;
             /** Drift State */
@@ -29596,12 +29405,8 @@ export interface components {
             kind: "agent" | "arm" | "line" | "campaign" | "test_copy";
             /** Layers */
             layers: components["schemas"]["PromptLayerOut"][];
-            /** Limit Chars */
-            limit_chars: number | null;
             /** Name */
             name: string;
-            /** Over Chars */
-            over_chars: number;
             published: components["schemas"]["PublishedOut"] | null;
             refused: components["schemas"]["RefusalOut"] | null;
             sent_now: components["schemas"]["SentNowOut"] | null;
@@ -30727,92 +30532,6 @@ export interface components {
             total: number;
         };
         /**
-         * KbDriftOut
-         * @description How far the KNOWLEDGE on the voice platform has drifted from what we approved
-         *     (D-158) — the same measurement as `EngineDriftOut`, on the other object.
-         *
-         *     WHY A SECOND FIELD AND NOT A SECOND ENDPOINT: `EngineDriftOut`'s argument exactly —
-         *     one read, one permission, and no new entry in `ADMIN_CONSOLE_GETS` (a GET declaring
-         *     `ops:manage` has to be allowlisted, and `tests/impersonation_reads_test.py` warns that
-         *     entries are how that list "quietly becomes a hole").
-         *
-         *     WHY A SECOND FIELD AND NOT MORE COLUMNS ON `EngineDriftOut`: the two sweeps run on
-         *     different schedules over different objects and each `oldest_checked_at` is its OWN
-         *     sweep's pulse. Folding them into one panel would let a healthy agent sweep's timestamp
-         *     vouch for a KB sweep that had died — which is precisely the "lying by omission" the
-         *     pulse field exists to prevent.
-         *
-         *     THE ALARM IS `out_of_sync`, and `undetermined` is deliberately NOT folded into it. It
-         *     carries more weight here than on the agent panel: an empty knowledge listing is
-         *     ambiguous between "the documents are gone" and "the vendor's listing does not attribute
-         *     rows to agents" (pilot gate 8, open), so a large `undetermined` is a real and
-         *     actionable signal about the VENDOR rather than a count of drifted clients.
-         *
-         *     COUNTS AND TIMESTAMPS ONLY (hard rule 6). No source name, no chunk, no engine handle.
-         */
-        KbDriftOut: {
-            /** Engine Supports Knowledge Base */
-            engine_supports_knowledge_base: boolean;
-            /** In Sync */
-            in_sync: number;
-            /** Live Agents */
-            live_agents: number;
-            /** Never Checked */
-            never_checked: number;
-            /** Oldest Checked At */
-            oldest_checked_at: string | null;
-            /** Oldest Drift At */
-            oldest_drift_at: string | null;
-            /** Out Of Sync */
-            out_of_sync: number;
-            /** Undetermined */
-            undetermined: number;
-        };
-        /**
-         * KbOrphanReportOut
-         * @description Counts that are always exact, plus a bounded list of findings.
-         */
-        KbOrphanReportOut: {
-            /** Accounted */
-            accounted: number;
-            /** Engine */
-            engine: string;
-            /** Findings */
-            findings: number;
-            /** Listing Complete */
-            listing_complete: boolean;
-            /** Listing Incomplete Reason */
-            listing_incomplete_reason: string | null;
-            /** Rows */
-            rows: components["schemas"]["KbOrphanRowOut"][];
-            /** Stranded */
-            stranded: number;
-            /** Supported */
-            supported: boolean;
-            /** Truncated */
-            truncated: boolean;
-            /** Unclaimed */
-            unclaimed: number;
-            /** Unrecorded */
-            unrecorded: number;
-        };
-        /**
-         * KbOrphanRowOut
-         * @description One finding, in the shape an operator acts on.
-         */
-        KbOrphanRowOut: {
-            /** Created At */
-            created_at: string | null;
-            /** Handle */
-            handle: string | null;
-            /** Source Id */
-            source_id: string | null;
-            /** Tenant Id */
-            tenant_id: string | null;
-            /** Verdict */
-            verdict: string;
-        };
-        /**
          * KbReviewOut
          * @description The review verdict, as a DECLARED model rather than a `dict[str, str]` (D-303).
          *
@@ -31185,8 +30904,6 @@ export interface components {
             owner_edits_kept: number;
             /** Reasons */
             reasons: ("first_agent" | "knowledge_changed" | "profile_changed" | "owner_words" | "owner_asked")[];
-            /** Shortened */
-            shortened: boolean;
             /** Superseded */
             superseded: string[];
         };
@@ -32553,19 +32270,13 @@ export interface components {
             agent_name: string | null;
             /** Code */
             code: string;
-            /** Limit Chars */
-            limit_chars?: number | null;
             /** Message */
             message: string;
-            /** Over Chars */
-            over_chars?: number | null;
             /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
-            /** Total Chars */
-            total_chars?: number | null;
         };
         /** LiveApplyRunOut */
         LiveApplyRunOut: {
@@ -33567,32 +33278,6 @@ export interface components {
             code: string;
             /** Name */
             name: string;
-        };
-        /**
-         * NoticeNeedsRoomOnAgent
-         * @description Switching a notice on for the account was refused: these first words have no room for
-         *     it. Names the agent, and the Inbound line or campaign when the words are its own script's,
-         *     so the screen can open the one thing to fix. `agent_id` is the line's or campaign's voice
-         *     then.
-         */
-        NoticeNeedsRoomOnAgent: components["schemas"]["ProblemBody"] & {
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /** Agent Name */
-            agent_name: string;
-            /** Campaign Id */
-            campaign_id?: string | null;
-            /** Campaign Name */
-            campaign_name?: string | null;
-            /** Campaign Opening */
-            campaign_opening?: ("a" | "b") | null;
-            /** Line Id */
-            line_id?: string | null;
-            /** Line Name */
-            line_name?: string | null;
         };
         /** NotificationFeedOut */
         NotificationFeedOut: {
@@ -35345,7 +35030,6 @@ export interface components {
             engine_drift: components["schemas"]["EngineDriftOut"];
             /** Halt Reason */
             halt_reason: string | null;
-            kb_drift: components["schemas"]["KbDriftOut"];
             /** Load Shed Mode */
             load_shed_mode: string;
             /** Load Shed Reason */
@@ -38045,13 +37729,6 @@ export interface components {
             /** Removed */
             removed: number;
         };
-        /** RemoveDocumentIn */
-        RemoveDocumentIn: {
-            /** Handle */
-            handle: string;
-            /** Holder Ref */
-            holder_ref: string;
-        };
         /** RenameIn */
         RenameIn: {
             /** Name */
@@ -39141,8 +38818,6 @@ export interface components {
          * @description The builder's limits on this deployment's engine (D-714).
          */
         ScriptLimitsOut: {
-            /** Instructions Limit */
-            instructions_limit: number | null;
             /** Max Branches */
             max_branches: number;
             /** Max Collect */
@@ -39223,14 +38898,10 @@ export interface components {
         };
         /**
          * ScriptSizeOut
-         * @description How long the saved script is against its target and its box, in characters, as a
-         *     publish would send it (`script_builder.job_size`). The target never refuses anything.
+         * @description How long the saved script is against its target, in characters, as a publish would
+         *     send it (`script_builder.job_size`). The target never refuses anything.
          */
         ScriptSizeOut: {
-            /** Fits */
-            fits: boolean;
-            /** Limit Chars */
-            limit_chars: number | null;
             /** Over Target */
             over_target: boolean;
             /** Script Chars */
@@ -39942,13 +39613,6 @@ export interface components {
             pledge_text_sha256: string;
             /** Pledge Version */
             pledge_version: number;
-        };
-        /** SizeOut */
-        SizeOut: {
-            /** Chars */
-            chars: number;
-            /** Label */
-            label: string;
         };
         /**
          * SlowCall
@@ -50140,72 +49804,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConcludeExperimentOut"];
                 };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    admin_agent_knowledge_v1_admin_tenants__tenant_id__agents__agent_id__knowledge_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentKnowledgeOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    admin_remove_unrecorded_document_v1_admin_tenants__tenant_id__agents__agent_id__knowledge_remove_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RemoveDocumentIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {
@@ -63008,15 +62606,6 @@ export interface operations {
                     "application/json": components["schemas"]["CompanyTrainingOut"];
                 };
             };
-            /** @description RFC 9457 problem+json */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["CompanyTrainingTooLong"];
-                };
-            };
             /** @description RFC-9457 problem+json */
             default: {
                 headers: {
@@ -74799,35 +74388,6 @@ export interface operations {
             };
         };
     };
-    read_kb_orphans_v1_ops_kb_orphans_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbOrphanReportOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     list_live_apply_runs_v1_ops_live_apply_get: {
         parameters: {
             query?: {
@@ -77092,15 +76652,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["OpeningIntroducesOnAgent"];
-                };
-            };
-            /** @description RFC 9457 problem+json */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["NoticeNeedsRoomOnAgent"];
                 };
             };
             /** @description RFC-9457 problem+json */

@@ -22,12 +22,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { Term } from "@/lib/glossary";
 import { splitPromise } from "@/lib/truthfulAnswer";
 
-import {
-  IntroducedOpeningFix,
-  NOTICE_NEEDS_ROOM,
-  OPENING_INTRODUCES,
-  OpeningLineFix,
-} from "../../agents/panels/openingLineFix";
+import { IntroducedOpeningFix, OPENING_INTRODUCES } from "../../agents/panels/openingLineFix";
 
 /**
  * THE CALL NOTICES — one AI switch and one recording switch for every call (D-1021).
@@ -43,9 +38,8 @@ import {
  * (D-971), so no sentence is quoted. "Off" never makes the agent lie: the server's
  * truthful-answer promise is drawn above the switches in its own words.
  *
- * A refusal names the one agent, Inbound line or campaign whose opening cannot take the
- * notice, with a button to it, so the owner has one thing to fix rather than a paragraph to
- * read.
+ * A refusal names the one agent whose opening already says who is calling, with a button
+ * to it, so the owner has one thing to fix rather than a paragraph to read.
  */
 export function CallNoticesScreen() {
   const { session, href } = useClientRealm();
@@ -61,13 +55,9 @@ export function CallNoticesScreen() {
     setLastOn(next ? payload : null);
     save.mutate(payload);
   };
-  const roomRefusal = problemOf<"NoticeNeedsRoomOnAgent">(save.error, NOTICE_NEEDS_ROOM);
-  const introRefusal = problemOf<"OpeningIntroducesOnAgent">(save.error, OPENING_INTRODUCES);
-  const blocked = roomRefusal ?? introRefusal;
+  const blocked = problemOf<"OpeningIntroducesOnAgent">(save.error, OPENING_INTRODUCES);
   const agentId = typeof blocked?.agent_id === "string" ? blocked.agent_id : "";
   const agentName = typeof blocked?.agent_name === "string" ? blocked.agent_name : "";
-  // A line's or a campaign's own opening has no room: that line or campaign is the one to fix.
-  const holder = holderOf(roomRefusal, session.orgSlug);
 
   return (
     <div className="max-w-2xl space-y-6 pb-12">
@@ -97,19 +87,10 @@ export function CallNoticesScreen() {
                     : ""}
               </p>
             </div>
-            {save.error != null && holder ? (
-              <div className="mt-3 space-y-2">
-                <ProblemNotice error={save.error} />
-                <Link href={href(holder.path)} className={`inline-flex max-w-full ${SECONDARY_BUTTON_SM}`}>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{holder.name ? `Open ${holder.name}` : holder.fallback}</span>
-                </Link>
-              </div>
-            ) : save.error != null && agentId && lastOn ? (
+            {save.error != null && agentId && lastOn ? (
               <BlockedAgent
                 agentId={agentId}
                 agentName={agentName}
-                needsRoom={roomRefusal !== undefined}
-                turnedOn={lastOn}
                 error={save.error}
                 retrying={save.isPending}
                 retry={() => save.mutate(lastOn)}
@@ -174,41 +155,13 @@ export function CallNoticesScreen() {
 }
 
 /**
- * The Inbound line or campaign a room refusal names, with the page to open it on; undefined
- * when the refusal names an agent's own opening.
- */
-export function holderOf(
-  refusal: { [member: string]: unknown } | undefined,
-  slug: string,
-): { path: string; name: string; fallback: string } | undefined {
-  const text = (member: string) => (typeof refusal?.[member] === "string" ? (refusal[member] as string) : "");
-  if (text("line_id")) {
-    return {
-      path: `/c/${slug}/inbound/${text("line_id")}`,
-      name: text("line_name"),
-      fallback: "Open the line",
-    };
-  }
-  if (text("campaign_id")) {
-    return {
-      path: `/c/${slug}/campaigns/${text("campaign_id")}`,
-      name: text("campaign_name"),
-      fallback: "Open the campaign",
-    };
-  }
-  return undefined;
-}
-
-/**
- * A switch refused because one agent's opening line cannot take the notice: that agent's
- * opening line, fixed in place with the agent's own fix (`openingLineFix`), which saves the
- * line and turns the switch on again; and a button to the agent for anything more.
+ * A switch refused because one agent's opening line already says who is calling: that
+ * agent's opening line, fixed in place with the agent's own fix (`openingLineFix`), which
+ * saves the line and turns the switch on again; and a button to the agent for anything more.
  */
 function BlockedAgent({
   agentId,
   agentName,
-  needsRoom,
-  turnedOn,
   error,
   retrying,
   retry,
@@ -216,8 +169,6 @@ function BlockedAgent({
 }: {
   agentId: string;
   agentName: string;
-  needsRoom: boolean;
-  turnedOn: DisclosureIn;
   error: unknown;
   retrying: boolean;
   retry: () => void;
@@ -225,18 +176,10 @@ function BlockedAgent({
 }) {
   const { session } = useClientRealm();
   const agent = useAgent(session, agentId);
-  const budget = agent.data?.greeting_budget;
-  const room = budget
-    ? turnedOn.ai_disclosure_enabled
-      ? budget.opening_room_with_ai_disclosure
-      : budget.opening_room_with_recording_notice
-    : undefined;
   return (
     <div className="mt-3 space-y-2">
       {!agent.data ? (
         <ProblemNotice error={error} />
-      ) : needsRoom && room !== undefined ? (
-        <OpeningLineFix agent={agent.data} error={error} room={room} retry={retry} retrying={retrying} />
       ) : (
         <IntroducedOpeningFix agent={agent.data} error={error} retry={retry} retrying={retrying} />
       )}

@@ -1766,6 +1766,16 @@ describe("what the voice platform is running", () => {
   });
 });
 
+/** Same reason as `armReplay`: wait for the identity verdict, not for the first paint. */
+async function armVerify(): Promise<HTMLButtonElement> {
+  const button = (await screen.findByRole("button", {
+    name: /Run the tamper check/,
+  })) as HTMLButtonElement;
+  // It needs no typed confirmation, so "allowed" and "enabled" are the same moment here.
+  await waitFor(() => expect(button.disabled).toBe(false));
+  return button;
+}
+
 describe("the audit chain verification", () => {
   const verdict = (
     over: Partial<AuditChainVerdict> = {},

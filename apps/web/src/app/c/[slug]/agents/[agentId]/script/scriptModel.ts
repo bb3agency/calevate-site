@@ -33,7 +33,6 @@ export interface Limits {
   maxProcedureSteps: number;
   procedureStepMax: number;
   procedureWaitMax: number;
-  instructionsLimit: number | null;
 }
 
 /** The server's numbers when the read carries none (`call_script.py`). */
@@ -47,7 +46,6 @@ export const DEFAULT_LIMITS: Limits = {
   maxProcedureSteps: 15,
   procedureStepMax: 200,
   procedureWaitMax: 120,
-  instructionsLimit: null,
 };
 
 export function limitsFrom(context: ScriptContext | null): Limits {
@@ -63,7 +61,6 @@ export function limitsFrom(context: ScriptContext | null): Limits {
     maxProcedureSteps: l.max_procedure_steps,
     procedureStepMax: l.procedure_step_max,
     procedureWaitMax: l.procedure_wait_max,
-    instructionsLimit: l.instructions_limit,
   };
 }
 

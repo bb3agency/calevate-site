@@ -555,7 +555,7 @@ def test_an_owners_step_and_one_with_its_own_way_keep_their_ways() -> None:
 # --- 11. size: toward the target -----------------------------------------------------------
 
 
-async def test_a_draft_that_fits_the_box_is_trimmed_toward_the_target(
+async def test_a_long_draft_is_trimmed_toward_the_target(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS
@@ -563,8 +563,6 @@ async def test_a_draft_that_fits_the_box_is_trimmed_toward_the_target(
     class Size:
         def __init__(self, chars: int) -> None:
             self.script_chars = chars
-            self.fits = True
-            self.over = 0
 
         @property
         def over_target(self) -> bool:
@@ -589,7 +587,7 @@ async def test_a_draft_that_fits_the_box_is_trimmed_toward_the_target(
             for n in range(1, 4)
         ],
     )
-    trimmed, size = await campaign_script.fitted_to_box(_context(), script)
+    trimmed, size = await campaign_script.fitted_to_target(_context(), script)
     assert size is not None and not size.over_target
     # Only the other language's lines went; the call language's turns are all there.
     assert all(len(s.examples[TE].turns) == 3 for s in trimmed.stages)

@@ -11,15 +11,11 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from apps.api.agents import publishing, roster, script_builder, service
 from apps.api.agents.transfer_providers.registry import PLATFORM_CANNOT_TRANSFER
-from apps.api.agents.where_it_works import engine_of_agent, engines_of_account
-from apps.api.core.settings import get_settings
+from apps.api.agents.where_it_works import engines_of_account
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine, on_engine, outage
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine import on_engine, outage
 from apps.api.ops import routes as ops_routes
-from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
 from tests.engine_setup_routes_test import _client, _operator
@@ -94,57 +90,6 @@ async def test_the_hand_over_note_is_about_its_own_engine(
     assert (await _get(path, headers))["unavailable_reason"] != PLATFORM_CANNOT_TRANSFER
     await moved.move("bolna")
     assert (await _get(path, headers))["unavailable_reason"] == PLATFORM_CANNOT_TRANSFER
-
-
-async def test_facts_and_limits_are_its_own_engines(
-    moved: Account, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """ThinnestAI keeps facts in its knowledge and caps the instructions; our loop does neither."""
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    headers = await _owner(moved)
-    facts = await _get(f"/v1/agents/{moved.agent_id}/known-facts", headers)
-    assert facts["applies"] is False
-    async with tenant_session(moved.tenant_id) as session:
-        assert await engine_of_agent(session, agent_id=moved.agent_id) == "pipecat"
-        shown = await script_builder.compiled_preview(
-            session, moved.agent_id, CallScript(opening_line="Namaste.")
-        )
-        size = await script_builder.job_size(
-            session, kind="campaign", tenant_id=moved.tenant_id, job_id=moved.campaign_id
-        )
-        listed = await roster.agent_by_id(session, moved.agent_id)
-    assert shown.instructions_limit is None
-    assert size is not None and size.limit is None
-    assert listed is not None and listed.greeting_budget is None
-
-
-async def test_an_opening_is_measured_against_its_own_engines_room(
-    moved: Account, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """ThinnestAI speaks so many characters first and no more; our loop has no such limit."""
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    limit = hosted_agent_limits(get_engine()).call_opening_chars
-    assert limit is not None
-    line = "Namaste. " * limit
-    async with tenant_session(moved.tenant_id) as session:
-        await service.refuse_campaign_opening_over_limit(
-            session,
-            tenant_id=moved.tenant_id,
-            campaign_id=moved.campaign_id,
-            opening_line=line,
-        )
-        await session.execute(
-            text("UPDATE campaigns SET opening_b = :o WHERE id = :c"),
-            {"o": line, "c": moved.campaign_id},
-        )
-        await publishing._refuse_where_first_words_have_no_room(
-            session,
-            tenant_id=moved.tenant_id,
-            agents=(await session.execute(text(publishing._ACCOUNT_AGENTS_SQL))).all(),
-            ai=True,
-            recording=True,
-            turned_on=("ai_disclosure_enabled",),
-        )
 
 
 async def test_calls_are_paused_only_for_the_clients_of_the_engine_that_stopped(

@@ -212,24 +212,6 @@ def situation_block(
     return ("THE LINE:\n" if inbound else "THE CAMPAIGN:\n") + "\n".join(lines) + "\n"
 
 
-#: Where the engine's box is measured from, and the share of what is left the ask names: the
-#: writer overshoots a stated budget a little, and the save refuses a script that does not fit
-#: (`script_builder.refuse_if_too_long`), so the ask names less than the room there is.
-BUDGET_SHARE: Final = 0.85
-
-
-def budget_of(limit: int | None, total: int, script_chars: int) -> int | None:
-    """The characters the script may take: the box less everything around the script."""
-    if limit is None:
-        return None
-    return max(int((limit - (total - script_chars)) * BUDGET_SHARE), 0)
-
-
-TOO_LONG_RULE: Final = (
-    "Too long for the agent to hold by {over:,} characters. Shorten {parts} before you keep it"
-)
-
-
 #: Invisible marks that sit inside a word and never between two: the zero-width non-joiner
 #: and joiner (Telugu print puts a non-joiner after a virama, which a model copying the word
 #: may leave out or add), the soft hyphen and the word joiner. Dropped, not read as a space,
@@ -287,16 +269,13 @@ def copied_in(evidence: str, sources: str) -> bool:
 
 
 __all__ = [
-    "BUDGET_SHARE",
     "FLOW_PART",
     "INSTRUCTION_MAX",
     "TASK_STEPS_FORMAT",
     "TASK_STEPS_INSTRUCTION",
     "TASK_STEPS_MAX_TOKENS",
     "TONES",
-    "TOO_LONG_RULE",
     "Tone",
-    "budget_of",
     "copied_in",
     "quoted_in",
     "situation_block",

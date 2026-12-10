@@ -375,8 +375,6 @@ export function promptHolder(over: Partial<PromptHolder> = {}): PromptHolder {
     layers,
     separator_chars: 4,
     total_chars: 205,
-    limit_chars: 20000,
-    over_chars: 0,
     caller_memory: "from_our_calls",
     drift_state: "applied",
     drift_checked_at: "2026-10-25T04:30:00Z",

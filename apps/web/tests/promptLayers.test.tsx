@@ -44,7 +44,7 @@ describe("what the agent is told", () => {
     expect(screen.getByText("The voice platform holds this")).toBeTruthy();
     expect(screen.getByText("Live matches what would be sent now")).toBeTruthy();
     expect(screen.getByText(/not part of this text/)).toBeTruthy();
-    expect(screen.getByText(/205 characters of 20,000 used/)).toBeTruthy();
+    expect(screen.getByText(/Length of the instructions: 205 characters/)).toBeTruthy();
   });
 
   it("shows the rest of what a publish sends, read-only", async () => {
@@ -82,11 +82,6 @@ describe("what the agent is told", () => {
     fireEvent.click(line);
     expect(await screen.findByRole("heading", { level: 3, name: "Front desk" })).toBeTruthy();
     expect(screen.getByText("The voice platform holds something different")).toBeTruthy();
-  });
-
-  it("says an over-long prompt will be refused", async () => {
-    await render(withHolders(promptHolder({ limit_chars: 200, over_chars: 5 })));
-    expect(await screen.findByText(/5 characters over/)).toBeTruthy();
   });
 
   it("says when nothing of the agent is on the platform", async () => {

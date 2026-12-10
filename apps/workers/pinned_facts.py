@@ -1,9 +1,8 @@
 """Re-splices the business's pinned facts into every agent (`apps/api/teach/pinned.py`).
 
 Under the tenant's knowledge lock, the order every publish path keeps (knowledge lock, then
-agent rows). One transaction per agent, so one agent the engine refuses (an instructions box
-over its limit, `engine_prompt_too_long`) does not hold back the others; that agent keeps
-what it had and an operator is told.
+agent rows). One transaction per agent, so one agent the engine refuses does not hold back
+the others; that agent keeps what it had and an operator is told.
 """
 
 from __future__ import annotations

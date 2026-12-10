@@ -33,7 +33,6 @@ TE = "te-IN"
 LINT = LintContext(language=TE, business_name="Rytu Khata")
 NEW_CHECKS = ("ending_vs_close", "same_instruction", "own_letters", "romanised_instruction")
 #: A prompt ceiling for the arithmetic below; neither engine we run has one of its own.
-BOX = 24_000
 
 
 def _stage(sid: str, instruction: str = "Help them install the app.", **extra: Any) -> Any:
@@ -236,20 +235,17 @@ def _size(script_text: str) -> prompt_size.PromptSize:
         system_prompt=script_text,
         opening_line="నమస్కారం, ఎలా సహాయం చేయగలను?",
     )
-    return prompt_size.measure(cfg, BOX)
+    return prompt_size.measure(cfg)
 
 
-def test_the_size_counts_the_script_once_against_its_target_and_its_box() -> None:
-    """FAILS IF: the target is not 2,000 tokens at Google's ratio, or the script's room under
-    a box is not the box less every other layer."""
+def test_the_size_counts_the_script_once_against_its_target() -> None:
+    """FAILS IF: the target is not 2,000 tokens at Google's ratio, or the script is counted
+    other than as its own layer."""
     assert prompt_size.SCRIPT_TARGET_CHARS == 8_000
     small, large = _size("[GOAL]\nHelp."), _size("[GOAL]\n" + "x" * 9_000)
     script_layer = [p.chars for p in large.layers if p.key == "client_script"]
     assert [large.script_chars] == script_layer
-    assert large.limit is not None
-    assert large.script_limit == large.limit - (large.total - large.script_chars)
     assert not small.over_target and large.over_target
-    assert large.fits, "the target is never the box"
 
 
 def test_the_checks_read_carries_the_size() -> None:
@@ -258,8 +254,7 @@ def test_the_checks_read_carries_the_size() -> None:
     assert out is not None
     assert out.script_chars == size.script_chars
     assert out.target_chars == prompt_size.SCRIPT_TARGET_CHARS
-    assert out.limit_chars == size.script_limit
-    assert out.over_target and out.fits
+    assert out.over_target
     assert script_gate.checks_out([]).size is None
 
 
@@ -275,9 +270,6 @@ async def test_the_lines_checks_endpoint_shows_the_size() -> None:
     size = checks["size"]
     assert size["target_chars"] == prompt_size.SCRIPT_TARGET_CHARS
     assert size["script_chars"] > 0
-    # The test engine has no prompt ceiling.
-    assert size["limit_chars"] is None
-    assert size["fits"] is True
 
 
 def test_a_repair_never_rewrites_a_steps_plan() -> None:

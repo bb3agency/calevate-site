@@ -31,8 +31,7 @@ it just gave, hence a separate pass (arxiv.org/abs/2310.01798). Each owner's edi
 quoted where it landed, its figures must survive (`figures_in`), and newer knowledge may replace
 one only by a quote the code finds in the sources. A failing draft is repaired once and
 reviewed again; still failing, it is not saved, the previous training stays, and an operator
-is alerted (`company_training_not_saved`). A draft that does not fit the engine's box beside
-the longest script is shortened once and reviewed again.
+is alerted (`company_training_not_saved`).
 
 Every write back is a compare-and-set: the claim on the pending write's id, the save on the
 training's version (`company_training.save_written`), so a write the owner stopped is never
@@ -109,11 +108,6 @@ OWNER_EDITS_TAIL: Final = (
 REPAIR_TAIL: Final = (
     " You wrote the training under THE TRAINING YOU WROTE, and a check found the problems "
     "under FIX THESE. Return every list again with each one fixed and nothing else changed."
-)
-SHORTEN_TAIL: Final = (
-    " The training under THE TRAINING YOU WROTE is too long to fit beside the agents' "
-    "scripts. Return every list again so their text comes to at most {limit:,} characters: "
-    "fewer and shorter items, each thing once, never a fact the owner's edits give."
 )
 
 _WRITE_FORMAT: Final[dict[str, object]] = {
@@ -519,21 +513,14 @@ def review_request(*, sources: str, edits: OwnerEdits, training: str) -> str:
 #: The least time worth starting another pass with, and what is kept back at the end.
 _PASS_MIN_S: Final = 20.0
 _JOB_MARGIN_S: Final = 30.0
-#: Room left under the box after a shortening, so a draft that comes back a little long fits.
-_SHORTEN_MARGIN: Final = 200
 
 UNGROUNDED_NOTE: Final = (
     "Pip's new training did not pass its check against your business details, so the last "
     "one stays. Press Rewrite now to try again, or edit it yourself."
 )
-TOO_LONG_NOTE: Final = (
-    "Pip's new training would not fit beside your longest script, so the last one stays. "
-    "Shorten that script or the training."
-)
 #: Why a write was not saved, as the screen shows it, by `reason`.
 FAILED_NOTES: Final[dict[str, str]] = {
     "ungrounded": UNGROUNDED_NOTE,
-    "too_long": TOO_LONG_NOTE,
 }
 
 
@@ -792,7 +779,6 @@ def _last_write(
     edits: OwnerEdits,
     verbatim: Sequence[OwnerFact],
     *,
-    shortened: bool,
     disclosure: Any,
     missing: Sequence[str] = (),
 ) -> dict[str, Any]:
@@ -801,7 +787,6 @@ def _last_write(
         "reasons": claim.reasons,
         "owner_edits_kept": len(findings.kept) + len(verbatim),
         "superseded": [edits.said[i - 1].text for i in sorted(findings.superseded)],
-        "shortened": shortened,
         "disclosure": disclosure,
         "missing": list(missing),
     }
@@ -902,24 +887,11 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
 
 
 async def _written(run: _Run, claim: _Claim, proposal_id: UUID) -> str:
-    """Write, check, fit and save one training."""
+    """Write, check and save one training."""
     tenant_id = run.tenant_id
     written, findings = await run.grounded(await run.write(), repair=True)
     training = with_verbatim(written, run.verbatim)
-    shortened = False
-    async with tenant_session(tenant_id) as session:
-        over = await company_training.overflow_of(session, tenant_id, training)
-    if over is not None:
-        limit = max(len(written) - over.over - _SHORTEN_MARGIN, 0)
-        log.info("company_training_shortening", extra={"over": over.over})
-        written, findings = await run.grounded(
-            await run.write(tail=SHORTEN_TAIL.format(limit=limit), draft=written),
-            repair=False,
-        )
-        training = with_verbatim(written, run.verbatim)
-        shortened = True
     disclosure = run.spent[0].capability.disclosure if run.spent else None
-    too_long = False
     async with tenant_session(tenant_id) as session:
         await _meter(session, tenant_id, run.spent)
         await lock_tenant_target(session, tenant_id)
@@ -936,30 +908,22 @@ async def _written(run: _Run, claim: _Claim, proposal_id: UUID) -> str:
             # Stopped by the owner while it was written: paid for, never saved.
             log.info("company_training_stopped")
             return "not_pending"
-        try:
-            async with session.begin_nested():
-                version = await company_training.save_written(
-                    session,
-                    tenant_id,
-                    training=training,
-                    base_version=claim.version,
-                    owner_edits=_edits_after(run.edits, findings, run.verbatim).stored(),
-                    last_write=_last_write(
-                        claim,
-                        findings,
-                        run.edits,
-                        run.verbatim,
-                        shortened=shortened,
-                        disclosure=disclosure,
-                        missing=run.missing,
-                    ),
-                )
-        except ProblemError as refused:
-            # A script grew between the measure above and this save: the next write fits it.
-            if refused.code != "company_training_too_long":
-                raise
-            version, too_long = None, True
-        if version is None and not too_long:
+        version = await company_training.save_written(
+            session,
+            tenant_id,
+            training=training,
+            base_version=claim.version,
+            owner_edits=_edits_after(run.edits, findings, run.verbatim).stored(),
+            last_write=_last_write(
+                claim,
+                findings,
+                run.edits,
+                run.verbatim,
+                disclosure=disclosure,
+                missing=run.missing,
+            ),
+        )
+        if version is None:
             # The owner saved while Pip wrote: their text stands, and the change Pip was
             # writing for is written again over it.
             await _settle(session, tenant_id, proposal_id, failed=None)
@@ -980,17 +944,14 @@ async def _written(run: _Run, claim: _Claim, proposal_id: UUID) -> str:
                     "reasons": claim.reasons,
                     "owner_edits_kept": len(findings.kept),
                     "superseded": len(findings.superseded),
-                    "shortened": shortened,
                 },
             )
-    if too_long:
-        return await _fail(tenant_id, proposal_id, "too_long")
     if version is None:
         log.info("company_training_owner_saved_first")
         return "superseded"
     log.info(
         "company_training_written",
-        extra={"version": version, "kept": len(findings.kept), "shortened": shortened},
+        extra={"version": version, "kept": len(findings.kept)},
     )
     return "saved"
 

@@ -67,7 +67,7 @@ if TYPE_CHECKING:
 #: Normal example turns a step is written with per language, asked for and kept (founder,
 #: 27 Nov 2026): three is the fewest that still reads as a pattern to vary rather than a
 #: line to repeat, and each turn more in every step of every language is what pushed
-#: written scripts past the engine's box (Rytu Khata draft, 27 Nov 2026: 19,162 characters).
+#: written scripts far past their target (Rytu Khata draft, 27 Nov 2026: 19,162 characters).
 #: An owner may hold up to `EXAMPLE_LIMITS.turns_max` in the editor; the writer writes this.
 MIN_TURNS: Final = EXAMPLE_LIMITS.turns_min
 #: One step's answer, in tokens: a ceiling, not a target (billing follows use).

@@ -40,7 +40,6 @@ from apps.api.agents.live_apply import (
     MAX_FAILURES_KEPT,
     converge_agent,
     failure_code,
-    failure_detail,
     is_permanent,
     queue_agent_retry,
     queue_platform_prompt_apply,
@@ -135,7 +134,6 @@ async def _record_failure(
     agent_id: UUID,
     code: str,
     was_retrying: bool,
-    detail: dict[str, Any] | None = None,
     advance: dict[str, Any] | None = None,
 ) -> bool:
     """Count the agent failed and alarm. With `advance` (the walk), the cursor moves in the
@@ -147,7 +145,6 @@ async def _record_failure(
         "code": code,
         # When, so an agent that went live again afterwards stops showing it.
         "at": datetime.now(UTC).isoformat(),
-        **(detail or {}),
     }
     async with tenant_session(tenant_id) as session:
         name = (
@@ -262,7 +259,6 @@ async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> s
                     tenant_id=tenant_id,
                     agent_id=agent_id,
                     code=failure_code(exc),
-                    detail=failure_detail(exc),
                     was_retrying=False,
                     advance=advance,
                 )
@@ -344,7 +340,6 @@ async def apply_live_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             tenant_id=tenant_id,
             agent_id=agent_id,
             code=code,
-            detail=failure_detail(exc),
             was_retrying=True,
         )
         return "failed"

@@ -27,9 +27,7 @@ import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { DiagnoseCards } from "@/components/improve/DiagnoseCards";
 import { GiveCallersTimeCard } from "@/components/improve/GiveCallersTimeCard";
-import { SHORTER_ASK, ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
-import { TooLongDraft } from "@/components/scriptDraft/ScriptDraftView";
-import { ScriptSizeMeter, scriptSizeOf } from "@/components/scriptDraft/ScriptSizeMeter";
+import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import {
   FIELD,
   FIELD_LABEL,
@@ -84,7 +82,6 @@ import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedE
 import {
   SHOW_FINDING_EVENT,
   findingWarnings,
-  isPromptTooLong,
   isScriptNeedsFix,
   useScriptChecks,
 } from "@/lib/api/scriptChecks";
@@ -439,7 +436,6 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   const drafting = proposal?.status === "drafting";
   // The saved script's checks, each on its line in Edit script (`script_gate`).
   const checks = useScriptChecks(session, { kind: "line", id: line.id }, script);
-  const size = scriptSizeOf(checks.data);
   const warnings = useMemo(
     () => (checks.isSuccess ? findingWarnings(checks.data.findings) : []),
     [checks.isSuccess, checks.data],
@@ -550,19 +546,6 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
             <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
           ) : isScriptNeedsFix(save.error) ? (
             <ScriptNeedsFix holder={{ kind: "line", id: line.id }} canWrite={canWrite} refusal={refusal} />
-          ) : proposal?.status === "ready" && isPromptTooLong(save.error) ? (
-            <TooLongDraft
-              detail={save.error.message}
-              shorter={{
-                status: askFeedback.status,
-                retryable: askFeedback.retryable,
-                run: () => {
-                  save.reset();
-                  askFeedback.run(SHORTER_ASK);
-                },
-              }}
-              discard={{ status: stopFeedback.status, retryable: stopFeedback.retryable, run: () => stopFeedback.run(proposal.id) }}
-            />
           ) : (
             <ProblemNotice error={save.error} />
           )}
@@ -632,11 +615,6 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
             <>
               {/* A line may be answered by a "both" agent, whose placed-call line is real (D-920). */}
               <ScriptSummary script={script} direction="both" />
-              {size && (
-                <div className="mt-3">
-                  <ScriptSizeMeter size={size} />
-                </div>
-              )}
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   ref={editButton}

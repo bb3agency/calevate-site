@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import give_callers_time, script_builder, script_gate, script_proposals
+from apps.api.agents import give_callers_time, script_gate, script_proposals
 from apps.api.agents.extraction_routes import MAX_EXTRACTION_FIELDS
 from apps.api.agents.languages import LANGUAGE_LABELS, client_language_tags
 from apps.api.agents.mistake_fixes import Holder
@@ -32,7 +32,6 @@ from apps.api.agents.owner_plan_text import laid_out
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.agents.service import (
     CAMPAIGN_HOLDING_STATUSES,
-    refuse_campaign_opening_over_limit,
 )
 from apps.api.agents.trial_calls import attest_own_number, place_trial_call
 from apps.api.billing.ai_quota import require_ai_assist
@@ -546,11 +545,8 @@ async def _offer(
     origin: str,
     how: Literal["copied", "pasted"],
 ) -> WorkspaceOut:
-    """Offer a copied or pasted script as a draft, after the length check every save runs."""
+    """Offer a copied or pasted script as a draft."""
     assert principal.tenant_id is not None
-    await script_builder.refuse_job_if_too_long(
-        session, kind="campaign", tenant_id=principal.tenant_id, job_id=campaign_id, script=script
-    )
     proposal = await workspace.offer_script(
         session, campaign_id, script, origin=origin, requested_by=principal.user_id
     )
@@ -1077,8 +1073,7 @@ async def save_opening_b(
     campaign_id: UUID, payload: OpeningBIn, session: Session, principal: Dispatcher
 ) -> None:
     """Half the people hear this opening, half the script's own. The agent's notices are
-    said beside it whenever it does not say them itself (`agents.service.campaign_first_words`),
-    and the two together must fit what a call may say first."""
+    said beside it whenever it does not say them itself (`agents.service.campaign_first_words`)."""
     assert principal.tenant_id is not None
     await workspace.read_workspace(session, campaign_id)
     line = " ".join((payload.opening_b or "").split())
@@ -1088,10 +1083,6 @@ async def save_opening_b(
             code="opening_b_formatting",
             title="Use plain words in the opening",
             detail="Write the opening as plain spoken words, without symbols.",
-        )
-    if line:
-        await refuse_campaign_opening_over_limit(
-            session, tenant_id=principal.tenant_id, campaign_id=campaign_id, opening_line=line
         )
     # A different second opening is a new test: only calls from now count toward it
     # (`learning.opening_results`), so an earlier test's calls under the same per-contact

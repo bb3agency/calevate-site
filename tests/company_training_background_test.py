@@ -5,7 +5,7 @@
    change while one is written queues one more, and an early delivery defers itself.
 2. The write: saved live from the business's own material, after a review whose quotes the
    code checks; repaired once, else not saved (the previous training stays) and an operator
-   is alerted; shortened when it would not fit beside the longest script.
+   is alerted.
 3. The owner's edits: told apart from Pip's words, given to the writer as constraints,
    checked to survive, and never overwritten by a rewrite started before the owner saved.
 
@@ -412,33 +412,6 @@ async def test_a_repaired_draft_is_saved(
     assert await _run(monkeypatch, tenant, proposal_id, ladder) == "saved"
     assert (await _read(tenant)).training == shown(WRITTEN)
     assert alerts == []
-
-
-async def test_a_draft_too_long_for_the_box_is_shortened_then_saved(
-    monkeypatch: pytest.MonkeyPatch, alerts: list[Any]
-) -> None:
-    tenant, agent = await _org()
-    await _with_overview(tenant)
-    proposal_id = await _rewrite_now(tenant)
-    long = WRITTEN + "\nThe flats are near the ring road."
-
-    async def overflow_of(_session: Any, _tenant: UUID, training: str) -> Any:
-        if training != shown(long):
-            return None
-        return company_training.Overflow(
-            over=10,
-            detail="too long",
-            remediation="shorten",
-            extension=company_training.CompanyTrainingTooLong(agent_id=agent),
-        )
-
-    monkeypatch.setattr(company_training, "overflow_of", overflow_of)
-    ladder = Ladder([long, WRITTEN], [_review(), _review()])
-    assert await _run(monkeypatch, tenant, proposal_id, ladder) == "saved"
-    read = await _read(tenant)
-    assert read.training == shown(WRITTEN)
-    assert read.last_write is not None and read.last_write.shortened
-    assert "at most" in ladder.writer_asks[1][1]
 
 
 # --- 3. the owner's edits ---------------------------------------------------------------
