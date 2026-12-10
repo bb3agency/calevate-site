@@ -60,7 +60,7 @@ def intake_lines(block: str | None) -> list[str]:
     return lines[:boundary] if boundary is not None else lines
 
 
-def without_block(body: str) -> str:
+def _without_block(body: str) -> str:
     """`body` with its [T0 FACTS] block removed, every other line kept as it was."""
     lines = body.splitlines()
     bounds = _bounds(lines)
@@ -153,7 +153,7 @@ def with_knowledge_of(source: str | None, body: str, *, identity: str) -> str:
     out = body
     block = block_of(source)
     if block != block_of(body):
-        out = splice_t0_block(body, block, identity=identity) if block else without_block(body)
+        out = splice_t0_block(body, block, identity=identity) if block else _without_block(body)
     # The facts block first, so a quick-facts section inserted lands before it.
     return _with_quick_facts_of((source or "").splitlines(), out)
 
@@ -165,5 +165,4 @@ __all__ = [
     "intake_lines",
     "splice_t0_block",
     "with_knowledge_of",
-    "without_block",
 ]
