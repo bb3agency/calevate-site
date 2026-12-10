@@ -106,10 +106,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.callbacks import on_call
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
 from apps.api.compliance.processor_erasure import (
-    MANUAL_ERASURE_ENGINES,
     MANUAL_ERASURE_SENTENCE,
-    OWN_RUNTIME_ENGINES,
-    engine_held_call_refs,
     manual_erasure_refs,
     open_tasks_for_request,
     quotable_ref,
@@ -3407,11 +3404,6 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 {"ids": list(calls)},
             )
         ).all()
-        # Only a third-party engine's ids: one our own runtime minted names a row this
-        # erasure has already reached, and is not id-shaped either (`OWN_RUNTIME_ENGINES`).
-        engine_call_ids = engine_held_call_refs(
-            str(row[0]) for row in vendor_call_ids if row[0] is not None
-        )
         # A platform that deletes no single call is asked in writing (D-1097): its own task,
         # which only a person closes, and a proof that never says its copy is gone.
         by_hand = manual_erasure_refs(str(row[0]) for row in vendor_call_ids if row[0] is not None)
@@ -3428,7 +3420,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             {str(row[1]) for row in vendor_call_ids if row[1] is not None}
             | {str(row[2]) for row in vendor_call_ids if row[2] is not None}
         )
-        # THE ENGINE AND THE CARRIER ONLY, and leaving out speech and language is the design.
+        # THE ENGINES AND THE CARRIER ONLY, and leaving out speech and language is the design.
         #
         # A task exists to be CLOSED by a person. These two copies can be: each vendor
         # keys its records on an id we hold, and a written request naming them is
@@ -3452,7 +3444,6 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         if by_hand:
             await _owe_erasure_letter(session, tenant_id=tenant_id, request_id=request_id)
         for processor, refs in (
-            ("voice_engine", engine_call_ids),
             ("voice_engine_manual", by_hand),
             ("telephony", carrier_call_ids),
         ):
@@ -4332,17 +4323,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # not cross, and the ids each one quotes are what make it actionable rather than a
         # reminder.
         #
-        # THE ENGINE: the agents and knowledge bases a THIRD-PARTY engine holds for this
-        # client. A tenant erasure abandons those agents, so an agent-wide delete at that
-        # vendor is the right instrument here even where it is useless for one data
-        # principal. The knowledge bases are quoted beside the agents (D-519) because an
-        # engine may hold them as account-level objects an agent delete does not reach,
-        # and their handles are the only thing that can find this client's documents in a
-        # shared account. Both are read from the route tables, which are globally readable
-        # and OUTLIVE our own rows, so this works for a tenant whose sources a retention
-        # sweep has already deleted. Rows our own runtime wrote are left out: they name
-        # rows in this database, which the arms above have already reached.
-        own_engines = sorted(OWN_RUNTIME_ENGINES | MANUAL_ERASURE_ENGINES)
+        # A VOICE PLATFORM THAT DELETES NO SINGLE CALL is asked in writing for the agents it
+        # holds for this client (`MANUAL_ERASURE_ENGINES`): deleting an agent there takes every
+        # call it ran. Read from the route table, which is globally readable and OUTLIVES our
+        # own rows, so this works for a tenant whose sources a retention sweep already deleted.
         by_hand = manual_erasure_refs(
             str(ref)
             for ref in (
@@ -4355,35 +4339,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 )
             ).scalars()
         )
-        engine_refs = [
-            str(ref)
-            for ref in (
-                await session.execute(
-                    text(
-                        "SELECT engine_agent_ref FROM engine_agent_routes "
-                        "WHERE tenant_id = :tid AND engine_agent_ref IS NOT NULL "
-                        "  AND engine <> ALL(:own) "
-                        "UNION "
-                        "SELECT engine_kb_ref FROM engine_kb_routes "
-                        "WHERE tenant_id = :tid AND engine <> ALL(:own) "
-                        "ORDER BY 1"
-                    ),
-                    {"tid": tenant_id, "own": own_engines},
-                )
-            )
-            .scalars()
-            .all()
-        ]
-        if engine_refs:
-            await open_tasks_for_request(
-                session,
-                tenant_id=tenant_id,
-                request_ref=request_id,
-                request_kind="tenant",
-                subject_ref=None,
-                vendor_refs=engine_refs,
-                processors=("voice_engine",),
-            )
         if by_hand:
             # The agents, not each call: deleting an agent there takes every call it ran.
             await open_tasks_for_request(
@@ -4460,7 +4415,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # They quote nothing: neither keys its records on an id we hold, and the request
         # is "delete what you hold for this customer of ours". Ending an engagement is the
         # one moment that letter is both meaningful and answerable.
-        if engine_refs or by_hand or carrier_call_ids or counts["calls_erased"]:
+        if by_hand or carrier_call_ids or counts["calls_erased"]:
             await open_tasks_for_request(
                 session,
                 tenant_id=tenant_id,

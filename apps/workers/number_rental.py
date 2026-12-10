@@ -76,7 +76,6 @@ from sqlalchemy import text
 
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.billing.cost_attestations import ENGINE_NUMBER_RENT_SUBJECTS, attested_cost
-from apps.api.billing.engine_minutes import wallet_topup_fee
 from apps.api.billing.number_rental import (
     collect_number_rental,
     ist_date,
@@ -111,9 +110,8 @@ _LIVE_BOUGHT = (
     "FROM phone_numbers WHERE engine_owned AND released_at IS NULL ORDER BY created_at, id"
 )
 
-#: The engine whose own account rents each number provider's numbers.
-#: Such a number carries no USD quote: the engine charges its rent from the wallet, so it is
-#: metered at the operator-attested rent with the wallet's top-up fee (D-840).
+#: The engine whose account rents each number provider's numbers. Such a number carries no USD
+#: quote, so it is metered at the operator-attested monthly rent (D-840).
 _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
     provider: engine
     for engine, provider in ENGINE_NUMBER_PROVIDER.items()
@@ -121,17 +119,15 @@ _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
 }
 
 
-async def _console_rent(provider: str) -> tuple[Decimal, Decimal] | None:
-    """The attested monthly rent and the wallet fee for a number rented in an engine's own
-    console, now; None while either is unattested."""
+async def _console_rent(provider: str) -> Decimal | None:
+    """The attested monthly rent of a number an engine rents for us, now; None while it is
+    unattested."""
     engine = _CONSOLE_ENGINE_OF_PROVIDER[provider]
-    at = datetime.now(UTC)
     async with untenanted_session() as session:
-        rent = await attested_cost(session, subject=ENGINE_NUMBER_RENT_SUBJECTS[engine], at=at)
-        fee = await wallet_topup_fee(session, engine=engine, at=at)
-    if rent is None or fee is None:
-        return None
-    return rent.value, fee
+        rent = await attested_cost(
+            session, subject=ENGINE_NUMBER_RENT_SUBJECTS[engine], at=datetime.now(UTC)
+        )
+    return None if rent is None else rent.value
 
 
 #: The directory, and the only statement in this module that runs as the admin role.
@@ -212,8 +208,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
                         "rental on file, so its recurring cost is not being recorded. It is "
                         "still being charged to us every month."
                         + (
-                            " Attest the number rent and the wallet top-up fee in the ops "
-                            "engine-minute panel."
+                            " Attest the number rent in the ops engine-minute panel."
                             if console
                             else ""
                         )
@@ -229,8 +224,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
                             tenant_id=tenant_id,
                             number_id=number_id,
                             month=month,
-                            inr_per_month=rent[0],
-                            topup_fee=rent[1],
+                            inr_per_month=rent,
                             provider=provider,
                         )
                     else:

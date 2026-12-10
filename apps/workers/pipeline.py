@@ -100,7 +100,6 @@ from apps.api.billing.caps import (
 )
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
-    TOPUP_FEE_META_KEY,
     MinuteCost,
     TransferredLine,
     client_voice_tier,
@@ -5445,9 +5444,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 "llm_model_source": llm.source,
                 # An engine priced by attested minute (D-678): which rate, how many billed
                 # minutes after the pulse, and the figure — or `null` when it was unpriced.
-                # `topup_fee` is the wallet fee the cost includes; a row without it was
-                # metered before the fee was added and is restated by
-                # `engine_charges.restate_minutes_without_fee`.
                 **(
                     {
                         "engine_rate_key": minute_cost.rate_key,
@@ -5464,11 +5460,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                                 else None,
                             }
                             if minute_cost.line_minutes
-                            else {}
-                        ),
-                        **(
-                            {TOPUP_FEE_META_KEY: str(minute_cost.topup_fee)}
-                            if minute_cost.topup_fee is not None
                             else {}
                         ),
                     }
