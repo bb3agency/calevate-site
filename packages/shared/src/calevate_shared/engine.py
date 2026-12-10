@@ -4206,20 +4206,13 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
     )
 
 
-#: The caller-memory layer, on an engine that keeps caller memory itself
-#: (`AgentConfig.caller_memory_in_engine`) or on our own keys, where we give the model what
-#: our own calls say (`EARLIER_CALLS_LINE`). There is no separate store of notes (D-973).
-#: ThinnestAI's `pastConversations: "recap"` recaps earlier conversations and asks whether to
-#: carry on; on a call the agent places it answers the person's first words, then recaps
-#: (`thinnest-findings/mirror/snapshots/2026-10-29/pages/channels/voice.md:379-382`,
-#: VERIFIED-VENDOR-DOCS). The same number's earlier calls reach the model as part of the
-#: call's own conversation (ThinnestAI email of 28 Oct 2026, VENDOR-STATED,
-#: `docs/vendor/thinnest-replies-2026-10-12.md` §39 item 7), so what a caller said on an
-#: earlier call reads to it as said. This line keeps an agent told nothing about a stranger
-#: from greeting them as someone it spoke to before (D-965). Its second sentence (D-979,
+#: The caller-memory layer: we give the model what our own calls with this person say
+#: (`EARLIER_CALLS_LINE`). There is no separate store of notes (D-973). What a caller said on
+#: an earlier call reads to the model as said. This line keeps an agent told nothing about a
+#: stranger from greeting them as someone it spoke to before (D-965). Its second sentence (D-979,
 #: founder, 10 Nov 2026) keeps an earlier call's outcome from being treated as true now: on
 #: the Varsha call of 10 Nov the agent told the caller "we have installed the app" from a
-#: 5 Nov call, and on a placed call the vendor's recap competed with why we ring.
+#: 5 Nov call, and on a placed call a recap competed with why we ring.
 #: "Only when they do, or it is why you call" (founder, 14 Nov 2026): on the Varsha call of
 #: 13 Nov (22:27) the agent opened its second turn with "we have spoken before" from test
 #: calls the caller did not connect to it, and the caller asked who it was and why it called.
@@ -4724,20 +4717,16 @@ class AgentConfig(BaseModel):
     #: no-op. Populated by `agents/service.publish_agent` from `apps/api/actions` only when
     #: the agent's master "Enable API actions" switch is on.
     action_tools: tuple[ActionToolSpec, ...] = ()
-    #: DOES THIS AGENT REMEMBER ITS CALLERS ACROSS CALLS (D-507/D-513)? The memory is the
-    #: engine's (D-973), which the adapter tells, or our own calls' summaries on an engine that
-    #: keeps none (D-1098); `ENGINE_MEMORY_RULE` goes in the prompt either way.
+    #: DOES THIS AGENT REMEMBER ITS CALLERS ACROSS CALLS (D-507/D-513)? The memory is our own
+    #: calls' summaries (D-1098); `ENGINE_MEMORY_RULE` goes in the prompt.
     #:
     #: The same flag governs auto-reschedule callbacks — the founder's copy calls memory
     #: and callbacks "two linked abilities, always on or off together", so there is ONE
     #: column (`agents.caller_memory_enabled`). A second switch is the thing this comment
     #: exists to stop somebody adding.
     caller_memory_enabled: bool = False
-    #: Does the ENGINE keep what earlier calls with this person said (D-814, D-973)? ThinnestAI
-    #: (`voice.pastConversations`). Excluded from every dump for `detect_machines`' reason.
-    caller_memory_in_engine: bool = Field(default=False, exclude=True)
     #: Does each call bring what our own calls with this person said (`EARLIER_CALLS_LINE`)?
-    #: On an engine that keeps no memory of its own. Excluded for `detect_machines`' reason.
+    #: Excluded from every dump for `detect_machines`' reason.
     caller_memory_from_our_calls: bool = Field(default=False, exclude=True)
     #: THE HUMAN HANDOFF (D-533), or None for an agent that never hands a call over —
     #: which is every agent until a client configures a hunt list, and after hours for
@@ -5466,9 +5455,7 @@ def _start_of_call_section(cfg: AgentConfig) -> str:
 def _caller_memory_section(cfg: AgentConfig) -> str:
     """The rule for using what earlier calls said, or nothing for an agent told nothing of
     them: a section describing a capability it does not have makes it claim one."""
-    if cfg.caller_memory_enabled and (
-        cfg.caller_memory_in_engine or cfg.caller_memory_from_our_calls
-    ):
+    if cfg.caller_memory_enabled and cfg.caller_memory_from_our_calls:
         return ENGINE_MEMORY_RULE
     return ""
 
