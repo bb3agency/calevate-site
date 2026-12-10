@@ -576,8 +576,7 @@ async def joined_tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
     `FOR UPDATE` blocks on any foreign key to `agents` (PostgreSQL validates it by taking
     `FOR KEY SHARE` on the referenced row), and the caller is blocked awaiting the callee: a
     true deadlock, broken only by `statement_timeout`. Joining the caller's transaction is
-    what makes such a callee safe (`agents/studio_voices.py`,
-    `tenancy/engine_workspace.py`).
+    what makes such a callee safe (`agents/studio_voices.py`).
 
     THE TENANT IS AN ARGUMENT, NOT A QUESTION THE CALLER CAN ASK. There is no
     `current_tenant_session()` and there must never be one: a callee that read the ambient
