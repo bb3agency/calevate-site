@@ -25,7 +25,7 @@ from apps.api.agents import service as agents_service
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import _name_tag
+from apps.api.engine.bolna import name_tag
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.main import app
@@ -73,12 +73,12 @@ def test_the_name_tag_keys_on_the_holder_and_leaves_the_agents_own_unchanged() -
         system_prompt="x",
         opening_line="",
     )
-    own = _name_tag(cfg)
-    line = _name_tag(cfg.model_copy(update={"holder": "line-1"}))
-    other = _name_tag(cfg.model_copy(update={"holder": "line-2"}))
+    own = name_tag(cfg)
+    line = name_tag(cfg.model_copy(update={"holder": "line-1"}))
+    other = name_tag(cfg.model_copy(update={"holder": "line-2"}))
     assert len({own, line, other}) == 3
     # The agent's own tag is what it always was, so no live agent is renamed.
-    assert own == _name_tag(cfg.model_copy(update={"holder": None}))
+    assert own == name_tag(cfg.model_copy(update={"holder": None}))
 
 
 async def test_lines_and_their_sources_are_invisible_across_tenants() -> None:
@@ -491,58 +491,3 @@ async def test_a_bought_number_skips_a_line_in_a_deleted_agents_voice() -> None:
             )
         ).scalar_one()
     assert on == new_line != old_line
-
-
-async def test_a_number_pip_buys_to_take_calls_goes_to_the_first_line(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Pip's `number_buy` is the Buy button's twin: a number bought to take calls lands on the
-    first line, since only a line answers a number (D-997, D-1019). One bought to call out
-    only stays off every line."""
-    from types import SimpleNamespace
-
-    from apps.api.campaigns import engine_number_purchase
-    from apps.api.copilot import console_actions, write_tools
-
-    _fresh_engine()
-    tenant_id, agent_id, _token = await _tenant()
-    line_id = await _line(tenant_id, agent_id, script=False)
-    answering = await _number(tenant_id, agent_id, f"num_pip_{uuid.uuid4().hex[:6]}")
-    calling = await _number(tenant_id, agent_id, f"num_pip_{uuid.uuid4().hex[:6]}")
-    bought = iter([answering, calling])
-
-    async def purchase(**_kwargs: Any) -> Any:
-        return SimpleNamespace(
-            replayed=False,
-            client_inr_per_month=None,
-            attachment="not_applicable",
-            number_id=next(bought),
-        )
-
-    monkeypatch.setattr(engine_number_purchase, "purchase_engine_number", purchase)
-    actor = write_tools.ToolActor(
-        tenant_id=tenant_id, user_id=uuid.uuid4(), role="owner", impersonating=False
-    )
-    for direction in ("both", "outbound"):
-        await console_actions._execute_number_buy(
-            None,  # type: ignore[arg-type]
-            actor,
-            {
-                "city": "Hyderabad",
-                "agent_id": None,
-                "direction": direction,
-                "number": "918012345671",
-                "attempt": str(uuid.uuid4()),
-            },
-        )
-
-    async with tenant_session(tenant_id) as session:
-        placed = dict(
-            (
-                await session.execute(
-                    text("SELECT id, inbound_line_id FROM phone_numbers WHERE id = ANY(:ids)"),
-                    {"ids": [answering, calling]},
-                )
-            ).all()
-        )
-    assert placed == {answering: line_id, calling: None}

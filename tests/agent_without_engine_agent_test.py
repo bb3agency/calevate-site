@@ -7,10 +7,8 @@
 2. Its numbers on no live line are released; those on a live line answer with the line.
 3. Every silence tolerates it: the credit stop and the maintenance read reach its live lines
    alone, and the compliance silence unbinds and restores its lines' numbers.
-4. A number move decides from the client's workspace when the agent holds no engine agent,
-   and a line's engine agent counts as one of this client's.
-5. The healer repairs each engine agent that holds the agent's work.
-6. The agent's "confirmed" answer is the worst verdict over those holders.
+4. The healer repairs each engine agent that holds the agent's work.
+5. The agent's "confirmed" answer is the worst verdict over those holders.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """
@@ -285,23 +283,16 @@ async def test_the_healer_repairs_each_engine_agent_holding_a_ref_less_agents_wo
     async def settings(*, tenant_id: UUID, agent_id: UUID, engine_agent_ref: str) -> None:
         seen.append(engine_agent_ref)
 
-    class _Webhook:
-        outcome = "unchanged"
-
-    async def webhook(session: Any, *, engine: str, engine_agent_ref: str) -> _Webhook:
-        return _Webhook()
-
     async def actions(*, tenant_id: UUID, engine: str, engine_agent_ref: str) -> str:
         return "clean"
 
     monkeypatch.setattr(healer, "check_agent_settings", settings)
-    monkeypatch.setattr(healer, "ensure_agent_webhook", webhook)
     monkeypatch.setattr(healer, "check_agent_actions", actions)
 
     outcome = await healer.repair_agent_plumbing(tenant_id, agent_id)
 
     assert seen == [line_ref]
-    assert outcome == "settings=unchecked webhook=unchanged actions=clean"
+    assert outcome == "settings=unchecked actions=clean"
 
 
 # --- 6. the agent's confirmed answer ---------------------------------------------------------
@@ -446,7 +437,7 @@ def test_the_holders_read_back_reports_the_worst_holder_and_property() -> None:
 @pytest.mark.usefixtures("no_own_engine_agent")
 async def test_getting_a_draft_ready_with_the_setting_off_creates_no_engine_agent() -> None:
     # "Ready, not taking calls" on a new draft is a first publish; with the setting off it
-    # must not take one of the client's workspace slots.
+    # must not create a vendor agent.
     engine = _fresh_engine()
     tenant_id, agent_id, _ = await _tenant()
     await _write_script(tenant_id, agent_id)

@@ -412,10 +412,10 @@ async def test_committed_lines_count_every_client_with_an_agent_and_leak_no_rows
         await session.execute(
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "active, created_at, updated_at) VALUES ('thinnest', :ref, :tid, :aid, true, "
+                "active, created_at, updated_at) VALUES ('bolna', :ref, :tid, :aid, true, "
                 "now(), now())"
             ),
-            {"ref": f"ag_{uuid.uuid4()}", "tid": other.tenant_id, "aid": other.agent_id},
+            {"ref": f"bolna:{uuid.uuid4()}", "tid": other.tenant_id, "aid": other.agent_id},
         )
         await session.execute(
             text("UPDATE organizations SET status = 'active' WHERE id = :t"),

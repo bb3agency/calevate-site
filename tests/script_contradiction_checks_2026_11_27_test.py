@@ -17,7 +17,6 @@ from typing import Any
 import pytest
 from apps.api.agents import prompt_size, script_checks, script_gate
 from apps.api.agents.script_lint import LintContext, contact_channels
-from apps.api.engine.hosted_platform import THINNEST_LIMITS
 from calevate_shared.call_script import (
     END_OF_CALL,
     CallScript,
@@ -33,6 +32,8 @@ from calevate_shared.engine import AgentConfig
 TE = "te-IN"
 LINT = LintContext(language=TE, business_name="Rytu Khata")
 NEW_CHECKS = ("ending_vs_close", "same_instruction", "own_letters", "romanised_instruction")
+#: A prompt ceiling for the arithmetic below; neither engine we run has one of its own.
+BOX = 24_000
 
 
 def _stage(sid: str, instruction: str = "Help them install the app.", **extra: Any) -> Any:
@@ -235,19 +236,13 @@ def _size(script_text: str) -> prompt_size.PromptSize:
         system_prompt=script_text,
         opening_line="నమస్కారం, ఎలా సహాయం చేయగలను?",
     )
-    return prompt_size.measure(cfg, THINNEST_LIMITS.prompt_chars)
-
-
-def test_the_target_is_well_under_the_box() -> None:
-    """FAILS IF: the target is not 2,000 tokens at Google's ratio, or leaves no room under
-    the box beside the platform's own layers."""
-    assert prompt_size.SCRIPT_TARGET_CHARS == 8_000
-    empty = _size("[GOAL]\nHelp.")
-    assert empty.script_limit is not None
-    assert empty.script_limit > prompt_size.SCRIPT_TARGET_CHARS
+    return prompt_size.measure(cfg, BOX)
 
 
 def test_the_size_counts_the_script_once_against_its_target_and_its_box() -> None:
+    """FAILS IF: the target is not 2,000 tokens at Google's ratio, or the script's room under
+    a box is not the box less every other layer."""
+    assert prompt_size.SCRIPT_TARGET_CHARS == 8_000
     small, large = _size("[GOAL]\nHelp."), _size("[GOAL]\n" + "x" * 9_000)
     script_layer = [p.chars for p in large.layers if p.key == "client_script"]
     assert [large.script_chars] == script_layer
@@ -280,7 +275,7 @@ async def test_the_lines_checks_endpoint_shows_the_size() -> None:
     size = checks["size"]
     assert size["target_chars"] == prompt_size.SCRIPT_TARGET_CHARS
     assert size["script_chars"] > 0
-    # The test engine has no box; ThinnestAI's is `test_the_target_is_well_under_the_box`'s.
+    # The test engine has no prompt ceiling.
     assert size["limit_chars"] is None
     assert size["fits"] is True
 

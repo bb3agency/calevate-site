@@ -10,19 +10,32 @@ console is indistinguishable from the noise.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
 from apps.api.agents import paid_test_calls
 from apps.api.agents.publishing import engine_drift_for
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound.publish import put_line_live
 from sqlalchemy import text
-from tests.agent_business_only_test import _with_training
 from tests.inbound_lines_test import _line, _live_agent
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 pytestmark = [pytest.mark.rls]
+
+
+async def _with_training(tenant_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_trainings (id, tenant_id, training) VALUES (:i, :t, :tr) "
+                "ON CONFLICT (tenant_id) DO UPDATE SET training = EXCLUDED.training"
+            ),
+            {"i": uuid7(), "t": tenant_id, "tr": "We are a family clinic. Speak warmly."},
+        )
 
 
 async def test_a_live_line_is_compared_against_its_own_script() -> None:

@@ -19,10 +19,8 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import owner_view
-from apps.api.agents import service as agents_service
 from apps.api.db.session import tenant_session
 from apps.api.engine.test_chat import TestChatTool, TestChatTurn
-from apps.api.engine.thinnest import _test_chat_tool
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
 from apps.api.teach import try_chat
 from calevate_shared.call_script import CallScript
@@ -100,19 +98,11 @@ async def _ref(tenant_id: UUID, table: str, holder_id: UUID) -> str | None:
 
 
 async def test_a_campaign_not_started_is_rehearsed_on_its_test_holder_with_its_saved_script(
-    chat: _Chat, monkeypatch: pytest.MonkeyPatch
+    chat: _Chat,
 ) -> None:
     engine = _fresh_engine()
     tenant_id, agent_id = await _live_agent()
     campaign_id = await _campaign(tenant_id, agent_id, script=SCRIPT)
-    knowledge: list[dict[str, Any]] = []
-    synced = agents_service.sync_business_facts
-
-    async def _spy(*args: Any, **kwargs: Any) -> None:
-        knowledge.append(kwargs)
-        await synced(*args, **kwargs)
-
-    monkeypatch.setattr(agents_service, "sync_business_facts", _spy)
 
     first = await _rehearse(tenant_id, "campaign", campaign_id)
     ref = await _ref(tenant_id, "campaigns", campaign_id)
@@ -122,8 +112,6 @@ async def test_a_campaign_not_started_is_rehearsed_on_its_test_holder_with_its_s
     composed = compose_engine_prompt(engine._agents[ref])
     assert GOAL in composed
     assert CONFIDENTIALITY_MARKER in composed and TRUTHFUL_ANSWER_MARKER in composed
-    # The client's knowledge goes onto the holder (D-1003, D-964).
-    assert any(k.get("campaign_id") == campaign_id and k.get("ref") == ref for k in knowledge)
     async with tenant_session(tenant_id) as db:
         status = (
             await db.execute(text("SELECT status FROM campaigns WHERE id = :c"), {"c": campaign_id})
@@ -131,10 +119,10 @@ async def test_a_campaign_not_started_is_rehearsed_on_its_test_holder_with_its_s
     assert status == "draft", "a rehearsal never starts the campaign"
 
     # A chat already running stays on the engine agent it began on, without a republish.
-    published = len(knowledge)
+    published = engine._agents[ref]
     await _rehearse(tenant_id, "campaign", campaign_id, session="s-1")
     assert chat.seen[-1] == (ref, "s-1")
-    assert len(knowledge) == published
+    assert engine._agents[ref] is published, "a running chat republished its holder"
 
 
 async def test_a_running_campaign_is_rehearsed_on_its_own_engine_agent_as_it_is(
@@ -232,24 +220,6 @@ def test_every_tool_is_said_in_the_owners_words() -> None:
     assert words(TestChatTool(name="end_call"), knowledge_tool=None).said == "Would end the call"
     other = words(TestChatTool(name="check_stock"), knowledge_tool=None)
     assert other == try_chat.RehearsedAction("Would use its check stock tool", ran=False)
-
-
-def test_the_adapter_keeps_only_our_own_actions_parameters() -> None:
-    tool = _test_chat_tool(
-        {
-            "name": ACTION_NAMES[CALLBACK],
-            "input": {
-                "callback_date": "2026-12-03",
-                "callback_time": "17:00",
-                "note": "wants the price list",
-                "confirmed": "no",
-            },
-            "output": {"status": "booked_in_test"},
-        },
-        ACTION_NAMES[CALLBACK],
-    )
-    assert tool.arguments == (("callback_date", "2026-12-03"), ("callback_time", "17:00"))
-    assert tool.status == "booked_in_test"
 
 
 def _config(prompt: str) -> AgentConfig:

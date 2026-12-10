@@ -127,7 +127,6 @@ async def test_the_drift_sweep_stamps_a_retiring_ref_and_touches_nothing(
 
     monkeypatch.setattr(engine_reconciliation, "engine_drift_for", spy)
     monkeypatch.setattr(engine_reconciliation, "check_agent_actions", spy)
-    monkeypatch.setattr(engine_reconciliation, "check_call_start", spy)
     monkeypatch.setattr(engine_reconciliation, "check_agent_settings", spy)
     candidate = DriftCandidate(
         tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=own, drift_checked_at=None

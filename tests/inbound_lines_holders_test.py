@@ -1,7 +1,7 @@
 """Inbound lines (D-997) under the rest of the platform: what a line's engine agent is held to.
 
-1. A line's numbers are attached on a platform with its own number API (ThinnestAI) when the
-   line goes live, and a number moved onto a draft line goes back to its voice agent's own.
+1. A line's numbers answer with its engine agent when the line goes live, and a number moved
+   onto a draft line goes back to its voice agent's own.
 2. The drift sweep compares a line's engine agent against the line's config, and repairs its
    settings from it, never from the agent's.
 3. A line's engine agent carries the agent's in-call actions less the ones it switched off.
@@ -14,8 +14,6 @@ SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the
 from __future__ import annotations
 
 from collections.abc import Sequence
-from types import SimpleNamespace
-from typing import Any
 from uuid import UUID
 
 import pytest
@@ -23,7 +21,6 @@ from apps.api.actions import service as actions_service
 from apps.api.agents import engine_settings, lifecycle
 from apps.api.agents import service as agents_service
 from apps.api.agents.publishing import engine_drift_for
-from apps.api.campaigns import engine_numbers
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound import lines
@@ -48,34 +45,20 @@ async def _agent_ref(tenant_id: UUID, agent_id: UUID) -> str:
         )
 
 
-async def test_a_line_put_live_attaches_its_numbers_and_a_draft_gives_them_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _fresh_engine()
-    attached: list[tuple[str, str | None]] = []
-
-    async def attach(number_ref: str, *, agent: str | None, calling_agent: str | None) -> Any:
-        attached.append((number_ref, agent))
-        return SimpleNamespace(outcome="unchanged", refusal=None)
-
-    monkeypatch.setattr(engine_numbers, "engine_number_provider", lambda: "thinnest")
-    monkeypatch.setattr(engine_numbers, "_attach", attach)
+async def test_a_line_put_live_answers_its_numbers_and_a_draft_gives_them_back() -> None:
+    engine = _fresh_engine()
     tenant_id, agent_id, _ = await _live_agent()
     number_id = await _number(tenant_id, agent_id, ref="num_hold_1")
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE phone_numbers SET provider = 'thinnest' WHERE id = :n"), {"n": number_id}
-        )
     first = await _line(tenant_id, agent_id)
     await _attach(tenant_id, first, number_id)
 
     line_ref = await put_line_live(tenant_id=tenant_id, line_id=first)
-    assert attached[-1] == ("num_hold_1", line_ref)
+    assert engine.inbound_agent_for("num_hold_1") == line_ref
 
     draft = await _line(tenant_id, agent_id, script=False)
     await _attach(tenant_id, draft, number_id)
     await route_numbers(tenant_id=tenant_id, line_id=draft)
-    assert attached[-1] == ("num_hold_1", await _agent_ref(tenant_id, agent_id)), (
+    assert engine.inbound_agent_for("num_hold_1") == await _agent_ref(tenant_id, agent_id), (
         "a number moved onto a draft line stayed on the other line's engine agent"
     )
 
@@ -151,14 +134,14 @@ async def test_a_lines_engine_agent_carries_only_the_actions_it_keeps_on() -> No
         await session.execute(
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "inbound_line_id, active, created_at, updated_at) VALUES ('thinnest', "
+                "inbound_line_id, active, created_at, updated_at) VALUES ('bolna', "
                 ":ref, :t, :a, :l, true, now(), now())"
             ),
             {"ref": line_ref, "t": tenant_id, "a": agent_id, "l": line_id},
         )
-        on_line = await engine_actions.client_definitions(session, "thinnest", line_ref, agent_id)
+        on_line = await engine_actions.client_definitions(session, "bolna", line_ref, agent_id)
         on_agent = await engine_actions.client_definitions(
-            session, "thinnest", f"{line_ref}_agent", agent_id
+            session, "bolna", f"{line_ref}_agent", agent_id
         )
 
     assert {d.name for d in on_line} == {"get_status"}

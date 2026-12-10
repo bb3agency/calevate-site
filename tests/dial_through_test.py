@@ -3,8 +3,7 @@
 1. `dial_through` picks, in order, the producing campaign's engine agent, the origin call's
    live line, a live line in the agent's voice, the agent's own engine agent, and refuses
    `no_assignment_to_call_through` when there is none.
-2. A dial through a line rings the line's engine agent, stamps `calls.inbound_line_id`, rings
-   from a number the line answers unlent, and lends any other number to the line's holder.
+2. A dial through a line rings the line's engine agent and stamps `calls.inbound_line_id`.
 3. The gate asks the dialled holder: a line's truthful-answer verdict is its own, an agent
    that only answers may call back through its line, and no holder is refused.
 4. Another account's line is never resolved.
@@ -24,7 +23,7 @@ from apps.api.agents import service as agents_service
 from apps.api.agents.dial_through import dial_through
 from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING
 from apps.api.agents.service import CampaignDial, LineDial
-from apps.api.campaigns import engine_agent, engine_numbers
+from apps.api.campaigns import engine_agent
 from apps.api.compliance.service import (
     NO_ASSIGNMENT_RULE,
     TRUTHFUL_ANSWER_DRIFT_RULE,
@@ -41,7 +40,7 @@ from calevate_shared.engine import (
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _number
 from tests.campaign_engine_agents_test import _campaign, _live_agent
-from tests.inbound_lines_test import _attach, _line
+from tests.inbound_lines_test import _line
 
 pytestmark = pytest.mark.rls
 
@@ -270,59 +269,6 @@ async def test_a_line_dial_takes_part_in_no_agent_experiment(
             phone_e164=_phone(),
             line=through.line,
         )
-
-
-async def _on_carrier(tenant_id: UUID, number_id: UUID) -> None:
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE phone_numbers SET provider = 'thinnest', direction = 'both' WHERE id = :n"
-            ),
-            {"n": number_id},
-        )
-
-
-@pytest.mark.parametrize("on_the_line", [True, False])
-async def test_a_line_dial_lends_only_a_number_the_line_does_not_answer(
-    monkeypatch: pytest.MonkeyPatch, on_the_line: bool
-) -> None:
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    number_id = await _number(tenant_id, agent_id, ref=f"num_{uuid.uuid4().hex[:10]}")
-    await _on_carrier(tenant_id, number_id)
-    line_id = await _line(tenant_id, agent_id)
-    if on_the_line:
-        await _attach(tenant_id, line_id, number_id)
-    line_ref = await put_line_live(tenant_id=tenant_id, line_id=line_id)
-    await _forget_own_ref(tenant_id, agent_id)
-    lent: list[tuple[str, str]] = []
-
-    async def _lend(number_ref: str, agent_ref: str) -> bool:
-        lent.append((number_ref, agent_ref))
-        return True
-
-    monkeypatch.setattr(agents_service, "outbound_number_provider", lambda: "thinnest")
-    # Lending is for an engine whose numbers belong to one agent at a time.
-    monkeypatch.setattr(agents_service, "engine_has_workspaces", lambda *_a: True)
-    monkeypatch.setattr(engine_numbers, "lend_client_number", _lend)
-    through = await _through(tenant_id, agent_id)
-    assert through.line is not None
-    assert (number_id in through.line.routed_number_ids) is on_the_line
-
-    async with tenant_session(tenant_id) as session:
-        await agents_service.dispatch_call(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            lead_id=None,
-            phone_e164=_phone(),
-            line=through.line,
-        )
-
-    if on_the_line:
-        assert lent == [], "a number the line answers was lent to it"
-    else:
-        assert [ref for _n, ref in lent] == [line_ref], "the number was not lent to the line"
 
 
 async def test_a_dial_rings_through_one_holder_only() -> None:
