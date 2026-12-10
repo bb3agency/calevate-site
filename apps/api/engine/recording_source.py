@@ -1,9 +1,8 @@
 """Where an ENGINE's recording is fetched from, and the rules that fetch must obey.
 
-An engine that keeps the recording itself (ThinnestAI) describes its own here, because the vendor's
-host, its
-"not ready yet" and "deleted" answers and its audio type are vendor facts (hard rule 2), and
-`workers/storage.copy_recording` enforces them without knowing whose they are.
+An engine that keeps the recording itself (Bolna) describes its own here, because the vendor's
+host, its "not ready yet" and "deleted" answers and its audio type are vendor facts (hard rule
+2), and `workers/storage.copy_recording` enforces them without knowing whose they are.
 """
 
 from __future__ import annotations
@@ -23,8 +22,8 @@ class RecordingFetchRules:
       a wait; answered without, "there is no recording", which is not a failure.
     * `gone_status`: the vendor deleted it, which no retry will undo.
     * `misaddressed_codes`: error `code`s that, on a `not_ready_status` answer, refuse WHERE
-      we asked (a workspace the vendor does not know) rather than say anything about the
-      recording. A failure to retry and alarm on, never "not recorded".
+      we asked rather than say anything about the recording. A failure to retry and alarm on,
+      never "not recorded".
     """
 
     allowed_hosts: frozenset[str]

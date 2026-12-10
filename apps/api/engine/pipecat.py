@@ -330,9 +330,10 @@ _PROBLEMS: Final[dict[str, EngineProblemKind]] = {
 }
 
 
-#: A silence this long is counted as a long one, ThinnestAI's own measure when an agent has no
-#: "are you still there?" of its own (`thinnest-findings/mirror/snapshots/2026-11-26/pages/
-#: api-reference/calls/get-call.md`, `longSilenceSeconds`), so the healer reads one thing on both.
+#: A silence this long is counted as a long one, the measure the healer has always read (first
+#: taken from ThinnestAI's, `thinnest-findings/mirror/snapshots/2026-11-26/pages/
+#: api-reference/calls/get-call.md`, `longSilenceSeconds`), so the healer reads one thing on
+#: every engine.
 _LONG_SILENCE_MS: Final = 10_000
 
 
@@ -364,7 +365,7 @@ def report_quality(report: CallReport) -> CallQuality | None:
         return None
     reply = _spread([t.first_audio_ms for t in report.timings if t.first_audio_ms is not None])
     answer = _spread([ms for t in report.timings if (ms := _answer_ms(t)) is not None])
-    # From the model being asked: what ThinnestAI's figure of this name counts.
+    # From the model being asked to its first token.
     token = _spread(
         [ms for t in report.timings if (ms := _gap(t.first_token_ms, t.asked_ms or 0)) is not None]
     )

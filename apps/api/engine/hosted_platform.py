@@ -24,7 +24,6 @@ from apps.api.engine.bolna import (
     number_application_not_accepted,
     plays_background_sound,
 )
-from apps.api.engine.text_split import split_for_text_cap
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,8 +39,6 @@ class HostedAgentLimits:
     #: Does an outbound dial REQUIRE a first utterance? Where it does, an agent with no
     #: first words at all (both notices off AND no opening line written) cannot place a call.
     call_opening_required: bool
-    #: One knowledge document's text.
-    kb_text_chars: int | None
     #: Does the engine speak one greeting field verbatim as the whole first utterance? Then
     #: that field holds the agent's opening line AND the notices (`compose_first_utterance`,
     #: D-861). False where the notices are spoken and the model then greets from the prompt.
@@ -66,7 +63,6 @@ NO_HOSTED_LIMITS: Final = HostedAgentLimits(
     greeting_chars=None,
     call_opening_chars=None,
     call_opening_required=False,
-    kb_text_chars=None,
 )
 
 
@@ -81,7 +77,6 @@ OWN_KEYS_LIMITS: Final = HostedAgentLimits(
     greeting_chars=None,
     call_opening_chars=None,
     call_opening_required=True,
-    kb_text_chars=None,
     greeting_is_first_words=True,
     knowledge_tool=OWN_KNOWLEDGE_TOOL,
     recalls_our_calls=True,
@@ -255,6 +250,5 @@ __all__ = [
     "number_application_not_accepted",
     "number_buying_place",
     "settings_not_followed",
-    "split_for_text_cap",
     "turn_detection_modes",
 ]
