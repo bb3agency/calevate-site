@@ -380,7 +380,10 @@ async def _speak_maintenance(window: MaintenanceWindow, budget: WalkBudget) -> E
             try:
                 for ref in refs:
                     # The engine each was made on: two while a switch is under way (D-1097).
-                    await engine_for(ref).override_call_script(
+                    # A retired engine's agent answers nothing and is left alone.
+                    if (holder := engine_for(ref)) is None:
+                        continue
+                    await holder.override_call_script(
                         ref, opening_line=greeting, system_prompt=prompt
                     )
             except Exception:

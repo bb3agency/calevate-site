@@ -6,7 +6,6 @@ import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
 from uuid import UUID
 
 import pytest
@@ -37,41 +36,12 @@ from calevate_shared.engine import AgentConfig, ExecutionSnapshot, HandoffLeg
 from calevate_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
+from tests.call_fixtures import operator as _operator
+from tests.call_fixtures import usage_rows as _usage
 from tests.cost_floor_test import _inputs
 from tests.llm_model_surcharge_test import OVERAGE_RATE, UPGRADED_MODEL, _plan, _summary
 from tests.model_pricing_test import _purge_table
 from tests.smoke_pipeline_test import _seed_tenant
-
-
-async def _operator() -> UUID:
-    admin_id = uuid.uuid4()
-    async with untenanted_session() as session:
-        await session.execute(
-            text(
-                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
-                "VALUES (:id, 'Ops', 'superadmin', now(), now())"
-            ),
-            {"id": admin_id},
-        )
-    return admin_id
-
-
-async def _usage(tenant_id: UUID, call_id: UUID) -> dict[str, tuple[Decimal, Decimal | None, Any]]:
-    async with tenant_session(tenant_id) as session:
-        rows = (
-            await session.execute(
-                text(
-                    "SELECT unit_type, qty, unit_cost_paid, meta FROM usage_events "
-                    "WHERE call_id = :c"
-                ),
-                {"c": call_id},
-            )
-        ).all()
-    return {
-        str(r[0]): (Decimal(str(r[1])), None if r[2] is None else Decimal(str(r[2])), r[3])
-        for r in rows
-    }
-
 
 _NOTE = "own-key-engine-money-test fixture"
 OWN_KEY = ("bolna", "pipecat")

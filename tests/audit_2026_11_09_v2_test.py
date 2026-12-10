@@ -33,7 +33,7 @@ from apps.workers.engine_delivery import placed_call_id
 from calevate_shared.engine import ExecutionSnapshot, RecallOutcome
 from calevate_shared.events import TERMINAL_STATUSES
 from sqlalchemy import text
-from tests.thinnest_call_lifecycle_test import _routed_tenant
+from tests.call_fixtures import routed_tenant as _routed_tenant
 
 
 def _engine(answer: dict[str, Any]) -> ThinnestEngine:

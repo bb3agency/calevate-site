@@ -1,9 +1,9 @@
 """Runs an agent's saved test cases against the LIVE agent (`apps/api/teach/test_cases.py`).
 
-Each test is one conversation in the engine's sandboxed test chat: its caller lines are sent
-in order with the session carried between them, and the agent's replies are stored on the
-test for the owner to compare with what they expected. A pause separates messages because
-the engine refuses messages sent faster than a person types (test-chat.md:438-445).
+Each test is one conversation in the test chat on our own model (`agents/own_stack_chat`):
+its caller lines are sent in order with the session carried between them, and the agent's
+replies are stored on the test for the owner to compare with what they expected. A pause
+separates messages so one run's turns do not arrive at our model as a burst.
 """
 
 from __future__ import annotations
@@ -16,16 +16,15 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from apps.api.agents.own_stack_chat import chat_engine
+from apps.api.agents.own_stack_chat import OwnStackChat, chat_engine
 from apps.api.agents.paid_test_calls import agent_test_ref
 from apps.api.agents.test_conversations import can_be_tested
 from apps.api.agents.test_window import send_test_message
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
-from apps.api.engine.test_chat import RunsTestChat
 from apps.api.teach.test_cases import RUN_CASES_JOB, queue_run
 from apps.workers.agent_test_conversations import PAUSE_S
 
@@ -64,7 +63,7 @@ async def _store(
 
 
 async def run_case_lines(
-    engine: RunsTestChat,
+    engine: OwnStackChat,
     ref: str,
     lines: list[str],
     *,
@@ -152,7 +151,9 @@ async def run_agent_test_cases(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             with acting_for(str(agent[0])):
                 engine = get_engine()
         tried_on = chat_engine(engine)
-        if agent is None or not can_be_tested(agent[0], agent[2]) or tried_on is None:
+        # An engine agent of a retired engine (C2) holds no prompt anyone can read back.
+        retired = agent is not None and agent[0] is not None and engine_for(str(agent[0])) is None
+        if agent is None or retired or not can_be_tested(agent[0], agent[2]) or tried_on is None:
             # Nothing can run: every queued test is told so at once.
             unavailable = (
                 await session.execute(

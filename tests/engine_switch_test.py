@@ -39,7 +39,7 @@ from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.ops import engine_gone, engine_switch
 from apps.workers import engine_switch as walk
-from apps.workers import engine_workspaces as jobs
+from apps.workers import moved_engine_agents as jobs
 from apps.workers import pipeline
 from arq import Retry
 from calevate_shared.call_script import CallScript

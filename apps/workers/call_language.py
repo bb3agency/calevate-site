@@ -9,9 +9,7 @@ here widens what the first pass already sends. It runs in the post-call worker, 
 request handler, and is metered at our cost under `ASSIST_FEATURE_CALL_LANGUAGE` by the
 caller (hard rule 7).
 
-The engine cannot be asked for its summary in a given language (ThinnestAI has no field for
-it: create-agent.md:1024-1026, mirror 2026-10-08, and docs.thinnest.ai read 10 Oct 2026),
-so whichever of the two summaries it did not write is produced here.
+Whichever of the two summaries the engine did not write is produced here.
 """
 
 from __future__ import annotations

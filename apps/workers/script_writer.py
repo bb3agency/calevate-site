@@ -558,7 +558,7 @@ def stage_with(
 def _fitted(data: dict[str, Any]) -> ConversationStage:
     """The stage, its instruction cut at a word boundary when it and the pointers the
     compiler adds (`call_script.examples_pointer`, the scenario pointer) would not fit the
-    engine's step detail (`STAGE_DETAIL_MAX`, ThinnestAI's 600 characters)."""
+    engine's step detail (`STAGE_DETAIL_MAX`)."""
     instruction = str(data["instruction"])
     while True:
         try:

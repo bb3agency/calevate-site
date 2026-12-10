@@ -46,10 +46,7 @@ from calevate_shared.call_script import CallScript, compile_call_script
 from calevate_shared.cut_off import UNHEARD_LABEL, likely_cut_off
 from calevate_shared.engine import (
     SARVAM_DEFAULT_LLM,
-    ExecutionListing,
     ExecutionSnapshot,
-    ListingIncompleteReason,
-    VoiceEngine,
     said_notices,
 )
 from calevate_shared.events import (
@@ -103,7 +100,6 @@ from apps.api.billing.caps import (
 )
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
-    TOPUP_FEE_META_KEY,
     MinuteCost,
     TransferredLine,
     client_voice_tier,
@@ -193,7 +189,6 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, get_engine, on_the_jobs_engine, sweeps_every_engine
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.recording_source import EngineRecordingSource
-from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.forwarding.save_number import queue_if_booked
 from apps.api.forwarding.testing import (
     claim_inbound_call,
@@ -216,7 +211,6 @@ from apps.api.teach.pinned import list_pinned, pairs_of
 from apps.api.team_alerts import service as team_alerts
 from apps.api.tenancy.business_copy import capabilities_for
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
-from apps.api.tenancy.engine_workspace import engine_has_workspaces, workspace_for_tenant
 from apps.workers import (
     call_language,
     call_timeline,
@@ -233,7 +227,6 @@ from apps.workers.after_call_callbacks import (
 )
 from apps.workers.caller_evidence import brief_texts, without_borrowed
 from apps.workers.caller_name import self_names, without_self_names
-from apps.workers.engine_charges import reconcile_call_charge
 from apps.workers.engine_delivery import (
     UNSTATED_STATUS,
     FindsPlacedCalls,
@@ -278,7 +271,6 @@ from apps.workers.storage import (
     copy_recording,
     payload_key,
 )
-from apps.workers.workspace_walk import WalkReport, walk_workspaces
 
 log = get_logger(__name__)
 
@@ -417,7 +409,7 @@ async def _resolve_agent(
 
 #: A route switched off AFTER the call began: the call was taken by an agent we still owned,
 #: so it is ours to record. A publish that recreates an agent retires the old copy's route
-#: once no call is connected (`engine_workspaces.retire_moved_engine_agent`) and concluding
+#: once no call is connected and concluding
 #: an experiment retires its arms' routes at once (`agents/experiments.py`); the results of a
 #: call that had just ended are still on their way then, and the poller re-reads them later.
 #: `updated_at` is the instant the route went inactive: the writers of a route's other columns
@@ -964,7 +956,7 @@ async def _upsert_call_row(
         )
         if engine_agent_ref:
             # The inbound line whose engine agent took the call (D-997), from the route,
-            # which keeps a line's earlier refs after a workspace move recreated it.
+            # which keeps a line's earlier refs after a publish recreated it.
             await session.execute(
                 text(_STAMP_LINE_SQL),
                 {"cid": resolved_id, "ref": engine_agent_ref, "tid": tenant_id},
@@ -1924,21 +1916,6 @@ async def _run_post_call_stages(
     if _owes_usage(snapshot):
         with span("pipeline.meter", call_id=str(call_id)) as stage:
             set_span_attributes(stage, usage_row_count=await _meter(tenant_id, call_id, snapshot))
-
-    # STEP 5b — what the engine says it charged, recorded once and reconciled against the
-    # metering above (an engine priced by attested minute; never a cost of record, D-690).
-    if snapshot.engine_charged_inr is not None:
-        with span("pipeline.reconcile_charge", call_id=str(call_id)) as stage:
-            set_span_attributes(
-                stage,
-                outcome=await reconcile_call_charge(
-                    tenant_id,
-                    call_id,
-                    snapshot.engine_charged_inr,
-                    engine=snapshot.engine,
-                    billing=snapshot.billing,
-                ),
-            )
 
     # STEP 5c — owner insights: knowledge gaps and mistakes on real calls. AFTER the lead and
     # the meter, and isolated, so a defect in a string check (a bad pattern, a turn shape it
@@ -3095,9 +3072,9 @@ async def _claim_without_action(
     """The first agent turn the caller heard that says something was done, when nothing
     on this call did anything: no completed action, no call back booked, no opt-out (D-749).
 
-    On ThinnestAI nothing filters what the model says during a call, so this is where an
-    owner learns their agent told a caller "your order is recorded" with no action behind
-    it. Nothing is looked up when no turn makes such a claim.
+    Nothing filters what the model says during a call, so this is where an owner learns their agent
+    told a caller "your order is recorded" with no action behind it. Nothing is looked up when no
+    turn makes such a claim.
     """
     unheard = set(likely_cut_off(snapshot.transcript))
     claim = None
@@ -4975,27 +4952,19 @@ def _own_model_rows(
     """OUR model's cost on a call that answered on our own key (D-764): the call's tokens
     (`ExecutionSnapshot.llm_usage`, which the engine counts for our own key too) per
     thousand, at the model's billable price. Google bills us directly, so nothing of this is
-    in the engine's minute. The call's post-call summary and field extraction are not in
-    these tokens and are not on our key: ThinnestAI runs them on its own light model on its
-    own account (snapshots/2026-10-18/pages/api-reference/calls/get-call.md:1180-1181;
-    ThinnestAI email of 18 Oct 2026, VENDOR-STATED), so no cost of ours is owed for them.
-    While `thinnest_early_answers` is on, this cost is a LOWER BOUND: a reply started early
-    and discarded because the caller kept talking is billed to our Google key but is not in
-    `usage.inputTokens` (VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md` §25.0,
-    D-852).
+    in the engine's minute.
 
-    Input Google served from its prompt cache is its own `llm_10ktok_cached_in` row at the
-    attested cached rung (D-817, the call-side twin of D-816's `ai_assist_10ktok_cached_in`):
-    `cachedInputTokens` is "How many of `inputTokens` the provider served from its cache",
-    null when the provider reports none (get-call.md:1201-1207), and `inputTokens` includes
-    them (:1189-1194). Only when BOTH a count was reported and a rung is attested; otherwise
-    every input token is priced at the input rate, which is what the invoice says when
-    nothing is known to be cheaper (hard rule 7). `llm_ktok_in` is written either way, with
-    the uncached remainder, because the prompt-size floor samples a call by that row
-    (`billing/own_model_prompt`). A model with no billable price meters its tokens with no
-    cost and alarms, as an unattested minute does; a call the engine counted no tokens for
-    (a missed call, a forward, our loop's call the caller left during its opening, which
-    reports zeros rather than nothing) writes nothing.
+    Input Google served from its prompt cache is its own `llm_10ktok_cached_in` row at the attested
+    cached rung (D-817, the call-side twin of D-816's `ai_assist_10ktok_cached_in`):
+    `CallLlmUsage.cached_input_tokens` is how many of the input tokens were served from the cache,
+    None when none is reported, and the input count includes them. Only when BOTH a count was
+    reported and a rung is attested; otherwise every input token is priced at the input rate, which
+    is what the invoice says when nothing is known to be cheaper (hard rule 7). `llm_ktok_in` is
+    written either way, with the uncached remainder, because the prompt-size floor samples a call by
+    that row (`billing/own_model_prompt`). A model with no billable price meters its tokens with no
+    cost and alarms, as an unattested minute does; a call the engine counted no tokens for (a missed
+    call, a forward, our loop's call the caller left during its opening, which reports zeros rather
+    than nothing) writes nothing.
 
     No other row is written at a quantity of zero either: `_ROW_COST_SQL` reads a zero-qty
     row as a whole-leg row, so `llm_ktok_out` at no tokens would cost the call a thousand
@@ -5128,10 +5097,9 @@ def _engine_minute_voice_tier(
 ) -> VoiceTier:
     """The client rung for a call on an engine priced by attested minute (D-681).
 
-    A rate key that is not sold (a band withdrawn from offer under a live agent, or the
-    workspace-keys rate) still bills — the call happened — at the CLEAR rung, the cheaper
-    one: a call we cannot place on a sold band is never charged the dearer rate. Alarmed,
-    because the agent should have been refused at publish.
+    A rate key that is not sold (a rate withdrawn from offer under a live agent) still bills — the
+    call happened — at the CLEAR rung, the cheaper one: a call we cannot place on a sold band is
+    never charged the dearer rate. Alarmed, because the agent should have been refused at publish.
     """
     tier = client_voice_tier(engine, rate_key)
     if tier is not None:
@@ -5476,9 +5444,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 "llm_model_source": llm.source,
                 # An engine priced by attested minute (D-678): which rate, how many billed
                 # minutes after the pulse, and the figure — or `null` when it was unpriced.
-                # `topup_fee` is the wallet fee the cost includes; a row without it was
-                # metered before the fee was added and is restated by
-                # `engine_charges.restate_minutes_without_fee`.
                 **(
                     {
                         "engine_rate_key": minute_cost.rate_key,
@@ -5495,11 +5460,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                                 else None,
                             }
                             if minute_cost.line_minutes
-                            else {}
-                        ),
-                        **(
-                            {TOPUP_FEE_META_KEY: str(minute_cost.topup_fee)}
-                            if minute_cost.topup_fee is not None
                             else {}
                         ),
                     }
@@ -6865,7 +6825,7 @@ _OUTSTANDING_CALLS_SQL = (
 # the upsert's terminal guard lets only its `completed` replace `failed`.
 
 #: How long a placeholder row is left before the engine is asked. A dial that went out rings
-#: at once (we never book one for later, `engine/thinnest.start_outbound_call`), and a
+#: at once (we never book one for later), and a
 #: response is lost to a request timeout measured in seconds, so ten minutes is long past
 #: both. The same wait the outstanding probe gives a call before asking.
 UNCONFIRMED_DIAL_PROBE_AFTER = OUTSTANDING_PROBE_AFTER
@@ -6903,21 +6863,12 @@ async def _placed_call_handle(
     engine: FindsPlacedCalls, tenant_id: UUID, call_id: UUID
 ) -> str | None:
     """The engine's handle for the call placed under `call_id`, or None when it holds none.
-
-    Asked in the client's own workspace and in the developer workspace, because a dial goes
-    out from either: the client's agents from its own, a trial-line test call and an agent
-    published before D-693 from ours. The search is by our own unique call id, so the
-    developer workspace cannot answer with another client's call."""
+    The search is by our own unique call id, so no other client's call can answer it."""
     async with tenant_session(tenant_id) as session:
         agent_ref = await session.scalar(
             text("SELECT engine_agent_ref FROM calls WHERE id = :id"), {"id": call_id}
         )
-    for scope in dict.fromkeys([await workspace_for_tenant(tenant_id), None]):
-        with in_workspace(scope):
-            handle = await engine.find_placed_call(str(call_id), agent_ref=agent_ref)
-        if handle is not None:
-            return handle
-    return None
+    return await engine.find_placed_call(str(call_id), agent_ref=agent_ref)
 
 
 async def _settle_lost_dial(
@@ -7259,23 +7210,9 @@ LISTING_OVERLAP = timedelta(minutes=10)
 #: listed, because a listing is newest first and a page cap would cut the oldest calls.
 LISTING_CATCH_UP_MAX = OUTSTANDING_PROBE_HORIZON
 
-# When the last listing tick heard every workspace, as epoch seconds. A hint in Redis: a lost
+# When the last listing tick heard the engine, as epoch seconds. A hint in Redis: a lost
 # key falls back to `LISTING_WINDOW`, which is how the sweep always ran.
 _LISTING_HEARD_KEY = "calevate:reconcile:listing-heard:{engine}"
-
-
-class EngineNotAnsweringError(Exception):
-    """The workspace walk stopped because the engine stopped answering (`OutageStreak`)."""
-
-
-class _ListingWalk:
-    """What one listing walk could not read. `unreadable` counts workspaces that raised."""
-
-    __slots__ = ("streak", "unreadable")
-
-    def __init__(self) -> None:
-        self.streak = OutageStreak()
-        self.unreadable = 0
 
 
 async def _listing_since(engine_name: str, now: datetime) -> tuple[datetime, bool]:
@@ -7319,77 +7256,6 @@ async def _remember_listing_heard(engine_name: str, at: datetime) -> None:
         log.warning("reconciliation_watermark_unwritable", extra={"error": type(exc).__name__})
 
 
-async def _listing_over_workspaces(
-    engine: VoiceEngine, since: datetime, *, walk_state: _ListingWalk | None = None
-) -> ExecutionListing:
-    """`list_executions` over every workspace an engine with customer workspaces runs calls
-    in (D-693): the developer workspace, then each client's own, bounded and resumable
-    (`workers/workspace_walk.py`). A walk that left workspaces for a later tick is reported
-    incomplete, so the alert below says so. Unchanged on every other engine.
-
-    Raises `EngineNotAnsweringError` once `OUTAGE_STOP_AFTER` workspaces in a row went
-    unanswered: a hundred workspaces at a ten-second timeout each is past `job_timeout`,
-    and the caller reports the outage once instead of a workspace alarm per tick."""
-    state = walk_state or _ListingWalk()
-    if not engine_has_workspaces(engine.name):
-        try:
-            return await engine.list_executions(since=since)
-        except Exception:
-            state.unreadable += 1
-            raise
-    snapshots: list[ExecutionSnapshot] = []
-    complete = True
-    reason: ListingIncompleteReason | None = None
-    pages = 0
-    walk = WalkReport()
-    unreadable: list[str] = []
-    async for visit in walk_workspaces("executions", report=walk):
-        try:
-            with in_workspace(visit.workspace):
-                part = await engine.list_executions(since=since)
-        except Exception as exc:
-            # Kept inside the visit: the walk's cursor moves past a workspace only once the
-            # body returns, so an escaping error would discard every other workspace's rows
-            # and put this one first again on every tick.
-            label = visit.workspace or "developer"
-            log.warning(
-                "reconciliation_workspace_unreadable",
-                extra={"workspace": label, "engine": engine.name, "error": type(exc).__name__},
-            )
-            state.unreadable += 1
-            state.streak.failed(exc)
-            if state.streak.stopped:
-                raise EngineNotAnsweringError from exc
-            unreadable.append(f"{label} ({type(exc).__name__})")
-            complete = False
-            reason = reason or "partial_fan_out"
-            continue
-        state.streak.answered()
-        snapshots.extend(part.snapshots)
-        complete = complete and part.complete
-        reason = reason or part.incomplete_reason
-        pages += part.pages_fetched
-    if walk.deferred:
-        complete = False
-        reason = reason or "page_cap_reached"
-    if unreadable:
-        alert(
-            "WORKER_DELIVERY",
-            "reconciliation_workspace_unreadable",
-            detail=(
-                f"{len(unreadable)} workspace(s) could not be listed and are read again on a "
-                f"later tick; the others were reconciled: {', '.join(unreadable[:10])}"
-            ),
-            engine=engine.name,
-        )
-    return ExecutionListing(
-        snapshots=snapshots,
-        complete=complete,
-        incomplete_reason=None if complete else reason,
-        pages_fetched=max(1, pages),
-    )
-
-
 @sweeps_every_engine
 async def reconcile_executions(ctx: dict[str, Any]) -> str:
     """The guarantee of record (D-31), not a safety net.
@@ -7424,16 +7290,15 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
     does not hold the id for an hour while the window moves past the execution.
 
     AN ENGINE THAT IS NOT ANSWERING is one alarm per tick (`reconciliation_fetch_failed`),
-    and the window does not move while it lasts: the next tick that hears every workspace
-    lists from where the last one that did left off (`_listing_since`), up to
+    and the window does not move while it lasts: the next tick that hears the engine lists
+    from where the last one that did left off (`_listing_since`), up to
     `LISTING_CATCH_UP_MAX`.
     """
     engine = get_engine()
     now = datetime.now(UTC)
     since, capped = await _listing_since(engine.name, now)
-    walk_state = _ListingWalk()
     try:
-        listing = await _listing_over_workspaces(engine, since, walk_state=walk_state)
+        listing = await engine.list_executions(since=since)
     except Exception as exc:  # engine down: the next tick retries, from the same `since`
         alert(
             "WORKER_DELIVERY",
@@ -7441,15 +7306,14 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
             detail=(
                 "the voice platform is not answering; calls are listed again from the last "
                 "tick that heard it once it answers"
-                if isinstance(exc, EngineNotAnsweringError) or engine_unavailable(exc)
+                if engine_unavailable(exc)
                 else type(exc).__name__
             ),
             engine=engine.name,
             episode=engine.name,
         )
         return "engine_unavailable"
-    if walk_state.unreadable == 0:
-        await _remember_listing_heard(engine.name, now)
+    await _remember_listing_heard(engine.name, now)
     if capped:
         alert(
             "WORKER_DELIVERY",
@@ -7527,7 +7391,7 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
                     "engine_agent_ref": snapshot.engine_agent_ref,
                     "source": "reconciliation",
                     # The row itself, sealed, for an engine that cannot serve every call
-                    # by id (an inbound ThinnestAI call); `{}` for every other engine.
+                    # by id (`engine_delivery.seal_listing`); `{}` for every other engine.
                     **seal_listing(engine, snapshot),
                 },
                 job_id=job_id_for(INGEST_JOB, engine.name, snapshot.engine_call_id, "reconcile"),

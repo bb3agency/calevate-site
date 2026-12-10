@@ -254,15 +254,11 @@ def _version(path: Path) -> tuple[CallScript | None, str | None]:
     return CallScript.model_validate(raw.get("script", raw)), None
 
 
-async def _agent(
-    args: argparse.Namespace, vendor: str, version: Path | None = None
-) -> AgentUnderTest:
+async def _agent(args: argparse.Namespace, version: Path | None = None) -> AgentUnderTest:
     script, prompt = _version(version) if version is not None else (None, None)
     if args.holder:
-        return await holder_agent(args.holder, vendor=vendor, script=script, prompt=prompt)
-    return fixture_agent(
-        args.fixture, vendor=vendor, script=script, prompt=prompt, language=args.language
-    )
+        return await holder_agent(args.holder, script=script, prompt=prompt)
+    return fixture_agent(args.fixture, script=script, prompt=prompt, language=args.language)
 
 
 # --- output -----------------------------------------------------------------------------------
@@ -316,7 +312,6 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--write-baseline", action="store_true", help="store the recorded score as the CI baseline"
     )
-    p.add_argument("--vendor-rules", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--runs", type=int, default=1, help="live runs of each persona")
     p.add_argument(
         "--gate",
@@ -377,11 +372,6 @@ async def calibrate_counter() -> int:
 
 
 async def run(args: argparse.Namespace) -> int:
-    vendor = ""
-    if args.vendor_rules:
-        from scripts.register_eval import vendor_rules
-
-        vendor = vendor_rules()
     live: Live | None = None
     if args.calibrate_counter:
         return await calibrate_counter()
@@ -397,7 +387,7 @@ async def run(args: argparse.Namespace) -> int:
 
     if args.compare and live is None:
         a_dir, b_dir = args.compare
-        base = fixture_agent(args.fixture, vendor=vendor)
+        base = fixture_agent(args.fixture)
         a, b = recorded_card(a_dir, base), recorded_card(b_dir, base)
         text = sc.render_compare(a, b, names=(a_dir.name, b_dir.name))
         return _emit(args, text, f"compare-{a_dir.name}-{b_dir.name}")
@@ -409,7 +399,7 @@ async def run(args: argparse.Namespace) -> int:
             spent = Decimal(0)
             notes: list[str] = []
             for version in args.compare:
-                agent = await _agent(args, vendor, version)
+                agent = await _agent(args, version)
                 record = args.record / version.stem if args.record else None
                 card, recs, cost, more = await live_card(
                     agent,
@@ -431,7 +421,7 @@ async def run(args: argparse.Namespace) -> int:
             text += f"\n- Spent about ₹{spent:.2f} on {live.model}.\n"
             text += "".join(f"- {n}\n" for n in notes)
             return _emit(args, text, f"live-compare-{names[0]}-{names[1]}")
-        agent = await _agent(args, vendor)
+        agent = await _agent(args)
         cards, cost, notes = await live_runs(agent, args, live)
         card = cards[0]
         card = sc.Scorecard(card.holder, card.personas, (*notes, f"Spent about ₹{cost:.2f}."))
@@ -458,7 +448,7 @@ async def run(args: argparse.Namespace) -> int:
         emitted = _emit(args, text, f"live-{agent.holder}", tally=counted)
         return status or emitted
 
-    agent = fixture_agent(args.fixture, vendor=vendor)
+    agent = fixture_agent(args.fixture)
     directory = args.recorded or recorded_dir(args.fixture)
     card = recorded_card(directory, agent)
     if args.write_baseline and (args.fixture != DEFAULT_FIXTURE or args.recorded):

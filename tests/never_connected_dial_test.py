@@ -3,8 +3,7 @@
 `agents.service.dispatch_call` writes the intent row under our placeholder id and `queued`;
 the engine's record adopts it (`pipeline._ADOPT_UNCONFIRMED_DIAL_SQL`). A row nothing adopts
 is settled by `pipeline.reconcile_outstanding_calls`: the engine is asked by the reference
-we placed the call under (`GET /calls?reference=`, thinnest-findings/mirror/snapshots/
-2026-10-29/pages/api-reference/calls/list-calls.md:484-493), and a call it holds is
+we placed the call under (`FindsPlacedCalls.find_placed_call`), and a call it holds is
 re-driven through the ingest while none closes the row `failed` / `dial_lost`.
 """
 
@@ -14,23 +13,19 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents import service as agents_service
 from apps.api.agents.service import unconfirmed_engine_call_id
-from apps.api.core.errors import ProblemError
 from apps.api.crm.service import NOT_PLACED_WORDS, get_call
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import dial_lines
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
-from apps.api.engine.thinnest_workspace import current_workspace, in_workspace
 from apps.workers import pipeline
 from apps.workers.engine_delivery import FindsPlacedCalls
 from sqlalchemy import text
-from tests.thinnest_call_lifecycle_test import _routed_tenant
+from tests.call_fixtures import routed_tenant as _routed_tenant
 
 
 class _Finder(FakeEngine):
@@ -39,11 +34,11 @@ class _Finder(FakeEngine):
     def __init__(self, answer: str | Exception | None = None) -> None:
         super().__init__()
         self.answer = answer
-        self.asked: list[tuple[str, str | None]] = []
+        self.asked: list[str] = []
         self.before_answer: Any = None
 
     async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
-        self.asked.append((reference, current_workspace()))
+        self.asked.append(reference)
         if self.before_answer is not None:
             await self.before_answer()
         if isinstance(self.answer, Exception):
@@ -134,7 +129,7 @@ async def test_an_old_dial_the_engine_never_placed_is_closed_as_not_connected(
 
     result, queued = await _sweep(monkeypatch, engine, tenant_id)
 
-    assert engine.asked == [(str(call_id), None)]
+    assert engine.asked == [str(call_id)]
     assert await _row(tenant_id, call_id) == (
         unconfirmed_engine_call_id(call_id),
         "failed",
@@ -302,7 +297,7 @@ async def test_one_accounts_sweep_never_closes_another_accounts_dial(
 
         await _sweep(monkeypatch, engine, tenant_id)
 
-        assert [asked for asked, _ in engine.asked] == [str(ours)]
+        assert engine.asked == [str(ours)]
         assert (await _row(other_id, theirs))[1] == "queued"
         # The close itself, run in the wrong account's session, reaches nothing.
         async with tenant_session(tenant_id) as session:
@@ -317,78 +312,3 @@ async def test_one_accounts_sweep_never_closes_another_accounts_dial(
             await session.execute(
                 text("UPDATE calls SET status = 'completed' WHERE status = 'queued'")
             )
-
-
-async def test_the_engine_is_asked_in_the_clients_workspace_and_ours(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def _workspace(_tenant: uuid.UUID) -> str:
-        return "org_client1"
-
-    monkeypatch.setattr(pipeline, "workspace_for_tenant", _workspace)
-    engine = _Finder(answer=None)
-    call_id = uuid7()
-
-    assert await pipeline._placed_call_handle(engine, uuid7(), call_id) is None
-    assert engine.asked == [(str(call_id), "org_client1"), (str(call_id), None)]
-
-    engine.answer = "out_9@org_client1"
-    engine.asked.clear()
-    assert await pipeline._placed_call_handle(engine, uuid7(), call_id) == "out_9@org_client1"
-    assert engine.asked == [(str(call_id), "org_client1")]
-
-
-# --- the adapter's search by reference ---------------------------------------------------
-
-
-def _engine(answer: httpx.Response, seen: list[httpx.Request]) -> ThinnestEngine:
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return answer
-
-    return ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(
-            base_url=BASE_URL,
-            headers={"Authorization": "Bearer ta_live_test"},
-            transport=httpx.MockTransport(handler),
-        ),
-    )
-
-
-async def test_the_adapter_searches_calls_by_our_reference() -> None:
-    seen: list[httpx.Request] = []
-    ours = str(uuid.uuid4())
-    engine = _engine(
-        httpx.Response(200, json={"items": [{"id": "out_1", "reference": ours}]}), seen
-    )
-    assert isinstance(engine, FindsPlacedCalls)
-
-    with in_workspace("org_client1"):
-        assert await engine.find_placed_call(ours) == "out_1@org_client1"
-
-    assert seen[0].method == "GET"
-    assert seen[0].url.path.endswith("/calls")
-    assert seen[0].url.params["reference"] == ours
-    assert seen[0].headers["Thinnest-Workspace"] == "org_client1"
-
-
-async def test_the_adapter_reports_no_call_only_on_an_empty_page() -> None:
-    engine = _engine(httpx.Response(200, json={"items": [], "nextCursor": None}), [])
-    assert await engine.find_placed_call(str(uuid.uuid4())) is None
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        {"nextCursor": None},
-        {"items": [{"id": "out_1", "reference": "LSQ-42"}]},
-        {"items": [{"reference": "REF"}]},
-        {"items": ["out_1"]},
-    ],
-)
-async def test_an_answer_the_adapter_cannot_vouch_for_is_refused(answer: dict[str, Any]) -> None:
-    engine = _engine(httpx.Response(200, json=answer), [])
-    with pytest.raises(ProblemError) as raised:
-        await engine.find_placed_call("REF")
-    assert raised.value.code == "engine_bad_response"

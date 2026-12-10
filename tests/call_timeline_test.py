@@ -12,7 +12,6 @@ import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.crm import service as crm_service
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import parse_quality, parse_timeline
 from apps.workers import call_timeline
 from arq import Retry
 from calevate_shared.engine import ExecutionSnapshot
@@ -204,99 +203,3 @@ async def test_a_quality_record_from_before_d902_still_reads() -> None:
         )
         detail = await crm_service.get_call(session, call_id)
     assert detail.quality is not None and detail.quality.reply_ms_median == 700
-
-
-# ------------------------------------------------- the adapter's reading of the wire shapes
-
-
-def test_answer_time_and_knowledge_turns_are_read_and_old_calls_have_no_answer() -> None:
-    """`CallQuality` of https://app.thinnest.ai/openapi.json, read 27 Oct 2026."""
-    quality = parse_quality(
-        {
-            "turns": 4,
-            "responseMs": {"median": 900, "p90": 1200, "max": 1500},
-            "answerMs": {"median": 1400, "p90": 2100, "max": 2600},
-            "knowledgeTurns": 2,
-        }
-    )
-    assert quality is not None
-    assert (quality.answer_ms_median, quality.answer_ms_p90, quality.answer_ms_max) == (
-        1400,
-        2100,
-        2600,
-    )
-    assert quality.reply_ms_median == 900 and quality.knowledge_turns == 2
-
-    before = parse_quality({"turns": 4, "responseMs": {"median": 900}, "answerMs": None})
-    assert before is not None and before.answer_ms_median is None
-    assert before.knowledge_turns is None
-
-
-def test_a_timeline_is_read_in_turn_order_with_missing_steps_null() -> None:
-    split = {
-        "waitBeforeDecisionMs": 600,
-        "recogniserMs": None,
-        "earCheckMs": None,
-        "modelFirstSentenceMs": 1500,
-        "voiceMs": 380,
-    }
-    row = {
-        "turn": 2,
-        "callerStoppedAtMs": 9000,
-        "modelAskedMs": -120,
-        "firstAudioMs": 1200,
-        "firstAudioKind": "filler",
-        "answerAudioMs": 2400,
-        "answerAudioEstimated": True,
-        "split": split,
-    }
-    timeline = parse_timeline(
-        {
-            "v": 1,
-            "turns": [
-                row,
-                {**row, "turn": 1, "firstAudioKind": "speech", "answerAudioEstimated": None},
-                {"turn": None},
-            ],
-        }
-    )
-    assert timeline is not None
-    assert [t.turn for t in timeline.turns] == [1, 2]
-    second = timeline.turns[1]
-    assert second.model_asked_ms == -120 and second.answer_estimated
-    assert second.recogniser_ms is None and second.ear_check_ms is None
-    assert second.wait_before_decision_ms == 600
-    first = timeline.turns[0]
-    assert first.first_sound_kind is None and first.answer_estimated is False
-    assert parse_timeline(None) is None
-
-
-def test_the_moments_behind_the_split_are_read_and_null_off_ear() -> None:
-    """`CallTimelineTurn`'s moments (snapshots/2026-10-28/openapi.json, D-911): the three Ear
-    ones are null on a timer turn; the turn decided and the answer text are on every turn."""
-    ear = {
-        "turn": 1,
-        "earPausedMs": 480,
-        "transcriptMs": 520,
-        "judgeDecidedMs": 730,
-        "turnDecidedMs": 735,
-        "modelAskedMs": -40,
-        "answerTextMs": 1600,
-    }
-    timer = {**ear, "turn": 2, "earPausedMs": None, "transcriptMs": None, "judgeDecidedMs": None}
-    timeline = parse_timeline({"v": 1, "turns": [ear, timer]})
-    assert timeline is not None
-    first, second = timeline.turns
-    assert (
-        first.pause_called_ms,
-        first.final_words_ms,
-        first.check_decided_ms,
-        first.turn_decided_ms,
-        first.answer_text_ms,
-    ) == (480, 520, 730, 735, 1600)
-    assert (second.pause_called_ms, second.final_words_ms, second.check_decided_ms) == (
-        None,
-        None,
-        None,
-    )
-    assert (second.turn_decided_ms, second.answer_text_ms) == (735, 1600)

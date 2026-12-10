@@ -10,8 +10,8 @@ module holds both so every sweep and job reads one rule rather than its own copy
   clear, and a 5xx are the platform failing; a 4xx is its verdict on our request and is
   never read as an outage.
 * `OutageStreak` stops a sweep that has reached a platform which is not answering. Every
-  request costs up to `vendor_http.REQUEST_TIMEOUT_S`, and the sweeps that walk calls,
-  workspaces or webhook endpoints make one request per item, serially: two hundred items
+  request costs up to `vendor_http.REQUEST_TIMEOUT_S`, and the sweeps that walk calls or
+  agents make one request per item, serially: two hundred items
   at ten seconds each is past `WorkerSettings.job_timeout`, where arq kills the tick with
   whatever it had not yet written (set-asides, cursors, the alarm). Stopping after a few
   failures in a row keeps the tick inside its budget and leaves the rest for the next tick,

@@ -36,7 +36,6 @@ from dataclasses import replace
 from typing import Any, Final, cast
 from uuid import UUID
 
-import httpx
 from calevate_shared.call_script import CallScript
 from calevate_shared.engine import VoiceEngine
 from calevate_shared.languages import find_language
@@ -46,7 +45,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import script_proposals, test_fixes, trial_results
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.mistake_fixes import DRAFT_OPEN_CODE, Holder, read_holder
-from apps.api.agents.own_stack_chat import chat_engine
+from apps.api.agents.own_stack_chat import OwnStackChat, chat_engine
 from apps.api.agents.paid_test_calls import agent_test_ref
 from apps.api.agents.service import AgentRow, in_call_model
 from apps.api.agents.specimen_scenarios import specimen_scenarios
@@ -103,10 +102,9 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
-from apps.api.engine import acting_for, get_engine
-from apps.api.engine.catalogue import HoldsCatalogue
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
-from apps.api.engine.test_chat import RunsTestChat, TestChatMode, TestChatTool
+from apps.api.engine.test_chat import TestChatMode, TestChatTool
 from apps.workers.agent_test_ai import (
     conversation_text,
     generate_scenarios,
@@ -137,8 +135,7 @@ log = get_logger(__name__)
 JOB_NAME: Final = RUN_JOB
 IMPROVE_JOB_NAME: Final = IMPROVE_JOB
 
-#: Seconds between messages: the engine answers 429 to "messages sent faster than a person
-#: types" (test-chat.md:438-445) without saying how fast that is.
+#: Seconds between messages, so one run's turns do not arrive at our model as a burst.
 PAUSE_S: Final = 4.0
 
 #: Why AI help could not do its part, by the refusal's code (`extraction.assist_unavailable`
@@ -426,7 +423,7 @@ async def new_test_set(
 
 
 async def talk(
-    engine: RunsTestChat,
+    engine: OwnStackChat,
     *,
     agent_id: UUID,
     engine_agent_ref: str,
@@ -484,8 +481,8 @@ async def talk(
 
 def run_channel(modes: set[TestChatMode | None], *, run_id: UUID) -> TestChannel:
     """The channel a try's results are filed under, from the modes its turns ran in (D-847).
-    Call mode asked for and not confirmed is filed as call mode, what was asked: the vendor
-    states every call-mode answer includes `mode`, so an unconfirmed one is logged for us."""
+    A turn that names no mode, or a try whose turns disagree, is filed as call mode and
+    logged for us: every turn of our own harness names its mode."""
     if None in modes or len(modes) > 1:
         log.warning(
             "agent_tests_mode_unconfirmed",
@@ -495,9 +492,8 @@ def run_channel(modes: set[TestChatMode | None], *, run_id: UUID) -> TestChannel
 
 
 async def agent_in_call_model(tenant_id: UUID, agent_id: UUID, engine: VoiceEngine) -> str | None:
-    """The in-call model of the agent under test, by a name that says its maker where one
-    can be read: our own model's id, else the engine model's label from its catalogue. None
-    for the engine's own default, whose maker is not published."""
+    """The in-call model of the agent under test, by our own model's id. None for the engine's
+    own default, whose maker is not published."""
     async with tenant_session(tenant_id) as session:
         row = (
             (
@@ -511,16 +507,7 @@ async def agent_in_call_model(tenant_id: UUID, agent_id: UUID, engine: VoiceEngi
         )
     if row is None:
         return None
-    model = in_call_model(cast(AgentRow, dict(row)), engine=engine)
-    if model is None or model_family(model) is not None or not isinstance(engine, HoldsCatalogue):
-        return model
-    try:
-        catalogue = await engine.read_catalogue()
-    except (ProblemError, httpx.HTTPError) as unread:
-        # The judge then keeps the account's leg: an unread name is an unknown family.
-        log.info("agent_tests_model_unread", extra={"error": type(unread).__name__})
-        return model
-    return next((m.label for m in catalogue.models if m.model_id == model), model)
+    return in_call_model(cast(AgentRow, dict(row)), engine=engine)
 
 
 def judge_entry(judged: Judged | None) -> dict[str, Any]:
@@ -739,7 +726,9 @@ async def run_agent_test_conversations(
     with acting_for(str(own_ref)) if own_ref is not None else nullcontext():
         engine = get_engine()
     tried_on = chat_engine(engine)
-    if tried_on is None or not can_be_tested(own_ref, agent_status):
+    # An engine agent of a retired engine (C2) holds no prompt anyone can read back.
+    retired = own_ref is not None and engine_for(str(own_ref)) is None
+    if tried_on is None or retired or not can_be_tested(own_ref, agent_status):
         await _finish(tenant_id, run_id, status="failed", results=None, failure="unavailable")
         return "failed"
     try:

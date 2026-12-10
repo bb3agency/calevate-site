@@ -22,7 +22,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import pipeline
 from calevate_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
-from tests.thinnest_call_lifecycle_test import _routed_tenant
+from tests.call_fixtures import routed_tenant as _routed_tenant
 
 # --- X1-01 ----------------------------------------------------------------------------
 

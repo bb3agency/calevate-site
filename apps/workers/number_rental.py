@@ -64,7 +64,6 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -77,7 +76,6 @@ from sqlalchemy import text
 
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.billing.cost_attestations import ENGINE_NUMBER_RENT_SUBJECTS, attested_cost
-from apps.api.billing.engine_minutes import wallet_topup_fee
 from apps.api.billing.number_rental import (
     collect_number_rental,
     ist_date,
@@ -87,17 +85,9 @@ from apps.api.billing.number_rental import (
     today_ist,
 )
 from apps.api.billing.service import current_billing_month
-from apps.api.campaigns.engine_numbers import (
-    alarm_lapsed_business_details,
-    engine_number_provider,
-    is_platform_line,
-    price_recorded_number,
-    read_business_details,
-    reconcile_engine_number_attachments,
-)
+from apps.api.campaigns.engine_numbers import is_platform_line, price_recorded_number
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.core.alerting import alert
-from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -120,9 +110,8 @@ _LIVE_BOUGHT = (
     "FROM phone_numbers WHERE engine_owned AND released_at IS NULL ORDER BY created_at, id"
 )
 
-#: The engine whose own console rents each number provider's numbers (ThinnestAI, D-691).
-#: Such a number carries no USD quote: the engine charges its rent from the wallet, so it is
-#: metered at the operator-attested rent with the wallet's top-up fee (D-840).
+#: The engine whose account rents each number provider's numbers. Such a number carries no USD
+#: quote, so it is metered at the operator-attested monthly rent (D-840).
 _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
     provider: engine
     for engine, provider in ENGINE_NUMBER_PROVIDER.items()
@@ -130,17 +119,15 @@ _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
 }
 
 
-async def _console_rent(provider: str) -> tuple[Decimal, Decimal] | None:
-    """The attested monthly rent and the wallet fee for a number rented in an engine's own
-    console, now; None while either is unattested."""
+async def _console_rent(provider: str) -> Decimal | None:
+    """The attested monthly rent of a number an engine rents for us, now; None while it is
+    unattested."""
     engine = _CONSOLE_ENGINE_OF_PROVIDER[provider]
-    at = datetime.now(UTC)
     async with untenanted_session() as session:
-        rent = await attested_cost(session, subject=ENGINE_NUMBER_RENT_SUBJECTS[engine], at=at)
-        fee = await wallet_topup_fee(session, engine=engine, at=at)
-    if rent is None or fee is None:
-        return None
-    return rent.value, fee
+        rent = await attested_cost(
+            session, subject=ENGINE_NUMBER_RENT_SUBJECTS[engine], at=datetime.now(UTC)
+        )
+    return None if rent is None else rent.value
 
 
 #: The directory, and the only statement in this module that runs as the admin role.
@@ -187,7 +174,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
     """Write one `number_rental` usage event per bought number for the current IST month."""
     month = current_billing_month()
     tenants = await _directory()
-    rents: dict[str, tuple[Decimal, Decimal] | None] = {}
+    rents: dict[str, Decimal | None] = {}
     metered = replayed = unpriced = failed = probed = 0
     # Budgeted and resumed (`fleet_walk`), each tenant read and metered in one step: past
     # `job_timeout` arq cancels the tick and never retries it, so the newest accounts (last in
@@ -221,8 +208,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
                         "rental on file, so its recurring cost is not being recorded. It is "
                         "still being charged to us every month."
                         + (
-                            " Attest the number rent and the wallet top-up fee in the ops "
-                            "engine-minute panel."
+                            " Attest the number rent in the ops engine-minute panel."
                             if console
                             else ""
                         )
@@ -238,8 +224,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
                             tenant_id=tenant_id,
                             number_id=number_id,
                             month=month,
-                            inr_per_month=rent[0],
-                            topup_fee=rent[1],
+                            inr_per_month=rent,
                             provider=provider,
                         )
                     else:
@@ -317,16 +302,9 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     records missing from the vendor's page is reported at a lower confidence, in the same
     line, saying so.
 
-    ON AN ENGINE WHOSE NUMBERS ARE RENTED IN ITS OWN CONSOLE (ThinnestAI, D-691) the job is
-    `engine_numbers.reconcile_engine_number_attachments` instead: every number either side
-    holds, both ways, with each attachment put back to our binding, and the workspace's
-    business-details application checked.
-
     SKIPPED ENTIRELY on an engine that holds no numbers: there is nothing to reconcile. A
     deployment that may not BUY one still holds the numbers already in its account.
     """
-    if engine_number_provider() is not None:
-        return await _reconcile_console_numbers()
     if not get_engine().capabilities.provisions(PURCHASABLE_SERIES):
         log.info("number_reconciliation_skipped", extra={"reason": "supply_unavailable"})
         return "skipped"
@@ -393,21 +371,6 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     }
     log.info("number_reconciliation", extra=summary)
     return str(summary)
-
-
-async def _reconcile_console_numbers() -> str:
-    summary = await reconcile_engine_number_attachments()
-    try:
-        details = await read_business_details()
-    except ProblemError as exc:
-        # The numbers half is done and must not be retried for this; the status is read
-        # again tomorrow and on the ops page on demand.
-        log.warning("engine_business_details_unreadable", extra={"code": exc.code})
-        return str({**asdict(summary), "business_details": "unreadable"})
-    status = details.status if details is not None else "not_applicable"
-    if details is not None:
-        alarm_lapsed_business_details(details)
-    return str({**asdict(summary), "business_details": status})
 
 
 #: A tenant's numbers that renew: priced for the client, not given back, and not held. Read

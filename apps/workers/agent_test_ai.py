@@ -545,8 +545,7 @@ def judge_order(count: int, *, seed: str) -> list[int]:
 #: Model families, by the maker named in a model's id or label. Self-preference is a bias of
 #: a model toward its own and its siblings' output (`docs/evidence/prompting-practices-
 #: 2026-10.md` S22, S23), so the judge avoids the family of the agent it grades. A name that
-#: matches none of these is unknown (ThinnestAI does not say which model its Prana is built
-#: on), and an unknown family is never avoided.
+#: matches none of these is unknown, and an unknown family is never avoided.
 _FAMILY_MARKERS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
     ("openai", ("gpt",)),
     ("google", ("gemini", "gemma")),

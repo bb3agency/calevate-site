@@ -32,7 +32,6 @@ from apps.api.core.alarm_severity import ALARM_SEVERITY
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.thinnest import _byok_value
 from apps.api.engine.voice_provider_status import VoiceProviderStatus, read_summary
 from apps.api.healer import decisions, health, incidents, ledger, notices, playbooks
 from apps.api.healer import voice as voices
@@ -324,13 +323,6 @@ async def test_a_clear_agent_moves_to_studio(
     switch = await _switch(tenant_id, incident.id)
     assert switch is not None and (switch.from_rung, switch.to_rung) == ("clear", "studio")
     assert await _voice(tenant_id, agent_id) == STUDIO
-
-
-def test_the_byok_scope_flips_with_the_rung() -> None:
-    model = "gemini-2.5-flash-lite"
-    assert _byok_value(voices.rung_of(STUDIO) == "studio", model) == "llm_voice"
-    assert _byok_value(voices.rung_of(CLEAR) == "studio", model) == "llm"
-    assert _byok_value(True) == "voice" and _byok_value(False) == "off"
 
 
 async def test_a_switch_that_does_not_read_back_is_undone_and_the_next_voice_tried(

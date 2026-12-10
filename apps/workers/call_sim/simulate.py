@@ -1,7 +1,7 @@
 """A simulated call: a model plays the persona, the agent model answers on our composed prompt.
 
 The agent side is one chat completion per turn on the in-call model (`Settings.
-thinnest_own_model_default`) over our Google key, through the transport the platform's other
+in_call_model_default`) over our Google key, through the transport the platform's other
 model calls use (`apps/workers/chat.complete`), with the agent's reply ceiling and no
 temperature, as the engine is sent none (`scripts/register_eval`). A tool the agent calls is
 answered with a simulated result: the do-not-call and call-back actions say they were recorded,
@@ -14,8 +14,8 @@ After the call, the step reading is asked once of the same model with the post-c
 request and evidence check (`workers/step_progress.request_text`, `checked`), so the reading a
 recording carries is the one the call page would show.
 
-Not the voice platform: no speech, no interruptions, no timing, and the step list merged as text
-rather than by ThinnestAI's own step handling. Each run is capped (`MAX_CALLER_TURNS`, the
+Not the voice platform: no speech, no interruptions, no timing, and the step list merged as
+text. Each run is capped (`MAX_CALLER_TURNS`, the
 caller's and the agent's reply ceilings, `--max-inr`).
 """
 

@@ -32,7 +32,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.reliability import engine_webhooks
-from apps.workers import engine_workspaces as jobs
+from apps.workers import moved_engine_agents as jobs
 from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine

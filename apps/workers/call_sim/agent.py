@@ -2,11 +2,7 @@
 
 The system prompt is `compose_engine_prompt` over the holder's config (the campaign's or inbound
 line's, built by the publish path `agents/service.campaign_config` / `line_config`), then the
-script's stages as the platform's own step list (`render_steps`, the preview's rendering of
-`native_steps`), then ThinnestAI's speaking rules, which it reads to the model after our
-instructions (`scripts/register_eval.vendor_rules`, VENDOR-STATED). How ThinnestAI itself merges
-the step list into its model call is not published, so the step list here is a stand-in for
-that part, and the report says so.
+script's stages as a step list (`render_steps`, the preview's rendering of `native_steps`).
 
 The tools offered are the platform's own in-call actions (`reliability/engine_actions.
 definitions`: do-not-call, call back), the knowledge search the prompt names, and the holder's
@@ -32,7 +28,6 @@ from calevate_shared.call_script import (
     without_outline,
 )
 from calevate_shared.engine import (
-    LAYER_SEPARATOR,
     AgentConfig,
     DisclosurePosture,
     compose_engine_prompt,
@@ -70,11 +65,11 @@ class AgentUnderTest:
         return hashlib.sha256(f"{self.system}\n{self.first_words}".encode()).hexdigest()
 
 
-def system_prompt(cfg: AgentConfig, vendor: str) -> str:
+def system_prompt(cfg: AgentConfig) -> str:
     prompt = compose_engine_prompt(cfg)
     if cfg.script_steps:
         prompt = f"{prompt}\n\n{render_steps(cfg.script_steps)}"
-    return f"{prompt}{LAYER_SEPARATOR}{vendor}" if vendor else prompt
+    return prompt
 
 
 def _function(name: str, description: str, params: dict[str, tuple[str, bool]]) -> dict[str, Any]:
@@ -103,7 +98,7 @@ def tools_for(cfg: AgentConfig) -> tuple[dict[str, Any], ...]:
         _function(
             d.name, d.description, {p.name: (p.description, p.required) for p in d.parameters}
         )
-        for d in definitions("thinnest", "call-sim")
+        for d in definitions("bolna", "call-sim")
         if d.name not in RETIRED_ACTION_NAMES
     ]
     if cfg.knowledge_tool:
@@ -209,7 +204,6 @@ def fixture_config(
 def fixture_agent(
     name: str,
     *,
-    vendor: str = "",
     script: CallScript | None = None,
     prompt: str | None = None,
     language: str | None = None,
@@ -222,7 +216,7 @@ def fixture_agent(
         holder=f"fixture:{name}",
         language=cfg.language_primary,
         direction=fixture.direction,
-        system=prompt if prompt is not None else system_prompt(cfg, vendor),
+        system=prompt if prompt is not None else system_prompt(cfg),
         first_words=_opening(cfg, fixture.contact_name),
         max_tokens=cfg.max_reply_tokens,
         tools=tools_for(cfg),
@@ -253,7 +247,6 @@ def parse_holder(spec: str) -> tuple[str, UUID]:
 async def holder_agent(
     spec: str,
     *,
-    vendor: str = "",
     script: CallScript | None = None,
     prompt: str | None = None,
     contact_name: str = "Ravi",
@@ -288,7 +281,6 @@ async def holder_agent(
                 script=stored,
                 outbound=kind == "campaign",
                 contact_name=contact_name,
-                vendor=vendor,
                 prompt=prompt,
             )
     raise LookupError(f"{kind} {holder_id} not found")
@@ -301,7 +293,6 @@ def config_agent(
     script: CallScript | None,
     outbound: bool,
     contact_name: str = "Ravi",
-    vendor: str = "",
     prompt: str | None = None,
 ) -> AgentUnderTest:
     """A holder's agent from the config its publish builds (`campaign_config`/`line_config`),
@@ -312,7 +303,7 @@ def config_agent(
         holder=holder,
         language=cfg.language_primary,
         direction="outbound" if outbound else "inbound",
-        system=prompt if prompt is not None else system_prompt(cfg, vendor),
+        system=prompt if prompt is not None else system_prompt(cfg),
         first_words=_opening(cfg, name),
         max_tokens=cfg.max_reply_tokens,
         tools=tools_for(cfg),

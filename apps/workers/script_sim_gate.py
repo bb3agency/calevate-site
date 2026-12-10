@@ -21,11 +21,10 @@ is stored for review. The job:
 5. meters every token to the client's AI allowance under the script feature, in the same
    transaction that stores the result (hard rule 7), as the draft itself is.
 
-WHY THE SIMULATION AND NOT THE ENGINE'S TEST CHAT. ThinnestAI's test chat runs an agent as
-saved and has no draft (snapshots/2026-11-26 test-chat.md:7), so trying a draft there means
-publishing it to a test agent: a hidden twin of an unsaved script, which the founder ruled
-out on 10 Oct 2026, on a customer workspace that holds two agents. The simulation sends our
-composed prompt to the in-call model on our key, which is what the release gate measures.
+WHY THE SIMULATION AND NOT THE TEST CHAT. The test chat runs an agent as the engine holds it,
+so trying a draft there means publishing it first: a hidden twin of an unsaved script, which
+the founder ruled out on 10 Oct 2026. The simulation sends our composed prompt to the in-call
+model on our key, which is what the release gate measures.
 
 What the model sees is the owner's script and facts as composed for the call and lines a
 model wrote as a caller; no real caller's words. Nothing is logged but ids and counts.
@@ -590,7 +589,7 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     if quota.at_ceiling or quota.platform_paused:
         return await finish("skipped_allowance")
     settings = get_settings()
-    leg = google_leg_for(settings.thinnest_own_model_default)
+    leg = google_leg_for(settings.in_call_model_default)
     capability = assist_capability(tenant_leg=leg)
     if not settings.gemini_api_key or not leg.serves_dashboard:
         return await finish("skipped_no_model")

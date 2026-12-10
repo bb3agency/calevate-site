@@ -113,7 +113,7 @@ async def _queued_dials(limit: int) -> list[QueuedDial]:
 
 #: A booked dial the platform confirmed it cancelled before ringing ends as a call that
 #: never connected: `failed`, the status the adapter gives the platform's own `cancelled`
-#: (`engine/thinnest._STATUS_MAP`). Left `queued`, it read as a call that may yet connect,
+#: (the adapter's status map). Left `queued`, it read as a call that may yet connect,
 #: so `engine_content._READY_SQL` held an erasure's content deletion and contact DELETE
 #: (D-810) for up to 90 days. The status guard is the CAS: an ingest that settled the row
 #: first wins, and a later webhook cannot reopen a terminal row
@@ -179,10 +179,13 @@ async def _stamp_recalled(
         )
 
 
-def engine_of_dial(dial: QueuedDial, engine: VoiceEngine) -> VoiceEngine:
+def engine_of_dial(dial: QueuedDial, engine: VoiceEngine) -> VoiceEngine | None:
     """The engine that holds this dial: `engine`, or another one calls are still going out on
-    after a switch (D-1097). A halt must reach both."""
+    after a switch (D-1097). A halt must reach both. None for a dial of a retired engine
+    (`engine_scope.is_retired_handle`): nothing can be asked to stop it."""
     issuer = engine_of_handle(dial.engine_call_id, selected=get_settings().engine)
+    if issuer is None:
+        return None
     return engine if issuer == acting_engine_name() else engine_named(issuer)
 
 
@@ -227,6 +230,9 @@ async def _recall() -> str:
     uncredentialed: dict[str, list[UUID]] = defaultdict(list)
     for dial in dials:
         holder = engine_of_dial(dial, engine)
+        if holder is None:
+            log.info("dial_recall_retired_engine", extra={"call_id": str(dial.call_id)})
+            continue
         if not await can_be_asked(holder, dial):
             uncredentialed[holder.name].append(dial.call_id)
             continue

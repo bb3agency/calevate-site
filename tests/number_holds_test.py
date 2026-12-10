@@ -1,7 +1,6 @@
 """A stopped client's rented numbers: held, resumed, released before the next renewal (D-860).
 
-The release dates, the emails, and who sees a hold. The flow on an engine's own account is
-`tests/engine_per_holder_test.py`'s.
+The engine is the in-memory fake, holding a number recorded as Bolna's.
 """
 
 from __future__ import annotations
@@ -18,7 +17,9 @@ from apps.api.campaigns import engine_numbers
 from apps.api.campaigns import number_holds as holds
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.tenancy import closure
 from apps.workers import number_holds as jobs
+from apps.workers import number_rental as rental_jobs
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -137,7 +138,7 @@ async def _tenant() -> tuple[UUID, UUID]:
 
 
 async def _rented(tenant_id: UUID, agent_id: UUID) -> UUID:
-    """A number rented in our Bolna account for this tenant, answered by its live agent."""
+    """A paying tenant with a live inbound agent answering a number we rent for it."""
     number = f"9180{secrets.randbelow(10**8):08d}"
     number_id = uuid7()
     async with tenant_session(tenant_id) as session:
@@ -146,7 +147,7 @@ async def _rented(tenant_id: UUID, agent_id: UUID) -> UUID:
                 "UPDATE agents SET status = 'live', engine = 'bolna', engine_agent_ref = :ref, "
                 "direction = 'inbound' WHERE id = :aid"
             ),
-            {"ref": f"bolna:ag_{uuid.uuid4().hex[:8]}", "aid": agent_id},
+            {"ref": f"ag_{uuid.uuid4().hex[:8]}", "aid": agent_id},
         )
         await session.execute(
             text(
@@ -164,6 +165,168 @@ async def _rented(tenant_id: UUID, agent_id: UUID) -> UUID:
             },
         )
     return number_id
+
+
+async def _released_at(tenant_id: UUID, number_id: UUID) -> Any:
+    async with tenant_session(tenant_id) as session:
+        return (
+            await session.execute(
+                text("SELECT released_at FROM phone_numbers WHERE id = :id"), {"id": number_id}
+            )
+        ).scalar()
+
+
+async def _hold_rows(tenant_id: UUID) -> list[Any]:
+    async with tenant_session(tenant_id) as session:
+        return list(
+            (
+                await session.execute(
+                    text(
+                        "SELECT reason, release_at, detached_at, start_notice_at, ended_at, "
+                        "end_reason, release_notice_at, agent_id FROM phone_number_holds "
+                        "ORDER BY created_at"
+                    )
+                )
+            ).all()
+        )
+
+
+async def _outbox(job: str, tenant_id: UUID) -> list[dict[str, Any]]:
+    async with untenanted_session() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = :job "
+                    "AND payload->>'tenant_id' = :tid ORDER BY created_at"
+                ),
+                {"job": job, "tid": str(tenant_id)},
+            )
+        ).scalars()
+        return [dict(r) for r in rows]
+
+
+async def test_a_closed_accounts_number_is_held_and_a_reopening_gives_it_back() -> None:
+    tenant_id, agent_id = await _tenant()
+    number_id = await _rented(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await closure.close_account(session, tenant_id=tenant_id, reason="test", closed_by=None)
+
+    [hold] = await _hold_rows(tenant_id)
+    assert hold.reason == "account_closed" and hold.release_at is None
+    assert hold.agent_id == agent_id
+    assert await _outbox(holds.SETTLE_JOB, tenant_id)
+
+    tally, failed = await jobs.settle_tenant(tenant_id)
+
+    assert failed == 0 and tally["applied"] == 1 and tally["detached"] == 1
+    [hold] = await _hold_rows(tenant_id)
+    # Anchored on our own record of the rental: a whole IST day before its renewal.
+    assert hold.release_at.astimezone(IST).time() == time.min
+    assert hold.detached_at is not None and hold.start_notice_at is not None
+    [notice] = await _outbox(jobs.NOTICE_JOB, tenant_id)
+    assert notice["event"] == holds.NOTICE_HELD
+
+    async with tenant_session(tenant_id) as session:
+        await closure.restore_account(session, tenant_id=tenant_id)
+    await jobs.settle_tenant(tenant_id)
+
+    [hold] = await _hold_rows(tenant_id)
+    assert hold.end_reason == "resumed"
+    assert await _released_at(tenant_id, number_id) is None
+
+
+async def test_a_due_hold_releases_the_number_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    tenant_id, agent_id = await _tenant()
+    number_id = await _rented(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await closure.close_account(session, tenant_id=tenant_id, reason="test", closed_by=None)
+    await jobs.settle_tenant(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE phone_number_holds SET held_at = now() - interval '2 days', "
+                "release_at = now() - interval '1 minute'"
+            )
+        )
+
+    tally, failed = await jobs.settle_tenant(tenant_id)
+
+    assert failed == 0 and tally["released"] == 1
+    [hold] = await _hold_rows(tenant_id)
+    assert hold.end_reason == "released" and hold.release_notice_at is not None
+    events = [n["event"] for n in await _outbox(jobs.NOTICE_JOB, tenant_id)]
+    assert events == [holds.NOTICE_HELD, holds.NOTICE_RELEASED]
+    assert await _released_at(tenant_id, number_id) is not None
+
+    # A second pass finds nothing to do: no second release, no second email.
+    again, _ = await jobs.settle_tenant(tenant_id)
+    assert again["released"] == 0
+    assert len(await _outbox(jobs.NOTICE_JOB, tenant_id)) == 2
+
+
+async def _overdrawn(tenant_id: UUID, *, days: int) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO credit_ledger (id, tenant_id, delta, reason, ref, balance_after, "
+                "occurred_at, created_at) VALUES (:id, :tid, -250, 'usage', :ref, -250, "
+                "now() - make_interval(days => :days), now() - make_interval(days => :days))"
+            ),
+            {"id": uuid7(), "tid": tenant_id, "ref": f"call:{uuid.uuid4()}", "days": days},
+        )
+
+
+async def _no_trial(*_a: Any, **_kw: Any) -> bool:
+    return False
+
+
+async def test_a_wallet_below_zero_long_enough_holds_and_a_top_up_resumes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(holds, "trial_billing_active", _no_trial)
+    tenant_id, agent_id = await _tenant()
+    number_id = await _rented(tenant_id, agent_id)
+    await _overdrawn(tenant_id, days=6)
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        assert await holds.stopped_reason(session, tenant_id=tenant_id, now=now) is None
+        assert (
+            await holds.stopped_reason(
+                session, tenant_id=tenant_id, now=now + timedelta(days=1, minutes=1)
+            )
+            == "wallet_negative"
+        )
+    await _overdrawn(tenant_id, days=8)
+
+    await jobs.settle_tenant(tenant_id)
+
+    [hold] = await _hold_rows(tenant_id)
+    assert hold.reason == "wallet_negative" and hold.detached_at is not None
+    async with tenant_session(tenant_id) as session:
+        renewing = {r[0] for r in (await session.execute(text(rental_jobs._RENEWING))).all()}
+        assert number_id not in renewing
+        assert (await holds.held_numbers(session))[number_id] == hold.release_at
+
+    from apps.api.billing.service import record_entry
+
+    async with tenant_session(tenant_id) as session:
+        await record_entry(
+            session, tenant_id=tenant_id, delta=holds_top_up(), reason="grant", ref="top-up-1"
+        )
+    assert len(await _outbox(holds.SETTLE_JOB, tenant_id)) == 1
+    await jobs.settle_number_holds({}, {"tenant_id": str(tenant_id)})
+
+    [hold] = await _hold_rows(tenant_id)
+    assert hold.end_reason == "resumed"
+    async with tenant_session(tenant_id) as session:
+        renewing = {r[0] for r in (await session.execute(text(rental_jobs._RENEWING))).all()}
+    assert number_id in renewing
+
+
+def holds_top_up() -> Any:
+    from decimal import Decimal
+
+    return Decimal("500.00")
 
 
 def test_a_held_number_answers_nothing() -> None:

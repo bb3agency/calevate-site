@@ -24,7 +24,7 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.kb import service as kb_service
 from apps.api.kb.reconciliation import handles_if_no_publish_in_flight
-from apps.workers import engine_workspaces as workspace_jobs
+from apps.workers import moved_engine_agents as workspace_jobs
 from calevate_shared.engine import KBSourceRef
 from sqlalchemy import text
 from tests.experiment_arm_knowledge_test import FEES, HOURS, _publish

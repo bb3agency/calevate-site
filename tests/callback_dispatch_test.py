@@ -346,38 +346,6 @@ async def test_busy_lines_defer_the_callback_under_their_own_rule(
     assert row["attempts"] == 0
 
 
-async def test_a_dial_the_phone_system_refused_past_our_hours_waits_like_the_gates(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """D-872: a dial our gate allowed that reached the phone system after 21:00 is refused
-    against the hours we sent, and the call-back waits under the gate's own rule and
-    sentence rather than reading as a failed dial."""
-    from apps.api.compliance.service import CALLING_HOURS_REASON, CALLING_HOURS_RULE
-    from apps.api.engine.thinnest import _dial_refusal
-
-    tenant_id, agent_id = await _dialable_tenant()
-    callback_id = await _book(tenant_id, agent_id)
-
-    async def _past_hours(*_args: object, **_kwargs: object) -> None:
-        raise _dial_refusal(
-            EngineRejectedError(
-                status=409,
-                refused_statuses=frozenset({409}),
-                vendor_code="outside_calling_hours",
-            )
-        )
-
-    monkeypatch.setattr(get_engine(), "start_outbound_call", _past_hours)
-    outcome = await dispatch_due_callbacks(tenant_id, slots=5)
-    assert outcome == {"dialled": 0, "blocked": 1, "settled": 0}
-
-    row = await _row(tenant_id, callback_id)
-    assert row["status"] == "scheduled"
-    assert row["last_refusal_rule"] == CALLING_HOURS_RULE
-    assert row["last_refusal_reason"] == CALLING_HOURS_REASON
-    assert row["attempts"] == 0
-
-
 async def test_a_dialled_callback_is_settled_by_the_call_it_became() -> None:
     """`settle_dialled` reads OUR `calls` row rather than hooking the post-call pipeline,
     so it settles a call-back whose call the RECONCILIATION POLLER discovered as well as
@@ -460,40 +428,6 @@ async def test_a_halt_the_memo_has_not_seen_still_stops_the_callback(
     # Deferred, not settled: a halt is not a fact about the person.
     assert row["status"] == "scheduled"
     assert row["last_refusal_rule"] == "big_red_switch"
-
-
-async def test_a_platform_opt_out_settles_the_promise_instead_of_retrying(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The voice platform refusing the PERSON is a fact waiting cannot lift, so the
-    call-back is settled `refused` on the first refusal, like the gate's person-level
-    refusals, rather than re-asked until `GRACE` runs out. The person is not on this
-    client's own list, so the refusal is the platform's list's (D-691) — and the client's
-    list is left as it was."""
-    from apps.api.compliance.platform_dnc import PLATFORM_DNC_BLOCK_CODE
-    from apps.api.engine.vendor_http import recipient_opted_out_error
-
-    tenant_id, agent_id = await _dialable_tenant()
-    callback_id = await _book(tenant_id, agent_id)
-
-    async def _opted_out(*_args: object, **_kwargs: object) -> None:
-        raise recipient_opted_out_error()
-
-    monkeypatch.setattr(get_engine(), "start_outbound_call", _opted_out)
-    outcome = await dispatch_due_callbacks(tenant_id, slots=5)
-    assert outcome == {"dialled": 0, "blocked": 1, "settled": 0}
-
-    row = await _row(tenant_id, callback_id)
-    assert row["status"] == "refused"
-    assert row["last_refusal_rule"] == PLATFORM_DNC_BLOCK_CODE
-    assert row["settled_at"] is not None
-    async with tenant_session(tenant_id) as session:
-        listed = (
-            await session.execute(
-                text("SELECT count(*) FROM dnc_list WHERE tenant_id = :tid"), {"tid": tenant_id}
-            )
-        ).scalar_one()
-    assert listed == 0
 
 
 async def test_a_call_back_the_vendor_accepted_is_not_dialled_again_when_its_bookkeeping_fails(

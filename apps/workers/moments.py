@@ -16,10 +16,9 @@ and the screen calls them "Suggested" (D-36: the model's quality is unscored).
 
 ## Two kinds of time, and the second is the common one
 
-A marker's `at_ms` is its turn's `start_ms`. On ENGINE=thinnest that is the vendor's turn
-time, which is "when it was written down, not where it falls in the audio"
-(thinnest-findings get-call-transcript.md:7), so the turn carries `start_approximate` and
-the marker carries `precision: "approximate"`. The founder chose that over paying to
+A marker's `at_ms` is its turn's `start_ms`. A turn whose time is when it was written down
+rather than where it falls in the audio carries `start_approximate`, and its marker carries
+`precision: "approximate"`. The founder chose that over paying to
 re-transcribe (11 Oct 2026): show "~0:21" and seek a couple of seconds early. A turn with no
 time at all (every turn on Bolna) carries its markers on the line alone.
 

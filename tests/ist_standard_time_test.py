@@ -149,8 +149,6 @@ IST_SLOTS: dict[str, tuple[int, int, str]] = {
     "cron:sweep_trials": (7, 33, "02:33 UTC"),
     "cron:reconcile_engine_numbers": (7, 35, "02:35 UTC"),
     "cron:renew_number_rentals": (7, 46, "02:46 UTC"),
-    "cron:retry_engine_workspaces": (7, 52, "02:52 UTC"),
-    "cron:sweep_engine_workspaces": (8, 8, "03:08 UTC"),
     "cron:sweep_expired": (8, 17, "03:17 UTC"),
     "cron:apply_retention": (8, 40, "03:40 UTC"),
     "cron:check_tls_expiry": (9, 5, "04:05 UTC"),
@@ -182,7 +180,6 @@ def test_the_worker_reads_every_cron_field_as_ist() -> None:
 #: that set it. They have no UTC slot to have moved from, so they are not in IST_SLOTS.
 BORN_IST_SLOTS: dict[str, tuple[int, int, str]] = {
     "cron:sweep_business_copies": (10, 44, "D-827"),
-    "cron:sweep_hot_facts": (4, 31, "D-896"),
     "cron:send_owner_digests": (20, 58, "D-944"),
     "cron:send_morning_digests": (8, 2, "D-1048"),
     "cron:distil_copilot_memories": (3, 25, "D-982"),

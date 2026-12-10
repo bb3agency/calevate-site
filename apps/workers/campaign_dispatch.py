@@ -137,7 +137,6 @@ from apps.api.campaigns.waiting import waiting_reason
 # on what time it is.
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.pacing import RECENTLY_CALLED_RULE, recently_called_opens_at
-from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
@@ -175,11 +174,7 @@ from apps.api.engine.outage import ENGINE_DOWN_CODES, dial_hold_refusal, hold_is
 
 # OUR normalized engine error, not a vendor payload shape — hard rule 2 bounds what
 # may cross this line and an HTTP status is on the safe side of it.
-from apps.api.engine.vendor_http import (
-    LINES_BUSY_CODE,
-    NUMBER_DAILY_LIMIT_CODE,
-    EngineRejectedError,
-)
+from apps.api.engine.vendor_http import LINES_BUSY_CODE, EngineRejectedError
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished
@@ -659,9 +654,7 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # An engine that answered a dial with `429` for its own call ceiling is held off for the
     # vendor's `Retry-After` (`dial_lines.start_dial_backoff`). Only the ACCOUNT-wide hold
     # stops the whole tick here; the call-back pass below still runs at zero budget to settle
-    # what finished. A hold scoped to one client's workspace or one calling number is asked
-    # per campaign before its claim (`_dispatch_for_campaign`), since it holds no other
-    # client's dials. Always 0.0 on an engine without its own ceiling.
+    # what finished. Always 0.0 on an engine without its own ceiling.
     # While agents are still on another engine, only a hold on every engine stops the tick: one
     # engine failing must not stop the calls the other is placing (D-1097). A campaign on a
     # held engine claims nobody (`campaign_dial_backoff_s`).
@@ -862,9 +855,9 @@ async def _plan_tenant(
         # Clamped to the pool: rule 3 can only ever narrow rules 1+2, never widen
         # them. See `tenant_line_ceiling` for why the clamp is not a `plans` constraint.
         ceiling = tenant_line_ceiling(row[0] if row is not None else None, pool)
-        # The account's own call lines are the hard ceiling: its voice-platform workspace
-        # refuses any call past them (`allottedCallLines`, `tenancy/call_lines.py`), so
-        # budgeting above them only buys refused dials.
+        # The account's own call lines are the hard ceiling (`tenancy/call_lines.py`):
+        # `dispatch_call` refuses any call past them, so budgeting above them only buys
+        # refused dials.
         ceiling = min(ceiling, (await read_call_lines(session, tenant_id=work.tenant_id)).lines)
         # The campaign may have been paused between the scan and this read — that is
         # a race the client WINS, and it costs one session, not a dial.
@@ -1142,12 +1135,11 @@ async def _dispatch_for_campaign(
         ).one()
         reason = campaign_call_reason(purpose, goal)
 
-        # The voice platform's hold-off on this campaign's own workspace or calling number
-        # (the account-wide one is asked once per tick). Every contact claimed into it would
-        # be refused by `dispatch_call`, so nothing is claimed. Read through the campaign's
-        # engine agent as it stands. One not made yet (`dial_for` makes it after the claim) is
-        # read through its agent's, and should the two sit in different workspaces, the
-        # per-contact settle below still waits out the hold the first dial meets.
+        # The voice platform's hold-off on the engine this campaign dials through (the tick
+        # asks once whether every engine is held). Every contact claimed into it would be
+        # refused by `dispatch_call`, so nothing is claimed. Read through the campaign's
+        # engine agent as it stands, or its agent's when that is not made yet (`dial_for`
+        # makes it after the claim).
         agent_uuid = UUID(str(agent_id))
         holder = await campaign_holder(session, agent_id=agent_uuid, campaign_id=campaign_id)
         if await campaign_dial_backoff_s(
@@ -1530,9 +1522,8 @@ async def _settle_finished_campaign(
         # The owner's bell and email (D-1048), promised in the same transaction for the
         # same reason.
         await campaign_finished.queue(session, tenant_id=tenant_id, campaign_id=campaign_id)
-        # Its engine agent goes with the same write, as on Stop, so the workspace's
-        # allowance is free for the next Start now rather than at the hourly sweep. The
-        # deletion is owed through the outbox and waits out a call still on it.
+        # Its engine agent goes with the same write, as on Stop, rather than at the hourly
+        # sweep. The deletion is owed through the outbox and waits out a call still on it.
         await end_campaign_agent(session, campaign_id=campaign_id)
         log.info("campaign_completed", extra={"campaign_id": str(campaign_id)})
     elif settled == "scheduled":
@@ -1777,12 +1768,12 @@ _SETTLE_LINE_WAIT = (
     "status = 'pending', next_attempt_at = now() + interval '1 minute', attempts = attempts - 1"
 )
 _LINE_LIMIT_RULES: Final = frozenset({LINES_BUSY_CODE, CALL_LINES_BUSY_RULE})
-#: The voice platform's throttle and a calling number's daily cap: each holds dials for as
-#: long as the vendor said (`dial_lines.start_dial_backoff`), so the contact waits exactly
-#: that long, attempt refunded, rather than the thirty minutes a halt is given. A dial the
-#: engine never received (no connection) or one refused while it is held for not answering
-#: (`engine/outage.py`) waits the same way: the vendor's fault spends nobody's attempt.
-_HOLD_RULES: Final = frozenset({"engine_rate_limited", NUMBER_DAILY_LIMIT_CODE, *ENGINE_DOWN_CODES})
+#: The voice platform's throttle holds dials for as long as the vendor said
+#: (`dial_lines.start_dial_backoff`), so the contact waits exactly that long, attempt
+#: refunded, rather than the thirty minutes a halt is given. A dial the engine never received
+#: (no connection) or one refused while it is held for not answering (`engine/outage.py`)
+#: waits the same way: the vendor's fault spends nobody's attempt.
+_HOLD_RULES: Final = frozenset({"engine_rate_limited", *ENGINE_DOWN_CODES})
 #: Limits on how often one person is rung (`compliance/pacing`): each lifts at a known
 #: instant, so the contact waits until then, attempt refunded, instead of being re-claimed
 #: and refused every thirty minutes until it does.
@@ -1889,10 +1880,7 @@ async def _refuse_contact(
         "rule": rule,
         "reason": waiting_reason(rule, reason),
     }
-    # The voice platform's own opt-out or do-not-call list (`platform_dnc.
-    # ENGINE_PERSON_REFUSALS`) is a fact about the person too; it is the vendor's refusal and
-    # not the gate's, so it is not a member of the gate's set.
-    if rule in PERSON_LEVEL_REFUSALS or rule in ENGINE_PERSON_REFUSALS:
+    if rule in PERSON_LEVEL_REFUSALS:
         settle = _SETTLE_PERSON_REFUSED_UNDIALLED
     elif rule in _LINE_LIMIT_RULES:
         settle = _SETTLE_LINE_WAIT
@@ -2019,7 +2007,7 @@ async def _another_engine_dials() -> bool:
 
 
 #: Unconfirmed dials asked about per campaign visit, oldest first. Each costs up to two
-#: engine reads (the client's workspace and ours); the rest wait for the next tick.
+#: engine reads; the rest wait for the next tick.
 UNCONFIRMED_RESOLVE_PER_VISIT: Final = 5
 
 #: A campaign's contacts still `dialing` on a dial whose answer we lost.
@@ -2096,31 +2084,35 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
         call = UUID(str(call_id))
         # Where the dial went out, which after a switch may be the engine being left (D-1097).
         engine = engine_for(str(dialled_ref)) if dialled_ref else get_engine()
-        if engine.name in silent or not isinstance(engine, FindsPlacedCalls):
-            continue
-        with acting_on(engine.name):
-            if await hold_is_on():
-                silent.add(engine.name)
+        # A dial made through a retired engine (C2) has nobody left to ask: it is closed as
+        # lost below and its contact dialled again, as when the engine says it never placed it.
+        handle: str | None = None
+        if engine is not None:
+            if engine.name in silent or not isinstance(engine, FindsPlacedCalls):
                 continue
-            try:
-                handle = await _placed_call_handle(engine, tenant_id, call)
-            except Exception as exc:
-                # The engine could not say. Nothing is written; the next visit asks again.
-                log.info(
-                    "campaign_unconfirmed_dial_unresolved",
-                    extra={"call_id": str(call), "error": type(exc).__name__},
+            with acting_on(engine.name):
+                if await hold_is_on():
+                    silent.add(engine.name)
+                    continue
+                try:
+                    handle = await _placed_call_handle(engine, tenant_id, call)
+                except Exception as exc:
+                    # The engine could not say. Nothing is written; the next visit asks again.
+                    log.info(
+                        "campaign_unconfirmed_dial_unresolved",
+                        extra={"call_id": str(call), "error": type(exc).__name__},
+                    )
+                    silent.add(engine.name)
+                    continue
+            if handle is not None:
+                await enqueue(
+                    INGEST_JOB,
+                    {"engine": engine.name, "execution_id": handle, "source": "reconciliation"},
+                    job_id=job_id_for(INGEST_JOB, engine.name, handle, "reconcile"),
                 )
-                silent.add(engine.name)
+                record_reconciliation_repair(kind="unconfirmed_dial_found")
+                settled += 1
                 continue
-        if handle is not None:
-            await enqueue(
-                INGEST_JOB,
-                {"engine": engine.name, "execution_id": handle, "source": "reconciliation"},
-                job_id=job_id_for(INGEST_JOB, engine.name, handle, "reconcile"),
-            )
-            record_reconciliation_repair(kind="unconfirmed_dial_found")
-            settled += 1
-            continue
         async with tenant_session(tenant_id) as session:
             closed = (
                 await session.execute(

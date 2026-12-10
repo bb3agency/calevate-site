@@ -63,10 +63,8 @@ the conversation it was promised in.
 Vendor-side copies are the open edge, honestly marked: where a vendor offers no deletion we
 can perform, `engine_deletion` is recorded as `unconfirmed` in the proof rather than
 asserted, and each erasure opens `processor_erasure_tasks` rows naming the vendor ids a
-written request must quote. ThinnestAI is the exception: it deletes a call's content
-(D-798) and, for a tenant erasure, the account's agents, contacts and own workspace
-(D-922), each by a job queued here that confirms the task. A proof that overclaims is
-worse than one that says what it does not know.
+written request must quote. A proof that overclaims is worse than one that says what it
+does not know.
 
 THE SWEEP'S COST SHAPE (see `_due_tenants` and `sweep_tenant`): the tick costs one
 probe per tenant that CAN hold call data, not one session per organization on the
@@ -102,36 +100,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.engine import PIPECAT_REF_PREFIX
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks import on_call
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
-from apps.api.compliance.engine_content import (
-    DELETED_PER_CALL,
-    deletes_call_content,
-    queue_engine_content_deletion,
-)
-from apps.api.compliance.engine_tenant_erasure import (
-    VOICE_PLATFORM_ACCOUNT_DELETION,
-    VOICE_PLATFORM_ACCOUNT_SENTENCE,
-    developer_workspace_parties,
-    owed_tenant_engine_erasures,
-    queue_engine_tenant_erasure,
-)
 from apps.api.compliance.processor_erasure import (
-    CONTACT_NOT_ASKED,
-    MANUAL_ERASURE_ENGINES,
     MANUAL_ERASURE_SENTENCE,
-    OWN_RUNTIME_ENGINES,
-    VOICE_PLATFORM_CONTENT_AND_CONTACT_DELETION,
-    VOICE_PLATFORM_CONTENT_AND_CONTACT_SENTENCE,
-    VOICE_PLATFORM_CONTENT_DELETION,
-    VOICE_PLATFORM_CONTENT_DELETION_SENTENCE,
-    VOICE_PLATFORM_TENANT_CONTENT_SENTENCE,
-    engine_held_call_refs,
-    held_contact_erasures,
     manual_erasure_refs,
     open_tasks_for_request,
     quotable_ref,
@@ -155,10 +130,7 @@ from apps.api.retrieval.caller_erasure import (
     unreachable_generations,
 )
 from apps.api.retrieval.supermemory_index import purge_tenant_index
-from apps.api.tenancy.engine_retention import call_content_days
-from apps.api.tenancy.engine_workspace import own_workspace
 from apps.workers import storage
-from apps.workers.engine_customer_data import seal_subject
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -508,16 +480,6 @@ _EMPTY_TOTALS: Mapping[str, int] = {
     # rather than in columns, unlike `knowledge_gap_quotes`: both columns of one attempt
     # are one model's account of one conversation, and clearing them is one act.
     "handoff_briefs": 0,
-    # Calls whose content at the voice platform was queued for deletion (D-798): newly past
-    # the tenant's recording or transcript period, or still owed a day after an earlier
-    # request. Counted in CALLS queued, not deleted: the deletion is a job after this tick.
-    "engine_content_queued": 0,
-    # Contact erasures held back for our recording copy (D-810) queued again; the job
-    # deletes the contacts once the copy is ours or the floor has passed.
-    "engine_contact_erasures_requeued": 0,
-    # Erased accounts whose data at the voice platform is still owed its deletion (D-922)
-    # queued again: a job that waited on our recording copy or a rented number, or gave up.
-    "engine_tenant_erasures_requeued": 0,
     "deferred": 0,
 }
 
@@ -1062,120 +1024,7 @@ async def sweep_tenant(tenant_id: UUID) -> dict[str, int]:
             )
             for key, value in counts.items():
                 totals[key] += value
-        totals["engine_content_queued"] += await _queue_engine_content(
-            session,
-            tenant_id=tenant_id,
-            ttl_days=call_content_days((str(row[0]), int(row[1])) for row in policies),
-        )
-        totals["engine_contact_erasures_requeued"] += await _release_held_contacts(
-            session, tenant_id=tenant_id
-        )
-        totals["engine_tenant_erasures_requeued"] += await _release_tenant_engine_erasures(
-            session, tenant_id=tenant_id
-        )
     return totals
-
-
-#: Calls queued per tenant per tick by each half of `_queue_engine_content`; the next
-#: nightly tick takes the rest.
-ENGINE_CONTENT_BATCH: Final = 500
-
-#: Calls past the period whose platform content was never queued for deletion. A call our
-#: former runtime ran is left out here, not only by `queue_engine_content_deletion`: that
-#: call is never marked, so selecting it would put it at the head of every night's batch.
-_ENGINE_CONTENT_DUE_SQL = f"""
-SELECT c.id FROM calls c
-WHERE c.engine_call_id IS NOT NULL AND c.engine_content_delete_requested_at IS NULL
-  AND c.engine_call_id NOT LIKE :own_runtime_refs
-  AND c.engine_call_id ~ '{DELETED_PER_CALL}'
-  AND {_CLOCK} < :cutoff
-ORDER BY {_CLOCK} LIMIT :batch
-"""
-
-#: Calls queued more than a day ago whose deletion is still not settled: a job that gave
-#: up, a call that was live or booked, or recording files the platform still retries.
-_ENGINE_CONTENT_OWED_SQL = """
-SELECT id FROM calls
-WHERE engine_content_delete_requested_at < now() - interval '1 day'
-  AND (engine_content_deleted_at IS NULL OR engine_content_recordings_pending > 0)
-ORDER BY engine_content_delete_requested_at LIMIT :batch
-"""
-
-
-async def _queue_engine_content(
-    session: AsyncSession, *, tenant_id: UUID, ttl_days: int | None
-) -> int:
-    """Queue the platform's copy of this tenant's calls for deletion: those past the period
-    (D-798) and those still owed from an earlier request. Bounded per tick.
-
-    `ttl_days` is the shorter of the tenant's recording and transcript periods
-    (`tenancy/engine_retention.call_content_days`): the platform deletes both at once, and
-    the shorter promise is the one the client was made."""
-    if not deletes_call_content():
-        return 0
-    queued = 0
-    if ttl_days is not None:
-        due = (
-            (
-                await session.execute(
-                    text(_ENGINE_CONTENT_DUE_SQL),
-                    {
-                        "cutoff": datetime.now(UTC) - timedelta(days=ttl_days),
-                        "batch": ENGINE_CONTENT_BATCH,
-                        "own_runtime_refs": f"{PIPECAT_REF_PREFIX}:%",
-                    },
-                )
-            )
-            .scalars()
-            .all()
-        )
-        queued += await queue_engine_content_deletion(
-            session, tenant_id=tenant_id, call_ids=list(due)
-        )
-    owed = (
-        (await session.execute(text(_ENGINE_CONTENT_OWED_SQL), {"batch": ENGINE_CONTENT_BATCH}))
-        .scalars()
-        .all()
-    )
-    queued += await queue_engine_content_deletion(session, tenant_id=tenant_id, call_ids=list(owed))
-    return queued
-
-
-async def _release_held_contacts(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """Queue every contact erasure of this tenant held back for our recording copy again.
-
-    The job, not this sweep, decides whether the copy has landed or the floor has passed
-    (`engine_customer_data.erase_engine_contact`), so the rule lives in one place; a run
-    that is still too early records nothing new and costs no vendor request. The payload
-    carries no subject: the task already names the contacts found."""
-    if not deletes_call_content():
-        return 0
-    requests = await held_contact_erasures(session)
-    for request_id in requests:
-        # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
-        await enqueue_outbox(
-            session,
-            job="erase_engine_contact",
-            payload={"tenant_id": str(tenant_id), "request_id": str(request_id)},
-        )
-    return len(requests)
-
-
-async def _release_tenant_engine_erasures(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """Queue every tenant erasure of this tenant whose voice-platform deletion is still owed
-    (D-922) again. The job decides what is left; a repeat of a finished step costs one 404.
-    No numbers ride the payload: the first run recorded the contacts it found."""
-    if not deletes_call_content():
-        return 0
-    requests = await owed_tenant_engine_erasures(session)
-    for request_id in requests:
-        # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
-        await enqueue_outbox(
-            session,
-            job="erase_tenant_at_engine",
-            payload={"tenant_id": str(tenant_id), "request_id": str(request_id)},
-        )
-    return len(requests)
 
 
 async def _owe_erasure_letter(session: AsyncSession, *, tenant_id: UUID, request_id: UUID) -> None:
@@ -3555,48 +3404,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 {"ids": list(calls)},
             )
         ).all()
-        # Only a third-party engine's ids: one our own runtime minted names a row this
-        # erasure has already reached, and is not id-shaped either (`OWN_RUNTIME_ENGINES`).
-        engine_call_ids = engine_held_call_refs(
-            str(row[0]) for row in vendor_call_ids if row[0] is not None
-        )
         # A platform that deletes no single call is asked in writing (D-1097): its own task,
         # which only a person closes, and a proof that never says its copy is gone.
         by_hand = manual_erasure_refs(str(row[0]) for row in vendor_call_ids if row[0] is not None)
-        # THINNESTAI (D-798): EVERY CALL'S CONTENT IS ASKED DELETED, in whichever workspace
-        # holds it, after this commits (the outbox job). The person's CONTACT is erased only
-        # in the client's own workspace (D-691): `DELETE /contacts/{id}` acts on a whole
-        # workspace, and in our developer workspace it would take every other client's
-        # history of this person with it. The `voice_engine` task below is confirmed by
-        # code once the platform has confirmed both.
-        contact_reference: str | None = None
-        if engine_call_ids and deletes_call_content():
-            await queue_engine_content_deletion(session, tenant_id=tenant_id, call_ids=list(calls))
-            workspace = await own_workspace(tenant_id)
-            if workspace is None:
-                proof["actions"]["voice_platform"] = (
-                    f"{len(engine_call_ids)} call record(s) also held by the voice platform: "
-                    f"{VOICE_PLATFORM_CONTENT_DELETION_SENTENCE}"
-                )
-                proof["engine_deletion"] = VOICE_PLATFORM_CONTENT_DELETION
-                contact_reference = CONTACT_NOT_ASKED
-            else:
-                proof["actions"]["voice_platform"] = (
-                    f"{len(engine_call_ids)} call record(s) also held by the voice platform: "
-                    f"{VOICE_PLATFORM_CONTENT_AND_CONTACT_SENTENCE}"
-                )
-                proof["engine_deletion"] = VOICE_PLATFORM_CONTENT_AND_CONTACT_DELETION
-                await enqueue_outbox(
-                    session,
-                    # `engine_customer_data.ENGINE_CONTACT_ERASURE_JOB`, spelled as a literal so
-                    # `scripts/check_job_wiring` reads the name at its enqueue site.
-                    job="erase_engine_contact",
-                    payload={
-                        "tenant_id": str(tenant_id),
-                        "request_id": str(request_id),
-                        "subject": seal_subject(phone, request_id=request_id),
-                    },
-                )
         if by_hand:
             proof["actions"]["voice_platform_by_hand"] = (
                 f"{len(by_hand)} call record(s) also held by a voice platform: "
@@ -3610,7 +3420,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             {str(row[1]) for row in vendor_call_ids if row[1] is not None}
             | {str(row[2]) for row in vendor_call_ids if row[2] is not None}
         )
-        # THE ENGINE AND THE CARRIER ONLY, and leaving out speech and language is the design.
+        # THE ENGINES AND THE CARRIER ONLY, and leaving out speech and language is the design.
         #
         # A task exists to be CLOSED by a person. These two copies can be: each vendor
         # keys its records on an id we hold, and a written request naming them is
@@ -3634,7 +3444,6 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         if by_hand:
             await _owe_erasure_letter(session, tenant_id=tenant_id, request_id=request_id)
         for processor, refs in (
-            ("voice_engine", engine_call_ids),
             ("voice_engine_manual", by_hand),
             ("telephony", carrier_call_ids),
         ):
@@ -3647,7 +3456,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                     subject_ref=subject_handle,
                     vendor_refs=refs,
                     processors=(processor,),
-                    vendor_reference=contact_reference if processor == "voice_engine" else None,
+                    vendor_reference=None,
                 )
         # The number goes in the SAME write that records the proof. Until this statement
         # the row is the worker's only handle on the subject; after it, the row would
@@ -4057,11 +3866,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         if row[0] is not None:
             return "already_completed"
 
-        # BEFORE the call arm clears the numbers: the voice platform's contacts in our shared
-        # developer workspace can only be found by them (D-922). Sealed onto the job below.
-        developer_parties = (
-            await developer_workspace_parties(session) if deletes_call_content() else []
-        )
         counts, held_until = await _erase_tenant_calls(
             session, tenant_id=tenant_id, request_id=request_id
         )
@@ -4503,15 +4307,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             },
             "engine_deletion": "unconfirmed_pending_vendor_api",
         }
-        # Every call's content the voice platform still holds for this client is asked
-        # deleted, after this commits (D-798, the outbox job). The agent and knowledge-base
-        # task below is a different object and still opens.
-        queued = await queue_engine_content_deletion(session, tenant_id=tenant_id, call_ids=None)
-        if queued:
-            proof["actions"]["voice_platform"] = (
-                f"{queued} call record(s) also held by the voice platform: "
-                f"{VOICE_PLATFORM_TENANT_CONTENT_SENTENCE}"
-            )
         # Every dial the platform has booked for this client and not rung is called off
         # after commit (the subject erasure's reason). After the outbox scrub, which deletes
         # every pending message of this tenant.
@@ -4528,21 +4323,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # not cross, and the ids each one quotes are what make it actionable rather than a
         # reminder.
         #
-        # THE ENGINE: the agents and knowledge bases a THIRD-PARTY engine holds for this
-        # client. A tenant erasure abandons those agents, so an agent-wide delete at that
-        # vendor is the right instrument here even where it is useless for one data
-        # principal. The knowledge bases are quoted beside the agents (D-519) because an
-        # engine may hold them as account-level objects an agent delete does not reach,
-        # and their handles are the only thing that can find this client's documents in a
-        # shared account. Both are read from the route tables, which are globally readable
-        # and OUTLIVE our own rows, so this works for a tenant whose sources a retention
-        # sweep has already deleted. Rows our own runtime wrote are left out: they name
-        # rows in this database, which the arms above have already reached.
-        #
-        # On ThinnestAI the task is not a written request (D-922): the platform deletes an
-        # agent with its knowledge, a contact and a customer workspace on request, so
-        # `erase_tenant_at_engine` does it after this commits and confirms the task.
-        own_engines = sorted(OWN_RUNTIME_ENGINES | MANUAL_ERASURE_ENGINES)
+        # A VOICE PLATFORM THAT DELETES NO SINGLE CALL is asked in writing for the agents it
+        # holds for this client (`MANUAL_ERASURE_ENGINES`): deleting an agent there takes every
+        # call it ran. Read from the route table, which is globally readable and OUTLIVES our
+        # own rows, so this works for a tenant whose sources a retention sweep already deleted.
         by_hand = manual_erasure_refs(
             str(ref)
             for ref in (
@@ -4555,47 +4339,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 )
             ).scalars()
         )
-        engine_refs = [
-            str(ref)
-            for ref in (
-                await session.execute(
-                    text(
-                        "SELECT engine_agent_ref FROM engine_agent_routes "
-                        "WHERE tenant_id = :tid AND engine_agent_ref IS NOT NULL "
-                        "  AND engine <> ALL(:own) "
-                        "UNION "
-                        "SELECT engine_kb_ref FROM engine_kb_routes "
-                        "WHERE tenant_id = :tid AND engine <> ALL(:own) "
-                        "ORDER BY 1"
-                    ),
-                    {"tid": tenant_id, "own": own_engines},
-                )
-            )
-            .scalars()
-            .all()
-        ]
-        if deletes_call_content():
-            if await queue_engine_tenant_erasure(
-                session, tenant_id=tenant_id, request_id=request_id, parties=developer_parties
-            ):
-                proof["engine_deletion"] = VOICE_PLATFORM_ACCOUNT_DELETION
-                proof["actions"]["voice_platform_account"] = VOICE_PLATFORM_ACCOUNT_SENTENCE
-                proof["actions"]["engine_agent_routes"] = (
-                    f"{counts['engine_routes_withdrawn']} voice-platform routing entr(ies) "
-                    "withdrawn, so no further call reaching this account's agents is "
-                    "recorded here; the agents themselves are deleted at the voice platform "
-                    "after this erasure"
-                )
-        elif engine_refs:
-            await open_tasks_for_request(
-                session,
-                tenant_id=tenant_id,
-                request_ref=request_id,
-                request_kind="tenant",
-                subject_ref=None,
-                vendor_refs=engine_refs,
-                processors=("voice_engine",),
-            )
         if by_hand:
             # The agents, not each call: deleting an agent there takes every call it ran.
             await open_tasks_for_request(
@@ -4672,7 +4415,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # They quote nothing: neither keys its records on an id we hold, and the request
         # is "delete what you hold for this customer of ours". Ending an engagement is the
         # one moment that letter is both meaningful and answerable.
-        if engine_refs or by_hand or carrier_call_ids or counts["calls_erased"]:
+        if by_hand or carrier_call_ids or counts["calls_erased"]:
             await open_tasks_for_request(
                 session,
                 tenant_id=tenant_id,

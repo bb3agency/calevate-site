@@ -29,7 +29,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
-from apps.api.engine import acting_for, get_engine
+from apps.api.engine import acting_for, engine_for, get_engine
 from apps.workers.engine_outage import engine_unavailable
 
 log = get_logger(__name__)
@@ -74,9 +74,9 @@ async def request_call_timeline(*, tenant_id: UUID, call_id: UUID, execution_id:
 
 
 async def _report_landed(execution_id: str) -> bool:
-    """Has the call's final report landed? Then a timeline not there now never will be: Get
-    Call's `quality.turns` stops being null with the report the timeline is written from
-    (ThinnestAI, email of 28 Oct 2026, VENDOR-STATED). A read that fails says not yet."""
+    """Has the call's final report landed? Then a timeline not there now never will be: the
+    adapter fills `quality.turns` once the engine's report of the call is final. A read that
+    fails says not yet."""
     try:
         with acting_for(execution_id):
             snapshot = await get_engine().get_execution(execution_id)
@@ -120,6 +120,9 @@ async def fetch_call_timeline(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         return "no_call"
     if held:
         return "already_stored"
+    if engine_for(execution_id) is None:
+        # A call of a retired engine (C2), queued by the release before: nothing can be asked.
+        return "engine_retired"
 
     try:
         with acting_for(execution_id):
