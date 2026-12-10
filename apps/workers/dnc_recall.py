@@ -139,9 +139,8 @@ async def _stamp(
 
 
 async def _has_not_rung(engine: VoiceEngine, dial: QueuedDial) -> bool:
-    """The vendor's own status says this dial is still waiting to ring (ThinnestAI's
-    `scheduled`, our `queued`). Read rather than taken from our row, which on ThinnestAI
-    stays `queued` while the phone rings."""
+    """The vendor's own status says this dial is still waiting to ring (our `queued`). Read
+    rather than taken from our row, which can stay `queued` while the phone rings."""
     snapshot = await engine.get_execution(dial.engine_call_id)
     return snapshot.status == "queued" and not snapshot.terminal
 
@@ -160,11 +159,16 @@ async def _stop_dials(
     refused: list[UUID] = []
     rung: list[UUID] = []
     for dial in dials:
+        holder = engine_of_dial(dial, engine)
+        if holder is None:
+            # A dial of a retired engine: nothing can stop it, and nothing is asked (C2).
+            log.info("dnc_recall_retired_engine", extra={"call_id": str(dial.call_id)})
+            continue
         try:
-            if unrung_only and not await _has_not_rung(engine_of_dial(dial, engine), dial):
+            if unrung_only and not await _has_not_rung(holder, dial):
                 rung.append(dial.call_id)
                 continue
-            outcome = await engine_of_dial(dial, engine).end_call(dial.engine_call_id)
+            outcome = await holder.end_call(dial.engine_call_id)
         except Exception as exc:
             # ONE DIAL'S FAILURE IS NOT THE RUN'S, `dial_recall`'s argument: abandoning the
             # loop at the first refusal leaves the rest queued and reports a number that
