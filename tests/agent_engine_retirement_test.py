@@ -401,24 +401,6 @@ async def test_a_number_on_no_line_holds_it() -> None:
     ]
 
 
-async def test_a_developer_workspace_ref_in_use_is_held(monkeypatch: pytest.MonkeyPatch) -> None:
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent("outbound")
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status) "
-                "VALUES (:id, :t, :a, 'Check-ups', 'service', 'paused')"
-            ),
-            {"id": uuid7(), "t": tenant_id, "a": agent_id},
-        )
-    monkeypatch.setattr(engine_retirement, "engine_has_workspaces", lambda: True)
-    run = await retire_for_tenant(tenant_id=tenant_id, dry_run=True)
-    assert [(a.outcome, a.reason) for a in run.agents] == [
-        ("held", engine_retirement.DEVELOPER_WORKSPACE_IN_USE)
-    ]
-
-
 class _StaleUpdateEngine(FakeEngine):
     """Accepts an update and keeps the script it had: the read-back proves it not applied."""
 

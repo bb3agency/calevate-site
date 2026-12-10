@@ -787,14 +787,12 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # out under, and `assign` would point one business's number at another's agent — a
     # redirection of live calls, not an information leak.
     ("POST", "/v1/numbers/{number_id}/assign", {"agent_id": str(uuid.uuid4())}, {}),
-    # D-693: giving a number up for good. Swept with the engine's workspaces switched on
-    # (see the test), so the refusal is the number row's RLS and not the deployment gate.
+    # D-693: giving a number up for good.
     ("POST", "/v1/numbers/own/{number_id}/release", {"confirm": True}, {}),
     ("GET", "/v1/agents/{agent_id}", {}, {}),
     ("GET", "/v1/agents/{agent_id}/engine-state", {}, {}),
     ("GET", "/v1/agents/{agent_id}/experiment", {}, {}),
     ("GET", "/v1/agents/{agent_id}/extraction-schema", {}, {}),
-    ("GET", "/v1/agents/{agent_id}/known-facts", {}, {}),
     ("GET", "/v1/agents/{agent_id}/call-mistakes", {}, {}),
     # D-985: the owner's Undo of a script fix. `{kind}` is a mistake kind, not an object.
     ("POST", "/v1/agents/{agent_id}/call-mistakes/{kind}/undo", {}, {}),
@@ -1448,12 +1446,6 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
     A 422 fails too, and deliberately: it means body validation answered before the tenant
     check, so the route was never actually exercised for the property under test.
     """
-    # THE OWN-NUMBER ROUTES ANSWER 404 ON A DEPLOYMENT WITHOUT PER-CLIENT WORKSPACES before
-    # they read anything, which would make the release row pass this sweep vacuously. With
-    # the gate open the 404 can only come from the number row being invisible.
-    from apps.api.campaigns import engine_number_routes
-
-    monkeypatch.setattr(engine_number_routes, "engine_has_workspaces", lambda: True)
     # The device test answers `push_unavailable` before it reads the device while phone
     # alerts are not set up; with them on, the 404 can only come from the device row.
     from apps.api.notifications import push

@@ -1,8 +1,7 @@
 """The failure arms of the per-agent engine seams in `agents/service.py` (D-678).
 
-Publishing registers three engine-side objects after the routing row — the results webhook,
-the business-facts document and the in-call actions — and each failure must fail the
-publish. What differs is the vendor agent: one THIS publish created is reclaimed, because
+Publishing registers the in-call actions after the routing row, and a failure there must
+fail the publish. What differs is the vendor agent: one THIS publish created is reclaimed, because
 nothing of ours will ever point at it; one a re-publish was updating is the agent the
 client's calls run on, and deleting it would take the agent off the air.
 
@@ -30,28 +29,6 @@ def _unreachable() -> ProblemError:
     return ProblemError(kind="dependency", code="engine_unreachable", title="x", detail="x")
 
 
-async def _webhook(agent_id: UUID, created: bool) -> None:
-    await agents_service._ensure_results_webhook(
-        ENGINE,  # type: ignore[arg-type]
-        ref=REF,
-        agent_id=agent_id,
-        reclaim=created,
-        session=None,  # type: ignore[arg-type]
-        rate_key="base",  # type: ignore[arg-type]
-    )
-
-
-async def _facts(agent_id: UUID, created: bool) -> None:
-    await agents_service._publish_business_facts(
-        ENGINE,  # type: ignore[arg-type]
-        None,  # type: ignore[arg-type]
-        agent_id=agent_id,
-        ref=REF,
-        reclaim=created,
-        script="[IDENTITY]\nReceptionist.\n",
-    )
-
-
 async def _actions(agent_id: UUID, created: bool) -> None:
     await agents_service._ensure_in_call_actions(
         ENGINE,  # type: ignore[arg-type]
@@ -63,8 +40,6 @@ async def _actions(agent_id: UUID, created: bool) -> None:
 
 
 SEAMS: list[tuple[str, Callable[[UUID, bool], Awaitable[None]], str]] = [
-    ("ensure_agent_webhook", _webhook, "results_webhook_not_registered"),
-    ("sync_business_facts", _facts, "business_facts_not_published"),
     ("ensure_agent_actions", _actions, "in_call_actions_not_registered"),
 ]
 

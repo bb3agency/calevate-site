@@ -1,8 +1,5 @@
 """D-1021's account notice switches, where the first build left a gap.
 
-- Switching a notice on measures every first words a call can speak, not only each agent's
-  answering opening: a "both" agent's placed-call opening, each Inbound line's openings and
-  each campaign's openings A and B, and the refusal names the one to fix.
 - One line or campaign the platform refuses does not hold back its agent's other holders.
 - A call we place says the first words our rows compose now, not the greeting the engine
   still holds from before a flip.
@@ -21,9 +18,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from apps.api.agents import script_builder
 from apps.api.agents import service as agents_service
-from apps.api.agents.engine_limits import NOTICE_NEEDS_ROOM
 from apps.api.agents.publishing import set_account_notices
 from apps.api.campaigns import service as campaigns
 from apps.api.core.errors import ProblemError
@@ -46,7 +41,7 @@ from tests.dispatch_budget_test import (
     _settle_what_this_module_started,  # noqa: F401  (autouse: leaves no running campaign)
     _tenant,
 )
-from tests.opening_notices_test import PLAIN, _agent, _on_thinnest, _weave_jobs
+from tests.opening_notices_test import PLAIN, _agent, _weave_jobs
 
 pytestmark = pytest.mark.anyio
 
@@ -75,95 +70,6 @@ async def _account_ai(tenant_id: uuid.UUID) -> bool:
                 )
             ).scalar_one()
         )
-
-
-async def _refusal(tenant_id: uuid.UUID) -> Any:
-    with _on_thinnest(), pytest.raises(ProblemError) as refused:
-        await set_account_notices(
-            tenant_id=tenant_id, ai_disclosure_enabled=True, recording_notice_enabled=None
-        )
-    assert refused.value.code == NOTICE_NEEDS_ROOM
-    assert await _account_ai(tenant_id) is False, "nothing was switched"
-    return refused.value.extensions
-
-
-# --- every first words is measured -------------------------------------------------------
-
-
-async def test_switching_on_is_refused_naming_the_line_whose_opening_has_no_room() -> None:
-    tenant_id, agent_id = await _tenant()
-    await _switch(tenant_id, ai=False)
-    line_id = await _line(tenant_id, agent_id)
-    await _set(
-        tenant_id,
-        "UPDATE inbound_lines SET script = CAST(:s AS jsonb) WHERE id = :l",
-        s=_script_json("a" * 195),
-        l=line_id,
-    )
-    named = await _refusal(tenant_id)
-    assert (named.line_id, named.line_name, named.campaign_id) == (line_id, "Bookings", None)
-    assert named.agent_id == agent_id
-
-
-async def test_a_lines_placed_call_opening_is_measured_too() -> None:
-    tenant_id, agent_id = await _tenant()
-    await _switch(tenant_id, ai=False)
-    line_id = await _line(tenant_id, agent_id)
-    await _set(
-        tenant_id,
-        "UPDATE inbound_lines SET script = CAST(:s AS jsonb) WHERE id = :l",
-        s=_script_json("Namaskaram.", placed="p" * 295),
-        l=line_id,
-    )
-    assert (await _refusal(tenant_id)).line_id == line_id
-
-
-async def test_switching_on_is_refused_naming_the_campaign_and_which_opening() -> None:
-    tenant_id, agent_id = await _tenant()
-    await _switch(tenant_id, ai=False)
-    campaign_id = await _campaign(tenant_id, agent_id)
-    await _set(
-        tenant_id,
-        "UPDATE campaigns SET script = CAST(:s AS jsonb), opening_b = NULL WHERE id = :c",
-        s=_script_json("a" * 195),
-        c=campaign_id,
-    )
-    named = await _refusal(tenant_id)
-    assert (named.campaign_id, named.campaign_opening) == (campaign_id, "a")
-    assert named.campaign_name == "Booking reminders" and named.line_id is None
-
-    await _set(
-        tenant_id,
-        "UPDATE campaigns SET script = CAST(:s AS jsonb), opening_b = :b WHERE id = :c",
-        s=_script_json("Namaskaram."),
-        b="b" * 295,
-        c=campaign_id,
-    )
-    named = await _refusal(tenant_id)
-    assert (named.campaign_id, named.campaign_opening) == (campaign_id, "b")
-
-
-async def test_a_both_agents_placed_call_opening_is_measured() -> None:
-    tenant_id, agent_id = await _agent(PLAIN)
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET direction = 'both' WHERE id = :a"), {"a": agent_id}
-        )
-        await script_builder.save_agent_script(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            script=CallScript(
-                schema_version=SCRIPT_SCHEMA_VERSION,
-                opening_line=PLAIN,
-                outbound_opening_line="p" * 295,
-                goal="Take the order.",
-            ),
-            notes=None,
-            created_by=None,
-        )
-    named = await _refusal(tenant_id)
-    assert named.agent_id == agent_id and named.line_id is None and named.campaign_id is None
 
 
 # --- one holder's refusal stays its own --------------------------------------------------
@@ -370,41 +276,39 @@ async def test_a_campaign_in_its_own_language_is_rewoven_in_that_language(
 async def test_on_off_on_queues_the_rewrite_again_on_the_second_on() -> None:
     """FAILS IF: the rewrite key is once per switch STATE, so the second "on" dedupes against
     the first and the opening never says the notice again."""
-    with _on_thinnest():
-        tenant_id, agent_id = await _agent(PLAIN)
-        for on in (True, False, True):
-            await set_account_notices(
-                tenant_id=tenant_id, ai_disclosure_enabled=on, recording_notice_enabled=None
-            )
-        assert len(await _weave_jobs(tenant_id, agent_id)) == 2
+    tenant_id, agent_id = await _agent(PLAIN)
+    for on in (True, False, True):
+        await set_account_notices(
+            tenant_id=tenant_id, ai_disclosure_enabled=on, recording_notice_enabled=None
+        )
+    assert len(await _weave_jobs(tenant_id, agent_id)) == 2
 
 
 async def test_a_weave_no_model_answered_is_retried_and_then_left(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with _on_thinnest():
-        tenant_id, agent_id = await _agent(PLAIN)
-        await set_account_notices(
-            tenant_id=tenant_id, ai_disclosure_enabled=True, recording_notice_enabled=None
+    tenant_id, agent_id = await _agent(PLAIN)
+    await set_account_notices(
+        tenant_id=tenant_id, ai_disclosure_enabled=True, recording_notice_enabled=None
+    )
+    [job] = await _weave_jobs(tenant_id, agent_id)
+
+    async def silent(_brief: Any, **_kw: Any) -> Any:
+        raise ProblemError(
+            kind="dependency",
+            code="assist_provider_unavailable",
+            title="AI assistance is not available",
+            detail="No model answered.",
         )
-        [job] = await _weave_jobs(tenant_id, agent_id)
 
-        async def silent(_brief: Any, **_kw: Any) -> Any:
-            raise ProblemError(
-                kind="dependency",
-                code="assist_provider_unavailable",
-                title="AI assistance is not available",
-                detail="No model answered.",
-            )
+    async def no_meter(_tenant_id: uuid.UUID, _spends: Any) -> None:
+        return None
 
-        async def no_meter(_tenant_id: uuid.UUID, _spends: Any) -> None:
-            return None
-
-        monkeypatch.setattr(weave_worker, "write_opening", silent)
-        monkeypatch.setattr(weave_worker, "_meter", no_meter)
-        with pytest.raises(Retry):
-            await weave_worker.weave_opening_notices({"job_try": 1}, job)
-        assert await weave_worker.weave_opening_notices({"job_try": 3}, job) == "unwritten"
+    monkeypatch.setattr(weave_worker, "write_opening", silent)
+    monkeypatch.setattr(weave_worker, "_meter", no_meter)
+    with pytest.raises(Retry):
+        await weave_worker.weave_opening_notices({"job_try": 1}, job)
+    assert await weave_worker.weave_opening_notices({"job_try": 3}, job) == "unwritten"
 
 
 # --- the repair job -----------------------------------------------------------------------

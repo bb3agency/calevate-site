@@ -20,7 +20,6 @@ import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from apps.api.agents import lifecycle, publishing, service
-from apps.api.agents.engine_limits import OPENING_TOO_LONG, refuse_over_engine_limits
 from apps.api.agents.starters import starter_opening
 from apps.api.agents.turn_checks import opened_again
 from apps.api.compliance.disclosure import (
@@ -33,7 +32,6 @@ from apps.api.compliance.disclosure import (
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
 from apps.workers.opening_line import opening_problems
 from apps.workers.script_assist import INTRODUCED_OPENING_NOTE, ScriptBrief, language_problems
 from calevate_shared.call_script import (
@@ -63,7 +61,6 @@ TE_AI = f"నేను {BUSINESS} నుండి {NAME}ని, ఏఐ అసి
 TE_AI_SAID = plain_joins(TE_AI)
 HI_AI_FEMALE = f"मैं {BUSINESS} से {NAME}, एआई असिस्टेंट, बात कर रही हूँ।"
 HI_AI_MALE = f"मैं {BUSINESS} से Ravi, एआई असिस्टेंट, बात कर रहा हूँ।"
-GREETING_LIMIT = 200
 
 
 def _posture(
@@ -301,7 +298,7 @@ def test_the_prompt_quotes_the_new_first_turn_as_already_said() -> None:
     assert f'Already said for you as your first turn: "{first}".' in compose_engine_prompt(cfg)
 
 
-# --- the founder's three agents, measured against the 200-character greeting -------------
+# --- the founder's three agents -------------------------------------------------------
 
 
 #: (a) Sri Estates / Anjali, Telugu, calling; (b) the same, answering; (c) Hindi, a man's
@@ -325,7 +322,7 @@ def _first_words(
     return _cfg(language, direction, opening, posture, name=name)
 
 
-def test_the_founders_agents_open_as_decided_and_fit_the_greeting() -> None:
+def test_the_founders_agents_open_as_decided() -> None:
     """The AI and recording notices on, then the AI notice off."""
     rec_te, rec_hi = recording_notice_for(language="te-IN"), recording_notice_for(language="hi-IN")
     expected = {
@@ -351,12 +348,8 @@ def test_the_founders_agents_open_as_decided_and_fit_the_greeting() -> None:
             f"नमस्ते, हम Sri Estates की ओर से बोल रहे हैं। क्या यह आपके लिए सही समय है? {rec_hi}"
         ),
     }
-    engine = FakeEngine(name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES)
     for (case, ai), words in expected.items():
-        cfg = _first_words(case, ai=ai)
-        assert compose_first_utterance(cfg) == plain_joins(words)
-        assert len(words) <= GREETING_LIMIT
-        refuse_over_engine_limits(engine, cfg)
+        assert compose_first_utterance(_first_words(case, ai=ai)) == plain_joins(words)
 
 
 def test_remembering_callers_adds_nothing_to_what_the_caller_hears() -> None:
@@ -368,17 +361,6 @@ def test_remembering_callers_adds_nothing_to_what_the_caller_hears() -> None:
         assert compose_first_utterance(with_memory) == compose_first_utterance(without)
         notices = dict(engine_prompt_layers(with_memory))["notices"]
         assert notices == dict(engine_prompt_layers(without))["notices"]
-
-
-def test_a_long_business_name_is_refused_naming_it() -> None:
-    engine = FakeEngine(name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES)
-    long_business = "Sri Lakshmi Venkateswara Estates and Developers Private Limited"
-    cfg = _first_words("a_te_calling", ai=True, business=long_business)
-    assert len(compose_first_utterance(cfg)) > GREETING_LIMIT
-    with pytest.raises(ProblemError) as refused:
-        refuse_over_engine_limits(engine, cfg)
-    assert refused.value.code == OPENING_TOO_LONG
-    assert "its own name" in str(refused.value.detail)
 
 
 def test_a_test_call_line_after_the_introduction_says_only_why_it_rings() -> None:

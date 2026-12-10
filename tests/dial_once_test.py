@@ -455,9 +455,7 @@ async def test_a_dial_that_fails_before_the_engine_is_asked_leaves_no_call_on(
 # --- calls at once -------------------------------------------------------------------
 
 
-async def test_a_paying_client_is_held_to_its_calls_at_once_where_the_engine_is_not(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_paying_client_is_held_to_its_calls_at_once() -> None:
     tenant_id, agent_id = await _gate_tenant("lines")
     async with tenant_session(tenant_id) as session:
         lines = (await call_lines.read_call_lines(session, tenant_id=tenant_id)).lines
@@ -471,9 +469,6 @@ async def test_a_paying_client_is_held_to_its_calls_at_once_where_the_engine_is_
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as full:
             await call_lines.hold_account_line(session, tenant_id=tenant_id)
-        # A client's own workspace holds it there, and answers for it.
-        monkeypatch.setattr(call_lines, "engine_has_workspaces", lambda *_a: True)
-        await call_lines.hold_account_line(session, tenant_id=tenant_id)
     assert full.value.code == call_lines.CALL_LINES_BUSY_RULE
     assert agents_service.dial_was_not_placed(full.value) is True
 

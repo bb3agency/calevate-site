@@ -7,7 +7,7 @@
 3. The truthful-answer verdict is read per holder: a campaign that lost the rule stops its own
    calls, not its agent's.
 4. Ending a campaign retires its engine agent; the drift sweep does not compare a retired one.
-5. The workspace allowance refuses plainly; the deploy sweep gives an agent its own script back.
+5. The deploy sweep gives an agent its own script back.
 6. "What it notes" is the campaign's when it has one, saved under a compare-and-set, and
    invisible to another account.
 
@@ -16,7 +16,6 @@ SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 from uuid import UUID
 
@@ -326,47 +325,6 @@ async def test_drift_compares_a_campaigns_engine_agent_with_the_campaigns_config
     assert drift.state != "not_applied", drift.detail
 
 
-async def test_a_full_workspace_is_refused_plainly_before_a_new_engine_agent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id = await _live_agent()
-    campaign_id = await _campaign(tenant_id, agent_id)
-    workspace = f"org_{uuid.uuid4().hex[:12]}"
-    async with tenant_session(tenant_id) as session:
-        for n in range(2):
-            await session.execute(
-                text(
-                    "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
-                    "agent_id, active, created_at, updated_at) VALUES ('fake', :r, :t, :a, "
-                    "true, now(), now())"
-                ),
-                {
-                    "r": f"agent_{n}_{uuid.uuid4().hex[:6]}@{workspace}",
-                    "t": tenant_id,
-                    "a": agent_id,
-                },
-            )
-
-    async def resolve(_session: Any, _tenant: UUID) -> str:
-        return workspace
-
-    monkeypatch.setattr(agents_service, "engine_has_workspaces", lambda *_a, **_k: True)
-    monkeypatch.setattr(agents_service, "resolve_workspace", resolve)
-    async with tenant_session(tenant_id) as session:
-        blocked = await agents_service.engine_agent_allowance_blocker(
-            session, tenant_id=tenant_id, campaign_id=campaign_id
-        )
-        with pytest.raises(ProblemError) as refused:
-            await agents_service._refuse_if_allowance_full(
-                session, tenant_id=tenant_id, workspace=workspace, context="start"
-            )
-    assert blocked is not None and blocked[0] == agents_service.ENGINE_AGENT_ALLOWANCE_FULL_RULE
-    assert refused.value.code == agents_service.ENGINE_AGENT_ALLOWANCE_FULL_RULE
-    assert refused.value.detail.startswith(
-        "Starting needs a free calling setup. Your account can have 2, and both are in use:"
-    )
-
-
 def test_the_agent_is_given_back_the_version_from_before_the_campaigns() -> None:
     from apps.api.agents.opening_notices import WEAVE_NOTE
 
@@ -531,40 +489,6 @@ async def test_an_unused_test_holder_of_a_draft_is_retired_and_a_running_one_kep
             ).all()
         )
     assert refs[draft] is None and refs[running] is not None
-
-
-async def test_a_running_campaigns_test_call_never_moves_its_engine_agent_to_our_workspace() -> (
-    None
-):
-    """A draft campaign's test holder is made in our developer workspace (D-1018). Doing that
-    for a running campaign would move the engine agent its dials ring through into our
-    workspace, where the client's numbers cannot reach it."""
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    running = await _campaign(tenant_id, agent_id, status="running")
-    draft = await _campaign(tenant_id, agent_id, script=OTHER)
-    live_ref = f"{await _publish(tenant_id, running)}@org_{uuid.uuid4().hex[:12]}"
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE campaigns SET engine_agent_ref = :r WHERE id = :c"),
-            {"r": live_ref, "c": running},
-        )
-
-    tested = await engine_agent.campaign_test_dial(tenant_id=tenant_id, campaign_id=running)
-    assert tested.ref == live_ref
-    assert tested.developer is False
-    async with tenant_session(tenant_id) as session:
-        kept = (
-            await session.execute(
-                text("SELECT engine_agent_ref FROM campaigns WHERE id = :c"), {"c": running}
-            )
-        ).scalar_one()
-    assert kept == live_ref
-
-    # A draft campaign is still tested from our workspace on the shared trial line.
-    assert (
-        await engine_agent.campaign_test_dial(tenant_id=tenant_id, campaign_id=draft)
-    ).developer is True
 
 
 async def test_what_a_campaign_notes_is_its_own_saved_under_a_compare_and_set() -> None:
