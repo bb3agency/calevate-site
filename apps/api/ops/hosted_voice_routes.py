@@ -41,7 +41,6 @@ from datetime import date, datetime
 from typing import Annotated, Final, Literal, cast
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
 from fastapi import (
     APIRouter,
     Depends,
@@ -66,15 +65,12 @@ from apps.api.agents.hosted_voices import (
     accent_name,
     add_hosted_voice,
     agents_on_hosted_voice,
-    band_not_sold,
     clone_offer_refusal,
     consent_document_key,
     count_hosted_voices,
-    count_listed_bands,
     is_own_stack_clear,
     list_hosted_voices,
     live_studio_agents,
-    no_sold_band_sentence,
     read_hosted_voice,
     record_clone_consent,
     record_preview,
@@ -83,7 +79,7 @@ from apps.api.agents.hosted_voices import (
     set_hosted_curation,
     set_person_clone,
     set_voice_tags,
-    sold_hosted_band,
+    voice_not_sold,
 )
 from apps.api.agents.llm_models import (
     NO_ATTESTED_PRICE_REASON,
@@ -326,7 +322,7 @@ class HostedVoiceOut(Strict):
             # A Clear voice of our Sarvam key is filed in no vendor band.
             band=None if is_own_stack_clear(row.voice_id) else row.band,
             sold=row.sold,
-            not_sold_reason=None if row.sold else band_not_sold(row).detail,
+            not_sold_reason=None if row.sold else voice_not_sold(row).detail,
             is_custom=row.is_custom,
             accent=row.accent,
             description=row.description,
@@ -407,9 +403,6 @@ class HostedVoicesOut(Strict):
     available: bool
     #: The voice platform, as an operator knows it.
     platform: str
-    #: Every call there runs on our own keys: Clear speaks on Sarvam and Studio on Cartesia, and
-    #: a voice is cloned in the provider's console, not here.
-    own_keys: bool
     scope: VoiceScope
     voices: list[HostedVoiceOut]
     #: Hosted voices synced altogether, added or not.
@@ -417,14 +410,7 @@ class HostedVoicesOut(Strict):
     offered: int
     #: Studio voices can be offered (`studio_voices.studio_open_to`).
     studio_ready: bool
-    #: The band Clear voices are filed under, or null on an engine that does not host
-    #: voices.
-    clear_band: HostedVoiceBand | None
     note: str
-    #: Voices the platform currently lists of its own, per band (withdrawn ones excluded).
-    bands: dict[str, int]
-    #: Set when the platform lists voices but none in the band we sell, saying why.
-    plan_note: str | None
 
 
 class AddHostedVoiceIn(Strict):
@@ -564,7 +550,7 @@ async def _store_preview(
         "On a voice platform that hosts its own voices: by default the voices an operator "
         "added; `?scope=all` adds every voice the last sync read, in every band the platform "
         "lists, with `band` and `sold`. Only ADDED and ENABLED voices in a sold band are offered "
-        "to clients; `plan_note` says why when the platform lists none in the band we sell. "
+        "to clients. "
         "`available` is false on a platform whose voices come from Calevate's own catalogue."
     ),
 )
@@ -578,16 +564,12 @@ async def list_hosted(
         return HostedVoicesOut(
             available=False,
             platform=engine_platform_label(engine),
-            own_keys=engine.name in OWN_KEY_ENGINES,
             scope=scope,
             voices=[],
             cached=0,
             offered=0,
             studio_ready=False,
-            clear_band=None,
             note="Voices on this deployment come from Calevate's own catalogue.",
-            bands={},
-            plan_note=None,
         )
     rows = await list_hosted_voices(session, scope=scope)
     usage = await count_agents_by_engine_voice()
@@ -602,25 +584,17 @@ async def list_hosted(
         for row in rows
     ]
     offered = sum(1 for v in voices if v.offered)
-    bands = await count_listed_bands(session, engine=engine.name)
-    listed = sum(bands.values())
     return HostedVoicesOut(
         available=True,
         platform=engine_platform_label(engine),
-        own_keys=engine.name in OWN_KEY_ENGINES,
         scope=scope,
         voices=voices,
         cached=await count_hosted_voices(session),
         offered=offered,
         studio_ready=await studio_open_to(session, tenant_id=None),
-        clear_band=sold_hosted_band(),
         note=(
             f"{offered} voice(s) offered to clients. Add a voice from the full list, check "
             "its preview, then enable it."
-        ),
-        bands={str(band): count for band, count in bands.items()},
-        plan_note=(
-            no_sold_band_sentence(listed) if listed and not bands.get(sold_hosted_band()) else None
         ),
     )
 
@@ -635,7 +609,7 @@ async def list_hosted(
         "Marks a voice the last sync read as ADDED. It arrives disabled, so a client cannot "
         "choose it until it is enabled; give it a preview first. Only a voice in a band we sell "
         "(the platform's band sold as Clear, or a Studio voice of our own key) can be added: "
-        "any other is refused with `voice_band_not_sold`. Idempotent."
+        "any other is refused with `voice_not_sold`. Idempotent."
     ),
 )
 async def add_hosted(
@@ -1153,7 +1127,7 @@ async def _studio_out(
 async def studio_voices(session: GlobalSession, _: VoiceCurator) -> StudioVoicesOut:
     engine = _hosting_engine()
     state = await engine.own_key_state()
-    readiness = await studio_readiness(session, engine, developer=state)
+    readiness = await studio_readiness(session, engine, state=state)
     return await _studio_out(session, engine, readiness, state)
 
 
@@ -1193,8 +1167,6 @@ class OwnModelOut(Strict):
     #: The latest in-call data-use attestation for our Google project permits caller speech
     #: (D-839, gate 41); the dashboard attestation does not count here.
     data_use_attested: bool
-    #: The Studio (`byok_llm_voice`) per-minute rate is attested.
-    llm_voice_minute_attested: bool
     #: The Google models an agent may run on our key now.
     offerable_models: list[str]
     #: What an operator still has to do, in order.
@@ -1240,8 +1212,8 @@ def default_fix(reason: str | None) -> DefaultFix | None:
     return "default"
 
 
-async def _own_model_out(session: AsyncSession, engine: HostsVoices) -> OwnModelOut:
-    readiness = await own_model_readiness(session, engine=engine.name)
+async def _own_model_out(session: AsyncSession) -> OwnModelOut:
+    readiness = await own_model_readiness(session)
     basis = await current_prompt_basis()
     fleet = await current_fleet_cache_share()
     note = (
@@ -1258,7 +1230,6 @@ async def _own_model_out(session: AsyncSession, engine: HostsVoices) -> OwnModel
         default_reason=readiness.default_reason,
         default_fix=default_fix(readiness.default_reason),
         data_use_attested=readiness.data_use_attested,
-        llm_voice_minute_attested=readiness.llm_voice_minute_attested,
         offerable_models=list(readiness.offerable_models),
         missing=readiness.missing(),
         floor_prompt_tokens=basis.prompt_tokens,
@@ -1280,7 +1251,8 @@ async def _own_model_out(session: AsyncSession, engine: HostsVoices) -> OwnModel
     summary="Whether agents can answer on our own model",
 )
 async def own_model_status(session: GlobalSession, _: VoiceCurator) -> OwnModelOut:
-    return await _own_model_out(session, _hosting_engine())
+    _hosting_engine()
+    return await _own_model_out(session)
 
 
 @router.get(

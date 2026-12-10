@@ -29,7 +29,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.service import outbound_number_provider
-from apps.api.agents.workspace_slots import SLOTS_FULL_RESPONSES, SlotHolder
 from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import (
     bolna_own_numbers,
@@ -505,8 +504,6 @@ class AddLeadsOut(AddContactsOut):
 class BlockerOut(Strict):
     rule: str
     reason: str
-    #: `engine_agent_allowance_full` only: each calling setup in use and what holds it.
-    holders: list[SlotHolder] | None = None
 
 
 class LaunchCheckOut(Strict):
@@ -1190,10 +1187,7 @@ async def launch_check(
     )
     return LaunchCheckOut(
         ready=not blockers,
-        blockers=[
-            BlockerOut(rule=b.rule, reason=b.reason, holders=list(b.holders) or None)
-            for b in blockers
-        ],
+        blockers=[BlockerOut(rule=b.rule, reason=b.reason) for b in blockers],
     )
 
 
@@ -1217,7 +1211,6 @@ async def _put_campaign_script_live(
 @router.post(
     "/{campaign_id}/launch",
     response_model=LaunchOut,
-    responses=SLOTS_FULL_RESPONSES,
     openapi_extra=permission_meta("leads:dispatch"),
     summary="The compliance gate, then the DNC scrub, then running (hard rule 5)",
 )
@@ -1272,8 +1265,8 @@ async def schedule(
     matters. `GET /launch-check` remains available and answers "would it launch right
     now" for a scheduled campaign exactly as for a draft.
 
-    **No engine agent here either** (D-1010): it takes one of the workspace's few slots, so
-    it is made when the start fires (`scheduling.claim_slot_at_start`). What can be refused
+    **No engine agent here either** (D-1010): it is made when the start fires
+    (`scheduling.claim_slot_at_start`). What can be refused
     without making it is refused now (`engine_agent.check_before_schedule`).
 
     Audited: "who told this campaign to start dialling, and when for" is the same

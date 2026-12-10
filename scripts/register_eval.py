@@ -588,9 +588,7 @@ class Plan:
     runs: int
 
 
-def plan_for(
-    case: Case, variant: Variant, fixture: Fixture, *, runs: int
-) -> Plan:
+def plan_for(case: Case, variant: Variant, fixture: Fixture, *, runs: int) -> Plan:
     cfg = reference_agent(case.primary, fixture, case.extra)
     system = compose_variant(cfg, variant, fixture)
     return Plan(

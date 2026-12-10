@@ -3143,12 +3143,12 @@ async def _plan_number_release(
 async def _execute_number_release(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`release_engine_number(by_admin=False)` — `POST /v1/numbers/own/{id}/release`'s call."""
+    """`release_engine_number` — `POST /v1/numbers/own/{id}/release`'s call."""
     from apps.api.campaigns.engine_number_purchase import release_engine_number
 
     parsed = parse_args(_NumberReleaseArgs, args)
     released = await release_engine_number(
-        session, tenant_id=actor.tenant_id, number_id=parsed.number_id, by_admin=False
+        session, tenant_id=actor.tenant_id, number_id=parsed.number_id
     )
     return Executed(
         applied=released,

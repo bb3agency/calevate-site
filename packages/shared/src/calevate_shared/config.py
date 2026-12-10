@@ -76,6 +76,9 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
     {
         "SCRIPT_EDIT_REPAIR_ROUNDS",
         "SCRIPT_MISTAKE_REPAIR_PASSES",
+        # The known-facts chooser (D-896): the facts live in the prompt whole (D-1124).
+        "HOT_FACTS_ENABLED",
+        "HOT_FACTS_MAX_CHARS",
         # ThinnestAI's own switches and limits (D-1124).
         "THINNEST_AGENTS_PER_WORKSPACE",
         "THINNEST_BYOK_ENABLED",
@@ -705,15 +708,6 @@ class Settings(BaseSettings):
     #: not decided to publish one, so it is off and no public route serves the figures while
     #: it is; the admin "Reply speed by language" screen shows the data such a page would use.
     public_quality_page_enabled: bool = False
-    #: Put the facts callers ask for most into each agent's instructions, chosen per agent
-    #: from evidence (`apps/api/agents/hot_facts.py`, D-896), so those answers need no
-    #: knowledge search mid-call. Off, every fact is looked up as before. Saving it
-    #: republishes every live agent.
-    hot_facts_enabled: bool = True
-    #: The most characters of such facts one agent carries. The room actually used is the
-    #: smaller of this and what the agent's instructions leave under the engine's limit;
-    #: every character is re-read on every reply, so this bounds what a reply costs.
-    hot_facts_max_chars: int = Field(default=6000, ge=0, le=12_000)
     #: The public `https://` origin of `apps/api` (e.g. `https://api.calevate.tech`) that an
     #: engine's in-call tools call (`reliability/engine_actions.py`).
     #: Not `webhook_base_url`: that is voice-runtime's face, which may not write the DNC list

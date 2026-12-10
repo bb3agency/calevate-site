@@ -786,20 +786,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "reply_time_slow_target_ms": AppliesRule(LIVE),
     # Read on every load of the admin reply-speed-by-language screen (D-944).
     "public_quality_page_enabled": AppliesRule(LIVE),
-    # Each agent's known facts are spliced into its instructions at publish (D-896), so both
-    # republish every live agent. A higher ceiling is filled by the next choice of facts
-    # (`apps/workers/hot_facts.py`, nightly or on a knowledge change); a lower one cuts the
-    # list at once.
-    "hot_facts_enabled": AppliesRule(
-        LIVE_AGENTS,
-        "saving it republishes every live agent with the facts callers ask most in its "
-        f"instructions (on) or every fact looked up during the call (off){_NOW}",
-    ),
-    "hot_facts_max_chars": AppliesRule(
-        LIVE_AGENTS,
-        "saving it republishes every live agent; a lower ceiling drops its least asked facts at "
-        f"once, a higher one is filled when its facts are next chosen{_NOW}",
-    ),
     # Read at each tick of the hourly adoption sweep (D-1019).
     "agent_engine_retirement_sweep": AppliesRule(LIVE),
     # Read by every publish (D-1019); an agent already published is not changed by saving it.

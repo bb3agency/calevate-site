@@ -55,8 +55,6 @@ from apps.api.billing.engine_minutes import (
     attested_minute_prices,
     base_rate_key,
     billed_minutes,
-    cost_with_fee,
-    wallet_topup_fee,
 )
 from apps.api.billing.models import FORWARDING_TEST_UNIT_TYPE
 from apps.api.billing.rates import (
@@ -321,10 +319,8 @@ async def start_test(
 
 
 async def place_legs(tenant_id: UUID, test_id: UUID, *, to_e164: str) -> None:
-    """Lend each platform number to its test agent and ring the published number. Both legs
+    """Ring the published number from each platform number through its test agent. Both legs
     are placed back to back so they reach the published phone together."""
-    from apps.api.campaigns.engine_numbers import lend_platform_line
-
     engine = get_engine()
     assert isinstance(engine, PlacesForwardingTests)
     settings = get_settings()
@@ -344,9 +340,6 @@ async def place_legs(tenant_id: UUID, test_id: UUID, *, to_e164: str) -> None:
             if source is None:
                 raise _refuse("forwarding_test_unavailable", "No number to call from.", "Later.")
             agent_ref = await engine.converge_forwarding_test_agent(int(leg), tenant_id=tenant_id)
-            number = "".join(ch for ch in source if ch.isdigit())
-            if not await lend_platform_line(number, agent_ref):
-                raise _refuse("trial_line_unavailable", "The test line is not ready.", "Later.")
             handle = await engine.place_forwarding_test_call(
                 agent_ref=agent_ref, from_e164=source, to_e164=to_e164, reference=str(leg_id)
             )
@@ -672,16 +665,16 @@ def _model_inr(report: ForwardingLegReport) -> Decimal | None:
 async def _price_leg(
     session: AsyncSession, report: ForwardingLegReport, *, engine: str, at: datetime
 ) -> tuple[Decimal, Decimal | None]:
-    """Minutes and their cost: the engine's attested default-voice rate with the top-up fee,
-    and our own model where the leg ran on it. None when a price is unattested: the minute is
-    unpriced, not free."""
+    """Minutes and their cost: the engine's attested default-voice rate, and our own model
+    where the leg ran on it. None when a price is unattested: the minute is unpriced, not
+    free."""
     minutes = billed_minutes(Decimal(report.seconds or 0), pulse_s=PULSE_SECONDS.get(engine, 60))
     price = (await attested_minute_prices(session, engine=engine, at=at)).get(base_rate_key(engine))
-    fee = await wallet_topup_fee(session, engine=engine, at=at)
     model = _model_inr(report)
-    if price is None or fee is None or model is None:
+    if price is None or model is None:
         return minutes, None
-    return minutes, cost_with_fee(minutes * price.inr_per_min, fee=fee) + model
+    minute_cost = (minutes * price.inr_per_min).quantize(MONEY_Q, rounding=ROUNDING)
+    return minutes, minute_cost + model
 
 
 async def settle_test(tenant_id: UUID, test_id: UUID) -> str:

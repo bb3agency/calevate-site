@@ -108,24 +108,23 @@ at 02:30. The wire model is `AwareDatetime` so the generated TypeScript client c
 send a bare local string, and `schedule_campaign` refuses one again for callers that are
 not HTTP requests.
 
-**6. THE ENGINE-AGENT SLOT IS CLAIMED AT START, NOT AT SCHEDULING (D-1010).**
-A campaign speaking its own script dials through an engine agent of its own, and each one
-takes one of the client workspace's few agent slots (2 on pay-as-you-go). Made when the
-start was SET, a campaign scheduled for next week would hold a slot all week and refuse
-another campaign's Start. So scheduling makes nothing (`engine_agent.check_before_schedule`
-refuses what can be refused without making it), and `claim_slot_at_start` makes it on the
-tick that fires the start, after the gate has passed and before `fire_schedule` runs it
-again and starts the campaign. A start that does not fire gives it back at once
-(`release_unstarted_slot`), and a repeat gives it back when each run ends.
+**6. THE ENGINE AGENT IS MADE AT START, NOT AT SCHEDULING (D-1010).**
+A campaign speaking its own script dials through an engine agent of its own. Made when the
+start was SET, it would sit on the calling platform all week for a start that may yet be
+unscheduled, and would carry the script and settings as they stood a week before the first
+dial. So scheduling makes nothing (`engine_agent.check_before_schedule` refuses what can be
+refused without making it), and `claim_slot_at_start` makes it on the tick that fires the
+start, after the gate has passed and before `fire_schedule` runs it again and starts the
+campaign. A start that does not fire gives it back at once (`release_unstarted_slot`), and
+a repeat gives it back when each run ends.
 
 A refusal at that moment is the same kind of refusal as the gate's, and is settled the same
 way rather than by a second mechanism: recorded on the schedule (`last_blocked`) so the
 campaign's band names it, and retried until `GRACE` (one-time; then back to draft) or
 `RECURRENCE_CATCHUP` (a repeat's run; then skipped). Retrying rather than returning to draft
 at once is the safer of the two: the start can still only happen inside the window the
-owner picked and was told about, an allowance freed by ending another campaign (the
-refusal's own advice) starts it as the owner expects, and a platform refusal lasting a
-minute does not silently cancel a start. A refusal from the platform is retried at most
+owner picked and was told about, and a platform refusal lasting a minute does not silently
+cancel a start. A refusal from the platform is retried at most
 every `PUT_LIVE_RETRY`, so it does not make and reclaim an engine agent every tick.
 
 ONE MORE THING WORTH KNOWING BEFORE READING `_fire_recurrence`
@@ -158,7 +157,6 @@ from calevate_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.workspace_slots import ENGINE_AGENT_ALLOWANCE_FULL_RULE, SLOTS_FULL_CODES
 from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.service import START_NOT_READY_RULE, launch_campaign, put_live_for_start
@@ -976,30 +974,24 @@ async def claim_slot_at_start(*, tenant_id: UUID, due: DueSchedule, now: datetim
         ref = await put_live_for_start(tenant_id=tenant_id, campaign_id=due.campaign_id)
     except Exception as exc:
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
-        # The platform's own full-workspace refusal is the same rule as our count's: the
-        # owner frees a setup either way, and it is not a defect to alarm on.
-        rule = (
-            ENGINE_AGENT_ALLOWANCE_FULL_RULE if code in SLOTS_FULL_CODES else START_NOT_READY_RULE
-        )
         async with tenant_session(tenant_id) as session:
-            await _record_put_live_refusal(session, due=due, rule=rule, now=now)
+            await _record_put_live_refusal(session, due=due, rule=START_NOT_READY_RULE, now=now)
         # Code and ids only (hard rule 6).
         log.warning(
             "campaign_start_engine_agent_refused",
             extra={"campaign_id": str(due.campaign_id), "reason": code},
         )
-        if rule == START_NOT_READY_RULE:
-            alert(
-                "CORE_LOGIC",
-                "campaign_engine_agent_unavailable",
-                detail=(
-                    f"a scheduled start could not make its campaign's own engine agent ({code}), "
-                    f"so it did not start; it is tried again in "
-                    f"{PUT_LIVE_RETRY // timedelta(minutes=1)} minutes inside its window"
-                ),
-                tenant_id=str(tenant_id),
-                campaign_id=str(due.campaign_id),
-            )
+        alert(
+            "CORE_LOGIC",
+            "campaign_engine_agent_unavailable",
+            detail=(
+                f"a scheduled start could not make its campaign's own engine agent ({code}), "
+                f"so it did not start; it is tried again in "
+                f"{PUT_LIVE_RETRY // timedelta(minutes=1)} minutes inside its window"
+            ),
+            tenant_id=str(tenant_id),
+            campaign_id=str(due.campaign_id),
+        )
         return "blocked"
     return "claimed" if ref is not None else "none"
 

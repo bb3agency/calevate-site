@@ -1145,9 +1145,6 @@ class VoiceCatalogueRefreshOut(BaseModel):
     in_force: int
     #: One sentence an operator reads verbatim.
     note: str
-    #: On an engine that hosts its voices: how many of its own voices it listed, per price
-    #: band (`standard`, `premium`, `studio`). Null on any other engine.
-    bands: dict[str, int] | None = None
 
 
 @router.post(
@@ -1165,9 +1162,7 @@ class VoiceCatalogueRefreshOut(BaseModel):
         "anybody can be put on it (D-588), so this alone changes what nobody "
         "may choose. It changes no agent and no call either: an agent already speaking a "
         "voice keeps speaking it whatever this returns. A sync that reads nothing is "
-        "refused rather than applied, so a bad credential cannot empty the catalogue. On a "
-        "platform that hosts its own voices every band it lists is cached, `bands` counts them, "
-        "and the note says so plainly when none is in the band sold as Clear."
+        "refused rather than applied, so a bad credential cannot empty the catalogue."
     ),
 )
 async def refresh_voice_catalogue_route(
@@ -1203,15 +1198,11 @@ async def refresh_voice_catalogue_route(
         "complete": result.complete,
     }
     hosted = result.hosted
-    bands: dict[str, int] | None = None
     if hosted is None:
         note = _voice_refresh_note(result, in_force=in_force)
     else:
-        # An engine that hosts its voices (D-687): what is in force is the hosted offer, and
-        # the sentence is about the platform's bands.
+        # An engine that hosts its voices (D-687): what is in force is the hosted offer.
         in_force = len(await offered_hosted_voices(session))
-        bands = {str(band): count for band, count in hosted.bands.items()}
-        summary["bands"] = bands
         note = hosted_refresh_note(hosted, offered=in_force)
     # BACKEND-PATTERNS §4: a write an operator triggered leaves a record of who triggered
     # it. The cache itself carries no history — it is refreshed whole — so this audit row
@@ -1230,7 +1221,6 @@ async def refresh_voice_catalogue_route(
         pruned=result.pruned,
         complete=result.complete,
         in_force=in_force,
-        bands=bands,
         note=note,
     )
 

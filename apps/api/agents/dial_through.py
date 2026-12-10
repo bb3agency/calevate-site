@@ -289,7 +289,7 @@ async def hold_for_dial(through: DialThrough, *, tenant_id: UUID) -> DialThrough
     call (`campaigns/engine_agent.hold_for_direct_call`, its own committed transaction) and
     comes back as a held one calling from the campaign's number; anything else as it is.
     Called after the gate allowed the call and before `dispatch_call`. Raises what the hold
-    raises: `ENGINE_AGENT_ALLOWANCE_FULL_RULE` in the owner's words when no setup is free."""
+    raises."""
     if through.lapsed is None:
         return through
     # Imported here: `campaigns.engine_agent` imports `agents.service` at load, as this module

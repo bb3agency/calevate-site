@@ -1593,8 +1593,7 @@ async def _bind_on_its_own_engine(
     """Tell the engine that HOLDS this number who answers it, when that is not the acting one
     (D-1097). A number does not move with its agent: the engine agent its holder left there
     goes on answering it (`engine_moves.kept_ref`), so a switch leaves no number ringing
-    nowhere. Where that engine's numbers are attached by its own API, the attachment sync does
-    it (`engine_numbers.sync_number_attachment`)."""
+    nowhere."""
     engine = engine_named(holder)
     if not engine.capabilities.has("inbound_binding"):
         return "unsupported"
@@ -1688,13 +1687,7 @@ async def route_line_numbers(session: AsyncSession, *, line_id: UUID) -> Inbound
     backfill's draft lines are answered), or nothing while the voice is off, deleted or under
     the compliance silence. Called after the line's publish committed, and after a number
     joins the line, so a number moved off another line never stays on that line's engine
-    agent.
-
-    Both engine mechanisms are driven, as for an agent's numbers: the binding an engine with
-    `inbound_binding` takes, and the attachment a platform with its own number API holds
-    (`engine_numbers.sync_number_attachment`), which reads the same rows."""
-    from apps.api.campaigns.engine_numbers import sync_number_attachment
-
+    agent."""
     found = (
         await session.execute(
             text(_LINE_ANSWERS_SQL), {"lid": line_id, "truthful": INBOUND_SILENCE_TRUTHFUL_ANSWER}
@@ -1704,8 +1697,6 @@ async def route_line_numbers(session: AsyncSession, *, line_id: UUID) -> Inbound
     if found is None or not rows:
         return InboundRouting(bound=0, released=0, failed=0, unsupported=0)
     line_ref, live, agent_id, may_answer, agent_ref, agent_answers = found
-    for row in rows:
-        await sync_number_attachment(session, number_id=UUID(str(row[0])))
     if line_ref and live:
         target, answers = str(line_ref), bool(may_answer)
     elif agent_ref:
@@ -7580,8 +7571,7 @@ async def attach_number_to_agent(
             raise ProblemError.not_found("Agent")
         direction, status, engine_agent_ref = agent
         # Any agent can have a number, and the number does what the agent does: an agent
-        # that only makes calls calls out from it (the engine's `callingAgent`, set by
-        # `sync_number_attachment` from the agent's direction) and nobody answers it. The
+        # that only makes calls calls out from it and nobody answers it. The
         # number's own direction follows, kept `both` for an answering agent so the client's
         # other agents can still call out from it (shared outbound, founder 4 Nov 2026).
         inbound = _is_agent_direction(direction) and agent_answers_inbound(direction)

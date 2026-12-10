@@ -4795,7 +4795,7 @@ class AgentConfig(BaseModel):
     turn_detection: TurnDetection = Field(default="timer", exclude=True)
     acknowledgements: bool = Field(default=False, exclude=True)
     #: Whether the engine starts a reply before the caller has finished (D-852): the
-    #: console's `thinnest_early_answers`. Excluded from every dump for `detect_machines`'
+    #: console's `call_early_answers`. Excluded from every dump for `detect_machines`'
     #: reason.
     early_answers: bool = Field(default=True, exclude=True)
     #: Words a caller must say over the agent to stop it: the console's

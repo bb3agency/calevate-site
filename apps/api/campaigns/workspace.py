@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_proposals
 from apps.api.agents.field_suggestions import queue_job
-from apps.api.agents.workspace_slots import CAMPAIGN_HOLDING_STATUSES
+from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.campaigns import script_history, step_outcomes
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7

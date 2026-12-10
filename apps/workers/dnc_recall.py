@@ -208,6 +208,7 @@ _ERASED_DIALS_SQL = (
     "ORDER BY created_at, id LIMIT :limit"
 )
 
+
 async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> str:
     """An erasure's recall: call off the erased dials the vendor booked and has not rung."""
     engine = get_engine()

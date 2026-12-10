@@ -255,7 +255,7 @@ def _kyc_review_confirmation(args: Mapping[str, Any], tenant: UUID | None) -> st
 
 
 def _number_release_confirmation(args: Mapping[str, Any], tenant: UUID | None) -> str:
-    from apps.api.admin.engine_workspace_routes import release_number_confirmation
+    from apps.api.admin.number_routes import release_number_confirmation
 
     return release_number_confirmation(_client_of(tenant), UUID(str(args["number_id"])))
 
@@ -453,9 +453,6 @@ async def _execute_call_lines_raise(
         detail=(
             f"The client now has {state.lines} calls at once"
             + ("; their request is answered." if closed is not None else ".")
-            if state.engine_state == "ours"
-            else "The new number is being sent to the voice platform; the request closes when "
-            "it is confirmed."
         ),
         audit_summary={
             "call_lines": parsed.call_lines,
@@ -627,16 +624,16 @@ async def _plan_admin_number_release(
 async def _execute_admin_number_release(
     session: AsyncSession, actor: AdminActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`release_engine_number(by_admin=True)` — the admin numbers panel's Release."""
-    from apps.api.campaigns.engine_number_purchase import release_engine_number
+    """`admin/number_routes.release_where_held` — the admin numbers panel's Release."""
+    from apps.api.admin.number_routes import release_where_held
 
     parsed = parse_args(_AdminNumberArgs, args)
-    released = await release_engine_number(
-        session, tenant_id=_viewing(actor), number_id=parsed.number_id, by_admin=True
+    released = await release_where_held(
+        session, _viewing(actor), parsed.number_id, keep=False, knowingly=False
     )
     return Executed(
         applied=released,
-        detail="The number is released." if released else "It was already released.",
+        detail="The number is released.",
         audit_summary={"refunded": False},
     )
 

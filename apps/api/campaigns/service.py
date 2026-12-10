@@ -65,12 +65,10 @@ from apps.api.agents.service import (
     NUMBER_NOT_ON_CARRIER_REASON,
     NUMBER_NOT_ON_CARRIER_RULE,
     caller_lines,
-    engine_agent_allowance_blocker,
     number_stayed_behind,
     outbound_number_provider,
 )
 from apps.api.agents.where_it_works import engine_of_holder
-from apps.api.agents.workspace_slots import SlotHolder
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.billing.platform_fee import (
@@ -296,10 +294,8 @@ PURCHASED_LIST_REASON = (
     "contact lists, because there is no record of the customers having agreed to be called."
 )
 #: A start whose campaign has no engine agent published for its calls: the platform refused
-#: it, maintenance, a read-back that did not hold, our own account's plan being full. Those
-#: are ours to fix. The engine-agent allowance keeps the gate's own rule
-#: (`engine_agent_allowance_full`), so the owner reads the launch gate's words and knows that
-#: fix is theirs. Also the rule `scheduling.claim_slot_at_start` records a refused start under.
+#: it, maintenance, a read-back that did not hold. Those are ours to fix. Also the rule
+#: `scheduling.claim_slot_at_start` records a refused start under.
 START_NOT_READY_RULE: Final = "campaign_not_ready_to_call"
 START_NOT_READY_REASON: Final = "Couldn't get ready to call. Press Start again."
 
@@ -308,9 +304,6 @@ START_NOT_READY_REASON: Final = "Couldn't get ready to call. Press Start again."
 class LaunchBlocker:
     rule: str
     reason: str
-    #: For `engine_agent_allowance_full` only: what holds each calling setup, so the
-    #: checklist can link to what frees one (`agents/workspace_slots`).
-    holders: tuple[SlotHolder, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1623,15 +1616,6 @@ async def launch_blockers(
         if drifted is not None:
             blockers.append(LaunchBlocker(*drifted))
             break
-    # Room for the campaign's own engine agent, when it has none
-    # yet (D-1003): Start refuses the same way, with the same words. Asked only of a campaign
-    # Start would make one for: one that dials through its agent's own takes no setup.
-    if await campaign_engine_agent.needs_its_own(session, campaign_id):
-        full = await engine_agent_allowance_blocker(
-            session, tenant_id=tenant_id, campaign_id=campaign_id
-        )
-        if full is not None:
-            blockers.append(LaunchBlocker(*full))
 
     # On what consent (SEC-COMP §3, fourth bullet). WHO may dial is KYC and the pledge,
     # below (D-692).
@@ -1749,7 +1733,7 @@ async def put_live_for_start(*, tenant_id: UUID, campaign_id: UUID) -> str | Non
     engine agent.
 
     Nothing is made while the gate would refuse, so a refused start leaves no engine agent
-    holding an allowance; `launch_campaign`'s own gate then names the refusal.
+    behind; `launch_campaign`'s own gate then names the refusal.
     Returns the engine agent's handle, or None when the gate refuses or the campaign dials
     through its agent's own engine agent."""
     async with tenant_session(tenant_id) as session:

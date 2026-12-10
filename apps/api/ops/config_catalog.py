@@ -244,10 +244,6 @@ _OUR_STT = EngineScope(
     "Used only when the voice engine transcribes with our speech-to-text settings.",
     lambda _name, caps: caps.is_ours("stt"),
 )
-_NO_ENGINE = EngineScope(
-    "No engine reads this: every engine carries the business facts in the prompt.",
-    lambda _name, _caps: False,
-)
 _BOLNA = EngineScope(
     "Used only when the voice engine is Bolna.",
     lambda name, _caps: name == "bolna",
@@ -758,25 +754,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Public reply speed page",
         "On: a public page shows the platform's reply speed. Off: no public page does.",
         details="The admin Reply speed by language screen shows the figures either way.",
-    ),
-    "hot_facts_enabled": _m(
-        "voice-engine",
-        "quality",
-        "Agents know the most asked facts by heart",
-        "On: the most asked facts sit in each agent's instructions. Off: every fact is looked up.",
-        _NO_ENGINE,
-        details="Answering from the instructions skips a search of about a second.",
-    ),
-    "hot_facts_max_chars": _m(
-        "voice-engine",
-        "quality",
-        "Most characters of facts known by heart",
-        "Caps what the facts known by heart add to a call's cost.",
-        _NO_ENGINE,
-        details=(
-            "Each character is read again on every reply. Agents use less when their script leaves"
-            " less room."
-        ),
     ),
     # ---- telephony -------------------------------------------------------------------
     "number_provider": _m(
@@ -2454,7 +2431,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "call_nudge_after_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 180."),
     "reply_time_typical_target_ms": ControlHint(kind="duration", unit="milliseconds"),
     "reply_time_slow_target_ms": ControlHint(kind="duration", unit="milliseconds"),
-    "hot_facts_max_chars": ControlHint(unit="characters"),
     "carrier_concurrency": ControlHint(unit="calls at once"),
     "inbound_reserved_lines": ControlHint(
         unit="lines", help="Leave unset to use the automatic share."

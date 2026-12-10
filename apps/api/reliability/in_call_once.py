@@ -1,8 +1,9 @@
 """Run an in-call action at most once per call, per action, per meaningful arguments.
 
 When the primary model fails mid-turn the turn runs again on a backup model
-(`Settings.bolna_backup_llm_model`), which can call the same action a second time. A booking, a message or a payment link made twice is not undone, so the second call answers
-with the first one's answer.
+(`Settings.bolna_backup_llm_model`), which can call the same action a second time. A booking,
+a message or a payment link made twice is not undone, so the second call answers with the
+first one's answer.
 
 HOW. `SET key "pending" NX EX` claims the run; the winner runs it and stores its answer under
 the same key; a repeat reads the stored answer. A repeat that arrives while the first is
