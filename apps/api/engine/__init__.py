@@ -26,7 +26,7 @@ from contextlib import AbstractContextManager, nullcontext
 from functools import wraps
 from typing import Any, Final, cast, get_args
 
-from calevate_shared.carrier import engine_holding
+from calevate_shared.carrier import RETIRED_NUMBER_PROVIDERS, engine_holding
 from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings, engine_is_closed
 from calevate_shared.engine import EngineCapabilities, VoiceEngine
 from calevate_shared.engine_scope import engine_of_handle
@@ -172,7 +172,10 @@ def engines_holding_credentials() -> list[VoiceEngine]:
 def number_holder_in_reach(provider: str | None) -> bool:
     """Can we still act on a number recorded under `provider`? False only when an engine's
     account holds it and we hold no key to that engine any more: it can then be neither given
-    back nor answered, and nobody is charged for it. The fake stands in for every engine."""
+    back nor answered, and nobody is charged for it. A number of the retired platform is never
+    in reach, whichever engine is selected. The fake stands in for every engine."""
+    if provider in RETIRED_NUMBER_PROVIDERS:
+        return False
     holder = engine_holding(provider)
     if holder is None or get_settings().engine in (holder, "fake"):
         return True

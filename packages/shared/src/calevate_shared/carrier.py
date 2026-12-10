@@ -22,6 +22,12 @@ NumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 #: rows the retired platform left (D-1124) and is never recorded again.
 RecordableNumberProvider = Literal["plivo", "bolna", "pipecat"]
 
+#: Providers whose numbers only the retired platform could act on. Nothing may be sent to any
+#: engine about them: a release or a hold settles in our records alone.
+RETIRED_NUMBER_PROVIDERS: Final[frozenset[str]] = frozenset(get_args(NumberProvider)) - frozenset(
+    get_args(RecordableNumberProvider)
+)
+
 #: The provider a number must carry to be presented, or answered, on an engine: each dials and
 #: answers on its own account, so a number one of them holds does nothing on another (D-678,
 #: D-1097).
@@ -51,6 +57,7 @@ __all__ = [
     "CALLBACK_SECRET_PARAM",
     "ENGINE_NUMBER_PROVIDER",
     "NOT_TAKEN_MESSAGE",
+    "RETIRED_NUMBER_PROVIDERS",
     "NumberProvider",
     "RecordableNumberProvider",
     "engine_holding",
