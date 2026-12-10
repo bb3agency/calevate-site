@@ -41,16 +41,14 @@ from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
 from apps.api.integrations.egress_guard import assert_public_http_url
 
-# A function name the LLM can call. The voice platform's own rule, because every enabled
-# during-call action becomes one of its custom actions under this name: 3 to 40 characters,
-# lower case letters, numbers and underscores, starting with a letter
-# (thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/actions/
-# create-action.md, `name` pattern `^[a-z][a-z0-9_]{2,39}$`).
+# A function name the LLM can call, because every enabled during-call action becomes a tool
+# of the agent under this name: 3 to 40 characters, lower case letters, numbers and
+# underscores, starting with a letter.
 _NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,39}$")
 
-#: Names a client action may not take: the platform's built-in tools, which it refuses
-#: (agent/custom-api.md:123-124), and our own in-call actions
-#: (`reliability/engine_actions.ACTION_NAMES`), which a client action would shadow.
+#: Names a client action may not take: our own in-call actions
+#: (`reliability/engine_actions.ACTION_NAMES`) and the names they had before, which a client
+#: action would shadow.
 RESERVED_ACTION_NAMES: frozenset[str] = frozenset(
     {
         "search_knowledge",
@@ -75,8 +73,7 @@ RESERVED_ACTION_NAMES: frozenset[str] = frozenset(
         "tell_the_team",
     }
 )
-#: Compared with underscores removed: the platform's clash rule is looser than equality and
-#: undocumented (`engine/thinnest_actions.BUILT_IN_TOOL_NAMES`).
+#: Compared with underscores removed, so a near-twin of a reserved name is refused too.
 _RESERVED_SQUASHED: frozenset[str] = frozenset(n.replace("_", "") for n in RESERVED_ACTION_NAMES)
 
 # Ceilings on the caller-controlled counts this feature exposes in a response. A tenant mints
@@ -871,8 +868,8 @@ def _to_spec(tool: LoadedTool, *, direction: str) -> ActionToolSpec:
 
 async def in_call_tools(session: AsyncSession, *, agent_id: UUID) -> list[LoadedTool]:
     """The during-call actions live on this agent's calls: master switch on, the action
-    enabled. THE set an engine that hosts actions on its side registers (ThinnestAI,
-    `reliability/engine_actions.py`) and the set an in-call door will execute from."""
+    enabled. THE set an engine registers as the agent's tools (`reliability/engine_actions.py`)
+    and the set an in-call door will execute from."""
     if not await actions_enabled(session, agent_id=agent_id):
         return []
     return [

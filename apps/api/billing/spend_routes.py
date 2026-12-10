@@ -53,7 +53,6 @@ from apps.api.billing.attribution import (
     paid_margin,
     period_attribution,
 )
-from apps.api.billing.charge_variance import ChargeVariance, month_charge_variance
 from apps.api.billing.cost_breakdown import CostBreakdownOut, read_month_cost_breakdown
 from apps.api.billing.number_rental import rental_revenue_inr
 from apps.api.billing.plans import ist_month_window, month_pricing_instant
@@ -341,54 +340,6 @@ class AbsorbedAiSpendOut(Strict):
     kb_requests: int
 
 
-class CallVarianceOut(Strict):
-    """One settled call: the voice platform's figure (its charge with the wallet top-up fee)
-    against what we metered. `variance_inr` is metered minus theirs."""
-
-    call_id: str
-    #: When the call started (placed, for one that never connected), its length and its agent:
-    #: what an operator recognises it by.
-    at: datetime
-    duration_s: int | None = None
-    agent_name: str | None = None
-    vendor_inr: str
-    metered_inr: str
-    variance_inr: str
-
-
-class ChargeVarianceOut(Strict):
-    """The month's settled calls, compared (`billing/charge_variance.py`, D-840). Shown and
-    never corrected: a rate variance writes no compensating row."""
-
-    calls: int
-    vendor_inr: str
-    metered_inr: str
-    variance_inr: str
-    #: The calls with the largest variance either way, at most ten.
-    largest: list[CallVarianceOut]
-
-    @classmethod
-    def of(cls, found: ChargeVariance) -> ChargeVarianceOut:
-        return cls(
-            calls=found.calls,
-            vendor_inr=str(to_paise(found.vendor_inr)),
-            metered_inr=str(to_paise(found.metered_inr)),
-            variance_inr=str(to_paise(found.variance_inr)),
-            largest=[
-                CallVarianceOut(
-                    call_id=str(call.call_id),
-                    at=call.at,
-                    duration_s=call.duration_s,
-                    agent_name=call.agent_name,
-                    vendor_inr=str(to_paise(call.vendor_inr)),
-                    metered_inr=str(to_paise(call.metered_inr)),
-                    variance_inr=str(to_paise(call.variance_inr)),
-                )
-                for call in found.largest
-            ],
-        )
-
-
 class TenantSpendOut(Strict):
     """GET /v1/admin/tenants/{tenant_id}/spend — one client's month, both directions.
 
@@ -457,9 +408,6 @@ class TenantSpendOut(Strict):
     #: `cost_inr` leaves them out, so it is a floor and the margin a ceiling while this is
     #: non-zero. A count, never a rupee estimate.
     unpriced_rows: int = 0
-    #: What the voice platform charged for this month's settled calls against what we
-    #: metered for them (D-840). Null when no call has a recorded charge.
-    charge_variance: ChargeVarianceOut | None = None
     #: Absent on every month that has no callless cost row.
     unattributed: UnattributedSpendOut | None
     #: OUR absorbed dashboard-AI cost (D-127 G-3), published on its own and NOT in the
@@ -513,9 +461,6 @@ class FleetTenantOut(Strict):
     absorbed_other_inr: str
     #: `TenantSpendOut.unpriced_rows` for this client (D-840).
     unpriced_rows: int = 0
-    #: Metered minus the voice platform's figure over this month's settled calls, rupees;
-    #: null when no call has a recorded charge (D-840).
-    charge_variance_inr: str | None = None
 
 
 class FleetUndecidableOut(Strict):
@@ -940,7 +885,6 @@ async def tenant_spend(
         ai = all_in.ai
         rental = await rental_revenue_inr(scoped, tenant_id=tenant_id, month=period.month)
         unpriced = await unpriced_usage_rows(scoped, tenant_id=tenant_id, month=period.month)
-        variance = await month_charge_variance(scoped, tenant_id=tenant_id, month=period.month)
         window_start, window_next = ist_month_window(period.month)
         trial_in_month = await trial_overlaps(
             scoped, tenant_id=tenant_id, start=window_start, end=window_next
@@ -983,7 +927,6 @@ async def tenant_spend(
         cost_currency=period.cost_currency,
         cost_currency_stated=period.cost_currency_stated,
         unpriced_rows=unpriced,
-        charge_variance=None if variance is None else ChargeVarianceOut.of(variance),
         unattributed=(
             None
             if period.unattributed is None
@@ -1137,7 +1080,6 @@ class _FleetRow:
     absorbed_other_inr: Decimal
     trial_cost_inr: Decimal
     trial_in_month: bool
-    variance: ChargeVariance | None
 
     def paid(self) -> PaidMargin:
         return paid_margin(
@@ -1222,7 +1164,6 @@ async def fleet_spend(
                 trial_in_month = await trial_overlaps(
                     scoped, tenant_id=tenant_id, start=window_start, end=window_next
                 )
-                variance = await month_charge_variance(scoped, tenant_id=tenant_id, month=period)
         except ValueError as exc:
             # ONE CLIENT'S REFUSAL IS ONE ROW, NOT THE WHOLE BOARD (19 Sep 2026). This walk
             # had no isolation, so a single tenant `voice_tier_usage` could not price took
@@ -1265,7 +1206,6 @@ async def fleet_spend(
                 absorbed_other_inr=absorbed.absorbed_other_inr,
                 trial_cost_inr=trial_cost,
                 trial_in_month=trial_in_month or trial_cost > 0,
-                variance=variance,
             )
         )
 
@@ -1331,9 +1271,6 @@ async def fleet_spend(
                 ai_requests=r.ai.requests,
                 absorbed_other_inr=str(to_paise(r.absorbed_other_inr)),
                 unpriced_rows=int(str(r.margin["legs_unpriced"])),
-                charge_variance_inr=(
-                    None if r.variance is None else str(to_paise(r.variance.variance_inr))
-                ),
             )
             # Worst PAID margin first: the client we are losing the most on is the one an
             # operator opened this page for, and a trial's cost is an acquisition cost

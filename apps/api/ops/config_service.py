@@ -379,7 +379,7 @@ def validated_value(key: str, raw: Any) -> Any:
     try:
         return validate_value(key, raw)
     except ValidationError as exc:
-        # The model's OWN message, per field. "engine must be one of fake, thinnest"
+        # The model's OWN message, per field. "engine must be one of fake, bolna, pipecat"
         # is a sentence an operator can act on; "invalid value" is not.
         raise ProblemError(
             kind="validation",
@@ -696,7 +696,7 @@ async def _refuse_same_platform_line(session: AsyncSession, key: str, stored: An
     raise ProblemError.business_rule(
         "forwarding_second_number_is_trial_number",
         "The second number must be a different number from the shared trial number.",
-        remediation="Pick another number our developer workspace holds.",
+        remediation="Pick another number our own account holds.",
     )
 
 
@@ -704,8 +704,8 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
     """Refuse a value a key's own business gate refuses; return the value to store.
 
     Shared by a set and a revert, because a revert puts the code default in force and that
-    default must pass the same gate: reverting `thinnest_clear_voice_band` to `studio`
-    would otherwise sell Clear on a band the last refresh proved is not listed.
+    default must pass the same gate: reverting `default_agent_language` to its default would
+    otherwise start new agents in a language some account is not offered.
 
     Runs before the per-key lock: every refusal depends only on the value and live reads
     that do not need it, so it fails fast and never holds the lock.
@@ -723,8 +723,8 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         from apps.api.billing.topup_band import assert_band_holds
 
         await assert_band_holds(session, key, stored)
-    # A staged agent language may be offered only once its sentences are reviewed, its test
-    # call checked and ThinnestAI has confirmed it (D-855).
+    # A staged agent language may be offered only once its sentences are reviewed and its
+    # test call checked (D-855).
     if key == "staged_agent_languages_enabled":
         from apps.api.agents.languages import assert_staged_languages_may_switch_on
 
@@ -733,7 +733,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         from apps.api.agents.languages import assert_default_language_offered
 
         assert_default_language_offered(stored)
-    # THE SHARED TRIAL NUMBER must be one the developer workspace holds and no client has
+    # THE SHARED TRIAL NUMBER must be one our own account holds and no client has
     # recorded (D-697), read live from the voice platform; the console offers only those.
     # The forwarding test's second number is the same kind of number (D-746). The two must
     # differ, because the forwarding test rings from both at once.
@@ -742,12 +742,6 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         await assert_trial_number_selectable(stored)
         await _refuse_same_platform_line(session, key, stored)
-    # Clear may not be moved onto a voice band the last refresh showed the account is not
-    # listed: on pay-as-you-go ThinnestAI lists no Studio voice, so Clear would sell nothing.
-    if key == "thinnest_clear_voice_band":
-        from apps.api.agents.hosted_voices import assert_clear_band_listed
-
-        await assert_clear_band_listed(session, stored)
     # A new account's first agent may be given only a voice clients can be given.
     if key == "default_agent_voice_id":
         from apps.api.agents.default_agent import assert_default_voice_offered
@@ -758,19 +752,8 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         assert_default_name_usable(stored)
         stored = stored.strip()
-    # The in-call default must be a model the engine lists as fast enough for calls, open to
-    # our plan and with its price band on record. A console name is stored as its id.
-    if key == "thinnest_in_call_default_model":
-        from apps.api.agents.engine_choice import resolve_in_call_default
-
-        stored = await resolve_in_call_default(session, stored)
-    # Our own model may not go on before its key, its price, its data-use attestation and
-    # the Studio minute it bills at are in place (D-764); its default must be offerable.
-    if key == "thinnest_own_model":
-        from apps.api.agents.own_model import assert_own_model_ready
-
-        await assert_own_model_ready(session, stored)
-    if key == "thinnest_own_model_default":
+    # The model agents with none of their own answer with must be offerable (D-764).
+    if key == "in_call_model_default":
         from apps.api.agents.own_model import assert_own_model_default_offerable
 
         await assert_own_model_default_offerable(stored)

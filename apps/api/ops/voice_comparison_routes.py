@@ -1,8 +1,6 @@
 """The blind voice comparison (D-946) — admin realm, `ops:manage`. No client is affected.
 
-    GET   /v1/ops/voice-comparison/setup                 the Sarvam key, the comparison
-                                                         workspace and Cartesia's readiness
-    POST  /v1/ops/voice-comparison/setup                 set up Sarvam voices (step-up, audited)
+    GET   /v1/ops/voice-comparison/setup                 whether both keys are there
     GET   /v1/ops/voice-comparison/voices                the Cartesia and Sarvam candidates
     GET   /v1/ops/voice-comparison/sentences             the default Telugu sentences
     GET   /v1/ops/voice-comparison/rounds                the latest rounds
@@ -14,8 +12,8 @@
     GET   /v1/ops/voice-comparison/trials/{id}/audio     one side of one pair
     PUT   /v1/ops/voice-comparison/trials/{id}           rate one pair (audited)
 
-STEP-UP ON THE SET-UP ALONE: it creates a workspace on the voice platform and hands it one of
-our credentials. A round and its ratings touch no agent, call or client.
+Comparing needs the engine to run on our own keys. A round and its ratings touch no agent,
+call or client, so nothing here asks for a step-up.
 """
 
 from __future__ import annotations
@@ -25,7 +23,8 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from calevate_shared.config import OWN_KEY_ENGINES
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,7 +36,6 @@ from apps.api.core.disposition import attachment_disposition
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.core.stepup import StepUpGate
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.ops import voice_comparison as vc
@@ -48,7 +46,6 @@ router = APIRouter(prefix="/v1/ops/voice-comparison", tags=["ops"])
 GlobalSession = Annotated[AsyncSession, Depends(global_db)]
 Listener = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 
-SETUP_CONFIRMATION: Final = "set_up_sarvam_voices"
 _AUDIO_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
     200: {
         "description": "The clip.",
@@ -64,15 +61,9 @@ _CSV_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
 
 
 class VoiceComparisonSetupOut(Strict):
-    #: `sarvam_voice_api_key` is stored.
-    sarvam_key_stored: bool
-    #: The comparison workspace exists on the voice platform.
-    workspace_made: bool
-    #: It speaks on our Sarvam key, voice only.
+    #: `sarvam_voice_api_key` is stored, so Clear voices can be spoken.
     sarvam_ready: bool
-    #: The voice provider whose key that workspace holds.
-    voice_provider: str | None
-    #: A workspace where Cartesia voices are previewed answers ready.
+    #: `cartesia_api_key` is stored, so Studio voices can be spoken.
     cartesia_ready: bool
     #: What is still to do, in order; empty when a round can start.
     steps: list[str]
@@ -80,19 +71,12 @@ class VoiceComparisonSetupOut(Strict):
     @classmethod
     def of(cls, state: vc.LabState) -> VoiceComparisonSetupOut:
         steps: list[str] = []
-        if not state.key_stored:
+        if not state.sarvam_ready:
             steps.append("Save the Sarvam Voice API Key in Settings, Credentials.")
-        if not state.ready:
-            steps.append("Choose Set up Sarvam voices.")
         if not state.cartesia_ready:
-            steps.append("Run Studio ready under Voices, so Cartesia voices can be heard.")
+            steps.append("Save the Cartesia API Key in Settings, Credentials.")
         return cls(
-            sarvam_key_stored=state.key_stored,
-            workspace_made=state.workspace is not None,
-            sarvam_ready=state.ready,
-            voice_provider=state.voice_provider,
-            cartesia_ready=state.cartesia_ready,
-            steps=steps,
+            sarvam_ready=state.sarvam_ready, cartesia_ready=state.cartesia_ready, steps=steps
         )
 
 
@@ -106,10 +90,6 @@ class VoiceComparisonCandidateOut(Strict):
 class VoiceComparisonVoicesOut(Strict):
     cartesia: list[VoiceComparisonCandidateOut]
     sarvam: list[VoiceComparisonCandidateOut]
-    #: False when the platform said the Sarvam list may be short.
-    sarvam_complete: bool
-    #: Why Sarvam voices could not be listed, or null.
-    sarvam_note: str | None
 
 
 class VoiceComparisonSentencesOut(Strict):
@@ -208,19 +188,19 @@ class VoiceComparisonSummaryOut(Strict):
 
 COST_NOTE: Final = (
     "Each provider bills our own account per character spoken. No rupee figure is shown: "
-    "Cartesia is a plan with an allotment, and no Sarvam voice price is attested here. "
-    "Whether the voice platform itself charges for a preview is not stated in its docs."
+    "Cartesia is a plan with an allotment, and no Sarvam voice price is attested here."
 )
 
 
 def _engine() -> HostsVoices:
     engine = get_engine()
-    if not isinstance(engine, HostsVoices) or engine.capabilities.is_ours("tts"):
+    if not isinstance(engine, HostsVoices) or engine.name not in OWN_KEY_ENGINES:
         raise ProblemError(
             kind="business_rule",
             code="voices_not_hosted",
-            title="This voice platform does not host its own voices",
-            detail="The comparison runs on a voice platform that speaks own-key voices.",
+            title="This voice engine does not speak our own-key voices",
+            detail="The comparison runs on an engine that speaks Sarvam and Cartesia voices "
+            "on our own keys.",
         )
     return engine
 
@@ -293,40 +273,7 @@ def _blind(
     summary="Whether Sarvam and Cartesia voices can be compared yet (admin realm)",
 )
 async def get_setup(_: Listener) -> VoiceComparisonSetupOut:
-    return VoiceComparisonSetupOut.of(await vc.lab_state(_engine()))
-
-
-@router.post(
-    "/setup",
-    response_model=VoiceComparisonSetupOut,
-    openapi_extra=permission_meta("ops:manage"),
-    summary="Set up Sarvam voices for the comparison (step-up, audited)",
-    description=(
-        "Makes our comparison workspace on the voice platform if it does not exist, installs "
-        "`sarvam_voice_api_key` there and switches it on for the voice only, then reads it "
-        "back. It holds no agents. Our main workspace and every client workspace are left as "
-        "they are. Idempotent. Requires `X-Confirm-Action: set_up_sarvam_voices`."
-    ),
-)
-async def post_setup(
-    session: GlobalSession,
-    request: Request,
-    principal: Listener,
-    step_up: StepUpGate,
-    x_confirm_action: Annotated[str | None, Header()] = None,
-) -> VoiceComparisonSetupOut:
-    step_up.require(x_confirm_action, SETUP_CONFIRMATION)
-    state = await vc.set_up_voice_lab(_engine())
-    await _audit(
-        session,
-        request,
-        principal,
-        action="ops.voice_comparison_set_up",
-        object_type="voice_comparison_workspace",
-        object_id=state.workspace,
-        summary={"sarvam_ready": state.ready, "voice_provider": state.voice_provider},
-    )
-    return VoiceComparisonSetupOut.of(state)
+    return VoiceComparisonSetupOut.of(vc.lab_state())
 
 
 @router.get(
@@ -335,19 +282,14 @@ async def post_setup(
     openapi_extra=permission_meta("ops:manage"),
     summary="The Cartesia and Sarvam voices a round may use (admin realm)",
     description=(
-        "Cartesia: the Studio voices added under Voices. Sarvam: the voices our Sarvam key "
-        "reaches, as the voice platform lists them in the comparison workspace."
+        "Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last "
+        "voice sync listed, added or not."
     ),
 )
 async def get_voices(session: GlobalSession, _: Listener) -> VoiceComparisonVoicesOut:
-    engine = _engine()
+    _engine()
     cartesia = await vc.cartesia_voices(session)
-    sarvam: list[vc.CandidateVoice] = []
-    complete, note = True, None
-    try:
-        sarvam, complete = await vc.sarvam_voices(engine)
-    except ProblemError as exc:
-        complete, note = False, exc.detail
+    sarvam = await vc.sarvam_voices(session)
 
     def out(voices: list[vc.CandidateVoice]) -> list[VoiceComparisonCandidateOut]:
         return [
@@ -357,9 +299,7 @@ async def get_voices(session: GlobalSession, _: Listener) -> VoiceComparisonVoic
             for v in voices
         ]
 
-    return VoiceComparisonVoicesOut(
-        cartesia=out(cartesia), sarvam=out(sarvam), sarvam_complete=complete, sarvam_note=note
-    )
+    return VoiceComparisonVoicesOut(cartesia=out(cartesia), sarvam=out(sarvam))
 
 
 @router.get(
@@ -422,9 +362,9 @@ async def get_rounds(
 async def post_round(
     payload: VoiceComparisonRoundIn, session: GlobalSession, request: Request, principal: Listener
 ) -> VoiceComparisonRoundOut:
+    _engine()
     round_ = await vc.create_round(
         session,
-        _engine(),
         title=payload.title,
         language=payload.language or vc.default_language(),
         cartesia_ids=payload.cartesia_voice_ids,
@@ -610,4 +550,4 @@ async def put_rating(
     )
 
 
-__all__ = ["SETUP_CONFIRMATION", "router"]
+__all__ = ["router"]

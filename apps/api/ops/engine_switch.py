@@ -64,10 +64,7 @@ MOVE_AGENT_JOB: Final = "move_agent_to_engine"
 
 #: An operator's name for each engine. Never on a client's screen (D-679).
 ENGINE_LABELS: Final[dict[str, str]] = (
-    {"thinnest": "ThinnestAI"}
-    | {"bolna": "Bolna"}
-    | {"pipecat": "Our own call loop"}
-    | {"fake": "Test engine"}
+    {"bolna": "Bolna"} | {"pipecat": "Our own call loop"} | {"fake": "Test engine"}
 )
 #: The longest a preview or a one-agent trial waits for the engine's own voice list.
 VOICE_READ_S: Final = 10
@@ -212,7 +209,7 @@ def require_ready(found: EngineReadiness) -> None:
 def _model_check(cfg: Settings) -> Check:
     """Can the model agents answer with run a call? Publishing refuses one that cannot
     (`own_model.refuse_unofferable_own_model`), so a switch would leave every agent behind."""
-    model = cfg.thinnest_own_model_default
+    model = cfg.in_call_model_default
     reason = unofferable_reason(model, own_model_call=True)
     name = own_model_label(model).removesuffix(" (our key)")
     missing: str | None = None
@@ -232,7 +229,7 @@ def _model_check(cfg: Settings) -> Check:
         "Language model",
         ok=reason is None,
         missing=missing,
-        settings=("thinnest_own_model_default",),
+        settings=("in_call_model_default",),
         panel="model_price",
         model=model,
     )
@@ -300,7 +297,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
             )
         )
 
-    if engine in OWN_KEY_ENGINES or (engine == "thinnest" and cfg.thinnest_own_model):
+    if engine in OWN_KEY_ENGINES:
         # Every call there sends what the caller says to our Google account (D-839).
         permitted = OWN_MODEL_PROVIDER in await in_call_permitted_providers(session)
         checks.append(
@@ -671,13 +668,17 @@ def _run(row: Any) -> Run:
 
 
 async def latest_run(session: AsyncSession) -> Run | None:
-    """The open run, else the newest one."""
+    """The open run, else the newest one, between engines this build has. A run to or from a
+    retired engine (D-1124) stays in the table as history; this
+    screen has nothing to do with it."""
     row = (
         await session.execute(
             text(
                 f"SELECT {_RUN_COLUMNS} FROM engine_switch_runs "
+                "WHERE from_engine = ANY(:engines) AND to_engine = ANY(:engines) "
                 "ORDER BY status IN ('running', 'paused') DESC, created_at DESC LIMIT 1"
-            )
+            ),
+            {"engines": list(get_args(EngineName))},
         )
     ).first()
     return None if row is None else _run(row)

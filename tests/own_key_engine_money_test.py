@@ -6,6 +6,7 @@ import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -16,8 +17,8 @@ from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
 from apps.api.billing import own_stack_costs, rates
 from apps.api.billing.credit_packs import card_margins
 from apps.api.billing.engine_minutes import (
+    PULSE_SECONDS,
     attest_engine_minute_price,
-    billed_step_seconds,
     client_rungs,
     client_voice_tier,
 )
@@ -40,7 +41,37 @@ from tests.cost_floor_test import _inputs
 from tests.llm_model_surcharge_test import OVERAGE_RATE, UPGRADED_MODEL, _plan, _summary
 from tests.model_pricing_test import _purge_table
 from tests.smoke_pipeline_test import _seed_tenant
-from tests.thinnest_post_call_test import _operator, _usage
+
+
+async def _operator() -> UUID:
+    admin_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Ops', 'superadmin', now(), now())"
+            ),
+            {"id": admin_id},
+        )
+    return admin_id
+
+
+async def _usage(tenant_id: UUID, call_id: UUID) -> dict[str, tuple[Decimal, Decimal | None, Any]]:
+    async with tenant_session(tenant_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT unit_type, qty, unit_cost_paid, meta FROM usage_events "
+                    "WHERE call_id = :c"
+                ),
+                {"c": call_id},
+            )
+        ).all()
+    return {
+        str(r[0]): (Decimal(str(r[1])), None if r[2] is None else Decimal(str(r[2])), r[3])
+        for r in rows
+    }
+
 
 _NOTE = "own-key-engine-money-test fixture"
 OWN_KEY = ("bolna", "pipecat")
@@ -148,7 +179,7 @@ async def test_an_agent_on_our_own_keys_bills_the_own_voice_and_model_minute_onc
 
 def test_an_engine_that_is_not_on_our_keys_has_no_phone_company_of_ours() -> None:
     with pytest.raises(ValueError, match="own keys"):
-        own_stack_costs.carrier_parts("thinnest")
+        own_stack_costs.carrier_parts("fake")
 
 
 @pytest.mark.parametrize("engine", OWN_KEY)
@@ -157,16 +188,7 @@ def test_both_rungs_are_sold_and_the_platform_minute_is_not(engine: str) -> None
     assert client_voice_tier(engine, "platform") is None
 
 
-def test_changing_thinnests_band_does_not_move_the_new_engines(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(get_settings(), "thinnest_clear_voice_band", "premium")
-    assert client_voice_tier("thinnest", "premium") == "clear"
-    assert client_voice_tier("bolna", "studio") == "clear"
-
-
 def test_the_new_engines_always_answer_on_our_model() -> None:
-    assert get_settings().thinnest_own_model is False
     assert own_model_on(BolnaEngine(api_key="x"))
 
 
@@ -193,8 +215,6 @@ async def test_a_call_is_metered_at_the_attested_minute_and_our_models_tokens(
     rows = await _usage(tenant_id, call_id)
     qty, unit, meta = rows["platform_min"]
     assert Decimal(meta["billed_minutes"]) == Decimal(minutes)
-    # The wallet fee is ThinnestAI's; here what a top-up costs is inside the attested rate.
-    assert Decimal(meta["topup_fee"]) == 0
     assert unit is not None
     assert (qty * unit).quantize(Decimal("0.01")) == Decimal(cost)
     assert meta["voice_tier"] == ("clear" if rate_key == "studio" else "studio")
@@ -407,20 +427,14 @@ async def test_publishing_opens_on_the_clear_rate_and_takes_no_platform_rate(
 @pytest.mark.parametrize("engine", OWN_KEY)
 def test_the_price_screen_lists_the_parts_of_each_minute(engine: str) -> None:
     inputs = _inputs()
-    clear = _row(engine, "studio", None, Decimal(0), inputs)
-    studio = _row(engine, "byok_llm_voice", None, Decimal(0), inputs)
-    line = _row(engine, "carrier", None, Decimal(0), inputs)
+    clear = _row(engine, "studio", None, inputs)
+    studio = _row(engine, "byok_llm_voice", None, inputs)
+    line = _row(engine, "carrier", None, inputs)
     assert len(clear.published_parts) == len(studio.published_parts) + 1
     assert clear.published_parts[-1].label == "Sarvam's voice"
     assert line.published_total_inr == "0.3800"
     assert all(part.source.startswith("https://") for part in clear.published_parts)
-    assert clear.billed_in_seconds == billed_step_seconds(engine, "studio")
-
-
-def test_thinnests_rates_list_no_parts() -> None:
-    row = _row("thinnest", "studio", None, Decimal(0), _inputs())
-    assert row.published_parts == []
-    assert row.published_total_inr is None
+    assert clear.billed_in_seconds == PULSE_SECONDS[engine]
 
 
 # --- the floors a rate card is judged at ----------------------------------------------------
@@ -467,7 +481,7 @@ def test_the_rate_card_is_scored_on_the_new_engines() -> None:
 # --- an earlier choice of model -------------------------------------------------------------
 
 
-@pytest.mark.parametrize("engine", ["thinnest", *OWN_KEY])
+@pytest.mark.parametrize("engine", OWN_KEY)
 async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_the_price(
     clean_prices: None, engine: str
 ) -> None:

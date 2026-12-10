@@ -198,7 +198,7 @@ class PlatformEngineHealth(Base):
 
     __tablename__ = "platform_engine_health"
 
-    #: Our engine name (`thinnest`, `fake`), never the vendor's.
+    #: Our engine name (`bolna`, `pipecat`, `fake`), never the vendor's.
     engine: Mapped[str] = mapped_column(Text, primary_key=True)
     #: The minute this row counts, truncated with `date_trunc('minute', now())`.
     bucket_start: Mapped[datetime] = mapped_column(primary_key=True)
@@ -413,11 +413,11 @@ class PlatformInrLlmPrice(Base):
 class PlatformEngineMinutePrice(Base):
     """What one engine charges us per billed minute, attested by an operator (D-678).
 
-    A control-plane engine that reports no per-call cost (ThinnestAI:
-    `thinnest-findings/mirror/pages/api-reference/get-call.md:199-204`) can only be metered
-    as minutes times a rate somebody read off its invoice, so this table is the one door to
-    `unit_cost_paid` for those minutes (hard rule 7). `rate_key` separates the engine's base
-    rate (`platform`) from per-voice-tier rates. Append-only and effective-dated for
+    An engine that states no single per-call cost we may meter can only be metered as minutes
+    times a rate somebody read off its invoices, so this table is the one door to
+    `unit_cost_paid` for those minutes (hard rule 7). `rate_key` separates the rungs and the
+    carrier's line (`billing/engine_minutes.PRICED_RATE_KEYS`); rows of the retired engine's
+    keys stay as history. Append-only and effective-dated for
     `PlatformTtsPrice`'s reasons; platform-scoped, so no `tenant_id`.
     """
 
@@ -437,8 +437,8 @@ class PlatformEngineMinutePrice(Base):
 
 class PlatformCostAttestation(Base):
     """A cost input that is not a per-minute engine price, attested by an operator (D-840):
-    the voice platform's wallet top-up fee, the payment gateway's fee on a client's top-up,
-    the monthly rent of a number rented in the voice platform's console. The subject names
+    the payment gateway's fee on a client's top-up, the monthly rent of a number rented at an
+    engine or its carrier. The subject names
     the unit (`billing/cost_attestations.COST_SUBJECTS`). Append-only, effective-dated and
     platform-scoped for `PlatformEngineMinutePrice`'s reasons. `attested_by` is NULL only on
     the row migration `d8a4c2e7f150` carried over from the code constant it replaced."""
@@ -458,12 +458,11 @@ class PlatformCostAttestation(Base):
 class PlatformEngineModelBand(Base):
     """The per-minute band an operator recorded for one of an engine's own models.
 
-    ThinnestAI's `GET /models` does not say whether a model lifts a call to a dearer band,
-    so the band is read off its console and recorded here (founder decision, 11 Oct 2026);
-    the newest row per (engine, model_id) is in force (`agents/engine_model_bands.py`). A
-    model with no row is not offered (hard rule 7). Append-only and platform-scoped for
-    `PlatformEngineMinutePrice`'s reasons. `recorded_by` is NULL only on the rows migration
-    `e5b1c8d42a07` carried over from the code table it replaced.
+    Written for the retired engine's own models (founder decision, 11 Oct 2026); no code
+    writes it since D-1124 and it is kept until the next release drops it (hard rule 8).
+    Append-only and platform-scoped for `PlatformEngineMinutePrice`'s reasons. `recorded_by`
+    is NULL only on the rows migration `e5b1c8d42a07` carried over from the code table it
+    replaced.
     """
 
     __tablename__ = "platform_engine_model_bands"

@@ -8,8 +8,8 @@ A client's agent speaks with one of two voices, and the tier is a property of th
 DERIVED from the chosen voice's `provider` and stored nowhere (plan §3.3: a second column
 could disagree with the voice, so there is not one; invariant 7 is Phase C's test):
 
-* **`clear`** — the VALUE rung. On ThinnestAI it is the platform's own voice band
-  (D-688). Its base floor is struck at a PER-CHARACTER scalar (`TTS_INR_PER_10K_CHARS`),
+* **`clear`** — the VALUE rung, a Sarvam voice on our own key (D-1097). Its base floor is
+  struck at a PER-CHARACTER scalar (`TTS_INR_PER_10K_CHARS`),
   whose worst-case per-call-minute cost is the top of TRD §10.1's assumed speaking band,
   and it is one of the four legs summed into `SELF_SERVE_COST_FLOOR_INR_PER_MIN`.
 * **`studio`** — Sonic 3.5, a MONTHLY SUBSCRIPTION with an included allotment and an
@@ -28,10 +28,10 @@ refuse-below-cost / warn-below-target posture `committed_plan_margin` already ap
 bundle (D-469). **A voice tier is never a bill**: what a Cartesia call actually COSTS us
 per character is Phase D's `TtsPriceAttestation`; everything here is the margin MODEL.
 
-**THE CARD IS JUDGED AGAINST THE FLOORS OF THE ENGINE THE DEPLOYMENT RUNS (D-681).** At a
-flat ₹4.00 the Clear column is judged against ThinnestAI's band floor, and a Studio rung
-against ThinnestAI's own-voice floor; any other engine is judged at the base pair. Every
-figure here is DERIVED;
+**THE CARD IS JUDGED AGAINST THE FLOORS OF THE ENGINE THE DEPLOYMENT RUNS (D-681).** On an
+engine on our own keys each column is judged against the published parts of that engine's
+minute (`own_stack_costs`); any other engine is judged at the base pair. Every figure here is
+DERIVED;
 the guard REFUSES below cost and only REPORTS below target, so do not "fix" a below-target
 row by moving the floor.
 
@@ -1078,7 +1078,7 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
 
 
 def own_model_reference_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
-    """`llm_reference_inr_per_ktok` for a model ThinnestAI calls may run on our key (D-817).
+    """`llm_reference_inr_per_ktok` for a model our calls may run on our key (D-817).
 
     That leg also runs `own_model_call` models no client may choose, which the reference card
     leaves out because it is held equal to the choosable set (`PRICED_LLM_MODELS`); their
@@ -1186,7 +1186,7 @@ _SECONDS_PER_MINUTE: Final[Decimal] = _SECONDS_PER_HOUR / _MINUTES_PER_HOUR
 # margin guard is for.
 #
 # **NO TELEPHONY LEG IN THESE TWO BASE FLOORS (D-474, Model B).** They are the speech and
-# model legs priced as if we ran them; ThinnestAI's floors replace both outright
+# model legs priced as if we ran them; an engine on our own keys replaces both outright
 # (`cost_floor_inr_per_min(voice, engine=...)`, below).
 #
 # THE LEGS, with the evidence class of each (hard rule 11):
@@ -2265,56 +2265,18 @@ def voice_tier_label(voice: TtsProvider | VoiceTier) -> str:
 # --- THE FLOORS OF THE ENGINE A DEPLOYMENT RUNS (D-681) ------------------------------
 #
 # `SELF_SERVE_COST_FLOOR_INR_PER_MIN` and `CARTESIA_COST_FLOOR_INR_PER_MIN` are the base
-# pair: speech and model legs priced as if we ran them, with no carrier. ThinnestAI sells
-# telephony, speech and model as one minute (D-687, D-688), so a card is judged against the
-# engine the deployment runs (`cost_floor_inr_per_min(voice, engine=...)`):
-#
-# * Clear is sold on the voice band `Settings.thinnest_clear_voice_band` names: Studio,
-#   ₹2.50 a minute, by default (D-792), or Premium, ₹2.00.
-# * Studio is our Cartesia key on their stack: ₹1.50 a minute plus Cartesia's own synthesis
-#   at its worst marginal plan rate, at the fleet's measured speaking rate and the live
-#   dollar (`FloorInputs`, D-840).
-# * Every ThinnestAI rupee carries the attested wallet top-up fee (`billing/cost_attestations`).
-#
-# The band rates are VENDOR-PUBLISHED in ThinnestAI's console (Voice section, founder-relayed
-# 24 Oct 2026, D-878); the ₹1.50 is published, bring-your-own-keys.md:19-24 in the 07b
-# snapshot. Neither is an invoice.
-#
-# On the engines that run on our own keys (`OWN_KEY_ENGINES`, D-1097) the floor is the vendors'
+# pair: speech and model legs priced as if we ran them, with no carrier. A card is judged
+# against the engine the deployment runs (`cost_floor_inr_per_min(voice, engine=...)`): on the
+# engines that run on our own keys (`OWN_KEY_ENGINES`, D-1097) the floor is the vendors'
 # published parts of a minute (`own_stack_costs`) plus our model, and on Studio Cartesia's
-# synthesis. `fake` is judged at the base floors.
-# Hard rule 7: a floor is a margin GUARD. Nothing here reaches `unit_cost_paid`, and the
-# ThinnestAI minute is metered only at the rate an operator attests (`engine_minutes`).
-
-#: ThinnestAI's Studio-band voice minute, VENDOR-PUBLISHED in their console (Voice section,
-#: founder-relayed 24 Oct 2026, D-878). A floor input only; the billed cost is the attested
-#: `studio` rate.
-THINNEST_STUDIO_BAND_INR_PER_MIN: Final[Decimal] = Decimal("2.50")
-
-#: ThinnestAI's Premium-band voice minute, VENDOR-PUBLISHED in their console (same reading,
-#: D-878). A floor input only; the billed cost is the attested `premium` rate.
-THINNEST_PREMIUM_BAND_INR_PER_MIN: Final[Decimal] = Decimal("2.00")
-
-#: ThinnestAI's own-voice-key minute (BYOK scope `voice`), their phone line included:
-#: VENDOR-PUBLISHED, `thinnest-findings/mirror/snapshots/2026-10-07b/pages/api-reference/
-#: bring-your-own-keys.md:19-24`. A floor input only; the billed cost is the attested
-#: `byok_voice` rate.
-THINNEST_OWN_VOICE_INR_PER_MIN: Final[Decimal] = Decimal("1.50")
-
-#: ThinnestAI's own-voice-and-own-model minute (BYOK scope `llm_voice`), their speech-to-text
-#: and phone line included: VENDOR-PUBLISHED, `thinnest-findings/mirror/snapshots/2026-10-13/
-#: pages/api-reference/bring-your-own-keys.md:18-20,26-29`. A floor input only; the billed
-#: cost is the attested `byok_llm_voice` rate (D-764).
-THINNEST_OWN_VOICE_AND_MODEL_INR_PER_MIN: Final[Decimal] = Decimal("1.00")
+# synthesis at the fleet's measured speaking rate and the live dollar (`FloorInputs`, D-840).
+# `fake` is judged at the base floors.
+# Hard rule 7: a floor is a margin GUARD. Nothing here reaches `unit_cost_paid`, and an
+# engine's minute is metered only at the rate an operator attests (`engine_minutes`).
 
 #: The call length our own model's floor half is quoted at: the same reference call
 #: `agents/llm_models.QUOTED_CALL_MINUTES` quotes a model's per-minute cost at.
 OWN_MODEL_FLOOR_CALL_MINUTES: Final = 5
-
-#: The band minute Clear may be sold on (D-688), as above. Derived.
-THINNEST_BAND_INR_PER_MIN: Final[Mapping[str, Decimal]] = MappingProxyType(
-    {"premium": THINNEST_PREMIUM_BAND_INR_PER_MIN, "studio": THINNEST_STUDIO_BAND_INR_PER_MIN}
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -2323,11 +2285,11 @@ class FloorInputs:
     (`billing/floor_inputs.floor_inputs`) so every figure on one screen or one refusal is
     struck at the same basis.
 
-    Founder, 20 Oct 2026 (D-840): the ThinnestAI floor is judged at what the fleet actually
+    Founder, 20 Oct 2026 (D-840): an engine's floor is judged at what the fleet actually
     speaks and at the live dollar, not at TRD §10.1's assumed band and `PLANNING_USD_INR`, and
-    it counts the payment gateway's fee on a client's top-up. That replaces, for this engine,
-    the frozen refusal D-556 kept for the base pair: a ₹6.00 Studio minute judged at the frozen
-    540 characters and ₹95 read a margin the measured fleet did not earn.
+    it counts the payment gateway's fee on a client's top-up. That replaces the frozen refusal
+    D-556 kept for the base pair: a ₹6.00 Studio minute judged at the frozen 540 characters and
+    ₹95 read a margin the measured fleet did not earn.
     """
 
     #: Characters of agent speech per call-minute the Studio voice's synthesis is struck at.
@@ -2335,9 +2297,6 @@ class FloorInputs:
     #: USD->INR the synthesis overage converts at, and which rung of the rate ladder said so.
     usd_inr: Decimal
     usd_inr_source: str
-    #: The engine's attested wallet top-up fee as a fraction; None while unattested, when the
-    #: floor omits it and `unattested` names it.
-    wallet_fee: Decimal | None
     #: The payment gateway's attested fee on a client's top-up, as a fraction of the sale;
     #: None while unattested, with the same consequence.
     gateway_fee: Decimal | None
@@ -2345,16 +2304,7 @@ class FloorInputs:
     @property
     def unattested(self) -> tuple[str, ...]:
         """The inputs the floor had to leave out, by subject."""
-        missing: list[str] = []
-        if self.wallet_fee is None:
-            missing.append("thinnest_topup_fee")
-        if self.gateway_fee is None:
-            missing.append("razorpay_topup_fee")
-        return tuple(missing)
-
-
-def _with_wallet_fee(minute_inr: Decimal, inputs: FloorInputs) -> Decimal:
-    return minute_inr * (Decimal("1") + (inputs.wallet_fee or Decimal("0")))
+        return () if self.gateway_fee is not None else ("razorpay_topup_fee",)
 
 
 def studio_tts_inr_per_min(inputs: FloorInputs) -> Decimal:
@@ -2397,13 +2347,10 @@ def own_model_floor_inr_per_min(model: str, *, prompt_tokens: int | None = None)
 
 
 def _floor_own_model(engine: str | None) -> str | None:
-    """The model a floor adds: always ours on an engine that runs on our own keys, and on
-    ThinnestAI while our own model is switched on."""
+    """The model a floor adds: ours, on an engine that runs on our own keys."""
     from apps.api.core.settings import get_settings
 
-    settings = get_settings()
-    on = engine in OWN_KEY_ENGINES or settings.thinnest_own_model
-    return settings.thinnest_own_model_default if on else None
+    return get_settings().in_call_model_default if engine in OWN_KEY_ENGINES else None
 
 
 def _struck_at(engine: str | None, inputs: FloorInputs | None) -> FloorInputs:
@@ -2416,7 +2363,6 @@ def cost_floor_inr_per_min(
     voice: VoiceTier,
     *,
     engine: str | None = None,
-    clear_band: str | None = None,
     own_model: str | None = None,
     own_model_prompt_tokens: int | None = None,
     inputs: FloorInputs | None = None,
@@ -2425,33 +2371,25 @@ def cost_floor_inr_per_min(
 
     A caller names the rung a rate is for, so a Studio rate cannot be judged against the
     lower Clear floor (that mistake would always pass). `engine` is the deployment's engine
-    (`Settings.engine`); `None`, and any engine without a branch here, is the base pair —
+    (`Settings.engine`); `None`, and any engine not on our own keys, is the base pair —
     speech and model legs, no carrier. An unknown tier raises rather than defaulting to the
-    cheaper floor. A branch per engine rather than a table: the engines differ in which legs
-    they add, not only in a number.
+    cheaper floor.
 
     The base Clear floor is struck at the per-character figure `TTS_INR_PER_10K_CHARS`, a
     cost-model input that no minute is metered at.
 
-    On ThinnestAI the floor is struck at `inputs` (D-840), which the caller resolves from the
-    store and the fleet: the band minute (Clear) or the own-voice minute plus Cartesia's
-    synthesis at the measured speaking rate and the live dollar (Studio), each minute with the
-    attested wallet top-up fee. ThinnestAI without `inputs` raises: there is no frozen
-    ThinnestAI floor any more. The Clear floor follows the band Clear is sold on:
-    `clear_band`, or when omitted `Settings.thinnest_clear_voice_band` (D-688). While our own
-    model is switched on (`Settings.thinnest_own_model`, D-764) both floors add that model's
-    cost per minute (`own_model`, or when omitted the console default), and the Studio minute
-    is the own-voice-and-model one. That cost is struck at `own_model_prompt_tokens`, which a
-    caller holding the deployment's prompt basis passes; omitted, it is the engine's prompt
-    ceiling. The gateway's fee is a fraction of the SALE and is added beside this floor
-    (`gateway_fee_inr_per_min`), not inside it.
-
-    An engine on our own keys is struck at the same inputs, from the published parts of its
-    minute (`own_stack_costs.minute_parts`).
+    An engine on our own keys is struck at `inputs` (D-840), which the caller resolves from the
+    store and the fleet: the published parts of its minute (`own_stack_costs.minute_parts`)
+    plus our model's cost per minute (`own_model`, or when omitted the console default), and on
+    Studio Cartesia's synthesis at the measured speaking rate and the live dollar. Without
+    `inputs` it raises: there is no frozen floor for it. The model's cost is struck at
+    `own_model_prompt_tokens`, which a caller holding the deployment's prompt basis passes;
+    omitted, it is the engine's prompt ceiling. The gateway's fee is a fraction of the SALE and
+    is added beside this floor (`gateway_fee_inr_per_min`), not inside it.
     """
     if voice not in (VALUE_VOICE_TIER, PREMIUM_VOICE_TIER):
         raise ValueError(f"no cost floor for voice tier {voice!r}")
-    if engine != "thinnest" and engine not in OWN_KEY_ENGINES:
+    if engine not in OWN_KEY_ENGINES:
         return (
             SELF_SERVE_COST_FLOOR_INR_PER_MIN
             if voice == VALUE_VOICE_TIER
@@ -2466,21 +2404,10 @@ def cost_floor_inr_per_min(
             own_model_prompt_tokens=own_model_prompt_tokens,
         ) + studio_tts_inr_per_min(inputs)
         return floor.quantize(MONEY_Q, rounding=ROUNDING)
-    model = own_model or _floor_own_model(engine)
-    model_half = (
-        Decimal("0")
-        if model is None
-        else own_model_floor_inr_per_min(model, prompt_tokens=own_model_prompt_tokens)
-    )
-    if engine in OWN_KEY_ENGINES:
-        parts = minute_parts(str(engine), clear=True, inputs=inputs)
-        return (parts_total(parts) + model_half).quantize(MONEY_Q, rounding=ROUNDING)
-    if clear_band is None:
-        from apps.api.core.settings import get_settings
-
-        clear_band = get_settings().thinnest_clear_voice_band
-    floor = _with_wallet_fee(THINNEST_BAND_INR_PER_MIN[clear_band], inputs)
-    return (floor + model_half).quantize(MONEY_Q, rounding=ROUNDING)
+    model = own_model or str(_floor_own_model(engine))
+    model_half = own_model_floor_inr_per_min(model, prompt_tokens=own_model_prompt_tokens)
+    parts = minute_parts(str(engine), clear=True, inputs=inputs)
+    return (parts_total(parts) + model_half).quantize(MONEY_Q, rounding=ROUNDING)
 
 
 def studio_minute_inr_per_min(
@@ -2498,26 +2425,17 @@ def studio_minute_inr_per_min(
     over the month's minutes (`studio_cost_inr_per_min_at_volume`). The gateway fee is left
     out because it is a fraction of the SALE (`gateway_fee_inr_per_min`).
 
-    On ThinnestAI this is their own-voice minute (₹1.50, or ₹1.00 with our model) with the
-    wallet top-up fee, plus our model's cost while it answers calls. On our own keys it is the
-    published line, fee or hosting, and hearing, plus our model. Any other engine is the base
-    model's shared legs (`ex_tts_cost_inr_per_min_at`) at the inputs' dollar.
+    On our own keys it is the published line, fee or hosting, and hearing, plus our model. Any
+    other engine is the base model's shared legs (`ex_tts_cost_inr_per_min_at`) at the inputs'
+    dollar.
     """
-    if engine in OWN_KEY_ENGINES:
-        inputs = _struck_at(engine, inputs)
-        answering = own_model or str(_floor_own_model(engine))
-        return parts_total(
-            minute_parts(str(engine), clear=False, inputs=inputs)
-        ) + own_model_floor_inr_per_min(answering, prompt_tokens=own_model_prompt_tokens)
-    if engine != "thinnest":
+    if engine not in OWN_KEY_ENGINES:
         return ex_tts_cost_inr_per_min_at(PLANNING_USD_INR if inputs is None else inputs.usd_inr)
     inputs = _struck_at(engine, inputs)
-    model = own_model or _floor_own_model(engine)
-    if model is None:
-        return _with_wallet_fee(THINNEST_OWN_VOICE_INR_PER_MIN, inputs)
-    return _with_wallet_fee(
-        THINNEST_OWN_VOICE_AND_MODEL_INR_PER_MIN, inputs
-    ) + own_model_floor_inr_per_min(model, prompt_tokens=own_model_prompt_tokens)
+    answering = own_model or str(_floor_own_model(engine))
+    return parts_total(
+        minute_parts(str(engine), clear=False, inputs=inputs)
+    ) + own_model_floor_inr_per_min(answering, prompt_tokens=own_model_prompt_tokens)
 
 
 def studio_month_cartesia_bill_inr(
@@ -2584,7 +2502,7 @@ def studio_breakeven_call_minutes(
     """
     # Rejected: `cartesia_rung_breakeven_call_minutes`, the base engine's curve. It prices the
     # other legs as the base model's shared legs at the assumed 540 characters a minute and
-    # leaves out the gateway fee, so on ThinnestAI it answers for a minute nobody sells.
+    # leaves out the gateway fee, so on our own keys it answers for a minute nobody sells.
     if chars_per_call_minute <= 0:
         raise ValueError("a speaking rate must be positive")
     cheapest_overage = min(plan.overage_inr_per_character(usd_inr) for plan in CARTESIA_PLANS)
@@ -3096,11 +3014,6 @@ __all__ = [
     "SARVAM_PRICED_LLM",
     "SELF_SERVE_COST_FLOOR_INR_PER_MIN",
     "STT_INR_PER_HOUR",
-    "THINNEST_BAND_INR_PER_MIN",
-    "THINNEST_OWN_VOICE_AND_MODEL_INR_PER_MIN",
-    "THINNEST_OWN_VOICE_INR_PER_MIN",
-    "THINNEST_PREMIUM_BAND_INR_PER_MIN",
-    "THINNEST_STUDIO_BAND_INR_PER_MIN",
     "TTS_ASSUMED_CHARS_PER_CALL_MINUTE",
     "TTS_INR_PER_10K_CHARS",
     "VALUE_VOICE_TIER",

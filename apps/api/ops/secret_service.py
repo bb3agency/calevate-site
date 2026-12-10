@@ -615,8 +615,9 @@ async def rewrap_voice_consents(
 # `platform_secrets` is one store of several. Every other that keeps a sealed value for good is
 # listed here, because the console's `pending` reaching 0 is what an operator removes
 # `PLATFORM_KEK_RETIRED` on, and a store the walk does not reach is unreadable from that moment:
-# clients' saved credentials, their KYC files, the secrets their lead sources present, and the two
-# secrets each published agent's calls to us are checked with.
+# clients' saved credentials, their KYC files, the secrets their lead sources present, and the
+# secret each published agent's calls to us are checked with. The per-agent call-start secrets the
+# retired engine used are not walked: nothing reads them, and the next release drops them.
 #
 # A call our own loop has on the line is counted and not moved: what its row holds is cleared days
 # after it ends, and the retired key has to stay only until the call is settled.
@@ -689,15 +690,6 @@ _SEALED_ROWS: Final[tuple[tuple[str, str, str], ...]] = (
         "action_secret_dek_nonce = :dn, action_secret_kek_version = :kek "
         "WHERE engine_agent_ref = :id AND action_secret_dek_wrapped = :old",
     ),
-    (
-        "engine_call_start_secret",
-        "SELECT engine_agent_ref, engine, call_start_secret_dek_wrapped, "
-        "call_start_secret_dek_nonce FROM engine_agent_routes WHERE tenant_id = :tid "
-        "AND call_start_secret_dek_wrapped IS NOT NULL ORDER BY engine_agent_ref",
-        "UPDATE engine_agent_routes SET call_start_secret_dek_wrapped = :dw, "
-        "call_start_secret_dek_nonce = :dn, call_start_secret_kek_version = :kek "
-        "WHERE engine_agent_ref = :id AND call_start_secret_dek_wrapped = :old",
-    ),
 )
 
 _COUNT_SQL: Final = (
@@ -706,8 +698,6 @@ _COUNT_SQL: Final = (
     "UNION ALL SELECT kek_version FROM kyc_documents WHERE tenant_id = :tid "
     "UNION ALL SELECT action_secret_kek_version FROM engine_agent_routes "
     "WHERE tenant_id = :tid AND action_secret_dek_wrapped IS NOT NULL "
-    "UNION ALL SELECT call_start_secret_kek_version FROM engine_agent_routes "
-    "WHERE tenant_id = :tid AND call_start_secret_dek_wrapped IS NOT NULL "
     "UNION ALL SELECT (dial_sealed->>'kek_id')::bigint FROM voice_calls "
     "WHERE tenant_id = :tid AND settled_at IS NULL AND dial_sealed IS NOT NULL) AS sealed"
 )
@@ -722,14 +712,12 @@ def _sealed_context(store: str, tenant_id: uuid.UUID, key: Any, engine: str | No
     from apps.api.actions.credentials import credential_context
     from apps.api.compliance.kyc_documents import document_context
     from apps.api.reliability.engine_actions import action_secret_context
-    from apps.api.reliability.engine_lookups import call_start_secret_context
 
     if store == "integration_credential":
         return credential_context(tenant_id, key)
     if store == "kyc_document":
         return document_context(tenant_id, key)
-    bound = action_secret_context if store == "engine_action_secret" else call_start_secret_context
-    return bound(str(engine), str(key))
+    return action_secret_context(str(engine), str(key))
 
 
 async def count_tenant_credential_keks(

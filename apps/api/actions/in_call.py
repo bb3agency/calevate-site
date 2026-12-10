@@ -1,32 +1,27 @@
 """The ONE in-call door to a client's action, for every engine (D-700).
 
-ThinnestAI reaches it through its custom actions (`worker/engine_actions.client_action`).
+An engine reaches it through the in-call action route (`worker/engine_actions.client_action`).
 The route authenticates its caller, establishes WHICH call this is from its own records, and
-hands
-over a `CallFacts` — then everything after that is here: which action, whether it may run,
+hands over a `CallFacts` — then everything after that is here: which action, whether it may run,
 whether it runs now or in the background, and the sentence the agent says about it.
 
 WHAT THE AGENT IS TOLD. The answer is `{status, say, …}`, the shape our own in-call tools
-already use (`worker/engine_actions.py`): `say` is platform text telling the model what
-happened and what it must NOT claim, because what an action returns may be read aloud
-(agent/custom-api.md:187-199) and a model left to interpret `{"error": "no_credential"}`
-will improvise. Client-facing words name no provider.
+already use (`worker/engine_actions.py`): `say` is platform text telling the model what happened
+and what it must NOT claim, because what an action returns may be read aloud and a model left to
+interpret `{"error": "no_credential"}` will improvise. Client-facing words name no provider.
 
 FAST AND SLOW. A write whose result the caller does not need to hear — a CRM record, a
 sheet row — is acknowledged at once and finished by `workers/client_actions.py`; everything
-else runs inside `IN_CALL_BUDGET_S`, below ThinnestAI's "Answer within 10 seconds"
-(snapshots/2026-10-08/pages/mcp/own-database.md:48).
+else runs inside `IN_CALL_BUDGET_S`, because the caller waits in silence while it runs.
 
 ONCE PER CALL. A turn the platform re-runs on its backup model can call an action again, so
 an action runs once per call and arguments and a repeat answers with the first answer
 (`reliability/in_call_once.py`). That is a separate guard from the caps below: a repeat is
 answered without counting against them.
 
-LIMITS PER CALL. ThinnestAI caps custom actions at thirty calls per conversation per hour
-(agent/custom-api.md:147-155). Ours are tighter where an action reaches the caller or moves
-money: two WhatsApp messages and two payment links per action per call, counted in Redis. A
-counter we cannot read refuses those two (a message or a payment link sent twice is not
-undone) and admits the rest.
+LIMITS PER CALL. Where an action reaches the caller or moves money we cap it: two WhatsApp
+messages and two payment links per action per call, counted in Redis. A counter we cannot read
+refuses those two (a message or a payment link sent twice is not undone) and admits the rest.
 """
 
 from __future__ import annotations

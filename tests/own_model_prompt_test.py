@@ -2,7 +2,7 @@
 
 The floor's model half used `REFERENCE_CALL`'s 900-token prompt, which every composed engine
 prompt exceeds. These pin the replacement: measured calls past the sample bar, else the
-largest published prompt, else the engine's prompt ceiling; the floor rising with the prompt;
+largest published prompt, else an assumed size; the floor rising with the prompt;
 one rounding; and the cache the routes read.
 """
 
@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from apps.api.agents import prompts
 from apps.api.agents.prompt_size import publish_config
 from apps.api.billing import own_model_prompt as omp
 from apps.api.billing import rates
@@ -22,14 +23,38 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.workers import own_model_key
+from apps.api.engine import reset_engine_cache
+from apps.api.engine.fake import FakeEngine
 from calevate_shared.engine import compose_engine_prompt
 from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
-from tests.thinnest_publish_limits_test import _agent_with_script, _thinnest
+from tests.conftest import accept_agreements, create_org_with_receptionist
 
 MODEL = "gemini-2.5-flash-lite"
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
+
+
+async def _agent_with_script(script: str) -> tuple[uuid.UUID, uuid.UUID]:
+    reset_engine_cache()
+    created = await create_org_with_receptionist(
+        name="Basis Clinic",
+        slug=f"omp-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    tenant_id, agent_id = created["id"], created["agent_id"]
+    await accept_agreements(uuid.UUID(str(tenant_id)))
+    async with tenant_session(tenant_id) as session:
+        await prompts.write_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body=script,
+            notes=None,
+            created_by=None,
+        )
+    return tenant_id, agent_id
 
 
 # --- characters to tokens -----------------------------------------------------------------
@@ -43,8 +68,8 @@ def test_ascii_counts_at_googles_four_characters_and_other_script_at_one_each() 
     assert omp.prompt_tokens_of("abcd" + telugu) == 1 + len(telugu)
 
 
-def test_the_ceiling_is_the_engines_prompt_box_every_character_a_token() -> None:
-    assert omp.CEILING_PROMPT_CHARS == 20_000
+def test_the_assumed_size_counts_every_character_a_token() -> None:
+    assert omp.ASSUMED_PROMPT_CHARS == 20_000
     assert omp.CEILING_PROMPT_TOKENS == 20_000
     assert omp.CEILING_BASIS.source == "ceiling"
     assert "no prompt size computed" in omp.CEILING_BASIS.label
@@ -125,33 +150,20 @@ def test_the_floor_is_exact_arithmetic_rounded_once() -> None:
     assert floor.as_tuple().exponent == -4
 
 
-def test_the_cost_floors_add_the_model_half_at_the_basis_passed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_cost_floors_add_the_model_half_at_the_basis_passed() -> None:
     at = rates.FloorInputs(
         speaking_rate=rates.ASSUMED_SPEAKING_RATE,
         usd_inr=rates.PLANNING_USD_INR,
         usd_inr_source="test",
-        wallet_fee=Decimal("0.0236"),
         gateway_fee=None,
     )
-    clear_band = rates.cost_floor_inr_per_min(
-        "clear", engine="thinnest", clear_band="premium", inputs=at
-    )
-    monkeypatch.setattr(get_settings(), "thinnest_own_model", True)
-    clear = rates.cost_floor_inr_per_min(
-        "clear",
-        engine="thinnest",
-        clear_band="premium",
-        own_model_prompt_tokens=3_000,
-        inputs=at,
-    )
-    assert clear == clear_band + rates.own_model_floor_inr_per_min(
-        get_settings().thinnest_own_model_default, prompt_tokens=3_000
-    )
-    assert clear < rates.cost_floor_inr_per_min(
-        "clear", engine="thinnest", clear_band="premium", inputs=at
-    )
+    for voice in ("clear", "studio"):
+        assumed = rates.cost_floor_inr_per_min(voice, engine="bolna", inputs=at)
+        measured = rates.cost_floor_inr_per_min(
+            voice, engine="bolna", own_model_prompt_tokens=3_000, inputs=at
+        )
+        # A 3,000-token prompt costs less than the assumed 20,000-token one.
+        assert measured < assumed
 
 
 # --- the cache the routes read ------------------------------------------------------------
@@ -164,90 +176,15 @@ async def test_a_refreshed_basis_is_what_the_routes_read(monkeypatch: pytest.Mon
         return stored
 
     monkeypatch.setattr(omp, "compute_prompt_basis", computed)
-    await omp.refresh_prompt_basis(_thinnest())
+    await omp.refresh_prompt_basis(FakeEngine())
     assert await get_redis().ttl("calevate:own_model_prompt_basis") > 0
     assert await omp.current_prompt_basis() == stored
-    assert await omp.floor_prompt_basis() is None  # switched off: no model half
-    monkeypatch.setattr(get_settings(), "thinnest_own_model", True)
+    monkeypatch.setattr(get_settings(), "engine", "fake")
+    assert await omp.floor_prompt_basis() is None  # not on our own keys: no model half
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
     assert omp.tokens_of(await omp.floor_prompt_basis()) == 6_150
     await get_redis().delete("calevate:own_model_prompt_basis")
     assert await omp.current_prompt_basis() == omp.CEILING_BASIS
-
-
-async def test_the_hourly_sweep_refreshes_the_basis(monkeypatch: pytest.MonkeyPatch) -> None:
-    refreshed: list[Any] = []
-
-    async def refresh(engine: Any) -> omp.PromptBasis:
-        refreshed.append(engine)
-        return omp.CEILING_BASIS
-
-    async def no_workspaces() -> list[Any]:
-        return []
-
-    engine = _thinnest()
-    monkeypatch.setattr(own_model_key, "_runs_own_model", lambda: engine)
-    monkeypatch.setattr(own_model_key, "own_model_workspaces", no_workspaces)
-    monkeypatch.setattr(own_model_key, "refresh_prompt_basis", refresh)
-
-    async def developer(_engine: Any) -> str:
-        return "not_set_up"
-
-    monkeypatch.setattr(own_model_key, "check_developer_own_model", developer)
-    result = await own_model_key.sweep_own_model_workspaces({})
-    assert refreshed == [engine]
-    assert result.endswith("prompt=ceiling")
-
-
-async def test_the_floors_inputs_are_still_measured_once_thinnest_is_gone(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """On our own keys every floor holds our model's half. With ThinnestAI's key removed nothing
-    refreshed it, so three hours later the rate card was judged at the prompt ceiling."""
-    refreshed: list[Any] = []
-
-    async def refresh(engine: Any) -> omp.PromptBasis:
-        refreshed.append(engine.name)
-        return omp.CEILING_BASIS
-
-    monkeypatch.setattr(own_model_key, "_runs_own_model", lambda: None)
-    monkeypatch.setattr(own_model_key, "refresh_prompt_basis", refresh)
-    assert await own_model_key.sweep_own_model_workspaces({}) == "not_hosted"
-    monkeypatch.setattr(get_settings(), "engine", "pipecat")
-    result = await own_model_key.sweep_own_model_workspaces({})
-    assert refreshed == ["pipecat"] and result.endswith("prompt=ceiling")
-
-
-async def test_one_workspace_crashing_does_not_skip_the_rest(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """FAILS IF: an error that is not a platform refusal in one workspace's check ends the
-    hourly sweep, so every workspace after it goes unchecked and the tally is never alarmed."""
-    from types import SimpleNamespace
-
-    rows = [SimpleNamespace(tenant_id=uuid.uuid4(), workspace_id=f"org_{i}") for i in (1, 2)]
-
-    async def two_workspaces() -> list[Any]:
-        return rows
-
-    async def check(_engine: Any, _tenant: Any, workspace: str) -> str:
-        if workspace == "org_1":
-            raise TimeoutError
-        return "ok"
-
-    async def developer(_engine: Any) -> str:
-        return "ok"
-
-    async def refresh(engine: Any) -> omp.PromptBasis:
-        return omp.CEILING_BASIS
-
-    engine = _thinnest()
-    monkeypatch.setattr(own_model_key, "_runs_own_model", lambda: engine)
-    monkeypatch.setattr(own_model_key, "own_model_workspaces", two_workspaces)
-    monkeypatch.setattr(own_model_key, "_check_workspace", check)
-    monkeypatch.setattr(own_model_key, "check_developer_own_model", developer)
-    monkeypatch.setattr(own_model_key, "refresh_prompt_basis", refresh)
-    result = await own_model_key.sweep_own_model_workspaces({})
-    assert "ok=1 repaired=0 failed=1" in result
 
 
 # --- one tenant's rows --------------------------------------------------------------------
@@ -255,7 +192,7 @@ async def test_one_workspace_crashing_does_not_skip_the_rest(
 
 async def test_a_tenant_yields_its_live_agents_prompts_and_its_own_model_calls() -> None:
     tenant_id, agent_id = await _agent_with_script("[BUSINESS]\nశ్రీ Organics\n\n[GOAL]\nBook.")
-    engine = _thinnest()
+    engine = FakeEngine()
     prompt = 6_150
     turns = 5 * rates.REFERENCE_CALL["turns_per_minute"]
     measured_input = prompt * turns + rates.REFERENCE_CALL["turn_tokens"] * turns * (turns - 1) // 2
@@ -310,7 +247,7 @@ async def test_a_live_agent_with_no_script_is_left_out_of_the_published_sizes() 
     from apps.api.agents import lifecycle as agent_lifecycle
 
     tenant_id, agent_id = await _agent_with_script("[BUSINESS]\nశ్రీ Organics\n\n[GOAL]\nBook.")
-    engine = _thinnest()
+    engine = FakeEngine()
     async with tenant_session(tenant_id) as session:
         unscripted = await agent_lifecycle.create_agent(
             session,
@@ -365,7 +302,7 @@ async def test_the_basis_walks_every_tenant_not_deleted(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(omp, "tenant_session", _session_of)
     monkeypatch.setattr(omp, "sample_tenant", _sample)
-    basis = await omp.compute_prompt_basis(_thinnest())
+    basis = await omp.compute_prompt_basis(FakeEngine())
 
     assert live in asked and deleted not in asked
     assert (basis.source, basis.prompt_tokens, basis.calls, basis.agents) == (

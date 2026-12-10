@@ -283,13 +283,11 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.call_words_routes import router as ops_call_words_router
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
     from apps.api.ops.config_routes import router as ops_config_router
-    from apps.api.ops.config_sources import router as ops_config_sources_router
     from apps.api.ops.dashboard_data_use_routes import router as ops_data_use_router
     from apps.api.ops.engine_health_routes import client_router as phone_service_router
     from apps.api.ops.engine_health_routes import router as ops_engine_health_router
     from apps.api.ops.engine_minute_routes import cost_router as ops_cost_attestations_router
     from apps.api.ops.engine_minute_routes import router as ops_engine_minute_prices_router
-    from apps.api.ops.engine_model_band_routes import router as ops_engine_model_bands_router
     from apps.api.ops.engine_setup_routes import router as ops_engine_setup_router
     from apps.api.ops.engine_switch_routes import router as ops_engine_switch_router
     from apps.api.ops.fx_routes import router as ops_fx_router
@@ -718,10 +716,9 @@ def _mount_routers(application: FastAPI) -> None:
     # The per-minute ENGINE price (D-678): an engine that reports no cost per call is
     # metered only at a rate an operator attested (`billing/engine_minutes.py`).
     application.include_router(ops_engine_minute_prices_router)
-    # Its wallet top-up fee, the gateway's fee on a client top-up and a rented number's rent
-    # (D-840), attested beside it.
+    # The gateway's fee on a client top-up and a rented number's rent (D-840), attested
+    # beside it.
     application.include_router(ops_cost_attestations_router)
-    application.include_router(ops_engine_model_bands_router)
     # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
     application.include_router(ops_spoken_style_router)
     application.include_router(ops_call_words_router)
@@ -748,8 +745,6 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(ops_fx_router)
     # The shared free-trial number's candidates (D-697).
     application.include_router(ops_trial_number_router)
-    # The live reads behind the config screen's pickers (D-704).
-    application.include_router(ops_config_sources_router)
     # The auto-healer (D-701): the client's incidents, fallback phone and proposals, the
     # operator's playbooks and ledger, and the public status page's one read.
     application.include_router(healer_router)

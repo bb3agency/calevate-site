@@ -495,8 +495,8 @@ async def smoke_trial_call(
         await _assert_tenant_exists(tenant_id, scoped)
         on_trial = await read_trial_access(scoped, tenant_id=tenant_id) is not None
     if not on_trial:
-        # On a paying account the same call rings through the client's own workspace, is
-        # billed to its wallet and counts against its daily test-call cap (D-1020).
+        # On a paying account the same call is billed to its wallet and counts against its
+        # daily test-call cap (D-1020).
         raise ProblemError(
             kind="conflict",
             code="smoke_call_not_on_trial",

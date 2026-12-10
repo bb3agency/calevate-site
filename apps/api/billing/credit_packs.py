@@ -46,11 +46,8 @@ a screen and a test cannot disagree about what "thin" means:
 * **below cost is a REFUSAL** — `card_refusals` names it, `tests/credit_packs_test.py`
   fails on it, and the ops console will not write a card containing it.
 * **below `MIN_GROSS_MARGIN` is a WARNING.** The founder's card of 11 Oct 2026 (D-728:
-  Clear ₹4.50, Studio ₹6.00, flat) earns against the engine's floor:
-
-      ThinnestAI  Clear 43.1% (₹2.5590, Studio band; 54.5% at ₹2.0472 on Premium)
-                  Studio 18.8% (₹4.8699)
-
+  Clear ₹4.50, Studio ₹6.00, flat) is judged against the floor of the engine in use, struck
+  from the published parts of its minute (`own_stack_costs`), so the margins move with them.
   Nothing is below COST. The thin cells are a deliberate opening price, not a defect.
   ⚠ **DO NOT "FIX" A THIN CELL BY MOVING A RATE** — that is a pricing decision, not a test
   failure.
@@ -195,11 +192,8 @@ class CreditPack:
 #:   yet the volume is unknown; the founder's rule is that Studio may come down towards
 #:   ₹5.00 only once Studio volume fills a Cartesia plan (about 14,000 Studio minutes a
 #:   month on Scale), through the ops console's scheduled card with its 30-day notice.
-#: * **The margins, before fixed costs** (D-728 has the working, re-struck at the 2.36% top-up
-#:   fee of 12 Oct 2026): Clear about 32% on ThinnestAI's Studio band, the band it is sold on
-#:   (D-792), before the Pro plan fee, and about 43% on its Premium band; Studio about 30%
-#:   at the measured 571 agent characters a minute when Cartesia is charged per character,
-#:   but negative just after each Cartesia plan upgrade.
+#: * **The margins, before fixed costs**, are read off the ops rate card, which strikes them
+#:   at the engine in use; Studio's turn negative just after each Cartesia plan upgrade.
 #: * Nothing is below COST (`card_refusals` refuses that); a cell under 20% warns only.
 #:
 #: ⚠ **THE BONUS PERCENTAGES ARE GONE, NOT SET TO ZERO BY OVERSIGHT.** They were the margin
@@ -308,8 +302,9 @@ def pack_rate_margin(
 
     `engine` defaults to the one this deployment runs, whose floors the card is sold at.
     `inputs` are the floor's moving inputs (`billing/floor_inputs.floor_inputs`), required on
-    ThinnestAI; the payment gateway's fee on the minute's price is added to the floor here,
-    because it is a fraction of the sale and only this function holds the rate (D-840).
+    an engine on our own keys; the payment gateway's fee on the minute's price is added to the
+    floor here, because it is a fraction of the sale and only this function holds the rate
+    (D-840).
     """
     rate = pack.inr_per_min(voice)
     floor = cost_floor_inr_per_min(

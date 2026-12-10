@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import CALL_INSTRUCTIONS, EngineCapabilities
+from calevate_shared.engine import EngineCapabilities
 
 #: The section a key with no catalogue entry lands in. Only served when something is in it.
 OTHER_SECTION: Final = "other"
@@ -91,7 +91,6 @@ SECTIONS: Final[tuple[Section, ...]] = (
         "Which platform runs each conversation, and the addresses it uses to reach us.",
         (
             Subsection("engine", "Active engine"),
-            Subsection("thinnest", "ThinnestAI"),
             Subsection("bolna", "Bolna"),
             Subsection("own-loop", "Our own call loop"),
             # The speech models of the two engines above, which run on our own keys.
@@ -245,9 +244,9 @@ _OUR_STT = EngineScope(
     "Used only when the voice engine transcribes with our speech-to-text settings.",
     lambda _name, caps: caps.is_ours("stt"),
 )
-_THINNEST = EngineScope(
-    "Used only when the voice engine is ThinnestAI.",
-    lambda name, _caps: name == "thinnest",
+_NO_ENGINE = EngineScope(
+    "No engine reads this: every engine carries the business facts in the prompt.",
+    lambda _name, _caps: False,
 )
 _BOLNA = EngineScope(
     "Used only when the voice engine is Bolna.",
@@ -293,7 +292,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Engines that are gone",
         "Our checks no longer ask these, even where a key is still saved.",
         details="Filled in by This engine is gone, on an engine's page. Names separated by "
-        "commas: thinnest, bolna, pipecat. Trying or switching to an engine takes it off the list.",
+        "commas: bolna, pipecat. Trying or switching to an engine takes it off the list.",
     ),
     "webhook_base_url": _m(
         "voice-engine",
@@ -583,7 +582,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Earlier calls an agent remembers",
         "How many earlier calls with a caller an agent that remembers callers is told about.",
         _OWN_KEYS,
-        details="Each is the call's short summary, read on every turn. ThinnestAI keeps its own.",
+        details="Each is the call's short summary, read on every turn.",
     ),
     "in_call_knowledge_passages": _m(
         "voice-engine",
@@ -621,50 +620,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "In-call actions base URL",
         "Public https address of our API that agents use during a call, to book or look up.",
     ),
-    "thinnest_byok_enabled": _m(
-        "voice-engine",
-        "thinnest",
-        "ThinnestAI runs on all three of our own keys",
-        "Speech, model and voice all on our keys. On: every minute bills at ₹1.",
-        _THINNEST,
-        details=(
-            "Not our Studio tier. The keys are set in ThinnestAI's console or API. While on, per-"
-            "agent voice and model choices lock."
-        ),
-    ),
-    "thinnest_clear_voice_band": _m(
-        "voice-engine",
-        "thinnest",
-        "ThinnestAI voice band sold as Clear",
-        "The ThinnestAI band sold to clients as Clear: Studio (the default) or Premium.",
-        _THINNEST,
-        details=(
-            "Not our Studio tier. Attest the band's per-minute rate before switching. The Studio "
-            "band is on our pay-as-you-go account since 23 Oct 2026 (VENDOR-STATED, ThinnestAI "
-            "replies §28.1)."
-        ),
-    ),
-    "thinnest_in_call_default_model": _m(
-        "voice-engine",
-        "thinnest",
-        "In-call language model for agents with none chosen",
-        "Model for agents with none of their own; an agent's choice wins. Empty keeps Prana "
-        "[Voice].",
-        _THINNEST,
-        details="Must be call-capable, priced, and allowed with Studio voices.",
-    ),
-    "thinnest_own_model": _m(
-        "voice-engine",
-        "thinnest",
-        "Agents answer on our own Gemini model",
-        "On: every agent, trial ones included, answers on our Google key.",
-        _THINNEST,
-        details=(
-            "Clear keeps ThinnestAI's voice; Studio keeps our Cartesia voice. Refused until the "
-            "Voices screen shows it ready."
-        ),
-    ),
-    "thinnest_own_model_default": _m(
+    "in_call_model_default": _m(
         "voice-engine",
         "call-settings",
         "Our language model for agents with none chosen",
@@ -675,77 +631,27 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
             "not re-checked since)."
         ),
     ),
-    "thinnest_reply_length": _m(
+    "call_reply_length": _m(
         "voice-engine",
         "call-settings",
         "Longest agent reply, in tokens",
         "Longest reply, 100 to 800 tokens, for agents with no length of their own. Keep it high.",
         details="A reply that reaches it is cut off mid-sentence. 800 by default.",
     ),
-    "thinnest_own_rules": _m(
-        "voice-engine",
-        "thinnest",
-        "Agents follow only our hand-over and lead rules",
-        "On: ThinnestAI stops adding its lead, hand-over and call-back lines; ours state them.",
-        _THINNEST,
-        details="ThinnestAI's name for it is ownRules.",
-    ),
-    "thinnest_test_chat_call_mode": _m(
-        "voice-engine",
-        "thinnest",
-        "Practice tests run as a call",
-        "On: practice tests use the agent's call prompt, model and thinking level.",
-        _THINNEST,
-        details=(
-            "Needs calling set up on the agent. ThinnestAI's name for it is Test Chat call mode."
-        ),
-    ),
-    "thinnest_call_instructions": _m(
-        "voice-engine",
-        "thinnest",
-        "Agents use our shorter call rules",
-        "On: our call rules replace ThinnestAI's default ones, which are read on every turn.",
-        _THINNEST,
-        # ThinnestAI's figure: `docs/vendor/thinnest-replies-2026-10-12.md` §21.0 item 8, the
-        # same as `engine/thinnest.ENGINE_DEFAULT_CALL_RULES_CHARS`, which this module may not
-        # import (engine isolation); ours is measured from the text itself.
-        details=(
-            f"Ours are {len(CALL_INSTRUCTIONS)} characters; ThinnestAI's are about 1,675 "
-            "(VENDOR-STATED, 21 Oct 2026); every one of theirs is carried by ours or by the "
-            "agent's own prompt. ThinnestAI's name for it is callInstructions."
-        ),
-    ),
-    "thinnest_turn_detection": _m(
-        "voice-engine",
-        "thinnest",
-        "How agents know the caller has finished",
-        "Silence: the pause after the caller's last words ends the turn. Ear: live listening does.",
-        _THINNEST,
-        details="Under Ear the turn still ends only after that same pause, set in Call handling.",
-    ),
-    "thinnest_timer_turn_silence_ms": _m(
-        "voice-engine",
-        "thinnest",
-        "Pause for an agent put on Silence on its own",
-        "Pause after the caller's last words, used when the agent and account set none.",
-        _THINNEST,
-        details="ThinnestAI suggests 350-400 ms to start.",
-    ),
-    "thinnest_opening_wait_ms": _m(
+    "call_opening_wait_ms": _m(
         "voice-engine",
         "call-settings",
         "Silence before a waiting opening plays",
         "For agents that wait for hello: the silence before they speak first.",
-        details="Unset, the engine's own wait applies: 4 s on ThinnestAI.",
+        details="Unset, the engine's own wait applies.",
     ),
-    "thinnest_nudge_after_seconds": _m(
+    "call_nudge_after_seconds": _m(
         "voice-engine",
         "call-settings",
         "Quiet before asking if the caller is still there",
         "Seconds of silence before an agent asks, unless the agent or account sets its own.",
-        details="On ThinnestAI the caller hears it 2-3 s later than this.",
     ),
-    "thinnest_turn_silence_ms": _m(
+    "call_turn_silence_ms": _m(
         "voice-engine",
         "call-settings",
         "Pause before an agent replies",
@@ -753,20 +659,20 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "sets its own.",
         details="Longer suits callers reading out numbers.",
     ),
-    "thinnest_nudge_count": _m(
+    "call_nudge_count": _m(
         "voice-engine",
         "call-settings",
         "Times to ask a quiet caller if they are still there",
         "How many times an agent asks, unless the agent or account sets its own.",
     ),
-    "thinnest_end_after_silence_seconds": _m(
+    "call_end_after_silence_seconds": _m(
         "voice-engine",
         "call-settings",
         "Silence before an agent hangs up",
         "Seconds of caller silence before the agent ends the call, unless the agent or account "
         "sets its own.",
     ),
-    "thinnest_reask_after_ms": _m(
+    "call_reask_after_ms": _m(
         "voice-engine",
         "call-settings",
         "Wait before asking an unanswered question again",
@@ -775,55 +681,55 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _NOT_BOLNA,
         details="An agent or account may choose never; the platform level always asks again.",
     ),
-    "thinnest_acknowledgements": _m(
+    "call_acknowledgements": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         'Agents say "haan ji" while callers explain',
-        "Only when turns end by ear. Each language's listening words from Spoken style.",
-        _THINNEST,
+        "On: a short listening word while the caller pauses mid-explanation.",
+        _BOLNA,
         details="Spoken in the agent's voice and billed as voice characters on Studio. Off by "
-        "default: the agent waits silently while the caller pauses. An agent whose language "
-        "has no listening word in Spoken style waits silently too.",
+        "default: the agent waits silently while the caller pauses. Bolna's name for it is "
+        "backchanneling.",
     ),
-    "thinnest_early_answers": _m(
+    "call_early_answers": _m(
         "voice-engine",
         "call-settings",
         "Agents start replying before the caller has finished",
         "On: replies start before the caller has finished. Off: they wait till the caller is done.",
         _NOT_BOLNA,
         details=(
-            "A reply dropped because the caller kept talking is still billed to our Google key. "
-            "ThinnestAI leaves it out of the call's usage; our own loop counts it."
+            "A reply dropped because the caller kept talking is still billed to our Google key, "
+            "and our own loop counts it in the call's usage."
         ),
     ),
-    "thinnest_interrupt_words": _m(
+    "call_interrupt_words": _m(
         "voice-engine",
         "call-settings",
         "Words a caller must say to stop the agent",
         'Fewer stops it on a short answer like "Saturday".',
-        details='On ThinnestAI under Ear, and on our own loop, "haan ji" and "okay" never stop it.',
+        details='On our own loop "haan ji" and "okay" never stop it.',
     ),
-    "thinnest_agent_temperature_tenths": _m(
+    "call_temperature_tenths": _m(
         "voice-engine",
         "call-settings",
         "How adventurous agents' wording is",
         "In tenths, 0 to 20. Lower keeps replies closer to the script; higher varies them.",
         details="Every agent's temperature, on whichever model answers.",
     ),
-    "thinnest_thinking_delay_ms": _m(
+    "call_thinking_delay_ms": _m(
         "voice-engine",
         "call-settings",
         "Quiet before a filler line",
         "How long a slow reply waits before a short filler, unless the agent or account sets its "
         "own.",
     ),
-    "thinnest_thinking_repeat_ms": _m(
+    "call_thinking_repeat_ms": _m(
         "voice-engine",
         "call-settings",
         "Gap between filler lines",
         "How long after one filler another may be said.",
         _NOT_BOLNA,
-        details="ThinnestAI's thinkingRepeatMs, 1,000 to 10,000; their default is 2,500.",
+        details="1,000 to 10,000 milliseconds.",
     ),
     "qa_sample_percent": _m(
         "voice-engine",
@@ -837,7 +743,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "quality",
         "Typical wait for an answer",
         "How long a caller should usually wait for the first word of the answer.",
-        _THINNEST,
         details="Judged on each call's typical wait. A filler line does not count as the answer.",
     ),
     "reply_time_slow_target_ms": _m(
@@ -845,7 +750,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "quality",
         "Slow wait for an answer",
         "A call is over target when more than one wait in ten was longer than this.",
-        _THINNEST,
         details="A filler line does not count as the answer.",
     ),
     "public_quality_page_enabled": _m(
@@ -860,7 +764,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "quality",
         "Agents know the most asked facts by heart",
         "On: the most asked facts sit in each agent's instructions. Off: every fact is looked up.",
-        _THINNEST,
+        _NO_ENGINE,
         details="Answering from the instructions skips a search of about a second.",
     ),
     "hot_facts_max_chars": _m(
@@ -868,7 +772,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "quality",
         "Most characters of facts known by heart",
         "Caps what the facts known by heart add to a call's cost.",
-        _THINNEST,
+        _NO_ENGINE,
         details=(
             "Each character is read again on every reply. Agents use less when their script leaves"
             " less room."
@@ -890,19 +794,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Inbound and outbound together, on an engine with no call ceiling of its own.",
         _TEST_ENGINE,
     ),
-    "thinnest_max_concurrent_calls": _m(
-        "calling-limits",
-        "limits",
-        "Simultaneous calls on the ThinnestAI workspace",
-        "Calls at once across every client, inbound and outbound. Set what ThinnestAI granted.",
-        _THINNEST,
-        details=(
-            "ThinnestAI set 20 on our pay-as-you-go account on 23 Oct 2026, and on 30 Oct said it "
-            "was increased again without a figure (VENDOR-STATED, docs/vendor/thinnest-"
-            "replies-2026-10-12.md §28.1 and §41). Never set it above what ThinnestAI has "
-            "confirmed."
-        ),
-    ),
     "person_daily_call_cap": _m(
         "calling-limits",
         "limits",
@@ -919,8 +810,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Shared trial number",
         "The number free-trial test calls ring from, held in our own account on the engine in use.",
-        details="A caller ringing back hears that it only places test calls: on ThinnestAI "
-        "always, on Bolna while Answer callers who ring our test numbers back is on.",
+        details="A caller ringing back hears that it only places test calls on Bolna while "
+        "Answer callers who ring our test numbers back is on.",
     ),
     "trial_daily_call_cap": _m(
         "calling-limits",
@@ -939,7 +830,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "limits",
         "Longest call of an agent with no length of its own",
         "The cost guard for every agent whose business has not set its own longest call.",
-        details="Held to ThinnestAI's 20-minute ceiling.",
+        details="At most 20 minutes.",
     ),
     "api_daily_calls_trial": _m(
         "calling-limits",
@@ -974,7 +865,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Days a paid account's test copy may sit unused",
         "Days before an unused test copy of a paying client's agent is removed.",
-        _THINNEST,
         details=(
             "A paying client's test calls ride a copy of its agent until it has a number. The next"
             " test call makes the copy again."
@@ -985,7 +875,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Test calls per paying account per day",
         "How many test calls one paying account may place in an IST day.",
-        _THINNEST,
         details="Paid test calls are billed like any call. The free trial has its own limit.",
     ),
     "own_number_test_max_seconds": _m(
@@ -993,7 +882,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Longest paid test call from the client's own number",
         "A paying client's test call from its own number ends after this long, 1 to 20 minutes.",
-        _THINNEST,
         details=(
             "The agent's own longest-call setting applies when it is shorter. Never shorter "
             "than the longest trial test call. Test calls on the shared trial line keep that "
@@ -1005,7 +893,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "languages",
         "Extra agent languages offered to clients",
         "Offers Tamil, Kannada, Malayalam and Marathi to clients, each saying what it still needs.",
-        details="Each stays hidden until it is reviewed, test-called and confirmed by ThinnestAI.",
+        details="Each stays hidden until it is reviewed and test-called.",
     ),
     "staged_language_test_tenant_ids": _m(
         "speech",
@@ -1058,7 +946,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Forwarding tests per client per day",
         "How many forwarding tests one client may run in an IST day. Each test is a short "
         "call we pay for.",
-        _THINNEST,
     ),
     "self_serve_trial_days": _m(
         "calling-limits",
@@ -1074,70 +961,23 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Free test-call minutes every new account starts with. A trial you set replaces it.",
         details="Applies whether the business signed itself up or was invited.",
     ),
-    "thinnest_action_source_ips": _m(
-        "voice-engine",
-        "thinnest",
-        "Where in-call actions come from",
-        "Comma-separated addresses ThinnestAI sends in-call actions from.",
-        _THINNEST,
-        details=(
-            "A call from another address is still served when it carries the agent's right secret,"
-            " and raises one alarm, so bookings never stop."
-        ),
-    ),
-    "thinnest_customer_plan": _m(
-        "voice-engine",
-        "thinnest",
-        "ThinnestAI plan",
-        "The plan our ThinnestAI account is on. Each option says how many client workspaces it "
-        "allows.",
-        _THINNEST,
-    ),
-    "thinnest_agents_per_workspace": _m(
-        "voice-engine",
-        "thinnest",
-        "Calling agents per client workspace",
-        "Default engine agents per client workspace, unless the client has its own limit.",
-        _THINNEST,
-        details=(
-            "ThinnestAI allows 2 on pay-as-you-go and raises it per workspace on request. When "
-            "they raise one client's, set that client's limit on its Numbers page; raising this "
-            "default lets every client past their cap. A campaign is refused Start when it is "
-            "full."
-        ),
-    ),
     "agent_engine_retirement_sweep": _m(
         "voice-engine",
-        "thinnest",
+        "engine",
         "Hand agents' calling setups to their lines and campaigns",
         "On: every hour, each agent's own setup goes to what uses it, or is removed.",
-        _THINNEST,
-        details=(
-            "Off: it runs only when an operator runs it for one client "
-            "(POST /v1/admin/engine-workspaces/tenants/{id}/agent-engine-retirement), "
-            "dry run first."
-        ),
+        details="Off: it runs only when an operator runs it for one client, dry run first.",
     ),
     "agents_hold_engine_agent": _m(
         "voice-engine",
-        "thinnest",
+        "engine",
         "Agents hold an engine agent of their own",
         "On: each published agent gets its own engine agent. Off: only lines and campaigns "
         "hold one.",
-        _THINNEST,
         details=(
-            "Off: only live inbound lines and running campaigns hold an engine agent, which "
-            "frees a workspace slot per agent. An agent that already holds one keeps it "
-            "until it is handed to its line or campaign."
+            "Off: only live inbound lines and running campaigns hold an engine agent. An agent "
+            "that already holds one keeps it until it is handed to its line or campaign."
         ),
-    ),
-    "thinnest_developer_workspace_id": _m(
-        "voice-engine",
-        "thinnest",
-        "ThinnestAI developer workspace",
-        "Our own ThinnestAI workspace, read from ThinnestAI so it is never typed.",
-        _THINNEST,
-        details="It is never treated as a client's own workspace.",
     ),
     "inbound_reserved_lines": _m(
         "calling-limits",
@@ -1151,7 +991,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "limits",
         "Most calls at once per campaign",
         "The highest pace a client may set on one campaign. Their lines still cap it.",
-        details="At most 20, the concurrent calls ThinnestAI last stated for our account.",
+        details="At most 20.",
     ),
     "campaign_max_retry_attempts": _m(
         "calling-limits",
@@ -1518,7 +1358,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "payments",
         "Days below zero before numbers are held",
         "Days below zero before a client's rented numbers are held and no rent is charged.",
-        _THINNEST,
         details=(
             "Calls to them stop, and each is given up before it renews unless the client tops up."
         ),
@@ -2271,7 +2110,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
 # `bool` is a switch, a `Literal` a choice, bounds become a number's min and max, a pattern
 # becomes the format a text box checks. What follows is ONLY what the annotation cannot
 # say: the human words for an option, a unit, a value that names something which exists
-# elsewhere (a rented number, our workspace, a client), and which settings are dangerous
+# elsewhere (a rented number, a voice, a client), and which settings are dangerous
 # enough to need a typed confirmation. The server's validation is unchanged by any of it.
 
 
@@ -2307,7 +2146,6 @@ class ControlHint:
 #: The live reads an entity picker can be fed from, by id, and what each lists.
 ENTITY_SOURCES: Final[dict[str, str]] = {
     "trial_numbers": "numbers our own account on the engine in use holds that no client has",
-    "thinnest_workspace": "our own ThinnestAI workspace, read from ThinnestAI",
     "tenants": "client accounts on this platform",
     "client_voices": "voices the admin added and enabled for clients",
 }
@@ -2318,9 +2156,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
     "trial_caller_number": ControlHint(kind="entity_picker", source="trial_numbers"),
     "forwarding_test_second_number": ControlHint(kind="entity_picker", source="trial_numbers"),
-    "thinnest_developer_workspace_id": ControlHint(
-        kind="entity_picker", source="thinnest_workspace"
-    ),
     "retrieval_shadow_tenant_ids": ControlHint(
         kind="entity_picker", source="tenants", multiple=True
     ),
@@ -2337,9 +2172,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- labelled closed choices ----------------------------------------------------
     "engine": ControlHint(
         options=(
-            OptionLabel(
-                "thinnest", "ThinnestAI", "Hosts the whole call. Switches off on 31 Dec 2026."
-            ),
             OptionLabel("bolna", "Bolna", "Hosts the call, on our own speech and model keys."),
             OptionLabel(
                 "pipecat",
@@ -2367,28 +2199,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         options=(
             OptionLabel("plivo", "Plivo"),
             OptionLabel("exotel", "Exotel", "Needs a flow made by hand in Exotel's console."),
-        )
-    ),
-    "thinnest_clear_voice_band": ControlHint(
-        options=(
-            OptionLabel(
-                "premium", "ThinnestAI Premium band", "Available on every ThinnestAI plan."
-            ),
-            OptionLabel(
-                "studio",
-                "ThinnestAI Studio band",
-                "On our pay-as-you-go account since 23 Oct 2026 (VENDOR-STATED, ThinnestAI "
-                "replies §28.1); its free preview voice cannot be used. Not our Studio tier.",
-            ),
-        )
-    ),
-    # Hints filled from `engine/thinnest_customers.PLAN_CUSTOMER_CAPS` by `config_controls`.
-    "thinnest_customer_plan": ControlHint(
-        options=(
-            OptionLabel("payg", "Pay as you go"),
-            OptionLabel("pro", "Pro"),
-            OptionLabel("scale", "Scale"),
-            OptionLabel("enterprise", "Enterprise"),
         )
     ),
     "retrieval_provider": ControlHint(
@@ -2480,14 +2290,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "agent_call_cap_default_seconds": ControlHint(
         kind="duration", unit="seconds", help="60 to 3,600."
     ),
-    "thinnest_turn_silence_ms": ControlHint(
-        kind="duration", unit="milliseconds", help="200 to 3,000."
-    ),
-    "thinnest_nudge_count": ControlHint(unit="times", help="1 to 5."),
-    "thinnest_end_after_silence_seconds": ControlHint(
+    "call_turn_silence_ms": ControlHint(kind="duration", unit="milliseconds", help="200 to 3,000."),
+    "call_nudge_count": ControlHint(unit="times", help="1 to 5."),
+    "call_end_after_silence_seconds": ControlHint(
         kind="duration", unit="seconds", help="5 to 180."
     ),
-    "thinnest_reask_after_ms": ControlHint(
+    "call_reask_after_ms": ControlHint(
         kind="duration", unit="milliseconds", help="Whole tenths, 1,500 to 10,000."
     ),
     "razorpay_reconciliation_days": ControlHint(unit="days"),
@@ -2497,7 +2305,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "api_daily_calls_paid": ControlHint(unit="calls a day"),
     "trial_studio_minutes": ControlHint(unit="minutes"),
     "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
-    "thinnest_agents_per_workspace": ControlHint(unit="agents"),
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),
     "call_mistake_fix_max_waits": ControlHint(unit="looks"),
@@ -2558,7 +2365,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_number_test_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),
     "whatsapp_message_inr": ControlHint(unit="rupees"),
-    "thinnest_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
@@ -2606,13 +2412,13 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_min_speech_ms": ControlHint(
         kind="duration", unit="milliseconds", help="50 to 1,000."
     ),
-    "thinnest_reply_length": ControlHint(unit="tokens"),
-    "thinnest_interrupt_words": ControlHint(unit="words"),
-    "thinnest_agent_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),
-    "thinnest_thinking_delay_ms": ControlHint(
+    "call_reply_length": ControlHint(unit="tokens"),
+    "call_interrupt_words": ControlHint(unit="words"),
+    "call_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),
+    "call_thinking_delay_ms": ControlHint(
         kind="duration", unit="milliseconds", help="200 to 5,000."
     ),
-    "thinnest_thinking_repeat_ms": ControlHint(
+    "call_thinking_repeat_ms": ControlHint(
         kind="duration", unit="milliseconds", help="1,000 to 10,000."
     ),
     "follow_up_max_days": ControlHint(unit="days", help="1 to 400."),
@@ -2624,28 +2430,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "campaign_retry_gap_max_minutes": ControlHint(
         kind="duration", unit="minutes", help="15 to 10,080 (a week)."
     ),
-    "thinnest_opening_wait_ms": ControlHint(
+    "call_opening_wait_ms": ControlHint(
         kind="duration",
         unit="milliseconds",
         help="Whole tenths, 500 to 10,000. Unset, the engine's own wait applies.",
     ),
-    "thinnest_timer_turn_silence_ms": ControlHint(
-        kind="duration", unit="milliseconds", help="200 to 3,000."
-    ),
-    "thinnest_nudge_after_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 180."),
-    "thinnest_turn_detection": ControlHint(
-        options=(
-            OptionLabel("timer", "Silence", "The pause set in Call handling ends the turn."),
-            OptionLabel("ear", "Ear", "Real-time listening ends the turn after the pause."),
-            OptionLabel("smart", "Smart", "A model judges; replies start later."),
-            OptionLabel(
-                "timer_v2",
-                "Silence + check",
-                "At each pause a quick AI check asks whether the caller has finished. "
-                "The pause is not used.",
-            ),
-        )
-    ),
+    "call_nudge_after_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 180."),
     "reply_time_typical_target_ms": ControlHint(kind="duration", unit="milliseconds"),
     "reply_time_slow_target_ms": ControlHint(kind="duration", unit="milliseconds"),
     "hot_facts_max_chars": ControlHint(unit="characters"),
@@ -2703,25 +2493,12 @@ HIGH_RISK: Final[dict[str, str]] = {
     "by Bolna, or leaves calls with no backup when the model fails.",
     "webhook_base_url": "Call events stop arriving if this address is wrong.",
     "engine_actions_base_url": "In-call actions stop working if this address is wrong.",
-    "thinnest_byok_enabled": "Every minute moves to the ₹1 full-BYOK rate on our own speech, "
-    "model and voice keys, and every agent's voice and model choice is locked.",
-    "thinnest_clear_voice_band": "Changes which ThinnestAI band clients are sold as Clear.",
-    "thinnest_own_rules": "Every live agent is republished, and its hand-over, lead and "
-    "call-back rules come from our prompt alone (on) or from ThinnestAI as well (off).",
     "agents_hold_engine_agent": "Off: an agent published for the first time answers only "
     "through its live inbound lines and places calls only through its campaigns.",
-    "thinnest_call_instructions": "Every live agent is republished, and how it speaks on calls "
-    "follows our call rules (on) or ThinnestAI's default call rules (off).",
-    "thinnest_in_call_default_model": "Changes the language model every agent with none of its "
-    "own answers calls with, from its next call.",
-    "thinnest_own_model": "Every live agent, free-trial agents in our developer workspace "
-    "included, is republished onto our Google key (on) or back onto ThinnestAI's own model "
-    "(off), and Studio minutes move to the own-voice-and-model rate.",
-    "thinnest_own_model_default": "Changes the model every agent with none of its own answers "
+    "in_call_model_default": "Changes the model every agent with none of its own answers "
     "calls with on our own model, from its next call.",
     "staged_agent_languages_enabled": "Every client can then give an agent the languages you "
     "choose, and callers hear its notices in them.",
-    "thinnest_developer_workspace_id": "Decides which workspace is ours, not a client's.",
     "self_serve_inr_per_min": "Every client is charged this price.",
     "platform_fee_enabled": "Decides whether every client is asked for a monthly fee.",
     "platform_fee_inr": "Every client is asked for this amount each month while the fee is on.",
@@ -2754,7 +2531,6 @@ _FIXED_WORDS: Final[dict[str, str]] = {
     "url": "URL",
     "urls": "URLs",
     "kek": "KEK",
-    "byok": "BYOK",
     "dlt": "DLT",
     "tts": "TTS",
     "stt": "STT",
@@ -2785,7 +2561,6 @@ _FIXED_WORDS: Final[dict[str, str]] = {
 #: copy of the engine set, which a spelling table is not.
 _BRAND_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
     ("openai", "OpenAI"),
-    ("thinnest", "ThinnestAI"),
     ("plivo", "Plivo"),
     ("exotel", "Exotel"),
     ("bolna", "Bolna"),

@@ -295,9 +295,9 @@ TENANT_TABLES = [
     # A client's acceptance of the no-cold-calls pledge (D-692). Tenant data, read by every
     # outbound gate. Append-only — see APPEND_ONLY_TABLES below.
     "outbound_pledge_acceptances",
-    # The client's own ThinnestAI customer workspace and its business-details application
-    # (D-693, migration d93b6f2a4c18). Tenant data with one extra untenanted READ arm for
-    # the provisioning and reconciliation sweeps' directory read.
+    # A client's voice-platform workspace and its business-details application of the retired
+    # engine (D-693, migration d93b6f2a4c18). Written by no code since D-1124 and kept until the
+    # next release drops it (hard rule 8). Tenant data with one extra untenanted READ arm.
     "tenant_engine_workspaces",
     # One number-purchase request in a client's own workspace, keyed by its idempotency key
     # (D-693).
@@ -866,9 +866,9 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     ),
     "platform_voice_comparison_rounds": (
         "platform-scoped, admin realm only (D-946). An operator's blind listening round "
-        "between voices of OUR OWN Cartesia and Sarvam provider accounts, heard on our own "
-        "ThinnestAI workspaces: the voices, the test sentences an operator typed, and two "
-        "character counters. No client's agent, call, caller or voice is in it, so there is "
+        "between voices of OUR OWN Cartesia and Sarvam provider accounts: the voices, the test "
+        "sentences an operator typed, and two character counters. No client's agent, call, "
+        "caller or voice is in it, so there is "
         "no tenant whose row this could be and it carries no tenant_id. Reachable only "
         "behind `ops:manage` (`ops/voice_comparison_routes.py`); every write is audited."
     ),
@@ -918,10 +918,11 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     ),
     "platform_engine_minute_prices": (
         "platform-scoped, admin realm only (D-678). The operator-attested rupees per billed "
-        "minute an ENGINE charges us, per rate key, effective-dated — one ThinnestAI account "
+        "minute an ENGINE costs us, per rate key, effective-dated — one account per engine "
         "for the whole deployment, so there is no tenant whose row this could be and it "
-        "carries no tenant_id. It exists because that engine reports no per-call cost, so "
-        "the only figure that may reach `unit_cost_paid` for its minutes is one a human read "
+        "carries no tenant_id. It exists because no engine states one per-call cost we may "
+        "meter, so the only figure that may reach `unit_cost_paid` for its minutes is one a "
+        "human read "
         "off an invoice (hard rule 7). `billing/engine_minutes.attest_engine_minute_price` "
         "is the only writer and requires a step-up-confirmed caller writing the audit row on "
         "the same session. Holds an engine name, a rate key, one NUMERIC figure, an attester "
@@ -930,23 +931,20 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     ),
     "platform_cost_attestations": (
         "platform-scoped, admin realm only (D-840). The operator-attested cost inputs that are "
-        "not a per-minute engine price — the voice platform's wallet top-up fee, the payment "
-        "gateway's fee on a client's top-up, the monthly rent of a number rented in the voice "
-        "platform's console — effective-dated, for one engine account and one gateway account, "
-        "so it carries no tenant_id. `billing/cost_attestations.attest_cost` is the only writer "
+        "not a per-minute engine price — the payment gateway's fee on a client's top-up and "
+        "the monthly rent of a number rented at an engine or its carrier — effective-dated, "
+        "for one account each, so it carries no tenant_id. "
+        "`billing/cost_attestations.attest_cost` is the only writer "
         "and requires a step-up-confirmed caller writing the audit row on the same session. "
         "Holds a subject word, one NUMERIC figure, an attester id and a source note — no PII, no "
         "credential, no tenant data. Append-only (see APPEND_ONLY_TABLES)."
     ),
     "platform_engine_model_bands": (
         "platform-scoped, admin realm only. The per-minute band (`none` or `premium`) an "
-        "operator recorded for one of an ENGINE's own models, read off its console because "
-        "its API does not state it — one ThinnestAI account for the whole deployment, so "
-        "there is no tenant whose row this could be and it carries no tenant_id. It decides "
-        "whether a model may be offered and which voice rate it may run beside (hard rule "
-        "7). `agents/engine_model_bands.record_engine_model_band` is the only writer and "
-        "requires a step-up-confirmed caller writing the audit row on the same session "
-        "(`POST /v1/ops/engine-model-bands/{engine}/{model_id}`). Holds an engine name, a "
+        "operator recorded for one of the retired engine's own models — one account for the "
+        "whole deployment, so there is no tenant whose row this could be and it carries no "
+        "tenant_id. Written by no route since D-1124 and kept until the next release drops "
+        "it (hard rule 8). Holds an engine name, a "
         "model id, a band word, a recorder id and a source note — no PII, no credential, no "
         "tenant data. Append-only (see APPEND_ONLY_TABLES)."
     ),

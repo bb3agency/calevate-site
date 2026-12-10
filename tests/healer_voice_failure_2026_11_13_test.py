@@ -869,10 +869,9 @@ def test_the_call_objective_pages_on_a_fast_burn_and_tickets_a_slow_one() -> Non
 
 
 def test_the_platforms_billing_names_the_rate_a_call_ran_on() -> None:
-    assert rate_key_ran("voice", None) == "byok_voice"
     assert rate_key_ran("llm_voice", None) == "byok_llm_voice"
     assert rate_key_ran("llm", "studio") == "studio"
-    assert rate_key_ran("off", "premium") == "premium"
+    assert rate_key_ran("llm", "premium") is None
     assert rate_key_ran("all", None) is None
 
 
@@ -884,15 +883,15 @@ async def test_a_call_that_began_before_a_switch_is_billed_on_the_voice_that_spo
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, engine_rate_key, rate_key_changed_at, created_at, updated_at) VALUES "
-                "('thinnest', :r, :t, :a, true, 'studio', now(), now() - interval '1 day', now())"
+                "('bolna', :r, :t, :a, true, 'studio', now(), now() - interval '1 day', now())"
             ),
-            {"r": f"bill_{agent_id.hex}", "t": tenant_id, "a": agent_id},
+            {"r": f"bolna:bill_{agent_id.hex}", "t": tenant_id, "a": agent_id},
         )
 
         async def _cost() -> Any:
             return await engine_minute_cost(
                 session,
-                engine="thinnest",
+                engine="bolna",
                 tenant_id=tenant_id,
                 call_id=call_id,
                 seconds=Decimal(60),
@@ -919,15 +918,14 @@ async def test_a_call_that_began_before_a_switch_is_billed_on_the_voice_that_spo
             {"a": agent_id},
         )
         swept = await _cost()
-    # The route did not move after the call began: its key stands (a key of ours gone at
-    # the start still shows as a mismatch in the charge comparison).
+    # The route did not move after the call began: its key stands.
     assert unmoved.rate_key == "studio"
     assert swept.rate_key == "studio"
 
 
 async def test_only_a_new_rate_key_marks_the_route_as_moved() -> None:
     tenant_id, agent_id = await _agent("stamp", STUDIO)
-    ref = f"stamp_{agent_id.hex}"
+    ref = f"bolna:stamp_{agent_id.hex}"
 
     async def _changed_at() -> Any:
         return (
@@ -945,16 +943,16 @@ async def test_only_a_new_rate_key_marks_the_route_as_moved() -> None:
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, engine_rate_key, created_at, updated_at) VALUES "
-                "('thinnest', :r, :t, :a, true, 'studio', now(), now())"
+                "('bolna', :r, :t, :a, true, 'studio', now(), now())"
             ),
             {"r": ref, "t": tenant_id, "a": agent_id},
         )
         await record_engine_rate_key(
-            session, engine="thinnest", engine_agent_ref=ref, rate_key="studio"
+            session, engine="bolna", engine_agent_ref=ref, rate_key="studio"
         )
         assert await _changed_at() is None
         await record_engine_rate_key(
-            session, engine="thinnest", engine_agent_ref=ref, rate_key="premium"
+            session, engine="bolna", engine_agent_ref=ref, rate_key="byok_llm_voice"
         )
         assert await _changed_at() is not None
 

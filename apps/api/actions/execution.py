@@ -1,17 +1,15 @@
 """Execute one action — the single place bindings, credentials, SSRF vetting and the
 external call meet, for every engine and every trigger.
 
-Callers: the in-call doors (`in_call.run_in_call_action`, reached by the ThinnestAI custom
+Callers: the in-call door (`in_call.run_in_call_action`, reached by the engines' in-call
 action route), the background job that finishes a slow
 in-call write (`workers/client_actions.py`), and the client's Test button. ONE executor, so an
 action behaves the same however it was invoked (D-700).
 
-THE BUDGET. A caller is waiting on an in-call action. ThinnestAI asks an action's endpoint to
-"Answer within 10 seconds" (snapshots/2026-10-08/pages/mcp/own-database.md:48) and reads
-about 4,000 characters of the answer (api-reference/actions/test-action.md, `result`). Each
-external request here is bounded by `REQUEST_TIMEOUT_S` and the whole action by the caller's
-`budget_s`; a write whose result the agent does not need to speak (a CRM push, a sheet row)
-is acknowledged at once and finished in the background by the caller of this module.
+THE BUDGET. A caller is waiting on an in-call action, in silence. Each external request here is
+bounded by `REQUEST_TIMEOUT_S` and the whole action by the caller's `budget_s`; a write whose
+result the agent does not need to speak (a CRM push, a sheet row) is acknowledged at once and
+finished in the background by the caller of this module.
 
 WHAT THE MODEL SEES. Every answer handed back passes `for_model`: clipped to
 `MAX_ANSWER_CHARS` and run through the platform's redaction pass, so a client API that

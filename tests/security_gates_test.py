@@ -159,7 +159,6 @@ def _admin_gates(t: str) -> list[tuple[str, str, dict[str, Any] | None, str]]:
         ),
         ("POST", f"/v1/admin/numbers/tenants/{t}/{n}/release", None, f"release_number:{t}:{n}"),
         ("POST", f"/v1/admin/copilot/actions/{a}/undo", None, f"undo_copilot_action:{a}"),
-        ("POST", "/v1/ops/trial-number/line", None, "set_up_trial_line"),
         (
             "PUT",
             f"/v1/admin/organizations/{t}/call-lines",

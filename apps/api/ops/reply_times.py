@@ -12,9 +12,9 @@ p90 and max over its turns:
   filler-led turns D-901 used, which could only guess where the platform now measures.
 * `first_token_ms_*`, from the turn reaching the voice platform to the first speakable word.
 
-(VERIFIED-VENDOR-DOCS: `CallQuality` in https://app.thinnest.ai/openapi.json, read 27 Oct
-2026.) Beside them, the platform's live `slow_reply` problem (a reply that took more than 5 s
-to start) from `call_engine_signals`.
+Each engine adapter fills `CallQuality` from what it measures (`engine/bolna.py`,
+`engine/pipecat.py`). Beside them, the live `slow_reply` problem (a reply that took more than
+5 s to start) from `call_engine_signals`.
 
 AGGREGATION. For the per-call figures the unit is the CALL: a percentile of percentiles is
 not a percentile of the turns. So "typical" is the median of the calls' own medians and "slow"

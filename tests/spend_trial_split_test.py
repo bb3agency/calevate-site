@@ -197,7 +197,7 @@ async def test_the_minute_meter_states_its_currency() -> None:
     async with tenant_session(tenant_id) as session:
         cost = await engine_minute_cost(
             session,
-            engine="thinnest",
+            engine="bolna",
             tenant_id=tenant_id,
             call_id=call_id,
             seconds=Decimal(60),

@@ -498,7 +498,7 @@ def test_the_rate_card_prices_the_clear_column_at_the_measured_rate() -> None:
         studio=_studio("100", "54000"),
         clear=clear,
         own_model_prompt_tokens=None,
-        inputs=_floor_inputs(wallet_fee=None),
+        inputs=_floor_inputs(),
     )
     sarvam = [cell for cell in cells if cell.voice_tier == "clear"]
     assert sarvam, "the card has a Clear column"
@@ -584,7 +584,7 @@ def test_the_committed_plan_panel_names_the_frozen_basis_it_refuses_on() -> None
     margin = _margin_out(
         CommercialTerms(monthly_fee=Decimal("10000"), included_min=1000, overage_rate=None),
         own_model=None,
-        inputs=_floor_inputs(wallet_fee=None),
+        inputs=_floor_inputs(),
     )
     assert margin.cost_floor_inr_per_min == str(SELF_SERVE_COST_FLOOR_INR_PER_MIN)
     assert margin.cost_floor_basis == ASSUMED_SPEAKING_RATE.label

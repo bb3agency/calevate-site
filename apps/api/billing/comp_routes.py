@@ -99,8 +99,6 @@ class MakePaidOut(_Strict):
     status: PaidStatusOut
     #: True when a running trial was converted; False for one that had ended, or none.
     trial_converted: bool
-    #: True when the client's own calling account was queued by this act.
-    workspace_queued: bool
     grant: GrantOut | None
 
 
@@ -111,8 +109,8 @@ def make_paid_confirmation(tenant_id: UUID, grant_inr: Decimal | None) -> str:
 
 
 async def _refuse_closed(scoped: AsyncSession, tenant_id: UUID) -> None:
-    """Making a closed or erased account paid would owe it a voice workspace and mail its
-    owner about a gift on an account that is shut, so it is refused: 404 once erased (the
+    """Making a closed or erased account paid would refresh its agents and mail its owner
+    about a gift on an account that is shut, so it is refused: 404 once erased (the
     one definition of a live client, `admin.service.tenant_exists`), 409 while closed."""
     if not await tenant_exists(scoped, tenant_id):
         raise ProblemError.not_found("Client")
@@ -218,7 +216,7 @@ async def make_paid(
                 "This account is already a paid account.",
                 remediation=("To give it credit, use Grant credit on its credits page instead."),
             )
-        trial_converted, workspace_queued = unlocked
+        trial_converted = unlocked
         granted = (
             await record_grant(
                 scoped,
@@ -245,7 +243,6 @@ async def make_paid(
                 "via": "complimentary",
                 "trial_before": before.trial,
                 "trial_converted": str(trial_converted),
-                "workspace_queued": str(workspace_queued),
                 "grant_inr": str(to_paise(granted.amount_inr)) if granted is not None else "",
                 "reason": payload.reason,
             },
@@ -271,7 +268,6 @@ async def make_paid(
     return MakePaidOut(
         status=after,
         trial_converted=trial_converted,
-        workspace_queued=workspace_queued,
         grant=granted,
     )
 

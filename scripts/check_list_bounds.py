@@ -1056,13 +1056,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "`billing/own_stack_costs.py`."
         )
     ),
-    "GET /v1/ops/engine-model-bands": BoundedByConstruction(
-        by=(
-            "the selected engine's own model list (`HoldsCatalogue.read_catalogue`), which the "
-            "adapter walks at most `_LISTING_MAX_PAGES` pages of; one row per model, each the "
-            "band in force, never the history."
-        )
-    ),
     "GET /v1/billing/platform-fee": BoundedByConstruction(
         by=(
             "`charges` is the newest `platform_fee_routes.HISTORY_MONTHS` (12) months, a "
@@ -1491,9 +1484,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/voices/hosted/preview/fetch": BoundedByConstruction(
         by="one `HostedVoiceOut`; `languages` is the one voice's vendor-listed languages."
     ),
-    "POST /v1/ops/voices/clones": BoundedByConstruction(
-        by="one `HostedVoiceOut` for the clone just made; `languages` is that voice's own."
-    ),
     # D-720: the surfaces besides the phone the engine reports for one agent.
     "GET /v1/agents/{agent_id}/engine-state": BoundedByConstruction(
         by="`answers_also_on` is the engine's `voice.surfaces` for ONE agent less the phone: "
@@ -1513,16 +1503,13 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "product list whose size is a product decision."
     ),
     # D-946: the comparison set-up answers its readiness, whose only list is the steps left.
-    "POST /v1/ops/voice-comparison/setup": BoundedByConstruction(
-        by="`steps` is at most the three set-up steps `VoiceComparisonSetupOut.of` can name."
-    ),
     "GET /v1/ops/voice-comparison/setup": BoundedByConstruction(
-        by="`steps` is at most the three set-up steps `VoiceComparisonSetupOut.of` can name."
+        by="`steps` is at most the two set-up steps `VoiceComparisonSetupOut.of` can name."
     ),
     "GET /v1/ops/voice-comparison/voices": BoundedByConstruction(
-        by="`cartesia` is the Studio voices an operator ADDED under Voices; `sarvam` is the "
-        "vendor's listing of our own Sarvam key's voices (`GET /byok/voices`, one request, "
-        "no paging), which the picker must show whole to be chosen from."
+        by="`cartesia` is the Studio voices an operator ADDED under Voices; `sarvam` is every "
+        "Clear voice the last voice sync wrote to the catalogue, which the picker must show "
+        "whole to be chosen from."
     ),
     "GET /v1/ops/voice-comparison/sentences": BoundedByConstruction(
         by="at most `ops/voice_comparison.MAX_SENTENCES` (20) lines from `spoken_style.json`."
@@ -1542,22 +1529,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one round; `trials` is at most `ops/voice_comparison.MAX_TRIALS` (120) pairs, "
         "refused at creation and read with that LIMIT."
     ),
-    "POST /v1/ops/voices/studio-voices/enable": BoundedByConstruction(
-        by="the same `StudioVoicesOut` as `GET /v1/ops/voices/studio-voices`, re-read after "
-        "the switch."
-    ),
     "GET /v1/ops/voices/own-model": BoundedByConstruction(
         by="`missing` is at most the four readiness steps in `OwnModelReadiness.missing`; "
         "`offerable_models` is a subset of the Google models `calevate_shared.engine."
-        "GoogleDirectModel` declares; `workspaces` is one row per signed client on our model "
-        "(`tenancy.engine_workspace.own_model_workspaces`, LIMIT 1000), bounded by the clients "
-        "we provision."
-    ),
-    "POST /v1/ops/voices/own-model/enable": BoundedByConstruction(
-        by="the same `OwnModelOut` as `GET /v1/ops/voices/own-model`, re-read after the act."
-    ),
-    "POST /v1/ops/voices/own-model/developer": BoundedByConstruction(
-        by="the same `OwnModelOut` as `GET /v1/ops/voices/own-model`, re-read after the act."
+        "GoogleDirectModel` declares."
     ),
     "GET /v1/billing/topups/packs": BoundedByConstruction(
         by="`packs` is one row per member of `billing.credit_packs.PACK_CATALOGUE`, a static "

@@ -182,7 +182,7 @@ async def test_an_account_already_paid_is_refused_and_unchanged() -> None:
 
 
 async def test_a_closed_account_is_not_made_paid() -> None:
-    """A closed account would be owed a workspace and its owner mailed about a gift."""
+    """A closed account would have its agents refreshed and its owner mailed about a gift."""
     from apps.api.tenancy.closure import close_account
 
     superadmin = await _admin("superadmin")

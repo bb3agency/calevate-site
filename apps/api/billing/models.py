@@ -304,7 +304,7 @@ CLIENT_BILLED_UNIT_TYPES = (
     "tts_kchars",
     "llm_tok_in",
     "llm_tok_out",
-    # Our own model's tokens on a ThinnestAI call that answered on our Google key (D-764),
+    # Our own model's tokens on a call that answered on our Google key (D-764),
     # per thousand (D-592, migration a3f1c6e82d47, first written by the former owned
     # runtime). `workers/pipeline._own_model_rows` writes them.
     "llm_ktok_in",
@@ -314,7 +314,7 @@ CLIENT_BILLED_UNIT_TYPES = (
     "other",
     # The share of that call's input Google served from its prompt cache, at the attested
     # cached rung, per TEN thousand tokens for `ai_assist_10ktok_cached_in`'s quantum reason
-    # (D-817, migration c8a3f5e19b62). Written only when ThinnestAI reported a cached count
+    # (D-817, migration c8a3f5e19b62). Written only when the engine reported a cached count
     # AND a rung is attested; `llm_ktok_in` then carries only the uncached remainder, so a
     # call's input is `llm_ktok_in * 1000 + llm_10ktok_cached_in * 10000`.
     "llm_10ktok_cached_in",

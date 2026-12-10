@@ -392,7 +392,7 @@ class PeriodAttribution:
     cost_currency: str | None
     #: False when any costed row converted a vendor figure in a currency the vendor did not
     #: name (gate 7, `runbooks/vendor-cost-unit.md`). Rows priced at an attested INR rate
-    #: — every ThinnestAI minute and Studio character — assumed nothing.
+    #: — every engine minute and Studio character — assumed nothing.
     cost_currency_stated: bool
     #: The part of `cost_inr` that paid for calls a free trial covered — an acquisition
     #: cost, not a loss on calling. `to_paise` of the exact sum, the same figure

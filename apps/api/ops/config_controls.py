@@ -32,7 +32,6 @@ from apps.api.agents.languages import (
     readiness_note,
 )
 from apps.api.core.platform_config import ConfigField
-from apps.api.engine.thinnest_customers import PLAN_CUSTOMER_CAPS
 from apps.api.healer.playbooks import PLAYBOOKS
 from apps.api.ops.config_catalog import CONTROL_HINTS, HIGH_RISK, ControlHint, OptionLabel
 
@@ -64,9 +63,6 @@ SEGMENTED_MAX: Final = 3
 #: Strings with no closed set and no format beyond their pattern: identifiers another
 #: system issues and no API here lists, or prose printed verbatim. Each says why.
 FREE_TEXT: Final[dict[str, str]] = {
-    "thinnest_in_call_default_model": (
-        "a model id or console name from ThinnestAI's live list, checked when it is saved"
-    ),
     "closed_engines": "written by This engine is gone; a list, which no control here takes",
     "bolna_webhook_source_ips": "a list of network addresses the voice platform publishes",
     "voice_worker_service_host": "a name chosen when the call loop was deployed",
@@ -82,7 +78,6 @@ FREE_TEXT: Final[dict[str, str]] = {
     "healer_shadow_playbooks": "playbook keys from the healer's own list, checked by its pattern",
     "copilot_upload_bucket": "the name of Pip's uploads bucket, chosen when it was created",
     "copilot_upload_access_key_id": "an access key id issued with the uploads bucket's R2 token",
-    "thinnest_action_source_ips": "a list of network addresses ThinnestAI tells us it calls from",
     "azure_openai_resource": "the resource name chosen in the Azure portal",
     "azure_openai_deployment": "a deployment id chosen in the Azure portal",
     "supermemory_embedding_model": "whatever model the self-hosted install was set up with",
@@ -256,11 +251,6 @@ def _value_label(value: str) -> str:
     return " ".join([words[0][:1].upper() + words[0][1:], *words[1:]])
 
 
-def _plan_hint(value: str) -> str | None:
-    cap = PLAN_CUSTOMER_CAPS.get(value)
-    return None if cap is None else f"Up to {cap:,} client workspaces."
-
-
 def choices_for(field: ConfigField) -> list[Choice]:
     """What a choice control offers, each with the words an operator reads.
 
@@ -286,12 +276,11 @@ def choices_for(field: ConfigField) -> list[Choice]:
     out: list[Choice] = []
     for value in values:
         known = labelled.get(value)
-        extra = _plan_hint(value) if field.key == "thinnest_customer_plan" else None
         out.append(
             Choice(
                 value=value,
                 label=known.label if known else _value_label(value),
-                hint=(known.hint if known else None) or extra,
+                hint=known.hint if known else None,
             )
         )
     return out

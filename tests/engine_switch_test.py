@@ -33,16 +33,14 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, engine_for, on_every_engine
-from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.ops import engine_gone, engine_switch
 from apps.workers import engine_switch as walk
 from apps.workers import engine_workspaces as jobs
-from apps.workers import own_model_key, pipeline, studio_voice_key
+from apps.workers import pipeline
 from arq import Retry
 from calevate_shared.call_script import CallScript
 from calevate_shared.engine import AgentConfig, EngineAgentRef, ProvisionedNumber
@@ -1060,23 +1058,6 @@ async def test_a_number_left_behind_is_listed_until_the_client_has_another(
         ), "the campaign page names the number that calls, not the one it lost"
 
 
-async def test_our_keys_are_kept_where_the_workspaces_are_whichever_engine_is_selected(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Agents left on ThinnestAI still speak and answer on our keys there, so a rotation and
-    the hourly check must reach it after the switch."""
-    thinnest = ThinnestEngine(api_key="test")
-    in_reach = [NamedEngine("pipecat"), thinnest]
-    for module in (studio_voice_key, own_model_key):
-        monkeypatch.setattr(module, "engines_holding_credentials", lambda: in_reach)
-    assert studio_voice_key.hosting_engine() is thinnest
-    assert own_model_key._runs_own_model() is thinnest
-    # The moment after Bolna's key is first saved, before this process has read it.
-    in_reach[:] = [BolnaEngine(api_key=None)]
-    assert studio_voice_key.hosting_engine() is None, "a first set-up paged an operator"
-    assert own_model_key._runs_own_model() is None
-
-
 async def test_each_recording_is_fetched_as_its_engine_says(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1141,7 +1122,7 @@ async def test_every_agent_that_could_not_be_moved_is_kept_and_tried_again() -> 
         await session.execute(
             text(
                 "INSERT INTO engine_switch_runs (id, from_engine, to_engine, status, failures, "
-                "finished_at, created_at) VALUES (:id, 'thinnest', 'bolna', 'done', "
+                "finished_at, created_at) VALUES (:id, 'pipecat', 'bolna', 'done', "
                 "CAST(:f AS jsonb), now(), now() + interval '1 hour')"
             ),
             {"id": run_id, "f": json.dumps(failures[:-1])},
@@ -1159,24 +1140,24 @@ async def test_an_engine_said_to_be_gone_is_not_asked_though_a_key_is_saved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     cfg = get_settings()
-    monkeypatch.setattr(cfg, "engine", "bolna")
-    monkeypatch.setattr(cfg, "thinnest_api_key", "ta_live_test")
+    monkeypatch.setattr(cfg, "engine", "pipecat")
+    monkeypatch.setattr(cfg, "bolna_api_key", "bn_test")
     engine_module.reset_engine_cache()
     try:
 
         def asked() -> set[str]:
             return {engine.name for engine in engine_module.engines_holding_credentials()}
 
-        assert "thinnest" in asked()
-        assert engine_module.number_holder_in_reach("thinnest")
-        assert engine_in_reach("ag_1") == "thinnest"
-        monkeypatch.setattr(cfg, "closed_engines", "thinnest")
-        assert "thinnest" not in asked()
-        assert not engine_module.number_holder_in_reach("thinnest")
-        assert engine_in_reach("ag_1") is None
+        assert "bolna" in asked()
+        assert engine_module.number_holder_in_reach("bolna")
+        assert engine_in_reach("bolna:ag_1") == "bolna"
+        monkeypatch.setattr(cfg, "closed_engines", "bolna")
+        assert "bolna" not in asked()
+        assert not engine_module.number_holder_in_reach("bolna")
+        assert engine_in_reach("bolna:ag_1") is None
         # The one selected is always asked, whatever the list says.
-        monkeypatch.setattr(cfg, "engine", "thinnest")
-        assert "thinnest" in asked()
+        monkeypatch.setattr(cfg, "engine", "bolna")
+        assert "bolna" in asked()
     finally:
         engine_module.reset_engine_cache()
 
@@ -1199,12 +1180,12 @@ async def test_gone_is_written_down_and_taken_back_when_the_engine_is_used_again
             ),
             {"id": admin},
         )
-        await engine_gone.stop_asking(session, "thinnest", actor_id=admin)
-        assert await stored(session) == "thinnest"
+        await engine_gone.stop_asking(session, "pipecat", actor_id=admin)
+        assert await stored(session) == "pipecat"
         assert not await engine_gone.ask_again(session, "bolna", actor_id=admin)
-        monkeypatch.setattr(get_settings(), "closed_engines", "bolna,thinnest")
+        monkeypatch.setattr(get_settings(), "closed_engines", "bolna,pipecat")
         assert await engine_gone.ask_again(session, "bolna", actor_id=admin)
-        assert await stored(session) == "thinnest"
+        assert await stored(session) == "pipecat"
         owed = await session.scalar(
             text("SELECT count(*) FROM outbox_messages WHERE job = 'push_bolna_keys'")
         )

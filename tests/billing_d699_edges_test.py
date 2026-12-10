@@ -46,16 +46,17 @@ async def test_a_capture_that_is_not_an_object_credits_nothing() -> None:
 
 async def test_only_attested_rate_keys_may_be_sold(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _prices(_session: Any, *, engine: str, at: datetime) -> dict[str, Any]:
-        assert engine == "thinnest"
-        return {"platform": object(), "byok_voice": object()}
+        assert engine == "bolna"
+        return {"studio": object(), "carrier": object()}
 
     monkeypatch.setattr(engine_minutes, "attested_minute_prices", _prices)
     keys = await engine_minutes.attested_rate_keys(
         None,  # type: ignore[arg-type]
-        engine="thinnest",
+        engine="bolna",
         at=datetime.now(UTC),
     )
-    assert keys == frozenset({"platform", "byok_voice"})
+    # The carrier's fee is a price, never a rate a route is sold on.
+    assert keys == frozenset({"studio"})
     with pytest.raises(ProblemError) as unknown:
         await engine_minutes.attested_rate_keys(
             None,  # type: ignore[arg-type]
@@ -130,8 +131,8 @@ async def test_the_smoke_call_needs_an_idempotency_key_then_runs_the_clients_pat
 
 
 async def test_the_smoke_call_is_refused_for_a_paying_client() -> None:
-    """On a paying account the call would ring through the client's own workspace, bill its
-    wallet and use its daily test calls (D-1020), so the operator's smoke test refuses."""
+    """On a paying account the call would bill its wallet and use its daily test calls
+    (D-1020), so the operator's smoke test refuses."""
     tenant_id = await _tenant()
     await mark_paid_for_tests(tenant_id)
     operator = Principal(realm="admin", user_id=uuid.uuid4(), tenant_id=None, role="operator")

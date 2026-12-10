@@ -1262,8 +1262,8 @@ async def credit_captured_payment(
         "razorpay_topup_recorded",
         extra={"tenant_id": str(payment.tenant_id), "entry_id": str(written.entry_id)},
     )
-    # THE ONE PAYMENT-CREDITED HOOK (D-697): the first payment ends a trial and owes the
-    # account its own voice workspace, in this transaction.
+    # THE ONE PAYMENT-CREDITED HOOK (D-697): the first payment ends a trial and refreshes the
+    # account's agents, in this transaction.
     await on_payment_credited(
         session, tenant_id=payment.tenant_id, amount_inr=payment.amount_inr, via="wallet_topup"
     )
