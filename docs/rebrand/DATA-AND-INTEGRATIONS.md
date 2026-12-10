@@ -2,7 +2,7 @@
 
 Companion to `docs/REBRAND-MAP.md`. This file covers only the names that a find-and-replace
 over source files would not fix, or would break: values already written into Postgres, Redis,
-object storage, job payloads, client spreadsheets, and the systems of ThinnestAI, Razorpay,
+object storage, job payloads, client spreadsheets, and the systems of Razorpay,
 Meta, Google, Cashfree and Supermemory. Line numbers are against commit `6ef0c49e`.
 
 How to read the last column:
@@ -15,14 +15,9 @@ How to read the last column:
   deploy, with the stated precaution.
 - **Free** — no stored or outside dependency.
 
-Two corrections to `REBRAND-MAP.md` §2C come out of this read:
+One correction to `REBRAND-MAP.md` §2C comes out of this read:
 
-1. The ThinnestAI call metadata keys `calevate_call_id`, `calevate_lead_id` and
-   `calevate_forwarding_leg` are **written and never read back** (no reader anywhere in
-   `apps/` or `packages/`). Calls are matched by `reference`. They need no dual-read. The
-   real ThinnestAI hazards are the idempotency prefixes during a retry, the workspace
-   `externalId` lookup and the name-based agent lookups (§7).
-2. The map does not list the cryptographic labels (§1), the Razorpay `notes` keys (§8), the
+1. The map does not list the cryptographic labels (§1), the Razorpay `notes` keys (§8), the
    Google Sheets key column header (§10), invoice serials (§14) or the stored consent
    wording (§14). Several of those are the most dangerous items in the whole rename.
 
@@ -71,7 +66,7 @@ one stops matching. None is visible to anyone.
 | Password blocklist words `{"calevate", "calevate.tech"}` | `apps/api/authn/policy.py:126` | In code; applied at password set | No | Add the new name and domain; keep the old ones |
 | `notifications_from` default `support@calevate.tech` | `packages/shared/src/calevate_shared/config.py:1335` | Console-managed, LIVE (`core/platform_config.py:340`); From address of every email via Resend | A `platform_settings` row may hold an override | Change in the ops console once the new domain is verified at Resend; then change the default |
 | `notifications_reply_to` default `calevate.voice@gmail.com` | `config.py:1353` | Console-managed, LIVE (`platform_config.py:341`); Reply-To on every email | Possible override row; **the mailbox itself is an outside account named after the brand** | Create the new reply-to mailbox, set it in the console, keep the Gmail account forwarding for a year |
-| `webhook_base_url` | `config.py:395` | Console-managed; the URL ThinnestAI posts to (see §7) | Override row | Console, in the domain step (REBRAND-MAP §2B) |
+| `webhook_base_url` | `config.py:395` | Console-managed; the host the engine's and carriers' callbacks are sent to (see §7) | Override row | Console, in the domain step (REBRAND-MAP §2B) |
 | WhatsApp template names on our own account: `calevate_hot_lead_v1`, `calevate_alarm_page_v1`, `calevate_line_notice_v1`, `calevate_line_restored_v1` | `config.py:1412-1419`; LIVE settings `platform_config.py:361-366` | Name sent to Meta on every send; must equal an approved template | Possible override rows; the approved templates at Meta | See §9 |
 | No migration or seed inserts brand text into a data row | checked: `alembic/` (155 hits are docstrings, role/trigger names, the CHECK above) and `scripts/seed.py` (only the reserved slug); vertical templates and spoken style carry no brand (`spoken_style.json` mentions only a module path) | — | — | Nothing to do |
 | Operator sign-in emails on the brand domain (e.g. `ops@calevate.tech`, mentioned at migration `b3d9f6a2c815:178`) | Admin user rows | Email is the sign-in identity and the step-up code destination | Yes, if operators use `@calevate.tech` addresses | Create the new mailboxes first, change each operator's email through the console flow, keep the old mailboxes forwarding |
@@ -114,18 +109,13 @@ gap and whether old and new processes overlap during a deploy.
 | Offsite rclone remote `calevate-offsite:calevate-dr` and dump names `calevate-<stamp>.dump.age` | `infra/backup/systemd/calevate-dump-offsite.service:17`, `scripts/backup/dump-offsite.sh:33,61,112-137` | Offsite provider (D-927 retired this path) | Old dumps, if any remain | Keep or retire with the unit |
 | Dev/CI buckets `calevate-dev`, `calevate-ci` | `.env.example:105`, `.github/workflows/ci.yml:47` | Local MinIO, CI | Local only | Free |
 
-## 7. ThinnestAI
+## 7. The voice engine
 
-| Name/value | Where (file:line) | Stored/sent where | Existing data carries it? | How to rename safely |
-|---|---|---|---|---|
-| Customer workspace `externalId` `calevate-{tenant_id}` | `apps/api/tenancy/engine_workspace.py:62`; stored `tenant_engine_workspaces.external_ref` (`engine_workspace.py:173`, migration `d93b6f2a4c18:83,135`) | Sent as `externalId` on `POST /customers` and used for `GET /customers?externalId=` | **Yes: every client workspace at ThinnestAI and every row** | **Keep.** Provisioning recomputes the ref from the function, not from the stored column (`apps/workers/engine_workspaces.py:210-232`), so a new prefix would not find an existing, archived or half-made workspace and would create a second one (a paid workspace slot). If it must change: make provisioning read the stored `external_ref`, and only new tenants get the new prefix |
-| Idempotency keys `calevate-call-`, `calevate-customer-`, `calevate-fwd-`, `calevate-rent-` | `engine/thinnest.py:3405,2771`, `engine/thinnest_customers.py:203`, `engine/thinnest_numbers.py:433` | `Idempotency-Key` header on place-call, create-customer, forwarding test, rent-number | Held at the vendor for its replay window | Switch at deploy **with no retries in flight**: a retry that crosses the deploy under a new key places a second call or rents a second number. Drain campaign dispatch and the outbox first, or keep the prefixes |
-| Call metadata `calevate_call_id`, `calevate_lead_id`, `calevate_forwarding_leg` | `engine/thinnest.py:3395,2761` | `metadata` on calls at ThinnestAI | Yes, on old calls | **Free.** Nothing reads them back (see the correction at the top) |
-| Trial-line agent name `Calevate shared trial number (no answer)` | `apps/api/engine/trial_line.py:16`; looked up **by name** `engine/thinnest.py:2577`, created `:2618` | Agent in our developer workspace | Yes: the live agent the shared trial number points at | **Dual-read.** A new name finds nothing and creates a second agent, while the trial number stays on the old one. Look up both names (adopt and rename the old agent with a PATCH), or keep. This name is also what a caller's phone provider may show nowhere, so keeping costs nothing |
-| Forwarding-test agent names `Calevate forwarding test, line 1/2 (automated)` | `apps/api/engine/forwarding_probe.py:19-22`; looked up by name `engine/thinnest.py:2710-2733` | Agents in the developer workspace | Yes | Same as the trial line: dual-read or keep; a rename leaves two orphan agents counting against the 100-agent developer cap |
-| DNC reason `Opted out with this business (Calevate do-not-call list)` | `apps/api/engine/thinnest_customer_data.py:54` | Reason on every DNC entry pushed to a client workspace | Yes, on existing entries | Change the constant; old entries keep the old text. Nothing reads it back. Visible to anyone viewing the vendor console, not to clients |
-| Customer workspace `name` | `engine/thinnest_customers.py:205` (the client's business name) | ThinnestAI | — | No brand |
-| Webhook endpoints at `hooks.calevate.tech` | `reliability/engine_webhooks.py:204-213` | One endpoint per agent at ThinnestAI | Yes, per agent | Domain step: registration deletes only endpoints at **the current** URL, so after `webhook_base_url` changes, endpoints at the old host are not cleaned up and keep delivering to the old host. Keep the old host serving voice-runtime until every agent is re-registered, and add a cleanup for the old URL |
+ThinnestAI, which this section covered, was removed by D-1124; nothing of ours is held there any
+more. Bolna and the phone carriers of our own loop are sent addresses under `webhook_base_url`,
+each carrying a secret (`engine/bolna.py`, `engine/carriers.py`); a new host needs every agent
+republished, and the old host kept serving voice-runtime until then. Bolna's own stored names
+were not part of this read.
 
 ## 8. Razorpay
 
@@ -249,18 +239,16 @@ recommendation; the rest are safe only as described.
    re-acceptance.
 5. **Razorpay `notes` keys** (§8): dual-read (new, then old) with no end date, or keep.
 6. **Google Sheets key header** `Calevate call` (§10): dual-read the header, or keep.
-7. **ThinnestAI by-name agents** (§7): trial line and two forwarding-test agents: adopt the old
-   agent under the new name, or keep. **Workspace `externalId`**: keep; if changed, provisioning
-   must read the stored `external_ref` first.
+7. **Callback addresses** (§7): keep the old host serving voice-runtime until every agent is
+   republished at the new one.
 8. **Job kwarg `_calevate_traceparent`** (§5): pop both names for one full deferral window, or
    keep.
 9. **WhatsApp templates** (§9): submit new names, wait for Meta approval in every WABA, then
    switch settings/constants, then delete old.
 10. **Redis prefixes** (§4): one deploy, with old workers stopped before new ones start
-    (leases), and no ThinnestAI retries in flight (idempotency prefixes, §7).
-11. **Domain-bound vendor state** (§7 webhooks, §3 settings and operator emails): keep the old
-    host serving voice-runtime until every agent's webhook is re-registered, and clean up
-    endpoints at the old URL.
+    (leases).
+11. **Domain-bound vendor state** (§7 callbacks, §3 settings and operator emails): keep the old
+    host serving voice-runtime until every address given to a vendor is re-issued.
 12. **Postgres column / CHECK value** (§2): only if wanted; one reversible migration each, with
     raw SQL and the API contract moved in the same release. Database, roles, trigger
     functions, buckets and the Redis volume: **keep**.
