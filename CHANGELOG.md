@@ -3,6 +3,30 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.12.0 — 11-Dec-2026
+
+ThinnestAI is removed from Calevate end to end (D-1124). Our own call loop on Plivo carries calls,
+and Bolna stays ready as the backup engine (D-1125). This release goes to the live site only after
+every agent has been switched off ThinnestAI, "This engine is gone" has been pressed for it, and its
+recordings and call results are copied; the deploy refuses until then.
+
+- **Two engines.** Ops, Switch engine offers our own call loop and Bolna. Everything that only
+  ThinnestAI had is gone: client workspaces, its voice bands and own-model switch, its number
+  console, its trial-line lending, its do-not-call copy and its charge check.
+- **Old calls stay.** Calls, transcripts, copied recordings, bills and leads from ThinnestAI are read
+  from our own records as before. Nothing is ever sent to ThinnestAI again, and an old ThinnestAI
+  number is given back in our records only.
+- **Plivo, checked.** Every request Plivo sends us is checked against Plivo's own signature, the
+  sound of each call included, and refused if it does not match. A call that never connected
+  (no credit, too many calls at once, a barred number) is now a failure we see, not "no answer".
+- **Agents search before saying "I don't know".** Every agent is told the name of its knowledge
+  search again, on both engines; every live agent is republished once for it.
+- **No more length limits from the engine.** Scripts, openings and company training are no longer
+  cut or refused for an engine's limit; our own limits stay.
+- **Settings.** Fourteen call settings keep their values under new names (`call_*`). How long the
+  voice platform keeps a recording, and the prompt size a cost floor assumes, are console settings.
+- **Campaigns.** The two-agents-per-client limit is gone; Bolna and our loop have none.
+
 ## 0.11.0 — 09-Dec-2026
 
 New phone numbers for every client, and our own call loop made ready to be the main engine
