@@ -63,7 +63,6 @@ def _anjali(**over: Any) -> AgentConfig:
         "system_prompt": _body(),
         "opening_line": "",
         "call_is_recorded": True,
-        "facts_in_knowledge": True,
         "knowledge_tool": "search_knowledge",
         "callbacks_offered": False,
     }

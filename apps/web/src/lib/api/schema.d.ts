@@ -2422,7 +2422,7 @@ export interface paths {
         };
         /**
          * What each of the agent's engine holders is told and sent, beside its last publish
-         * @description For each campaign, Inbound line, test copy and script test arm holding an engine agent of this agent's: the instructions a publish would send now, by layer and against the engine's limit, the greeting, steps, settings, tools and knowledge it sends, whether that differs from what its last publish sent, and the last drift sweep's verdict. Reads our tables only; it never calls the engine. Caller memory is per call and appears unfilled.
+         * @description For each campaign, Inbound line, test copy and script test arm holding an engine agent of this agent's: the instructions a publish would send now, by layer and against the engine's limit, the greeting, settings, tools and knowledge it sends, whether that differs from what its last publish sent, and the last drift sweep's verdict. Reads our tables only; it never calls the engine. Caller memory is per call and appears unfilled.
          */
         get: operations["prompt_layers_v1_admin_tenants__tenant_id__agents__agent_id__prompt_layers_get"];
         put?: never;
@@ -23692,8 +23692,6 @@ export interface components {
             /** Owner Edited */
             owner_edited: boolean;
             proposal: components["schemas"]["TrainingProposalOut"] | null;
-            /** Shortened For */
-            shortened_for: components["schemas"]["ShortenedForOut"][];
             /** Training */
             training: string;
             /** Training Max */
@@ -29613,8 +29611,6 @@ export interface components {
             status: string;
             /** Total Chars */
             total_chars: number;
-            /** Training Cut Chars */
-            training_cut_chars: number;
         };
         /** HolderRowOut */
         HolderRowOut: {
@@ -36829,8 +36825,6 @@ export interface components {
             instructions_chars: number;
             /** Payload Bytes */
             payload_bytes: number;
-            /** Training Cut Chars */
-            training_cut_chars: number;
         };
         /** PurchaseOwnNumberIn */
         PurchaseOwnNumberIn: {
@@ -39466,8 +39460,6 @@ export interface components {
             payload_bytes: number;
             /** Settings */
             settings: components["schemas"]["SentSettingOut"][];
-            /** Steps */
-            steps: components["schemas"]["SentStepOut"][];
             /** Thinking Lines */
             thinking_lines: string[];
         };
@@ -39479,20 +39471,6 @@ export interface components {
             label: string;
             /** Value */
             value: string;
-        };
-        /** SentStepOut */
-        SentStepOut: {
-            /** Branches */
-            branches: [
-                string,
-                string
-            ][];
-            /** Collect */
-            collect: string[];
-            /** Detail */
-            detail: string;
-            /** Title */
-            title: string;
         };
         /** SentToolOut */
         SentToolOut: {
@@ -39827,28 +39805,6 @@ export interface components {
             languages: components["schemas"]["NoticeLanguageOut"][];
             /** Notice Markdown */
             notice_markdown: string;
-        };
-        /**
-         * ShortenedForOut
-         * @description Where the last publish left part of the training out so the instructions fit.
-         */
-        ShortenedForOut: {
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /** Cut Chars */
-            cut_chars: number;
-            /** Holder Id */
-            holder_id: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "line" | "campaign" | "test_copy" | "agent";
-            /** Name */
-            name: string;
         };
         /** SignInOptionsOut */
         SignInOptionsOut: {

@@ -69,9 +69,7 @@ from calevate_shared.call_script import (
     CallScript,
     CollectField,
     compile_call_script,
-    native_steps,
     splice_quick_facts,
-    without_outline,
 )
 from calevate_shared.engine import (
     IN_CALL_MODEL_DEFAULT,
@@ -225,12 +223,10 @@ def reference_agent(language: str, fixture: Fixture, extra: Sequence[str] = ()) 
         direction="inbound",
         language_primary=language,
         languages_extra=list(extra),
-        system_prompt=without_outline(body),
+        system_prompt=body,
         **notice_fields(posture, call_is_recorded=True),
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
-        script_steps=native_steps(script),
     )
 
 
@@ -247,7 +243,6 @@ def platform_only(language: str, extra: Sequence[str] = ()) -> AgentConfig:
         system_prompt="",
         opening_line="",
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
     )
 

@@ -202,15 +202,6 @@ class PromptLayerOut(BaseModel):
     chars: int
 
 
-class SentStepOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    title: str
-    detail: str
-    branches: list[tuple[str, str]]
-    collect: list[str]
-
-
 class SentSettingOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -233,7 +224,6 @@ class SentNowOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     greeting: str
-    steps: list[SentStepOut]
     settings: list[SentSettingOut]
     thinking_lines: list[str]
     built_in_tools: list[SentToolOut]
@@ -251,7 +241,6 @@ class PublishedOut(BaseModel):
     instructions_chars: int
     greeting_chars: int
     payload_bytes: int
-    training_cut_chars: int
     at: datetime
 
 
@@ -299,8 +288,6 @@ class HolderPromptOut(BaseModel):
     published: PublishedOut | None
     #: Whether a publish now would send something else; null when there is nothing recorded.
     changed_since_publish: bool | None
-    #: Characters of the company training a publish now leaves out so the instructions fit.
-    training_cut_chars: int
     documents_total: int
     documents: list[HeldDocumentOut]
 
@@ -349,15 +336,6 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
         sent_now=(
             SentNowOut(
                 greeting=sent.greeting,
-                steps=[
-                    SentStepOut(
-                        title=s.title,
-                        detail=s.detail,
-                        branches=list(s.branches),
-                        collect=list(s.collect),
-                    )
-                    for s in sent.steps
-                ],
                 settings=[
                     SentSettingOut(key=s.key, label=s.label, value=s.value) for s in sent.settings
                 ],
@@ -383,14 +361,12 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
                 instructions_chars=published.instructions_chars,
                 greeting_chars=published.greeting_chars,
                 payload_bytes=published.payload_bytes,
-                training_cut_chars=published.training_cut_chars,
                 at=published.at,
             )
             if published is not None
             else None
         ),
         changed_since_publish=holder.changed_since_publish,
-        training_cut_chars=holder.training_cut_chars,
         documents_total=holder.documents_total,
         documents=[HeldDocumentOut(name=d.name, kind=d.kind) for d in holder.documents],
     )
@@ -404,7 +380,7 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
     description=(
         "For each campaign, Inbound line, test copy and script test arm holding an engine "
         "agent of this agent's: the instructions a publish would send now, by layer and "
-        "against the engine's limit, the greeting, steps, settings, tools and knowledge it "
+        "against the engine's limit, the greeting, settings, tools and knowledge it "
         "sends, whether that differs from what its last publish sent, and the last drift "
         "sweep's verdict. Reads our tables only; it never calls the engine. Caller memory is "
         "per call and appears unfilled."

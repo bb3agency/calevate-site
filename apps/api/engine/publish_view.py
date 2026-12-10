@@ -6,9 +6,9 @@ the screen cannot drift from what is sent.
 `publish_digest` is the digest the publish path stores on the engine agent's route
 (`engine_agent_routes.published_digest`) and the screen compares with a digest of what it
 would send now. It covers every part a publish takes from the config: the prompt, the first
-words, the steps, the settings, the own-key voice and model, and the during-call actions.
+words, the settings, the own-key voice and model, and the during-call actions.
 
-Admin only. The view carries the client's greeting, steps and filler lines; never the
+Admin only. The view carries the client's greeting and filler lines; never the
 hand-over phone number (hard rule 6).
 """
 
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,15 +29,6 @@ from calevate_shared.engine import (
     compose_first_utterance,
     sends_our_call_rules,
 )
-
-
-@dataclass(frozen=True, slots=True)
-class SentStep:
-    title: str
-    detail: str
-    #: (when, what the agent does) pairs.
-    branches: tuple[tuple[str, str], ...]
-    collect: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +58,6 @@ class PublishDigest:
 @dataclass(frozen=True, slots=True)
 class PublishView:
     greeting: str
-    steps: tuple[SentStep, ...]
     settings: tuple[SentSetting, ...]
     thinking_lines: tuple[str, ...]
     built_in_tools: tuple[SentTool, ...]
@@ -106,21 +96,6 @@ def _digest(payload: Mapping[str, Any], *, instructions: str, greeting: str) -> 
     )
 
 
-def _steps(rendered: Sequence[Mapping[str, Any]]) -> tuple[SentStep, ...]:
-    return tuple(
-        SentStep(
-            title=str(step.get("title") or ""),
-            detail=str(step.get("detail") or ""),
-            branches=tuple(
-                (str(b.get("when") or ""), str(b.get("action") or ""))
-                for b in step.get("branches") or ()
-            ),
-            collect=tuple(str(c) for c in step.get("collect") or ()),
-        )
-        for step in rendered
-    )
-
-
 def _actions(cfg: AgentConfig) -> tuple[str, ...]:
     return tuple(tool.name for tool in cfg.action_tools)
 
@@ -140,15 +115,6 @@ def _config_view(cfg: AgentConfig) -> PublishView:
     """What our config states."""
     instructions = compose_engine_prompt(cfg)
     greeting = compose_first_utterance(cfg)
-    steps = [
-        {
-            "title": step.title,
-            "detail": step.detail,
-            "branches": [{"when": w, "action": a} for w, a in step.branches],
-            "collect": list(step.collect),
-        }
-        for step in cfg.script_steps
-    ]
     settings = (
         SentSetting(
             "languages", "Languages", ", ".join([cfg.language_primary, *cfg.languages_extra])
@@ -169,7 +135,6 @@ def _config_view(cfg: AgentConfig) -> PublishView:
     payload = {
         "instructions": instructions,
         "greeting": greeting,
-        "steps": steps,
         "settings": [(s.key, s.value) for s in settings],
         "call_rules": call_instructions(cfg) if sends_our_call_rules(cfg) else "",
         "filler": list(cfg.filler_lines),
@@ -177,7 +142,6 @@ def _config_view(cfg: AgentConfig) -> PublishView:
     }
     return PublishView(
         greeting=greeting,
-        steps=_steps(steps),
         settings=settings,
         thinking_lines=tuple(cfg.filler_lines),
         built_in_tools=(),
@@ -200,7 +164,6 @@ __all__ = [
     "PublishDigest",
     "PublishView",
     "SentSetting",
-    "SentStep",
     "SentTool",
     "publish_digest",
     "publish_view",

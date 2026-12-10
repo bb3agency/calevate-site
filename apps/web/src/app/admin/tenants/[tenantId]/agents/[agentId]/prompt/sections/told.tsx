@@ -26,7 +26,7 @@ import { lookup } from "@/lib/lookup";
  * WHAT IT IS TOLD (D-882): for each campaign, Inbound line and test copy that holds an engine
  * agent of this agent's (D-1019), what a publish sends now, built by the server from that
  * holder's own script and settings: the instructions by layer with their length against the
- * platform's limit, then the first words, steps, settings, tools and knowledge. Beside it,
+ * platform's limit, then the first words, settings, tools and knowledge. Beside it,
  * whether that differs from what the last publish sent and what the last platform check
  * found. Read-only; nothing is recomposed here.
  */
@@ -135,34 +135,6 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
   );
 }
 
-function StepsBody({ steps }: { steps: SentNow["steps"] }) {
-  if (steps.length === 0) {
-    return (
-      <p className="pb-4 text-body text-ink-muted">
-        No steps are sent: the outline stays inside the script.
-      </p>
-    );
-  }
-  return (
-    <ol className="list-decimal space-y-3 pb-4 pl-5">
-      {steps.map((step, i) => (
-        <li key={`${String(i)}-${step.title}`} className="space-y-1">
-          <p className="font-medium text-ink">{step.title || "Untitled step"}</p>
-          {step.detail && <p className="text-body text-ink-muted">{step.detail}</p>}
-          {step.branches.map(([when, action]) => (
-            <p key={`${when}-${action}`} className="text-meta text-ink-muted">
-              If {when}: {action}
-            </p>
-          ))}
-          {step.collect.length > 0 && (
-            <p className="text-meta text-ink-muted">Notes: {step.collect.join(", ")}</p>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function ToolsBody({ sent }: { sent: SentNow }) {
   const on = sent.built_in_tools.filter((t) => t.on).map((t) => t.label);
   const off = sent.built_in_tools.filter((t) => !t.on).map((t) => t.label);
@@ -215,12 +187,6 @@ function SentSections({ holder, sent }: { holder: PromptHolder; sent: SentNow })
               <CopyButton value={sent.greeting} label="Copy the first words" variant="text" />
             </div>
           ),
-        },
-        {
-          id: "steps",
-          title: "Steps",
-          subtitle: sent.steps.length ? `${formatCount(sent.steps.length)} steps` : "None sent",
-          content: <StepsBody steps={sent.steps} />,
         },
         {
           id: "settings",
@@ -299,12 +265,6 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
                 : undefined
             }
           />
-          {holder.training_cut_chars > 0 && (
-            <p className="max-w-prose text-meta text-ink-muted">
-              The company training is shortened by {formatCount(holder.training_cut_chars)}{" "}
-              characters here so the instructions fit. The owner sees this on Company training.
-            </p>
-          )}
           {holder.caller_memory === "from_our_calls" && (
             <p className="max-w-prose text-meta text-ink-muted">
               Each call adds short summaries of this caller&apos;s earlier calls, so they are not

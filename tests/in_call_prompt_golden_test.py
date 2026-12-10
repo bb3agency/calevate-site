@@ -189,9 +189,7 @@ def language_problems(composed: Composed) -> list[str]:
     strays = [line for line in register if not line.startswith(tuple(f"{n}:" for n in names))]
     problems += [f"register line for another language: {line[:30]}" for line in strays]
     spoken = _scripts_of(tags)
-    whole = "\n".join(
-        [composed.prompt, call_instructions(cfg), *(s.detail for s in cfg.script_steps)]
-    )
+    whole = "\n".join([composed.prompt, call_instructions(cfg)])
     for row in built_languages():
         pattern = row.script.char_class
         if row.script.iso15924 in spoken or pattern is None:
@@ -236,7 +234,7 @@ def test_the_language_rules_are_the_agents(case_id: str) -> None:
 def test_the_grounding_and_turn_rules_reach_every_call(case_id: str) -> None:
     composed = _composed(_case(case_id))
     facts = composed.layer("business_facts")
-    assert "never a guess" in facts and "your knowledge search" in facts
+    assert "never a guess" in facts and "the search_knowledge tool" in facts
     assert "one question a turn" in composed.layer("how_to_speak").casefold()
     assert "No answer after searching" in composed.layer("what_you_can_do")
     assert TURN_START_REMINDER in call_instructions(composed.cfg)

@@ -44,7 +44,6 @@ def _agent(primary: str, extra: tuple[str, ...] = ()) -> AgentConfig:
         system_prompt="",
         opening_line="",
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
     )
 

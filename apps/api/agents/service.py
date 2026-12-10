@@ -1034,14 +1034,10 @@ def _to_config(
     engine: VoiceEngine,
     handoff: HandoffSpec | None = None,
     keep_placed_opening: bool = False,
-    training_gives_way: bool = True,
     holder_fields: dict[str, Any] | None = None,
 ) -> AgentConfig:
     """`holder_fields` are the fields a line or campaign sets over its agent's (its name,
-    direction, tools), put on before the client's sections so the company training gives way
-    against the prompt that holder really sends: a line's direction and call-backs change
-    the platform layers. `training_gives_way=False` composes the whole training even where
-    it overflows, for the training save's own measurement (`company_training.overflow_of`)."""
+    direction, tools), put on before the client's sections."""
     settings = get_settings()
     hosted = _engine_voice_fields(agent, engine=engine)
     body = _assert_has_a_script(agent)
@@ -1157,26 +1153,14 @@ def _to_config(
     )
     if holder_fields:
         config = config.model_copy(update=holder_fields)
-    return _with_client_sections(config, agent, engine, training_gives_way=training_gives_way)
+    return _with_client_sections(config, agent)
 
 
-def _with_client_sections(
-    base: AgentConfig, agent: AgentRow, engine: VoiceEngine, *, training_gives_way: bool = True
-) -> AgentConfig:
-    """`base` with the client's sections every holder carries: the company training, the
-    voice notes and the known facts. The training goes first, so the known facts are cut to
-    fit beside it (D-896), and gives way itself where the script leaves it no room
-    (`company_training.give_way`)."""
-
-    def compose(training: str) -> AgentConfig:
-        cfg = company_training.with_training(base, training)
-        cfg = voice_notes.with_voice_notes(cfg, agent.get("voice_notes") or ())
-        return cfg
-
-    training = str(agent.get("company_training") or "")
-    if not training_gives_way:
-        return compose(training)
-    return company_training.give_way(compose, training, engine)
+def _with_client_sections(base: AgentConfig, agent: AgentRow) -> AgentConfig:
+    """`base` with the client's sections every holder carries: the company training and the
+    voice notes."""
+    cfg = company_training.with_training(base, str(agent.get("company_training") or ""))
+    return voice_notes.with_voice_notes(cfg, agent.get("voice_notes") or ())
 
 
 def _call_prompt_for(
@@ -2939,7 +2923,7 @@ async def _record_published(
         text(
             "UPDATE engine_agent_routes SET published_digest = :digest, "
             "published_instructions_chars = :instructions, published_greeting_chars = :greeting, "
-            "published_payload_bytes = :bytes, published_training_cut_chars = :cut, "
+            "published_payload_bytes = :bytes, "
             "published_at = now() WHERE engine = :engine AND engine_agent_ref = :ref"
         ),
         {
@@ -2947,7 +2931,6 @@ async def _record_published(
             "instructions": sent.instructions_chars,
             "greeting": sent.greeting_chars,
             "bytes": sent.payload_bytes,
-            "cut": config.training_cut_chars,
             "engine": engine.name,
             "ref": ref,
         },
@@ -3983,8 +3966,6 @@ def _variant_config(
             "name": f"{agent['name']} [variant {label}]",
             "speaker_name": str(agent["name"]),
             "system_prompt": _arm_script(agent, body),
-            # The arm's body keeps its own outline; the agent's steps are not the arm's.
-            "script_steps": (),
             # THE ARM'S OWN AI SENTENCE, THROUGH THE AGENT'S OWN TOGGLES (D-163). A
             # variant carries its own `disclosure_line` (NOT NULL, non-empty) because an
             # A/B test of a script legitimately tests its opening; the arm's opening line
@@ -4006,9 +3987,9 @@ def _variant_config(
             ),
         }
     )
-    # The arm's own body replaced the agent's above, so its known facts are spliced again:
-    # an arm carries the client's knowledge like the agent (D-689), and its training.
-    return _with_client_sections(arm.model_copy(update={"training_cut_chars": 0}), agent, engine)
+    # The arm's own body replaced the agent's above, so the client's sections go on again:
+    # an arm carries the company training and voice notes like the agent.
+    return _with_client_sections(arm, agent)
 
 
 @publishes_where_it_works
@@ -4285,7 +4266,6 @@ async def line_config(
     line_id: UUID,
     agent: AgentRow | None = None,
     script: CallScript | None = None,
-    training_gives_way: bool = True,
 ) -> AgentConfig:
     """An inbound line's engine agent as our tables say it should be (D-997): the agent's
     config over the line's script, named for the line, with
@@ -4339,7 +4319,6 @@ async def line_config(
         engine=engine,
         handoff=handoff,
         keep_placed_opening=True,
-        training_gives_way=training_gives_way,
         holder_fields={
             "holder": str(line_id),
             "name": f"{agent['name']} · {line.name}",
@@ -4868,7 +4847,6 @@ async def campaign_config(
     campaign_id: UUID,
     agent: AgentRow | None = None,
     script: CallScript | None = None,
-    training_gives_way: bool = True,
 ) -> AgentConfig:
     """A campaign's engine agent as our tables say it should be (D-1003): the agent's
     `_to_config` over `campaign_agent_row`, so every
@@ -4892,7 +4870,6 @@ async def campaign_config(
         row,
         engine=get_engine(),
         handoff=handoff,
-        training_gives_way=training_gives_way,
         holder_fields={
             "holder": f"campaign:{campaign_id}",
             "name": f"{agent['name']} · {holder.name}"[:200],

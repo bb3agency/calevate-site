@@ -50,10 +50,9 @@ describe("what the agent is told", () => {
   it("shows the rest of what a publish sends, read-only", async () => {
     await render(agentPromptLayers());
     expect(await screen.findByRole("heading", { level: 4, name: "First words" })).toBeTruthy();
-    for (const name of ["Steps", "Settings", "Tools and actions", "Knowledge"]) {
+    for (const name of ["Settings", "Tools and actions", "Knowledge"]) {
       expect(screen.getByRole("heading", { level: 4, name })).toBeTruthy();
     }
-    expect(screen.getByText("Take the order")).toBeTruthy();
     expect(screen.getByText("600 s")).toBeTruthy();
     expect(screen.getByText("Hand over to a person")).toBeTruthy();
     expect(screen.getByText("save_order")).toBeTruthy();
@@ -76,7 +75,6 @@ describe("what the agent is told", () => {
           name: "Front desk",
           status: "live",
           drift_state: "not_applied",
-          training_cut_chars: 1564,
         }),
       ),
     );
@@ -85,7 +83,6 @@ describe("what the agent is told", () => {
     fireEvent.click(line);
     expect(await screen.findByRole("heading", { level: 3, name: "Front desk" })).toBeTruthy();
     expect(screen.getByText("The voice platform holds something different")).toBeTruthy();
-    expect(screen.getByText(/shortened by 1,564/)).toBeTruthy();
   });
 
   it("says an over-long prompt will be refused", async () => {

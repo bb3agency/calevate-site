@@ -18799,13 +18799,6 @@
               }
             ]
           },
-          "shortened_for": {
-            "items": {
-              "$ref": "#/components/schemas/ShortenedForOut"
-            },
-            "title": "Shortened For",
-            "type": "array"
-          },
           "training": {
             "title": "Training",
             "type": "string"
@@ -18840,8 +18833,7 @@
           "last_write",
           "owner_edited",
           "overview_max",
-          "training_max",
-          "shortened_for"
+          "training_max"
         ],
         "title": "CompanyTrainingOut",
         "type": "object"
@@ -34801,10 +34793,6 @@
           "total_chars": {
             "title": "Total Chars",
             "type": "integer"
-          },
-          "training_cut_chars": {
-            "title": "Training Cut Chars",
-            "type": "integer"
           }
         },
         "required": [
@@ -34825,7 +34813,6 @@
           "refused",
           "published",
           "changed_since_publish",
-          "training_cut_chars",
           "documents_total",
           "documents"
         ],
@@ -55118,17 +55105,12 @@
           "payload_bytes": {
             "title": "Payload Bytes",
             "type": "integer"
-          },
-          "training_cut_chars": {
-            "title": "Training Cut Chars",
-            "type": "integer"
           }
         },
         "required": [
           "instructions_chars",
           "greeting_chars",
           "payload_bytes",
-          "training_cut_chars",
           "at"
         ],
         "title": "PublishedOut",
@@ -61935,13 +61917,6 @@
             "title": "Settings",
             "type": "array"
           },
-          "steps": {
-            "items": {
-              "$ref": "#/components/schemas/SentStepOut"
-            },
-            "title": "Steps",
-            "type": "array"
-          },
           "thinking_lines": {
             "items": {
               "type": "string"
@@ -61952,7 +61927,6 @@
         },
         "required": [
           "greeting",
-          "steps",
           "settings",
           "thinking_lines",
           "built_in_tools",
@@ -61986,51 +61960,6 @@
           "value"
         ],
         "title": "SentSettingOut",
-        "type": "object"
-      },
-      "SentStepOut": {
-        "additionalProperties": false,
-        "properties": {
-          "branches": {
-            "items": {
-              "maxItems": 2,
-              "minItems": 2,
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "type": "array"
-            },
-            "title": "Branches",
-            "type": "array"
-          },
-          "collect": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Collect",
-            "type": "array"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "detail",
-          "branches",
-          "collect"
-        ],
-        "title": "SentStepOut",
         "type": "object"
       },
       "SentToolOut": {
@@ -62919,56 +62848,6 @@
           "languages"
         ],
         "title": "ShortNoticeOut",
-        "type": "object"
-      },
-      "ShortenedForOut": {
-        "additionalProperties": false,
-        "description": "Where the last publish left part of the training out so the instructions fit.",
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "cut_chars": {
-            "title": "Cut Chars",
-            "type": "integer"
-          },
-          "holder_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Id"
-          },
-          "kind": {
-            "enum": [
-              "line",
-              "campaign",
-              "test_copy",
-              "agent"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "holder_id",
-          "agent_id",
-          "name",
-          "cut_chars"
-        ],
-        "title": "ShortenedForOut",
         "type": "object"
       },
       "SignInOptionsOut": {
@@ -86319,7 +86198,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/layers": {
       "get": {
-        "description": "For each campaign, Inbound line, test copy and script test arm holding an engine agent of this agent's: the instructions a publish would send now, by layer and against the engine's limit, the greeting, steps, settings, tools and knowledge it sends, whether that differs from what its last publish sent, and the last drift sweep's verdict. Reads our tables only; it never calls the engine. Caller memory is per call and appears unfilled.",
+        "description": "For each campaign, Inbound line, test copy and script test arm holding an engine agent of this agent's: the instructions a publish would send now, by layer and against the engine's limit, the greeting, settings, tools and knowledge it sends, whether that differs from what its last publish sent, and the last drift sweep's verdict. Reads our tables only; it never calls the engine. Caller memory is per call and appears unfilled.",
         "operationId": "prompt_layers_v1_admin_tenants__tenant_id__agents__agent_id__prompt_layers_get",
         "parameters": [
           {

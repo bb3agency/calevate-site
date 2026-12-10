@@ -54,7 +54,6 @@ async def test_a_campaigns_engine_agent_carries_its_outcomes() -> None:
             {"s": script.model_dump_json(), "c": campaign_id},
         )
         config = await campaign_config(session, tenant_id=tenant_id, campaign_id=campaign_id)
-    sent = config.system_prompt + "\n".join(step.detail for step in config.script_steps)
     assert OUTCOMES_HEADER in config.system_prompt
     for n in (1, 2, 3):
-        assert f"Outcome of step {n} reached" in sent
+        assert f"Outcome of step {n} reached" in config.system_prompt

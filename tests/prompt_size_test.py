@@ -46,7 +46,6 @@ def _cfg(script: str, **kw: Any) -> AgentConfig:
         "system_prompt": script,
         "opening_line": "ఇది Raghava Organics AI assistant.",
         "call_is_recorded": True,
-        "facts_in_knowledge": True,
         "knowledge_tool": "search_knowledge",
     }
     return AgentConfig(**{**base, **kw})

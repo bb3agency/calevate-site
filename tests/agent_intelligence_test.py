@@ -14,6 +14,7 @@ import pytest
 from apps.api.agents import lifecycle, test_conversations
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.api.engine.hosted_platform import hosted_agent_limits
 from calevate_shared.call_script import (
     BUILTIN_END_CALL_RULE,
     GUARDRAILS_BLOCK,
@@ -49,6 +50,7 @@ from calevate_shared.engine import (
     carries_confidentiality_rule,
     carries_truthful_answer_floor,
     compose_engine_prompt,
+    engine_prompt_layers,
     role_sentence,
 )
 from calevate_shared.spoken_style import (
@@ -108,14 +110,27 @@ def _cfg(body: str, **extra: Any) -> AgentConfig:
 
 def test_the_knowledge_tool_is_named_and_searched_before_i_dont_know() -> None:
     """F-2 line 5: asked "do you have chilli?", the agent never searched."""
-    prompt = compose_engine_prompt(
-        _cfg(compile_call_script(V2), facts_in_knowledge=True, knowledge_tool="search_knowledge")
-    )
+    prompt = compose_engine_prompt(_cfg(compile_call_script(V2), knowledge_tool="search_knowledge"))
     assert "the search_knowledge tool" in prompt
-    assert "before answering about the business or saying you do not know" in prompt
+    assert "before answering about the business beyond the facts here" in prompt
     # The FAQ is no longer an "answer ONLY from these" fence.
     assert "ONLY from" not in prompt
     assert "win over anything in your knowledge" in prompt
+
+
+@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+def test_each_live_engine_names_its_knowledge_tool_in_the_prompt(engine: str) -> None:
+    """The tool `agents/service._to_config` takes from the engine's limits is named, with or
+    without quick facts in the script, so the agent searches before it says it does not know."""
+    tool = hosted_agent_limits(engine).knowledge_tool
+    assert tool == "search_knowledge"
+    for inline in (False, True):
+        facts = dict(
+            engine_prompt_layers(
+                _cfg(compile_call_script(V2), knowledge_tool=tool, facts_inline=inline)
+            )
+        )["business_facts"]
+        assert f"Search with the {tool} tool" in facts, inline
 
 
 def test_offer_a_call_back_is_said_once_and_never_on_a_trial() -> None:
@@ -220,9 +235,7 @@ def test_a_business_name_cannot_forge_a_section_or_a_merge_field() -> None:
 
 
 def test_a_full_v2_prompt_fits_the_engine_and_the_guide_budget() -> None:
-    prompt = compose_engine_prompt(
-        _cfg(compile_call_script(V2), facts_in_knowledge=True, knowledge_tool="search_knowledge")
-    )
+    prompt = compose_engine_prompt(_cfg(compile_call_script(V2), knowledge_tool="search_knowledge"))
     # This prompt's size, held so the platform text cannot regrow unnoticed; the guide's
     # whole-prompt target (`docs/PROMPT-GUIDE.md` §2) is 8,000. D-845 added the START OF THE CALL
     # section (5,832 before), which tells the model its opening line was already said; D-849 the

@@ -68,7 +68,6 @@ async def test_an_arms_settings_are_checked_against_the_arms_own_config(
     (compared,) = probe.compared
     assert CHALLENGER in compared.system_prompt, "the arm was compared with its agent's script"
     assert compared.agent_id != str(agent_id)
-    assert compared.script_steps == ()
 
 
 # --- 2. the platform revision ----------------------------------------------------------------

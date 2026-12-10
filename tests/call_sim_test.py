@@ -493,7 +493,7 @@ def test_the_fixture_agent_is_composed_like_a_publish() -> None:
     agent = fixture_agent("rytu")
     assert CONFIDENTIALITY_RULE in agent.system
     assert TRUTHFUL_ANSWER_MARKER in agent.system
-    assert "--- STEPS" in agent.system and "Check installation" in agent.system
+    assert "Check installation" in agent.system
     assert "Umesh" in agent.first_words and "{{" not in agent.first_words
     names = {t["function"]["name"] for t in agent.tools}
     assert {"add_number_to_do_not_call", "arrange_return_call", "search_knowledge"} <= names

@@ -108,7 +108,7 @@ _NO_SCRIPT: Final = frozenset({"agent_has_no_script", "line_has_no_script"})
 _ROUTES_SQL: Final = text(
     "SELECT engine_agent_ref, drift_state, drift_checked_at, published_digest, "
     "published_instructions_chars, published_greeting_chars, published_payload_bytes, "
-    "published_training_cut_chars, published_at FROM engine_agent_routes "
+    "published_at FROM engine_agent_routes "
     "WHERE tenant_id = :tid AND agent_id = :aid AND engine = :engine AND active "
     "ORDER BY created_at, engine_agent_ref"
 )
@@ -139,7 +139,6 @@ class Published:
     instructions_chars: int
     greeting_chars: int
     payload_bytes: int
-    training_cut_chars: int
     at: datetime
 
 
@@ -166,8 +165,6 @@ class HolderAnatomy:
     #: Whether a publish now would send something else; None when the last publish recorded
     #: nothing to compare with.
     changed_since_publish: bool | None
-    #: Characters of the company training a publish now leaves out so the instructions fit.
-    training_cut_chars: int
     documents_total: int
     documents: tuple[HeldDocument, ...]
 
@@ -193,7 +190,6 @@ def _published(row: Any) -> Published | None:
         instructions_chars=int(row.published_instructions_chars or 0),
         greeting_chars=int(row.published_greeting_chars or 0),
         payload_bytes=int(row.published_payload_bytes or 0),
-        training_cut_chars=int(row.published_training_cut_chars or 0),
         at=row.published_at,
     )
 
@@ -316,7 +312,6 @@ async def read_anatomy(
                 refused=refusal,
                 published=published,
                 changed_since_publish=changed,
-                training_cut_chars=cfg.training_cut_chars if cfg is not None else 0,
                 documents_total=total,
                 documents=documents,
             )

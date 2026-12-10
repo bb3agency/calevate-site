@@ -72,7 +72,6 @@ def _anjali(**over: Any) -> AgentConfig:
         "system_prompt": "Call people who enquired about a property.",
         "opening_line": OPENING,
         "call_is_recorded": True,
-        "facts_in_knowledge": True,
         "knowledge_tool": "search_knowledge",
     }
     return AgentConfig(**{**fields, **over})

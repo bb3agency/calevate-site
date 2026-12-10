@@ -50,7 +50,6 @@ def _cfg(script: str = "[TASK FLOW]\nHelp them.", **kw: Any) -> AgentConfig:
         "system_prompt": script,
         "opening_line": "",
         "call_is_recorded": True,
-        "facts_in_knowledge": True,
         "knowledge_tool": "search_knowledge",
     }
     return AgentConfig(**{**fields, **kw})
@@ -95,7 +94,7 @@ def test_a_plain_agent_keeps_the_rules_every_call_needs() -> None:
     assert ANYTHING_ELSE_ALONE in layers["how_to_speak"]
     assert "Asked to repeat? Say it shorter." in layers["how_to_speak"]
     assert (
-        "before answering about the business or saying you do not know"
+        "before answering about the business beyond the facts here or saying you do not know"
         in (layers["business_facts"])
     )
 

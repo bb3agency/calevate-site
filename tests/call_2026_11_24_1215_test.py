@@ -176,10 +176,9 @@ async def test_a_te_in_campaigns_engine_agent_carries_the_word_list_and_no_fille
 # --- 7. the knowledge is searched when a step does not work -----------------------------
 
 
-def test_a_walk_through_agent_with_facts_in_knowledge_searches_when_stuck_on_a_step() -> None:
+def test_a_walk_through_agent_searches_when_stuck_on_a_step() -> None:
     for inline in (False, True):
         cfg = _cfg(
-            facts_in_knowledge=True,
             knowledge_tool="search_knowledge",
             facts_inline=inline,
             caller_has_screen=True,

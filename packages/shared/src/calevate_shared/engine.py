@@ -34,15 +34,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from calevate_shared import spoken_lines
 from calevate_shared.call_script import (
-    ACTIONS_LEAD,
     BUSINESS_HEADER,
-    CHECKED_ACTIONS_LEAD,
     COLLECT_HEADER,
     PROCEDURE_HEADER,
     PROCEDURE_LEAD,
     STEP_EXAMPLES_LEAD,
     STEPS_LEAD,
-    NativeStep,
     mark_variables,
     opening_line_of,
     outbound_opening_of,
@@ -3391,35 +3388,23 @@ def screen_steps_bullet(language: str | None, verb: ScreenVerb = "tap") -> str:
 
 
 def names_web_address(cfg: AgentConfig) -> bool:
-    """Whether the agent's script or steps write a web address it may have to say."""
-    return bool(_WEB_ADDRESS.search(f"{cfg.system_prompt or ''} {_steps_text(cfg)}"))
-
-
-def _steps_text(cfg: AgentConfig) -> str:
-    """The words of the agent's steps: its engine steps when the engine takes them, else its
-    script, which then holds the outline (or is a raw script with no structure at all)."""
-    steps = " ".join(f"{step.title} {step.detail}" for step in cfg.script_steps)
-    return steps or (cfg.system_prompt or "")
+    """Whether the agent's script writes a web address it may have to say."""
+    return bool(_WEB_ADDRESS.search(cfg.system_prompt or ""))
 
 
 def walks_callers_through(cfg: AgentConfig) -> bool:
     """Whether this agent has callers do something themselves, step by step, while it waits:
     the screen switch (D-906), a compiled step-by-step list or step checks
-    (`call_script.walks_through`), actions held in an engine step, or steps whose own words
-    have the caller act on a device (`device_paths.depends_on_device`, which also reads a raw
-    script). Only such an agent carries the walk-through rules of HOW TO SPEAK and the
-    stuck-on-a-step search; a receptionist or a booking agent reads none of them."""
+    (`call_script.walks_through`), or steps whose own words have the caller act on a device
+    (`device_paths.depends_on_device`, which also reads a raw script). Only such an agent
+    carries the walk-through rules of HOW TO SPEAK and the stuck-on-a-step search; a
+    receptionist or a booking agent reads none of them."""
     if cfg.caller_has_screen:
         return True
     script = cfg.system_prompt or ""
     if PROCEDURE_LEAD in script or STEPS_LEAD in script:
         return True
-    if any(
-        ACTIONS_LEAD in step.detail or CHECKED_ACTIONS_LEAD in step.detail
-        for step in cfg.script_steps
-    ):
-        return True
-    return depends_on_device(_steps_text(cfg))
+    return depends_on_device(script)
 
 
 def screen_on_phone(cfg: AgentConfig) -> bool:
@@ -3427,7 +3412,7 @@ def screen_on_phone(cfg: AgentConfig) -> bool:
     steps name only devices that are not phones (`device_paths.json` `is_phone`), so a
     walk-through of a website on a computer is told to say "click" and not to offer the
     speaker."""
-    named = named_platforms(_steps_text(cfg))
+    named = named_platforms(cfg.system_prompt or "")
     return not named or any(platform.is_phone for platform in named)
 
 
@@ -3479,10 +3464,6 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
     return guidance
 
 
-#: The sentence that says the facts are in the engine's knowledge base rather than in the
-#: prompt (`AgentConfig.facts_in_knowledge`, D-678); present only on such an engine.
-FACTS_IN_KNOWLEDGE_GUIDANCE: Final = "Facts are in your knowledge."
-
 #: Said instead of "search before answering" when the script carries facts of its own: the
 #: pinned quick facts and the known facts (`AgentConfig.facts_inline`).
 FACTS_INLINE_GUIDANCE: Final = (
@@ -3514,31 +3495,27 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     walks = walks_callers_through(cfg)
     stuck = f"{STUCK_SEARCH}, " if walks else ""
     stuck_or = f"{STUCK_SEARCH} or " if walks else ""
-    if cfg.facts_in_knowledge and cfg.facts_inline:
+    tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
+    if cfg.facts_inline:
         # A search is a second model pass before the first word (about a second on our
         # model, `docs/evidence/latency-research-2026-10-27.md` §0), so with the commonest
         # facts in the script the model answers from them and searches only what they miss.
-        tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
         where = (
-            f"{FACTS_IN_KNOWLEDGE_GUIDANCE} {FACTS_INLINE_GUIDANCE} Search with {tool}, in the "
-            f"caller's words and the plain English name, only for what they do not cover, "
-            f"{stuck}and before saying you do not know."
-        )
-    elif cfg.facts_in_knowledge:
-        tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
-        where = (
-            f"{FACTS_IN_KNOWLEDGE_GUIDANCE} Search with {tool}, in the caller's words and the "
-            f"plain English name, {stuck_or}before answering about the business or "
-            "saying you do not know."
+            f"{FACTS_INLINE_GUIDANCE} Search with {tool}, in the caller's words and the plain "
+            f"English name, only for what they do not cover, {stuck}and before saying you do "
+            "not know."
         )
     else:
-        where = "Answer about the business from the facts here and your knowledge search."
+        where = (
+            f"Search with {tool}, in the caller's words and the plain English name, "
+            f"{stuck_or}before answering about the business beyond the facts here or saying "
+            "you do not know."
+        )
     # Said elsewhere and not here: that the quick facts win (their own `[QUICK FACTS]` lead),
     # and what to say when nothing answers (the cannot-help rules after the script). Never
-    # guessing a price or an offer is also ThinnestAI's speaking rule, but that is read on
-    # calls only and the practice tests run in chat (D-845), so the two are named here (D-849)
-    # beside what their rules do not name: a product's nature and making (D-749), stock, and
-    # anything medical, legal or financial.
+    # guessing a price or an offer is named here (D-849) beside what the cannot-help rules
+    # do not name: a product's nature and making (D-749), stock, and anything medical, legal
+    # or financial.
     # The address and duration clauses and "how such businesses usually work" came from the
     # engine's default call rules, which `CALL_INSTRUCTIONS` no longer repeats (D-856).
     # Places, what is available and how the caller reached the business are named because
@@ -4685,19 +4662,11 @@ class AgentConfig(BaseModel):
     #: too); None, on the engine's own model. Kept off `ModelConfig` for `engine_model_id`'s
     #: reason.
     engine_own_model: str | None = None
-    #: The business facts are in the engine's knowledge base, not in `system_prompt`, so the
-    #: prompt tells the model to look them up (`FACTS_IN_KNOWLEDGE_GUIDANCE`). False on every
-    #: engine that holds the facts in the prompt, which leaves its composition unchanged.
-    facts_in_knowledge: bool = False
     #: The script carries facts the model should answer from before searching: the pinned
     #: quick facts and the known facts (`apps/api/agents/hot_facts.py`). Set at publish only
     #: while the console's `hot_facts_enabled` is on. Excluded from every dump for
     #: `detect_machines`' reason.
     facts_inline: bool = Field(default=False, exclude=True)
-    #: Characters of the client's company training left out of `system_prompt` so the
-    #: instructions fit the engine's box (`apps/api/agents/company_training.give_way`); 0 when
-    #: it is whole. Excluded from every dump for `detect_machines`' reason.
-    training_cut_chars: int = Field(default=0, exclude=True)
     webhook_url: str | None = None
     knowledge_base_ref: str | None = None
     max_call_duration_s: int = 600
@@ -4833,10 +4802,6 @@ class AgentConfig(BaseModel):
     #: The engine's name for its knowledge-search tool, when the engine tells us one
     #: (`engine/hosted_platform.HostedAgentLimits.knowledge_tool`), so the prompt can name it.
     knowledge_tool: str | None = None
-    #: The script's stages, for an engine that takes them in a step list of its own
-    #: (`HostedAgentLimits.native_steps`). When set, `system_prompt` no longer holds the same
-    #: outline (`call_script.without_outline`), so the model reads it once.
-    script_steps: tuple[NativeStep, ...] = ()
 
     @property
     def spoken_name(self) -> str:
@@ -7466,7 +7431,6 @@ __all__ = [
     "EMBEDDING_MODELS",
     "ENGINE_MEMORY_RULE",
     "FACTS_INLINE_GUIDANCE",
-    "FACTS_IN_KNOWLEDGE_GUIDANCE",
     "FORWARDED_LINE_RULE",
     "LAYER_SEPARATOR",
     "NAME_LINE",

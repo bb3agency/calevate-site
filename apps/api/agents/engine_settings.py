@@ -13,7 +13,7 @@ The config compared against is the one a publish RIGHT NOW would send, built by 
 `service._to_config` and `handoff.spec_for` the publish uses, for `engine_drift_for`'s reason:
 a second rendering would drift on the field nobody looks at. An experiment arm is compared
 with its own config (`service._variant_config`): it differs from its agent in its script, and
-so in the step list and business line the script carries.
+so in the business line the script carries.
 """
 
 from __future__ import annotations
@@ -74,8 +74,6 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
         "scheduled_callbacks",
         "lead_capture",
         "collected_fields",
-        # The script's stages on an engine with its own step list (D-714).
-        "script_steps",
         "built_in_tools",
         "hand_over",
         # Whether the agent searches its knowledge on calls: on wherever its facts are held

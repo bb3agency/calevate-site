@@ -1,8 +1,7 @@
 """The agent side of a simulated call: what we would send the voice platform, as one model prompt.
 
 The system prompt is `compose_engine_prompt` over the holder's config (the campaign's or inbound
-line's, built by the publish path `agents/service.campaign_config` / `line_config`), then the
-script's stages as a step list (`render_steps`, the preview's rendering of `native_steps`).
+line's, built by the publish path `agents/service.campaign_config` / `line_config`).
 
 The tools offered are the platform's own in-call actions (`reliability/engine_actions.
 definitions`: do-not-call, call back), the knowledge search the prompt names, and the holder's
@@ -22,10 +21,7 @@ from calevate_shared.call_script import (
     CallScript,
     CollectField,
     compile_call_script,
-    native_steps,
-    render_steps,
     substitute_variables,
-    without_outline,
 )
 from calevate_shared.engine import (
     AgentConfig,
@@ -63,13 +59,6 @@ class AgentUnderTest:
     @property
     def prompt_sha(self) -> str:
         return hashlib.sha256(f"{self.system}\n{self.first_words}".encode()).hexdigest()
-
-
-def system_prompt(cfg: AgentConfig) -> str:
-    prompt = compose_engine_prompt(cfg)
-    if cfg.script_steps:
-        prompt = f"{prompt}\n\n{render_steps(cfg.script_steps)}"
-    return prompt
 
 
 def _function(name: str, description: str, params: dict[str, tuple[str, bool]]) -> dict[str, Any]:
@@ -169,13 +158,12 @@ def fixture_config(
     fixture: Fixture, *, script: CallScript | None = None, language: str | None = None
 ) -> AgentConfig:
     """The fixture as a campaign publishes it on day one: its compiled script, its facts in its
-    knowledge, both notices on, the stages as the step list. Built the way
+    knowledge, both notices on. Built the way
     `register_eval.reference_agent` builds its reference agent; a real holder goes through the
     publish path instead."""
     script = script or fixture.script
     language = language or fixture.language
     body = fixture_known(fixture, script)
-    steps = native_steps(script)
     posture = DisclosurePosture(
         ai_disclosure_line=ai_disclosure_for(
             language=language, business=fixture.business, name=fixture.agent_name
@@ -191,13 +179,11 @@ def fixture_config(
         business=fixture.business,
         direction=fixture.direction,
         language_primary=language,
-        system_prompt=without_outline(body) if steps else body,
+        system_prompt=body,
         **notice_fields(posture, call_is_recorded=True),
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool=KNOWLEDGE_TOOL,
         callbacks_offered=True,
-        script_steps=steps,
     )
 
 
@@ -216,7 +202,7 @@ def fixture_agent(
         holder=f"fixture:{name}",
         language=cfg.language_primary,
         direction=fixture.direction,
-        system=prompt if prompt is not None else system_prompt(cfg),
+        system=prompt if prompt is not None else compose_engine_prompt(cfg),
         first_words=_opening(cfg, fixture.contact_name),
         max_tokens=cfg.max_reply_tokens,
         tools=tools_for(cfg),
@@ -303,7 +289,7 @@ def config_agent(
         holder=holder,
         language=cfg.language_primary,
         direction="outbound" if outbound else "inbound",
-        system=prompt if prompt is not None else system_prompt(cfg),
+        system=prompt if prompt is not None else compose_engine_prompt(cfg),
         first_words=_opening(cfg, name),
         max_tokens=cfg.max_reply_tokens,
         tools=tools_for(cfg),
@@ -325,6 +311,5 @@ __all__ = [
     "holder_agent",
     "load_fixture",
     "parse_holder",
-    "system_prompt",
     "tools_for",
 ]

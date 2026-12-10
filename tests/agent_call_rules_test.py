@@ -105,7 +105,6 @@ def _cfg(*, pack: bool = False) -> tuple[AgentConfig, PackChoice | None]:
         system_prompt=compile_call_script(script),
         opening_line="నేను AI assistant ని. ఈ call record అవుతోంది.",
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
     )
     return cfg, (PackChoice(form="en", avoid="list") if pack else None)

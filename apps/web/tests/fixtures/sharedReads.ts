@@ -382,14 +382,6 @@ export function promptHolder(over: Partial<PromptHolder> = {}): PromptHolder {
     drift_checked_at: "2026-10-25T04:30:00Z",
     sent_now: {
       greeting: "Namaskaram, Sri Bakery.",
-      steps: [
-        {
-          title: "Take the order",
-          detail: "Ask what they would like and when.",
-          branches: [["they want to speak to a person", "hand over"]],
-          collect: ["order"],
-        },
-      ],
       settings: [
         { key: "languages", label: "Languages", value: "Telugu, English" },
         { key: "temperature", label: "Temperature", value: "0.3" },
@@ -410,11 +402,9 @@ export function promptHolder(over: Partial<PromptHolder> = {}): PromptHolder {
       instructions_chars: 205,
       greeting_chars: 23,
       payload_bytes: 4100,
-      training_cut_chars: 0,
       at: "2026-10-25T04:00:00Z",
     },
     changed_since_publish: false,
-    training_cut_chars: 0,
     documents_total: 1,
     documents: [{ name: "Menu", kind: "file" }],
     ...over,
