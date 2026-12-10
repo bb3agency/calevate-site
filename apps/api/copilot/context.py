@@ -267,8 +267,6 @@ class LiveAccount:
     trial: str
     #: Has the account made its first payment (D-697)?
     paid: bool
-    #: `tenant_engine_workspaces.status`, or `not_provisioned`.
-    workspace: str
     #: Has anybody accepted an invitation into the account?
     owner_joined: bool
     #: `business_profile.go_live_blockers` codes; empty when an agent may go live.
@@ -357,7 +355,6 @@ async def read_account_standing(session: AsyncSession, *, tenant_id: UUID) -> Li
         go_live_blockers,
         load_profile,
     )
-    from apps.api.tenancy.engine_workspace import read_workspace_state
     from apps.api.tenancy.onboarding import owner_status
 
     lifecycle = (
@@ -368,7 +365,6 @@ async def read_account_standing(session: AsyncSession, *, tenant_id: UUID) -> Li
     kyc = await read_kyc(session, tenant_id=tenant_id)
     pledge = await read_pledge(session, tenant_id=tenant_id)
     trial = await read_trial(session, tenant_id=tenant_id)
-    workspace = await read_workspace_state(session, tenant_id)
     owner = await owner_status(session)
     profile = await load_profile(session, tenant_id=tenant_id)
     return LiveAccount(
@@ -384,7 +380,6 @@ async def read_account_standing(session: AsyncSession, *, tenant_id: UUID) -> Li
         ),
         trial="none" if trial is None else trial.status,
         paid=await has_paid(session, tenant_id=tenant_id),
-        workspace=workspace.status,
         owner_joined=owner.owner_present,
         profile_missing=tuple(
             go_live_blockers(
@@ -522,7 +517,6 @@ def render_live(state: LiveState) -> str:
             f"no_cold_calls_pledge={xml_attr(account.pledge)}",
             f"trial={xml_attr(account.trial)}",
             f"paid={xml_attr('yes' if account.paid else 'no')}",
-            f"voice_workspace={xml_attr(account.workspace)}",
             f"owner_joined={xml_attr('yes' if account.owner_joined else 'no')}",
             f"business_profile_missing={xml_attr(' '.join(account.profile_missing) or 'nothing')}",
         ]

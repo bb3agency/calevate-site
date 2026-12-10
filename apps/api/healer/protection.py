@@ -2,12 +2,11 @@
 
 INBOUND: callers are handed to the client's own fallback phone where the voice platform
 can do it, otherwise the line answers with the neutral can't-take-your-call sentence the
-empty-wallet path already uses. On ThinnestAI the agent is paused and each of its numbers
-is forwarded with `forwardTo` (D-743, `campaigns/engine_numbers.forward_agent_numbers`),
-which rings the phone before any agent speaks and works whether or not the agent answers
-(docs.thinnest.ai channels/phone-numbers "Forwarding a whole line", read 11 Oct 2026);
-the restore clears it. On our own loop the phone company is asked to move each call as it
-opens (`agents/service.ForwardsLine`), where the carrier can move one.
+empty-wallet path already uses. On Bolna a number of our own Plivo account is pointed at the
+phone by Plivo (`healer/carrier_forwards`) and every other number reaches the agent, told to
+hand each caller over; on our own loop the phone company is asked to move each call as it
+opens (`agents/service.ForwardsLine`), where the carrier can move one. The restore gives each
+back.
 
 THE CALL-BACK LIST IS THE INCIDENT'S OWN LIST OF CALLS, NOT `scheduled_callbacks`. That
 table is dialled automatically by the agent at the booked time, and these callers never
@@ -331,9 +330,9 @@ async def agent_engines(
     ).all()
     found: dict[UUID, set[str]] = {}
     for agent_id, ref in rows:
-        found.setdefault(UUID(str(agent_id)), set()).add(
-            engine_of_handle(str(ref), selected=selected)
-        )
+        # A retired handle names no engine any more: nothing of it can break or be held.
+        if (engine := engine_of_handle(str(ref), selected=selected)) is not None:
+            found.setdefault(UUID(str(agent_id)), set()).add(engine)
     return {a: frozenset(found.get(a) or {selected}) for a in agent_ids}
 
 

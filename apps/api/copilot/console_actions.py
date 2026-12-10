@@ -48,7 +48,6 @@ import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
 
@@ -60,7 +59,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
-from apps.api.billing.display import display_inr
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import MAX_NOTE as CALLBACK_NOTE_MAX
 from apps.api.campaigns import controls as campaign_controls
@@ -78,7 +76,6 @@ from apps.api.copilot.actions import (
     UndoRecord,
     UndoRefusedError,
     WriteRefusedError,
-    account_code,
     action_schema,
     language_refusal_in,
     parse_args,
@@ -3087,145 +3084,6 @@ KNOWLEDGE_LINK_ADD: Final = ActionTool(
 # =========================================================================================
 
 
-class _NumberBuyArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    city: Annotated[str, Field(min_length=1, max_length=60)]
-    agent_id: UUID | None
-    direction: Literal["inbound", "outbound", "both"]
-
-
-async def _plan_number_buy(
-    session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
-) -> Plan:
-    """READ ONLY: the purchase gates (`purchase_readiness`) and the first number available in
-    the city. The number is signed into the proposal and shown masked — the model never
-    holds a full number."""
-    from apps.api.campaigns import engine_numbers
-    from apps.api.campaigns.engine_number_purchase import clients_buy_numbers, purchase_readiness
-    from apps.workers.redaction import redact
-
-    parsed = parse_args(_NumberBuyArgs, args)
-    if not clients_buy_numbers():
-        raise WriteRefusedError("numbers are not bought in the app on this account's phone system")
-    readiness = await purchase_readiness(session, tenant_id=actor.tenant_id)
-    if readiness.step != "ready":
-        raise WriteRefusedError(
-            f"a number cannot be bought yet ({readiness.blocker or readiness.step}); the Your "
-            "phone number screen says what is missing"
-        )
-    if parsed.agent_id is not None:
-        await _agent_name_status(session, parsed.agent_id)
-    city = strip_invisible(parsed.city.strip())
-    page = await engine_numbers.search_available(
-        session, actor.tenant_id, city=city, pattern=None, cursor=None
-    )
-    if not page.numbers:
-        raise WriteRefusedError(f"no number is available in {city} right now")
-    number = page.numbers[0].number
-    price = readiness.client_inr_per_month
-    masked = redact(number).text
-    return Plan(
-        object_id="",
-        title="Buy a phone number",
-        summary=(
-            f"Rent the number {masked} in {city} in your business's name"
-            + (" for the chosen agent" if parsed.agent_id else "")
-            + ". The first month is charged now."
-        ),
-        current=None,
-        proposed=masked,
-        cost=(
-            f"{display_inr(price)} a month, the first month charged from your credit now."
-            if price is not None
-            else "A monthly rental, charged from your credit."
-        ),
-        reversal="You can release it later; the month already paid is not refunded.",
-        args={
-            "city": city,
-            "agent_id": None if parsed.agent_id is None else str(parsed.agent_id),
-            "direction": parsed.direction,
-            "number": number,
-            "attempt": str(uuid4()),
-            # Signed with the card, so the confirm buys at the price the card showed or is
-            # refused (`number_price_changed`), as the screen's purchase is.
-            "inr_per_month": None if price is None else str(price),
-        },
-    )
-
-
-class _NumberBuySigned(_NumberBuyArgs):
-    number: str
-    attempt: UUID
-    inr_per_month: Decimal | None = None
-
-
-async def _execute_number_buy(
-    session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
-) -> Executed:
-    """`purchase_engine_number` — `POST /v1/numbers/own/purchase`'s call (D-693), which runs
-    every gate again, checks the wallet and charges the first month."""
-    from apps.api.campaigns.engine_number_purchase import purchase_engine_number
-
-    del session
-    parsed = parse_args(_NumberBuySigned, args)
-    bought = await purchase_engine_number(
-        tenant_id=actor.tenant_id,
-        number=parsed.number,
-        agent_id=parsed.agent_id,
-        direction=parsed.direction,
-        idempotency_key=f"copilot:{parsed.attempt}",
-        requested_by="client",
-        quoted_inr_per_month=parsed.inr_per_month,
-    )
-    if parsed.direction != "outbound":
-        from apps.api.inbound.publish import onto_first_line
-
-        # As the Buy button does: only a line answers a number (D-997, D-1019).
-        await onto_first_line(tenant_id=actor.tenant_id, number_id=bought.number_id)
-    return Executed(
-        applied=not bought.replayed,
-        detail="The number is yours and appears on the Phone numbers screen.",
-        audit_summary={
-            "inr_per_month": None
-            if bought.client_inr_per_month is None
-            else str(bought.client_inr_per_month),
-            "attachment": bought.attachment,
-        },
-        object_id=str(bought.number_id),
-    )
-
-
-NUMBER_BUY: Final = ActionTool(
-    replans_as_asked=True,
-    name="number_buy",
-    tier="confirm",
-    undo=None,
-    permission="org:manage",
-    object_type="phone_number",
-    audit_action="number.bought",
-    # Spends credit on a vendor (D-893 F4): the same emailed code an export or a stored key
-    # asks for, so a sentence typed into Pip cannot buy a number on its own.
-    action_code=account_code("buy_number"),
-    where="on the Phone numbers screen",
-    schema=action_schema(
-        "number_buy",
-        "Propose renting a new phone number in a city (see `numbers_available`). It spends "
-        "credit: the first month is charged on confirm." + PROPOSES_ONLY,
-        {
-            "city": {"type": "string", "description": "A city from `numbers_available`."},
-            "agent_id": {
-                "anyOf": [{"type": "string"}, {"type": "null"}],
-                "description": "The agent that should answer or call from it, or null.",
-            },
-            "direction": {"type": "string", "enum": ["inbound", "outbound", "both"]},
-        },
-    ),
-    plan=_plan_number_buy,
-    execute=_execute_number_buy,
-)
-
-
 class _NumberReleaseArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -3235,11 +3093,7 @@ class _NumberReleaseArgs(BaseModel):
 async def _plan_number_release(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
-    from calevate_shared.carrier import engine_holding
-
-    from apps.api.campaigns.engine_numbers import releasable_by
     from apps.api.campaigns.last_number import refuse_last_number
-    from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
     from apps.workers.redaction import redact
 
     parsed = parse_args(_NumberReleaseArgs, args)
@@ -3260,14 +3114,9 @@ async def _plan_number_release(
             "that number is already released; tell the person, and do not propose it again",
             plain="That number is already released.",
         )
-    # `release_engine_number`'s own test, asked before the card: a number it cannot release
-    # from this account answered "not found" after the person had confirmed.
-    own = (await read_workspace_state(session, actor.tenant_id)).workspace_id
-    if (
-        not row[2]
-        or engine_holding(row[3]) not in WORKSPACE_ENGINES
-        or not releasable_by(str(row[2]), own_workspace=own, by_admin=False)
-    ):
+    # A number with no engine handle was recorded by hand for the account, and only support
+    # gives it back; asked before the card so the person is not refused after confirming.
+    if not row[2]:
         raise WriteRefusedError(
             "this number is held for the account by the platform and only support can "
             "release it; tell the person to contact support, and do not propose it again",
@@ -3462,7 +3311,6 @@ CONSOLE_ACTIONS: Final[tuple[ActionTool, ...]] = (
     BUSINESS_HOURS_SET,
     KNOWLEDGE_LINK_ADD,
     KNOWLEDGE_REMOVE,
-    NUMBER_BUY,
     NUMBER_RELEASE,
     AGENT_TEST_CALL,
     BUSINESS_PROFILE_SET,

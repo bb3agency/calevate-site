@@ -21,14 +21,13 @@ token cannot be confirmed on the client door. The `jti` burn is the same Redis m
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
 import jwt
-from calevate_shared.config import EngineName
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -255,12 +254,6 @@ def _kyc_review_confirmation(args: Mapping[str, Any], tenant: UUID | None) -> st
     return kyc_review_confirmation(_client_of(tenant), str(args["decision"]))
 
 
-def _workspace_provision_confirmation(_args: Mapping[str, Any], tenant: UUID | None) -> str:
-    from apps.api.admin.engine_workspace_routes import workspace_provision_confirmation
-
-    return workspace_provision_confirmation(_client_of(tenant))
-
-
 def _number_release_confirmation(args: Mapping[str, Any], tenant: UUID | None) -> str:
     from apps.api.admin.engine_workspace_routes import release_number_confirmation
 
@@ -389,69 +382,7 @@ ADMIN_KYC_REVIEW: Final = AdminActionTool(
 )
 
 
-class _NoArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
-
-async def _plan_workspace_provision(
-    session: AsyncSession, actor: AdminActor, args: Mapping[str, Any]
-) -> Plan:
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
-
-    parse_args(_NoArgs, args)
-    if not engine_has_workspaces():
-        raise WriteRefusedError("this deployment's voice platform has no per-client workspaces")
-    tenant_id = _viewing(actor)
-    name = await _client_name(session, tenant_id)
-    state = await read_workspace_state(session, tenant_id)
-    return Plan(
-        object_id=str(tenant_id),
-        title="Set up this client's voice workspace again",
-        summary=(
-            f"Queue {name}'s own voice-platform workspace to be provisioned again "
-            f"(it is {state.status})."
-        ),
-        current=str(state.status),
-        proposed="queued for provisioning",
-        cost=None,
-        reversal="Provisioning is idempotent; nothing is removed by running it again.",
-        args={},
-    )
-
-
-async def _execute_workspace_provision(
-    session: AsyncSession, actor: AdminActor, args: Mapping[str, Any]
-) -> Executed:
-    """`queue_workspace_provisioning` — the console's Provision again button's call."""
-    from apps.api.tenancy.engine_workspace import queue_workspace_provisioning
-
-    del args
-    queued = await queue_workspace_provisioning(session, tenant_id=_viewing(actor))
-    return Executed(
-        applied=bool(queued),
-        detail="Provisioning is queued." if queued else "It was already queued.",
-        audit_summary={"queued": str(queued)},
-    )
-
-
-ADMIN_WORKSPACE_PROVISION: Final = AdminActionTool(
-    name="admin_workspace_provision",
-    tier="confirm",
-    permission="admin:tenants",
-    object_type="organization",
-    audit_action="engine_workspace.provision_requested",
-    where="on the client's page, under Voice workspace",
-    schema=action_schema(
-        "admin_workspace_provision",
-        "Propose provisioning the open client's own voice-platform workspace again, after a "
-        "plan upgrade or a fix." + PROPOSES_ONLY,
-        {},
-    ),
-    plan=_plan_workspace_provision,
-    execute=_execute_workspace_provision,
-    confirm_action=_workspace_provision_confirmation,
-    scope="tenant",
-)
 
 
 # --- admin_call_lines_raise / admin_call_lines_decline (A7-19) ---------------------------
@@ -668,12 +599,9 @@ async def _plan_admin_number_release(
     from sqlalchemy import text
 
     from apps.api.campaigns.last_number import refuse_last_number
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
     from apps.workers.redaction import redact
 
     parsed = parse_args(_AdminNumberArgs, args)
-    if not engine_has_workspaces():
-        raise WriteRefusedError("this deployment's voice platform has no per-client workspaces")
     name = await _client_name(session, _viewing(actor))
     row = (
         await session.execute(
@@ -828,9 +756,7 @@ ADMIN_VOICE_SET: Final = AdminActionTool(
 # --- D-776: Pip works the auto-healer's problems -----------------------------------------
 #
 # Retry and resolve call `healer/decisions`, the functions behind the healer screen's two
-# buttons, with each button's permission, step-up and audit action. The attestation goes
-# through `billing/engine_minutes.attest_engine_minute_price` with the price screen's
-# permission and step-up, and the figure is the operator's: see `_AttestArgs`.
+# buttons, with each button's permission, step-up and audit action.
 
 
 async def _open_incident(session: AsyncSession, ref: str) -> Any:
@@ -947,7 +873,6 @@ async def _plan_healer_resolve(
     session: AsyncSession, actor: AdminActor, args: Mapping[str, Any]
 ) -> Plan:
     from apps.api.healer import decisions
-    from apps.api.healer.playbooks import MONEY_REVIEW
 
     del actor
     parsed = parse_args(_ResolveArgs, args)
@@ -960,8 +885,6 @@ async def _plan_healer_resolve(
             "Any client line it is holding is given back and any campaign it paused is "
             "resumed, so do this only once the cause is fixed."
         )
-    elif incident.playbook == MONEY_REVIEW:
-        effect = "No money moves and no call is re-priced; the rate in force is unchanged."
     else:
         effect = "The healer stops checking it."
     return Plan(
@@ -1038,241 +961,14 @@ HEALER_RESOLVE: Final = AdminActionTool(
 )
 
 
-class _AttestArgs(BaseModel):
-    """The figure is the operator's, read in the voice platform's console. Pip may show the
-    rate a charge implies as evidence, and `operator_typed_it` is the same kind of
-    statement `pan_checked` is on the KYC review: the model is told to set it only when the
-    operator typed the figure, the card shows the figure and its source back to them, and
-    their second factor is what attests it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    rate_key: str = Field(min_length=1, max_length=32)
-    inr_per_min: str = Field(min_length=1, max_length=32)
-    effective_from: datetime | None = None
-    source_note: str = Field(min_length=3, max_length=500)
-    operator_typed_it: bool
-    resolve: list[str] = Field(default_factory=list, max_length=10)
-    #: Written by the plan and never read from a proposal (`_attested_engine`).
-    engine: str | None = Field(default=None, max_length=32)
-
-
-def _attested_engine(resolve: Sequence[str]) -> EngineName:
-    """Whose rate this is: the engine whose charges raised the problems it closes, which after a
-    switch is not the one in use (D-1097), and otherwise the one in use."""
-    from apps.api.core.settings import get_settings
-    from apps.api.healer.money import charging_engine
-
-    return charging_engine() if resolve else get_settings().engine
-
-
-async def _plan_healer_attest(
-    session: AsyncSession, actor: AdminActor, args: Mapping[str, Any]
-) -> Plan:
-    from apps.api.billing.engine_minutes import (
-        ATTESTED_MINUTE_ENGINES,
-        attested_minute_prices,
-        cost_with_fee,
-        priced_rate_keys,
-        required_wallet_fee,
-    )
-    from apps.api.engine import engine_named
-    from apps.api.engine.hosted_platform import engine_platform_label
-    from apps.api.healer.money import ist
-    from apps.api.healer.playbooks import MONEY_REVIEW
-    from apps.api.ops.engine_minute_routes import parse_minute_rate
-
-    parsed = parse_args(_AttestArgs, args)
-    engine = _attested_engine(parsed.resolve)
-    if engine not in ATTESTED_MINUTE_ENGINES:
-        raise WriteRefusedError("this deployment's voice platform is not priced by the minute")
-    if parsed.rate_key not in priced_rate_keys(engine):
-        raise WriteRefusedError(
-            f"the rate key must be one of {', '.join(priced_rate_keys(engine))}"
-        )
-    if not parsed.operator_typed_it:
-        raise WriteRefusedError(
-            "a rate is attested only from a figure the operator read in the voice platform's "
-            "console and typed here; ask them for it, never take it from the charges"
-        )
-    try:
-        rate = parse_minute_rate(parsed.inr_per_min)
-    except ProblemError:
-        raise WriteRefusedError(
-            "that is not a per-minute rupee figure; ask the operator to type it, like 2.50"
-        ) from None
-    source = strip_invisible(parsed.source_note.strip())
-    if len(source) < 3:
-        raise WriteRefusedError("say where the operator read the figure")
-    if parsed.effective_from is not None and parsed.effective_from.tzinfo is None:
-        raise WriteRefusedError("the effective time needs a timezone")
-    effective = parsed.effective_from or datetime.now(UTC)
-    if parsed.resolve and not role_has(actor.role, "ops:manage"):
-        raise WriteRefusedError("this operator's role may not close healer problems")
-    closing = []
-    for ref in parsed.resolve:
-        incident = await _open_incident(session, ref)
-        if incident.playbook != MONEY_REVIEW:
-            raise WriteRefusedError("only money problems are closed by attesting a rate")
-        closing.append(incident)
-    held = (await attested_minute_prices(session, engine=engine, at=datetime.now(UTC))).get(
-        parsed.rate_key
-    )
-    fee = (await required_wallet_fee(session, engine=engine, at=effective)).fee
-    titles = "; ".join(f"“{_incident_words(i)}”" for i in closing)
-    platform = engine_platform_label(engine_named(engine))
-    return Plan(
-        object_id=f"{engine}:{parsed.rate_key}",
-        title=f"Attest the {parsed.rate_key} rate you read",
-        summary=(
-            f"Record ₹{rate} per billed minute as {platform}'s posted {parsed.rate_key} "
-            f"rate from {ist(effective)}, as you read it at: “{source}”. Calls are then "
-            f"metered at ₹{cost_with_fee(rate, fee=fee)} with the "
-            f"{format((fee * 100).normalize(), 'f')}% top-up fee. "
-            "Calls already metered are not re-priced."
-            + (f" Closes {len(closing)} money problem(s): {titles}." if closing else "")
-        ),
-        current=f"₹{held.inr_per_min}/min" if held else "not attested",
-        proposed=f"₹{rate}/min",
-        cost=None,
-        reversal="An attested rate is never edited; a wrong figure is corrected by attesting "
-        "again from a new time.",
-        args={
-            "rate_key": parsed.rate_key,
-            "inr_per_min": str(rate),
-            "effective_from": effective.isoformat(),
-            "source_note": source,
-            "operator_typed_it": True,
-            "resolve": [str(i.id) for i in closing],
-            "engine": engine,
-        },
-    )
-
-
-async def _execute_healer_attest(
-    session: AsyncSession, actor: AdminActor, args: Mapping[str, Any]
-) -> Executed:
-    """`attest_engine_minute_price` — the price screen's Attest — then each named money
-    problem closed in the same transaction, so neither lands without the other."""
-    from apps.api.billing.engine_minutes import attest_engine_minute_price
-    from apps.api.healer import decisions, incidents
-    from apps.api.ops.engine_minute_routes import parse_minute_rate
-
-    parsed = parse_args(_AttestArgs, args)
-    engine = parsed.engine or _attested_engine(parsed.resolve)
-    attested = await attest_engine_minute_price(
-        session,
-        engine=engine,
-        rate_key=parsed.rate_key,
-        inr_per_min=parse_minute_rate(parsed.inr_per_min),
-        effective_from=parsed.effective_from or datetime.now(UTC),
-        source_note=parsed.source_note,
-        actor_id=actor.admin_user_id,
-    )
-    closed = []
-    # Each close gets the row the healer screen's Resolve writes, under its own client.
-    resolved_rows = []
-    for ref in parsed.resolve:
-        incident = await incidents.find(session, ref)
-        if incident is not None and await decisions.resolve(
-            session,
-            incident,
-            actor_type="admin",
-            actor_id=actor.admin_user_id,
-            reason=f"attested the {parsed.rate_key} rate at ₹{attested.inr_per_min}/min",
-        ):
-            closed.append(str(incident.id))
-            resolved_rows.append(
-                AuditEntry(
-                    "healer.incident_resolved",
-                    "heal_incident",
-                    str(incident.id),
-                    tenant_id=incident.tenant_id,
-                )
-            )
-    return Executed(
-        applied=True,
-        detail=f"The {parsed.rate_key} rate is attested at ₹{attested.inr_per_min} per minute"
-        + (f", and {len(closed)} money problem(s) are closed." if closed else "."),
-        audit_summary={
-            "engine": engine,
-            "rate_key": parsed.rate_key,
-            "inr_per_min": str(attested.inr_per_min),
-            "effective_from": attested.effective_from.isoformat(),
-            "source_note": attested.source_note,
-            "resolved_incidents": closed,
-        },
-        also_audit=tuple(resolved_rows),
-    )
-
-
-def _attest_confirmation(args: Mapping[str, Any], _tenant: UUID | None) -> str:
-    from apps.api.ops.engine_minute_routes import engine_minute_confirmation
-
-    engine = args.get("engine") or _attested_engine(args.get("resolve") or ())
-    return engine_minute_confirmation(str(engine), str(args["rate_key"]))
-
-
-HEALER_ATTEST_RATE: Final = AdminActionTool(
-    name="healer_attest_rate",
-    tier="confirm",
-    # `POST /v1/ops/engine-minute-prices/{engine}/{rate}`'s permission and step-up.
-    permission="platform:config",
-    object_type="platform_engine_minute_prices",
-    audit_action="platform.engine_minute_price_attested",
-    where="on the Rates screen, under engine minute prices",
-    schema=action_schema(
-        "healer_attest_rate",
-        "Propose attesting the voice platform's posted per-minute rate, before its top-up "
-        "fee, to fix a money problem, and close the money problems it explains. The figure "
-        "MUST be one the operator typed after reading it in the voice platform's console: "
-        "never a rate worked back from charges, never a number you chose. It needs the "
-        "operator's second factor." + PROPOSES_ONLY,
-        {
-            "rate_key": {
-                "type": "string",
-                "description": "Which rate: platform, standard, premium, studio, byok_voice, "
-                "byok_llm_voice or carrier (the call evidence names it).",
-            },
-            "inr_per_min": {
-                "type": "string",
-                "description": "Rupees per billed minute exactly as the operator typed it.",
-            },
-            "effective_from": {
-                "anyOf": [{"type": "string"}, {"type": "null"}],
-                "description": "ISO time with timezone the rate took effect, or null for now.",
-            },
-            "source_note": {
-                "type": "string",
-                "description": "Where the operator read it, in their words.",
-            },
-            "operator_typed_it": {
-                "type": "boolean",
-                "description": "True only if the operator typed this figure themselves.",
-            },
-            "resolve": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Refs of the open money problems this rate explains.",
-            },
-        },
-    ),
-    plan=_plan_healer_attest,
-    execute=_execute_healer_attest,
-    confirm_action=_attest_confirmation,
-)
-
-
 #: Registration order is wire order. New actions APPEND.
 ADMIN_ACTIONS: Final[tuple[AdminActionTool, ...]] = (
     PLATFORM_HALT_OUTBOUND,
     ADMIN_KYC_REVIEW,
-    ADMIN_WORKSPACE_PROVISION,
     ADMIN_NUMBER_RELEASE,
     ADMIN_VOICE_SET,
     HEALER_RETRY,
     HEALER_RESOLVE,
-    HEALER_ATTEST_RATE,
     ADMIN_CALL_LINES_RAISE,
     ADMIN_CALL_LINES_DECLINE,
 )

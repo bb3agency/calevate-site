@@ -643,7 +643,7 @@ async def _admin_diagnose(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
     """D-935's admin twin: one client's troubleshoot family, under that client's own tenant
-    session, after the platform's own checks (calling platform, outbox, workspace). The
+    session, after the platform's own checks (calling platform, outbox). The
     client is the one named, else the one whose page is open."""
     from apps.api.copilot import diagnostics
     from apps.api.db.session import tenant_session
@@ -710,7 +710,6 @@ async def _admin_client_standing(
         f"Business verification (KYC): {kyc}.",
         f"No-cold-calls pledge: {account.pledge.replace('_', ' ')}.",
         f"Trial: {account.trial}; first payment made: {'yes' if account.paid else 'no'}.",
-        f"Voice workspace: {account.workspace.replace('_', ' ')}.",
         f"Owner has joined: {'yes' if account.owner_joined else 'no'}.",
         "Business profile: "
         + (
@@ -731,14 +730,12 @@ async def _admin_client_standing(
 # --- D-776: the auto-healer, as Pip's own work ------------------------------------------
 #
 # Every reader below is the healer's own (`healer/incidents`, `healer/ledger`,
-# `healer/wording`, `healer/money`), so Pip and `/admin/ops/healer` cannot describe an
+# `healer/wording`), so Pip and `/admin/ops/healer` cannot describe an
 # incident differently. Incident and call ids are appended OUTSIDE `_clean`: the redactor
 # can read a uuid's digit runs as a phone number.
 
 #: How many steps of each incident the list shows; the full trail is `healer_incident`.
 _LISTED_STEPS: Final = 3
-#: How many calls the money evidence lists one by one.
-_LISTED_CALLS: Final = 10
 
 
 def _age(since: datetime) -> str:
@@ -764,7 +761,7 @@ def _healer_switches() -> str:
 
 
 def _step_words(action: Any) -> str:
-    from apps.api.healer.money import ist
+    from apps.api.core.alert_email import ist
 
     who = "" if action.actor_type == "healer" else f" by {action.actor_type}"
     return f"{action.step} {action.outcome}{who} {ist(action.at)}" + (
@@ -773,8 +770,8 @@ def _step_words(action: Any) -> str:
 
 
 def _incident_line(incident: Any, steps: list[Any], finding: str | None) -> str:
+    from apps.api.core.alert_email import ist
     from apps.api.healer import incidents, wording
-    from apps.api.healer.money import ist
     from apps.api.healer.playbooks import PLAYBOOK_BY_KEY
 
     playbook = PLAYBOOK_BY_KEY.get(incident.playbook)
@@ -810,17 +807,23 @@ async def _healer_incidents(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
     """The healer screen's problem list: `incidents.list_incidents` with each incident's
-    newest steps and, for money, the evidence the healer stored when it handed it over."""
+    newest steps and, for a kind the healer never acts on, the finding it stored when it
+    handed it over."""
     del context
     from apps.api.healer import incidents, ledger
-    from apps.api.healer.playbooks import MONEY_REVIEW
+    from apps.api.healer.playbooks import PLAYBOOK_BY_KEY
 
     rows = await incidents.list_incidents(
         session, days=7, limit=MAX_ROWS, open_only=args.get("include_closed") is not True
     )
     steps = await ledger.recent_steps(session, [i.id for i in rows], per_incident=_LISTED_STEPS)
     findings = await ledger.latest_findings(
-        session, [i.id for i in rows if i.playbook == MONEY_REVIEW]
+        session,
+        [
+            i.id
+            for i in rows
+            if (book := PLAYBOOK_BY_KEY.get(i.playbook)) is not None and not book.automatic
+        ],
     )
     lines = [_incident_line(i, steps.get(i.id, []), findings.get(i.id)) for i in rows]
     return (
@@ -845,7 +848,7 @@ async def _healer_incident(
     from sqlalchemy import text
 
     from apps.api.healer import decisions, incidents, ledger, wording
-    from apps.api.healer.playbooks import MONEY_REVIEW, PLAYBOOK_BY_KEY, may_run
+    from apps.api.healer.playbooks import PLAYBOOK_BY_KEY, may_run
 
     ref = str(args.get("incident") or "")
     incident = await incidents.find(session, ref)
@@ -899,11 +902,6 @@ async def _healer_incident(
             if refusal is None
             else f"not healer_retry: {refusal}",
         )
-        if incident.playbook == MONEY_REVIEW:
-            options.append(
-                "healer_money_review for the call-by-call evidence, then healer_attest_rate "
-                "with the posted rate THE OPERATOR reads in the voice platform's console"
-            )
         lines.append(_clean("What you can propose: " + "; ".join(options) + "."))
     return "\n".join(lines)
 
@@ -934,81 +932,6 @@ async def _admin_rate_card(
         f"Scheduled card from {p.effective_from}: {len(p.cells)} rates." for p in card.pending
     )
     return _clean("\n".join(lines))
-
-
-async def _healer_money_review(
-    session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
-) -> str:
-    """The evidence behind every open money incident at once (`healer/money.gather`), so
-    differences that share one rate are seen as one cause."""
-    del context, args
-    from apps.api.healer import incidents, money
-    from apps.api.healer.playbooks import MONEY_REVIEW
-
-    open_money = [
-        i
-        for i in await incidents.list_incidents(session, days=1, limit=MAX_ROWS, open_only=True)
-        if i.playbook == MONEY_REVIEW
-    ]
-    oldest = min((i.opened_at for i in open_money), default=datetime.now(UTC))
-    evidence = await money.gather(since=oldest - money.LOOKBACK)
-    head = (
-        "Open money problems: "
-        + "; ".join(
-            _clean(f"{i.trigger_code} found {money.ist(i.opened_at)}")
-            + f" [ref {incidents.short_ref(i.id)}]"
-            for i in open_money
-        )
-        if open_money
-        else "No money problem is open; this is the last day's evidence."
-    )
-    rates = (
-        "; ".join(
-            f"{key} ₹{price.inr_per_min}/min from {money.ist(price.effective_from)}, attested "
-            f"{money.ist(price.attested_at)} ({price.source_note})"
-            for key, price in sorted(evidence.rates.items())
-        )
-        or "none attested"
-    )
-    shown = sorted(evidence.differing, key=lambda c: c.at, reverse=True)[:_LISTED_CALLS]
-    calls = [
-        _clean(
-            f"{c.client} · {money.ist(c.at)} · {c.rate_key or 'no rate key'} · "
-            f"{c.billed_minutes if c.billed_minutes is not None else '?'} billed min at "
-            f"₹{c.stamped_rate if c.stamped_rate is not None else '?'}/min · metered "
-            f"₹{c.metered_inr} · charged ₹{c.charged_inr} (₹{c.expected_inr} with the fee)"
-            + (f" · implies ₹{c.implied_rate}/min" if c.implied_rate is not None else "")
-        )
-        + f" [call {c.call_id}]"
-        for c in shown
-    ]
-    cause = evidence.one_cause()
-    guidance = (
-        f"One cause: every differing call is on the {cause.rate_key} rate and implies the "
-        f"same posted rate, first seen {money.ist(cause.first_at)}. "
-        if cause is not None
-        else ""
-    ) + (
-        "An implied rate is worked back from the voice platform's charges: it is evidence, "
-        "NOT an attested figure, and you must never propose it as one. Ask the operator to "
-        "read the posted rate in the voice platform's console and type it, then propose "
-        "healer_attest_rate with THEIR figure, from when the rate changed, naming every "
-        "open money problem it explains."
-        if evidence.differing
-        else ""
-    )
-    return "\n".join(
-        part
-        for part in (
-            head,
-            _clean(evidence.explain()),
-            _clean(f"Rates in force now: {rates}."),
-            ("Calls that differ, newest first:\n" + "\n".join(calls)) if calls else "",
-            _clean(guidance) if guidance else "",
-            f"Read from Calevate's own records at {money.ist(evidence.read_at)}.",
-        )
-        if part
-    )
 
 
 _NO_ARGS: Final[dict[str, Any]] = {
@@ -1085,8 +1008,8 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         name="admin_client_standing",
         description=(
             "One client's standing, from any admin screen: lifecycle, business verification "
-            "(KYC) status and path, the no-cold-calls pledge, trial and first payment, voice "
-            "workspace, whether the owner has joined, what the business profile lacks, and "
+            "(KYC) status and path, the no-cold-calls pledge, trial and first payment, "
+            "whether the owner has joined, what the business profile lacks, and "
             "what blocks outbound calling. Use it for 'is X verified', 'is X still on "
             "trial', 'why can X not dial'; the whole roster is `platform_tenants`."
         ),
@@ -1109,8 +1032,8 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         name="healer_incidents",
         description=(
             "The auto-healer's problems, your own repair work: title, where each stands, how "
-            "long it is open, tries used, what to do, newest steps and a money problem's "
-            "evidence. Each line ends with its [ref]. Call this before saying anything "
+            "long it is open, tries used, what to do, newest steps and, for a problem it hands "
+            "over, its finding. Each line ends with its [ref]. Call this before saying anything "
             "about what the healer found or fixed."
         ),
         parameters={
@@ -1134,7 +1057,7 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         description=(
             "One healer problem in full, by its ref: what it means, the client it is about, "
             "what its playbook may do and whether it is switched off, every step taken, and "
-            "which of healer_retry, healer_resolve and healer_attest_rate you may propose."
+            "which of healer_retry and healer_resolve you may propose."
         ),
         parameters={
             "type": "object",
@@ -1150,20 +1073,6 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         permission="ops:manage",
         scope="platform",
         run=_healer_incident,
-    ),
-    ReadTool(
-        name="healer_money_review",
-        description=(
-            "The evidence behind every open money problem at once, from our own records: "
-            "charged calls compared with what we metered, the per-minute rates in force, "
-            "the calls that differ with the rate each one's charge implies, and whether one "
-            "rate change explains them all. Use it before explaining a money problem or "
-            "proposing healer_attest_rate."
-        ),
-        parameters=_NO_ARGS,
-        permission="ops:manage",
-        scope="platform",
-        run=_healer_money_review,
     ),
     ReadTool(
         name="admin_diagnose",

@@ -135,7 +135,7 @@ async def _plan_number_assign(
     if row[3]:
         raise WriteRefusedError(
             "that number has been released, so it cannot be put on an agent; read "
-            "`numbers_list` for the numbers the account still has, or offer `number_buy`",
+            "`numbers_list` for the numbers the account still has",
             plain="That number has been released, so it can't be used any more.",
         )
     masked = _masked(str(row[0]))

@@ -372,8 +372,6 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
     from apps.api.campaigns.routes import list_numbers
     from apps.api.compliance.service import credits_exhausted
     from apps.api.core.context import Principal
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
-
     row = await _agent_row(session, agent_id)
     name = _named(row) if row is not None else "this agent"
 
@@ -421,20 +419,6 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 fix=screen_fix("Add credit", "Credits & billing"),
             )
         return ok("silence", label, "Nothing is holding its line.", evidence)
-
-    async def workspace() -> Check:
-        label = "Your calling space is set up"
-        if not engine_has_workspaces():
-            return ok("workspace", label, "Not needed.", "tenant_engine_workspaces")
-        state = await read_workspace_state(session, tenant_id)
-        if state.active:
-            return ok("workspace", label, "Set up.", "tenant_engine_workspaces")
-        return problem(
-            "workspace",
-            label,
-            "Your calling space is still being set up.",
-            f"workspace {state.status}",
-        )
 
     async def number() -> Check:
         label = "A number rings this agent"
@@ -512,7 +496,6 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
             ("agent", "The agent is switched on", switched_on),
             ("credit", "There is credit to answer calls", credit),
             ("silence", "Its line is open", silence),
-            ("workspace", "Your calling space is set up", workspace),
             ("number", "A number rings this agent", number),
             ("drift", "The agent on the phone matches what you saved", drift),
             ("healer", "No open problem with its calls", healer),
@@ -1351,11 +1334,8 @@ def with_platform(diagnosis: Diagnosis, platform: Sequence[Check]) -> Diagnosis:
 
 
 async def platform_checks(session: AsyncSession, tenant_id: UUID) -> list[Check]:
-    """Operator-only checks: the calling platform's health, the outbox, the workspace.
-
-    `session` is the admin session; the workspace row is read under the client's own."""
-    from apps.api.db.session import tenant_session
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
+    """Operator-only checks: the calling platform's health and the outbox. `session` is the
+    admin session."""
 
     async def vendor() -> Check:
         label = "The calling platform is answering"
@@ -1399,29 +1379,11 @@ async def platform_checks(session: AsyncSession, tenant_id: UUID) -> list[Check]
                 )
         return ok("outbox", label, f"{waiting} waiting.", "outbox_messages")
 
-    async def workspace() -> Check:
-        label = "The client's calling space is set up"
-        if not engine_has_workspaces():
-            return ok("workspace", label, "Not needed.", "tenant_engine_workspaces")
-        async with tenant_session(tenant_id) as scoped:
-            state = await read_workspace_state(scoped, tenant_id)
-        if state.active:
-            return ok("workspace", label, "Active.", "tenant_engine_workspaces")
-        return problem(
-            "workspace",
-            label,
-            f"Workspace {state.status}"
-            + (f", last error {state.last_error_code}" if state.last_error_code else "")
-            + f", {state.attempts} attempt(s).",
-            "tenant_engine_workspaces",
-        )
-
     return await _run(
         session,
         (
             ("vendor", "The calling platform is answering", vendor),
             ("outbox", "Background work is moving", outbox),
-            ("workspace", "The client's calling space is set up", workspace),
         ),
     )
 

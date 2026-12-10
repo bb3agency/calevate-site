@@ -26,10 +26,8 @@ This module holds the facts the playbook (`workers/voice_fallback`) decides on:
   sentence, so the switch writes nothing to it.
 * **The probe** of a Studio voice (`probe_studio_voice`): one short line spoken on our key
   (`preview_own_key_voice`, billed per character, so the first words of the agent's own
-  greeting from `spoken_style`, cut to `healer_voice_probe_max_chars`). A Clear catalogue
-  voice has no preview on the platform's API (thinnest-findings/mirror/snapshots/
-  2026-11-12/pages/channels/voice.md:270-273, :294: previews and "Test a call" are console
-  features), so a Clear voice is judged by real calls only.
+  greeting from `spoken_style`, cut to `healer_voice_probe_max_chars`). A Clear voice is
+  judged by real calls only.
 """
 
 from __future__ import annotations
@@ -50,7 +48,7 @@ from apps.api.agents.hosted_voices import (
     is_own_stack_clear,
     offered_hosted_voices,
     parse_hosted_voice_id,
-    studio_listing_workspace,
+    studio_key_ready,
 )
 from apps.api.agents.voice_offer import tts_price_is_billable
 from apps.api.agents.voice_pick import gender_of, studio_hindrance
@@ -64,7 +62,6 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import engine_platform_label
-from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.healer.health import HEARD_SQL, call_check_params
 
 log = get_logger(__name__)
@@ -281,17 +278,15 @@ async def probe_studio_voice(voice_id: str, agent: AgentVoice) -> Probe:
     if ref is None or ref.source != "byok" or not isinstance(engine, HostsVoices):
         return Probe(ok=False, why="not_a_studio_voice")
     try:
-        found = await studio_listing_workspace(engine)
-        if found is None:
-            return Probe(ok=False, why="no_workspace_ready_on_our_voice_key")
-        with in_workspace(found.workspace):
-            audio = await engine.preview_own_key_voice(
-                voice_id=ref.vendor_id,
-                text=probe_line(
-                    language=agent.language, direction=agent.direction, business=agent.business
-                ),
-                language=agent.language,
-            )
+        if not await studio_key_ready(engine):
+            return Probe(ok=False, why="our_voice_key_not_installed")
+        audio = await engine.preview_own_key_voice(
+            voice_id=ref.vendor_id,
+            text=probe_line(
+                language=agent.language, direction=agent.direction, business=agent.business
+            ),
+            language=agent.language,
+        )
     except Exception as exc:
         log.warning("healer_voice_probe_failed", extra={"error": type(exc).__name__})
         return Probe(ok=False, why=type(exc).__name__)

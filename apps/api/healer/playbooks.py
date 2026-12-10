@@ -34,8 +34,6 @@ from apps.api.core.settings import get_settings
 #: How far a wrong action could reach: one agent's line, one client, or every client.
 BlastRadius = Literal["agent", "tenant", "platform"]
 
-#: The playbook for the charge alarms: it pages and waits for a person (`healer/money.py`).
-MONEY_REVIEW: Final = "money_review"
 #: Raised by the health score (`healer/health.py`), never by a single call: an agent whose
 #: score sat below its own baseline for `SUSTAINED_WINDOWS` windows.
 AGENT_HEALTH_DEGRADED: Final = "agent_health_degraded"
@@ -80,8 +78,7 @@ class Playbook:
     blast_radius: BlastRadius
     #: The repair sweep this playbook runs on its schedule (`workers/settings.CRON_JOBS`).
     job: str | None = None
-    #: False for a playbook that only opens an incident and pages: money is never moved
-    #: by the healer.
+    #: False for a playbook that only opens an incident and waits for a person.
     automatic: bool = True
     #: False when the playbook also enforces a hard rule, so no switch may stop it.
     pausable: bool = True
@@ -109,44 +106,6 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         pausable=False,
     ),
     Playbook(
-        key="engine_webhooks",
-        title="Call updates from the voice platform",
-        triggers=("engine_webhook_redelivery_failed", "engine_webhook_sweep_incomplete"),
-        action="Re-register, re-enable or resubscribe each agent's call-event endpoint and "
-        "ask the platform to redeliver the last seven days.",
-        verify="The alarm that woke it has not recurred since the repair.",
-        undo="None needed: the endpoint is ours.",
-        max_attempts=3,
-        cooldown_s=20 * 60,
-        blast_radius="platform",
-        job="reconcile_engine_webhooks",
-    ),
-    Playbook(
-        key="workspace_retry",
-        title="Client workspace setup",
-        triggers=("engine_workspace_provisioning_failed",),
-        action="Queue the client's voice-platform workspace again.",
-        verify="The client's workspace is active.",
-        undo="None needed: a workspace is created once and reused.",
-        max_attempts=3,
-        cooldown_s=60 * 60,
-        blast_radius="tenant",
-        job="retry_engine_workspaces",
-    ),
-    Playbook(
-        key="workspace_sweep",
-        title="Client workspace upkeep",
-        triggers=(),
-        action="Resubmit expired business details, check each workspace inherits our voice "
-        "key, forget clones the platform no longer holds.",
-        verify="The sweep finished its walk.",
-        undo="None needed.",
-        max_attempts=1,
-        cooldown_s=24 * 60 * 60,
-        blast_radius="tenant",
-        job="sweep_engine_workspaces",
-    ),
-    Playbook(
         key="kb_drift",
         title="Agent knowledge check",
         triggers=(),
@@ -170,18 +129,6 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         cooldown_s=24 * 60 * 60,
         blast_radius="tenant",
         job="reconcile_engine_numbers",
-    ),
-    Playbook(
-        key="charge_reconcile",
-        title="Call charge comparison",
-        triggers=(),
-        action="Compare what the platform charged per call with what we metered.",
-        verify="The sweep finished its walk.",
-        undo="None needed: it records only.",
-        max_attempts=1,
-        cooldown_s=60 * 60,
-        blast_radius="platform",
-        job="reconcile_engine_charges",
     ),
     # ---- woken by an alarm ------------------------------------------------------------
     Playbook(
@@ -306,18 +253,6 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         blast_radius="platform",
     ),
     Playbook(
-        key=MONEY_REVIEW,
-        title="Money: needs your review",
-        triggers=("engine_charge_mismatch", "engine_charge_unmatched", "engine_call_cost_variance"),
-        action="Open an incident and page. The healer never moves money.",
-        verify="A person resolves the incident.",
-        undo="Not applicable.",
-        max_attempts=0,
-        cooldown_s=24 * 60 * 60,
-        blast_radius="platform",
-        automatic=False,
-    ),
-    Playbook(
         key=STATUS_POST,
         title="Status page notice",
         triggers=(),
@@ -398,7 +333,6 @@ __all__ = [
     "CALL_MISTAKE_FIX",
     "CALL_MISTAKE_SEEN",
     "ENGINE_PLATFORM_OUTAGE",
-    "MONEY_REVIEW",
     "PLAYBOOKS",
     "PLAYBOOK_BY_JOB",
     "PLAYBOOK_BY_KEY",

@@ -61,7 +61,6 @@ from apps.api.healer import (
 )
 from apps.api.healer import status as status_page
 from apps.api.healer.playbooks import (
-    MONEY_REVIEW,
     PLAYBOOK_BY_KEY,
     PLAYBOOKS,
     STATUS_POST,
@@ -762,13 +761,12 @@ class IncidentOut(_Out):
     kind: IncidentKindOut
     #: The playbook's plain title, which groups incidents on the page.
     group: str
-    #: False when the healer never acts on this kind itself (money, a status post).
+    #: False when the healer never acts on this kind itself (a status post).
     automatic: bool
     #: Where it stands, in one plain line (`wording.progress`).
     progress: str
-    #: The healer's own diagnosis of a problem it cannot fix itself (money: which calls
-    #: differ and by what rate), written when it hands the problem over and on each
-    #: re-check; null when it wrote none.
+    #: The healer's own diagnosis of a problem it cannot fix itself, written when it hands
+    #: the problem over and on each re-check; null when it wrote none.
     finding: str | None = None
     #: The healer's draft post-incident summary from its own ledger, written within
     #: `healer_summary_hours` of the incident closing (D-987); null until then.
@@ -852,7 +850,12 @@ async def list_incidents(
 ) -> IncidentsOut:
     rows = await incidents.list_incidents(session, days=days, limit=limit)
     findings = await ledger.latest_findings(
-        session, [i.id for i in rows if i.playbook == MONEY_REVIEW]
+        session,
+        [
+            i.id
+            for i in rows
+            if (book := PLAYBOOK_BY_KEY.get(i.playbook)) is not None and not book.automatic
+        ],
     )
     labels = await _outage_labels(session, rows)
     return IncidentsOut(
