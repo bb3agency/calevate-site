@@ -9,29 +9,36 @@ mirrors this manual for other coding agents.
 ## What this system is (30 seconds)
 
 Clients get AI phone agents (inbound receptionist + outbound campaigns). What carries their calls is
-the **engine**, and `ENGINE` is an operator's console setting: `thinnest`, `bolna`, `pipecat` or `fake`
-(tests only). **Production runs on ThinnestAI, which switches off on 31 Dec 2026.** Bolna and our own
-call loop are built beside it, and the operator's switch must break nothing (D-1097, founder, 2 Dec
-2026, reversing D-639 and D-763). Neither new engine has carried a real call yet: OPERATIONS §2's
-E-series lists what only a real account can prove.
+the **engine**, and `ENGINE` is an operator's console setting: `bolna`, `pipecat` or `fake` (tests
+only). **Production runs on Bolna** (D-1124, founder, 10 Dec 2026); our own call loop is the second
+engine, and the operator's switch between the two must break nothing (D-1097). ThinnestAI, the
+engine before them, was removed end to end by D-1124: its old calls, transcripts, copied recordings,
+bills and leads stay readable from our own database, and nothing calls it any more. What only a real
+account can prove is OPERATIONS §2's E-series.
 
-| | `thinnest` | `bolna` | `pipecat` |
-|---|---|---|---|
-| Runs the call | ThinnestAI, on its own numbers | Bolna, on its numbers or our carrier account | `apps/voice-worker`, on our Plivo or Exotel account, on our server or Pipecat Cloud |
-| **Clear** | Its hearing and voice band, our Gemini | Sarvam hears and speaks, our Gemini | The same |
-| **Studio** | Its hearing, our Gemini, our Cartesia | Sarvam hears, our Gemini, our Cartesia | The same |
-| Knowledge in a call | Its knowledge base | Our own store, by a lookup tool | The same |
-| Set up by | `docs/THINNEST-INTEGRATION.md` | `runbooks/bolna.md` | `runbooks/voice-worker.md`, `runbooks/carriers.md` |
+| | `bolna` | `pipecat` |
+|---|---|---|
+| Runs the call | Bolna, on its numbers or our carrier account | `apps/voice-worker`, on our Plivo or Exotel account, on our server or Pipecat Cloud |
+| **Clear** | Sarvam hears and speaks, our Gemini answers | The same |
+| **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks | The same |
+| Knowledge in a call | Our own store, by a lookup tool | The same |
+| Set up by | `runbooks/bolna.md` | `runbooks/voice-worker.md`, `runbooks/carriers.md` |
+
+`docs/ENGINE-PARITY.md` lists, feature by feature, what works on each engine and what is absent.
 
 On every engine:
 
 - **An existing object goes back to the engine that made it.** Handles read `bolna:<id>` and
-  `pipecat:<tenant>:<id>`; ThinnestAI's and `fake`'s carry no name (`engine_scope.py`). Use
-  `get_engine()` for NEW work only, and `engine_for(handle)` for anything we already hold.
-- **An operator attests what a minute costs us**, never a constant. On our own keys
-  (`calevate_shared.config.OWN_KEY_ENGINES`) the rungs are `studio` (Clear) and `byok_llm_voice`
-  (Studio), beside the vendors' published parts (`billing/own_stack_costs.py`); Gemini tokens and
-  Cartesia characters are metered apart.
+  `pipecat:<tenant>:<id>`; `fake`'s carry no name (`engine_scope.py`). Use `get_engine()` for NEW
+  work only, and `engine_for(handle)` for anything we already hold. A stored handle with neither
+  prefix, outside a `fake` deployment, is ThinnestAI's: it resolves to no adapter
+  (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so code that would hang up, read,
+  publish over, release or delete through a vendor skips it and leaves or closes the record in our
+  own books, never raising at a user.
+- **An operator attests what a minute costs us**, never a constant. Both engines run on our own keys
+  (`calevate_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
+  (`billing/engine_minutes.py`), beside the vendors' published parts (`billing/own_stack_costs.py`);
+  Gemini tokens and Cartesia characters are metered apart.
 - **Knowledge belongs to the client** and every agent of that client carries it (D-689).
 - **Outbound needs no DLT** (D-692): a verified KYC record (manual review or DigiLocker, Aadhaar or
   PAN) and an accepted no-cold-calls pledge. Inbound is never gated.
@@ -41,23 +48,6 @@ On every engine:
   without waiting for CI, so never push there without the founder's say-so for that push.
 - A bad release is rolled back by redeploying the previous image, and a bad engine by switching back
   (`runbooks/engine-switch.md`).
-
-On ThinnestAI only, with the detail in `docs/THINNEST-INTEGRATION.md`:
-
-- **One customer workspace per client (D-693, §3b).** Its agents, calls, numbers, contacts and
-  do-not-call list live there (`Thinnest-Workspace: org_…`), resolved only by
-  `tenancy/engine_workspace.resolve_workspace` and sent only by
-  `engine/thinnest_workspace.workspace_headers`; handles read `<id>@<org_…>`. The developer workspace
-  holds our account, the voice catalogue and free-trial agents. Never fall back to it for a client's
-  resource.
-- **Every agent states `byok`** (§4a, §4b); the adapter refuses one that does not
-  (`engine_agent_byok_unstated`), because the vendor's default is `workspace`. Clear is `llm` and Studio
-  `llm_voice`; while `thinnest_own_model` is off they are `off` and `voice`.
-- **Our Cartesia key** is switched on in the developer workspace and in the workspace of each paying
-  client that uses Studio, after every agent that would follow it is set apart (D-727,
-  `agents/studio_voices`). An hourly check repairs drift.
-- **The Clear voice band** is the console setting `thinnest_clear_voice_band`; admin screens call the
-  bands "ThinnestAI Premium band" and "ThinnestAI Studio band".
 
 ### Language models outside the call
 
@@ -174,9 +164,10 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
    `packages/shared/tests/engine_conformance/`; the guarded set is `pyproject.toml`'s
    `forbidden_modules` under `[tool.importlinter]` (named, not copied, so prose cannot drift
    from it).
-3. **voice-runtime discipline**: it receives the engine's webhooks (ThinnestAI signs them,
-   `signed_intake.py`; Bolna and the phone carriers do not, so `engine_intake.verify_source` checks
-   the secret in the address we gave them). Handlers verify authenticity per engine (HMAC where the engine signs;
+3. **voice-runtime discipline**: it receives the engine's webhooks and the phone carriers'
+   callbacks. Bolna and the carriers sign nothing, so `engine_intake.verify_source` checks the
+   secret in the address we gave them, and the call is read back before it is believed; our own
+   loop signs what it reports. Handlers verify authenticity per engine (HMAC where the engine signs;
    an unsigned engine gets execution-id dedupe, payloads as hints, poller as truth — TRD §5),
    ack < 500ms, defer all real work to ARQ. No heavy imports, no synchronous LLM calls, no DB
    writes beyond the minimal event row. Never couple its deploy to `api` changes.
@@ -538,8 +529,7 @@ passes its own test.
 ## Domain vocabulary (use these exact terms)
 
 tenant/organization (client business) · agent (a configured voice AI) · engine (the voice
-runtime `ENGINE` selects for new work; ThinnestAI in production) · workspace (a client's ThinnestAI
-customer workspace, D-693) · Clear/Studio (the two voice rungs clients see) · extraction
+runtime `ENGINE` selects for new work; Bolna in production) · Clear/Studio (the two voice rungs clients see) · extraction
 schema (per-agent field list driving CRM columns) · T0–T4 (RAG tiers, TRD §6) · PE/TM (DLT
 Principal Entity = client, Telemarketer = Calevate) · 140/160-series (promotional vs service
 number classes) · compliance gate (campaign launch blocker) · big red switch (global
