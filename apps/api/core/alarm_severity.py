@@ -1010,9 +1010,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Rows of caller data that a DPDP erasure structurally CANNOT reach. An erasure that
     # reports success and leaves personal data behind is the worst shape a §12 failure has.
     "caller_subject_key_unreachable": "page",
-    # Both refuse a dial before it leaves, so nothing is lost and the contact keeps its
-    # place; sustained `carrier_lines_busy` means the account's line count is too small.
-    "carrier_dial_precondition_failed": "attention",
+    # Refuses a dial before it leaves, so nothing is lost and the contact keeps its place;
+    # sustained, it means the account's line count is too small.
     "carrier_lines_busy": "attention",
     # The auto-healer (D-701). A sustained dip is already being repaired and the client
     # told, so it is read on the board; a broken line, a platform outage, a relapse, a hold
