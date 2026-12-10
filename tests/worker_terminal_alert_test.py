@@ -157,6 +157,21 @@ def test_an_unregistered_job_name_reaches_an_operator(
     assert detail is not None and "some_job" in detail
 
 
+@pytest.mark.parametrize("name", ["push_engine_dnc", "cron:sweep_engine_workspaces"])
+def test_a_job_of_a_retired_name_is_dropped_with_a_log_line_not_an_alarm(
+    attached: logging.Logger,
+    alerts: list[tuple[str, str, str | None]],
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+) -> None:
+    """A job the release before queued under a name this one no longer runs (D-1124): arq
+    drops it once, and nobody is paged for a deploy doing what it was meant to."""
+    with caplog.at_level(logging.INFO):
+        attached.warning("job %s, function %r not found", f"{name}:abc123", name)
+    assert alerts == []
+    assert any(record.msg == "retired_job_dropped" for record in caplog.records)
+
+
 def test_an_exhausted_retry_ladder_reaches_an_operator(
     attached: logging.Logger, alerts: list[tuple[str, str, str | None]]
 ) -> None:
