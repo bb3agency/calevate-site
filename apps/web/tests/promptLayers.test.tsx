@@ -50,13 +50,12 @@ describe("what the agent is told", () => {
   it("shows the rest of what a publish sends, read-only", async () => {
     await render(agentPromptLayers());
     expect(await screen.findByRole("heading", { level: 4, name: "First words" })).toBeTruthy();
-    for (const name of ["Settings", "Tools and actions", "Knowledge"]) {
+    for (const name of ["Settings", "Tools and actions"]) {
       expect(screen.getByRole("heading", { level: 4, name })).toBeTruthy();
     }
     expect(screen.getByText("600 s")).toBeTruthy();
     expect(screen.getByText("Hand over to a person")).toBeTruthy();
     expect(screen.getByText("save_order")).toBeTruthy();
-    expect(screen.getByText("Menu")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 

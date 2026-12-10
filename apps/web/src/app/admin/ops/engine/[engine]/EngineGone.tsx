@@ -9,11 +9,10 @@ import { useEngineGone, useLeftOnEngine, type EngineLeft } from "@/lib/api/engin
 import type { SwitchEngine } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
-/** `2 agents, 3 documents and 1 number`, leaving out what there is none of. */
+/** `2 agents and 1 number`, leaving out what there is none of. */
 function listed(left: EngineLeft): string {
   const parts = [
     left.routes > 0 && formatCountOf(left.routes, "agent"),
-    left.documents > 0 && formatCountOf(left.documents, "document"),
     left.numbers > 0 && formatCountOf(left.numbers, "number"),
   ].filter((part): part is string => part !== false);
   const last = parts.pop() ?? "";
@@ -33,7 +32,7 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
   });
   const [asking, setAsking] = useState(false);
   const held = left.data;
-  if (!held || held.working + held.routes + held.documents + held.numbers === 0) return null;
+  if (!held || held.working + held.routes + held.numbers === 0) return null;
   const inUse = held.working > 0;
   return (
     <section className="space-y-3" aria-labelledby="engine-gone">

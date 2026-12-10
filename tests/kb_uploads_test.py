@@ -587,13 +587,6 @@ async def test_removing_an_upload_withdraws_the_vendors_copy_and_then_the_bytes(
                 text("SELECT count(*) FROM kb_uploads WHERE id = :u"), {"u": row["id"]}
             )
         ).scalar() == 0
-    async with untenanted_session() as session:
-        assert (
-            await session.execute(
-                text("SELECT count(*) FROM engine_kb_routes WHERE source_id = :s"),
-                {"s": row["source_id"]},
-            )
-        ).scalar() == 0, "a claim on a vendor object outlived the object"
     # THE CLIENT'S DOCUMENT, not the whole bucket, and the narrowing is D-599's doing.
     # Removing the last source empties this agent's live corpus, which re-freezes it as an
     # EMPTY knowledge pack under `knowledge-packs/` (`kb/pack.refresh_published_pack`) —

@@ -36,8 +36,7 @@ styles and markup dropped, block elements turned into paragraph breaks.
 
 No document text reaches a log (hard rule 6): ids, counts and codes only. A failure lands on
 the row as `read_state = 'failed'` with a sentence the client can act on. It never blocks a
-link's publish, which goes as its address; a PDF with no words is withheld from the agents
-(`kb.service._withheld_from_engine`) until "Read it again" finds some.
+publish; a PDF with no words gives the agents nothing until "Read it again" finds some.
 """
 
 from __future__ import annotations

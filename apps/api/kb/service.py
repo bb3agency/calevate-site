@@ -1,7 +1,7 @@
 """KB ingestion, approval and publish (FLOWS §7).
 
     account member submits TEXT → chunk → approved on submission → outbox
-    `publish_kb_source` → version bump → engine KB sync → T0 recompilation → live.
+    `publish_kb_source` → version bump → our search projection → T0 recompilation → live.
     Anyone else's submission → `pending_approval` → admin approves → published the same
     way, queued by the approval (`kb.uploads.approve_and_publish`; approved means live,
     D-951).
@@ -9,9 +9,9 @@
 
 "TEXT", and only text: `SUPPORTED_SUBMISSION_KINDS` below refuses a document or a URL by
 name rather than accepting one and quietly chunking whatever was pasted beside it. There
-is no verification step after `live` either, and FLOWS §7 now says why — we cannot ask the
-engine's knowledge base a question, so "3 canned questions answered from new content" is a
-live PSTN call (pilot gate 8), never a step this function could run.
+is no verification step after `live` either: "3 canned questions answered from new
+content" (FLOWS §7) is a live PSTN call (pilot gate 8), never a step this function could
+run.
 
 WHO IS REVIEWED (D-658). What the account's own people add — the owner, and staff the
 owner let curate (`kb/curation.goes_live_without_review`) — is approved on submission and
@@ -22,12 +22,9 @@ operator, an intake seed, a changed page an operator linked) still lands
 invisible-character refusal, the size ceilings, the chunker — run on every path either way.
 
 WHOSE KNOWLEDGE (D-689). A source belongs to the CLIENT, and every agent of the client
-answers from it: T0 is compiled for each agent from the same live
-set, and on an engine that keeps knowledge per vendor agent each source is one copy per
-vendor agent (`engine_kb_routes`, one claim per source and holder: the agent's own vendor
-agent, one arm of its running script test, D-806, or its test copy, D-964), fanned out at
-publish and caught up when an agent, an arm or a copy is published later
-(`converge_agent_knowledge`).
+answers from it: T0 is compiled for each agent from the same live set, and a call looks
+anything else up in our own store (`kb_chunks`, through the `search_knowledge` tool). No
+engine keeps a copy of its own.
 
 Chunking is paragraph-aware with a size cap rather than a fixed window: KB answers are
 read aloud, and a chunk cut mid-sentence becomes a sentence the agent says badly.
@@ -35,46 +32,25 @@ read aloud, and a chunk cut mid-sentence becomes a sentence the agent says badly
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Iterable
-from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-from calevate_shared.config import EngineName
-from calevate_shared.engine import AgentConfig, KBSourceRef, VoiceEngine
 from calevate_shared.invisible_text import TAG_BLOCK
-from calevate_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.engine_moves import kept_ref
-from apps.api.agents.languages import client_language_tags
 from apps.api.agents.llm_tiers import client_model_label
 from apps.api.agents.t0 import KnowledgeFact, recompile_t0
-from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
-from apps.api.engine import acting_for, engine_for, engine_named, get_engine, in_reach
-from apps.api.engine.capabilities import ENGINE_KB_LINK_UNREADABLE
 from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
-from apps.api.kb.pdf_render import (
-    FONT_SCRIPTS,
-    ApprovedChunk,
-    EmptyKnowledgeError,
-    KnowledgePdfError,
-    KnowledgePdfTooLargeError,
-    RenderedKnowledgePdf,
-    UnrenderableTextError,
-    render_knowledge_pdf,
-)
 from apps.api.kb.structured_text import (
     MAX_INSTRUCTION_CHARS,
     MAX_INSTRUCTIONS,
@@ -129,7 +105,7 @@ PUBLISH_KB_SOURCE_JOB: Final = "publish_kb_source"
 #: `U+202E RIGHT-TO-LEFT OVERRIDE` and its relatives reorder a run VISUALLY while leaving
 #: the stored order untouched, so "Refunds are ‮never‬ given" is read one way by whoever
 #: reads the preview and spoken the other way by the agent. Every other consumer of this text
-#: — the [T0 FACTS] block the agent actually speaks from, the engine document, the dashboard
+#: — the [T0 FACTS] block the agent actually speaks from, our search, the dashboard
 #: copilot's quotation — takes the logical order.
 #:
 #: THE FOUR GROUPS, AND WHY EACH IS IN:
@@ -193,10 +169,7 @@ def _reject_invisible_characters(value: str, *, field: str) -> None:
 
     It is checked at `submit_source` — the ONE door into `kb_sources` — so the property
     holds for the form, the copilot's propose-knowledge tool, the knowledge-gap teaching
-    path and the intake seeder without any of them knowing about it. `kb/pdf_render.py`
-    refuses most of these a second time as a side effect of the font's cmap, which is a
-    real backstop and a WRONG diagnosis ("the font cannot render this") for a reviewer who
-    was shown one sentence and asked to approve another.
+    path and the intake seeder without any of them knowing about it.
     """
     found = sorted({ord(ch) for ch in value} & _FORBIDDEN_CODEPOINTS)
     if not found:
@@ -256,8 +229,7 @@ def chunk_text(body: str) -> list[str]:
         # unconditionally is what used to append `buffer` while `buffer` was the empty
         # string: a paragraph of 699 or 700 characters arriving on an empty buffer took
         # the else branch and wrote a zero-length chunk into `kb_documents`, which the
-        # preview then showed the reviewer as an empty box and the publish pushed to the
-        # engine as a blank document.
+        # preview then showed the reviewer as an empty box.
         candidate = f"{buffer}\n\n{paragraph}" if buffer else paragraph
         if len(candidate) <= MAX_CHUNK_CHARS:
             buffer = candidate
@@ -626,8 +598,8 @@ async def submit_source(
     AUTO-APPROVED submission enqueues that publish through the outbox in this transaction
     (`PUBLISH_KB_SOURCE_JOB`), so the version and the promise to publish it commit or roll
     back together. The publish is a job and not a call here because it takes the tenant's
-    knowledge lock and, on an engine with a hosted knowledge base, makes vendor calls budgeted
-    in minutes — not something a request handler holds open.
+    knowledge lock and recompiles every agent's prompt, which may republish live agents —
+    not something a request handler holds open.
 
     A kind we cannot ingest is refused BEFORE anything is written — see
     `SUPPORTED_SUBMISSION_KINDS` for why the alternative (accept it, chunk the pasted
@@ -936,7 +908,7 @@ async def preview(session: AsyncSession, source_id: UUID) -> list[dict[str, Any]
         )
     ).all()
     # `section` and `body` let a screen print each chunk under its heading once, instead of
-    # the heading line `with_title` put at the top of every chunk for the engine's search.
+    # the heading line `with_title` put at the top of every chunk for search.
     # THE GLOSS IS SHOWN AND IT IS SHOWN AS A MACHINE'S WORK. `gloss_model` travels with it
     # so the screen can say WHICH model tier wrote it rather than asserting "machine-generated"
     # as a convention the API merely hopes the client honours. A reviewer who can see it can
@@ -1005,49 +977,20 @@ async def reject_source(session: AsyncSession, *, source_id: UUID, reason: str) 
     )
 
 
-#: Publish refusals that only an edit of the wording can clear: rendering is a pure function
-#: of the approved chunks, so re-driving the same version refuses the same way for ever.
-PUBLISH_REFUSALS_NEEDING_AN_EDIT: Final[frozenset[str]] = frozenset({"kb_render_refused"})
-
-
-async def refuse_at_publish(session: AsyncSession, *, source_id: UUID, reason: str) -> bool:
-    """Close an approved, never-live version whose publish was refused on its own words.
-
-    `rejected` with the refusal as `rejection_reason`, which is what the client's attention
-    list shows (`crm/attention.knowledge_waiting`); the sweep reads only `approved`, so it
-    stops re-driving a version that cannot go live, and a corrected submission is a new
-    version as after any rejection. Only a version that never went live: a live one keeps
-    serving whatever a later publish attempt says.
-    """
-    return await transition_status(
-        session,
-        table="kb_sources",
-        entity="Knowledge source",
-        row_id=source_id,
-        to_status="rejected",
-        from_statuses=("approved",),
-        extra_set="rejection_reason = :reason",
-        visible_where="NOT is_active AND published_at IS NULL",
-        params={"reason": reason[:500]},
-    )
-
-
 def upload_reaches_agents(*, source_kind: str, read_state: str | None) -> bool:
-    """Does what this upload says reach the agents (D-868)? Every converted kind's text is
-    what they are sent; a PDF's words once we have read them (`kb_read`), since the platform
-    takes text and not files; a link always, because it is sent as its address and the
-    platform fetches the page itself. A link the platform could not read is an `error` on
-    the row, which every screen shows ahead of this."""
+    """Does what this upload says reach the agents (D-868)? Every converted kind's text
+    does; a PDF's words once we have read them (`kb_read`); a link's read copy always, through
+    our search (`kb_chunks`). A link we could not read is an `error` on the row, which every
+    screen shows ahead of this."""
     if source_kind == "pdf":
         return read_state == READ_READY
     return True
 
 
-#: The source's words are what the agents are sent: everything but a link, whose read copy
-#: is ours (the reader, Pip, search) while the agent answers from the page the platform
-#: fetched (D-868). One predicate for every delivery read, so the engine document and the
-#: T0 block cannot disagree about what an agent was given; spelled once per alias it is
-#: joined on. A PDF needs no clause: its chunks exist only once its words were read.
+#: The sources whose words are compiled into the agents' T0 block: everything but a link,
+#: whose read copy is reached through our search instead (D-868). One predicate for every
+#: such read, spelled once per alias it is joined on. A PDF needs no clause: its chunks
+#: exist only once its words were read.
 _DELIVERED_HEAD = (
     "NOT EXISTS (SELECT 1 FROM kb_uploads ku WHERE ku.source_kind = 'url' AND ku.source_id = "
 )
@@ -1055,642 +998,17 @@ _DELIVERED_BY_DOCUMENT = _DELIVERED_HEAD + "d.source_id)"
 _DELIVERED_BY_SOURCE = _DELIVERED_HEAD + "s.id)"
 
 
-async def _chunks_of(session: AsyncSession, source_id: UUID) -> list[str]:
-    """The approved chunks of one source, in reading order — one engine document. Empty
-    for a link, which is sent as its address (`_DELIVERED_HEAD`)."""
-    rows = (
-        await session.execute(
-            text(
-                "SELECT d.content FROM kb_documents d WHERE d.source_id = :sid AND "
-                f"{_DELIVERED_BY_DOCUMENT} ORDER BY d.idx"
-            ),
-            {"sid": source_id},
-        )
-    ).scalars()
-    return [str(chunk) for chunk in rows]
-
-
-def _withheld_from_engine(
-    engine: VoiceEngine,
-    text_sent: str,
-    *,
-    source_id: UUID,
-    url: str | None = None,
-    agent_id: UUID | None = None,
-) -> bool:
-    """Is this source NOT attached, because the engine could hold nothing of it?
-
-    On a text-only knowledge base (`EngineCapabilities.kb_text_only`) a PDF with no words we
-    could read has no text, and attaching it would post a blank document named after the
-    client's file. Such a source is skipped, not failed: the publish goes on, and a copy an
-    agent already holds is withdrawn as a stale one is. Once "Read it again" finds words, the
-    next publish or catch-up attaches it. Every path that hands a source to `attach_kb` asks
-    this, so they cannot disagree.
-    """
-    if engine.capabilities.kb_can_hold(text_sent, url=url):
-        return False
-    log.info(
-        "kb_source_withheld_no_text",
-        extra={"source_id": str(source_id), "agent_id": str(agent_id) if agent_id else None},
-    )
-    return True
-
-
-#: Links the platform refused as unreadable (`ENGINE_KB_LINK_UNREADABLE`, recorded on the row
-#: as `error`): the catch-up does not post a page that answered 422 again on every sweep.
-_REFUSED_LINKS_SQL = (
-    "SELECT source_id FROM kb_uploads WHERE source_id = ANY(:ids) AND source_kind = 'url' "
-    "AND ingest_status = 'error'"
-)
-
-
-async def _refused_links(session: AsyncSession, source_ids: Iterable[UUID]) -> set[UUID]:
-    """The links among `source_ids` the platform refused. Not attached again by the
-    catch-up; a copy an agent already holds stays, since it was readable when fetched."""
-    rows = await session.execute(text(_REFUSED_LINKS_SQL), {"ids": list(source_ids)})
-    return {UUID(str(sid)) for sid in rows.scalars()}
-
-
-async def _withheld_sources(
-    session: AsyncSession, engine: VoiceEngine, source_ids: Iterable[UUID]
-) -> set[UUID]:
-    """The sources among `source_ids` the engine could hold nothing of, by the same rule
-    as `_withheld_from_engine`. Not logged per source: the catch-up asks on every pass,
-    and a settled agent must not log the same PDF every sweep."""
-    withheld: set[UUID] = set()
-    if not engine.capabilities.kb_text_only:
-        return withheld
-    for source_id in source_ids:
-        chunks = await _chunks_of(session, source_id)
-        url = await _link_of(session, source_id)
-        if not engine.capabilities.kb_can_hold("\n\n".join(chunks), url=url):
-            withheld.add(source_id)
-    return withheld
-
-
-async def _link_of(session: AsyncSession, source_id: UUID) -> str | None:
-    """The page a link source is sent as, or None for every other source."""
-    value = (
-        await session.execute(
-            text(
-                "SELECT source_url FROM kb_uploads WHERE source_id = :sid AND source_kind = 'url'"
-            ),
-            {"sid": source_id},
-        )
-    ).scalar()
-    return str(value) if value else None
-
-
-def _engine_name() -> str:
-    """WHICH vendor account holds the object this claim names — recorded, never keyed on.
-
-    The engine being acted on (`get_engine()`), not `agents.engine`: the adapter that actually
-    performed an attach is this one, which after an engine switch may not be the selected one
-    (`acting_for` around each holder, D-1097).
-    `engine_agent_routes` is written from the same value (`agents/service.py`).
-
-    IT IS DELIBERATELY NOT PART OF ANY LOOKUP, and that is a decision rather than an
-    omission. The reads below ask "what is this source filed as on this agent", never "on
-    engine X" — one source holds at most one vendor object per agent, which is what
-    `uq_engine_kb_routes_source_agent` states — and a lookup keyed on this string would strand
-    every existing claim the day an adapter is renamed or the setting moves, silently, in
-    the direction that loses a client's knowledge. What the column is FOR is the orphan
-    sweep, which must know which account's listing to compare a claim against.
-    """
-    return get_engine().name
-
-
-#: Every per-source read of the claim table JOINs `kb_sources`, and that join is the
-#: TENANCY, not decoration.
-#:
-#: `engine_kb_routes` is globally readable on purpose — the orphan question ("which
-#: objects on this account does no tenant of ours claim?") cannot be asked any other way
-#: (migration `f1c9e0a73b46`). But possession of a handle IS possession of another
-#: client's knowledge: the vendor's namespace is flat, one account holds every tenant's
-#: documents, and the handle is what deletes one. So the reads that answer "what is MY
-#: source filed as" go through `kb_sources`, which is FORCE-RLS'd — a session scoped to
-#: another tenant, or to none, sees no source row and therefore no handle, which is
-#: exactly the visibility the JSONB key had. `tests/kb_isolation_test.py` and
-#: `tests/kb_drift_reconciliation_test.py` pin both halves; the drift sweep DEPENDS on
-#: the untenanted read answering empty rather than the platform's whole handle set.
-_ROUTE_JOIN = "FROM engine_kb_routes r JOIN kb_sources s ON s.id = r.source_id WHERE "
-
-#: The claims of ONE holder: the agent's own vendor agent (`variant_id` and `inbound_line_id`
-#: NULL, `test_copy` false), one arm of its script test (D-806), its test copy (`test_copy`,
-#: D-964), or one of its inbound lines (`inbound_line_id`, D-997). Every per-holder read and
-#: write spells it this way, with its parameters from `_holder`.
-_HOLDER = (
-    "r.agent_id = :aid AND r.variant_id IS NOT DISTINCT FROM CAST(:vid AS uuid) "
-    "AND r.test_copy = :copy AND r.inbound_line_id IS NOT DISTINCT FROM CAST(:lid AS uuid) "
-    "AND r.campaign_id IS NOT DISTINCT FROM CAST(:camp AS uuid)"
-)
-
-
-def _holder(
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> dict[str, Any]:
-    """The bind parameters of `_HOLDER`, built in one place so a holder column added later is
-    bound at every call site at once."""
-    return {
-        "aid": agent_id,
-        "vid": variant_id,
-        "copy": test_copy,
-        "lid": inbound_line_id,
-        "camp": campaign_id,
-    }
-
-
-@dataclass(frozen=True, slots=True)
-class HeldDocument:
-    name: str
-    kind: str
-
-
-#: The most documents one holder's list shows; the count beside it is the whole number.
-HELD_DOCUMENTS_SHOWN: Final = 100
-
-
-async def held_documents(
-    session: AsyncSession,
-    *,
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> tuple[int, tuple[HeldDocument, ...]]:
-    """The knowledge documents one holder's engine agent has attached, as our routes record
-    them: how many, and the first `HELD_DOCUMENTS_SHOWN` by name. Tenant session."""
-    params = _holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id)
-    total = (
-        await session.execute(text(f"SELECT count(*) {_ROUTE_JOIN} {_HOLDER}"), params)
-    ).scalar_one()
-    rows = (
-        await session.execute(
-            text(f"SELECT s.name, s.kind {_ROUTE_JOIN} {_HOLDER} ORDER BY s.name, s.id LIMIT :n"),
-            {**params, "n": HELD_DOCUMENTS_SHOWN},
-        )
-    ).all()
-    return int(total), tuple(HeldDocument(name=str(r[0]), kind=str(r[1])) for r in rows)
-
-
-async def _engine_kb_ref(
-    session: AsyncSession,
-    source_id: UUID,
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    *,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> str | None:
-    """The engine's handle for this source's copy on ONE holder, or None if nothing of ours
-    is attached there. See `_remember_engine_kb_ref` for why it lives where it lives."""
-    value = (
-        await session.execute(
-            text(f"SELECT r.engine_kb_ref {_ROUTE_JOIN} r.source_id = :sid AND {_HOLDER}"),
-            {
-                "sid": source_id,
-                **_holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-            },
-        )
-    ).scalar()
-    return str(value) if value else None
-
-
-@dataclass(frozen=True, slots=True)
-class KbRoute:
-    """One recorded copy of a source: its holder and the vendor's handle for it."""
-
-    agent_id: UUID
-    #: The experiment arm holding the copy, or None for the agent's own vendor agent.
-    variant_id: UUID | None
-    handle: str
-    #: True when the agent's test copy holds it (D-964).
-    test_copy: bool = False
-    #: The inbound line whose engine agent holds it (D-997).
-    inbound_line_id: UUID | None = None
-    #: The campaign whose engine agent holds it (D-1003).
-    campaign_id: UUID | None = None
-
-
-async def _routes_of_source(session: AsyncSession, source_id: UUID) -> list[KbRoute]:
-    """Every recorded copy of this source, agents' own first, in agent order."""
-    rows = (
-        await session.execute(
-            text(
-                "SELECT r.agent_id, r.variant_id, r.engine_kb_ref, r.test_copy, "
-                f"r.inbound_line_id, r.campaign_id {_ROUTE_JOIN} r.source_id = :sid "
-                "ORDER BY r.agent_id, r.variant_id NULLS FIRST, r.test_copy, "
-                "r.inbound_line_id NULLS FIRST, r.campaign_id NULLS FIRST"
-            ),
-            {"sid": source_id},
-        )
-    ).all()
-    return [
-        KbRoute(
-            agent_id=UUID(str(row[0])),
-            variant_id=UUID(str(row[1])) if row[1] is not None else None,
-            handle=str(row[2]),
-            test_copy=bool(row[3]),
-            inbound_line_id=UUID(str(row[4])) if row[4] is not None else None,
-            campaign_id=UUID(str(row[5])) if row[5] is not None else None,
-        )
-        for row in rows
-    ]
-
-
-async def _engine_kb_digest(
-    session: AsyncSession,
-    source_id: UUID,
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    *,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> str | None:
-    """The content digest of the document we last uploaded for this source to ONE agent.
-
-    THE IDEMPOTENCY KEY (D-488), and it is stored rather than recomputed because the two
-    questions are different: recomputing tells us what the CURRENT chunks render to,
-    while this tells us what the engine was actually HANDED. A publish is a no-op at the
-    vendor only when those two agree AND the handle they produced is still attached.
-
-    Why it is needed at all: `attach_kb` is a CREATE on every engine this port
-    describes — none of them offers an update — so each call mints a new object and
-    de-duplicates nothing (the vendor evidence for the one we run on is cited in
-    `apps/api/engine/`, which is the only place it may be named). A double-clicked
-    Publish, a retry after a timeout, or FLOWS §7's rollback onto the version already
-    live would each upload a second identical document, bill for it, and overwrite the
-    only handle that could have removed the first.
-    """
-    value = (
-        await session.execute(
-            text(f"SELECT r.digest {_ROUTE_JOIN} r.source_id = :sid AND {_HOLDER}"),
-            {
-                "sid": source_id,
-                **_holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-            },
-        )
-    ).scalar()
-    return str(value) if value else None
-
-
-async def _remember_engine_kb_ref(
-    session: AsyncSession,
-    source_id: UUID,
-    agent_id: UUID,
-    engine_kb_ref: str | None,
-    *,
-    digest: str | None = None,
-    variant_id: UUID | None = None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> None:
-    """Record (or clear) the engine's handle for a source's copy on one holder.
-
-    ONE ROW PER (SOURCE, HOLDER). A source belongs to the tenant and every agent answers from
-    it (D-689), and on an engine whose knowledge is per agent (the engine before Bolna; no
-    engine of ours keeps knowledge now, `_keeps_knowledge`) that is one vendor document on
-    each vendor agent: the agent's own, each arm of its running script test, which is a
-    vendor agent of its own (`variant_id`, D-806), its test copy (`test_copy`, D-964), and
-    each of its inbound lines (`inbound_line_id`, D-997).
-    The primary key is still the vendor handle, so two rows can never claim one vendor
-    object.
-
-    **IT USED TO LIVE IN `kb_documents.meta ->> 'engine_kb_ref'` AND NOW HAS A TABLE
-    (D-519, migration `f1c9e0a73b46`).** The old home was the one the KB migration
-    designated for provider-side ids and it cost no migration, which is why it was
-    chosen; three properties it cannot have are what moved it, and the third is the one
-    that matters:
-
-    * it was UNINDEXED — every read walked `kb_documents`, one row per chunk per version,
-      for at most one string;
-    * nothing enforced UNIQUENESS, so two sources could record one handle and a detach
-      would delete a vendor object another source still pointed at;
-    * `kb_documents` is FORCE-RLS'd, so "which objects on this account does no tenant of
-      ours claim" — the question that decides whether a client's document is reachable by
-      any erasure path at all — could not be asked of it from anywhere. We run ONE engine
-      account for every tenant and the vendor's knowledge base is an ACCOUNT-level object
-      with no owner field, so that question is the whole safety story, and it needed a
-      globally readable claim. `engine_agent_routes` is the same shape for the same
-      reason.
-
-    The digest travels with the handle rather than staying behind: it is a fact about the
-    VENDOR's copy — the bytes that handle was minted from — not about our chunks.
-
-    Clearing on detach is not tidiness: a handle left behind after the engine copy is
-    gone is a handle a later publish would try to delete, and that publish would then
-    refuse for a reason that is no longer true. The whole row goes, because a claim on a
-    vendor object we no longer believe exists is exactly what the orphan sweep must not
-    see (`kb/orphans.py`).
-
-    `tenant_id` is SELECTed from `kb_sources` and the agent is JOINed on the same tenant
-    rather than trusted, and an arm JOINed through its experiment onto that agent (a test
-    copy through `agent_test_copies`, a line through `inbound_lines`), so the claim can only
-    ever name the tenant that owns the source and one of that tenant's agents — under RLS a
-    session scoped elsewhere selects no row and writes nothing, rather than attributing a
-    vendor object to the wrong client.
-    """
-    if engine_kb_ref is None:
-        await session.execute(
-            text(f"DELETE FROM engine_kb_routes r WHERE r.source_id = :sid AND {_HOLDER}"),
-            {
-                "sid": source_id,
-                **_holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-            },
-        )
-        return
-    await session.execute(
-        text(
-            "INSERT INTO engine_kb_routes (engine, engine_kb_ref, tenant_id, agent_id, "
-            "variant_id, test_copy, inbound_line_id, campaign_id, source_id, digest, "
-            "created_at, updated_at) "
-            "SELECT :engine, :ref, s.tenant_id, a.id, CAST(:vid AS uuid), :copy, "
-            "CAST(:lid AS uuid), CAST(:camp AS uuid), s.id, :digest, now(), now() "
-            "FROM kb_sources s JOIN agents a ON a.id = :aid AND a.tenant_id = s.tenant_id "
-            "WHERE s.id = :sid AND (CAST(:vid AS uuid) IS NULL OR EXISTS ("
-            "  SELECT 1 FROM prompt_experiment_variants v "
-            "  JOIN prompt_experiments e ON e.id = v.experiment_id "
-            "  WHERE v.id = CAST(:vid AS uuid) AND e.agent_id = a.id)) "
-            "AND (NOT :copy OR EXISTS ("
-            "  SELECT 1 FROM agent_test_copies c WHERE c.agent_id = a.id)) "
-            "AND (CAST(:lid AS uuid) IS NULL OR EXISTS ("
-            "  SELECT 1 FROM inbound_lines l WHERE l.id = CAST(:lid AS uuid) "
-            "  AND l.agent_id = a.id AND l.tenant_id = a.tenant_id)) "
-            "AND (CAST(:camp AS uuid) IS NULL OR EXISTS ("
-            "  SELECT 1 FROM campaigns g WHERE g.id = CAST(:camp AS uuid) "
-            "  AND g.agent_id = a.id AND g.tenant_id = a.tenant_id)) "
-            # The (source, holder) pair keeps its claim and re-points it: a republish mints a
-            # new vendor object, and the row that named the old one must now name the new
-            # one. A DIFFERENT pair claiming a handle this one already holds violates the
-            # primary key and raises, which is the point of the constraint.
-            "ON CONFLICT (source_id, agent_id, variant_id, test_copy, inbound_line_id, "
-            "campaign_id) "
-            "DO UPDATE SET "
-            "engine = EXCLUDED.engine, engine_kb_ref = EXCLUDED.engine_kb_ref, "
-            "digest = EXCLUDED.digest, updated_at = now()"
-        ),
-        {
-            "sid": source_id,
-            **_holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-            "ref": engine_kb_ref,
-            "digest": digest,
-            "engine": _engine_name(),
-        },
-    )
-
-
-async def _approved_chunks_of(
-    session: AsyncSession, source_id: UUID, *, source_name: str
-) -> list[ApprovedChunk]:
-    """The rows `render_knowledge_pdf` renders, in reading order.
-
-    Separate from `_chunks_of`, which answers a different question: that one returns the
-    TEXT for the engines whose knowledge base ingests prose, and this one returns the
-    renderer's row type, which carries `idx` (so a retrieved marker points back at a
-    chunk) and the approval flags the renderer re-asserts for itself.
-    """
-    rows = (
-        await session.execute(
-            text("SELECT idx, content FROM kb_documents WHERE source_id = :sid ORDER BY idx"),
-            {"sid": source_id},
-        )
-    ).all()
-    return [
-        ApprovedChunk(
-            source_id=source_id,
-            source_name=source_name,
-            idx=int(idx),
-            content=str(content),
-            # BOTH TRUE, AND STATED RATHER THAN READ, because at this point in a publish
-            # the row's own `is_active` is still FALSE on every first publish — line
-            # 1340 sets it, and that is AFTER the attach this document is being rendered
-            # for. Passing the column would refuse every first publish of every source.
-            # What these two flags mean to the renderer is "this content is cleared to go
-            # to a vendor", and `publish_source` has already proved exactly that above
-            # (`approved_at IS NOT NULL AND status IN ('approved','archived')`) and
-            # refused with `kb_not_approved` if not. The renderer's own re-assertion is
-            # therefore vacuous FROM THIS CALLER and deliberately kept anyway: it guards
-            # the next caller, which will not have this function's gate above it.
-            approved=True,
-            is_active=True,
-        )
-        for idx, content in rows
-    ]
-
-
-def _document_of(chunks: list[ApprovedChunk], *, text_only: bool) -> tuple[bytes | None, str]:
-    """`(document, digest)` for typed or extracted knowledge.
-
-    ON A TEXT-ONLY KNOWLEDGE BASE THE FILE IS NEVER SENT (`EngineCapabilities.kb_text_only`:
-    the engine takes our words, `_Payload.text`), so a script the embedded font cannot draw
-    is no reason to refuse: a Hindi, Tamil or Bengali business's knowledge was refused at
-    publish only because a PDF nobody would read could not hold its letters. There the
-    words go alone and the digest is of the words. Every other script keeps the PDF and its
-    digest, so nothing already published re-uploads. An engine that ingests the file still
-    refuses, because there the missing glyphs would reach the agent as nothing."""
-    if text_only:
-        try:
-            rendered = render_knowledge_pdf(chunks)
-        except UnrenderableTextError:
-            words = "\n\n".join(chunk.content for chunk in chunks)
-            log.info("kb_render_skipped_text_only", extra={"chunks": len(chunks)})
-            return None, hashlib.sha256(f"text:{words}".encode()).hexdigest()
-        except KnowledgePdfError:
-            rendered = _render_document(chunks)
-        return rendered.content, rendered.sha256
-    rendered = _render_document(chunks)
-    return rendered.content, rendered.sha256
-
-
-def _render_document(chunks: list[ApprovedChunk]) -> RenderedKnowledgePdf:
-    """The approved chunks as the document an engine will ingest.
-
-    No document-level title and no language: the renderer puts each chunk's own source
-    name above it (a retrieved passage has to carry its provenance INSIDE the text, since
-    the vendor re-chunks what we upload), and the script is decided by the font, which
-    covers Telugu and Latin. One document serves every agent of the tenant (D-689), so
-    nothing agent-specific may go into it.
-
-    Raises `ProblemError` for every refusal the renderer can produce. All four are the
-    same class of event — a document that would upload cleanly and then under-serve a
-    live call — so they share a remediation shape: say which chunk, and what to do.
-    """
-    try:
-        return render_knowledge_pdf(chunks)
-    except KnowledgePdfError as exc:
-        # The class and a count to the log, never chunk text (hard rule 6). The client
-        # gets a sentence of ours: `str(exc)` is written for an operator and names chunk
-        # markers, byte ceilings and an internal invariant.
-        log.error(
-            "kb_render_refused",
-            extra={"error": type(exc).__name__, "chunks": len(chunks)},
-        )
-        detail, remediation = _render_refusal_words(exc)
-        raise ProblemError(
-            kind="business_rule",
-            code="kb_render_refused",
-            title="This knowledge cannot be published as it stands",
-            detail=detail,
-            remediation=remediation,
-        ) from exc
-
-
-def knowledge_languages(joiner: str) -> str:
-    """The languages this account may choose whose letters published knowledge can hold
-    (`pdf_render.FONT_SCRIPTS`), by plain name ("Telugu and English"), so the refusal says
-    what is true for this account rather than naming one language for everyone."""
-    names: list[str] = []
-    for tag in client_language_tags():
-        row = find_language(tag)
-        if row is not None and row.script.iso15924 in FONT_SCRIPTS:
-            name = row.english_name.split(" (")[0]
-            if name not in names:
-                names.append(name)
-    return joiner.join(names)
-
-
-def _render_refusal_words(exc: KnowledgePdfError) -> tuple[str, str]:
-    """`(detail, remediation)` a client can act on, for each renderer refusal."""
-    if isinstance(exc, UnrenderableTextError):
-        shown = ", ".join(f"U+{cp:04X}" for cp in exc.codepoints[:5])
-        more = "" if len(exc.codepoints) <= 5 else f" and {len(exc.codepoints) - 5} more"
-        return (
-            f"Some characters in this knowledge cannot be read out by your agent ({shown}"
-            f"{more}). Your agent reads {knowledge_languages(' and ')} text.",
-            f"Remove those characters, or write that text in {knowledge_languages(' or ')}, "
-            "then approve the source again.",
-        )
-    if isinstance(exc, KnowledgePdfTooLargeError):
-        return (
-            "This knowledge source is too large to publish in one piece.",
-            "Split it into two or more smaller sources and approve each one.",
-        )
-    if isinstance(exc, EmptyKnowledgeError):
-        return (
-            "There is no approved knowledge to publish yet.",
-            "Approve at least one knowledge source, then publish again.",
-        )
-    return (
-        "Something on our side stopped this knowledge from being prepared. We've been told.",
-        "Please try again later.",
-    )
-
-
-#: One experiment arm of an agent, as `service._variant_config` takes it.
-_ARM_SQL = """
-SELECT v.label, v.disclosure_line, pv.body FROM prompt_experiment_variants v
-JOIN prompt_experiments e ON e.id = v.experiment_id
-JOIN prompt_versions pv ON pv.id = v.prompt_version_id
-WHERE v.id = :vid AND e.agent_id = :aid
-"""
-
-
-async def _publish_config(
-    session: AsyncSession,
-    tenant_id: UUID,
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-    *,
-    test_copy: bool = False,
-) -> AgentConfig:
-    """The configuration of the agent, of its experiment arm `variant_id`, of its inbound
-    line `inbound_line_id`, or of its test copy, exactly as a publish would send it.
-
-    WHY THIS FUNCTION EXISTS (D-488). On an engine that keeps the knowledge linkage as
-    AGENT state, attaching a document is a WRITE to the agent — and on the engine this
-    product runs, the only route that performs that write REPLACES the agent's whole
-    configuration, while the partial-update route cannot reach the field at all. An
-    adapter cannot assemble a full body from a read-back either, because the read-back
-    omits the agent's spoken notice and its event webhook: a publish that rebuilt the
-    agent from what it could read would silently drop the AI disclosure, the recording
-    notice and the only channel by which we learn a call happened. So the publisher
-    supplies the configuration and the adapter writes a body it was given. The vendor
-    citations for every clause of that are in `apps/api/engine/`, where hard rule 2 lets
-    them live.
-
-    `service._to_config` RATHER THAN A SECOND RENDERING, for `publishing.engine_drift_for`'s
-    reason: a config built here would drift from the one a real publish sends on the field
-    nobody looks at, and the drift would show up as a knowledge attach that quietly
-    rewrote an agent. A line's config is the line publisher's own for the same reason: an
-    attach sent with the agent's config would overwrite the line's script with the agent's.
-    """
-    if inbound_line_id is not None:
-        return await _line_config(session, tenant_id, inbound_line_id)
-    if campaign_id is not None:
-        return await _campaign_config(session, tenant_id, campaign_id)
-    # Deferred, exactly as `agents/publishing.py` does it: `agents/service` sits inside an
-    # import cycle with the publish chain, and a module-level import here closes it.
-    from apps.api.agents.business_only import business_row
-    from apps.api.agents.service import _load_agent, _to_config, _variant_config
-
-    agent = await _load_agent(session, tenant_id, agent_id)
-    if test_copy and await _copy_is_business_only(session, agent_id):
-        # An attach sent with the agent's own config would put its script on the copy.
-        agent = await business_row(session, tenant_id=tenant_id, agent=agent)
-    if variant_id is None:
-        return _to_config(tenant_id, agent, engine=get_engine())
-    arm = (await session.execute(text(_ARM_SQL), {"vid": variant_id, "aid": agent_id})).one()
-    return _variant_config(
-        tenant_id, agent, variant_id, str(arm[0]), str(arm[2]), str(arm[1]), engine=get_engine()
-    )
-
-
-async def _copy_is_business_only(session: AsyncSession, agent_id: UUID) -> bool:
-    """Was the agent's test copy last published as "Just the business"?"""
-    return bool(
-        (
-            await session.execute(
-                text("SELECT business_only FROM agent_test_copies WHERE agent_id = :aid"),
-                {"aid": agent_id},
-            )
-        ).scalar()
-    )
-
-
-async def _line_config(session: AsyncSession, tenant_id: UUID, line_id: UUID) -> AgentConfig:
-    """The inbound line's config as its publish sends it (`agents/service.line_config`).
-    Deferred for `_publish_config`'s import-cycle reason."""
-    from apps.api.agents.service import line_config
-
-    return await line_config(session, tenant_id=tenant_id, line_id=line_id)
-
-
-async def _campaign_config(
-    session: AsyncSession, tenant_id: UUID, campaign_id: UUID
-) -> AgentConfig:
-    """The campaign's config as its publish sends it (`agents/service.campaign_config`), so
-    an attach on its engine agent never replaces its script with the agent's (D-1003).
-    Deferred for `_publish_config`'s import-cycle reason."""
-    from apps.api.agents.service import campaign_config
-
-    return await campaign_config(session, tenant_id=tenant_id, campaign_id=campaign_id)
-
-
 def publish_lock_key(tenant_id: UUID) -> str:
     """The advisory-lock key a TENANT's knowledge changes serialize on.
 
     A function rather than an f-string written in each holder, because there are several:
-    a KB publish or withdrawal, the agent publish path's knowledge catch-up
-    (`agents/engine_facts.py`), and the two background readers that take it with the TRY
-    form (the KB drift sweep, `kb/reconciliation.py`).
-    A lock whose key can drift is not a lock, so the string has one home.
+    a KB publish or withdrawal, the agent publish path, and the catch-up sweep that takes it
+    with the TRY form (`catch_up_agent`). A lock whose key can drift is not a lock, so the
+    string has one home.
 
     **PER TENANT, NOT PER AGENT, SINCE D-689.** A source belongs to the client and one
-    publish touches every agent the client has: it attaches the new copy to each vendor
-    agent and recompiles each agent's T0 block. An agent-keyed
-    lock would let a drift sweep list agent B halfway through a publish that has only
-    reached agent A, and would let a new agent's catch-up read the set of live sources
-    while a publish is about to change it.
+    publish recompiles every agent's T0 block. An agent-keyed lock would let a new agent's
+    catch-up read the set of live sources while a publish is about to change it.
     """
     return f"kb:publish:{tenant_id}"
 
@@ -1698,28 +1016,19 @@ def publish_lock_key(tenant_id: UUID) -> str:
 async def lock_tenant_knowledge(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Serialize changes to what a tenant's agents know, for the caller's transaction.
 
-    `publish_source` is a read-decide-write whose middle is a sequence of network calls: it
-    reads which versions are live, attaches the new copy, withdraws the old ones, and only
-    then flips `is_active`. Without this, two publishes of one name with nothing live yet
-    both read `superseded = []`, both attach, and both mark their row live — two versions
-    attached and answering, the divergence D-41 exists to prevent. Every publish also ends
-    in `recompile_t0`, whose prompt versions are numbered per agent, so two publishes of
-    DIFFERENT names on one tenant would race into `insert_prompt_version` and the loser's
-    rollback would discard rows for a copy already attached at the vendor.
+    Two publishes of one name would each archive the other's version and both mark their
+    own row live. Every publish also ends in `recompile_t0`, whose prompt versions are
+    numbered per agent, so two publishes of DIFFERENT names on one tenant would race into
+    `insert_prompt_version`.
 
     `pg_advisory_xact_lock(hashtextextended(key, 0))` is the house primitive for this shape
     (BACKEND-PATTERNS §5): released by COMMIT or ROLLBACK, the two events that decide
-    whether the flip happened, with no TTL to outlive a vendor call of unknown length.
-
-    Rejected: a partial unique index on `(tenant_id, name) WHERE is_active`. It states the
-    invariant, and the loser would learn it had lost only AFTER attaching its copy at the
-    vendor, leaving a document our rolled-back rows can no longer address.
+    whether the flip happened.
 
     What it costs: knowledge publishes for one tenant queue, each for the length of its
-    vendor round trips — a listing, an attach and the detaches per agent, under the
-    adapter's throttle ladder. This is an admin and worker path, not the audio path, no
-    other tenant waits, and the sweeps take the TRY form so a long publish costs them one
-    skipped tick.
+    T0 recompile and the republish of live agents. This is an admin and worker path, not the
+    audio path, no other tenant waits, and the sweep takes the TRY form so a long publish
+    costs it one skipped tick.
 
     LOCK ORDER: THIS LOCK, THEN `agents` ROWS. A publish holding this lock writes every
     agent row of the tenant (`recompile_t0`), so a transaction that locked
@@ -1755,85 +1064,6 @@ async def try_lock_tenant_knowledge(session: AsyncSession, *, tenant_id: UUID) -
     )
 
 
-@dataclass(frozen=True, slots=True)
-class KbTarget:
-    """One vendor agent that holds copies of the tenant's knowledge: an agent's own, one
-    arm of its running script test (`variant_id`), its test copy (`test_copy`), or one of its
-    inbound lines (`inbound_line_id`)."""
-
-    agent_id: UUID
-    engine_ref: str
-    variant_id: UUID | None = None
-    test_copy: bool = False
-    inbound_line_id: UUID | None = None
-    #: The campaign whose engine agent holds it (D-1003).
-    campaign_id: UUID | None = None
-
-
-#: The vendor agents a source is fanned out to: every agent of the tenant that has a vendor
-#: agent and has not been retired, every published arm of a script test RUNNING on one
-#: of them, which answers that agent's callers with its own script and the client's
-#: knowledge (D-806), each such agent's test copy, which answers the owner's test calls
-#: as the agent would (D-964), and every published inbound line in such an agent's voice,
-#: which answers the line's numbers with its own script (D-997). An archived agent's
-#: documents were withdrawn when it was archived (`withdraw_agent_knowledge`), a concluded
-#: arm's when it concluded (`withdraw_arm_knowledge`) and an archived line's when it was
-#: archived (`withdraw_line_knowledge`); restoring an agent republishes it, which catches it up.
-#: Ordered so the attach order — and therefore which holder a partial failure reaches — is
-#: reproducible.
-_VENDOR_TARGETS_SQL = """
-SELECT id, engine_agent_ref, NULL::uuid AS variant_id, false AS test_copy,
-       NULL::uuid AS inbound_line_id, NULL::uuid AS campaign_id FROM agents
-WHERE tenant_id = :tid AND deleted_at IS NULL AND status <> 'archived'
-  AND engine_agent_ref IS NOT NULL
-UNION ALL
-SELECT a.id, v.engine_agent_ref, v.id, false, NULL::uuid, NULL::uuid
-FROM prompt_experiment_variants v
-JOIN prompt_experiments e ON e.id = v.experiment_id AND e.status = 'running'
-JOIN agents a ON a.id = e.agent_id
-WHERE a.tenant_id = :tid AND a.deleted_at IS NULL AND a.status <> 'archived'
-  AND v.engine_agent_ref IS NOT NULL
-UNION ALL
-SELECT a.id, c.engine_agent_ref, NULL::uuid, true, NULL::uuid, NULL::uuid
-FROM agent_test_copies c
-JOIN agents a ON a.id = c.agent_id
-WHERE a.tenant_id = :tid AND a.deleted_at IS NULL AND a.status <> 'archived'
-UNION ALL
-SELECT a.id, l.engine_agent_ref, NULL::uuid, false, l.id, NULL::uuid FROM inbound_lines l
-JOIN agents a ON a.id = l.agent_id AND a.tenant_id = l.tenant_id
-WHERE l.tenant_id = :tid AND l.archived_at IS NULL AND l.engine_agent_ref IS NOT NULL
-  AND a.deleted_at IS NULL AND a.status <> 'archived'
-UNION ALL
-SELECT a.id, g.engine_agent_ref, NULL::uuid, false, NULL::uuid, g.id FROM campaigns g
-JOIN agents a ON a.id = g.agent_id AND a.tenant_id = g.tenant_id
-WHERE g.tenant_id = :tid AND g.archived_at IS NULL AND g.engine_agent_ref IS NOT NULL
-  AND a.deleted_at IS NULL AND a.status <> 'archived'
-ORDER BY 1, 3 NULLS FIRST, 4, 5 NULLS FIRST, 6 NULLS FIRST
-"""
-
-#: The published arms of the script test running on one agent, as knowledge holders.
-_RUNNING_ARMS_SQL = """
-SELECT v.id, v.engine_agent_ref FROM prompt_experiment_variants v
-JOIN prompt_experiments e ON e.id = v.experiment_id AND e.status = 'running'
-WHERE e.agent_id = :aid AND v.engine_agent_ref IS NOT NULL
-ORDER BY v.id
-"""
-
-#: The published inbound lines speaking in one agent's voice, as knowledge holders.
-_RUNNING_LINES_SQL = """
-SELECT l.id, l.engine_agent_ref FROM inbound_lines l
-WHERE l.agent_id = :aid AND l.archived_at IS NULL AND l.engine_agent_ref IS NOT NULL
-ORDER BY l.id
-"""
-
-#: The campaigns in one agent's voice that hold an engine agent of their own (D-1003), as
-#: knowledge holders: a running campaign's, and a test holder not yet retired.
-_RUNNING_CAMPAIGNS_SQL = """
-SELECT g.id, g.engine_agent_ref FROM campaigns g
-WHERE g.agent_id = :aid AND g.archived_at IS NULL AND g.engine_agent_ref IS NOT NULL
-ORDER BY g.id
-"""
-
 #: The agents whose T0 block carries the tenant's knowledge: every agent of
 #: the tenant that has not been retired, published at the vendor or not, because both are
 #: ours and a draft that goes live later must already know what the client published.
@@ -1844,374 +1074,10 @@ ORDER BY id
 """
 
 
-async def vendor_targets(session: AsyncSession, *, tenant_id: UUID) -> list[KbTarget]:
-    """See `_VENDOR_TARGETS_SQL`. `tenant_id` is restated on top of RLS."""
-    rows = (await session.execute(text(_VENDOR_TARGETS_SQL), {"tid": tenant_id})).all()
-    return [
-        KbTarget(
-            agent_id=UUID(str(row[0])),
-            engine_ref=str(row[1]),
-            variant_id=UUID(str(row[2])) if row[2] is not None else None,
-            test_copy=bool(row[3]),
-            inbound_line_id=UUID(str(row[4])) if row[4] is not None else None,
-            campaign_id=UUID(str(row[5])) if row[5] is not None else None,
-        )
-        for row in rows
-    ]
-
-
-async def running_arms(session: AsyncSession, *, agent_id: UUID) -> list[KbTarget]:
-    """See `_RUNNING_ARMS_SQL`."""
-    rows = (await session.execute(text(_RUNNING_ARMS_SQL), {"aid": agent_id})).all()
-    return [
-        KbTarget(agent_id=agent_id, engine_ref=str(row[1]), variant_id=UUID(str(row[0])))
-        for row in rows
-    ]
-
-
-async def running_lines(session: AsyncSession, *, agent_id: UUID) -> list[KbTarget]:
-    """See `_RUNNING_LINES_SQL`."""
-    rows = (await session.execute(text(_RUNNING_LINES_SQL), {"aid": agent_id})).all()
-    return [
-        KbTarget(agent_id=agent_id, engine_ref=str(row[1]), inbound_line_id=UUID(str(row[0])))
-        for row in rows
-    ]
-
-
-async def running_campaigns(session: AsyncSession, *, agent_id: UUID) -> list[KbTarget]:
-    """See `_RUNNING_CAMPAIGNS_SQL`."""
-    rows = (await session.execute(text(_RUNNING_CAMPAIGNS_SQL), {"aid": agent_id})).all()
-    return [
-        KbTarget(agent_id=agent_id, engine_ref=str(row[1]), campaign_id=UUID(str(row[0])))
-        for row in rows
-    ]
-
-
 async def knowledge_agents(session: AsyncSession, *, tenant_id: UUID) -> list[UUID]:
     """See `_KNOWLEDGE_AGENTS_SQL`."""
     rows = (await session.execute(text(_KNOWLEDGE_AGENTS_SQL), {"tid": tenant_id})).scalars()
     return [UUID(str(row)) for row in rows]
-
-
-async def _same_name_copies_on(
-    session: AsyncSession, *, target: KbTarget, name: str, keep: UUID
-) -> list[tuple[UUID, str]]:
-    """Every copy of another version of `name` this holder has, with its handle.
-
-    WHAT A PUBLISH OF `keep` WITHDRAWS FROM ONE AGENT, read from the claims rather than from
-    `is_active`: normally exactly the live version it replaces, and also any older version a
-    previous fan-out could not withdraw from this agent (`publish_source` on partial
-    failure). A live version with NO copy on this agent is not attached here — an agent
-    that joined after it was published and has not caught up — and has nothing to withdraw.
-    """
-    rows = (
-        await session.execute(
-            text(
-                f"SELECT r.source_id, r.engine_kb_ref {_ROUTE_JOIN} {_HOLDER} "
-                "AND s.name = :name AND s.id <> :sid ORDER BY s.version"
-            ),
-            {
-                **_holder(
-                    target.agent_id,
-                    target.variant_id,
-                    target.test_copy,
-                    target.inbound_line_id,
-                    target.campaign_id,
-                ),
-                "name": name,
-                "sid": keep,
-            },
-        )
-    ).all()
-    return [(UUID(str(row[0])), str(row[1])) for row in rows]
-
-
-async def recorded_handles_of_agent(
-    session: AsyncSession,
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    *,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> set[str]:
-    """Every engine handle we believe is attached to this agent's own vendor agent, to
-    its experiment arm `variant_id`, to its test copy, or to its inbound line
-    `inbound_line_id`, across all sources.
-
-    Agent-wide rather than per-name: the question the reconciliation asks is "can we
-    account for everything the engine is holding", which no single name can answer.
-
-    PUBLIC because the periodic sweep (D-158, `kb/reconciliation.py`) asks the identical
-    question, and "what do we believe is attached" must have exactly one definition.
-
-    Deliberately NOT filtered to `is_active` sources: a copy of an archived version still
-    recorded on this agent is one a withdrawal has not completed, and the engine holding it
-    is accounted for rather than a mystery.
-
-    Read through `kb_sources` (`_ROUTE_JOIN`), which keeps the answer tenant-scoped: the
-    claim table is globally readable for the orphan sweep, and an untenanted read here must
-    answer the empty set. Keyed on the CLAIM's agent since D-689 — a source no longer names
-    an agent.
-    """
-    rows = (
-        await session.execute(
-            text(f"SELECT r.engine_kb_ref {_ROUTE_JOIN} {_HOLDER}"),
-            _holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-        )
-    ).scalars()
-    return {str(row) for row in rows}
-
-
-async def _reconcile_engine_state(
-    engine: VoiceEngine, engine_ref: str, *, agent_id: UUID, accounted: set[str]
-) -> list[str] | None:
-    """Refuse to publish onto an agent holding a copy no row of ours mentions.
-
-    This is the only check that can see the failure our transaction cannot: the engine
-    calls in `publish_source` are not part of it, so a COMMIT that fails after a
-    successful attach discards every row while the engine keeps the document. What that
-    leaves is a client whose agent answers from a version our tables say is not live,
-    a superseded version our tables say IS live under a handle the engine already
-    deleted, and a document nobody can address again — billed for as long as the account
-    exists.
-
-    Without this, the next publish attempt read the superseded version's stale handle,
-    asked the engine to delete it, took the 404 and refused with `kb_detach_failed`,
-    whose remediation reads "the previously approved version is still live. Try
-    publishing again." Every clause of that is false, and it is worse than no message
-    because it looks handled.
-
-    **Evidence, not a dependency.** A listing we could not obtain proves nothing either
-    way, so a failed listing is logged and stepped over rather than turning one flaky
-    vendor read into an outage of the approval workflow. It can prove a divergence; it can
-    never prove the absence of one.
-
-    **THE `list_kb` CAVEAT THIS DOCSTRING CARRIED IS RETIRED (D-488).** It read that the
-    method "filters strictly by agent and so degrades to an empty list if the engine's
-    rows turn out not to carry that linkage". The rows never carried it — the linkage was
-    always a property of the AGENT, and `list_kb` reads it there now. So an empty answer
-    means the agent references nothing, which is a fact rather than a filter artefact.
-    The adapter's own docstring carries the vendor evidence; naming the field here would
-    put a vendor payload shape above the boundary.
-
-    RETURNS the handles the engine reports, or `None` when the read failed — a third
-    state the caller must not flatten into "none attached".
-    """
-    try:
-        attached = await engine.list_kb(engine_ref)
-    except Exception as exc:
-        log.warning(
-            "kb_reconcile_unavailable",
-            extra={"agent_id": str(agent_id), "engine_error": type(exc).__name__},
-        )
-        # `None`, NOT `[]`. The caller uses this listing to decide whether a handle it
-        # already holds is still attached, and an empty list would answer "it is gone" on
-        # the strength of a read that did not happen — re-uploading a document that is
-        # attached and leaving the first copy unaddressable. Three states, and the third
-        # one is "we did not manage to look".
-        return None
-    unaccounted = [handle for handle in attached if handle not in accounted]
-    if not unaccounted:
-        return list(attached)
-    log.error(
-        "kb_engine_out_of_sync",
-        extra={"agent_id": str(agent_id), "unaccounted": len(unaccounted)},
-    )
-    raise ProblemError(
-        kind="business_rule",
-        code="kb_engine_out_of_sync",
-        title="The voice platform holds knowledge we cannot account for",
-        detail=(
-            "The voice platform is serving this agent a knowledge base that does not "
-            "match our records, so publishing would add a second copy rather than "
-            "replace it."
-        ),
-        remediation=(
-            "Nothing changed. Ask support to reconcile this agent's knowledge on the "
-            "voice platform — a previous update may have reached the platform without "
-            "being recorded here. Retrying on its own will not clear it."
-        ),
-    )
-
-
-async def _detach_superseded(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    engine_ref: str,
-    source_id: UUID,
-    engine_kb_ref: str,
-    *,
-    agent_id: UUID,
-    variant_id: UUID | None = None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-    agent: AgentConfig | None,
-    attached: list[str] | None,
-) -> None:
-    """Withdraw one attached copy from ONE vendor agent, or refuse to publish.
-
-    "One attached copy" is usually the superseded version and is sometimes this same
-    source's own earlier copy — see `publish_source` on why a re-publish has one to
-    withdraw. The decision below is identical in both cases, which is why they share
-    this function.
-
-    **The decision this function encodes: a detach that fails ABORTS the publish, and
-    the previously approved version stays live.** The two alternatives are both worse.
-    Continuing anyway is the defect being fixed — two versions attached, the agent free
-    to answer from the older one, our tables reporting success. Detaching-and-carrying-on
-    in the other direction (drop the old, publish nothing) would leave the client with no
-    knowledge at all, which is an outage we caused to avoid an inconsistency.
-
-    Refusing keeps the client whole: their agent still answers, from text a human
-    approved. What they lose is the UPDATE, and they are told so. `kind` is inherited from
-    the adapter's own error so a rate limit stays retryable and a rejection stays not.
-    Since D-488 the retry is no longer free — the new version is attached by the time this
-    runs — so `publish_source` compensates by removing it before it re-raises.
-
-    **A HANDLE THE ENGINE NO LONGER HOLDS IS A SUCCESS, NOT A FAILURE (D-488), and that
-    is what makes a crashed publish self-heal.** This function's postcondition is "the
-    engine is not serving that copy". `publish_source`'s engine calls are outside the
-    transaction, so a process that dies between a successful detach and the COMMIT leaves
-    our row naming a handle the engine has already dropped — and every later publish then
-    refused with `kb_detach_failed`, whose remediation ("try publishing again") could
-    never work. `attached` is the listing read moments earlier: a handle absent from it
-    has reached the postcondition by another route and only our record needs clearing.
-    `None` means the listing could not be read, and then the detach is attempted for real
-    — never skipped on an assumption.
-    """
-    if attached is not None and engine_kb_ref not in attached:
-        log.info(
-            "kb_detach_already_done",
-            extra={"source_id": str(source_id), "agent_id": str(agent_id)},
-        )
-        await _remember_engine_kb_ref(
-            session,
-            source_id,
-            agent_id,
-            None,
-            variant_id=variant_id,
-            test_copy=test_copy,
-            inbound_line_id=inbound_line_id,
-            campaign_id=campaign_id,
-        )
-        return
-    try:
-        await engine.detach_kb(engine_ref, engine_kb_ref, agent=agent)
-    except ProblemError as exc:
-        log.warning(
-            "kb_detach_failed",
-            extra={
-                "source_id": str(source_id),
-                "agent_id": str(agent_id),
-                "engine_code": exc.code,
-            },
-        )
-        raise ProblemError(
-            kind=exc.kind,
-            code="kb_detach_failed",
-            title="The previous version could not be withdrawn",
-            detail=(
-                "The voice platform did not confirm removal of the version this one "
-                "replaces, so publishing would leave both live."
-            ),
-            remediation=(
-                "Nothing changed — the previously approved version is still live. "
-                "Try publishing again."
-            ),
-        ) from exc
-    await _remember_engine_kb_ref(
-        session,
-        source_id,
-        agent_id,
-        None,
-        variant_id=variant_id,
-        test_copy=test_copy,
-        inbound_line_id=inbound_line_id,
-        campaign_id=campaign_id,
-    )
-
-
-async def _restore_withdrawn(
-    engine: VoiceEngine,
-    engine_ref: str,
-    *,
-    agent: AgentConfig | None,
-    withdrawn: list[tuple[UUID, list[str]]],
-    name: str,
-) -> None:
-    """Put back versions this publish withdrew, when a LATER step then failed.
-
-    **THERE IS EXACTLY ONE CALLER AND THAT IS THE POINT (D-488).** Under attach-first,
-    almost every failure happens before anything is withdrawn — a failed attach leaves the
-    previous version untouched, and a failed detach is undone by removing the copy we
-    added. The one failure that lands AFTER the withdrawals is the source vanishing from
-    under us (`kb_source_vanished`): the retention sweep DELETEs superseded versions on the
-    tenant's own clock, from its own transaction, taking no part in our lock, and FLOWS §7's
-    rollback republishes exactly the population it expires. By then the superseded copies
-    are gone from the engine, and walking away would leave the client with no knowledge at
-    all — an outage we caused to report that somebody else deleted a row.
-
-    WHAT IS DELIBERATELY NOT DONE HERE: recording the new handles. The caller re-raises,
-    the transaction rolls back, and any write here would roll back with it — so our tables
-    keep pointing at handles that were just deleted. That is the intended residue and it is
-    caught twice over: the next publish either finds a handle the engine no longer holds
-    (which `_detach_superseded` now treats as already withdrawn) or a copy it cannot
-    account for (`kb_engine_out_of_sync`). Neither quietly stacks two versions.
-    """
-    for source_id, chunks in withdrawn:
-        sent = "\n\n".join(chunks)
-        if _withheld_from_engine(engine, sent, source_id=source_id):
-            continue
-        try:
-            await engine.attach_kb(
-                engine_ref, KBSourceRef(kb_id=str(source_id), title=name, text=sent), agent=agent
-            )
-        except Exception:
-            # Nothing left to try: the engine is refusing both directions. ERROR, because
-            # this agent now has NO knowledge for this source and only an operator can put
-            # it back.
-            log.error("kb_left_detached", extra={"source_id": str(source_id)})
-        else:
-            log.info("kb_restored_after_failed_publish", extra={"source_id": str(source_id)})
-
-
-async def _undo_attach(
-    engine: VoiceEngine,
-    engine_ref: str,
-    *,
-    agent: AgentConfig | None,
-    attached_ref: str | None,
-    source_id: UUID,
-) -> None:
-    """Remove the copy this publish just attached, restoring the state it found.
-
-    **THIS REPLACED `_reattach_after_failed_publish`, AND THE REPLACEMENT IS A CONSEQUENCE
-    OF REVERSING THE ORDER (D-488), not a change of mind about compensation.** While the
-    publish detached first, a failed attach left the agent with NOTHING and the old
-    function put the superseded versions back. Now the attach happens first, so the only
-    thing a failure can have added is the new copy, and the only compensation is to take
-    it away — after which the agent is exactly as it was: the previously approved version,
-    still attached, still the one a human signed off.
-
-    `attached_ref is None` means the re-upload guard matched and no new copy was made; the
-    handle then belongs to the version that was ALREADY live, and removing it would turn a
-    failed update into an outage.
-
-    IT SWALLOWS AND LOGS, for the reason every compensator does: it runs on a path that is
-    already failing, and the caller's error is the one worth reporting. What it must never
-    do is fail silently — an unremovable extra copy is a document a client's agent can
-    still answer from, and only an operator can clear it now.
-    """
-    if attached_ref is None:
-        return
-    try:
-        await engine.detach_kb(engine_ref, attached_ref, agent=agent)
-    except Exception:
-        log.error("kb_left_attached", extra={"source_id": str(source_id)})
-    else:
-        log.info("kb_attach_rolled_back", extra={"source_id": str(source_id)})
 
 
 async def active_knowledge(session: AsyncSession, *, tenant_id: UUID) -> list[KnowledgeFact]:
@@ -2294,404 +1160,19 @@ async def live_glosses(session: AsyncSession, *, tenant_id: UUID) -> list[tuple[
     return [(str(r[0]), str(r[1])) for r in rows if r[1]]
 
 
-async def record_link_refusal(
-    session: AsyncSession, *, source_id: UUID, refusal: ProblemError
-) -> None:
-    """Put the platform's reason a page could not be read on the client's item, as the
-    `error` the ingest job records for a refused publish (`kb_ingest._fail`)."""
-    await session.execute(
-        text(
-            "UPDATE kb_uploads SET ingest_status = 'error', ingest_detail = :detail, "
-            "updated_at = now() WHERE source_id = :sid AND source_kind = 'url'"
-        ),
-        {"sid": source_id, "detail": f"{refusal.detail} {refusal.remediation or ''}".strip()},
-    )
-    log.warning("kb_link_refused", extra={"source_id": str(source_id), "code": refusal.code})
-
-
-async def _upload_row(session: AsyncSession, source_id: UUID) -> dict[str, Any] | None:
-    """The `kb_uploads` row behind this source version, or None for pasted text.
-
-    ONE READ, ONE MEANING: a source is either something a client TYPED (chunks in
-    `kb_documents`, rendered to a PDF at publish) or something they UPLOADED (a document
-    in object storage, or a link the engine scrapes). The `uq_kb_uploads_source` constraint
-    is what lets this answer be a single row rather than a list.
-    """
-    row = (
-        await session.execute(
-            text(
-                "SELECT source_kind, document_key, document_sha256, source_url, "
-                "content_digest, ingest_status FROM kb_uploads WHERE source_id = :sid"
-            ),
-            {"sid": source_id},
-        )
-    ).first()
-    if row is None:
-        return None
-    return {
-        "source_kind": str(row[0]),
-        "document_key": row[1],
-        "document_sha256": row[2],
-        "source_url": row[3],
-        "content_digest": row[4],
-        "ingest_status": str(row[5]),
-    }
-
-
-def _link_digest(*, url: str, content_digest: str | None) -> str:
-    """The re-upload guard's key for a LINK, where there are no bytes of ours to hash.
-
-    IT COVERS THE URL **AND** WHAT WE LAST READ AT IT, and both halves are load-bearing.
-    The URL alone would make every re-ingest of a changed page look unchanged, so the
-    publisher would keep the vendor's old scrape and the client's approval of the NEW text
-    would change nothing an agent says — the exact silent failure the guard exists to
-    prevent, inverted. `content_digest` alone would not distinguish two links that happen
-    to serve the same text.
-
-    It is not a claim about what the VENDOR scraped. Nothing can be: the engine fetches the
-    page itself, on its own clock, and reports no digest. This is our own reading, and its
-    only job is to tell "the same link, unchanged since we last published it" from
-    everything else.
-    """
-    return hashlib.sha256(f"url:{url}:{content_digest or ''}".encode()).hexdigest()
-
-
-async def _publish_payload(
-    session: AsyncSession,
-    source_id: UUID,
-    *,
-    name: str,
-) -> tuple[bytes | None, str | None, str]:
-    """What this publish hands the engine: `(document, source_url, digest)`.
-
-    THE ONE BRANCH BETWEEN TYPED KNOWLEDGE AND AN UPLOAD, and it is deliberately the only
-    one in the whole publish path. Everything downstream — the lock, the reconciliation,
-    the attach-then-detach ordering, the digest guard, the claim row, the archive-and-
-    activate flip, the T0 recompile — is identical for a pasted price list, a scanned menu
-    and a link, because all three are `kb_sources` versions and this function is where they
-    stop differing.
-
-    * **Typed text, and any upload the conversion lane read into text** (Word,
-      spreadsheets, CSV, plain text, photographs) renders the approved chunks to a PDF,
-      exactly as before. There is ONE text→PDF renderer in this repository and this is it.
-    * **An uploaded PDF** sends the words we read out of it (`apps/workers/kb_read.py`) as
-      the document's text, and its own bytes for an engine that ingests files; it is NOT
-      re-rendered, because rendering a second document from it would publish something
-      nobody read. The words are ours because an engine may take no file and read no scan.
-    * **A link** sends its address and nothing else; the engine fetches the page itself.
-
-    THE DIGEST IS RECOMPUTED OVER THE BYTES WE ACTUALLY READ rather than trusted from the
-    row. `kb_uploads.document_sha256` is written when the object is stored, and the object
-    store is a different system with its own lifecycle: an object replaced, truncated or
-    restored from a backup would otherwise keep a digest that says "already published" and
-    the client's correction would never reach the engine. Hashing 20 MB costs milliseconds
-    on a path that is about to spend minutes.
-    """
-    upload = await _upload_row(session, source_id)
-    # A source whose text was EXTRACTED from a Word file, a spreadsheet or a photograph
-    # is rendered exactly as pasted text is: the conversion lane hands us prose, the prose
-    # is chunked into `kb_documents`, a human reads the chunks, and this renderer makes the
-    # document. So the only uploads that take a different road are the two the engine
-    # ingests natively — a PDF (the client's own bytes, reviewed as the file itself) and a
-    # link (the engine scrapes it).
-    if upload is None or upload["source_kind"] not in ("pdf", "url"):
-        document, digest = _document_of(
-            await _approved_chunks_of(session, source_id, source_name=name),
-            text_only=get_engine().capabilities.kb_text_only,
-        )
-        return document, None, digest
-
-    if upload["source_kind"] == "url":
-        url = str(upload["source_url"])
-        return None, url, _link_digest(url=url, content_digest=upload["content_digest"])
-
-    key = upload["document_key"]
-    if not key:
-        # The conversion has not finished (or could not). This is a REFUSAL rather than a
-        # wait: publishing is a human's decision taken now, and "the document is not ready"
-        # is a fact they can act on — the row's own status says which of the two it is.
-        raise ProblemError.business_rule(
-            "kb_document_not_ready",
-            "That document is still being prepared for the voice platform.",
-            remediation=(
-                "Wait for the upload to finish processing, then publish it. If it says it "
-                "failed, upload it again as a PDF."
-            ),
-        )
-    # Deferred, as every other `apps/api` caller of the object store does it: boto3 is a
-    # heavy import and this module is imported by the API's request path.
-    from apps.workers.storage import read_kb_object
-
-    document = await read_kb_object(str(key))
-    if not document:
-        log.error("kb_upload_object_missing", extra={"source_id": str(source_id)})
-        raise ProblemError.business_rule(
-            "kb_document_missing",
-            "The uploaded file for this knowledge source is no longer available.",
-            remediation="Upload the document again.",
-        )
-    digest = hashlib.sha256(document).hexdigest()
-    if upload["document_sha256"] and upload["document_sha256"] != digest:
-        # Not a refusal: the bytes in front of us are the bytes the client's agent will be
-        # answering from, and they are what we hash. It IS worth an operator's attention,
-        # because it means the object changed under a row that recorded it.
-        log.warning("kb_upload_digest_moved", extra={"source_id": str(source_id)})
-    return document, None, await _with_sent_text(session, source_id, digest)
-
-
-async def _with_sent_text(session: AsyncSession, source_id: UUID, digest: str) -> str:
-    """A PDF's publish identity, extended by the words sent with it. The words are what
-    the agent holds, so a re-read that changed them moves the digest and the re-upload
-    guard sends the new copy instead of skipping it."""
-    chunks = await _chunks_of(session, source_id)
-    if not chunks:
-        return digest
-    sent = hashlib.sha256("\n\n".join(chunks).encode()).hexdigest()
-    return hashlib.sha256(f"{digest}:text:{sent}".encode()).hexdigest()
-
-
-@dataclass(frozen=True, slots=True)
-class _Payload:
-    """What one publish hands every vendor agent: the same text and document for each."""
-
-    chunks: list[str]
-    document: bytes | None
-    source_url: str | None
-    digest: str
-
-    @property
-    def text(self) -> str:
-        return "\n\n".join(self.chunks)
-
-    def ref(self, source_id: UUID, name: str) -> KBSourceRef:
-        return KBSourceRef(
-            kb_id=str(source_id),
-            title=name,
-            text=self.text,
-            document=self.document,
-            content_sha256=self.digest,
-            source_url=self.source_url,
-        )
-
-
-@dataclass(slots=True)
-class _Rollover:
-    """One agent's half of a publish: what was attached, and what is to be withdrawn."""
-
-    target: KbTarget
-    config: AgentConfig
-    #: The vendor's listing read before the attach, or None when it could not be read.
-    attached_now: list[str] | None
-    #: The handle the agent holds for this source once the rollover completes, or None
-    #: when the engine could hold nothing of it (`_withheld_from_engine`).
-    attached_ref: str | None
-    #: The handle THIS publish minted, or None when the re-upload guard matched.
-    minted: str | None
-    withdraw: list[tuple[UUID, str]]
-    #: The text of each withdrawn version, read before anything is withdrawn, for
-    #: `_restore_withdrawn`'s one caller.
-    withdrawn_chunks: list[tuple[UUID, list[str]]]
-
-
-async def _attach_to_agent(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    *,
-    tenant_id: UUID,
-    target: KbTarget,
-    source_id: UUID,
-    name: str,
-    payload: _Payload,
-) -> _Rollover:
-    """Attach this source's copy to ONE vendor agent, or find it already there.
-
-    THE RE-UPLOAD GUARD. Three conditions, all load-bearing: we hold a handle for this
-    source on this agent, the bytes are the ones that handle was minted from, and the engine
-    still lists it. Any one missing and a fresh upload is the safe answer — `attach_kb` is a
-    CREATE on every engine this port describes, so it de-duplicates nothing — and with all
-    three a double-clicked Publish, a retry and FLOWS §7's rollback onto the live version
-    cost nothing instead of stacking a second billed copy the first handle could never name
-    again.
-
-    "Every copy to withdraw" includes this source's own earlier copy when the content moved,
-    and never the handle just attached: on an engine that hands back the same id for the
-    same document, withdrawing "the old copy" would delete the new one.
-    """
-    agent_id, variant_id, copy = target.agent_id, target.variant_id, target.test_copy
-    line, camp = target.inbound_line_id, target.campaign_id
-    config = await _publish_config(
-        session, tenant_id, agent_id, variant_id, line, camp, test_copy=copy
-    )
-    attached_now = await _reconcile_engine_state(
-        engine,
-        target.engine_ref,
-        agent_id=agent_id,
-        accounted=await recorded_handles_of_agent(
-            session, agent_id, variant_id, test_copy=copy, inbound_line_id=line, campaign_id=camp
-        ),
-    )
-    withdraw = await _same_name_copies_on(session, target=target, name=name, keep=source_id)
-    own_handle = await _engine_kb_ref(
-        session,
-        source_id,
-        agent_id,
-        variant_id,
-        test_copy=copy,
-        inbound_line_id=line,
-        campaign_id=camp,
-    )
-    unchanged = (
-        own_handle is not None
-        and await _engine_kb_digest(
-            session,
-            source_id,
-            agent_id,
-            variant_id,
-            test_copy=copy,
-            inbound_line_id=line,
-            campaign_id=camp,
-        )
-        == payload.digest
-        and (attached_now is None or own_handle in attached_now)
-    )
-    minted: str | None = None
-    attached_ref: str | None
-    if _withheld_from_engine(
-        engine, payload.text, source_id=source_id, url=payload.source_url, agent_id=agent_id
-    ):
-        # Nothing attached; a copy this agent holds of it comes down with the superseded ones.
-        if own_handle is not None:
-            withdraw.append((source_id, own_handle))
-        attached_ref = None
-    elif unchanged and own_handle is not None:
-        log.info(
-            "kb_upload_skipped_unchanged",
-            extra={"source_id": str(source_id), "agent_id": str(target.agent_id)},
-        )
-        attached_ref = own_handle
-    else:
-        if own_handle is not None:
-            withdraw.append((source_id, own_handle))
-        minted = await engine.attach_kb(
-            target.engine_ref, payload.ref(source_id, name), agent=config
-        )
-        attached_ref = minted
-    withdraw = [(wid, handle) for wid, handle in withdraw if handle != attached_ref]
-    return _Rollover(
-        target=target,
-        config=config,
-        attached_now=attached_now,
-        attached_ref=attached_ref,
-        minted=minted,
-        withdraw=withdraw,
-        withdrawn_chunks=[(wid, await _chunks_of(session, wid)) for wid, _ in withdraw],
-    )
-
-
-async def _complete_on_agent(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    rollover: _Rollover,
-    *,
-    source_id: UUID,
-    digest: str,
-) -> None:
-    """Withdraw the superseded copies from one agent and record the new one.
-
-    A detach that fails puts this agent back the way it was — the copy this publish added
-    comes down — and re-raises the refusal `_detach_superseded` composed. The rows this
-    function wrote before the failure stay true: a copy it withdrew is gone at the vendor.
-    """
-    agent_id, variant_id = rollover.target.agent_id, rollover.target.variant_id
-    copy = rollover.target.test_copy
-    for withdrawn_id, handle in rollover.withdraw:
-        try:
-            await _detach_superseded(
-                session,
-                engine,
-                rollover.target.engine_ref,
-                withdrawn_id,
-                handle,
-                agent_id=agent_id,
-                variant_id=variant_id,
-                test_copy=copy,
-                inbound_line_id=rollover.target.inbound_line_id,
-                campaign_id=rollover.target.campaign_id,
-                agent=rollover.config,
-                attached=rollover.attached_now,
-            )
-        except Exception:
-            await _undo_attach(
-                engine,
-                rollover.target.engine_ref,
-                agent=rollover.config,
-                attached_ref=rollover.minted,
-                source_id=source_id,
-            )
-            raise
-    await _remember_engine_kb_ref(
-        session,
-        source_id,
-        agent_id,
-        rollover.attached_ref,
-        digest=digest,
-        variant_id=variant_id,
-        test_copy=copy,
-        inbound_line_id=rollover.target.inbound_line_id,
-        campaign_id=rollover.target.campaign_id,
-    )
-
-
 async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> int:
-    """Push an APPROVED source to every agent of the tenant and make it the active version.
+    """Make an APPROVED source the live version of its name for every agent of the tenant.
 
-    A source belongs to the client and every one of its agents answers from it (D-689). On
-    an engine whose knowledge is per vendor agent that means one copy per agent
-    (`vendor_targets`); T0 is recompiled for every agent
-    (`knowledge_agents`).
-
-    ORDER, and why:
-
-    1. The engine work happens BEFORE the local activation flip, so nothing in our state
-       claims an agent knows something it does not.
-    2. **ATTACH TO EVERY AGENT FIRST, WITHDRAW THE SUPERSEDED COPIES AFTER (D-488).** An
-       attach is an upload plus an indexing wait measured in minutes; detaching first
-       would take a client's knowledge away for all of it, on every republish. So each
-       agent briefly holds both versions — for one detach round trip — rather than neither
-       for minutes. Attaching to ALL agents before withdrawing from ANY is what makes the
-       likely failure (the vendor refusing or failing to index the new document) clean:
-       every copy this publish added comes down again and nothing was withdrawn anywhere.
-    3. T0 and the search index are refreshed last, because each reads what the
-       activation flip decided.
-
-    A WITHDRAWAL THAT FAILS ON SOME AGENTS AND NOT OTHERS DOES NOT ROLL THE OTHERS BACK.
-    Each agent's half is complete or undone on its own (`_complete_on_agent`), and its rows
-    are true either way. Raising after one agent had completed would roll back rows that
-    describe vendor state which has already changed — the next publish would then find a
-    copy it cannot account for and refuse with `kb_engine_out_of_sync` on every agent that
-    succeeded. So the version goes live, the agents that refused keep answering from the
-    previous version, `kb_fan_out_incomplete` is raised to an operator, and
-    `converge_agent_knowledge` (the agent's next publish, and the knowledge sweep) withdraws
-    the leftover copy. Only when no agent completed does this raise, and then every agent
-    is as it was.
+    A source belongs to the client and every one of its agents answers from it (D-689): the
+    agents look an answer up in OUR store (`search_knowledge`, which reads the `kb_chunks`
+    projection written below), and T0 is recompiled for every agent (`knowledge_agents`).
+    No engine keeps a copy of its own, so nothing here calls a vendor.
 
     Eligibility is `approved_at IS NOT NULL`, not `status = 'approved'`: FLOWS §7's rollback
     republishes a version this function ARCHIVED, and rejection never sets `approved_at`.
 
-    A tenant with no published agent publishes all the same: the version goes live for T0
-    and each agent's copy is attached when that agent is published.
-
-    WHAT HAPPENS IF THE PROCESS DIES MID-ROLLOVER (the engine calls are not in the
-    transaction):
-
-    * **Before the attaches.** Nothing happened.
-    * **Between an attach and the detaches.** Agents hold both versions; no row changed.
-      The next publish cannot account for the new handles and REFUSES with
-      `kb_engine_out_of_sync` rather than stacking a third copy; an operator clears it.
-    * **Between a detach and the COMMIT.** Our rows name handles the engine has dropped;
-      `_detach_superseded` treats a handle the engine no longer lists as already withdrawn,
-      so the next publish clears the record and proceeds.
-    * **After the COMMIT.** Done; the T0 recompile is idempotent.
+    ORDER: the activation flip first, then the projection, T0 and the search index, because
+    each reads what the flip decided.
     """
     row = (
         await session.execute(
@@ -2709,87 +1190,15 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
             remediation="Approve it from the admin console first.",
         )
 
-    # BEFORE the first read of `is_active` and before the first engine call.
+    # BEFORE the first read of `is_active`.
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
-
-    # An engine with no knowledge base holds no copy: the agent looks the answer up in OUR
-    # store, which `project_chunks` fills below (D-1097). Agents still on an engine that has
-    # one, during a switch, are given their copies as before.
-    live = await vendor_targets(session, tenant_id=tenant_id)
-    targets = [target for target in live if _keeps_knowledge(target.engine_ref)]
-
-    # Rendered once, before anything is touched: a renderer that refuses must do so while
-    # the client's knowledge is still whole. One document serves every agent.
-    kb_holder = targets[0].engine_ref if targets else None
-    with acting_for(kb_holder) if kb_holder else nullcontext():
-        document, source_url, digest = await _publish_payload(session, source_id, name=name)
-    payload = _Payload(
-        chunks=await _chunks_of(session, source_id),
-        document=document,
-        source_url=source_url,
-        digest=digest,
-    )
-
-    rollovers: list[_Rollover] = []
-    for target in targets:
-        try:
-            with acting_for(target.engine_ref):
-                rollovers.append(
-                    await _attach_to_agent(
-                        session,
-                        get_engine(),
-                        tenant_id=tenant_id,
-                        target=target,
-                        source_id=source_id,
-                        name=name,
-                        payload=payload,
-                    )
-                )
-        except Exception as exc:
-            if target.test_copy:
-                _skip_test_copy(target, source_id=source_id, exc=exc)
-                continue
-            for done in rollovers:
-                await _undo_attach(
-                    _knowledge_engine(done.target.engine_ref),
-                    done.target.engine_ref,
-                    agent=done.config,
-                    attached_ref=done.minted,
-                    source_id=source_id,
-                )
-            raise
-
-    completed: list[_Rollover] = []
-    first_failure: Exception | None = None
-    for rollover in rollovers:
-        try:
-            with acting_for(rollover.target.engine_ref):
-                await _complete_on_agent(
-                    session, get_engine(), rollover, source_id=source_id, digest=payload.digest
-                )
-        except Exception as exc:
-            if rollover.target.test_copy:
-                _skip_test_copy(rollover.target, source_id=source_id, exc=exc)
-                continue
-            first_failure = first_failure or exc
-            continue
-        completed.append(rollover)
-    if first_failure is not None and not completed:
-        raise first_failure
-    if first_failure is not None:
-        _alert_fan_out_incomplete(
-            tenant_id=tenant_id,
-            source_id=source_id,
-            reached=len(completed),
-            refused=len(rollovers) - len(completed),
-        )
 
     # Archive the previous active version of this named source, then activate this one.
     # Rollback (FLOWS §7) is re-running publish on the archived row, which is why the
     # activation restores `status` as well as `is_active`. The name is read again here rather
     # than taken from `name`: `store.rename_source` renames every version without the
-    # knowledge lock, and one landing during the engine calls above would leave the previous
-    # version live beside this one.
+    # knowledge lock, and one landing meanwhile would leave the previous version live beside
+    # this one.
     await session.execute(
         text(
             "UPDATE kb_sources SET is_active = false, status = 'archived', updated_at = now() "
@@ -2809,26 +1218,9 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
         # THE SOURCE VANISHED UNDER US (D-380). The retention sweep's knowledge arm
         # (`workers/retention._KB_EXPIRE_SQL`) DELETEs archived versions from its own
         # transaction, outside our lock, and a FLOWS §7 rollback publishes exactly that
-        # population. By now the superseded copies are gone from the engine, so BOTH
-        # halves are compensated on every agent that completed: the copy this publish
-        # added comes down and the withdrawn versions go back. The raise rolls our side
-        # back and the client keeps the knowledge they had.
+        # population. The raise rolls our side back and the client keeps the knowledge
+        # they had.
         log.error("kb_publish_source_vanished", extra={"source_id": str(source_id)})
-        for done in completed:
-            await _undo_attach(
-                _knowledge_engine(done.target.engine_ref),
-                done.target.engine_ref,
-                agent=done.config,
-                attached_ref=done.minted,
-                source_id=source_id,
-            )
-            await _restore_withdrawn(
-                _knowledge_engine(done.target.engine_ref),
-                done.target.engine_ref,
-                agent=done.config,
-                withdrawn=done.withdrawn_chunks,
-                name=name,
-            )
         raise ProblemError.conflict(
             "kb_source_vanished",
             "That knowledge version was removed while it was being published.",
@@ -2842,12 +1234,11 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # property `docs/evidence/kb-retrieval-bakeoff.md` §5.2 picked pgvector for.
     await project_chunks(session, tenant_id=tenant_id, source_id=source_id)
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
-    # An agent that asks us is offered the search only while there is something to find, so a
-    # client's first document is what puts it on their agents.
-    asking_us = sorted({target.agent_id for target in live if target not in targets})
-    if asking_us:
-        from apps.api.reliability.engine_actions import sync_client_actions_now
-    for agent_id in asking_us:
+    # An agent is offered the search only while there is something to find, so a client's
+    # first document is what puts it on their agents' live engine agents.
+    from apps.api.reliability.engine_actions import sync_client_actions_now
+
+    for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
         await sync_client_actions_now(session, agent_id=agent_id)
     await _rewrite_training(session, tenant_id=tenant_id, name=name)
     # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
@@ -2858,48 +1249,11 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
         extra={
             "source_id": str(source_id),
             "version": version,
-            "vendor_agents": sum(1 for done in completed if done.attached_ref is not None),
-            "withheld": sum(1 for done in completed if done.attached_ref is None),
             "agents": refreshed,
             "indexed": indexed.ingested if indexed else None,
         },
     )
     return int(version)
-
-
-def _skip_test_copy(target: KbTarget, *, source_id: UUID, exc: BaseException) -> None:
-    """A test copy that cannot take a change does not hold the client's knowledge back.
-
-    The copy only answers the owner's test calls, and it is disposable: each one is
-    republished before the call it rings for, which converges its knowledge and replaces a
-    copy holding documents no claim names (`copy_holds_unrecorded_knowledge`). Refusing the
-    client's publish or withdrawal over it would stop the agents that answer real callers.
-    """
-    log.warning(
-        "kb_test_copy_skipped",
-        extra={
-            "agent_id": str(target.agent_id),
-            "source_id": str(source_id),
-            "reason": exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
-        },
-    )
-
-
-def _alert_fan_out_incomplete(
-    *, tenant_id: UUID, source_id: UUID, reached: int, refused: int
-) -> None:
-    alert(
-        "CORE_LOGIC",
-        "kb_fan_out_incomplete",
-        detail=(
-            f"a client's knowledge was published to {reached} of their agents and "
-            f"{refused} refused to withdraw the previous version, so those agents keep "
-            "answering from it until their next publish or the next knowledge sweep "
-            "replaces it"
-        ),
-        tenant_id=str(tenant_id),
-        source_id=str(source_id),
-    )
 
 
 async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str) -> None:
@@ -2991,98 +1345,15 @@ async def publish_unless_superseded(
     return await publish_source(session, tenant_id=tenant_id, source_id=source_id)
 
 
-async def _listing_or_none(engine: VoiceEngine, ref: str, *, agent_id: UUID) -> list[str] | None:
-    """What the vendor agent holds, or None when the read failed (never `[]` for that)."""
-    try:
-        return list(await engine.list_kb(ref))
-    except Exception as exc:
-        log.warning(
-            "kb_listing_unavailable",
-            extra={"agent_id": str(agent_id), "engine_error": type(exc).__name__},
-        )
-        return None
+async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> None:
+    """Take one source off every agent: stop it being live and searchable.
 
+    It does NOT delete our row — the caller decides that, because "stop answering from this"
+    and "erase this" are different requests and only one of them is reversible.
 
-async def _holder_ref(
-    session: AsyncSession,
-    agent_id: UUID,
-    variant_id: UUID | None,
-    *,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> str | None:
-    """The vendor agent a claim's holder is now: the agent's own, its arm's, its test copy's
-    or its inbound line's."""
-    if test_copy:
-        sql = "SELECT engine_agent_ref FROM agent_test_copies WHERE agent_id = :aid"
-    elif inbound_line_id is not None:
-        sql = "SELECT engine_agent_ref FROM inbound_lines WHERE id = :lid AND agent_id = :aid"
-    elif campaign_id is not None:
-        sql = "SELECT engine_agent_ref FROM campaigns WHERE id = :camp AND agent_id = :aid"
-    elif variant_id is None:
-        sql = "SELECT engine_agent_ref FROM agents WHERE id = :aid"
-    else:
-        sql = "SELECT engine_agent_ref FROM prompt_experiment_variants WHERE id = :vid"
-    value = (
-        await session.execute(
-            text(sql),
-            {"aid": agent_id, "vid": variant_id, "lid": inbound_line_id, "camp": campaign_id},
-        )
-    ).scalar()
-    return str(value) if value else None
-
-
-def _keeps_knowledge(ref: str) -> bool:
-    """Does the engine that issued `ref` keep knowledge documents of its own? False for a
-    retired handle (`engine_scope.is_retired_handle`): nothing of it can be reached, so its
-    copies are only forgotten in our records."""
-    engine = engine_for(ref)
-    return engine is not None and engine.capabilities.has("knowledge_base")
-
-
-def _knowledge_engine(ref: str) -> VoiceEngine:
-    """The engine of a ref `_keeps_knowledge` already accepted."""
-    engine = engine_for(ref)
-    if engine is None:
-        raise RuntimeError("a retired engine handle reached the knowledge fan-out")
-    return engine
-
-
-async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | None:
-    """The engine agent whose knowledge a holder's claims name: the one it uses, or, when that
-    engine keeps no knowledge, the one it left on an engine that does and which still answers
-    a number there (D-1097, `agents/engine_moves`). None when no copy can exist, or the engine
-    it is on is one we hold no key to any more."""
-    if not ref or _keeps_knowledge(ref):
-        return ref
-    for name in ENGINE_NUMBER_PROVIDER:
-        engine = engine_named(cast(EngineName, name))
-        if (
-            engine.capabilities.has("knowledge_base")
-            and in_reach(cast(EngineName, name))
-            and (kept := await kept_ref(session, engine=name, like=ref))
-        ):
-            return kept
-    return None
-
-
-async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> bool:
-    """Take one source off every agent: withdraw each vendor copy and stop it being live.
-
-    Answers whether anything was attached to withdraw. It does NOT delete our row — the
-    caller decides that, because "stop answering from this" and "erase this" are different
-    requests and only one of them is reversible.
-
-    THE MIRROR OF `publish_source`: same lock, same claim table, same T0 recompile
-    after the flip. A second "just delete it" path would be the place that forgets to
-    recompile the prompt, and the agents would go on reciting a document nobody can find.
-
-    THE ENGINE FAILURE IS NOT SWALLOWED. If the vendor will not withdraw a copy, this raises
-    and our rows roll back — the alternative (delete ours, leave theirs) is an orphan that
-    still answers calls and that nothing of ours can address again. Each agent's listing is
-    read first and passed to the detach, so a retry after a partial failure treats the
-    copies already removed as withdrawn instead of failing on them.
+    THE MIRROR OF `publish_source`: same lock, same T0 recompile after the flip. A second
+    "just delete it" path would be the place that forgets to recompile the prompt, and the
+    agents would go on reciting a document nobody can find.
     """
     exists = (
         await session.execute(
@@ -3092,89 +1363,6 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
     if exists is None:
         raise ProblemError.not_found("Knowledge source")
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
-
-    routes = await _routes_of_source(session, source_id)
-    for route in routes:
-        holder_ref = await _holder_ref(
-            session,
-            route.agent_id,
-            route.variant_id,
-            test_copy=route.test_copy,
-            inbound_line_id=route.inbound_line_id,
-            campaign_id=route.campaign_id,
-        )
-        ref = await _ref_holding_copies(session, holder_ref)
-        if not ref:
-            # No vendor agent any more: its knowledge went with it at the vendor.
-            await _remember_engine_kb_ref(
-                session,
-                source_id,
-                route.agent_id,
-                None,
-                variant_id=route.variant_id,
-                test_copy=route.test_copy,
-                inbound_line_id=route.inbound_line_id,
-                campaign_id=route.campaign_id,
-            )
-            continue
-        engine = _knowledge_engine(ref)
-        try:
-            await _detach_superseded(
-                session,
-                engine,
-                ref,
-                source_id,
-                route.handle,
-                agent_id=route.agent_id,
-                variant_id=route.variant_id,
-                test_copy=route.test_copy,
-                inbound_line_id=route.inbound_line_id,
-                campaign_id=route.campaign_id,
-                agent=None,
-                attached=await _listing_or_none(engine, ref, agent_id=route.agent_id),
-            )
-        except ProblemError as exc:
-            if ref != holder_ref:
-                # Left on another engine: that engine failing must not keep a document live on
-                # the one in use. The claim stays, so the copy is still accounted for.
-                alert(
-                    "CORE_LOGIC",
-                    "kb_retired_agent_copy_left",
-                    detail=(
-                        "a withdrawn document is still on an agent left on another voice engine, "
-                        "which did not answer. Move the number it answers, or if that engine no "
-                        "longer works, say so on its set-up page."
-                    ),
-                    tenant_id=str(tenant_id),
-                    agent_id=str(route.agent_id),
-                    source_id=str(source_id),
-                )
-                continue
-            if not route.test_copy:
-                raise
-            # A test copy that will not let go of the document is retired whole: deleting
-            # the vendor agent takes the document with it, and the next test call makes a
-            # new copy from the client's live knowledge.
-            from apps.api.agents.service import retire_engine_agent
-
-            _skip_test_copy(
-                KbTarget(agent_id=route.agent_id, engine_ref=ref, test_copy=True),
-                source_id=source_id,
-                exc=exc,
-            )
-            # The copy row goes first: the deletion job leaves alone a client-workspace copy
-            # a row still names, which would keep this one, and its document, for ever.
-            await session.execute(
-                text(
-                    "DELETE FROM agent_test_copies "
-                    "WHERE agent_id = :aid AND engine_agent_ref = :ref"
-                ),
-                {"aid": route.agent_id, "ref": ref},
-            )
-            await retire_engine_agent(
-                session, tenant_id=tenant_id, agent_id=route.agent_id, ref=ref
-            )
-            await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=route.agent_id)
 
     await session.execute(
         text(
@@ -3199,440 +1387,20 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
         "kb_withdrawn",
         extra={
             "source_id": str(source_id),
-            "detached": len(routes),
             "agents": refreshed,
             "unindexed": unindexed.withdrawn if unindexed else None,
         },
     )
-    return bool(routes)
 
 
-@dataclass(frozen=True, slots=True)
-class CatchUp:
-    """What `converge_agent_knowledge` did to one vendor agent."""
-
-    attached: int = 0
-    #: Live copies older than their source's current one, swapped for the current one.
-    replaced: int = 0
-    withdrawn: int = 0
-    #: True when the agent holds a copy no row of ours names, and nothing was changed.
-    skipped_unaccounted: bool = False
-
-
-async def converge_agent_knowledge(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    *,
-    tenant_id: UUID,
-    agent_id: UUID,
-    ref: str,
-    variant_id: UUID | None = None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> CatchUp:
-    """Make one vendor agent hold every live source of its tenant, and nothing archived:
-    the agent's own `ref`, that of its running experiment arm `variant_id` (D-806), its
-    test copy's (`test_copy`, D-964), or its inbound line's (`inbound_line_id`, D-997).
-
-    THE CATCH-UP (D-689). A source is attached to the agents that existed when it was
-    published; an agent or arm published afterwards — new, restored, or one a fan-out could
-    not reach — gets the live sources here, from the agent and arm publish paths
-    (`agents/engine_facts.sync_business_facts`) and from the knowledge sweep
-    (`catch_up_agent`).
-
-    WHAT IT TOUCHES, AND WHAT IT NEVER DOES. It attaches a live source that has NO claim on
-    this agent, withdraws a copy WE recorded of a version that is no longer live, and
-    replaces a live copy whose recorded digest is older than the source's current one (a
-    re-publish of the same source that could not complete on this agent). A live source the
-    engine could hold nothing of (`_withheld_sources`) is treated as archived: never
-    attached, and a copy of it withdrawn. On a replacement the current copy
-    is attached first and the old one withdrawn after, and if the withdrawal fails the new
-    copy comes down again so the agent never holds two. It never deletes a vendor object our
-    rows do not name and never re-uploads a recorded copy the vendor stopped listing — those
-    are drifts a human decides on (`kb/reconciliation.py`, D-121). And when the agent holds a
-    copy no row of ours names it changes nothing at all: attaching beside an unaccounted copy
-    is the stacking `kb_engine_out_of_sync` exists to refuse, and refusing here would fail an
-    agent publish over a knowledge divergence.
-
-    The caller holds the tenant's knowledge lock. An attach that fails takes down the copies
-    this call already added and re-raises; a withdrawal that fails is logged and left for
-    the next pass, because the agent's live knowledge is complete either way.
-    """
-    if not engine.capabilities.has("knowledge_base"):
-        return CatchUp()
-    # `newest` is the digest the latest completed publish of that source handed the vendor,
-    # read from the route it wrote last: a publish that could not complete on this agent
-    # left this agent's route on the older digest while the others moved on.
-    held = (
-        await session.execute(
-            text(
-                "SELECT r.source_id, r.engine_kb_ref, s.is_active, r.digest, "
-                "  (SELECT o.digest FROM engine_kb_routes o WHERE o.source_id = r.source_id "
-                "   ORDER BY o.updated_at DESC, o.agent_id LIMIT 1) "
-                f"{_ROUTE_JOIN} {_HOLDER}"
-            ),
-            _holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-        )
-    ).all()
-    held_ids = {UUID(str(row[0])) for row in held}
-    # A live copy older than the source's current one is replaced: attach the current copy,
-    # then withdraw this one, as a publish would have.
-    outdated = {
-        UUID(str(row[0])): str(row[1])
-        for row in held
-        if row[2] and row[4] is not None and row[3] != row[4]
-    }
-    held_digest = {UUID(str(row[0])): row[3] for row in held}
-    live = (
-        await session.execute(
-            text(
-                "SELECT id, name FROM kb_sources WHERE tenant_id = :tid AND is_active = true "
-                "ORDER BY name, id"
-            ),
-            {"tid": tenant_id},
-        )
-    ).all()
-    # A live source the engine could hold nothing of is neither attached nor kept: a copy
-    # this agent holds of it is withdrawn with the archived ones (`_withheld_from_engine`).
-    live_ids = [UUID(str(row[0])) for row in live]
-    withheld = await _withheld_sources(session, engine, live_ids)
-    # A refused page is not posted again on every sweep; the client's item says why.
-    skipped = withheld | await _refused_links(session, live_ids)
-    missing = [
-        (UUID(str(row[0])), str(row[1]))
-        for row in live
-        if UUID(str(row[0])) not in held_ids and UUID(str(row[0])) not in skipped
-    ]
-    replace = [
-        (UUID(str(row[0])), str(row[1]))
-        for row in live
-        if UUID(str(row[0])) in outdated and UUID(str(row[0])) not in skipped
-    ]
-    stale = [
-        (UUID(str(row[0])), str(row[1]))
-        for row in held
-        if not row[2] or UUID(str(row[0])) in withheld
-    ]
-    if not missing and not stale and not replace:
-        # Settled, and decided from our own rows: no vendor call on the common path.
-        return CatchUp()
-    attached_now = await _listing_or_none(engine, ref, agent_id=agent_id)
-    accounted = await recorded_handles_of_agent(
-        session,
-        agent_id,
-        variant_id,
-        test_copy=test_copy,
-        inbound_line_id=inbound_line_id,
-        campaign_id=campaign_id,
-    )
-    if attached_now is not None and any(handle not in accounted for handle in attached_now):
-        log.warning("kb_catch_up_skipped_unaccounted", extra={"agent_id": str(agent_id)})
-        return CatchUp(skipped_unaccounted=True)
-
-    config = await _publish_config(
-        session,
-        tenant_id,
-        agent_id,
-        variant_id,
-        inbound_line_id,
-        campaign_id,
-        test_copy=test_copy,
-    )
-    minted: list[tuple[UUID, str, str]] = []
-    try:
-        for source_id, name in [*missing, *replace]:
-            document, source_url, digest = await _publish_payload(session, source_id, name=name)
-            if source_id in outdated and digest == held_digest[source_id]:
-                continue  # what this agent holds is what the source renders to now
-            payload = _Payload(
-                chunks=await _chunks_of(session, source_id),
-                document=document,
-                source_url=source_url,
-                digest=digest,
-            )
-            try:
-                handle = await engine.attach_kb(ref, payload.ref(source_id, name), agent=config)
-            except ProblemError as refusal:
-                if refusal.code != ENGINE_KB_LINK_UNREADABLE:
-                    raise
-                # One unreadable page must not keep the agent's other sources off it; the
-                # reason goes on the client's item and the sweep stops posting the page.
-                await record_link_refusal(session, source_id=source_id, refusal=refusal)
-                continue
-            minted.append((source_id, handle, digest))
-            if source_id not in outdated:
-                await _remember_engine_kb_ref(
-                    session,
-                    source_id,
-                    agent_id,
-                    handle,
-                    digest=digest,
-                    variant_id=variant_id,
-                    test_copy=test_copy,
-                    inbound_line_id=inbound_line_id,
-                    campaign_id=campaign_id,
-                )
-    except Exception:
-        for source_id, handle, _ in minted:
-            await _undo_attach(engine, ref, agent=config, attached_ref=handle, source_id=source_id)
-        raise
-
-    replaced = 0
-    for source_id, handle, digest in minted:
-        if source_id not in outdated:
-            continue
-        try:
-            # Clears this source's route on success, so the new handle is recorded after.
-            await _detach_superseded(
-                session,
-                engine,
-                ref,
-                source_id,
-                outdated[source_id],
-                agent_id=agent_id,
-                variant_id=variant_id,
-                test_copy=test_copy,
-                inbound_line_id=inbound_line_id,
-                campaign_id=campaign_id,
-                agent=config,
-                attached=attached_now,
-            )
-        except ProblemError:
-            # Both copies would otherwise be attached with one recorded; the next pass
-            # tries the replacement again.
-            await _undo_attach(engine, ref, agent=config, attached_ref=handle, source_id=source_id)
-            continue
-        await _remember_engine_kb_ref(
-            session,
-            source_id,
-            agent_id,
-            handle,
-            digest=digest,
-            variant_id=variant_id,
-            test_copy=test_copy,
-            inbound_line_id=inbound_line_id,
-            campaign_id=campaign_id,
-        )
-        replaced += 1
-
-    withdrawn = 0
-    for source_id, handle in stale:
-        try:
-            await _detach_superseded(
-                session,
-                engine,
-                ref,
-                source_id,
-                handle,
-                agent_id=agent_id,
-                variant_id=variant_id,
-                test_copy=test_copy,
-                inbound_line_id=inbound_line_id,
-                campaign_id=campaign_id,
-                agent=config,
-                attached=attached_now,
-            )
-        except ProblemError:
-            continue
-        withdrawn += 1
-    attached = sum(1 for source_id, _, _ in minted if source_id not in outdated)
-    log.info(
-        "kb_agent_caught_up",
-        extra={
-            "agent_id": str(agent_id),
-            "attached": attached,
-            "replaced": replaced,
-            "withdrawn": withdrawn,
-            "withheld": len(withheld),
-        },
-    )
-    return CatchUp(attached=attached, replaced=replaced, withdrawn=withdrawn)
-
-
-async def withdraw_agent_knowledge(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
-) -> int:
-    """Withdraw every copy of the tenant's knowledge from a retired agent's vendor agent.
-
-    For `agents/lifecycle.archive_agent`: the vendor agent object is left standing there
-    (its executions are records we hold a retention obligation over), so its documents
-    would otherwise stay billed and claimed for an agent nobody can call. The claims go with
-    the copies, so the drift and orphan sweeps stop counting them; `restore_agent`
-    republishes the agent, which catches it up.
-
-    BEST EFFORT, and that is the decision: archiving must not fail because a vendor would
-    not delete a document. A copy that would not come down keeps its claim — so it stays
-    addressable and visible to the sweeps — and is alerted. Returns the copies withdrawn.
-
-    The agent's experiment arms, its test copy and its inbound lines are its vendor agents
-    too, and their copies go with it.
-    """
-    await lock_tenant_knowledge(session, tenant_id=tenant_id)
-    holders = (
-        await session.execute(
-            text(
-                "SELECT DISTINCT variant_id, test_copy, inbound_line_id, campaign_id "
-                "FROM engine_kb_routes WHERE agent_id = :aid AND tenant_id = :tid "
-                "ORDER BY variant_id NULLS FIRST, test_copy, inbound_line_id NULLS FIRST, "
-                "campaign_id NULLS FIRST"
-            ),
-            {"aid": agent_id, "tid": tenant_id},
-        )
-    ).all()
-    withdrawn = 0
-    for variant, copy, line, camp in holders:
-        withdrawn += await _withdraw_held(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            variant_id=UUID(str(variant)) if variant is not None else None,
-            test_copy=bool(copy),
-            inbound_line_id=UUID(str(line)) if line is not None else None,
-            campaign_id=UUID(str(camp)) if camp is not None else None,
-        )
-    log.info(
-        "kb_retired_agent_withdrawn", extra={"agent_id": str(agent_id), "withdrawn": withdrawn}
-    )
-    return withdrawn
-
-
-async def withdraw_arm_knowledge(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, variant_id: UUID
-) -> int:
-    """Withdraw every copy of the tenant's knowledge from a concluded experiment arm.
-
-    For `agents/experiments.conclude`: the arm's vendor agent stays standing, as an archived
-    agent's does, and is no longer a fan-out target (`_VENDOR_TARGETS_SQL`), so its copies
-    would otherwise stay billed and go stale. Best effort, as `withdraw_agent_knowledge` is.
-    """
-    await lock_tenant_knowledge(session, tenant_id=tenant_id)
-    withdrawn = await _withdraw_held(
-        session, tenant_id=tenant_id, agent_id=agent_id, variant_id=variant_id
-    )
-    log.info(
-        "kb_concluded_arm_withdrawn",
-        extra={"agent_id": str(agent_id), "variant_id": str(variant_id), "withdrawn": withdrawn},
-    )
-    return withdrawn
-
-
-async def withdraw_line_knowledge(session: AsyncSession, *, tenant_id: UUID, line_id: UUID) -> int:
-    """Withdraw every copy of the tenant's knowledge from an archived inbound line.
-
-    For `inbound/lines.archive_line`: the line's vendor agent stops being a fan-out target
-    (`_VENDOR_TARGETS_SQL`), so its copies would otherwise stay billed and go stale. Keyed on
-    the line, whose claims carry its agent. Best effort, as `withdraw_agent_knowledge` is.
-    """
-    await lock_tenant_knowledge(session, tenant_id=tenant_id)
-    agent_id = (
-        await session.execute(
-            text("SELECT agent_id FROM inbound_lines WHERE id = :lid AND tenant_id = :tid"),
-            {"lid": line_id, "tid": tenant_id},
-        )
-    ).scalar()
-    if agent_id is None:
-        return 0
-    withdrawn = await _withdraw_held(
-        session,
-        tenant_id=tenant_id,
-        agent_id=UUID(str(agent_id)),
-        variant_id=None,
-        inbound_line_id=line_id,
-    )
-    log.info(
-        "kb_archived_line_withdrawn",
-        extra={"agent_id": str(agent_id), "line_id": str(line_id), "withdrawn": withdrawn},
-    )
-    return withdrawn
-
-
-async def _withdraw_held(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    agent_id: UUID,
-    variant_id: UUID | None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> int:
-    """Detach every recorded copy one holder has; a refusal keeps its claim and alerts."""
-    routes = (
-        await session.execute(
-            text(
-                f"SELECT r.source_id, r.engine_kb_ref FROM engine_kb_routes r WHERE {_HOLDER} "
-                "AND r.tenant_id = :tid ORDER BY r.source_id"
-            ),
-            {
-                **_holder(agent_id, variant_id, test_copy, inbound_line_id, campaign_id),
-                "tid": tenant_id,
-            },
-        )
-    ).all()
-    if not routes:
-        return 0
-    ref = await _holder_ref(
-        session,
-        agent_id,
-        variant_id,
-        test_copy=test_copy,
-        inbound_line_id=inbound_line_id,
-        campaign_id=campaign_id,
-    )
-    ref = await _ref_holding_copies(session, ref)
-    if not ref:
-        return 0
-    engine = _knowledge_engine(ref)
-    attached = await _listing_or_none(engine, ref, agent_id=agent_id)
-    withdrawn = 0
-    for source_id, handle in routes:
-        try:
-            await _detach_superseded(
-                session,
-                engine,
-                ref,
-                UUID(str(source_id)),
-                str(handle),
-                agent_id=agent_id,
-                variant_id=variant_id,
-                test_copy=test_copy,
-                inbound_line_id=inbound_line_id,
-                campaign_id=campaign_id,
-                agent=None,
-                attached=attached,
-            )
-        except ProblemError:
-            alert(
-                "CORE_LOGIC",
-                "kb_retired_agent_copy_left",
-                detail=(
-                    "an agent, a concluded script test arm or an inbound line was retired and the "
-                    "voice platform would not remove one of the knowledge documents it held, so "
-                    "the copy stays on the platform and stays recorded until it is removed by hand"
-                ),
-                tenant_id=str(tenant_id),
-                agent_id=str(agent_id),
-                source_id=str(source_id),
-            )
-            continue
-        withdrawn += 1
-    return withdrawn
-
-
-async def catch_up_agent(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
-) -> CatchUp | None:
-    """Bring one agent up to the tenant's published knowledge. None if a change is in flight.
+async def catch_up_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool | None:
+    """Bring one agent's T0 block up to the tenant's published knowledge. True when a new
+    prompt version was minted; None if a change is in flight.
 
     THE SWEEP'S HALF OF THE CATCH-UP (D-689), for `workers/kb_ingest.sweep_kb_uploads`. An
     agent created, restored or re-scripted after the tenant's last publish carries no
-    "Published knowledge:" half in its T0 block, and on an engine with per-agent knowledge
-    may hold none of the tenant's documents. `recompile_t0` mints a version only when the
-    block actually differs, and `converge_agent_knowledge` touches the vendor only when a
-    claim is missing or stale, so a settled agent costs a handful of reads. The arms of a
-    script test running on the agent are converged with it (D-806), as are its test copy
-    (D-964) and its inbound lines (D-997).
+    "Published knowledge:" half in its T0 block. `recompile_t0` mints a version only when
+    the block actually differs, so a settled agent costs a handful of reads.
 
     An agent with no script yet is left alone: compiling a block into it would mint the
     agent's first prompt behind the onboarding wizard's back. TRY-lock, in the caller's
@@ -3640,94 +1408,25 @@ async def catch_up_agent(
     """
     if not await try_lock_tenant_knowledge(session, tenant_id=tenant_id):
         return None
-    row = (
+    scripted = (
         await session.execute(
             text(
-                "SELECT engine_agent_ref, system_prompt_id IS NOT NULL "
+                "SELECT system_prompt_id IS NOT NULL "
                 "FROM agents WHERE id = :aid AND tenant_id = :tid AND deleted_at IS NULL "
                 "AND status <> 'archived'"
             ),
             {"aid": agent_id, "tid": tenant_id},
         )
-    ).first()
-    if row is None:
-        return CatchUp()
-    if row[1]:
-        await recompile_t0(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            knowledge=await active_knowledge(session, tenant_id=tenant_id),
-        )
-    targets = await running_arms(session, agent_id=agent_id)
-    if row[0]:
-        targets.insert(0, KbTarget(agent_id=agent_id, engine_ref=str(row[0])))
-    copy_ref = await _holder_ref(session, agent_id, None, test_copy=True)
-    if copy_ref:
-        targets.append(KbTarget(agent_id=agent_id, engine_ref=copy_ref, test_copy=True))
-    targets.extend(await running_lines(session, agent_id=agent_id))
-    targets.extend(await running_campaigns(session, agent_id=agent_id))
-    total = CatchUp()
-    for target in targets:
-        with acting_for(target.engine_ref):
-            done = await converge_agent_knowledge(
-                session,
-                get_engine(),
-                tenant_id=tenant_id,
-                agent_id=agent_id,
-                ref=target.engine_ref,
-                variant_id=target.variant_id,
-                test_copy=target.test_copy,
-                inbound_line_id=target.inbound_line_id,
-                campaign_id=target.campaign_id,
-            )
-        total = CatchUp(
-            attached=total.attached + done.attached,
-            replaced=total.replaced + done.replaced,
-            withdrawn=total.withdrawn + done.withdrawn,
-            skipped_unaccounted=total.skipped_unaccounted or done.skipped_unaccounted,
-        )
-    return total
-
-
-async def release_test_copy_claims(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
-) -> None:
-    """Drop the claims of the agent's test copy once that vendor agent is deleted or replaced.
-
-    Nothing is detached: deleting a vendor agent takes its knowledge with it (`agents.md:82`),
-    so the claims are all that is left, and a claim on a document that no longer exists is
-    what the orphan and drift sweeps must not see. A copy made again starts with none, and
-    its publish attaches every live source (`converge_agent_knowledge`).
-    """
-    await session.execute(
-        text(
-            "DELETE FROM engine_kb_routes WHERE agent_id = :aid AND tenant_id = :tid AND test_copy"
-        ),
-        {"aid": agent_id, "tid": tenant_id},
+    ).scalar()
+    if not scripted:
+        return False
+    minted = await recompile_t0(
+        session,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        knowledge=await active_knowledge(session, tenant_id=tenant_id),
     )
-
-
-async def copy_holds_unrecorded_knowledge(
-    session: AsyncSession, engine: VoiceEngine, *, agent_id: UUID, ref: str
-) -> bool:
-    """Does the test copy `ref` hold knowledge none of our claims names?
-
-    A copy kept by a workspace move before D-964 carries the documents its agent held then,
-    unclaimed, and a copy whose claims were released because it would not let go of a
-    withdrawn document (`withdraw_source`) still holds that document until its retirement
-    runs. `converge_agent_knowledge` refuses to touch either, so the owner would test on
-    stale knowledge. A copy is disposable, so its publish makes a new one instead. One
-    listing per test call, the only time a copy is published; a listing that cannot be read
-    proves nothing and keeps the copy.
-    """
-    if not engine.capabilities.has("knowledge_base"):
-        return False
-    listed = await _listing_or_none(engine, ref, agent_id=agent_id)
-    if not listed:
-        return False
-    accounted = await recorded_handles_of_agent(session, agent_id, test_copy=True)
-    return any(handle not in accounted for handle in listed)
+    return minted is not None
 
 
 #: The sparse retrieval key, built from the chunk's own text AND its English gloss. It MUST
@@ -3961,15 +1660,10 @@ __all__ = [
     "MAX_CHUNK_CHARS",
     "PUBLISH_KB_SOURCE_JOB",
     "SUPPORTED_SUBMISSION_KINDS",
-    "CatchUp",
-    "KbRoute",
-    "KbTarget",
     "active_knowledge",
     "approve_source",
     "catch_up_agent",
     "chunk_text",
-    "converge_agent_knowledge",
-    "copy_holds_unrecorded_knowledge",
     "delivered_source_count",
     "enqueue_publish",
     "knowledge_agents",
@@ -3980,23 +1674,13 @@ __all__ = [
     "publish_lock_key",
     "publish_source",
     "publish_unless_superseded",
-    "record_link_refusal",
-    "recorded_handles_of_agent",
     "refresh_projection_keys",
     "refuse_reserved_name",
     "reject_source",
-    "release_test_copy_claims",
-    "running_arms",
-    "running_campaigns",
-    "running_lines",
     "store_read_copy",
     "submit_source",
     "try_lock_tenant_knowledge",
     "upload_reaches_agents",
-    "vendor_targets",
-    "withdraw_agent_knowledge",
-    "withdraw_arm_knowledge",
-    "withdraw_line_knowledge",
     "withdraw_source",
     "without_invisible_characters",
 ]

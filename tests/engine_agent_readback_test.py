@@ -15,7 +15,6 @@ from calevate_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     TRUTHFUL_ANSWER_DIRECTIVE,
     AgentConfig,
-    KBSourceRef,
     platform_rules_preamble,
     without_this_call,
 )
@@ -81,17 +80,6 @@ async def test_fake_read_back_carries_the_opening_line_the_way_an_engine_holds_i
     assert cfg.opening_line in prompt
     assert prompt.index(cfg.opening_line) < prompt.index(CLIENT_SCRIPT_OPEN)
     assert without_this_call(prompt).rstrip().endswith(TRUTHFUL_ANSWER_DIRECTIVE.rstrip())
-
-
-async def test_fake_read_back_tracks_attach_and_detach() -> None:
-    """D-41's instrument, exercised where an engine really does clear the reference."""
-    engine = FakeEngine()
-    ref = await engine.create_agent(_cfg())
-    handle = await engine.attach_kb(ref, KBSourceRef(kb_id="kb_1", title="Fees", text="500"))
-    assert (await engine.get_agent(ref)).references_kb(handle) is True
-
-    await engine.detach_kb(ref, handle)
-    assert (await engine.get_agent(ref)).references_kb(handle) is False
 
 
 async def test_fake_refuses_to_describe_an_agent_it_never_created() -> None:

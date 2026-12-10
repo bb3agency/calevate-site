@@ -7,7 +7,7 @@ composed from the company training and the knowledge with every platform layer a
 list, for the Overview's "Give it a job" step and for the readiness score.
 
 Driven through the real paths on the shared fake engine: `publish_agent(onto_test_copy=True,
-business_only=True)`, `kb.service._publish_config`, `try_chat.send`, `place_trial_call`,
+business_only=True)`, `try_chat.send`, `place_trial_call`,
 `GET /v1/agents/{id}/jobs` and `POST /v1/agents`.
 """
 
@@ -24,7 +24,6 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
-from apps.api.kb import service as kb_service
 from apps.api.main import app
 from apps.api.teach import try_chat
 from calevate_shared.call_script import CallScript, compile_call_script
@@ -147,22 +146,6 @@ async def test_the_copy_holds_the_training_and_no_script_inside_every_platform_l
             )
         ).scalar()
     assert OWN_SCRIPT in str(own_prompt), "the agent's own script is not touched"
-
-
-async def test_a_knowledge_attach_resends_whichever_config_the_copy_was_last_published_as() -> None:
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    await _with_training(tenant_id)
-    await paid_test_calls.refresh_test_copy(tenant_id=tenant_id, agent_id=agent_id, business=True)
-    async with tenant_session(tenant_id) as session:
-        attach = await kb_service._publish_config(session, tenant_id, agent_id, test_copy=True)
-    assert OWN_SCRIPT not in attach.system_prompt and TRAINING in attach.system_prompt
-
-    # A campaign's test call on a paying account puts the agent itself on the same copy.
-    ref = await paid_test_calls.refresh_test_copy(tenant_id=tenant_id, agent_id=agent_id)
-    assert await _copy(tenant_id) == (ref, False)
-    async with tenant_session(tenant_id) as session:
-        attach = await kb_service._publish_config(session, tenant_id, agent_id, test_copy=True)
-    assert OWN_SCRIPT in attach.system_prompt
 
 
 # --- chatting and calling with it -------------------------------------------------------

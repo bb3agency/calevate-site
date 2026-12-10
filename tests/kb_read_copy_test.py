@@ -261,28 +261,19 @@ async def test_a_link_is_read_into_its_visible_text_and_sets_the_change_baseline
 # --- 2. what the agents receive --------------------------------------------------------
 
 
-async def test_a_read_pdf_sends_its_words_and_its_digest_follows_them(s3: FakeS3) -> None:
-    import hashlib
-
+async def test_a_read_pdfs_words_reach_the_agents(s3: FakeS3) -> None:
     tenant_id, _agent = await _tenant_with_published_agent()
     data = _pdf(PRICE_PAGE)
     row = await _pdf_upload(tenant_id, data)
     await _ingest(tenant_id, row["source_id"])
-    source_id = uuid.UUID(str(row["source_id"]))
 
     async with tenant_session(tenant_id) as session:
-        chunks = await kb_service._chunks_of(session, source_id)
         knowledge = await kb_service.active_knowledge(session, tenant_id=tenant_id)
-        _d, url, digest = await kb_service._publish_payload(session, source_id, name="Menu")
-    assert any("Thali costs 180 rupees" in chunk for chunk in chunks)
-    assert any(k.name == "Menu" for k in knowledge)
-    assert url is None
-    # The words are part of the publish identity, so a re-read that changes them re-sends.
-    assert digest != hashlib.sha256(data).hexdigest()
+    assert any(k.name == "Menu" and "Thali costs 180 rupees" in k.text for k in knowledge)
     assert (await _upload_row(tenant_id, row["id"]))["reaches_agents"] is True
 
 
-async def test_a_link_goes_as_its_address_and_its_read_words_stay_ours(
+async def test_a_links_read_words_are_ours_and_stay_out_of_the_facts_block(
     s3: FakeS3, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def _page(url: str) -> bytes:
@@ -300,16 +291,9 @@ async def test_a_link_goes_as_its_address_and_its_read_words_stay_ours(
             auto_approve=True,
         )
     await _ingest(tenant_id, row["source_id"])
-    source_id = uuid.UUID(str(row["source_id"]))
     async with tenant_session(tenant_id) as session:
-        chunks = await kb_service._chunks_of(session, source_id)
         knowledge = await kb_service.active_knowledge(session, tenant_id=tenant_id)
-        document, url, _digest = await kb_service._publish_payload(
-            session, source_id, name="Delivery page"
-        )
         stored = await store.read_item(session, tenant_id=tenant_id, ref=f"link:{row['id']}")
-    assert chunks == [] and document is None
-    assert url == "https://shop.example/delivery"
     assert not any(k.name == "Delivery page" for k in knowledge)
     assert "Free delivery" in stored.sections[0][1]
     assert (await _upload_row(tenant_id, row["id"]))["reaches_agents"] is True

@@ -88,11 +88,6 @@ _REMEDIATION: Final[dict[EngineCapabilityName, str]] = {
         "Campaigns are dispatched by Calevate rather than by the voice platform; nothing "
         "needs configuring on the platform side."
     ),
-    "knowledge_base": (
-        "The voice platform in use has no knowledge base, so published knowledge reaches "
-        "the agent through its script instead. Contact us before relying on document "
-        "retrieval."
-    ),
     "numbers": (
         "Numbers are bought from the telephony provider rather than the voice platform. "
         "Contact us and we will provision one for your account."
@@ -329,37 +324,6 @@ def require_call_compliance_floor(*, engine: VoiceEngine, prompt_on_the_wire: st
     )
 
 
-#: The refusal for a knowledge document with no text on an engine whose knowledge base is
-#: text only (`EngineCapabilities.kb_text_only`). Its own code: the engine HAS a knowledge
-#: base, so `engine_capability_absent` would send an operator looking in the wrong place.
-ENGINE_KB_TEXT_EMPTY: Final = "engine_kb_text_empty"
-#: The refusal for a link the engine fetched and could not read (`kb_fetches_url`). The
-#: publisher records it on the client's item and goes on with the other sources.
-ENGINE_KB_LINK_UNREADABLE: Final = "engine_kb_link_unreadable"
-
-
-def require_kb_text(text: str, *, engine: VoiceEngine, url: str | None = None) -> None:
-    """Refuse a knowledge document the engine could hold nothing of, before any request.
-
-    The publisher does not attach such a source (`kb.service`), so reaching this is a
-    caller that skipped `EngineCapabilities.kb_can_hold`; posting anyway would put a blank
-    document named after the client's file on their agent.
-    """
-    if engine.capabilities.kb_can_hold(text, url=url):
-        return
-    log.warning("engine_kb_text_empty", extra={"engine": engine.name})
-    raise ProblemError(
-        kind="business_rule",
-        code=ENGINE_KB_TEXT_EMPTY,
-        title="This knowledge has no text the voice platform can use",
-        detail=(
-            "The voice platform takes knowledge as text only, and this source has no text "
-            "to send, so nothing was added to the agent."
-        ),
-        remediation="Add the information as text, or wait until its words can be sent.",
-    )
-
-
 # NO `provisionable_series()` HERE. It existed, was exported, had no callers, and its
 # docstring claimed the campaign gate matches on the engine's series — the gate matches on
 # OUR `phone_numbers.series`, which is a DLT 140/160 decision in our own schema and not a
@@ -371,8 +335,6 @@ __all__ = [
     "DIAL_PRECONDITION_FAILED",
     "ENGINE_CAPABILITY_ABSENT",
     "ENGINE_COMPLIANCE_FLOOR_ABSENT",
-    "ENGINE_KB_LINK_UNREADABLE",
-    "ENGINE_KB_TEXT_EMPTY",
     "NO_CREDENTIALS_REASON",
     "EngineCapabilityAbsentError",
     "engine_capabilities",
@@ -380,6 +342,5 @@ __all__ = [
     "engine_not_configured",
     "require_call_compliance_floor",
     "require_capability",
-    "require_kb_text",
     "require_speech_leg",
 ]

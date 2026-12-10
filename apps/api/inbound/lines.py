@@ -317,12 +317,8 @@ async def update_line(
             text("UPDATE phone_numbers SET agent_id = :a WHERE inbound_line_id = :lid"),
             {"a": agent_id, "lid": line_id},
         )
-        # The line's knowledge claims and its route are keyed on the agent as well as the
-        # line; left on the old agent, that agent's next move would relabel or drop them.
-        await session.execute(
-            text("UPDATE engine_kb_routes SET agent_id = :a WHERE inbound_line_id = :lid"),
-            {"a": agent_id, "lid": line_id},
-        )
+        # The line's route is keyed on the agent as well as the line; left on the old agent,
+        # that agent's next move would relabel or drop it.
         await session.execute(
             text("UPDATE engine_agent_routes SET agent_id = :a WHERE inbound_line_id = :lid"),
             {"a": agent_id, "lid": line_id},

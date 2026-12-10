@@ -3,12 +3,7 @@
 **Hard rule 2 (engine isolation).** `lint-imports` already forbids every business module
 from importing a vendor adapter, and that catches the loud version of the leak. It
 cannot catch the quiet one: a vendor's FIELD NAME copied into our model, our column, our
-JSON key or our error message. The KB path is where that would happen, because it is the
-only path that persists a value the vendor minted — `attach_kb` returns the engine's own
-handle for the attached copy, and that handle has to be stored somewhere or the copy can
-never be withdrawn. It is stored under a neutral key, in a JSONB column, as an opaque
-string; the moment it is stored as `rag_id`, every reader of that row has learned a
-Bolna-specific fact and swapping engines becomes a migration.
+JSON key or our error message.
 
 **The object-store lifecycle rule.** `tests/object_lifecycle_test.py` proves that the
 two prefixes `apps/workers/storage.py` writes are both covered by an expiry rule. That
@@ -44,13 +39,7 @@ def _kb_sources() -> dict[str, str]:
 
 
 def test_no_vendor_field_name_appears_anywhere_in_the_kb_path() -> None:
-    """The names a vendor payload would arrive under, checked as text.
-
-    `rag_id` is the specific one that matters: it is what Bolna calls the handle
-    `attach_kb` returns, and `apps/api/engine/bolna.py` is where that name is allowed to
-    exist — it reads `data.get("rag_id")` and hands back a plain string. Everything
-    above the adapter sees `EngineKBRef`, which is ours.
-    """
+    """The names a vendor payload would arrive under, checked as text."""
     forbidden = ("rag_id", "bolna", "knowledgebase", "vocode", "retell", "x-api-key")
     for filename, body in _kb_sources().items():
         lowered = body.lower()
@@ -59,31 +48,6 @@ def test_no_vendor_field_name_appears_anywhere_in_the_kb_path() -> None:
                 f"{filename} names {token!r} — a vendor's own vocabulary above the "
                 "adapter boundary (hard rule 2)"
             )
-
-
-def test_the_engine_handle_is_persisted_under_a_neutral_name() -> None:
-    """The column name is part of the schema, and it outlives the engine that suggested it.
-
-    A handle stored under the VENDOR's name for it would be a vendor shape in a typed
-    column by another route: Bolna calls this identifier a `vector_id` and calls a
-    different one (`rag_id`) the id of the same object, and either spelling above the
-    adapter would freeze one vendor's vocabulary into our schema. `engine_kb_ref`
-    describes the ROLE — "the engine's handle for this source" — which is the convention
-    `agents.engine_agent_ref` and `engine_agent_routes` already set.
-
-    D-519 moved it from `kb_documents.meta ->> 'engine_kb_ref'` to a column of the same
-    name on `engine_kb_routes`; the naming rule is what this test guards, not the home.
-    """
-    service = (KB_MODULE / "service.py").read_text(encoding="utf-8")
-    assert "engine_kb_routes" in service
-    assert "engine_kb_ref" in service, (
-        "the handle is no longer read under the neutral name the schema reserves"
-    )
-    for vendor_spelling in ("vector_id", "rag_id"):
-        assert vendor_spelling not in service, (
-            f"{vendor_spelling!r} is the vendor's name for this identifier and belongs "
-            "inside apps/api/engine/ (hard rule 2)"
-        )
 
 
 def test_the_kb_path_reaches_the_engine_only_through_the_protocol() -> None:

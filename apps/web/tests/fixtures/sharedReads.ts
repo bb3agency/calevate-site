@@ -405,8 +405,6 @@ export function promptHolder(over: Partial<PromptHolder> = {}): PromptHolder {
       at: "2026-10-25T04:00:00Z",
     },
     changed_since_publish: false,
-    documents_total: 1,
-    documents: [{ name: "Menu", kind: "file" }],
     ...over,
   };
 }

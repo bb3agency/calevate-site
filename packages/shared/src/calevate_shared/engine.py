@@ -90,11 +90,6 @@ from calevate_shared.spoken_style import (
 E164 = str
 EngineAgentRef = str
 CallHandle = str
-# The engine's own handle for ONE attached knowledge source — opaque to us, exactly
-# like `EngineAgentRef`. It is the vendor's id (Bolna: `rag_id`), so only an adapter
-# ever interprets it; everything above stores it and hands it back. Our `kb_sources.id`
-# cannot serve here: the engine has never seen it, so it addresses nothing on their side.
-EngineKBRef = str
 
 #: The first segment of the `pipecat:<tenant>:<id>` refs our former own-runtime engine
 #: minted for its calls and agents before D-763. Rows from that time still carry them in
@@ -220,7 +215,6 @@ EngineCapabilityName = Literal[
     "llm",
     "agent_hosting",
     "campaigns",
-    "knowledge_base",
     "numbers",
     "caller_id",
     "inbound_binding",
@@ -240,9 +234,8 @@ class EngineCapabilities(BaseModel):
 
     WHY THIS EXISTS. "Switching engines is a config change" was true of the METHODS —
     every adapter implements the same Protocol — and false of the ANSWERS. Bolna is BYOK
-    on all three speech legs, owns campaign objects and a built-in knowledge base, signs
-    nothing, and fronts Indian telephony. An engine that dictates its own TTS, has no
-    knowledge base and signs its webhooks implements exactly the same Protocol and
+    on all three speech legs, signs nothing, and fronts Indian telephony. An engine that
+    dictates its own TTS and signs its webhooks implements exactly the same Protocol and
     disagrees with almost every one of those. Until this type existed those differences
     were expressed as `raise` inside individual adapter methods — discoverable only by
     calling and failing, which means a screen could offer a control the engine will
@@ -282,7 +275,7 @@ class EngineCapabilities(BaseModel):
     #:
     #: THE FIELD THIS DESCRIPTOR WAS MISSING, and the one whose absence made the whole
     #: descriptor read as complete. Every other member asks what an engine can do WITH an
-    #: agent — whose voice, whose model, whose knowledge base, whose numbers — and not one
+    #: agent — whose voice, whose model, whose numbers — and not one
     #: of them asked whether it will hold an agent of ours at all. So a vendor with no
     #: create endpoint could declare a full, honest capability profile and still have
     #: `create_agent`, `update_agent` and the prompt read-back describing a platform it
@@ -309,20 +302,6 @@ class EngineCapabilities(BaseModel):
     #: the conformance suite refuses it outright; see the clause for what has to land
     #: with the day it becomes True.
     campaigns: bool
-    #: Does the engine have a BUILT-IN knowledge base — `attach_kb`/`detach_kb`/`list_kb`
-    #: addressing real engine-side documents (Bolna: `rag_id`)? Under False all three
-    #: must refuse by name, and the T3 retrieval tier has no engine behind it.
-    knowledge_base: bool
-    #: Does the knowledge base index `KBSourceRef.text` and never the `document` bytes?
-    #: Under True a source with no text (and no `source_url` the engine fetches, below) has
-    #: nothing the engine can hold: the publisher does not attach it (`kb_can_hold`), and
-    #: the adapter refuses one rather than posting a blank document under the client's
-    #: file name. Meaningless under `knowledge_base=False`.
-    kb_text_only: bool
-    #: Does the knowledge base fetch and index a web page itself, given
-    #: `KBSourceRef.source_url`? A link is then sent as its address and not as words we
-    #: read, so the page the agent answers from is the page the engine fetched.
-    kb_fetches_url: bool = False
     #: The number classes this engine can PROVISION. Empty = it provisions none, which is
     #: Bolna's answer today (numbers come from the telephony vendor directly). The
     #: 140/160 series are Indian DLT classes; an engine with no Indian telephony path
@@ -449,18 +428,6 @@ class EngineCapabilities(BaseModel):
         """
         return self.agent_hosting == "control_plane"
 
-    def kb_can_hold(self, text: str, *, url: str | None = None) -> bool:
-        """Would a knowledge document whose text is `text` (or whose page is `url`) hold
-        anything on this engine?
-
-        The one rule for a text-only knowledge base: the publisher asks it before an attach
-        and the adapters ask it before a POST, so the two cannot disagree about which
-        sources reach an agent. Blank counts as empty because vendors trim the text.
-        """
-        if url and self.kb_fetches_url:
-            return True
-        return not self.kb_text_only or bool(text.strip())
-
     def provisions(self, series: NumberSeries) -> bool:
         """Can this engine provision a number in `series`? Asked per SERIES rather than
         as one boolean because "can buy a number" and "can buy a 140-series number" are
@@ -488,8 +455,6 @@ class EngineCapabilities(BaseModel):
             return self.script_override
         if name == "campaigns":
             return self.campaigns
-        if name == "knowledge_base":
-            return self.knowledge_base
         if name == "numbers":
             return bool(self.number_series)
         if name == "caller_id":
@@ -519,7 +484,7 @@ WEBHOOK_AUTH_BY_ENGINE: dict[str, WebhookAuthMethod] = {
     # `method="none"` is what stops a caller mistaking it for evidence.
     "fake": "none",
     # The capability-restricted fixture (`fake.DICTATED_SPEECH_CAPABILITIES`): the same
-    # adapter run with an engine-dictates-speech, no-knowledge-base, SIGNED-webhook set of
+    # adapter run with an engine-dictates-speech, SIGNED-webhook set of
     # answers. It is listed here for one reason worth the line — it is the only engine in
     # this codebase that authenticates with a signature, so without it the `hmac` branch
     # of this table, of `WebhookVerdict` and of the receiver is code no test has ever
@@ -4658,7 +4623,6 @@ class AgentConfig(BaseModel):
     #: `detect_machines`' reason.
     facts_inline: bool = Field(default=False, exclude=True)
     webhook_url: str | None = None
-    knowledge_base_ref: str | None = None
     max_call_duration_s: int = 600
     #: The in-call ACTION tools this agent exposes to the LLM (the ACTIONS feature). Empty
     #: for every agent that has none, which is every agent until one is configured — the
@@ -5596,24 +5560,17 @@ class AgentSnapshot(BaseModel):
     WHY IT EXISTS. Writing was the whole contract: an adapter could create an agent and
     update one, and nothing could ask what the engine actually held afterwards. So
     "update the prompt" could only ever be scored ACCEPTED (the vendor took the write),
-    never APPLIED (the vendor is using it), and D-41's second question — after
-    `DELETE /knowledgebase/{rag_id}`, does the AGENT still point at the dead handle? —
-    had no instrument at all (OPERATIONS §2, gates 2 and 8). Both are questions about the
-    engine's state, and a system that can only write cannot ask them.
+    never APPLIED (the vendor is using it) (OPERATIONS §2, gate 2).
 
-    TWO `_readable` FLAGS, FOR THE `CostBreakdown.currency_stated` REASON. A missing
-    field and an empty value are different facts, and the difference is the whole answer
-    here: an adapter that could not FIND the prompt in the response must not report the
-    same thing as an agent whose prompt is genuinely empty, and an adapter that could not
-    find any KB reference field must not report "the agent references nothing" — which is
-    exactly the answer that would make a dangling `rag_id` invisible and close D-41 with a
-    green tick nobody measured. Absent-and-unreadable therefore reads as `None` through
-    the two accessors below, never as `False`.
+    `_readable` FLAGS, FOR THE `CostBreakdown.currency_stated` REASON. A missing field and
+    an empty value are different facts, and the difference is the whole answer here: an
+    adapter that could not FIND the prompt in the response must not report the same thing
+    as an agent whose prompt is genuinely empty. Absent-and-unreadable therefore reads as
+    `None` through the accessors below, never as `False`.
 
     NO VENDOR SHAPE CROSSES THIS (hard rule 2): the vendor's agent object, its wrapper,
     its task list and its own field names stay inside the adapter. What comes out is the
-    prompt as TEXT, the handles we already hand around as `EngineKBRef`, and two verdicts
-    about what could be read.
+    prompt as TEXT and verdicts about what could be read.
 
     Not a log target. The prompt is business content, not transcript text, so hard rule 6
     does not forbid carrying it — but nothing should log it either; log the verdicts.
@@ -5686,13 +5643,6 @@ class AgentSnapshot(BaseModel):
     #: publish on an engine whose read path names the field differently; reporting the
     #: first as the second would let an agent go live speaking nothing.
     greeting_readable: bool = False
-    #: The knowledge handles the AGENT ITSELF references. Not the account's KB list —
-    #: that is `list_kb`, a different object, and conflating the two is what makes D-41
-    #: question (b) unanswerable.
-    knowledge_base_refs: list[EngineKBRef] = Field(default_factory=list)
-    #: True only when the adapter positively located the agent's KB reference field.
-    #: False means "we do not know what this agent references", not "it references none".
-    knowledge_base_refs_readable: bool = False
     #: Whether the engine holds the agent on its account's own voice key (D-688), as read
     #: back; None when the engine has no such switch or did not report it.
     engine_own_voice_key: bool | None = None
@@ -5797,17 +5747,6 @@ class AgentSnapshot(BaseModel):
         if not self.greeting_readable or self.greeting is None:
             return None
         return marker in self.greeting
-
-    def references_kb(self, kb: EngineKBRef) -> bool | None:
-        """Does the agent still point at this handle? `None` = we could not tell.
-
-        The tri-state is the point (D-41): "the agent does not reference it" and "we
-        could not find the field that would say" lead to opposite conclusions about
-        whether `detach_kb` needs a second call, and only one of them is evidence.
-        """
-        if not self.knowledge_base_refs_readable:
-            return None
-        return kb in self.knowledge_base_refs
 
     @overload
     def holds_speech(self, leg: Literal["stt", "llm"]) -> str | None:
@@ -6107,59 +6046,6 @@ class ProvisionedNumber(BaseModel):
     #: list-phone-numbers.md). Shown to the operator choosing among numbers; excluded from
     #: dumps like `calling_agent_ref`.
     label: str | None = Field(default=None, exclude=True)
-
-
-class KBSourceRef(BaseModel):
-    """A knowledge source we have already parsed, chunked and approved. Under BYOK the
-    KB is NOT a model slot (D-33) — the engine's built-in KB serves in-call retrieval
-    in v1, so this is a pointer plus the text, not an embedding.
-
-    **IT CARRIES A DOCUMENT AS WELL AS THE TEXT, AND THAT IS D-354's OTHER HALF.** The
-    text is the approved thing; some engines ingest text and some ingest only FILES.
-    Bolna is the second kind — `POST /knowledgebase` is `multipart/form-data` taking
-    `file` (a PDF, max 20 MB) or `url`, "Provide either `file` or `url`, not both", and
-    it accepts no field that takes prose
-    (`bolna-findings/mirror/pages/api-reference/knowledgebase/create.md:29-80`). So the
-    publisher renders the approved chunks to a PDF and hands the BYTES here; an adapter
-    that ingests text ignores them, and an adapter that needs one and is handed `None`
-    refuses by name rather than uploading something nobody approved.
-
-    THE RENDERING IS THE PUBLISHER'S, NOT THE ADAPTER'S, and the boundary is the point:
-    inventing a document format inside `apps/api/engine/` would put the shape of an
-    approved artefact behind hard rule 2's wall, where no gate and no test that reads
-    "what did the human sign off" can see it.
-
-    `content_sha256` IS THE IDEMPOTENCY KEY. The renderer is deterministic, so the same
-    approved chunks render to the same bytes and hash to the same digest; a publisher
-    that already holds a handle minted for this digest must not upload again. It is
-    OURS, computed over the DOCUMENT, and it never reaches a vendor field — an engine
-    that de-duplicates on its own is welcome to, and none is trusted to.
-    """
-
-    kb_id: str
-    title: str
-    text: str
-    #: The rendered document, for engines whose knowledge base ingests files. `None` on
-    #: an engine that takes text — never a silent empty document.
-    document: bytes | None = None
-    #: Hex SHA-256 of `document`, when there is one. The publisher's re-upload guard.
-    content_sha256: str | None = None
-    #: A WEB PAGE the engine is asked to fetch for itself, instead of a document we upload
-    #: (D-534). Set only for a knowledge source a client added as a LINK.
-    #:
-    #: **IT IS EXCLUSIVE WITH `document`, AND THAT IS THE VENDOR'S CONSTRAINT SHOWING
-    #: THROUGH, NOT OURS.** The engine this product runs on takes `file` OR `url` on one
-    #: multipart route and refuses both together, and an adapter for an engine that only
-    #: ingests text ignores this exactly as it ignores `document`. The publisher sets one
-    #: or the other and never both; an adapter handed both refuses by name rather than
-    #: choosing, because choosing would silently publish something nobody approved.
-    #:
-    #: WHY THE URL AND NOT A COPY WE FETCHED. The page the engine indexes is the page the
-    #: engine fetches; a copy of ours would be a second reading of the same URL, minutes
-    #: older, and the client would be shown a review of text the agent never saw. We DO
-    #: fetch the page — for change detection, so a materially changed page can be sent
-    #: back for review (`kb/uploads.py`) — and that reading never reaches a vendor.
-    source_url: str | None = None
 
 
 class CostBreakdown(BaseModel):
@@ -6472,14 +6358,6 @@ ListingIncompleteReason = Literal[
     # reason. Named for the link era and kept, because the CONDITION is the same whether
     # the next page is named by a cursor (Cartesia) or by a page number (Bolna).
     "next_link_no_progress",
-    # The listing was assembled from several sub-reads — one per agent, because the vendor
-    # publishes no account-wide route — and at least one of them failed. Added with
-    # `list_account_kb` (D-519), and it is a distinct CONDITION rather than a synonym for
-    # the four above: those are all statements about paging through ONE collection, and
-    # none of them is true of a fan-out that read nine agents and could not read the
-    # tenth. Reporting one of them would send an operator to the wrong runbook entry;
-    # reporting completeness would hide a client's stranded document behind a blip.
-    "partial_fan_out",
 ]
 # NO MEMBER MAY SIT HERE THAT NO ADAPTER CAN EMIT (D-365). This Literal is the alphabet an
 # operator reads off an alert and `docs/OPERATIONS.md` documents each value as something
@@ -6565,70 +6443,6 @@ class WebhookVerdict(BaseModel):
     reason: str | None = None
 
 
-#: What we can say about one knowledge base the ENGINE ACCOUNT holds, in our vocabulary.
-#:
-#: `ready` is the only state that can be attached to an agent; `pending` is still being
-#: indexed; `failed` is a vendor verdict on a document we uploaded; `unknown` is an
-#: adapter that could not map what it read, which must never collapse into one of the
-#: other three.
-AccountKBState = Literal["ready", "pending", "failed", "unknown"]
-
-
-class AccountKBObject(BaseModel):
-    """One knowledge base on the engine ACCOUNT, and who — if anyone — it belongs to.
-
-    THIS TYPE EXISTS BECAUSE THE ACCOUNT IS SHARED AND THE OBJECT IS NOT OWNED. We run one
-    vendor account for every tenant, and on the primary engine a knowledge base is an
-    account-level object carrying no agent, no tenant and no owner of any kind. So the
-    only question that can find a client's document again is asked from OUR side, and this
-    is the row it is asked about.
-
-    `claimed_source_id` is the adapter's answer to "which of our sources does this object
-    look like it was uploaded for" — recovered from something the ADAPTER itself controls
-    (on Bolna, the `file_name` we send is `calevate-kb-<source id>.pdf`), never from
-    anything a client typed. It is a CLAIM, not proof: `None` means the object was created
-    by something other than this code — a hand-made upload in the vendor's console, or a
-    build of ours older than the convention — and a value means only that our own naming
-    is on it. The cross-check against what we actually recorded is `kb/orphans.py`'s, and
-    it is deliberately not done here: an adapter has no business reading our tables.
-
-    Hard rule 2 holds: nothing vendor-shaped crosses. `handle` is the same opaque
-    `EngineKBRef` every other KB method speaks, the state is our own four-value
-    vocabulary, and the vendor's file name — which is ours anyway — does not cross at all.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    #: The handle an agent would reference, or None when the vendor has not minted one
-    #: yet. A pending object HAS no reference-able id on the primary engine, and inventing
-    #: one would make an unattachable object look attached.
-    handle: EngineKBRef | None
-    #: Our own source id, if this object carries our naming. See the class docstring for
-    #: why this is a claim rather than a fact.
-    claimed_source_id: UUID | None = None
-    state: AccountKBState = "unknown"
-    #: When the vendor says it was created. Used to age an orphan — a two-minute-old
-    #: unclaimed object is a publish in flight, a two-week-old one is not.
-    created_at: datetime | None = None
-
-
-class AccountKBListing(BaseModel):
-    """`list_account_kb`'s answer: the account's knowledge bases AND whether they are all.
-
-    `ExecutionListing`'s argument, for a listing where the stakes are the other way round.
-    There, an incomplete page hides a call. Here, an incomplete page hides an object —
-    and the caller is asking "which of these does nobody claim", so a missing page reads
-    as "nothing to report" and a client's stranded document goes unseen for as long as
-    nobody looks properly. `complete` has no default for exactly the reason that field
-    has none there: an adapter must answer the question in writing.
-    """
-
-    objects: list[AccountKBObject] = Field(default_factory=list)
-    complete: bool
-    incomplete_reason: ListingIncompleteReason | None = None
-    pages_fetched: int = Field(default=1, ge=1)
-
-
 class EngineVoice(BaseModel):
     """ONE VOICE THE ENGINE WILL ACTUALLY ACCEPT, in our vocabulary (D-585).
 
@@ -6691,11 +6505,11 @@ class EngineVoice(BaseModel):
 class EngineVoiceListing(BaseModel):
     """`list_voices`'s answer: the account's voices AND whether they are all of them.
 
-    `AccountKBListing`'s argument, and the stakes are the same shape as there. A truncated
-    page here does not read as an error — it reads as a SHORTER CATALOGUE, and the caller
-    is a cache refresh that would happily delete every voice the missing page held. An
-    operator would then find a client's configured voice "no longer offered", with nothing
-    anywhere saying that we simply stopped reading half way.
+    `ExecutionListing`'s argument. A truncated page here does not read as an error — it
+    reads as a SHORTER CATALOGUE, and the caller is a cache refresh that would happily
+    delete every voice the missing page held. An operator would then find a client's
+    configured voice "no longer offered", with nothing anywhere saying that we simply
+    stopped reading half way.
 
     So `complete` has no default: an adapter answers the question in writing, and
     `agents/voice_sync.py` refuses to PRUNE on an incomplete listing (it still upserts what
@@ -6785,8 +6599,8 @@ class VoiceEngine(Protocol):
 
         Separate from `capabilities` because they answer different questions and are wrong
         in different ways. `capabilities` is what this engine COULD do for anyone;
-        this is whether THIS DEPLOYMENT can reach it at all. An engine with a built-in
-        knowledge base and no API key still has a built-in knowledge base.
+        this is whether THIS DEPLOYMENT can reach it at all. An engine that hosts agents
+        and has no API key still hosts agents.
 
         Synchronous and cheap: it inspects what the adapter was constructed with. It must
         never make a network call — a screen deciding whether to render a control asks it.
@@ -6824,7 +6638,7 @@ class VoiceEngine(Protocol):
         """Replace what a PUBLISHED agent SAYS, without rewriting what it IS (D-544).
 
         The narrow write planned maintenance needs: the agent keeps its voice, its number,
-        its knowledge base, its model and its webhook, and starts saying something else.
+        its model and its webhook, and starts saying something else.
         `update_agent` is the wrong instrument for it in both directions — it is a full
         replacement (so it must first read the agent back to avoid wiping engine-side
         state it does not model), and it takes an `AgentConfig`, which is our RECORD of
@@ -6862,11 +6676,6 @@ class VoiceEngine(Protocol):
           bytes. Whether the agent is now RUNNING that prompt is a different claim, and
           it is the one a client's compliance disclosure depends on. Pilot gate 2 could
           only ever score the first (OPERATIONS §2).
-        * **D-41's dangling handle.** `detach_kb` deletes the knowledge base; whether the
-          AGENT stops referencing it is a fact about the agent object. `list_kb` cannot
-          answer it — it reads the account's KB list, a different object — so without
-          this method the question "does detach need a second call?" has no instrument
-          (gate 8).
 
         It must answer about THIS `ref` and no other. An adapter that echoes back the
         config it was last handed satisfies every naive test and measures nothing: it
@@ -6876,21 +6685,19 @@ class VoiceEngine(Protocol):
 
         An unknown ref must RAISE, not return an empty snapshot. A caller reading back an
         agent that does not exist is a caller about to record "prompt not applied" for an
-        agent it never created — or worse, "no dangling reference" about a phantom.
+        agent it never created.
 
         **THIS IS THE PROMPT READ-BACK, so it REFUSES BY NAME on an `external_deployment`
         engine** (D-280) — `engine_lacks("agent_hosting")`, not a snapshot with three
         `_readable` flags permanently False. The tri-state means "the adapter could not
         FIND the field", which is a reason to go and look at the adapter; on an engine
         whose agent record HAS no prompt, no greeting and no model there is nothing to
-        find, and every future reader would be sent after a bug that is not there. The
-        two facts are as different as `knowledge_base_refs_readable` False is from an
-        empty list, and for the same reason.
+        find, and every future reader would be sent after a bug that is not there.
 
         The parts of the read that DO survive on such an engine — the agent's name, its
-        voice, its documents — are not lost by refusing here: they were never what this
-        method is for. Its two promises (APPLIED-not-ACCEPTED, and D-41's dangling handle)
-        both rest on properties an externally-deployed agent does not carry.
+        voice — are not lost by refusing here: they were never what this method is for. Its
+        promise (APPLIED-not-ACCEPTED) rests on a property an externally-deployed agent
+        does not carry.
         """
         ...
 
@@ -6914,12 +6721,6 @@ class VoiceEngine(Protocol):
         job whose work is done, and leave an operator hunting an orphan that no longer
         exists. RFC 9110 §9.2.2 gives the same answer for HTTP DELETE, and an adapter
         whose vendor disagrees is the adapter's problem to absorb, not the caller's.
-
-        Deliberately NOT symmetric with `detach_kb`, which RAISES on a handle the engine
-        does not hold. The asymmetry is the difference in what the caller does next:
-        `detach_kb`'s caller is about to publish a replacement and is entitled to know
-        whether the old text is really gone, while this method's caller wants the object
-        gone and has no next step that depends on who removed it.
 
         IT MUST BE REAL. An adapter that accepts the call and removes nothing turns the
         compensation path into a log line with extra steps, so the conformance suite
@@ -7206,95 +7007,6 @@ class VoiceEngine(Protocol):
         """
         ...
 
-    async def attach_kb(
-        self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
-    ) -> EngineKBRef:
-        """Push an approved source and return the engine's handle for it.
-
-        Returning the handle is the whole reason a superseded version can ever be
-        removed: the engine names its copy, we do not. An adapter that has nothing
-        to return is an adapter whose KB can only ever grow.
-
-        **`agent` IS THE AGENT'S OWN CONFIGURATION, AND IT IS NOT OPTIONAL EVERYWHERE
-        (D-488).** On an engine that stores the knowledge linkage as AGENT STATE, making
-        an uploaded document retrievable is a WRITE to the agent object — and where the
-        only route that writes it is a FULL REPLACEMENT (Bolna: `PUT /v2/agent/{id}`,
-        while `PATCH` updates a closed list of attributes that does not include `tasks`
-        and *"Any other field in the body is ignored"* —
-        `bolna-findings/mirror/pages/api-reference/agent/v2/patch_update.md:9,20`), the
-        adapter cannot build that body from a read-back: the vendor's `AgentV2` response
-        declares neither `agent_welcome_message` nor `webhook_url`
-        (`.../agent/v2/get.md:54-97`), so a PUT assembled from a GET would silently drop
-        the agent's spoken notice and its event webhook. So the caller hands over the
-        configuration it would publish, and the linkage write is a publish like any other.
-
-        `None` is legal and means "this engine does not need it". An adapter that DOES
-        need it and is handed `None` must refuse by name — never guess a body.
-        """
-        ...
-
-    async def detach_kb(
-        self, ref: EngineAgentRef, kb: EngineKBRef, *, agent: AgentConfig | None = None
-    ) -> None:
-        """Remove ONE attached source — the counterpart without which `attach_kb` is a
-        one-way door.
-
-        FLOWS §7 makes a knowledge version a governed object: a human approves it, and
-        publishing v2 supersedes v1. Without this method "supersede" only ever happened
-        in OUR tables, so the agent kept answering from v1 — the published KB diverging
-        from the approved one, which is the single thing the approval gate exists to
-        prevent. (After a rollback it was worse: every version was live at once.)
-
-        It must be REAL. An adapter that accepts the call and does nothing turns the
-        publish path into a silent lie, and nothing downstream can detect it — which is
-        why the conformance suite observes the removal through `list_kb` rather than
-        trusting the call to have happened.
-
-        Detaching a handle the engine does not have must RAISE, not pass quietly: the
-        publisher's next step is to attach the replacement, and it is entitled to know
-        whether the old text is really gone before it does.
-
-        `agent` has `attach_kb`'s meaning and the same standing: removing the linkage is
-        the same agent write as adding it, so an engine that needs the configuration to
-        add needs it to remove.
-        """
-        ...
-
-    async def list_kb(self, ref: EngineAgentRef) -> list[EngineKBRef]:
-        """The handles currently attached to this agent.
-
-        The engine — not our table — is what the caller actually hears, so "does the
-        published KB match what was approved?" is only answerable by reading the engine
-        back. It is also the only adapter-independent way to prove a `detach_kb` did
-        anything at all.
-        """
-        ...
-
-    async def list_account_kb(self) -> AccountKBListing:
-        """Every knowledge base on the ENGINE ACCOUNT, whoever it belongs to.
-
-        **THE ONE QUESTION `list_kb` CANNOT ANSWER, AND THE ONLY ONE THAT CAN FIND A
-        STRANDED DOCUMENT.** `list_kb` reads what an AGENT references, so an object no
-        agent references is invisible to it — and that is precisely the residue every
-        failure in this feature leaves: a create whose response was lost, a crash between
-        the upload and the agent write, a COMMIT that failed after a successful attach, a
-        cleanup that itself failed, an agent deleted while it still referenced knowledge.
-        On an engine whose knowledge base is an account-level object with no owner field,
-        such an object is billed for as long as the account exists and holds a client's
-        document — plausibly with their customers' names and numbers in it — with nothing
-        anywhere saying whose it is.
-
-        So the account listing is not a nicety: it is the only instrument that can ask
-        "what is here that nobody claims?", which is the question a DPDP erasure has to be
-        able to answer. `kb/orphans.py` is the caller; it cross-checks against our own
-        claim rows and REPORTS. Nothing deletes on the strength of this listing.
-
-        An adapter with no knowledge base refuses (`require_capability`), for `list_kb`'s
-        reason: an empty listing is a positive claim about the account, and "that question
-        does not apply here" is a different answer that the caller must be made to notice.
-        """
-        ...
-
     async def list_voices(self) -> EngineVoiceListing:
         """Every TTS voice THIS ENGINE ACCOUNT will accept, for the models we offer.
 
@@ -7310,8 +7022,8 @@ class VoiceEngine(Protocol):
         arrives here with `is_custom=True` and reaches the picker through the cache
         (`agents/voice_sync.py`).
 
-        An adapter whose TTS leg is not ours refuses (`require_capability("tts")`), for
-        `list_account_kb`'s reason: an empty list is a POSITIVE claim that the account
+        An adapter whose TTS leg is not ours refuses (`require_capability("tts")`): an
+        empty list is a POSITIVE claim that the account
         offers no voices, and "that question does not apply on this engine — it supplies
         its own" is a different answer the caller must be made to notice. That is the same
         fact `EngineCapabilities.speech_control("tts")` publishes and `agents/voices
@@ -7450,9 +7162,6 @@ __all__ = [
     "UNCONFIRMED_ENGINE_CALL_PREFIX",
     "VOICE_STYLE_GUIDANCE",
     "WEBHOOK_AUTH_BY_ENGINE",
-    "AccountKBListing",
-    "AccountKBObject",
-    "AccountKBState",
     "ActionParamType",
     "ActionToolParam",
     "ActionToolSpec",
@@ -7469,7 +7178,6 @@ __all__ = [
     "EngineAgentRef",
     "EngineCapabilities",
     "EngineCapabilityName",
-    "EngineKBRef",
     "EngineVoice",
     "EngineVoiceListing",
     "Evidence",
@@ -7479,7 +7187,6 @@ __all__ = [
     "HandoffLegOutcome",
     "HandoffSpec",
     "HeldVoice",
-    "KBSourceRef",
     "ListingIncompleteReason",
     "LlmCredentialPlacement",
     "LlmModelName",

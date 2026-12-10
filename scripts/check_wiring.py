@@ -182,6 +182,8 @@ UNWIRED_BASELINE: dict[str, str] = {
     "EngineAgentRoute.webhook_secret_kek_version": _D1124_REASON,
     "EngineAgentRoute.webhook_secret_nonce": _D1124_REASON,
     "EngineVoiceCloneCopy.vendor_clone_id": _D1124_REASON,
+    "KbUpload.document_key": _D1124_REASON,
+    "KbUpload.document_sha256": _D1124_REASON,
     "EngineVoiceCloneCopy.vendor_voice_id": _D1124_REASON,
     "Organization.call_lines_applied": _D1124_REASON,
     "Organization.call_lines_applied_at": _D1124_REASON,

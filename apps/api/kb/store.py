@@ -856,7 +856,7 @@ async def remove_note(session: AsyncSession, *, tenant_id: UUID, source_id: UUID
     """Take a typed note off every agent and out of the list, KEEPING its versions.
 
     `withdraw_source` on every version that is not history yet: the live one comes off the
-    agents (vendor copies withdrawn, facts block recompiled), one waiting for review stops
+    agents (taken out of search, facts block recompiled), one waiting for review stops
     waiting. Nothing is deleted, so `restore_note` can put the newest approved version
     back; the retention sweep removes archived versions on its own clock. Returns the
     versions archived.

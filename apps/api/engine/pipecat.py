@@ -25,7 +25,6 @@ from uuid import UUID
 from calevate_shared.call_script import fill_spoken_line
 from calevate_shared.engine import (
     E164,
-    AccountKBListing,
     AgentConfig,
     AgentSnapshot,
     AvailableNumber,
@@ -34,14 +33,12 @@ from calevate_shared.engine import (
     CallHandle,
     EngineAgentRef,
     EngineCapabilities,
-    EngineKBRef,
     EngineVoiceListing,
     ExecutionListing,
     ExecutionSnapshot,
     HandoffLeg,
     HandoffLegOutcome,
     HandoffSpec,
-    KBSourceRef,
     LlmCredentialPlacement,
     LlmProvider,
     NumberSearch,
@@ -78,7 +75,6 @@ from apps.api.engine.capabilities import (
     engine_lacks,
     require_call_compliance_floor,
     require_capability,
-    require_kb_text,
     require_speech_leg,
 )
 from apps.api.engine.carriers import (
@@ -143,9 +139,6 @@ PIPECAT_CAPABILITIES: Final = EngineCapabilities(
     llm="engine",
     agent_hosting="control_plane",
     campaigns=False,
-    # Answered from our own store, through the agent's lookup tool.
-    knowledge_base=False,
-    kb_text_only=True,
     number_series=frozenset({"standard"}),
     caller_id=True,
     inbound_binding=True,
@@ -629,8 +622,6 @@ class PipecatEngine:
             system_prompt_readable=True,
             greeting=first_words(agent),
             greeting_readable=True,
-            knowledge_base_refs=[],
-            knowledge_base_refs_readable=True,
             engine_own_voice_key=bool(cfg.engine_byok_voice_id),
             engine_own_model=in_call_model(cfg),
             engine_own_model_readable=True,
@@ -950,25 +941,6 @@ class PipecatEngine:
         except EngineRejectedError as exc:
             if not exc.object_absent:
                 raise
-
-    # --- knowledge: ours, through the lookup tool ----------------------------------------
-
-    async def attach_kb(
-        self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
-    ) -> EngineKBRef:
-        require_kb_text(source.text, engine=self, url=source.source_url)
-        raise engine_lacks("knowledge_base", engine=self.name)
-
-    async def detach_kb(
-        self, ref: EngineAgentRef, kb: EngineKBRef, *, agent: AgentConfig | None = None
-    ) -> None:
-        raise engine_lacks("knowledge_base", engine=self.name)
-
-    async def list_kb(self, ref: EngineAgentRef) -> list[EngineKBRef]:
-        raise engine_lacks("knowledge_base", engine=self.name)
-
-    async def list_account_kb(self) -> AccountKBListing:
-        raise engine_lacks("knowledge_base", engine=self.name)
 
     # --- our keys and the voices they speak ----------------------------------------------
 

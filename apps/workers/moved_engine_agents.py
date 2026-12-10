@@ -35,11 +35,9 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
-from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
-from apps.api.kb.service import release_test_copy_claims
 from apps.api.reliability.agent_calls import call_not_kept
 from apps.api.reliability.engine_actions import call_connected_on
 
@@ -113,11 +111,9 @@ async def _left_stays(session: AsyncSession, engine: str, ref: str) -> str | Non
     return "left_live" if row[4] else None
 
 
-async def _close_in_our_records(
-    tenant_id: UUID, agent_id: UUID, *, engine: str | None, old_ref: str, left: bool
-) -> None:
-    """The route stops answering, a left agent's knowledge copies go with it, and a test copy's
-    row and claims are released; the next test call makes another."""
+async def _close_in_our_records(tenant_id: UUID, *, engine: str | None, old_ref: str) -> None:
+    """The route stops answering and a test copy's row is released; the next test call makes
+    another."""
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
@@ -127,22 +123,9 @@ async def _close_in_our_records(
             ),
             {"engine": engine, "ref": old_ref},
         )
-        if left and engine is not None:
-            await session.execute(
-                text(
-                    "DELETE FROM engine_kb_routes k USING engine_agent_routes r "
-                    "WHERE r.engine_agent_ref = :ref AND k.tenant_id = r.tenant_id "
-                    "AND k.agent_id = r.agent_id AND k.engine = :engine "
-                    "AND k.variant_id IS NULL AND NOT k.test_copy AND k.campaign_id IS NULL "
-                    "AND k.inbound_line_id IS NOT DISTINCT FROM r.inbound_line_id"
-                ),
-                {"engine": engine, "ref": old_ref},
-            )
-        retired_copy = await session.execute(
+        await session.execute(
             text("DELETE FROM agent_test_copies WHERE engine_agent_ref = :ref"), {"ref": old_ref}
         )
-        if rowcount_of(retired_copy):
-            await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=agent_id)
 
 
 async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -163,7 +146,7 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
         log.info("engine_agent_retire_skipped_held_again", extra={"agent_id": str(agent_id)})
         return "held_again"
     if engine is None:
-        await _close_in_our_records(tenant_id, agent_id, engine=None, old_ref=old_ref, left=left)
+        await _close_in_our_records(tenant_id, engine=None, old_ref=old_ref)
         log.info("engine_agent_closed_on_retired_engine", extra={"agent_id": str(agent_id)})
         return "engine_retired"
     if stays == "too_soon":
@@ -236,7 +219,7 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
             agent_id=str(agent_id),
         )
         raise
-    await _close_in_our_records(tenant_id, agent_id, engine=engine.name, old_ref=old_ref, left=left)
+    await _close_in_our_records(tenant_id, engine=engine.name, old_ref=old_ref)
     log.info("engine_agent_retired_after_move", extra={"agent_id": str(agent_id)})
     return "retired"
 

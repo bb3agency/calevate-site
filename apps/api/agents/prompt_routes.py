@@ -244,13 +244,6 @@ class PublishedOut(BaseModel):
     at: datetime
 
 
-class HeldDocumentOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str
-    kind: str
-
-
 class RefusalOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -288,8 +281,6 @@ class HolderPromptOut(BaseModel):
     published: PublishedOut | None
     #: Whether a publish now would send something else; null when there is nothing recorded.
     changed_since_publish: bool | None
-    documents_total: int
-    documents: list[HeldDocumentOut]
 
 
 class AgentPromptLayersOut(BaseModel):
@@ -367,8 +358,6 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
             else None
         ),
         changed_since_publish=holder.changed_since_publish,
-        documents_total=holder.documents_total,
-        documents=[HeldDocumentOut(name=d.name, kind=d.kind) for d in holder.documents],
     )
 
 

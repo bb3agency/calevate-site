@@ -9,30 +9,28 @@ both, plus the link a client wants their agent to know about.
 
 An upload IS a `kb_sources` version. Everything that already governs knowledge governs it
 unchanged — the approval gate, the version numbering and rollback (FLOWS §7), the retention
-sweep, the vendor-object claim (`engine_kb_routes`, D-519) and the whole of
-`publish_source`'s attach-then-detach ordering. This module adds exactly three things:
+sweep and `publish_source`. This module adds exactly three things:
 
-1. the bytes (`kb_uploads`, object storage, and the 20 MB the vendor's route refuses above);
+1. the bytes (`kb_uploads`, object storage, and a 20 MB ceiling);
 2. the conversion seam — a Word file, a spreadsheet, plain text or a photograph becomes
    TEXT (`calevate_shared.document_ingest`, implemented by a separate lane), which is then
    chunked, previewed, approved and published by the path pasted knowledge has always
-   taken. The PDF is still made by `kb/pdf_render.py` at publish, and a client's PDF is the
-   one thing that skips all of it: those bytes ARE the document, and what a reviewer
+   taken. A client's PDF is read for its words (`workers/kb_read.py`), and what a reviewer
    approves is the file itself;
-3. a per-item status a client can read while the engine indexes asynchronously.
+3. a per-item status a client can read while it is being read.
 
 ═══ THE FOUR REFUSALS AT THE DOOR, AND WHY THEY ARE AT THE DOOR ═══
 
-* **Too large.** The engine refuses a file over 20 MB, so we refuse it before storing a
-  byte, while the client still has the file in front of them. Accepting it and failing in
+* **Too large.** A file over `MAX_UPLOAD_BYTES` is refused before storing a byte, while
+  the client still has the file in front of them. Accepting it and failing in
   a worker would be the same outcome twenty minutes later with nobody watching.
 * **A kind nothing can read.** `SUPPORTED_UPLOAD_KINDS` is DERIVED from the conversion
   lane's own `CONVERTIBLE_KINDS`, so the door and the worker cannot disagree about what
   will be accepted — the shape where a client uploads a file the endpoint admits and a
   worker then refuses.
-* **A URL we will not fetch.** A client-supplied URL is fetched by US as well as by the
-  vendor — we read the page to detect a material change (see `kb_ingest`), and that makes
-  it an SSRF surface in the textbook sense. It goes through
+* **A URL we will not fetch.** A client-supplied URL is fetched by US — we read the page
+  and re-read it to detect a material change (see `kb_ingest`), and that makes it an SSRF
+  surface in the textbook sense. It goes through
   `integrations/egress_guard.assert_public_http_url`, the one gate every outbound fetch in
   this repo already goes through, at submission AND again before each fetch (the guard's
   own docstring explains why once is not enough: the DNS is the client's).
@@ -69,7 +67,6 @@ from apps.api.db.base import uuid7
 from apps.api.integrations.egress_guard import EgressRefusedError, assert_public_http_url
 from apps.api.kb.curation import goes_live_without_review
 from apps.api.kb.models import UPLOAD_RECEIVED, text_is_read
-from apps.api.kb.pdf_render import MAX_UPLOAD_BYTES
 from apps.api.kb.service import (
     approve_source,
     enqueue_publish,
@@ -397,16 +394,14 @@ def assert_pdf_signature(data: bytes) -> None:
         )
 
 
-def assert_within_limit(byte_size: int) -> None:
-    """The vendor's own ceiling, refused BEFORE anything is stored or uploaded.
+#: The most one uploaded file may be. The body-size wall in `core/middleware.py` sits at
+#: this figure for the upload routes.
+MAX_UPLOAD_BYTES: Final = 20 * 1024 * 1024
 
-    20 MB is the engine's documented maximum for a knowledge-base file; the number lives
-    once, with the renderer that already had to respect it (`kb/pdf_render.MAX_UPLOAD_BYTES`,
-    which cites the vendor page). Refusing here rather than at the vendor is the same
-    argument the adapter makes about its own copy of this check: a 400 from the vendor goes
-    through the throttle ladder as a transient fault and is retried, three times, with the
-    same oversized body.
-    """
+
+def assert_within_limit(byte_size: int) -> None:
+    """Our ceiling on one uploaded file (`MAX_UPLOAD_BYTES`), refused BEFORE anything is
+    stored."""
     if byte_size <= 0:
         raise ProblemError(
             kind="validation",
@@ -422,7 +417,7 @@ def assert_within_limit(byte_size: int) -> None:
             code="kb_upload_too_large",
             title="That file is too large",
             detail=(
-                f"The voice platform accepts documents up to "
+                f"We accept documents up to "
                 f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB and this one is "
                 f"{byte_size // (1024 * 1024)} MB."
             ),
@@ -555,18 +550,12 @@ async def create_upload(
         submitted_by=submitted_by,
         auto_approve=auto_approve and native,
     )
-    # A PDF IS the document the engine will be handed, so both slots point at one object
-    # and nothing re-renders it: what a reviewer opens is what an agent answers from.
-    # Every other kind is read into TEXT by the conversion lane and then chunked, so
-    # `document_key` stays NULL for them and `kb/service._publish_payload` renders their
-    # approved chunks exactly as it does for pasted knowledge.
     await session.execute(
         text(
             "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, "
             "original_key, original_filename, original_bytes, original_sha256, "
-            "content_type, document_key, document_sha256, ingest_status, created_at, "
-            "updated_at) VALUES (:id, :tid, :sid, :kind, :key, :fname, :bytes, "
-            ":sha, :ctype, :dkey, :dsha, :status, now(), now())"
+            "content_type, ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, "
+            ":kind, :key, :fname, :bytes, :sha, :ctype, :status, now(), now())"
         ),
         {
             "id": upload_id,
@@ -578,8 +567,6 @@ async def create_upload(
             "bytes": len(data),
             "sha": digest,
             "ctype": served_type,
-            "dkey": key if native else None,
-            "dsha": digest if native else None,
             "status": UPLOAD_RECEIVED,
         },
     )
@@ -908,17 +895,10 @@ _FILED_FOR_LINK_SQL: Final = (
 
 
 async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
-    """Take an upload off the agent and delete it, both sides, in that order.
+    """Take an upload off the agents and delete it.
 
-    ═══ WHY THE ORDER IS NOT NEGOTIABLE ═══
-
-    `withdraw_source` runs FIRST and is allowed to fail. It un-references the vendor's copy
-    from the agent and deletes it at the vendor, under the same lock a publish takes. Only
-    when the engine has confirmed that do our rows go — because the reverse order deletes
-    the only record of how the vendor's copy is addressed (`engine_kb_routes.engine_kb_ref`,
-    cleared by the detach), leaving a document that still answers a client's callers and
-    that nothing of ours can ever find again. That is the orphan `kb/orphans.py` exists to
-    report and a human then has to clear by hand.
+    `withdraw_source` runs first, under the same lock a publish takes, so the agents' T0
+    block and search stop answering from it before our rows go.
 
     ═══ WHAT DELETING OUR ROWS TAKES WITH IT ═══
 
@@ -932,10 +912,9 @@ async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UU
     An object store has no rollback, so deleting them here would run before this
     transaction commits: a later failure (the audit row, the commit itself) would leave
     rows naming objects that are gone, a document the client sees and cannot open. And a
-    storage outage raising here would roll back our rows after the vendor's copy was
-    already withdrawn, so the screen would go on calling live a document no agent holds.
-    Queued in this transaction, the deletion happens exactly when the rows are gone, and a
-    storage fault is retried by the job rather than undoing the withdrawal.
+    storage outage raising here would roll back the withdrawal with our rows. Queued in this
+    transaction, the deletion happens exactly when the rows are gone, and a storage fault is
+    retried by the job rather than undoing the withdrawal.
     """
     row = (
         await session.execute(

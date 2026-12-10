@@ -6,32 +6,14 @@ touches storage, the database, a route or the engine — the modules that do are
 `apps/workers/document_text.py` (DOCX / TXT / CSV / XLSX) and
 `apps/workers/document_ocr.py` (photographs, through a model leg we already hold).
 
-⚠ **THIS SEAM PRODUCES TEXT, NOT A PDF**, and the reason is worth reading before
-"converting to PDF at ingest" is proposed again.
-
-The engine's knowledge-base API does accept exactly a PDF (max 20 MB) or a URL
-(VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/api-reference/knowledgebase/
-create.md:29-52`). But **the client's file is not what we send it.** The pipeline is
-`kb/service.py`'s, and it has an approval gate in the middle of it:
+**THIS SEAM PRODUCES TEXT**, and it runs before the approval gate, never around it:
 
     client submits TEXT → chunk (`kb.service.chunk_text`) → PREVIEW → a human approves
-    → version bump → `kb/pdf_render.render_knowledge_pdf` → engine → T0 → live
+    → version bump → our search and T0 → live
 
-`render_knowledge_pdf` is where this repository's ONE text→PDF conversion lives, it is
-deterministic so the uploader can skip an unchanged re-upload, it embeds a Telugu+Latin
-font and it refuses text the font cannot draw. Converting a DOCX to a PDF at INGEST would
-therefore do two wrong things at once:
-
-1. **A second way to make a PDF**, when the repo already has one that the whole publish
-   path (digest guard, size ceiling, marker traceability) is built around. Two ways to do
-   one thing is a defect here even when both work.
-2. **Worse: it would route the client's own bytes around the human approval gate.** The
-   gate is not decoration — an agent speaks on the client's behalf under their PE
-   registration, so a person reads the wording before it can be said on a phone call. A
-   PDF made from an unread upload and pushed to the engine is knowledge nobody approved.
-
-So the conversion this lane owns is `→ text`, and the PDF stays where it is. What the
-upload lane needs from us is a string it can hand to `kb.service.submit_source(body=...)`.
+An agent speaks on the client's behalf under their PE registration, so a person reads the
+wording before it can be said on a phone call. What the upload lane needs from us is a
+string it can hand to `kb.service.submit_source(body=...)`.
 
 WHAT THE REFUSALS ARE FOR. Every failure here is reachable by a client uploading a file,
 so each one carries `title` / `detail` / `remediation` written for a shop owner rather
@@ -139,8 +121,7 @@ MAX_ROWS_PER_TABLE: Final = 5_000
 #: small. Someone has to READ this before it reaches a phone call (`kb/service.py`'s
 #: preview → approve step); 200,000 characters is already something like seventy pages of
 #: prose. A ceiling that let a client submit a novel would produce a gate everybody
-#: rubber-stamps, which is worse than no gate. It also keeps the eventual rendered PDF
-#: comfortably under the engine's 20 MB without anyone having to reason about fonts.
+#: rubber-stamps, which is worse than no gate.
 MAX_EXTRACTED_CHARS: Final = 200_000
 
 #: Images sent to the OCR leg for ONE source, and the COST bound of this lane. See
@@ -322,9 +303,8 @@ class DocumentUnreadableError(DocumentRefusedError):
 class DocumentEmptyError(DocumentRefusedError):
     """The file opened and held no text.
 
-    A REFUSAL AND NOT AN EMPTY SUCCESS, for `kb/pdf_render`'s reason one level down: an
-    empty knowledge source uploads cleanly, reports success and retrieves nothing, and
-    the client discovers it on a live call.
+    A REFUSAL AND NOT AN EMPTY SUCCESS: an empty knowledge source uploads cleanly, reports
+    success and retrieves nothing, and the client discovers it on a live call.
     """
 
     def __init__(self, *, kind: str) -> None:
@@ -394,10 +374,8 @@ class OcrUnavailableError(DocumentRefusedError):
 
 #: Between a column's name and its value, and between one column and the next.
 #:
-#: ASCII, DELIBERATELY. The published document is drawn by `kb/pdf_render.py` with one
-#: embedded font, and a character that font has no glyph for is a hard refusal at publish
-#: time — the pretty separators (`·`, `—`, `→`) are exactly the ones a Telugu font is
-#: least likely to carry. A semicolon costs nothing and cannot fail.
+#: ASCII, DELIBERATELY: the line is spoken and searched, and a semicolon reads the same in
+#: every script and tokenizer, where the pretty separators (`·`, `—`, `→`) do not.
 _FIELD_JOIN: Final = ": "
 _COLUMN_JOIN: Final = "; "
 
@@ -412,14 +390,12 @@ def serialise_row(headers: Sequence[str], values: Iterable[object]) -> str:
     structural rather than aesthetic.
 
     Retrieval happens over CHUNKS. Ours are paragraph-aware with a 700-character cap
-    (`kb/service.MAX_CHUNK_CHARS`), and the engine then re-chunks our published document
-    again with a splitter of its own we do not control (`kb/pdf_render.py` on
-    `chunk_size`). A table survives neither pass: the header row appears ONCE, at the
-    top, and every chunk after the first is a grid of bare values. "Paneer butter masala"
-    and "260" end up in different chunks from the word "Price", so the one question the
-    client actually cares about — *how much is the paneer butter masala* — retrieves a
-    fragment that cannot answer it. Nothing is lost in the file; the association is lost
-    in the CHUNKING, which is where retrieval lives.
+    (`kb/service.MAX_CHUNK_CHARS`). A table does not survive that: the header row appears
+    ONCE, at the top, and every chunk after the first is a grid of bare values. "Paneer
+    butter masala" and "260" end up in different chunks from the word "Price", so the one
+    question the client actually cares about — *how much is the paneer butter masala* —
+    retrieves a fragment that cannot answer it. Nothing is lost in the file; the association
+    is lost in the CHUNKING, which is where retrieval lives.
 
     A row rendered as its own line carries its own headers, so every chunk boundary falls
     between two complete facts and each retrieved unit is answerable on its own. It is
@@ -428,8 +404,7 @@ def serialise_row(headers: Sequence[str], values: Iterable[object]) -> str:
 
     REJECTED, and why each:
 
-    * **A visual table in the PDF** (fpdf2 has one) — the failure above, plus it makes
-      the document's usefulness depend on the vendor's splitter, which we cannot see.
+    * **A visual table** — the failure above.
     * **A Markdown pipe table** — same header-binding failure, and it spends tokens on
       pipes and dashes in a document whose size is capped.
     * **The raw CSV lines** — same again; `40,Tiffins,yes` is not a fact.

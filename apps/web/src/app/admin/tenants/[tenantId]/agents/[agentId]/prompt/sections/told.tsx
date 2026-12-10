@@ -149,29 +149,7 @@ function ToolsBody({ sent }: { sent: SentNow }) {
   );
 }
 
-function KnowledgeBody({ holder }: { holder: PromptHolder }) {
-  if (holder.documents_total === 0) {
-    return <p className="pb-4 text-body text-ink-muted">No documents are attached.</p>;
-  }
-  return (
-    <div className="space-y-2 pb-4">
-      <ul className="space-y-1">
-        {holder.documents.map((doc) => (
-          <li key={`${doc.kind}-${doc.name}`} className="text-body text-ink">
-            {doc.name} <span className="text-meta text-ink-muted">· {doc.kind}</span>
-          </li>
-        ))}
-      </ul>
-      {holder.documents_total > holder.documents.length && (
-        <p className="text-meta text-ink-muted">
-          And {formatCount(holder.documents_total - holder.documents.length)} more.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function SentSections({ holder, sent }: { holder: PromptHolder; sent: SentNow }) {
+function SentSections({ sent }: { sent: SentNow }) {
   return (
     <Accordion
       exclusive={false}
@@ -213,12 +191,6 @@ function SentSections({ holder, sent }: { holder: PromptHolder; sent: SentNow })
           title: "Tools and actions",
           subtitle: `${formatCount(sent.built_in_tools.filter((t) => t.on).length)} platform tools on, ${formatCount(sent.custom_actions.length)} of ours`,
           content: <ToolsBody sent={sent} />,
-        },
-        {
-          id: "knowledge",
-          title: "Knowledge",
-          subtitle: `${formatCount(holder.documents_total)} documents attached`,
-          content: <KnowledgeBody holder={holder} />,
         },
       ]}
     />
@@ -288,7 +260,7 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
               {holder.refused.detail}
             </NoticeBox>
           ) : (
-            holder.sent_now && <SentSections holder={holder} sent={holder.sent_now} />
+            holder.sent_now && <SentSections sent={holder.sent_now} />
           )}
         </>
       )}

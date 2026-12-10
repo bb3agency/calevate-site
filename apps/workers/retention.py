@@ -559,9 +559,8 @@ async def _due_tenants() -> list[UUID]:
     Measured, not reasoned: `sweep_tenant()` called directly on such a tenant returns
     `{'kb_versions': 1}` and removes both the source and its chunks, so the sweep ARM is
     correct and only the WORKLIST cannot reach it. The population is bounded to
-    `rejected` — `archived` is only ever produced by `_detach_superseded`, i.e. by a
-    publish, which mints the route — but "bounded" is not "empty", and a `kb_documents`
-    row holds whatever the client uploaded.
+    `rejected` — `archived` is only ever produced by a publish or a withdrawal — but
+    "bounded" is not "empty", and a `kb_documents` row holds whatever the client uploaded.
 
     **CLOSED, BY A THIRD ROUTE NEITHER OF THE TWO THIS DOCSTRING WEIGHED (migration
     b2e6f10c94d7).** Both of those were rejected on their costs and both rejections
@@ -642,7 +641,7 @@ async def _due_tenants() -> list[UUID]:
 # the sweep statement, because a probe that answers a different question from the
 # statement it gates is a tick that reports work and then does none (or the reverse).
 #
-# Three conditions, and each one is refusing a different way of getting this wrong:
+# Two conditions, and each one is refusing a different way of getting this wrong:
 #
 #   `is_active = false`   — never the LIVE version. That is the content the agent
 #                           answers from; expiring it is an outage we caused, and the
@@ -655,26 +654,7 @@ async def _due_tenants() -> list[UUID]:
 #                           work in progress, and deleting somebody's unsubmitted upload
 #                           on an age rule would be a surprise rather than a retention
 #                           policy.
-#   no `engine_kb_ref`    — the engine must have given the copy back first. A superseded
-#                           version has its handle CLEARED on detach
-#                           (`kb/service._detach_superseded`), so a handle still recorded
-#                           means a detach that never completed — the residue
-#                           `_undo_attach` documents itself as leaving (D-488 renamed it
-#                           from `_reattach_after_failed_publish` when the publish order
-#                           reversed; the residue is the same). Deleting our rows
-#                           then would destroy the only record that can address the
-#                           engine's copy, which is the D-126 failure shape on a
-#                           different table. Those rows are the reconciliation sweep's
-#                           (D-158) to resolve, and this arm leaves them alone.
-_KB_EXPIRABLE = (
-    "s.is_active = false AND s.status IN ('archived', 'rejected') "
-    # D-519 moved the handle out of `kb_documents.meta` and into `engine_kb_routes`; the
-    # condition is the same one and it is now a primary-key lookup rather than a walk of
-    # every chunk of every version. Deliberately NOT scoped to one `engine`: the question
-    # here is "does ANY engine still hold a copy of this", and expiring a row while a
-    # retired adapter's account still serves it is the same destroyed-record failure.
-    "AND NOT EXISTS (SELECT 1 FROM engine_kb_routes r WHERE r.source_id = s.id)"
-)
+_KB_EXPIRABLE = "s.is_active = false AND s.status IN ('archived', 'rejected')"
 
 
 # The probe. ONE statement that reads the tenant's policies AND answers "is there

@@ -1073,8 +1073,8 @@ async def archive_agent(
     # these paths locks, which is what keeps the ordering deadlock-free against
     # `update_agent` (agents → engine) and `launch_campaign` (agents → campaigns).
     #
-    # The tenant's knowledge lock comes before even that (`_lock_knowledge_first`): the
-    # withdrawal below takes it, and taken after the row it deadlocks a knowledge publish.
+    # The tenant's knowledge lock comes before even that (`_lock_knowledge_first`), as on
+    # every other mover.
     await _lock_knowledge_first(session, tenant_id=tenant_id)
     if await _locked_status(session, agent_id) == "live":
         raise ProblemError.conflict(
@@ -1100,13 +1100,6 @@ async def archive_agent(
     if moved:
         ref = await _engine_agent_ref(session, agent_id)
         await retire_in_call_actions(agent_id=agent_id, ref=ref)
-        # Its copies of the client's knowledge go with it (D-689): the vendor agent object
-        # stays standing (see above), so its documents would otherwise stay billed and
-        # claimed. Best effort; `restore_agent` republishes it, knowledge included. Imported
-        # here: `kb.service` imports `agents.t0`, which imports `agents.service`.
-        from apps.api.kb.service import withdraw_agent_knowledge
-
-        await withdraw_agent_knowledge(session, tenant_id=tenant_id, agent_id=agent_id)
     return LifecycleResult(
         agent_id=agent_id, status="archived", changed=moved, numbers_released=released
     )
@@ -1118,15 +1111,14 @@ async def restore_agent(
     """Bring an agent back out of the archive: `archived` → `paused`, BY REPUBLISHING it.
 
     INACTIVE, NOT ACTIVE, and the edge is argued at `AGENT_TRANSITIONS`. `paused` is the
-    ready state (D-838), and archiving withdrew the agent's copies of the client's knowledge
-    (`archive_agent`), so the restore republishes it (`publish_agent(take_calls=False)`,
-    which carries the account's knowledge, D-689) in the same transaction as the move. The
-    agent is never committed ready without that publish: a refused or failed publish rolls
-    the move back, the agent stays archived, and the publish's own problem is the answer.
-    We do not commit the move and publish afterwards because a ready agent the engine holds
-    without its knowledge is exactly the state this prevents, and a fifth "restoring"
-    status would need every reader of the column to learn it (`prepare_agent` argues the
-    same about a ready status).
+    ready state (D-838), and the engine holds the agent as it was last published before it
+    was archived, so the restore republishes it (`publish_agent(take_calls=False)`) in the
+    same transaction as the move. The agent is never committed ready without that publish:
+    a refused or failed publish rolls the move back, the agent stays archived, and the
+    publish's own problem is the answer. We do not commit the move and publish afterwards
+    because a ready agent the engine holds stale is exactly the state this prevents, and a
+    fifth "restoring" status would need every reader of the column to learn it
+    (`prepare_agent` argues the same about a ready status).
 
     No number is bound and the go-live checks are not asked: the owner switches it on next,
     deliberately.
@@ -1323,10 +1315,10 @@ async def _lock_knowledge_first(session: AsyncSession, *, tenant_id: UUID) -> No
     """Take the tenant's knowledge lock before this transaction locks any agent row.
 
     A knowledge publish holds `kb/service.lock_tenant_knowledge` and then writes every agent
-    row; a mover that held its agent row and then took the knowledge lock (archiving's
-    `withdraw_agent_knowledge`) closed a
-    cycle that PostgreSQL broke by aborting one side. Taken first, the mover waits for the
-    publish instead, and the later takes are re-entrant.
+    row; a mover that held its agent row and then took the knowledge lock (a republish's
+    TRY form included) would close a cycle that PostgreSQL breaks by aborting one side.
+    Taken first, the mover waits for the publish instead, and the later takes are
+    re-entrant.
     """
     # Imported here: `kb.service` imports `agents.t0`, which imports `agents.service`.
     from apps.api.kb.service import lock_tenant_knowledge

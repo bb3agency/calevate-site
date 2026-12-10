@@ -319,7 +319,7 @@ async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
     def refuse(*_a: Any, **_kw: Any) -> Any:
         raise AssertionError("the engine that is gone was asked something")
 
-    for call in ("unbind_inbound_number", "release_number", "delete_agent", "detach_kb"):
+    for call in ("unbind_inbound_number", "release_number", "delete_agent"):
         monkeypatch.setattr(engines["bolna"], call, refuse)
     # The line's number is the only one that answers: closing it would leave its callers nobody.
     assert await engine_gone.clients_left("bolna") == 1

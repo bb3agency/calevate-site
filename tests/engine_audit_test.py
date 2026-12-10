@@ -410,20 +410,6 @@ class _ArchivesOneDocumentForEveryCall(FakeEngine):
         return snapshot.model_copy(update={"raw_document": b'{"execution_id":"the-same-one"}'})
 
 
-class _ClaimsToReadKbRefsAndReadsNone(FakeEngine):
-    """Reports `knowledge_base_refs_readable=True` with an empty list.
-
-    D-41's failure mode in one line: "the agent references nothing" is a claim, and an
-    adapter that makes it without looking closes the dangling-`rag_id` question in the
-    direction that adds no work to our code. Declining (`readable=False`) is conformant;
-    a confident empty answer is not.
-    """
-
-    async def get_agent(self, ref: str) -> AgentSnapshot:
-        snapshot = await super().get_agent(ref)
-        return snapshot.model_copy(update={"knowledge_base_refs": []})
-
-
 # --- saboteurs that lie in the CAPABILITY DESCRIPTOR (D-93) -------------------
 #
 # Every saboteur above breaks a BEHAVIOUR. These break a DECLARATION, which is the more
@@ -503,27 +489,6 @@ class _ProvisionsANumberItDenies(FakeEngine):
         return ProvisionedNumber(
             e164="+911140000000", provider="nobody", engine_number_ref="n_1", series=spec.series
         )
-
-
-class _AnswersKbQuestionsItHasNoKbFor(FakeEngine):
-    """Declares no knowledge base and answers `list_kb` with a cheerful empty list.
-
-    The quietest one here and the worst. `[]` is a POSITIVE claim that the agent holds no
-    documents, and `kb/service._reconcile_engine_state` reads exactly that claim to decide
-    whether the engine is serving text our rows cannot account for — so this adapter tells
-    the publish path "everything is accounted for" every single time, about a question it
-    was never able to answer.
-    """
-
-    def __init__(self, **kwargs: Any) -> None:
-        kwargs.setdefault(
-            "capabilities",
-            DEFAULT_FAKE_CAPABILITIES.model_copy(update={"knowledge_base": False}),
-        )
-        super().__init__(**kwargs)
-
-    async def list_kb(self, ref: str) -> list[str]:
-        return []
 
 
 class _ClaimsATransferItCannotPerform(FakeEngine):
@@ -621,7 +586,6 @@ SABOTEURS: dict[str, Callable[[], VoiceEngine]] = {
     "agent-read-back-echoes-the-last-write": _EchoesTheLastWrite,
     "archives-nothing": _ArchivesNothing,
     "archives-one-document-for-every-call": _ArchivesOneDocumentForEveryCall,
-    "claims-to-read-kb-refs-and-reads-none": _ClaimsToReadKbRefsAndReadsNone,
     "accepts-any-source-ip": _AcceptsAnySource,
     "drops-engine-agent-ref": _DropsAgentRef,
     "cost-without-fx-stamp": _UnstampedCost,
@@ -642,7 +606,6 @@ SABOTEURS: dict[str, Callable[[], VoiceEngine]] = {
     "accepts-a-voice-it-says-it-cannot-speak": _AcceptsAVoiceItSaysItCannotSpeak,
     "substitutes-its-own-voice": _SubstitutesItsOwnVoice,
     "provisions-a-number-it-denies": _ProvisionsANumberItDenies,
-    "answers-kb-questions-it-has-no-kb-for": _AnswersKbQuestionsItHasNoKbFor,
     # Declares a webhook method it does not use. The receiver reads the DECLARATION
     # (through `WEBHOOK_AUTH_BY_ENGINE`) while the worker reads the adapter's verdict, so
     # a mismatch means the two services authenticate the same delivery differently.

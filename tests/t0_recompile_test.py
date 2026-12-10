@@ -334,13 +334,17 @@ async def test_knowledge_that_does_not_fit_the_budget_stays_in_the_engine_kb() -
     ref = (await _engine_prompt(tenant_id, agent_id)) or ""
     assert "returns policy" not in ref
     async with tenant_session(tenant_id) as session:
-        engine_ref = (
+        searchable = (
             await session.execute(
-                text("SELECT engine_agent_ref FROM agents WHERE id = :aid"), {"aid": agent_id}
+                text(
+                    "SELECT count(DISTINCT source_id) FROM kb_chunks "
+                    "WHERE tenant_id = :t AND is_active"
+                ),
+                {"t": tenant_id},
             )
         ).scalar()
-    assert len(await get_engine().list_kb(str(engine_ref))) == 2, (
-        "the oversized source must still be retrievable at T3 — T0 dropped it, not the KB"
+    assert searchable == 2, (
+        "the oversized source must still be searchable — T0 dropped it, not the store"
     )
 
 

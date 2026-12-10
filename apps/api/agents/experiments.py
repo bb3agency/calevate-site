@@ -723,9 +723,8 @@ async def conclude(
     new_version: int | None = None
     async with tenant_session(tenant_id) as session:
         # The knowledge lock before any row is written, for `service._hold_tenant_knowledge`'s
-        # lock order: the arms' knowledge is withdrawn below, and a knowledge publish holding
-        # the lock writes the arms' routes.
-        from apps.api.kb.service import lock_tenant_knowledge, withdraw_arm_knowledge
+        # lock order: a knowledge publish holding it writes this agent's row.
+        from apps.api.kb.service import lock_tenant_knowledge
 
         await lock_tenant_knowledge(session, tenant_id=tenant_id)
         promoted_id: UUID | None = None
@@ -787,20 +786,6 @@ async def conclude(
         )
         # A concluded arm is no longer a fan-out target, so its copies of the client's
         # knowledge come down now rather than staying billed and going stale (D-806).
-        concluded_arms = (
-            await session.execute(
-                text(
-                    "SELECT id FROM prompt_experiment_variants WHERE experiment_id = :eid "
-                    "ORDER BY id"
-                ),
-                {"eid": experiment_id},
-            )
-        ).scalars()
-        for variant_id in list(concluded_arms):
-            await withdraw_arm_knowledge(
-                session, tenant_id=tenant_id, agent_id=agent_id, variant_id=UUID(str(variant_id))
-            )
-
         if promote_label is not None and arm is not None:
             # The arm's disclosure becomes the agent's: the promoted script and the
             # sentence spoken before it are one artefact, and promoting half of it would

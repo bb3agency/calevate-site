@@ -56,7 +56,6 @@ from calevate_shared.carrier import CALLBACK_SECRET_PARAM
 from calevate_shared.config import setting_default
 from calevate_shared.engine import (
     E164,
-    AccountKBListing,
     AgentConfig,
     AgentSnapshot,
     AvailableNumber,
@@ -65,14 +64,12 @@ from calevate_shared.engine import (
     CallHandle,
     EngineAgentRef,
     EngineCapabilities,
-    EngineKBRef,
     EngineVoiceListing,
     ExecutionListing,
     ExecutionSnapshot,
     HandoffLeg,
     HandoffLegOutcome,
     HandoffSpec,
-    KBSourceRef,
     ListingIncompleteReason,
     LlmCredentialPlacement,
     LlmProvider,
@@ -115,7 +112,6 @@ from apps.api.engine.capabilities import (
     engine_not_configured,
     require_call_compliance_floor,
     require_capability,
-    require_kb_text,
     require_speech_leg,
 )
 from apps.api.engine.catalogue import (
@@ -424,11 +420,6 @@ BOLNA_CAPABILITIES: Final = EngineCapabilities(
     llm="engine",
     agent_hosting="control_plane",
     campaigns=False,
-    # Our own store answers instead, through the agent's lookup tool
-    # (`worker/engine_actions`): Bolna's takes only a PDF or a web address and indexes for
-    # minutes, and the same lookup serves both engines that run on our keys.
-    knowledge_base=False,
-    kb_text_only=True,
     number_series=frozenset({"standard"}),
     caller_id=True,
     inbound_binding=True,
@@ -1613,8 +1604,6 @@ class BolnaEngine:
             ),
             greeting=wire_text(greeting) if isinstance(greeting, str) else "",
             greeting_readable="agent_welcome_message" in data,
-            knowledge_base_refs=[],
-            knowledge_base_refs_readable=True,
             engine_own_voice_key=provider == STUDIO_PROVIDER if provider else None,
             engine_own_model=_text(model) or "",
             engine_own_model_readable=isinstance(model, str),
@@ -2360,25 +2349,6 @@ class BolnaEngine:
             absent_is_success=True,
             json={"phone_number_id": raw},
         )
-
-    # --- knowledge: ours, through the lookup tool ----------------------------------------
-
-    async def attach_kb(
-        self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
-    ) -> EngineKBRef:
-        require_kb_text(source.text, engine=self, url=source.source_url)
-        raise engine_lacks("knowledge_base", engine=self.name)
-
-    async def detach_kb(
-        self, ref: EngineAgentRef, kb: EngineKBRef, *, agent: AgentConfig | None = None
-    ) -> None:
-        raise engine_lacks("knowledge_base", engine=self.name)
-
-    async def list_kb(self, ref: EngineAgentRef) -> list[EngineKBRef]:
-        raise engine_lacks("knowledge_base", engine=self.name)
-
-    async def list_account_kb(self) -> AccountKBListing:
-        raise engine_lacks("knowledge_base", engine=self.name)
 
     # --- our keys and the voices they speak ----------------------------------------------
 

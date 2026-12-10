@@ -170,6 +170,7 @@ dependencies = [
 dev = [
     { name = "alembic" },
     { name = "coverage" },
+    { name = "fpdf2" },
     { name = "httpx" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -194,6 +195,7 @@ requires-dist = [
 dev = [
     { name = "alembic", specifier = ">=1.18.5" },
     { name = "coverage", specifier = ">=7.10" },
+    { name = "fpdf2", specifier = ">=2.8.8" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "import-linter", specifier = ">=2.1" },
     { name = "mypy", specifier = ">=1.18" },
@@ -215,7 +217,6 @@ dependencies = [
     { name = "calevate-shared" },
     { name = "email-validator" },
     { name = "fastapi" },
-    { name = "fpdf2" },
     { name = "httpx" },
     { name = "markdown-it-py" },
     { name = "openpyxl" },
@@ -242,7 +243,6 @@ requires-dist = [
     { name = "calevate-shared", editable = "packages/shared" },
     { name = "email-validator", specifier = ">=2.2" },
     { name = "fastapi", specifier = ">=0.121" },
-    { name = "fpdf2", specifier = ">=2.8.8" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "markdown-it-py", specifier = ">=4.0" },
     { name = "openpyxl", specifier = ">=3.1" },

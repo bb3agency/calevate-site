@@ -356,11 +356,9 @@ class KbUpload(PKMixin, TimestampMixin, Base):
     original_sha256: Mapped[str | None] = mapped_column(Text)
     content_type: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(Text)
-    #: Object-storage ref for what the ENGINE is handed: the original when it is already a
-    #: PDF, the converter's output otherwise, NULL for a link.
+    #: No longer written (D-1124): the object-storage ref and digest of the document an
+    #: engine's own knowledge base was handed. Kept until the drop.
     document_key: Mapped[str | None] = mapped_column(Text)
-    #: Hex SHA-256 of the document bytes — the publisher's re-upload guard, the same key
-    #: `KBSourceRef.content_sha256` carries for a rendered document.
     document_sha256: Mapped[str | None] = mapped_column(Text)
     #: HOW the text was obtained (`parsed` / `ocr`) and BY WHAT — the reader's name, or
     #: the model id when a model read a photograph. Provenance, the argument
