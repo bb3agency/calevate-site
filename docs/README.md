@@ -12,13 +12,10 @@ file.
 2. **TRD.md** — how: architecture and deployables, locked stack, voice stack + latency
    budget, VoiceEngine adapter contract, RAG tiers, schema-driven extraction, metering,
    cost model with phase-2/3 triggers.
-   - **VOICE-WORKER.md** (read with it) — our own call loop, one of the two engines built beside
-     ThinnestAI (D-1097; TRD §5.0 is how the three differ).
-   - **ENGINE-PARITY.md** (read with it) — which product features work on each of the three
-     engines, and what is deliberately absent on which (D-1098).
-   - **THINNEST-INTEGRATION.md** (read with it) — the plan and build state of the engine in
-     production, which its vendor switches off on 31 Dec 2026: ThinnestAI hosts the whole call (D-678), and this maps our `VoiceEngine` protocol,
-     workspaces, voices, in-call actions, webhooks and billing onto it.
+   - **VOICE-WORKER.md** (read with it) — our own call loop, the second engine beside Bolna
+     (D-1097, D-1124; TRD §5.0 is how the two differ).
+   - **ENGINE-PARITY.md** (read with it) — which product features work on each engine, and
+     what is deliberately absent on which (D-1098).
 3. **DATA-MODEL.md** — full Postgres schema with RLS pattern, extraction-schema JSON
    shape, append-only ledgers, compliance tables.
 4. **BACKEND-PATTERNS.md** — the CONSTRUCTION MANUAL for every Python service (read
@@ -105,15 +102,13 @@ Method & evidence:
     they produced are ROADMAP §6 D-414…D-424 and OPERATIONS §2 gates 9v, 21–27. Bolna was
     deleted by D-639 and built again by D-1097; the engine of today cites the later snapshot
     `bolna-findings/snapshots/2026-12-02/`, so those reports record the docs of Aug 2026. ThinnestAI's
-    docs are mirrored the same way at `thinnest-findings/mirror/`. Neither mirror is ever
-    edited.
+    docs, the engine before D-1124, are mirrored the same way at `thinnest-findings/mirror/`
+    and kept as the record its decisions cite. Neither mirror is ever edited.
 11c. **`runbooks/`** — incident and first-time procedures; `alarm-index.md` maps every
-    alarm code to its runbook, and `first-deploy.md` and `thinnest-first-live-call.md` are
-    the two checklists that turn the build into a running service (D-678), and
-    `thinnest-studio-voices.md` turns Studio on per client and moves production off the old
-    developer-workspace switch (D-717). `agent-workspace-move.md` covers a paying client's
-    agents moving into its own workspace (D-859), `number-holds.md` a stopped client's held
-    number (D-860), and `object-lifecycle.md` the R2 lifecycle rules.
+    alarm code to its runbook, `first-deploy.md` turns the build into a running service,
+    `bolna.md` sets up the production engine and `engine-switch.md` moves agents between the
+    two engines, `number-holds.md` covers a stopped client's held number (D-860), and
+    `object-lifecycle.md` the R2 lifecycle rules.
 
 Engineering companions:
 12. **CLAUDE.md** — operating manual for Claude Code in the repo (hard rules, commands,
@@ -125,13 +120,13 @@ Engineering companions:
 
 ## What still blocks a client going live
 
-Production runs on ThinnestAI on the VPS, and a push to `production` deploys it
+Production runs on Bolna on the VPS (D-1124), and a push to `production` deploys it
 (`docs/DEPLOYMENT.md` §4d); `ENGINE=fake`, the default in `calevate_shared.config`, is what
 local development and the test suite run against. What stands between that and a paying
 client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E):
 
-1. **A new engine before 31 Dec 2026**, when ThinnestAI switches off: the accounts, KYC, keys,
-   prices and first real calls of `runbooks/new-engine-go-live.md` (OPERATIONS §2, E-1 to E-11).
+1. **Bolna proved on real calls**: what only a real account can show, OPERATIONS §2, E-1 to
+   E-11 (`runbooks/new-engine-go-live.md`).
 2. **Backups.** The continuous backups have never run on the VPS (DEPLOYMENT §7); the dump
    `calevate-predeploy-backup` takes before a deploy is the only copy.
 3. **Online payment.** Razorpay's live keys and the attended first payment (gate 44); until
@@ -142,9 +137,9 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
 
 ## One-line summary of the stack
 
-Three call engines behind one operator's switch (D-1097, TRD §5.0): ThinnestAI until 31 Dec 2026,
-Bolna, and our own loop on a Plivo or Exotel line · two voice rungs, Clear and Studio, the second
-always Cartesia on our key · on the two new engines Sarvam hears and our Gemini answers · we copy
+Two call engines behind one operator's switch (D-1097, D-1124, TRD §5.0): Bolna in production,
+and our own loop on a Plivo or Exotel line · two voice rungs, Clear (Sarvam's voice) and Studio
+(Cartesia), both on our keys · Sarvam hears and our Gemini answers · we copy
 each recording to R2 · Sarvam for the first post-call extraction pass, which reads the raw
 transcript · our Gemini first for the dashboard assistant, Azure OpenAI
 in East US 2 only where configured, then the Sarvam standby (D-899) · FastAPI + Next.js/TS · Postgres 16 + RLS + pgvector
