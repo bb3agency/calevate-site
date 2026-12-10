@@ -99,7 +99,7 @@ def test_the_kill_switches(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_a_paused_sweep_is_skipped_and_ledgered(monkeypatch: pytest.MonkeyPatch) -> None:
     ran: list[str] = []
 
-    async def sweep_kb_drift(ctx: dict[str, Any]) -> str:
+    async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         ran.append("ran")
         return "ok"
 
@@ -109,15 +109,15 @@ async def test_a_paused_sweep_is_skipped_and_ledgered(monkeypatch: pytest.Monkey
         recorded.append(kwargs)
 
     monkeypatch.setattr(healer_jobs, "_record", _record)
-    wrapped = healer_jobs.healer_sweep(sweep_kb_drift)
-    monkeypatch.setattr(get_settings(), "healer_paused_playbooks", "kb_drift")
+    wrapped = healer_jobs.healer_sweep(reconcile_engine_numbers)
+    monkeypatch.setattr(get_settings(), "healer_paused_playbooks", "number_reconcile")
     assert await wrapped({"job_try": 1}) == "skipped:healer_paused"
     assert ran == []
     assert recorded[-1]["outcome"] == "skipped"
     monkeypatch.setattr(get_settings(), "healer_paused_playbooks", "")
     assert await wrapped({"job_try": 1}) == "ok"
     assert recorded[-1]["outcome"] == "ok"
-    assert wrapped.__name__ == "sweep_kb_drift"
+    assert wrapped.__name__ == "reconcile_engine_numbers"
 
 
 # --- scoring ----------------------------------------------------------------------------

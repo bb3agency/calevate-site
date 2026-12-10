@@ -35,7 +35,6 @@ from sqlalchemy import text
 from apps.api.agents.live_apply import (
     MAINTENANCE_CODE,
     failure_code,
-    failure_detail,
     is_permanent,
 )
 from apps.api.agents.service import refresh_left_agent
@@ -131,7 +130,7 @@ async def _record_failure(
             )
         ).first()
     code = failure_code(exc)
-    words = exc.detail if isinstance(exc, ProblemError) else failure_detail(exc).get("detail")
+    words = exc.detail if isinstance(exc, ProblemError) else None
     failure = {
         "tenant_id": str(tenant_id),
         "agent_id": str(agent_id),

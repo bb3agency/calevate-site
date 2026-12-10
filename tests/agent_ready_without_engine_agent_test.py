@@ -27,10 +27,32 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.healer.protection import live_answering_agents
 from apps.api.inbound import lines
 from apps.api.kb.service import active_knowledge
+from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.caller_id_and_inbound_routing_test import _number
-from tests.kb_inbound_line_holder_test import _published_line
 from tests.kb_workflow_test import _tenant_with_published_agent
+
+LINE_SCRIPT = CallScript(
+    schema_version=2,
+    business_line="The clinic answers calls about appointments.",
+    opening_line="Hello, you have reached the clinic's appointments line.",
+)
+
+
+async def _published_line(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> tuple[uuid.UUID, str]:
+    async with tenant_session(tenant_id) as session:
+        line_id = await lines.create_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name="Appointments",
+            script=LINE_SCRIPT,
+            created_by=None,
+        )
+    async with tenant_session(tenant_id) as session:
+        ref = await agent_service.publish_line(session, tenant_id=tenant_id, line_id=line_id)
+    return line_id, ref
+
 
 pytestmark = [pytest.mark.rls]
 

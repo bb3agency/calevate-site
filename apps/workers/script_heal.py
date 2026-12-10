@@ -37,7 +37,7 @@ from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import agent_pass, script_builder
+from apps.api.agents import agent_pass
 from apps.api.agents.script_heal import (
     CHECKS_VERSION,
     DEBOUNCE_S,
@@ -476,22 +476,6 @@ async def _save(
     fixed = dict.fromkeys(sorted(cleared), now)
     async with tenant_session(tenant_id) as session:
         await meter(session, tenant_id, spends)
-        try:
-            await script_builder.refuse_job_if_too_long(
-                session, kind=holder.kind, tenant_id=tenant_id, job_id=holder.id, script=script
-            )
-        except ProblemError as refused:
-            log.info(
-                "script_heal_too_long", extra={"holder_id": str(holder.id), "reason": refused.code}
-            )
-            await session.execute(
-                text(f"UPDATE {table_of(holder.kind)} SET script_heal_inputs = :d WHERE id = :h"),
-                {"d": holder.digest, "h": holder.id},
-            )
-            await agent_pass.finish(
-                session, SLOTS[holder.kind], tenant_id=tenant_id, row_id=holder.id, state="failed"
-            )
-            return "too_long"
         saved = await _write(session, tenant_id, holder, script, fixed)
         await agent_pass.finish(
             session, SLOTS[holder.kind], tenant_id=tenant_id, row_id=holder.id, state="done"

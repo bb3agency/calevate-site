@@ -5,16 +5,14 @@ is a person reading a preview and deciding that these words may be said to the p
 the client's behalf. A character that makes the preview and the published text say
 different things does not weaken that gate, it removes it — the reviewer approves one
 sentence and the agent speaks another, and every downstream consumer (the [T0 FACTS] block,
-the engine document, the copilot's quotation of it) reads the logical order the reviewer
-never saw. The named attack is Trojan Source (Boucher & Anderson 2021, CVE-2021-42574).
+our search, the copilot's quotation of it) reads the logical order the reviewer never saw.
+The named attack is Trojan Source (Boucher & Anderson 2021, CVE-2021-42574).
 
 Reproduced before it was closed: a body containing `U+202E` was accepted, chunked, and
-returned by `preview` with the override intact. `kb/pdf_render.py` happened to refuse it at
-publish — the Telugu font's cmap has no glyph for it — which is a real backstop with the
-wrong diagnosis ("the font cannot render this") and holds only for engines that ingest a
-document. And a `\\x00`, which is invisible in the same way, was not refused anywhere: it
-reached the INSERT and died there as `psycopg.DataError`, i.e. a 500 with a crash alert for
-a submission we should simply have refused by name.
+returned by `preview` with the override intact. And a `\\x00`, which is invisible in the
+same way, was not refused anywhere: it reached the INSERT and died there as
+`psycopg.DataError`, i.e. a 500 with a crash alert for a submission we should simply have
+refused by name.
 """
 
 from __future__ import annotations
@@ -190,11 +188,8 @@ async def test_a_legitimate_multilingual_faq_is_stored_exactly_as_written() -> N
     * `U+FE0F` — the emoji presentation selector. `☎️` is `U+260E U+FE0F`, and a clinic
       whose FAQ begins with it is not attacking anybody. This is why the tag block is
       refused and the variation selectors are not: a variation selector has no ASCII twin
-      and cannot spell an instruction. ⚠ **A LATER GATE REFUSES THE EMOJI ITSELF AND THAT
-      IS A DIFFERENT RULE**: `kb/pdf_render.py` refuses any codepoint the knowledge font
-      has no glyph for, so publishing this body answers `kb_render_refused` — with a
-      message naming the codepoint and an edit to make. What is asserted here is that THIS
-      gate does not silently delete the selector out of approved text on its way past.
+      and cannot spell an instruction. What is asserted here is that this gate does not
+      silently delete the selector out of approved text on its way past.
     * Devanagari, which shares the joiners.
 
     Asserted on what `preview` RETURNS — the reviewer's own screen — rather than on the

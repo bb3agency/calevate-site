@@ -10,7 +10,6 @@ import { noFill } from "@/lib/copilot/types";
 import { AuditChainPanel } from "./AuditChainPanel";
 import { EngineDriftPanel } from "./EngineDriftPanel";
 import { EngineHealthPanel } from "./EngineHealthPanel";
-import { KnowledgeDriftPanel } from "./KnowledgeDriftPanel";
 import { LoadShedPanel } from "./LoadShedPanel";
 import { OutboundHaltPanel } from "./OutboundHaltPanel";
 import { OpsStatusStrip } from "./OpsStatusStrip";
@@ -19,11 +18,7 @@ import { TmRegistrationPanel } from "./TmRegistrationPanel";
 import { UnknownStatePanel } from "./UnknownStatePanel";
 import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
 import { opsAccess } from "./opsAccess";
-import {
-  deadLetterState,
-  engineDriftState,
-  kbDriftState,
-} from "./opsSurfaceState";
+import { deadLetterState, engineDriftState } from "./opsSurfaceState";
 
 /**
  * The operations surface — the big red switch, the load-shed mode, the one legal fact
@@ -181,15 +176,11 @@ export function OpsSurface() {
   // answer in `data`, and a halt applied since would otherwise sit under a green "Running".
   const platform = state.error ? undefined : state.data;
   /*
-   * The SAME three readers the panels below are given, computed once and handed to both.
-   * Reaching into `state.data.kb_drift` here instead would be a second opinion about
-   * whether the platform row is readable — and it was one: a payload missing `kb_drift`
-   * (which `kbDriftState` treats as UNREADABLE, not as an all-clear) crashed the whole
-   * screen from this declaration while the panel three lines below rendered it correctly.
+   * The SAME readers the panels below are given, computed once and handed to both, so the
+   * facts and the panels cannot disagree about whether the platform row is readable.
    */
   const deadLetters = deadLetterState(state);
   const engineDrift = engineDriftState(state);
-  const kbDrift = kbDriftState(state);
   /*
    * THE OPERATIONS SURFACE, DECLARED TO THE SCREEN ASSISTANT.
    *
@@ -248,16 +239,6 @@ export function OpsSurface() {
               engineDrift.status === "read"
                 ? `${engineDrift.drift.in_sync} in sync, ${engineDrift.drift.out_of_sync} out of sync, ${engineDrift.drift.undetermined} undetermined, ${engineDrift.drift.never_checked} never checked, of ${engineDrift.drift.live_agents} live`
                 : "could not be read",
-          },
-          {
-            key: "kb_drift",
-            label: "Engine agents by knowledge-base drift",
-            value:
-              kbDrift.status !== "read"
-                ? "could not be read"
-                : kbDrift.drift.engine_supports_knowledge_base
-                  ? `${kbDrift.drift.in_sync} in sync, ${kbDrift.drift.out_of_sync} out of sync, ${kbDrift.drift.undetermined} undetermined, ${kbDrift.drift.never_checked} never checked, of ${kbDrift.drift.live_agents} live`
-                  : "the engine exposes no knowledge-base API, so nothing is checked",
           },
           {
             key: "may_manage",
@@ -327,23 +308,19 @@ export function OpsSurface() {
         <VendorDeletionsPanel access={mayRecover} />
       </div>
 
-      {/* READ-ONLY, both halves: the sweeps re-publish nothing, and the repair a drift
-          invites starts on the agent's own screen (D-121/D-123). One card, two questions —
-          is the agent CONFIGURED as we published, and is it ANSWERING from approved text. */}
+      {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
+          the agent's own screen (D-121/D-123). */}
       <div id="drift" className="scroll-mt-4">
         <Section
           title="What the voice platform is running"
           info={
             <p>
-              Sweeps read every engine agent (one per live inbound line, running campaign, test copy and script test arm) back off the voice platform and compare them with what
+              A sweep reads every engine agent (one per live inbound line, running campaign, test copy and script test arm) back off the voice platform and compare them with what
               we published. They only ever read; nothing here re-publishes.
             </p>
           }
         >
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-            <EngineDriftPanel drift={engineDrift} />
-            <KnowledgeDriftPanel drift={kbDrift} />
-          </div>
+          <EngineDriftPanel drift={engineDrift} />
         </Section>
       </div>
     </div>

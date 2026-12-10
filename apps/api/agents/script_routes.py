@@ -56,7 +56,6 @@ from apps.api.agents import (
     test_titles,
     trial_results,
 )
-from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns.contact_details import list_columns
 from apps.api.campaigns.notes import account_fields
@@ -68,7 +67,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
-from apps.api.engine.hosted_platform import KNOWLEDGE_TOOLS, hosted_agent_limits
+from apps.api.engine.hosted_platform import KNOWLEDGE_TOOLS
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, CALLBACK_CANCEL, OPT_OUT
 from apps.api.tenancy.business_copy import Capabilities, Capability, capabilities_for
 
@@ -114,10 +113,8 @@ class ScriptLimitsOut(BaseModel):
     max_procedure_steps: int
     procedure_step_max: int
     procedure_wait_max: int
-    #: The engine's ceiling on the composed instructions, or null where there is none.
-    instructions_limit: int | None
     #: What the owner's script aims to stay under (`prompt_size.SCRIPT_TARGET_CHARS`); never
-    #: a refusal, unlike `instructions_limit`.
+    #: a refusal.
     script_target_chars: int
     #: Branch targets that are not a section.
     special_targets: list[str]
@@ -293,13 +290,12 @@ async def _context(session: AsyncSession, agent_id: UUID) -> ScriptContextOut:
         register_name=style.register_name if style is not None else None,
         register_needs_review=style is not None and style.review == "needs_native_review",
         business_type=str(row[4] or "custom"),
-        limits=_limits(await engine_of_agent(session, agent_id=agent_id)),
+        limits=_limits(),
         policies_applicable=policies_applicable(await capabilities_for(session, row[3])),
     )
 
 
-def _limits(engine: str) -> ScriptLimitsOut:
-    limits = hosted_agent_limits(engine)
+def _limits() -> ScriptLimitsOut:
     return ScriptLimitsOut(
         max_sections=MAX_SCRIPT_STAGES,
         section_title_max=STAGE_TITLE_MAX,
@@ -310,7 +306,6 @@ def _limits(engine: str) -> ScriptLimitsOut:
         max_procedure_steps=MAX_PROCEDURE_STEPS,
         procedure_step_max=PROCEDURE_STEP_MAX,
         procedure_wait_max=PROCEDURE_WAIT_MAX,
-        instructions_limit=limits.prompt_chars,
         script_target_chars=prompt_size.SCRIPT_TARGET_CHARS,
         special_targets=sorted(SPECIAL_TARGETS),
     )

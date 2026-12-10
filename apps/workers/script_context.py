@@ -37,7 +37,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
 from apps.workers.call_language import is_english
-from apps.workers.campaign_script_ask import TONES, budget_of, situation_block
+from apps.workers.campaign_script_ask import TONES, situation_block
 from apps.workers.first_run import documents_block
 from apps.workers.script_assist import ScriptBrief
 
@@ -94,8 +94,6 @@ class ScriptContext:
     quota_exhausted: bool = False
     #: The agent's AI and recording sentences, said outside the script.
     spoken_elsewhere: tuple[str, ...] = ()
-    #: The characters the script may take in the engine's box, or None when unmeasured.
-    budget: int | None = None
     #: The main task's numbered list read as steps by the writer, when that was asked.
     task_plan: OwnerPlan | None = None
 
@@ -287,16 +285,6 @@ async def measured(context: ScriptContext, script: CallScript) -> PromptSize | N
     return await _size(context.tenant_id, context.kind, context.holder_id, script)
 
 
-async def _budget(
-    tenant_id: UUID, kind: HolderKind, holder_id: UUID, base: CallScript | None
-) -> int | None:
-    size = await _size(tenant_id, kind, holder_id, base or CallScript(schema_version=2))
-    if size is None:
-        return None
-    script_chars = next((p.chars for p in size.layers if p.key == "client_script"), 0)
-    return budget_of(size.limit, size.total, script_chars)
-
-
 async def holder_context(
     tenant_id: UUID, kind: HolderKind, holder_id: UUID, *, asked: bool = True
 ) -> ScriptContext:
@@ -396,7 +384,6 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         tenant_leg=tenant_leg,
         quota_exhausted=quota.at_ceiling or quota.platform_paused,
         spoken_elsewhere=lint.spoken_elsewhere,
-        budget=await _budget(tenant_id, "campaign", campaign_id, asked_from),
     )
 
 
@@ -462,7 +449,6 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         tenant_leg=tenant_leg,
         quota_exhausted=quota.at_ceiling or quota.platform_paused,
         spoken_elsewhere=lint.spoken_elsewhere,
-        budget=await _budget(tenant_id, "line", line_id, asked_from),
     )
 
 

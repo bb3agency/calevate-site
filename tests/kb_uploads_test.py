@@ -27,7 +27,6 @@ import pytest
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
 from apps.api.kb import service, uploads
 from apps.api.kb.curation import goes_live_without_review
 from apps.workers import kb_ingest
@@ -316,26 +315,6 @@ async def test_a_document_awaiting_its_text_cannot_be_approved_yet(
 # --- 4. What reaches the engine ------------------------------------------------------
 
 
-async def test_publishing_an_uploaded_pdf_sends_the_clients_own_bytes(
-    s3: FakeS3,
-) -> None:
-    """NOT a re-rendering of it. The artefact a human reviewed IS the document, and the
-    only way to keep that true is to upload exactly what they read."""
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    row = await _upload_pdf(tenant_id, agent_id, auto_approve=True)
-
-    async with tenant_session(tenant_id) as session:
-        await service.publish_source(
-            session, tenant_id=tenant_id, source_id=uuid.UUID(str(row["source_id"]))
-        )
-
-    attached = get_engine()._kb  # type: ignore[attr-defined]
-    sent = [source for sources in attached.values() for source in sources]
-    assert any(source.document == PDF for source in sent), (
-        "the engine was handed something other than the bytes the client uploaded"
-    )
-
-
 async def test_the_same_file_again_while_it_is_live_is_refused_naming_the_live_one(
     s3: FakeS3,
 ) -> None:
@@ -354,40 +333,6 @@ async def test_the_same_file_again_while_it_is_live_is_refused_naming_the_live_o
     assert "Rate card" in refused.value.detail
     # A different file is still welcome.
     await _upload_pdf(tenant_id, agent_id, name="Other", data=PDF + b"%extra\n")
-
-
-async def test_publishing_a_link_sends_the_address_and_no_document(
-    s3: FakeS3,
-) -> None:
-    """The engine scrapes the page itself, so there is nothing of ours to upload — and
-    sending both would be refused by the adapter, because the vendor's route takes one or
-    the other."""
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    async with tenant_session(tenant_id) as session:
-        row = await uploads.create_link(
-            session,
-            tenant_id=tenant_id,
-            name="Opening hours",
-            url="https://example.com/hours",
-            submitted_by=None,
-            auto_approve=True,
-        )
-        await service.publish_source(
-            session, tenant_id=tenant_id, source_id=uuid.UUID(str(row["source_id"]))
-        )
-        ref = (
-            await session.execute(
-                text("SELECT engine_agent_ref FROM agents WHERE id = :a"), {"a": agent_id}
-            )
-        ).scalar()
-
-    # This agent's attachments only: the fake engine is shared by every test in the process,
-    # so the whole map holds other tests' links too, in whatever order they ran.
-    sent = get_engine()._kb.get(ref, [])  # type: ignore[attr-defined]
-    link = [source for source in sent if source.source_url]
-    assert link, "the link never reached the engine"
-    assert link[0].source_url == "https://example.com/hours"
-    assert link[0].document is None, "a scraped page must not also carry a document"
 
 
 async def test_a_link_to_an_address_we_will_not_fetch_is_refused_at_submission() -> None:
@@ -587,13 +532,6 @@ async def test_removing_an_upload_withdraws_the_vendors_copy_and_then_the_bytes(
                 text("SELECT count(*) FROM kb_uploads WHERE id = :u"), {"u": row["id"]}
             )
         ).scalar() == 0
-    async with untenanted_session() as session:
-        assert (
-            await session.execute(
-                text("SELECT count(*) FROM engine_kb_routes WHERE source_id = :s"),
-                {"s": row["source_id"]},
-            )
-        ).scalar() == 0, "a claim on a vendor object outlived the object"
     # THE CLIENT'S DOCUMENT, not the whole bucket, and the narrowing is D-599's doing.
     # Removing the last source empties this agent's live corpus, which re-freezes it as an
     # EMPTY knowledge pack under `knowledge-packs/` (`kb/pack.refresh_published_pack`) —

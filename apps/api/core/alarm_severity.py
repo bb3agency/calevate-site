@@ -1,11 +1,10 @@
 """How loud each alarm is — the one thing `alert()` never asked (D-591).
 
-WHY THIS FILE EXISTS. `core/alerting.py` had good delivery machinery and no sense of
-proportion: every code was mailed, so an evening of four ordinary deploys, one browser
-extension and one already-diagnosed FX outage put thirty-odd messages in the founder's
-inbox beside the single one that mattered (`kb_detach_failed`'s family — an operational
-failure worth reading). Their instruction was exact: *"I need to see about failures in
-admin panel only. I want high priority things only through mail."*
+WHY THIS FILE EXISTS. `core/alerting.py` had good delivery machinery and no sense of proportion:
+every code was mailed, so an evening of four ordinary deploys, one browser extension and one
+already-diagnosed FX outage put thirty-odd messages in the founder's inbox beside the single one
+that mattered (an operational failure worth reading). Their instruction was exact: *"I need to see
+about failures in admin panel only. I want high priority things only through mail."*
 
 The defect was never the throttling. `ALERT_REPEAT_INTERVAL_S` and the token bucket both
 work; they bound HOW OFTEN a code is sent and had nothing to say about WHETHER it should
@@ -188,7 +187,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # ── attention: SOMETHING IS MISCONFIGURED OR A VENDOR IS MISBEHAVING. Nobody is
     # woken, and the operator sees it on the board next time they look, which is the
     # right latency for "a capability is off" — it was already off yesterday.
-    "kb_detach_failed": "attention",
     # A mistake marked fixed came back on a real call (D-949). Our platform rule did not
     # hold; the call itself already happened, so this is work, not an outage.
     "call_mistake_back": "attention",
@@ -205,7 +203,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # habits wait for the next hour: work, not an outage.
     "speech_habit_sweep_abandoned": "attention",
     # D-1034: Pip's background rewrite of a client's company training failed its grounding
-    # review or would not fit the box. The previous training stays live: work, not an outage.
+    # review. The previous training stays live: work, not an outage.
     "company_training_not_saved": "attention",
     # D-985: a real call showed a mistake and the healer opened its fix. Expected and
     # handled without anyone; the incident is the record.
@@ -382,8 +380,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Every client's live agent is unwatched, so hard rule 5's "verified against the
     # engine on every drift sweep" has stopped being true platform-wide.
     "engine_drift_sweep_abandoned": "page",
-    "engine_kb_drift_detected": "attention",
-    "kb_drift_sweep_abandoned": "attention",
     # The alarm `core/alerting.py`'s own docstring names as "the alarm the whole system
     # exists to raise".
     "postcall_pipeline_stalled": "page",
@@ -948,9 +944,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Our margin, not a client's wallet: the engine is charging for synthesis we already
     # pay Cartesia for. Per call, re-derivable from `usage_events`, and correctable.
     "engine_billed_byok_tts": "attention",
-    "engine_kb_account_listing_incomplete": "attention",
-    "engine_kb_orphans_detected": "attention",
-    "kb_orphan_sweep_abandoned": "attention",
     # An owner's ID image held past its 30-day hold (D-692). Attention, not a page: the
     # next nightly tick retries, but a person's ID kept past its stated life is a broken
     # promise an operator should see the same day.
@@ -997,15 +990,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # cross-script questions keep missing those chunks. Degraded retrieval on one arm, and
     # the next tick re-selects the same rows by difference — attention, never a page.
     "kb_gloss_rekey_failed": "attention",
-    # A publish reached some of a client's agents and others kept the previous version
-    # (D-689). The catch-up converges it without anyone acting; attention, never a page.
-    "kb_fan_out_incomplete": "attention",
     "pinned_facts_not_delivered": "attention",
     # Pip's hourly notes pass (D-936) did not reach every account; the rest are next hour.
     "pip_notes_sweep_truncated": "attention",
-    # An archived agent's vendor copy of the client's knowledge would not come down. It
-    # stays claimed and the agent answers no calls, so it is billing and tidiness only.
-    "kb_retired_agent_copy_left": "attention",
     "caller_embed_unusable_response": "attention",
     "caller_embed_unmeterable": "attention",
     "caller_embed_worklist_failed": "attention",

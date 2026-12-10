@@ -244,13 +244,6 @@ class PublishedOut(BaseModel):
     at: datetime
 
 
-class HeldDocumentOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str
-    kind: str
-
-
 class RefusalOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -273,9 +266,6 @@ class HolderPromptOut(BaseModel):
     #: The line breaks `compose_engine_prompt` puts between layers.
     separator_chars: int
     total_chars: int
-    #: The engine's ceiling on the instructions; null where it has none.
-    limit_chars: int | None
-    over_chars: int
     caller_memory: CallerMemory
     #: The last scheduled comparison of the engine's copy with this holder's composition
     #: (`engine_agent_routes.drift_state`); null when it has not been checked.
@@ -288,8 +278,6 @@ class HolderPromptOut(BaseModel):
     published: PublishedOut | None
     #: Whether a publish now would send something else; null when there is nothing recorded.
     changed_since_publish: bool | None
-    documents_total: int
-    documents: list[HeldDocumentOut]
 
 
 class AgentPromptLayersOut(BaseModel):
@@ -328,8 +316,6 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
             sum(p.chars for p in size.layers if p.key == "separator") if size is not None else 0
         ),
         total_chars=size.total if size is not None else 0,
-        limit_chars=size.limit if size is not None else None,
-        over_chars=size.over if size is not None else 0,
         caller_memory=holder.caller_memory,
         drift_state=holder.drift_state,
         drift_checked_at=holder.drift_checked_at,
@@ -367,8 +353,6 @@ def _holder_out(holder: prompt_anatomy.HolderAnatomy) -> HolderPromptOut:
             else None
         ),
         changed_since_publish=holder.changed_since_publish,
-        documents_total=holder.documents_total,
-        documents=[HeldDocumentOut(name=d.name, kind=d.kind) for d in holder.documents],
     )
 
 

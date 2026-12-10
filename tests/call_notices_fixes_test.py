@@ -91,7 +91,7 @@ async def test_one_line_the_platform_refuses_does_not_hold_back_the_others(
 
     async def publish_line(_session: Any, *, tenant_id: uuid.UUID, line_id: uuid.UUID) -> str:
         if line_id == refused_line:
-            raise ProblemError.business_rule("engine_greeting_too_long", "Too long.")
+            raise ProblemError.business_rule("engine_opening_required", "No opening.")
         published.append(line_id)
         return "ref"
 

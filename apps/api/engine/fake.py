@@ -22,12 +22,9 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, NotRequired, TypedDict, get_args
-from uuid import UUID
 
 from calevate_shared.engine import (
     E164,
-    AccountKBListing,
-    AccountKBObject,
     AgentConfig,
     AgentSnapshot,
     AvailableNumber,
@@ -36,12 +33,10 @@ from calevate_shared.engine import (
     CostBreakdown,
     EngineAgentRef,
     EngineCapabilities,
-    EngineKBRef,
     EngineVoice,
     EngineVoiceListing,
     ExecutionListing,
     ExecutionSnapshot,
-    KBSourceRef,
     LlmCredentialPlacement,
     LlmProvider,
     ModelConfig,
@@ -71,10 +66,8 @@ from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.core.errors import ProblemError
 from apps.api.engine.capabilities import (
-    ENGINE_KB_LINK_UNREADABLE,
     require_call_compliance_floor,
     require_capability,
-    require_kb_text,
     require_speech_leg,
 )
 from apps.api.engine.document import engine_document
@@ -233,7 +226,7 @@ _COST_PER_MIN = {
 }
 
 
-# What the fake engine claims by default: BYOK on every leg, a built-in knowledge base,
+# What the fake engine claims by default: BYOK on every leg,
 # no campaign objects of its own, no number provisioning, no transfer, no signature.
 #
 # It is shaped like a HOSTED-AGENT engine: the rented engine D-31 chose, which D-639
@@ -257,11 +250,6 @@ DEFAULT_FAKE_CAPABILITIES = EngineCapabilities(
     # directive inside it) is agent-record state a publish writes and a read-back scores.
     agent_hosting="control_plane",
     campaigns=False,
-    knowledge_base=True,
-    # This engine keeps the whole source, document included, so a text-less PDF is a
-    # document it can hold; a test that needs the text-only shape copies this profile
-    # with `kb_text_only=True`.
-    kb_text_only=False,
     number_series=frozenset({"standard"}),
     # Hosted-agent shape again: the caller ID is a per-call field and inbound routing is an API
     # call, so the default fake is what exercises both halves of D-420 offline.
@@ -290,7 +278,7 @@ DEFAULT_FAKE_CAPABILITIES = EngineCapabilities(
 # Both are true, and together they rule out a speculative adapter for the alternative
 # engine on the table. What they do NOT rule out is running the existing, honest adapter
 # with the alternative's ANSWERS — an engine that dictates its own speech, has no
-# knowledge base, no campaign objects, provisions no Indian number class and signs its
+# campaign objects, provisions no Indian number class and signs its
 # webhooks. Every one of those is a capability difference, not an API difference, so it
 # needs no vendor contract to express and no line of imagined vendor JSON.
 #
@@ -317,8 +305,6 @@ DICTATED_SPEECH_CAPABILITIES = EngineCapabilities(
     # agent-hosting axis has its own profile below, for the same reason.
     agent_hosting="control_plane",
     campaigns=False,
-    knowledge_base=False,
-    kb_text_only=False,
     number_series=frozenset(),
     # Unchanged from the default, deliberately: this fixture's axis is SPEECH. Giving it a
     # telephony difference too would stop any clause it fails from saying which one it
@@ -385,8 +371,6 @@ EXTERNAL_DEPLOYMENT_CAPABILITIES = EngineCapabilities(
     llm="engine",
     agent_hosting="external_deployment",
     campaigns=False,
-    knowledge_base=True,
-    kb_text_only=False,
     number_series=frozenset(),
     # False for `CARTESIA_CAPABILITIES`' reason and not as a second axis: there is no agent
     # record here whose script could be overridden.
@@ -524,13 +508,6 @@ class FakeEngine:
         #: `ref → name tag`: the holder each agent answers to (`create_agent`).
         self._tags: dict[str, str] = {}
         self._calls: dict[str, _StoredCall] = {}
-        self._kb: dict[str, list[KBSourceRef]] = {}
-        #: Pages this engine refuses as unreadable, the way a fetching engine answers a page
-        #: behind a login. Set by a test.
-        self.unreadable_urls: set[str] = set()
-        #: The ACCOUNT's knowledge bases, which is a different object from the agent
-        #: linkage above and outlives it — see `list_account_kb` and `delete_agent`.
-        self._account_kb: dict[EngineKBRef, AccountKBObject] = {}
         #: `engine_number_ref → agent ref` — the engine's inbound routing table (D-420).
         self._inbound: dict[str, EngineAgentRef] = {}
         #: Numbers this engine has SOLD us, by its own handle (D-537). Stateful for
@@ -667,31 +644,12 @@ class FakeEngine:
         )
 
     async def delete_agent(self, ref: EngineAgentRef) -> None:
-        """Forget the agent AND its knowledge LINKAGE — but not the account's objects.
-
-        `_kb` is dropped in the same act because the Protocol's "what it costs at the
-        vendor" note is a real property here too: a fake that removed the agent and kept
-        its attached sources would leave `list_kb(ref)` answering about an agent that no
-        longer exists, which is the phantom `get_agent` raises to avoid.
-
-        **`_account_kb` IS DELIBERATELY NOT DROPPED, AND THAT IS A CHOICE THIS FAKE HAS TO
-        MAKE HONESTLY (D-519).** Whether deleting an agent also deletes the knowledge
-        bases it referenced is UNKNOWN — the primary engine's docs do not state it, and
-        OPERATIONS §2 gate 43f is the live probe that settles it. A fake must do
-        *something*, so it does the WORSE thing: the account keeps the object and it
-        becomes an orphan nothing references. Code that is correct against this fake is
-        correct under either answer, because the cascade branch only ever means our later
-        cleanup finds less than it expected — while the orphan branch means a client's
-        document lives on a shared vendor account with nothing pointing at it, which is
-        the outcome that has to be survivable. Modelling the comfortable branch would let
-        a test prove a property the vendor has never promised.
-
-        `pop(..., None)` rather than `del`: deleting a ref this engine never held is the
-        postcondition already satisfied, and the conformance suite deletes twice.
+        """Forget the agent. `pop(..., None)` rather than `del`: deleting a ref this engine
+        never held is the postcondition already satisfied, and the conformance suite
+        deletes twice.
         """
         self._agents.pop(ref, None)
         self._tags.pop(ref, None)
-        self._kb.pop(ref, None)
 
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
         """Read back what this engine actually HOLDS for `ref` — never what it was last
@@ -742,17 +700,6 @@ class FakeEngine:
             # and then the notices, as that adapter sends them (D-861).
             greeting=_held_greeting(self, cfg),
             greeting_readable=True,
-            # The fake engine's agent really does reference its attached sources, so this
-            # is readable — and it is the ONLY place D-41's dangling-handle logic gets
-            # exercised until a real engine reports where it keeps the reference.
-            knowledge_base_refs=[
-                self._kb_handle(ref, source.kb_id) for source in self._kb.get(ref, [])
-            ],
-            # An engine with no knowledge base references none, and KNOWS it references
-            # none — which is a genuinely readable answer, not a "cannot tell". The
-            # distinction matters: `readable=False` would send D-41's dangling-handle
-            # check looking for a field on an engine that has no such concept.
-            knowledge_base_refs_readable=True,
             # THE HANDOFF DESTINATION THIS ENGINE HOLDS (D-533), from the CURRENT config —
             # so an agent republished after hours, with `handoff=None`, reads back handing
             # off to nobody. That is what makes the hours enforcement testable as a
@@ -762,8 +709,7 @@ class FakeEngine:
                 (cfg.handoff.destination_e164,) if cfg.handoff is not None else ()
             ),
             # An engine that holds handoff tools KNOWS which it holds; the empty tuple
-            # above is a readable "none", never a "cannot tell" (`knowledge_base_refs_
-            # readable` makes the identical argument one field up).
+            # above is a readable "none", never a "cannot tell".
             handoff_destinations_readable=self.capabilities.in_call_handoff,
             # Only the legs this instance actually owns. A dictated leg reports None
             # rather than the engine's own product name (`AgentSnapshot.models`): the
@@ -902,7 +848,7 @@ class FakeEngine:
         require_capability("transfer", engine=self)
         call = self._calls.get(call_id)
         if call is None:
-            # Mirrors the vendor's 404, and for `detach_kb`'s reason. `transfer` returns
+            # Mirrors the vendor's 404. `transfer` returns
             # nothing and has no read-back, so a transfer that quietly did not happen is
             # a caller sitting in silence while every one of our screens reports an
             # escalation — the ONE observable failure this method has is refusing a call
@@ -1056,7 +1002,7 @@ class FakeEngine:
 
     # --- inbound routing (D-420) ---------------------------------------------
     #
-    # STATEFUL, for the reason `_kb` is: a fake that answered every bind with None would
+    # STATEFUL: a fake that answered every bind with None would
     # let an adapter that routes nothing pass the conformance clause, which is the one
     # defect that clause exists to catch. `inbound_agent_for` is the read-back that makes
     # "the number now answers to this agent" observable — a test affordance, like
@@ -1109,105 +1055,6 @@ class FakeEngine:
         """Which agent this engine would hand an incoming call on that number to."""
         return self._inbound.get(engine_number_ref)
 
-    # --- knowledge base ------------------------------------------------------
-    #
-    # `_kb` holds what the agent would actually retrieve from, so the KB tests can read
-    # it the way a caller would hear it. Handles are derived from (agent ref, our
-    # kb_id) rather than stored, which keeps them stable across a re-attach — a real
-    # engine mints a fresh id instead, and no caller may assume either, which is why
-    # the handle is opaque in the contract.
-
-    def _kb_handle(self, ref: EngineAgentRef, kb_id: str) -> EngineKBRef:
-        return self._stable_id("fakekb", ref, kb_id)
-
-    @staticmethod
-    def _claimed_source(kb_id: str) -> UUID | None:
-        """`KBSourceRef.kb_id` as a source id, or None when it is not one.
-
-        The real adapters recover this from a file name THEY wrote; this engine is handed
-        the id directly, so the only failure mode left is a caller (a test, usually)
-        passing something that is not a uuid — and inventing an attribution for it would
-        be exactly the guess `AccountKBObject.claimed_source_id` documents itself as never
-        making.
-        """
-        try:
-            return UUID(kb_id)
-        except ValueError:
-            return None
-
-    async def attach_kb(
-        self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
-    ) -> EngineKBRef:
-        # `agent` IS IGNORED HERE, AND THAT IS THE HONEST ANSWER RATHER THAN AN OVERSIGHT
-        # (D-488). It exists for engines that hold the knowledge linkage as agent state
-        # and can only rewrite it with a full-replacement PUT; this engine's KB store is
-        # keyed on the agent ref directly, so there is no second object to keep in step.
-        # Accepting and ignoring it is what keeps the fake a fair stand-in: a fake that
-        # REQUIRED it would make the parameter look load-bearing everywhere.
-        require_capability("knowledge_base", engine=self)
-        require_kb_text(source.text, engine=self, url=source.source_url)
-        if source.source_url and source.source_url in self.unreadable_urls:
-            # The shape of a page the engine fetched and could not read (`kb_fetches_url`).
-            raise ProblemError(
-                kind="business_rule",
-                code=ENGINE_KB_LINK_UNREADABLE,
-                title="Your agents could not read that page",
-                detail="Your agents could not read that page. No readable text found.",
-                remediation="Check the page opens in a browser without a login, then add it again.",
-            )
-        attached = self._kb.get(ref, [])
-        # Re-attaching the SAME source replaces it. Appending a second copy would make
-        # the fake engine the one place where a duplicate is normal, and the duplicate
-        # is precisely the defect the rest of this file has to be able to expose.
-        self._kb[ref] = [s for s in attached if s.kb_id != source.kb_id] + [source]
-        handle = self._kb_handle(ref, source.kb_id)
-        # THE ACCOUNT-LEVEL OBJECT, recorded beside the linkage rather than instead of it.
-        # An attach on the primary engine is two writes to two objects (a create at the
-        # account, then a reference on the agent), and a fake with only the second half
-        # cannot express the state every failure in this feature leaves behind: an object
-        # the account holds that no agent references.
-        self._account_kb[handle] = AccountKBObject(
-            handle=handle,
-            claimed_source_id=self._claimed_source(source.kb_id),
-            state="ready",
-            created_at=datetime.now(UTC),
-        )
-        return handle
-
-    async def detach_kb(
-        self, ref: EngineAgentRef, kb: EngineKBRef, *, agent: AgentConfig | None = None
-    ) -> None:
-        require_capability("knowledge_base", engine=self)
-        attached = self._kb.get(ref, [])
-        remaining = [s for s in attached if self._kb_handle(ref, s.kb_id) != kb]
-        if len(remaining) == len(attached):
-            # Mirrors the vendor's 404 on `DELETE /knowledgebase/{rag_id}`. A fake that
-            # shrugged here would let the publisher believe it had removed text that is
-            # still being read out on live calls.
-            raise ProblemError(
-                kind="dependency",
-                code="engine_rejected",
-                title="Our phone service could not do that",
-                detail="The voice platform does not hold that knowledge base.",
-            )
-        self._kb[ref] = remaining
-        # Both halves, in the order the real detach performs them: the reference goes,
-        # then the account's object. A fake that unlinked without deleting would report an
-        # orphan on every routine republish.
-        self._account_kb.pop(kb, None)
-
-    async def list_account_kb(self) -> AccountKBListing:
-        """Every knowledge base this ACCOUNT holds, referenced or not.
-
-        Complete by construction — there is no page to miss in a dict — so `complete` is
-        True here and that is a fact rather than the optimistic default the type refuses.
-        """
-        require_capability("knowledge_base", engine=self)
-        return AccountKBListing(
-            objects=sorted(self._account_kb.values(), key=lambda o: str(o.handle)),
-            complete=True,
-        )
-
     async def list_voices(self) -> EngineVoiceListing:
         """The fixture account's voices. Complete by construction — there is no page to
         miss in a tuple — so `complete` is True and that is a fact rather than the
@@ -1227,15 +1074,6 @@ class FakeEngine:
         """
         require_capability("tts", engine=self)
         return EngineVoiceListing(voices=list(FAKE_ENGINE_VOICES), complete=True)
-
-    async def list_kb(self, ref: EngineAgentRef) -> list[EngineKBRef]:
-        # Refuses rather than returning `[]`. An empty list is a POSITIVE claim that the
-        # agent holds no documents, and `kb/service._reconcile_engine_state` reads exactly
-        # that claim to decide whether the engine is serving text our rows cannot account
-        # for. On an engine with no knowledge base the honest answer is "that question
-        # does not apply here", and the caller must be made to notice.
-        require_capability("knowledge_base", engine=self)
-        return [self._kb_handle(ref, source.kb_id) for source in self._kb.get(ref, [])]
 
     # --- reading the truth ---------------------------------------------------
 
@@ -1313,8 +1151,7 @@ class FakeEngine:
             # disagreed about the same input — a vendor adapter 404s, so its request ladder
             # raises `engine_rejected` — which is verbatim the divergence the conformance
             # suite exists to prevent, and it went unnoticed because there was no clause for
-            # `get_execution` on an unknown id (there are explicit ones for `get_agent` and
-            # `detach_kb`).
+            # `get_execution` on an unknown id (there is an explicit one for `get_agent`).
             #
             # A FABRICATED "failed" IS THE WORST OF THE AVAILABLE ANSWERS, because it is
             # indistinguishable from a real failed call: the poller would record a repair

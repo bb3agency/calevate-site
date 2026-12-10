@@ -84,13 +84,6 @@ BODIES: dict[str, dict[str, Any] | None] = {
         "experiment_id": str(uuid.uuid4())
     },
     "PATCH /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-cap": {"max_call_duration_s": 300},
-    # What one agent holds on the voice platform, and removing a document we did not send
-    # (D-868).
-    "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge": None,
-    "POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge/remove": {
-        "holder_ref": "census",
-        "handle": "census",
-    },
     # Marking a client's calling numbers filed (D-941).
     "POST /v1/admin/tenants/{tenant_id}/calling-number-filings": {
         "numbers": ["+919800000000"],

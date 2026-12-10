@@ -12,7 +12,7 @@ import pytest
 from apps.api.compliance.kyc_documents import KYC_MAX_DOCUMENT_BYTES
 from apps.api.core.middleware import MAX_BODY_BYTES, ROUTE_BODY_LIMITS, body_limit_for
 from apps.api.core.ratelimit import profile_for
-from apps.api.kb.pdf_render import MAX_UPLOAD_BYTES
+from apps.api.kb.uploads import MAX_UPLOAD_BYTES
 from apps.api.main import app
 from apps.api.teach.teaching import MAX_VOICE_BYTES
 from httpx import ASGITransport, AsyncClient

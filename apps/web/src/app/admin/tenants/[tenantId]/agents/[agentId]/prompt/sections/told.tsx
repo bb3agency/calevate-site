@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { Accordion } from "@/components/arc/accordion";
-import { UsageMeter } from "@/components/arc/usage-meter";
 import { EmptyState } from "@/components/console/emptyState";
 import { StatusPill } from "@/components/admin/kit";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -149,29 +148,7 @@ function ToolsBody({ sent }: { sent: SentNow }) {
   );
 }
 
-function KnowledgeBody({ holder }: { holder: PromptHolder }) {
-  if (holder.documents_total === 0) {
-    return <p className="pb-4 text-body text-ink-muted">No documents are attached.</p>;
-  }
-  return (
-    <div className="space-y-2 pb-4">
-      <ul className="space-y-1">
-        {holder.documents.map((doc) => (
-          <li key={`${doc.kind}-${doc.name}`} className="text-body text-ink">
-            {doc.name} <span className="text-meta text-ink-muted">· {doc.kind}</span>
-          </li>
-        ))}
-      </ul>
-      {holder.documents_total > holder.documents.length && (
-        <p className="text-meta text-ink-muted">
-          And {formatCount(holder.documents_total - holder.documents.length)} more.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function SentSections({ holder, sent }: { holder: PromptHolder; sent: SentNow }) {
+function SentSections({ sent }: { sent: SentNow }) {
   return (
     <Accordion
       exclusive={false}
@@ -214,19 +191,12 @@ function SentSections({ holder, sent }: { holder: PromptHolder; sent: SentNow })
           subtitle: `${formatCount(sent.built_in_tools.filter((t) => t.on).length)} platform tools on, ${formatCount(sent.custom_actions.length)} of ours`,
           content: <ToolsBody sent={sent} />,
         },
-        {
-          id: "knowledge",
-          title: "Knowledge",
-          subtitle: `${formatCount(holder.documents_total)} documents attached`,
-          content: <KnowledgeBody holder={holder} />,
-        },
       ]}
     />
   );
 }
 
 function HolderDetail({ holder }: { holder: PromptHolder }) {
-  const limit = holder.limit_chars ?? 0;
   return (
     <section aria-labelledby={`holder-${holder.kind}-${holder.holder_id ?? "own"}`} className="space-y-5">
       <div className="space-y-2">
@@ -251,20 +221,9 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
         />
       ) : (
         <>
-          <UsageMeter
-            label="Length of the instructions"
-            used={holder.total_chars}
-            limit={limit}
-            usedText={`${formatCount(holder.total_chars)} characters`}
-            limitText={limit > 0 ? `${formatCount(limit)}` : undefined}
-            noLimitText="no limit on this platform"
-            overTone="danger"
-            hint={
-              holder.over_chars > 0
-                ? `${formatCount(holder.over_chars)} characters over: a publish is refused until the script is shorter.`
-                : undefined
-            }
-          />
+          <p className="text-body text-ink">
+            Length of the instructions: {formatCount(holder.total_chars)} characters
+          </p>
           {holder.caller_memory === "from_our_calls" && (
             <p className="max-w-prose text-meta text-ink-muted">
               Each call adds short summaries of this caller&apos;s earlier calls, so they are not
@@ -288,7 +247,7 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
               {holder.refused.detail}
             </NoticeBox>
           ) : (
-            holder.sent_now && <SentSections holder={holder} sent={holder.sent_now} />
+            holder.sent_now && <SentSections sent={holder.sent_now} />
           )}
         </>
       )}

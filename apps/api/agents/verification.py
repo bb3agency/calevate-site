@@ -335,8 +335,7 @@ def _handoff_verdict(engine: VoiceEngine, cfg: AgentConfig, snapshot: AgentSnaps
     `None` when the engine cannot report its handoff tools at all. That is not the same as
     "it holds none", and conflating them would either refuse every publish on an engine
     whose read path names the field differently, or let a console-added destination pass as
-    a clean agent. `AgentSnapshot.knowledge_base_refs_readable` draws the identical line
-    for the identical reason.
+    a clean agent.
     """
     if not engine.capabilities.in_call_handoff:
         # Nothing was asked of this engine and nothing could have been: `_agent_body`

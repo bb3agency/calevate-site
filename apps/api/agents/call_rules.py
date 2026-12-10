@@ -64,13 +64,12 @@ from apps.api.agents.turn_checks import (
     sentences,
 )
 
-#: The longest opening line an AI may write. The greeting is spoken on every call, so each
-#: character is paid on every call (a Studio voice at the founder-attested ₹4.84 per 1,000
-#: characters, 11 Oct 2026), and it shares the engine's 200-character greeting with the
-#: notices (`agents/engine_limits`, D-846). The starter greetings in `spoken_style.json` are
-#: about 70 characters before the business name; 120 leaves room for a long name and one
-#: question. Voice platforms advise the same short opener ("Aim for 5-10 seconds", "Avoid
-#: long company introductions": docs.autocalls.ai/ai-assistants/initial-message, 21 Oct 2026).
+#: The longest opening line an AI may write. The greeting is spoken on every call, so each character
+#: is paid on every call (a Studio voice at the founder-attested ₹4.84 per 1,000 characters, 11 Oct
+#: 2026), and the notices are said with it (D-846). The starter greetings in `spoken_style.json` are
+#: about 70 characters before the business name; 120 leaves room for a long name and one question.
+#: Voice platforms advise the same short opener ("Aim for 5-10 seconds", "Avoid long company
+#: introductions": docs.autocalls.ai/ai-assistants/initial-message, 21 Oct 2026).
 OPENING_LINE_MAX_CHARS: Final = 120
 #: A placed call's opening also says the agent's name and the one reason for the call
 #: (`PLACED_OPENING_RULE`), which 120 cannot hold in Telugu: the reviewed te-IN starter

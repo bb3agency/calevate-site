@@ -1786,11 +1786,10 @@ async def reject_kb(
     "/tenants/{tenant_id}/kb/{source_id}/publish",
     response_model=PublishOut,
     openapi_extra=permission_meta("agents:write"),
-    summary="Push to the engine KB and make this the active version",
+    summary="Make this the active version",
     description=(
         "Not a step after approval: approving already publishes (D-951). This is the "
-        "rollback door (republish an earlier version, FLOWS §7) and the repair door "
-        "`runbooks/kb-out-of-sync.md` re-runs after a refused publish."
+        "rollback door: republish an earlier version (FLOWS §7)."
     ),
 )
 async def publish_kb(

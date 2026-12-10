@@ -1,8 +1,8 @@
-"""How long an agent's instructions are, layer by layer, against the engine's box (D-752).
+"""How long an agent's instructions are, layer by layer (D-752).
 
-One measurement for every reader: the publish refusal (`agents/engine_limits.py`), the Script
-page meter (`agents/script_builder.compiled_preview`), the live-apply failure record
-(`apps/workers/live_apply.py`) and the diagnosis tool (`scripts/prompt_size.py`). It counts
+One measurement for every reader: the Script page meter (`agents/script_builder.
+compiled_preview`), the script writer's target (`workers/campaign_script`) and the diagnosis
+tool (`scripts/prompt_size.py`). It counts
 `calevate_shared.engine.engine_prompt_layers`, the rendering `compose_engine_prompt` joins, so
 the total is the length the engine receives and no reader can count a different prompt from
 the one publish sends.
@@ -33,10 +33,10 @@ from calevate_shared.engine import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.own_model_prompt import GEMINI_CHARS_PER_TOKEN
-from apps.api.engine.hosted_platform import hosted_agent_limits, runs_our_call_rules
+from apps.api.engine.hosted_platform import runs_our_call_rules
 
 #: The length the owner's script (the `client_script` layer) aims to stay under: a target the
-#: script screen shows, never a refusal; the box (`PromptSize.limit`) is the only refusal.
+#: script screen shows, never a refusal.
 #: ElevenLabs: "No universal limit exists, but prompts over 2000 tokens increase latency and
 #: cost" (elevenlabs.io/docs/eleven-agents/best-practices/prompting-guide, read 27 Nov 2026);
 #: Retell: "Longer prompts cost first-token time and often reduce instruction-following"
@@ -106,10 +106,9 @@ class SizePart:
 
 @dataclass(frozen=True, slots=True)
 class PromptSize:
-    """The composed instructions' length against `limit` (None: the engine has no box)."""
+    """The composed instructions' length, by layer and script section."""
 
     total: int
-    limit: int | None
     layers: tuple[SizePart, ...]
     #: The client script's own sections, which add up to the `client_script` layer.
     script_parts: tuple[SizePart, ...]
@@ -124,26 +123,9 @@ class PromptSize:
         return self.total + self.call_rules
 
     @property
-    def over(self) -> int:
-        return max(self.total - self.limit, 0) if self.limit is not None else 0
-
-    @property
-    def headroom(self) -> int | None:
-        return self.limit - self.total if self.limit is not None else None
-
-    @property
-    def fits(self) -> bool:
-        return self.over == 0
-
-    @property
     def script_chars(self) -> int:
         """The owner's script as the engine receives it, fenced (the `client_script` layer)."""
         return sum(p.chars for p in self.layers if p.key == "client_script")
-
-    @property
-    def script_limit(self) -> int | None:
-        """The longest the script can be with the platform's layers as they are now."""
-        return self.limit - (self.total - self.script_chars) if self.limit is not None else None
 
     @property
     def over_target(self) -> bool:
@@ -191,12 +173,7 @@ def script_parts(script: str) -> tuple[SizePart, ...]:
     return (*out, SizePart("fence", FENCE_LABEL, fence))
 
 
-def measure(
-    cfg: AgentConfig,
-    limit: int | None,
-    *,
-    call_rules: int = 0,
-) -> PromptSize:
+def measure(cfg: AgentConfig, *, call_rules: int = 0) -> PromptSize:
     """The size of `compose_engine_prompt(cfg)` by layer. Counts only."""
     layers = engine_prompt_layers(cfg)
     parts = [SizePart(key, LAYER_LABELS[key], len(text)) for key, text in layers]
@@ -208,7 +185,6 @@ def measure(
     script = fenced_script(cfg.system_prompt or "")
     return PromptSize(
         total=total,
-        limit=limit,
         layers=tuple(parts),
         script_parts=script_parts(script) if script else (),
         call_rules=call_rules,
@@ -248,9 +224,7 @@ async def publish_config(
 
 def measure_config(cfg: AgentConfig, engine: VoiceEngine) -> PromptSize:
     return measure(
-        cfg,
-        hosted_agent_limits(engine).prompt_chars,
-        call_rules=len(call_instructions(cfg)) if runs_our_call_rules(engine) else 0,
+        cfg, call_rules=len(call_instructions(cfg)) if runs_our_call_rules(engine) else 0
     )
 
 
@@ -262,16 +236,6 @@ async def measure_agent(
     return measure_config(cfg, engine)
 
 
-def as_dict(size: PromptSize) -> dict[str, Any]:
-    """JSON-safe counts, for a failure record or a response."""
-    return {
-        "total_chars": size.total,
-        "limit_chars": size.limit,
-        "over_chars": size.over,
-        "longest": [{"label": p.label, "chars": p.chars} for p in size.longest_script_parts()],
-    }
-
-
 def lines(size: PromptSize) -> Sequence[str]:
     """The report `scripts/prompt_size.py` prints: one line per layer and script section,
     then the total. Labels and counts only."""
@@ -279,11 +243,7 @@ def lines(size: PromptSize) -> Sequence[str]:
     if size.script_parts:
         out.append("  of which, your script:")
         out += [f"    {p.label:<40} {p.chars:>6,}" for p in size.script_parts]
-    if size.limit is None:
-        out.append(f"{'TOTAL':<44} {size.total:>6,}  (this engine has no limit)")
-    else:
-        verdict = f"OVER by {size.over:,}" if size.over else f"{size.headroom:,} to spare"
-        out.append(f"{'TOTAL':<44} {size.total:>6,} of {size.limit:,}  {verdict}")
+    out.append(f"{'TOTAL':<44} {size.total:>6,}")
     if size.call_rules:
         out.append(f"{'  plus our call rules':<44} {size.call_rules:>6,}")
         out.append(f"{'Read by the model each turn, before history':<44} {size.per_turn:>6,}")
@@ -296,7 +256,6 @@ __all__ = [
     "SCRIPT_TARGET_TOKENS",
     "PromptSize",
     "SizePart",
-    "as_dict",
     "lines",
     "measure",
     "measure_agent",

@@ -694,7 +694,8 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "exactly the read this exemption already grants."
     ),
     "engine_kb_routes": (
-        "the claim that ties ONE vendor knowledge base to one tenant (migration "
+        "No longer written (D-1124). The claim that tied ONE vendor knowledge base to one "
+        "tenant (migration "
         "f1c9e0a73b46, D-519), and the exemption is for READS ONLY on exactly "
         "`engine_agent_routes`'s pattern — `engine_kb_routes_global_read` "
         "(FOR SELECT USING (<guc> IS NULL), narrowed from `USING (true)` by migration "

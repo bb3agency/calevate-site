@@ -106,18 +106,6 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         pausable=False,
     ),
     Playbook(
-        key="kb_drift",
-        title="Agent knowledge check",
-        triggers=(),
-        action="Compare each agent's knowledge on the platform with ours and record drift.",
-        verify="The sweep finished its batch.",
-        undo="None needed: it records only.",
-        max_attempts=1,
-        cooldown_s=60 * 60,
-        blast_radius="agent",
-        job="sweep_kb_drift",
-    ),
-    Playbook(
         key="number_reconcile",
         title="Phone number check",
         triggers=(),

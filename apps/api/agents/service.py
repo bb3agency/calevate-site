@@ -167,7 +167,6 @@ from apps.api.agents.call_handling import (
 )
 from apps.api.agents.engine_choice import engine_rate_key_for
 from apps.api.agents.engine_limits import (
-    OPENING_TOO_LONG,
     refuse_over_engine_limits,
     refuse_unpriced_engine,
 )
@@ -204,7 +203,6 @@ from apps.api.agents.voice_stamp import stamp_of
 from apps.api.agents.voice_tuning import TUNING_COLUMNS, config_speaking_speed, config_tuning
 from apps.api.agents.voices import get_voice, speech_for_voice_id, voice_id_of
 from apps.api.agents.where_it_works import (
-    acting_where_it_works,
     engine_in_reach,
     engine_of_agent,
     engine_of_holder,
@@ -2802,13 +2800,6 @@ async def retire_engine_agent(
     )
 
 
-#: The agent's own knowledge claims: not an arm's, a test copy's, a line's or a campaign's.
-_OWN_CLAIMS_WHERE: Final = (
-    "agent_id = :aid AND tenant_id = :tid AND variant_id IS NULL AND NOT test_copy "
-    "AND inbound_line_id IS NULL AND campaign_id IS NULL"
-)
-
-
 async def hand_over_engine_agent(
     session: AsyncSession,
     *,
@@ -2819,25 +2810,11 @@ async def hand_over_engine_agent(
     campaign_id: UUID | None = None,
 ) -> None:
     """The agent stops holding `ref` (D-1019), in the caller's transaction, after locking the
-    agent row. Given to a line or a campaign that adopts it, its knowledge copies become that
-    holder's claims, moved BEFORE the holder's publish so its knowledge catch-up finds them
-    rather than attaching every source a second time. Given to nobody, the copies go with
-    the vendor agent and its deletion is owed through the outbox (`retire_engine_agent`);
+    agent row. Given to a line or a campaign that adopts it, the holder's publish takes it
+    over. Given to nobody, its deletion is owed through the outbox (`retire_engine_agent`);
     its route stays active until then, so a late result of its last calls still lands."""
     params = {"aid": agent_id, "tid": tenant_id, "ref": ref}
-    if line_id is not None or campaign_id is not None:
-        await session.execute(
-            text(
-                # `updated_at` left alone: it orders which digest is a source's newest.
-                "UPDATE engine_kb_routes SET inbound_line_id = :lid, campaign_id = :cid "
-                f"WHERE {_OWN_CLAIMS_WHERE}"
-            ),
-            {**params, "lid": line_id, "cid": campaign_id},
-        )
-    else:
-        await session.execute(
-            text(f"DELETE FROM engine_kb_routes WHERE {_OWN_CLAIMS_WHERE}"), params
-        )
+    if line_id is None and campaign_id is None:
         await retire_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=ref)
     await session.execute(
         text(
@@ -2869,20 +2846,6 @@ async def test_copy_ref(session: AsyncSession, agent_id: UUID) -> str | None:
         )
     ).scalar()
     return None if value is None else str(value)
-
-
-async def _copy_needs_replacing(
-    session: AsyncSession, engine: VoiceEngine, *, agent_id: UUID, ref: str
-) -> bool:
-    """Does the test copy `ref` hold knowledge none of our claims names? See
-    `kb.service.copy_holds_unrecorded_knowledge`."""
-    # Imported here: `kb.service` imports `agents.t0`, which imports this module.
-    from apps.api.kb.service import copy_holds_unrecorded_knowledge
-
-    replace = await copy_holds_unrecorded_knowledge(session, engine, agent_id=agent_id, ref=ref)
-    if replace:
-        log.warning("agent_test_copy_replaced_unrecorded", extra={"agent_id": str(agent_id)})
-    return replace
 
 
 def _vendor_says_gone(exc: BaseException) -> bool:
@@ -2945,15 +2908,9 @@ async def _record_test_copy(
     business_only: bool = False,
 ) -> None:
     """Record `ref` as the agent's test copy, with its active route; a copy it held under
-    another handle is retired, and its knowledge claims released (they belong to the vendor
-    agent being deleted). `engine` names the route's engine (the active one if None);
+    another handle is retired. `engine` names the route's engine (the active one if None);
     `business_only`, which config the copy now holds (`agents/business_only`)."""
-    # Imported here: `kb.service` imports `agents.t0`, which imports this module.
-    from apps.api.kb.service import release_test_copy_claims
-
     previous = await test_copy_ref(session, agent_id)
-    if previous is not None and previous != ref:
-        await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=agent_id)
     await session.execute(
         text(
             "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, "
@@ -3465,10 +3422,9 @@ async def publish_agent(
     )
     composed = config
 
-    # Before the vendor write: an engine whose fields cannot hold this agent as composed
-    # refuses here rather than truncating (see `agents/engine_limits.py`). A no-op on an
-    # engine that declares no limits. Not asked of an agent holding no engine agent: this
-    # config is sent nowhere, and its lines and campaigns are each measured on their own
+    # Before the vendor write: an agent that places calls with no first words is refused
+    # here (see `agents/engine_limits.py`). Not asked of an agent holding no engine agent:
+    # this config is sent nowhere, and its lines and campaigns are each asked on their own
     # publish, so asking here would refuse it for an opening line it has nowhere to write.
     if not holds_none:
         refuse_over_engine_limits(engine, config)
@@ -3493,13 +3449,6 @@ async def publish_agent(
             if onto_test_copy
             else await kept_ref(session, engine=acting_engine_name(), like=existing_ref)
         )
-    if (
-        onto_test_copy
-        and existing_ref
-        and await _copy_needs_replacing(session, engine, agent_id=agent_id, ref=existing_ref)
-    ):
-        # Made afresh below; `_record_test_copy` retires the old one.
-        existing_ref = None
     if holds_none:
         # An agent holding no engine agent of its own (D-1019). `live` is still only written
         # here: what callers reach is its lines' and campaigns' engine agents, each read back
@@ -3682,9 +3631,7 @@ async def publish_agent(
         )
         await _record_published(session, engine, ref=ref, config=composed)
         if left is not None:
-            await leave_engine_agent(
-                session, tenant_id=tenant_id, agent_id=agent_id, ref=left, now_on=engine
-            )
+            await leave_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=left)
         await _record_rate_key(
             engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
         )
@@ -4043,8 +3990,8 @@ async def publish_variant(
         handoff=handoff,
     )
     composed = config
-    # An arm's script lands in the same engine fields as its agent's, so it fits the same
-    # ceilings or is refused before the write (`agents/engine_limits.py`).
+    # An arm's script lands in the same engine fields as its agent's, so it is asked the
+    # same before the write (`agents/engine_limits.py`).
     refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
     voice_choice, model_choice = _engine_choice(agent, engine=engine)
@@ -4111,11 +4058,6 @@ async def publish_variant(
     if moved_from is not None:
         from apps.api.reliability.service import enqueue_outbox
 
-        # The old arm's knowledge copies go with it.
-        await session.execute(
-            text("DELETE FROM engine_kb_routes WHERE variant_id = :vid AND tenant_id = :tid"),
-            {"vid": variant_id, "tid": tenant_id},
-        )
         await enqueue_outbox(
             session,
             job=RETIRE_MOVED_AGENT_JOB,
@@ -4267,12 +4209,10 @@ async def line_config(
 ) -> AgentConfig:
     """An inbound line's engine agent as our tables say it should be (D-997): the agent's
     config over the line's script, named for the line, with
-    the agent's actions the line switches off left out. What `publish_line` writes, and what a
-    knowledge attach on the line's ref re-sends, because an attach replaces the whole agent
-    on the platform (`kb/service._publish_config`, D-488), as it does for an arm.
+    the agent's actions the line switches off left out. What `publish_line` writes, and what
+    the length measure reads (`script_builder.job_size`).
 
-    `script` stands in for the saved one, so a save is measured on what put-live would send
-    before it is stored (`script_builder.refuse_job_if_too_long`)."""
+    `script` stands in for the saved one, for a script measured before it is stored."""
     from apps.api.actions import service as actions_service
     from apps.api.agents.give_callers_time import holder_row
     from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
@@ -4432,12 +4372,6 @@ async def publish_line(
                 ),
                 {"engine": engine.name, "ref": existing_ref},
             )
-            await session.execute(
-                text(
-                    "DELETE FROM engine_kb_routes WHERE inbound_line_id = :lid AND tenant_id = :tid"
-                ),
-                {"lid": line_id, "tid": tenant_id},
-            )
             existing_ref = None
     ref = existing_ref or await engine.create_agent(config)
     # A line answers real callers, so it gets the agent's read-back: the notices, the
@@ -4484,7 +4418,6 @@ async def publish_line(
             tenant_id=tenant_id,
             agent_id=agent_id,
             ref=left,
-            now_on=engine,
             line_id=line_id,
         )
     await _record_rate_key(
@@ -4747,8 +4680,8 @@ async def campaign_agent_row(
     one reader for the config, the dial's first words and the dial gate, so the three agree.
 
     A campaign with no script of its own (made before D-992) speaks the agent's script,
-    asking for the campaign's own list. `script` stands in for the saved one, for a save
-    measured before it is stored (`script_builder.refuse_job_if_too_long`)."""
+    asking for the campaign's own list. `script` stands in for the saved one, for a script
+    measured before it is stored (`script_builder.job_size`)."""
     from apps.api.agents.give_callers_time import holder_row
     from apps.api.agents.script_builder import asking_only_noted, campaign_collect_fields
     from apps.api.campaigns.settings import apply_overrides
@@ -5015,10 +4948,6 @@ async def publish_campaign_agent(
                 ),
                 {"engine": engine.name, "ref": existing_ref},
             )
-            await session.execute(
-                text("DELETE FROM engine_kb_routes WHERE campaign_id = :cid AND tenant_id = :tid"),
-                {"cid": campaign_id, "tid": tenant_id},
-            )
             existing_ref = None
     ref = existing_ref or await engine.create_agent(config)
     created = existing_ref is None
@@ -5069,21 +4998,7 @@ async def publish_campaign_agent(
             },
         )
         await _record_published(session, engine, ref=ref, config=composed)
-        # A campaign moved to another voice keeps its engine agent and its knowledge copies,
-        # which now belong to that voice's claims.
-        await session.execute(
-            text(
-                "UPDATE engine_kb_routes SET agent_id = :aid "
-                "WHERE campaign_id = :cid AND tenant_id = :tid AND agent_id <> :aid"
-            ),
-            {"aid": holder.agent_id, "cid": campaign_id, "tid": tenant_id},
-        )
         if moved_from is not None:
-            # The copies on the old engine agent go with it when it is deleted.
-            await session.execute(
-                text("DELETE FROM engine_kb_routes WHERE campaign_id = :cid AND tenant_id = :tid"),
-                {"cid": campaign_id, "tid": tenant_id},
-            )
             # Owed every time: going back and leaving again makes it under the same handle.
             await _owe_holder_deletion(
                 session,
@@ -5172,11 +5087,8 @@ async def _owe_holder_deletion(
     await enqueue_outbox(session, job=RETIRE_MOVED_AGENT_JOB, payload=payload)
 
 
-async def _detach_campaign_agent(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, ref: str
-) -> None:
-    """The campaign forgets its engine agent and its knowledge claims go (the copies are
-    deleted with the vendor agent). The caller holds the campaign row."""
+async def _detach_campaign_agent(session: AsyncSession, *, campaign_id: UUID, ref: str) -> None:
+    """The campaign forgets its engine agent. The caller holds the campaign row."""
     await session.execute(
         text(
             "UPDATE campaigns SET engine_agent_ref = NULL, engine_agent_at = NULL "
@@ -5184,25 +5096,16 @@ async def _detach_campaign_agent(
         ),
         {"cid": campaign_id, "ref": ref},
     )
-    await session.execute(
-        text("DELETE FROM engine_kb_routes WHERE campaign_id = :cid AND tenant_id = :tid"),
-        {"cid": campaign_id, "tid": tenant_id},
-    )
 
 
-async def _detach_line_holder(session: AsyncSession, *, tenant_id: UUID, line_id: UUID) -> None:
-    """The draft line forgets its test holder and its knowledge claims go with the vendor
-    agent. The caller holds the line row."""
+async def _detach_line_holder(session: AsyncSession, *, line_id: UUID) -> None:
+    """The draft line forgets its test holder. The caller holds the line row."""
     await session.execute(
         text(
             "UPDATE inbound_lines SET engine_agent_ref = NULL, engine_agent_at = NULL "
             "WHERE id = :lid"
         ),
         {"lid": line_id},
-    )
-    await session.execute(
-        text("DELETE FROM engine_kb_routes WHERE inbound_line_id = :lid AND tenant_id = :tid"),
-        {"lid": line_id, "tid": tenant_id},
     )
 
 
@@ -5245,7 +5148,7 @@ async def retire_campaign_agent(
         ).first()
         if unneeded is None:
             return None
-    await _detach_campaign_agent(session, tenant_id=tenant_id, campaign_id=campaign_id, ref=ref)
+    await _detach_campaign_agent(session, campaign_id=campaign_id, ref=ref)
     await _owe_holder_deletion(
         session, tenant_id=tenant_id, agent_id=holder.agent_id, ref=ref, campaign_id=campaign_id
     )
@@ -5263,8 +5166,6 @@ async def give_back_test_holders_elsewhere(
     any other: its test copy, its draft lines' and its campaigns' not under way. The next test
     call makes each again where the agent is now. Each deletion waits out a call still on it.
     Returns how many."""
-    from apps.api.kb.service import release_test_copy_claims
-
     selected = get_settings().engine
     owed: list[tuple[str, UUID | None]] = []
     for line_id, ref in (
@@ -5277,7 +5178,7 @@ async def give_back_test_holders_elsewhere(
         )
     ).all():
         if engine_of_handle(str(ref), selected=selected) != engine:
-            await _detach_line_holder(session, tenant_id=tenant_id, line_id=UUID(str(line_id)))
+            await _detach_line_holder(session, line_id=UUID(str(line_id)))
             owed.append((str(ref), None))
     for campaign_id, ref in (
         await session.execute(
@@ -5290,9 +5191,7 @@ async def give_back_test_holders_elsewhere(
     ).all():
         if engine_of_handle(str(ref), selected=selected) != engine:
             held = UUID(str(campaign_id))
-            await _detach_campaign_agent(
-                session, tenant_id=tenant_id, campaign_id=held, ref=str(ref)
-            )
+            await _detach_campaign_agent(session, campaign_id=held, ref=str(ref))
             owed.append((str(ref), held))
     copy_ref = await test_copy_ref(session, agent_id)
     if copy_ref is not None and engine_of_handle(copy_ref, selected=selected) != engine:
@@ -5300,7 +5199,6 @@ async def give_back_test_holders_elsewhere(
             text("DELETE FROM agent_test_copies WHERE agent_id = :aid AND engine_agent_ref = :ref"),
             {"aid": agent_id, "ref": copy_ref},
         )
-        await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=agent_id)
         owed.append((copy_ref, None))
     for ref, of_campaign in owed:
         await _owe_holder_deletion(
@@ -5339,7 +5237,7 @@ async def retire_line_test_holder(
     if row is None:
         return None
     ref = str(row.engine_agent_ref)
-    await _detach_line_holder(session, tenant_id=tenant_id, line_id=line_id)
+    await _detach_line_holder(session, line_id=line_id)
     await _owe_holder_deletion(
         session, tenant_id=tenant_id, agent_id=UUID(str(row.agent_id)), ref=ref
     )
@@ -5423,8 +5321,6 @@ async def retire_idle_client_test_copies(
     that used it meanwhile keeps it and the next one makes a new copy rather than ringing one
     owed a deletion; the deletion itself is owed through the outbox, which waits out a call
     still on it. Returns how many were given back."""
-    from apps.api.kb.service import release_test_copy_claims
-
     rows = (
         await session.execute(
             text(
@@ -5462,7 +5358,6 @@ async def retire_idle_client_test_copies(
         )
         if not rowcount_of(gone):
             continue
-        await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=UUID(str(agent_id)))
         await _owe_holder_deletion(
             session, tenant_id=tenant_id, agent_id=UUID(str(agent_id)), ref=str(ref)
         )
@@ -6076,39 +5971,6 @@ def campaign_first_words(agent: AgentRow, opening_line: str, *, call_is_recorded
     )
 
 
-async def refuse_campaign_opening_over_limit(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, opening_line: str
-) -> None:
-    """Refuse a campaign opening whose first words, composed exactly as the dial composes them
-    (`campaign_first_words` over `campaign_agent_row`), would not fit the engine's per-call
-    ceiling, on an engine that declares one (`HostedAgentLimits.call_opening_chars`); refused at
-    save time rather than at the dial."""
-    with await acting_where_it_works(session, campaign_id=campaign_id):
-        engine = get_engine()
-        limit = hosted_agent_limits(engine).call_opening_chars
-        if limit is None:
-            return
-        speaker = await campaign_agent_row(session, tenant_id=tenant_id, campaign_id=campaign_id)
-    length = len(
-        campaign_first_words(
-            speaker, opening_line, call_is_recorded=engine.capabilities.records_audio
-        )
-    )
-    if length <= limit:
-        return
-    raise ProblemError(
-        kind="business_rule",
-        code=OPENING_TOO_LONG,
-        title="This opening line is too long",
-        detail=(
-            f"With the notices said with it, what the agent says first would be "
-            f"{length:,} characters, and at most {limit:,} can be spoken there. Nothing was "
-            "saved."
-        ),
-        remediation=f"Shorten it by at least {length - limit:,} characters.",
-    )
-
-
 def dial_first_words(
     agent: AgentRow,
     *,
@@ -6473,7 +6335,7 @@ async def dispatch_call(
     through `trial.agent_ref` when that is the agent's test copy.
 
     `rings_at_any_hour` is the owner's own-number test call (D-866), the one dial the gate
-    lets ring outside the window; every other dial carries the window to the engine (D-872).
+    lets ring outside the window: it takes no hold on the person.
 
     `contact_details` is the person's row of the client's list (`campaign_contacts.custom`,
     D-905), which the engine hands the agent as call variables; without one, a dial for a
@@ -6779,7 +6641,6 @@ async def dispatch_call(
                     )
                     or held_first_words
                 ),
-                rings_at_any_hour=rings_at_any_hour,
             ),
         )
     except Exception as exc:
@@ -7673,7 +7534,6 @@ __all__ = [
     "publish_variants",
     "reconcile_inbound_answering",
     "reconcile_inbound_truthful_answer",
-    "refuse_campaign_opening_over_limit",
     "republish_lines",
     "republish_running_variants",
     "resolve_caller_id",

@@ -95,7 +95,7 @@ ROUTE_BODY_LIMITS: dict[tuple[str, str], int] = {
     # Pip's files (D-781), streamed to object storage with per-file and per-message limits.
     ("POST", "/v1/copilot/uploads"): 20 * 1024 * 1024,
     ("POST", "/v1/admin/copilot/uploads"): 20 * 1024 * 1024,
-    # `kb/pdf_render.MAX_UPLOAD_BYTES`, `compliance/kyc_documents.KYC_MAX_DOCUMENT_BYTES`
+    # `kb/uploads.MAX_UPLOAD_BYTES`, `compliance/kyc_documents.KYC_MAX_DOCUMENT_BYTES`
     # and `teach/teaching.MAX_VOICE_BYTES`: without these the 2 MiB wall refused a 3 MB
     # menu, PAN scan or voice note that the screens say is accepted.
     ("POST", "/v1/kb/uploads"): 20 * 1024 * 1024 + _MULTIPART_ROOM,
@@ -113,7 +113,7 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         5 * 5 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
     # A campaign's file goes into What your agents know as `/v1/kb/uploads` does, under the
-    # same `kb/pdf_render.MAX_UPLOAD_BYTES`.
+    # same `kb/uploads.MAX_UPLOAD_BYTES`.
     (
         "POST",
         re.compile(r"/v1/campaigns/[^/]+/sources/upload"),

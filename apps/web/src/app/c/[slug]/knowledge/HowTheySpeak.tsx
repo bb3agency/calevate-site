@@ -53,8 +53,6 @@ import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
 export const TAB_LEAD = "Every agent learns this before any line or campaign script.";
 export const OVERVIEW_HINT = "What is your business, and how should agents talk?";
 export const TRAINING_HINT = "What every agent is given.";
-/** The save refusal naming an Inbound line or campaign the training would push over the box. */
-export const TOO_LONG_CODE = "company_training_too_long";
 
 export function HowTheySpeak() {
   const { session } = useClientRealm();
@@ -225,7 +223,6 @@ function Training({ data, canWrite, refusal }: Props) {
       {save.error != null && (
         <div className="mb-3 space-y-2">
           <ProblemNotice error={save.error} />
-          <ScriptPlaces error={save.error} />
         </div>
       )}
       {rewrite.error != null && (
@@ -348,7 +345,6 @@ function WriteStatus({ data }: { data: CompanyTraining }) {
         {last && last.owner_edits_kept > 0 && (
           <span className="text-meta text-ink-muted">Your edits kept: {last.owner_edits_kept}</span>
         )}
-        {last?.shortened && <span className="text-meta text-ink-muted">Shortened to fit</span>}
         {data.owner_edited && <StatusPill tone="neutral">Has your edits</StatusPill>}
       </p>
       {last?.disclosure && <p className="text-meta text-ink-muted">{last.disclosure}</p>}
@@ -390,46 +386,6 @@ function MissingParts({ missing }: { missing: readonly MissingPart[] }) {
         Write about the business
       </a>
     </NoticeBox>
-  );
-}
-
-/**
- * The way out of a too-long refusal: a button straight to the Inbound line, campaign or
- * agent the server named, or both lists when it named none (a server older than the id).
- */
-function ScriptPlaces({ error }: { error: unknown }) {
-  const { session, href } = useClientRealm();
-  const tooLong = problemOf<"CompanyTrainingTooLong">(error, TOO_LONG_CODE);
-  if (!tooLong) return null;
-  const base = `/c/${session.orgSlug}`;
-  const id = (value: unknown) => (typeof value === "string" && value ? value : null);
-  const lineId = id(tooLong.inbound_line_id);
-  const campaignId = id(tooLong.campaign_id);
-  const agentId = id(tooLong.agent_id);
-  const named = lineId
-    ? { to: `${base}/inbound/${lineId}`, label: "Open the Inbound line" }
-    : campaignId
-      ? { to: `${base}/campaigns/${campaignId}`, label: "Open the campaign" }
-      : agentId
-        ? { to: `${base}/agents/${agentId}`, label: "Open the agent" }
-        : null;
-  return (
-    <div className="flex flex-wrap gap-2">
-      {named ? (
-        <Link href={href(named.to)} className={SECONDARY_BUTTON_SM}>
-          {named.label}
-        </Link>
-      ) : (
-        <>
-          <Link href={href(`${base}/inbound`)} className={SECONDARY_BUTTON_SM}>
-            Open Inbound lines
-          </Link>
-          <Link href={href(`${base}/campaigns`)} className={SECONDARY_BUTTON_SM}>
-            Open Campaigns
-          </Link>
-        </>
-      )}
-    </div>
   );
 }
 

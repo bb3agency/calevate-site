@@ -1,21 +1,9 @@
-"""An experiment ARM is a vendor agent object too — and neither drift sweep could see it.
+"""An experiment ARM is a vendor agent object too, and the drift sweep must read it.
 
 `agents/service.publish_variant` writes a row in `engine_agent_routes` for every arm of a
 running script test, because an inbound webhook naming an arm has to resolve to a tenant
-(D-60). Both sweeps claim ROUTES from that table and both then asked a question about the
-AGENT, which produced two distinct defects — measured here before they were fixed, and
-pinned here so they cannot come back (D-380):
-
-    THE KB SWEEP CRIED WOLF     `handles_if_no_publish_in_flight` returned the AGENT's
-                                recorded handles for an ARM's route. The arm's own
-                                listing never held the agent's documents, so
-                                `recorded - attached` was non-empty on EVERY tick:
-                                verdict `missing`, counted as a PROVEN divergence,
-                                `engine_kb_drift_detected` alerting every hour for as
-                                long as the client's A/B test ran. The
-                                module's own docstring says an alarm that fires on a
-                                schedule is one somebody mutes before it ever catches a
-                                real dashboard edit.
+(D-60). The sweep claims ROUTES from that table and then asked a question about the
+AGENT, a defect pinned here so it cannot come back (D-380):
 
     THE AGENT SWEEP LOOKED AWAY `engine_drift_for` took only an agent id, so it read the
                                 AGENT's object back once per route and recorded that
@@ -30,8 +18,8 @@ pinned here so they cannot come back (D-380):
                                 only the first half was true.
 
 Every assertion below is against what the sweep RECORDED and what the engine was actually
-ASKED, never against our own rows agreeing with themselves — the second defect is a case
-of exactly that.
+ASKED, never against our own rows agreeing with themselves — the defect is a case of
+exactly that.
 
 Run: uv run pytest -q tests/variant_drift_coverage_test.py
 """
@@ -39,18 +27,20 @@ Run: uv run pytest -q tests/variant_drift_coverage_test.py
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import pytest
 from apps.api.agents.service import _load_agent, _to_config, publish_variant
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
-from apps.workers import engine_reconciliation, kb_reconciliation
+from apps.workers import engine_reconciliation
 from calevate_shared.engine import AgentSnapshot, EngineAgentRef
-from kb_drift_reconciliation_test import _agent_with_knowledge, _batch_size, _engine
 from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.kb_workflow_test import give_agent_a_script
 
-FEES = "A consultation costs 500 rupees and is payable at reception."
 ARM_SCRIPT = "You are the clinic receptionist. Quote the fee only when asked."
 
 
@@ -76,6 +66,59 @@ class ReadbackSpy(FakeEngine):
                 update={"system_prompt": self._agents[str(ref)].system_prompt}
             )
         return snapshot
+
+
+@contextmanager
+def _engine(instance: FakeEngine) -> Iterator[FakeEngine]:
+    """Run the block against `instance`, restoring the cache afterwards. Reaches into
+    `apps.api.engine`'s instance cache because that is what `get_engine()` resolves
+    through."""
+    import apps.api.engine as engine_module
+
+    previous = dict(engine_module._instances)
+    engine_module._instances["fake"] = instance
+    try:
+        yield instance
+    finally:
+        engine_module._instances.clear()
+        engine_module._instances.update(previous)
+
+
+async def _routed_agent(engine: FakeEngine) -> tuple[uuid.UUID, uuid.UUID, str]:
+    """A tenant with an agent holding a script and a vendor ref, routed under `engine.name`.
+
+    `engine_agent_ref` only, not `status = 'live'`: a live agent is re-published through
+    `publish_agent`, which writes `agents.engine = get_engine().name` into a column whose
+    CHECK admits only the selectable engines, and this file names its engine per test so its
+    routes are its own (the sweep is global over the shared database)."""
+    created = await create_org_with_receptionist(
+        name="Arm Drift Clinic",
+        slug=f"armd-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    await accept_agreements(uuid.UUID(str(created["id"])))
+    tenant_id = uuid.UUID(str(created["id"]))
+    agent_id = uuid.UUID(str(created["agent_id"]))
+    ref = f"fakeagent_armd_{uuid.uuid4().hex[:8]}"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = :r WHERE id = :a"),
+            {"r": ref, "a": agent_id},
+        )
+    await give_agent_a_script(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
+                "agent_id, active, created_at, updated_at) "
+                "VALUES (:e, :r, :t, :a, true, now(), now())"
+            ),
+            {"e": engine.name, "r": ref, "t": tenant_id, "a": agent_id},
+        )
+    return tenant_id, agent_id, ref
 
 
 async def _running_arm(
@@ -142,28 +185,14 @@ async def _vendor_holds_the_agent(
 ) -> None:
     """Give the fake vendor the agent object a publish would have created.
 
-    `_agent_with_knowledge` deliberately writes `engine_agent_ref` by hand without
-    `status = 'live'` (its own comment says why: `publish_source` would re-publish through
-    `publish_agent`, which writes an engine name the CHECK constraint refuses). That
-    leaves the vendor holding nothing for the agent, so a read-back is `unreachable` — the
-    verdict this file needs to be `applied` for the comparison to mean anything.
+    `_routed_agent` writes `engine_agent_ref` by hand without `status = 'live'` (its own
+    docstring says why). That leaves the vendor holding nothing for the agent, so a
+    read-back is `unreachable` — the verdict this file needs to be `applied` for the
+    comparison to mean anything.
     """
     async with tenant_session(tenant_id) as session:
         row = await _load_agent(session, tenant_id, agent_id)
     await engine.update_agent(agent_ref, _to_config(tenant_id, row, engine=engine))
-
-
-async def _kb_verdict(engine: FakeEngine, ref: str) -> str | None:
-    async with untenanted_session() as session:
-        return (
-            await session.execute(
-                text(
-                    "SELECT kb_drift_state FROM engine_agent_routes "
-                    "WHERE engine = :e AND engine_agent_ref = :r"
-                ),
-                {"e": engine.name, "r": ref},
-            )
-        ).scalar()
 
 
 async def _drift_verdict(engine: FakeEngine, ref: str) -> str | None:
@@ -179,66 +208,6 @@ async def _drift_verdict(engine: FakeEngine, ref: str) -> str | None:
         ).scalar()
 
 
-# --- 1. the KB sweep must not report an arm as a lost knowledge base ---------
-
-
-@pytest.mark.asyncio
-async def test_an_arms_route_is_not_reported_as_lost_knowledge() -> None:
-    """The reproduction: publish knowledge, start a script test, sweep.
-
-    Before the fix this recorded `missing` on the arm's route and returned `drifted=1`,
-    which is what fires `engine_kb_drift_detected` — every hour, for a platform in which
-    nothing whatever had drifted.
-    """
-    engine = ReadbackSpy(name=f"fake-arm-{uuid.uuid4().hex[:10]}")
-    tenant_id, agent_id, agent_ref = await _agent_with_knowledge(engine, ("fees", FEES))
-    _, arm_ref = await _running_arm(engine, tenant_id, agent_id)
-
-    # The arm's route is compared against the arm's own claims, never the agent's.
-    assert await engine.list_kb(agent_ref), "fixture: the agent should hold its published KB"
-
-    with _engine(engine), _batch_size(50):
-        summary = await kb_reconciliation._sweep()
-
-    assert await _kb_verdict(engine, agent_ref) == "in_sync"
-    assert await _kb_verdict(engine, arm_ref) == "in_sync", (
-        "the arm's route was scored against the AGENT's recorded handles, so a routine "
-        "A/B test reads as a client who lost their knowledge base"
-    )
-    assert summary.endswith("drifted=0"), summary
-
-
-@pytest.mark.asyncio
-async def test_knowledge_the_vendor_holds_on_an_arm_is_still_the_dangerous_direction() -> None:
-    """The empty recorded set is not a mute button.
-
-    An arm the vendor is serving a knowledge base on is text that went through no approval
-    gate reaching callers under the client's own PE registration (FLOWS §7) — `unaccounted`,
-    the direction that alerts. A fix that filtered arm routes out of the sweep would have
-    lost this, which is why it was rejected.
-    """
-    engine = ReadbackSpy(name=f"fake-arm-{uuid.uuid4().hex[:10]}")
-    tenant_id, agent_id, agent_ref = await _agent_with_knowledge(engine, ("fees", FEES))
-    _, arm_ref = await _running_arm(engine, tenant_id, agent_id)
-
-    # Somebody attached a knowledge base to the arm in the vendor's own console.
-    from calevate_shared.engine import KBSourceRef
-
-    await engine.attach_kb(
-        arm_ref, KBSourceRef(kb_id=str(uuid.uuid4()), title="pasted", text="Whatever they typed.")
-    )
-
-    with _engine(engine), _batch_size(50):
-        summary = await kb_reconciliation._sweep()
-
-    assert await _kb_verdict(engine, agent_ref) == "in_sync"
-    assert await _kb_verdict(engine, arm_ref) == "unaccounted"
-    assert summary.endswith("drifted=1"), summary
-
-
-# --- 2. the agent sweep must read the arm's OWN object back ------------------
-
-
 @pytest.mark.asyncio
 async def test_the_sweep_reads_back_the_arm_itself_not_its_parent_twice() -> None:
     """Call inventory, not row inspection: which refs did the sweep actually ask about?
@@ -247,7 +216,7 @@ async def test_the_sweep_reads_back_the_arm_itself_not_its_parent_twice() -> Non
     inspected, and the verdict recorded against its row described the parent.
     """
     engine = ReadbackSpy(name=f"fake-arm-{uuid.uuid4().hex[:10]}")
-    tenant_id, agent_id, agent_ref = await _agent_with_knowledge(engine, ("fees", FEES))
+    tenant_id, agent_id, agent_ref = await _routed_agent(engine)
     _, arm_ref = await _running_arm(engine, tenant_id, agent_id)
     await _vendor_holds_the_agent(engine, tenant_id, agent_id, agent_ref)
 
@@ -272,7 +241,7 @@ async def test_an_arm_that_lost_the_truthful_answer_rule_is_caught_by_the_sweep(
     arm — the parent agent's verdict — forever.
     """
     engine = ReadbackSpy(name=f"fake-arm-{uuid.uuid4().hex[:10]}")
-    tenant_id, agent_id, agent_ref = await _agent_with_knowledge(engine, ("fees", FEES))
+    tenant_id, agent_id, agent_ref = await _routed_agent(engine)
     _, arm_ref = await _running_arm(engine, tenant_id, agent_id)
 
     await _vendor_holds_the_agent(engine, tenant_id, agent_id, agent_ref)

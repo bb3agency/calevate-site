@@ -158,14 +158,6 @@ async def save_notes(
             "jid": job_id,
         },
     )
-    # The notes are compiled into the job's script, so more of them can push a saved script
-    # past the engine's box. Measured after the write, on the job as its publish would build
-    # it, so a refusal rolls the write back with the transaction.
-    from apps.api.agents.script_builder import refuse_job_if_too_long
-
-    await refuse_job_if_too_long(
-        session, kind=kind, tenant_id=UUID(str(current[1])), job_id=job_id, for_notes=True
-    )
     return True
 
 

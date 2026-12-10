@@ -692,12 +692,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/kb/notes": BoundedByConstruction(
         by="one row per note name, `LIMIT 200` in `kb.store._NOTES_SQL`."
     ),
-    "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge": BoundedByConstruction(
-        by=(
-            "ONE agent's items, each query read with `LIMIT kb.agent_view.MAX_ITEMS` and the "
-            "whole list cut to the same `MAX_ITEMS` (500)."
-        )
-    ),
     "GET /v1/kb/uploads/{upload_id}/text": BoundedByConstruction(
         by=(
             "one reading page: one PDF page or `kb.store.CHUNKS_PER_PART` chunks "
@@ -1115,21 +1109,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "POST /v1/admin/tenants/{tenant_id}/calling-number-filings": BoundedByConstruction(
         by="ONE client's authorised numbers, at most `MAX_DECLARED_CLIS` (20)."
-    ),
-    "GET /v1/ops/kb-orphans": BoundedByConstruction(
-        by=(
-            "`kb/orphans.MAX_ORPHAN_ROWS` (200), applied inside `reconcile_account_kb` "
-            "where the findings are assembled — so the bound is the SWEEP's and the route "
-            "and the daily cron cannot come to disagree about how much of an answer they "
-            "each saw. It takes no `limit` DELIBERATELY: the COUNTS beside the rows "
-            "(`accounted`/`unrecorded`/`unclaimed`/`stranded`) are exact whatever the cut, "
-            "and `truncated` says when one happened, so a reader is never shown a subset "
-            "that could pass for the whole. A page size here would let an operator decide "
-            "what to do about a client's document having seen part of the account, which "
-            "is the one thing a list you are RECONCILING may never do. The upstream bound is "
-            "the vendor's own paging cap, and `listing_complete` carries the adapter's "
-            "verdict on it unchanged rather than letting a truncated walk read as clean."
-        )
     ),
     "GET /v1/me": BoundedByConstruction(
         by="`permissions` is the role's permission set — at most `len(get_args(Permission))`."

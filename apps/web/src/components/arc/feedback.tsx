@@ -42,8 +42,6 @@ import clsx from "clsx";
 import { usePaperwork } from "@/components/paperwork/context";
 import { ApiProblem } from "@/lib/api/client";
 import { SAVED_GOES_LIVE_LATER_DETAIL, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
-import { PROMPT_TOO_LONG } from "@/lib/api/scriptChecks";
-import { lookup } from "@/lib/lookup";
 import {
   DANGER_BUTTON,
   PRIMARY_BUTTON,
@@ -66,14 +64,6 @@ const FALLBACK_ERROR_TITLE = "That did not go through";
 export const SUCCESS_HOLD_MS = 2000;
 
 /**
- * A toast's one line for a refusal whose server detail is written for an operator: the
- * owner reads a toast at a glance, and the measured parts stay on the script screen.
- */
-const SHORT_DESCRIPTIONS: Record<string, string> = {
-  [PROMPT_TOO_LONG]: "Shorten the longest steps, or ask Pip for a shorter script.",
-};
-
-/**
  * The toast fields a failure produces: the server's own words, and the support reference
  * only for a failure only we can look into (`ProblemNotice`'s rule). The machine `code` is
  * for screens to switch on and is never printed: `agent_name_taken` under "That name is
@@ -83,9 +73,7 @@ export function problemToast(error: unknown, fallbackTitle: string) {
   if (error instanceof ApiProblem) {
     return {
       title: error.title && error.title !== error.message ? error.title : fallbackTitle,
-      description:
-        lookup(SHORT_DESCRIPTIONS, error.code) ??
-        (error.remediation ? `${error.message} ${error.remediation}` : error.message),
+      description: error.remediation ? `${error.message} ${error.remediation}` : error.message,
       code: REFERENCE_KINDS.has(error.kind) && error.traceId ? error.traceId : undefined,
     };
   }

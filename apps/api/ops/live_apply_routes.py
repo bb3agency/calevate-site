@@ -52,14 +52,10 @@ class LiveApplyFailureOut(BaseModel):
     agent_id: UUID
     #: The agent's display name when it could be read.
     agent_name: str | None
-    #: Our refusal code, e.g. `engine_prompt_too_long`.
+    #: Our refusal code, e.g. `engine_opening_required`.
     code: str
     #: What it means, in the sentence the client sees for the same refusal.
     message: str
-    #: For `engine_prompt_too_long`: the composed length, the limit and how far over.
-    total_chars: int | None = None
-    limit_chars: int | None = None
-    over_chars: int | None = None
 
 
 class LiveApplyRunOut(BaseModel):
@@ -106,9 +102,6 @@ def _failure_out(failure: dict[str, Any]) -> LiveApplyFailureOut:
         agent_name=failure.get("agent_name"),
         code=held.code,
         message=held.message,
-        total_chars=held.total_chars,
-        limit_chars=held.limit_chars,
-        over_chars=held.over_chars,
     )
 
 

@@ -25,7 +25,6 @@ import uuid
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
 from apps.api.kb import service
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
@@ -70,14 +69,31 @@ async def _submit(tenant_id: uuid.UUID, agent_id: uuid.UUID, name: str, body: st
     return uuid.UUID(str(submitted["id"]))
 
 
-async def _attached_count(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> int:
+async def _live_sources(tenant_id: uuid.UUID) -> int:
     async with tenant_session(tenant_id) as session:
-        ref = (
+        return int(
+            (
+                await session.execute(
+                    text("SELECT count(*) FROM kb_sources WHERE tenant_id = :t AND is_active"),
+                    {"t": tenant_id},
+                )
+            ).scalar_one()
+        )
+
+
+async def _knows(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
+    """The knowledge block compiled into the agent's current prompt."""
+    async with tenant_session(tenant_id) as session:
+        compiled = (
             await session.execute(
-                text("SELECT engine_agent_ref FROM agents WHERE id = :a"), {"a": agent_id}
+                text(
+                    "SELECT pv.compiled_t0_context FROM agents a JOIN prompt_versions pv "
+                    "ON pv.id = a.system_prompt_id WHERE a.id = :a"
+                ),
+                {"a": agent_id},
             )
         ).scalar()
-    return len(await get_engine().list_kb(str(ref)))
+    return str(compiled or "")
 
 
 # --- The eligibility fact, and the status it is deliberately not ---------------------
@@ -102,7 +118,7 @@ async def test_a_rejected_source_can_never_be_published() -> None:
         async with tenant_session(tenant_id) as session:
             await service.publish_source(session, tenant_id=tenant_id, source_id=source_id)
     assert raised.value.code == "kb_not_approved"
-    assert await _attached_count(tenant_id, agent_id) == 0
+    assert await _live_sources(tenant_id) == 0
 
     # And it cannot be smuggled through by approving it afterwards: approval is a CAS on
     # `pending_approval`, so a rejected row is not a candidate. The refusal now NAMES the
@@ -136,7 +152,7 @@ async def test_the_archived_status_alone_does_not_make_a_source_publishable() ->
         async with tenant_session(tenant_id) as session:
             await service.publish_source(session, tenant_id=tenant_id, source_id=source_id)
     assert raised.value.code == "kb_not_approved"
-    assert await _attached_count(tenant_id, agent_id) == 0
+    assert await _live_sources(tenant_id) == 0
 
 
 async def test_a_rollback_target_is_a_version_a_human_actually_approved() -> None:
@@ -176,8 +192,8 @@ async def test_a_rollback_target_is_a_version_a_human_actually_approved() -> Non
 
 
 async def test_approved_knowledge_reaches_every_agent_and_an_unapproved_version_none() -> None:
-    """Knowledge is the client's (D-689): an approved, published source is attached to every
-    agent, and a later version nobody approved reaches no agent at all."""
+    """Knowledge is the client's (D-689): an approved, published source reaches every agent,
+    and a later version nobody approved reaches no agent at all."""
     tenant_id, agent_one = await _tenant_with_published_agent()
     agent_two = await _second_published_agent(tenant_id)
 
@@ -193,13 +209,14 @@ async def test_approved_knowledge_reaches_every_agent_and_an_unapproved_version_
             await service.publish_source(session, tenant_id=tenant_id, source_id=second)
     assert raised.value.code == "kb_not_approved"
 
-    assert await _attached_count(tenant_id, agent_one) == 1
-    assert await _attached_count(tenant_id, agent_two) == 1
+    for agent_id in (agent_one, agent_two):
+        known = await _knows(tenant_id, agent_id)
+        assert "500 rupees" in known and "900 rupees" not in known
 
 
-async def test_a_new_version_leaves_exactly_one_copy_on_every_agent() -> None:
+async def test_a_new_version_leaves_exactly_one_version_on_every_agent() -> None:
     """Supersession is per tenant and name, and it runs on every agent: each agent ends a
-    rollover holding the new version and not the old one."""
+    rollover knowing the new version and not the old one."""
     tenant_id, agent_one = await _tenant_with_published_agent()
     agent_two = await _second_published_agent(tenant_id)
 
@@ -215,17 +232,16 @@ async def test_a_new_version_leaves_exactly_one_copy_on_every_agent() -> None:
         await service.approve_source(session, source_id=v2, approved_by=None)
         await service.publish_source(session, tenant_id=tenant_id, source_id=v2)
 
-    assert await _attached_count(tenant_id, agent_one) == 1
-    assert await _attached_count(tenant_id, agent_two) == 1, (
-        "updating one agent's knowledge withdrew another agent's"
-    )
+    assert await _live_sources(tenant_id) == 1
+    for agent_id in (agent_one, agent_two):
+        known = await _knows(tenant_id, agent_id)
+        assert "800 at reception" in known
+        assert "Agent two: 900" not in known and "Agent one charges 500" not in known
 
 
-async def test_a_client_with_no_published_agent_publishes_and_no_vendor_copy_is_made() -> None:
-    """The gate's other side: approval is necessary, not sufficient. An agent the engine has
-    never seen has no handle to attach to, so nothing is pushed — and since D-689 that is
-    not a refusal: the knowledge is the client's and goes live for them, and each agent
-    receives its copy when it is published."""
+async def test_a_client_with_no_published_agent_publishes() -> None:
+    """Since D-689 knowledge is the client's: it goes live for them before any agent of
+    theirs is published."""
     created = await create_org_with_receptionist(
         name="Draft Clinic",
         slug=f"gate-{uuid.uuid4().hex[:8]}",
@@ -239,7 +255,6 @@ async def test_a_client_with_no_published_agent_publishes_and_no_vendor_copy_is_
     async with tenant_session(tenant_id) as session:
         await service.approve_source(session, source_id=source_id, approved_by=None)
         assert await service.publish_source(session, tenant_id=tenant_id, source_id=source_id) == 1
-        assert await service._routes_of_source(session, source_id) == []
         live = (
             await session.execute(
                 text("SELECT is_active FROM kb_sources WHERE id = :s"), {"s": source_id}

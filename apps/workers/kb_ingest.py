@@ -3,11 +3,10 @@
 **THIS IS THE ONLY PLACE THE THREE LANES MEET.** The API stores the bytes and mints a
 `kb_sources` version (`apps/api/kb/uploads.py`); the conversion lane turns a document into
 TEXT (`calevate_shared.document_ingest`, `apps/workers/document_text.py`,
-`apps/workers/document_ocr.py`); and `kb/service.publish_source` puts an approved version
-on the engine. This module is the sequence between them, and it runs in a worker for one
-unavoidable reason: attaching a knowledge base is an upload plus an indexing wait the
-vendor gives no bound for, budgeted at three minutes by the adapter. A request handler
-cannot hold that open, so the client's screen polls `ingest_status` instead.
+`apps/workers/document_ocr.py`); and `kb/service.publish_source` makes an approved version
+live. This module is the sequence between them, and it runs in a worker because reading a
+document (OCR, a fetched page) takes longer than a request handler should hold open, so
+the client's screen polls `ingest_status` instead.
 
 ═══ THE SEQUENCE, AND WHY EACH STEP IS WHERE IT IS ═══
 
@@ -15,9 +14,8 @@ cannot hold that open, so the client's screen polls `ingest_status` instead.
     account member submitted it → read a PDF's or link's words into our copy → publish,
     if it is approved → record what happened
 
-* **Extraction is skipped for a PDF and a link.** A PDF's bytes ARE the document the
-  engine is handed and a link is scraped by the engine itself, so what a reviewer approves
-  is the artefact. Their words are still read, into a copy that never gates the publish
+* **Extraction is skipped for a PDF and a link.** What a reviewer approves is the artefact
+  itself. Their words are read into a copy that never gates the publish
   (`apps/workers/kb_read.py`, D-893 L8).
 * **Approval comes after extraction, never before.** Nobody can approve text that does not
   exist yet. For an account member's upload the approval is automatic (D-658) — including
@@ -25,8 +23,8 @@ cannot hold that open, so the client's screen polls `ingest_status` instead.
   (`ExtractedText.needs_confirmation` still says a model read it; it no longer holds the
   text back). Anything else waits for a person.
 * **Publishing is last and is idempotent.** `publish_source` holds the tenant's knowledge
-  lock, refuses a source that is not approved, and skips the vendor upload entirely when
-  the digest and the handle both match. So a retry of this job costs a lock and a read.
+  lock and refuses a source that is not approved; the T0 recompile mints nothing when the
+  block did not change. So a retry of this job costs a lock and a few reads.
 
 ═══ EVERY FAILURE LANDS ON THE ROW, IN A SENTENCE A SHOP OWNER CAN READ ═══
 
@@ -649,9 +647,7 @@ async def publish_kb_source(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     A publish refusal is NOT raised for arq to retry, because none of them heals on a
     retry seconds later: the sweep tries again once it is stale, and the source reads
     "approved, not live" on the client's screen and "Going live" on the operator's —
-    counted, so one that never goes live alarms. A refusal of the wording itself
-    (`kb_service.PUBLISH_REFUSALS_NEEDING_AN_EDIT`) is not re-driven: the version is
-    closed as rejected with the refusal as its reason.
+    counted, so one that never goes live alarms.
     Anything that is not a `ProblemError` is raised: the job fails, and `sweep_kb_uploads`
     re-drives the source, which arq would not (it retries only on `Retry`).
     """
@@ -667,19 +663,6 @@ async def publish_kb_source(ctx: dict[str, Any], payload: dict[str, Any]) -> str
             "kb_auto_publish_refused",
             extra={"source_id": str(source_id), "code": refusal.code},
         )
-        if refusal.code in kb_service.PUBLISH_REFUSALS_NEEDING_AN_EDIT:
-            reason = f"{refusal.detail} {refusal.remediation or ''}".strip()
-            try:
-                async with tenant_session(tenant_id) as session:
-                    await kb_service.refuse_at_publish(session, source_id=source_id, reason=reason)
-                return f"refused:{refusal.code}"
-            except ProblemError as moved:
-                # A newer state won the race (made live, archived, rejected by a person):
-                # it is not this job's to overwrite. Fall through to the ordinary re-drive.
-                log.info(
-                    "kb_auto_publish_refusal_unrecorded",
-                    extra={"source_id": str(source_id), "code": moved.code},
-                )
         # Moves the row to the back of the sweep's queue, so a source that keeps being
         # refused cannot take every slot of every tick.
         async with tenant_session(tenant_id) as session:
@@ -1054,7 +1037,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     ═══ AND EVERY AGENT CATCHES UP ON ITS TENANT'S KNOWLEDGE (D-689) ═══
 
     Knowledge belongs to the client, so an agent created after the last publish owes a T0
-    block and, on a per-agent engine, the documents (`_catch_up_agents`).
+    block (`_catch_up_agents`).
     """
     now = datetime.now(UTC)
     redriven = 0
@@ -1182,10 +1165,10 @@ async def _catch_up_agents(failures: list[str]) -> int:
     """Bring every agent of every tenant holding knowledge up to that knowledge (D-689).
 
     The sweep's arm of `kb/service.catch_up_agent`: an agent created or restored after its
-    tenant last published, or one a fan-out could not reach, converges here within a tick
-    even if nobody publishes it. One transaction per agent, so one agent's vendor failure
-    neither rolls back nor starves its neighbours; an agent whose tenant is mid-publish is
-    skipped (TRY-lock) and selected again next tick. Returns the agents that changed.
+    tenant last published converges here within a tick even if nobody publishes it. One
+    transaction per agent, so one agent's failure neither rolls back nor starves its
+    neighbours; an agent whose tenant is mid-publish is skipped (TRY-lock) and selected
+    again next tick. Returns the agents that changed.
     """
     from apps.workers.kb_gloss import tenants_holding_knowledge
 
@@ -1209,7 +1192,7 @@ async def _catch_up_agents(failures: list[str]) -> int:
             except Exception as exc:
                 _sweep_item_failed(failures, "catch_up", agent_id, exc)
                 continue
-            if result is not None and (result.attached or result.replaced or result.withdrawn):
+            if result:
                 changed += 1
     return changed
 

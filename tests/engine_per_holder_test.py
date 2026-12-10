@@ -26,7 +26,6 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_engine_name, acting_on, get_engine, number_holder_in_reach
 from apps.api.inbound.publish import put_line_live
-from apps.api.kb import service as kb_service
 from apps.api.ops import engine_gone
 from apps.workers import campaign_dispatch, healer, number_holds, number_rental
 from apps.workers.engine_delivery import can_still_say
@@ -268,23 +267,6 @@ async def test_the_credit_stop_works_while_a_left_engine_does_not(
     assert engines["pipecat"]._agents[own].system_prompt == script
 
 
-async def test_a_document_is_not_looked_for_on_an_engine_we_cannot_reach(
-    account: Account,  # noqa: F811
-    engines: dict[str, NamedEngine],  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    left = (await account.refs())["line"]
-    without = engines["pipecat"].capabilities.model_copy(update={"knowledge_base": False})
-    monkeypatch.setattr(engines["pipecat"], "capabilities", without)
-    _select(monkeypatch, "pipecat")
-    await account.move("pipecat")
-    now = (await account.refs())["line"]
-    async with tenant_session(account.tenant_id) as session:
-        assert await kb_service._ref_holding_copies(session, now) == left
-        monkeypatch.setattr(engines["bolna"], "holds_credentials", lambda: False)
-        assert await kb_service._ref_holding_copies(session, now) is None
-
-
 async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
@@ -319,7 +301,7 @@ async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
     def refuse(*_a: Any, **_kw: Any) -> Any:
         raise AssertionError("the engine that is gone was asked something")
 
-    for call in ("unbind_inbound_number", "release_number", "delete_agent", "detach_kb"):
+    for call in ("unbind_inbound_number", "release_number", "delete_agent"):
         monkeypatch.setattr(engines["bolna"], call, refuse)
     # The line's number is the only one that answers: closing it would leave its callers nobody.
     assert await engine_gone.clients_left("bolna") == 1

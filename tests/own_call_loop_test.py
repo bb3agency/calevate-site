@@ -47,7 +47,6 @@ from apps.api.db.session import (
 )
 from apps.api.engine import acting_on, carriers, outage, pipecat, reset_engine_cache
 from apps.api.engine import voice_records as records
-from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.carriers import CarrierEvent
 from apps.api.engine.in_call_actions import (
@@ -612,7 +611,6 @@ async def test_a_number_our_carrier_holds_goes_on_answering_after_its_agent_move
             tenant_id=place.tenant,
             agent_id=place.agent,
             ref=place.ref,
-            now_on=BolnaEngine(api_key="x"),
         )
     opened = await rings(loop, place.e164)
     assert (await records.read_call(opened["engine_call_id"])).engine_agent_ref == place.ref

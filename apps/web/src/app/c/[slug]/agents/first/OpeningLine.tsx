@@ -217,10 +217,9 @@ export function LineEditor({
  * THE OPENING LINE (D-918): what the agent says first on every call.
  *
  * Saved through the agent's own route (`PUT /v1/agents/{id}/script/opening-line`,
- * `script_builder.replace_opening_line`), so the Script page's rules hold here: the calling
- * system's ceiling with the notices on (D-846), and a refusal while other script changes
- * wait or the script is written as one piece. A live agent is put live again by that route;
- * a draft is ready at its next call. The count is against `greeting_budget.opening_room`.
+ * `script_builder.replace_opening_line`), so the Script page's rules hold here: a refusal
+ * while other script changes wait or the script is written as one piece. A live agent is put
+ * live again by that route; a draft is ready at its next call.
  * The AI and recording notices are separate sentences (D-163, D-864); this never changes them.
  */
 export function OpeningLine({
@@ -250,7 +249,7 @@ export function OpeningLine({
         fieldLabel="Opening line"
         value={agent.script_opening_line}
         lang={lang}
-        room={agent.greeting_budget?.opening_room ?? null}
+        room={null}
         save={replace}
         status={feedback.status}
         editable={editable}

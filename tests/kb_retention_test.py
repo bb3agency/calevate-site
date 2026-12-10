@@ -51,7 +51,6 @@ from apps.api.compliance.deletion_routes import ErasureProofOut
 from apps.api.compliance.export import subject_ref
 from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
 from apps.workers import retention
 from apps.workers.retention import apply_retention, execute_deletion_request, sweep_tenant
 from sqlalchemy import text
@@ -110,7 +109,6 @@ async def _kb_version(
     active: bool,
     status: str | None = None,
     body: str = KB_BODY,
-    engine_kb_ref: str | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """One knowledge source at one version, with its single chunk. Returns (source, doc).
 
@@ -120,9 +118,8 @@ async def _kb_version(
     """
     source_id, document_id = uuid.uuid4(), uuid.uuid4()
     when = datetime.now(UTC) - timedelta(days=days_ago)
-    # D-519: the engine handle is a row in `engine_kb_routes`, not a JSONB key on the
-    # document. `meta` stays in the INSERT because the column still exists and the
-    # erasure test asserts the document is not rewritten.
+    # `meta` stays in the INSERT because the column still exists and the erasure test
+    # asserts the document is not rewritten.
     meta = None
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -157,22 +154,6 @@ async def _kb_version(
                 "w": when,
             },
         )
-        if engine_kb_ref is not None:
-            await session.execute(
-                text(
-                    "INSERT INTO engine_kb_routes (engine, engine_kb_ref, tenant_id, "
-                    "agent_id, source_id, created_at, updated_at) "
-                    "VALUES (:e, :ref, :t, :a, :s, :w, :w)"
-                ),
-                {
-                    "e": get_engine().name,
-                    "ref": engine_kb_ref,
-                    "t": tenant_id,
-                    "a": agent_id,
-                    "s": source_id,
-                    "w": when,
-                },
-            )
     return source_id, document_id
 
 
@@ -185,17 +166,6 @@ async def _document(tenant_id: uuid.UUID, document_id: uuid.UUID) -> tuple[Any, 
             )
         ).first()
     return tuple(row) if row is not None else None
-
-
-async def _claimed_handle(tenant_id: uuid.UUID, source_id: uuid.UUID) -> str | None:
-    """The handle our claim row (D-519) files this source's vendor copy under."""
-    async with tenant_session(tenant_id) as session:
-        return (
-            await session.execute(
-                text("SELECT engine_kb_ref FROM engine_kb_routes WHERE source_id = :s"),
-                {"s": source_id},
-            )
-        ).scalar()
 
 
 async def _source_exists(tenant_id: uuid.UUID, source_id: uuid.UUID) -> bool:
@@ -346,38 +316,6 @@ async def test_a_superseded_version_inside_the_ttl_is_untouched() -> None:
     assert await _document(tenant_id, recent) is not None
 
 
-async def test_a_version_the_engine_still_holds_a_handle_for_is_never_deleted() -> None:
-    """The refusal that keeps this arm from creating an unreachable copy.
-
-    A superseded version has its engine handle CLEARED when it is detached
-    (`kb/service._detach_superseded`), so a handle still recorded against an archived
-    source means a detach that never completed — the residue `_undo_attach` documents
-    itself as leaving (D-488 renamed it from `_reattach_after_failed_publish` when the
-    publish order reversed; the residue is unchanged). Deleting our rows then
-    would destroy the only record that can address the engine's copy, which is exactly
-    the D-126 defect on a different table. Those rows belong to the reconciliation sweep
-    (D-158), and this arm leaves them alone however old they are.
-    """
-    tenant_id, agent_id = await _org()
-    stranded_source, stranded = await _kb_version(
-        tenant_id,
-        agent_id,
-        version=1,
-        days_ago=KB_TTL_DAYS * 3,
-        active=False,
-        engine_kb_ref=f"vec_stranded_{uuid.uuid4().hex[:12]}",
-    )
-
-    counts = await sweep_tenant(tenant_id)
-
-    assert counts["kb_versions"] == 0
-    survivor = await _document(tenant_id, stranded)
-    assert survivor is not None and await _claimed_handle(tenant_id, stranded_source), (
-        "a version whose engine copy is still attached was deleted — its handle is gone "
-        "and nothing can address the copy the platform is still holding"
-    )
-
-
 async def test_a_rejected_draft_expires_and_one_awaiting_approval_does_not() -> None:
     """Which statuses the clock reaches, and why it is not simply `is_active = false`.
 
@@ -452,19 +390,18 @@ async def test_an_erasure_finds_the_subject_in_uploaded_knowledge_and_leaves_it_
     The subject's own number is put INTO the knowledge base here, which is what a client
     produces by pasting a caller's callback number into an FAQ. The erasure runs, clears
     the call, REPORTS the document, and changes nothing about it: same content, same
-    `updated_at`, and our claim on the vendor's copy intact.
+    `updated_at`.
     """
     phone = _phone()
     tenant_id, agent_id = await _org()
     body = f"{KB_BODY} Callback for Mr Ravi: {phone}."
-    source_id, document_id = await _kb_version(
+    _source_id, document_id = await _kb_version(
         tenant_id,
         agent_id,
         version=1,
         days_ago=30,
         active=True,
         body=body,
-        engine_kb_ref=f"vec_{uuid.uuid4().hex[:12]}",
     )
     before = await _document(tenant_id, document_id)
     await _call(tenant_id, agent_id, phone=phone)
@@ -477,9 +414,6 @@ async def test_an_erasure_finds_the_subject_in_uploaded_knowledge_and_leaves_it_
         "the erasure edited a client's knowledge document — it may report, not rewrite"
     )
     assert after is not None and phone in str(after[0])
-    assert await _claimed_handle(tenant_id, source_id) is not None, (
-        "the erasure dropped our claim on the vendor's copy — the one record that can reach it"
-    )
 
 
 async def test_the_search_matches_the_way_a_client_actually_writes_a_number() -> None:

@@ -247,7 +247,6 @@ export interface ScriptContext {
     max_procedure_steps: number;
     procedure_step_max: number;
     procedure_wait_max: number;
-    instructions_limit: number | null;
     native_steps: boolean;
     special_targets: string[];
   };

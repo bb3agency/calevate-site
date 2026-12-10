@@ -19,7 +19,6 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
-from apps.api.core.errors import problem_responses
 from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1/company-training", tags=["company-training"])
@@ -46,7 +45,7 @@ class TrainingProposalOut(_Out):
     #: What it is written for.
     reasons: list[WriteReasonOut]
     note: str | None
-    #: Failed: why (a refusal code, `ungrounded`, `too_long`, `crashed` or `stale`).
+    #: Failed: why (a refusal code, `ungrounded`, `crashed` or `stale`).
     reason: str | None
 
 
@@ -62,7 +61,6 @@ class LastWriteOut(_Out):
     owner_edits_kept: int
     #: Owner's facts newer knowledge replaced, as the owner wrote them.
     superseded: list[str]
-    shortened: bool
     #: Who wrote it when it was not the account's own model (D-127 G-6), shown beside it.
     disclosure: str | None
     #: What the knowledge did not say well enough to write without guessing; the owner is
@@ -112,7 +110,6 @@ def _last_write(w: training_rules.LastWrite | None) -> LastWriteOut | None:
         reasons=_reasons(w.reasons),
         owner_edits_kept=w.owner_edits_kept,
         superseded=list(w.superseded),
-        shortened=w.shortened,
         disclosure=w.disclosure,
         missing=[
             cast(MissingPartOut, m) for m in w.missing if m in ("business", "offer", "customers")
@@ -179,7 +176,6 @@ class TrainingIn(BaseModel):
 @router.put(
     "/training",
     response_model=CompanyTrainingOut,
-    responses=problem_responses(training_rules.CompanyTrainingTooLong),
     openapi_extra=permission_meta("org:manage"),
     summary="Save the owner's edit of the training; every agent is brought onto it",
 )

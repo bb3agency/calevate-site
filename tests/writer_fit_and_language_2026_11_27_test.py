@@ -7,7 +7,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from apps.workers.campaign_script import trimmed_procedures
 from apps.workers.step_writer import UnusableAnswerError, parsed_step
 from calevate_shared.call_script import CallScript, ConversationStage
 from tests.script_writer_rebuild_2026_11_26_test import fake as fake
@@ -25,18 +24,6 @@ def _stage(sid: str, actions: int) -> ConversationStage:
             ],
         }
     )
-
-
-def test_trimming_takes_the_longest_list_first_and_stops_at_the_cut() -> None:
-    script = CallScript(schema_version=2, stages=[_stage("a", 6), _stage("b", 2)])
-    out = trimmed_procedures(script, 40)  # one action is 49 characters with its wait
-    assert out is not None
-    assert [len(s.procedure) for s in out.stages] == [5, 2]
-    assert out.stages[0].instruction == "Guide them through it."
-
-
-def test_nothing_to_trim_is_none() -> None:
-    assert trimmed_procedures(CallScript(schema_version=2, stages=[_stage("a", 0)]), 100) is None
 
 
 def _answer(turns: list[str]) -> dict[str, object]:

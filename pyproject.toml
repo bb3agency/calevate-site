@@ -52,6 +52,9 @@ dev = [
     # dependencies of its own on 3.12 rather than a package plus its own flag surface.
     "coverage>=7.10",
     "alembic>=1.18.5",
+    # Builds the PDF fixtures the document-reading tests open (`tests/kb_read_copy_test.py`,
+    # `tests/document_pictures_test.py`); nothing in the apps renders a PDF.
+    "fpdf2>=2.8.8",
 ]
 
 # ERROR REPORTING, and it is a GROUP rather than a runtime dependency (P5.10).

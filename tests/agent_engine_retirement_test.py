@@ -296,7 +296,7 @@ async def test_a_running_campaign_dialling_through_the_agent_adopts_it() -> None
     assert held == ref
 
 
-# --- 3. retirement and knowledge claims ------------------------------------------------
+# --- 3. retirement ------------------------------------------------------------------
 
 
 async def test_an_engine_agent_nothing_uses_is_retired_through_the_outbox() -> None:
@@ -326,49 +326,44 @@ async def test_an_engine_agent_nothing_uses_is_retired_through_the_outbox() -> N
     assert owed == [ref]
 
 
-async def _own_claim(tenant_id: UUID, agent_id: UUID) -> None:
+async def _owed(tenant_id: UUID, agent_id: UUID) -> list[str]:
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO engine_kb_routes (engine, engine_kb_ref, tenant_id, agent_id, "
-                "source_id) VALUES ('fake', :r, :t, :a, :s)"
-            ),
-            {"r": f"kb_{uuid.uuid4().hex}", "t": tenant_id, "a": agent_id, "s": uuid.uuid4()},
+        return list(
+            (
+                await session.execute(
+                    text(
+                        "SELECT payload->>'old_ref' FROM outbox_messages WHERE job = :j "
+                        "AND payload->>'agent_id' = :a"
+                    ),
+                    {"j": agents_service.RETIRE_MOVED_AGENT_JOB, "a": str(agent_id)},
+                )
+            )
+            .scalars()
+            .all()
         )
 
 
-async def _claims(tenant_id: UUID, agent_id: UUID) -> list[tuple[Any, Any]]:
-    async with tenant_session(tenant_id) as session:
-        rows = await session.execute(
-            text("SELECT inbound_line_id, campaign_id FROM engine_kb_routes WHERE agent_id = :a"),
-            {"a": agent_id},
-        )
-        return [tuple(r) for r in rows.all()]
-
-
-async def test_the_agents_claims_move_to_the_adopter_or_go_with_the_vendor_agent() -> None:
+async def test_a_handed_over_engine_agent_is_deleted_only_when_nobody_adopts_it() -> None:
     _fresh_engine()
     tenant_id, agent_id = await _live_agent()
     ref = await _agent_ref(tenant_id, agent_id)
     assert ref is not None
-    line_id = uuid7()
-    await _own_claim(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await agents_service.hand_over_engine_agent(
-            session, tenant_id=tenant_id, agent_id=agent_id, ref=ref, line_id=line_id
+            session, tenant_id=tenant_id, agent_id=agent_id, ref=ref, line_id=uuid7()
         )
-    assert await _claims(tenant_id, agent_id) == [(line_id, None)]
     assert await _agent_ref(tenant_id, agent_id) is None
+    assert await _owed(tenant_id, agent_id) == []
 
     other_tenant, other_agent = await _live_agent()
     other_ref = await _agent_ref(other_tenant, other_agent)
     assert other_ref is not None
-    await _own_claim(other_tenant, other_agent)
     async with tenant_session(other_tenant) as session:
         await agents_service.hand_over_engine_agent(
             session, tenant_id=other_tenant, agent_id=other_agent, ref=other_ref
         )
-    assert await _claims(other_tenant, other_agent) == []
+    assert await _agent_ref(other_tenant, other_agent) is None
+    assert await _owed(other_tenant, other_agent) == [other_ref]
 
 
 # --- 4. held, rolled back, dry run, refused --------------------------------------------

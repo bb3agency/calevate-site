@@ -63,7 +63,6 @@ def _seen(inputs: Any) -> tuple[Any, ...]:
         inputs.brief.collect,
         inputs.tone,
         inputs.instruction,
-        inputs.budget,
         inputs.situation,
     )
 

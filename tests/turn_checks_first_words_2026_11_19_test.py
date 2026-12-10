@@ -1,15 +1,14 @@
-"""The stall check heard only on bare acknowledgements, whole-word sign-offs, a campaign
-opening said as taught, and a held-back opening's message counted exactly."""
+"""The stall check heard only on bare acknowledgements, whole-word sign-offs, and a campaign
+opening said as taught."""
 
 from __future__ import annotations
 
 from typing import Any, cast
 
 import pytest
-from apps.api.agents import live_apply, turn_checks
 from apps.api.agents import service as agents_service
+from apps.api.agents import turn_checks
 from apps.api.agents.call_mistakes import mistakes_in
-from apps.api.agents.engine_limits import OPENING_TOO_LONG, OpeningTooLongError
 from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import LintContext
 from calevate_shared import call_words
@@ -237,21 +236,3 @@ def test_a_campaign_opening_keeps_its_reason_after_the_introduction() -> None:
         row, "Asha here. Can we talk now?", call_is_recorded=True
     )
     assert "Asha here" not in named and "Aasha here" not in named
-
-
-# --- a held-back opening names how far over --------------------------------------------------
-
-
-def test_a_held_back_opening_names_the_characters_over() -> None:
-    exc = OpeningTooLongError(length=212, cap=200, title="t", detail="d", remediation="r")
-    detail = live_apply.failure_detail(exc)
-    assert detail == {"total_chars": 212, "limit_chars": 200, "over_chars": 12}
-    held = live_apply.held_back_from({"code": OPENING_TOO_LONG, **detail}, None)
-    assert "12 characters too long" in held.message and "opening line" in held.message
-    assert held.message != live_apply.HELD_BACK_GENERIC
-
-
-def test_a_held_back_opening_without_counts_still_says_to_shorten_it() -> None:
-    held = live_apply.held_back_from({"code": OPENING_TOO_LONG}, None)
-    assert held.message == live_apply.HELD_BACK_MESSAGES[OPENING_TOO_LONG]
-    assert "Shorten the opening line" in held.message

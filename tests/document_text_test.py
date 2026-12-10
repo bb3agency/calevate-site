@@ -160,8 +160,8 @@ def test_a_hidden_sheet_stays_hidden() -> None:
 
 
 def test_a_workbook_with_no_content_is_refused_rather_than_published_empty() -> None:
-    """An empty knowledge source uploads cleanly, reports success and retrieves nothing —
-    the failure `kb/pdf_render.py` exists to prevent, caught one step earlier."""
+    """An empty knowledge source uploads cleanly, reports success and retrieves nothing,
+    so it is refused at the door."""
     with pytest.raises(DocumentEmptyError) as refusal:
         extract_document(_xlsx(("S", [], "visible")), "xlsx")
     assert refusal.value.code == "ingest_empty"

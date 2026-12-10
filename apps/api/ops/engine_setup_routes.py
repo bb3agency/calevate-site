@@ -168,8 +168,6 @@ class EngineLeftOut(_Out):
     working: int
     #: Engine agents recorded there, those working included.
     routes: int
-    #: Copies of clients' documents.
-    documents: int
     numbers: int
 
 
@@ -707,7 +705,6 @@ async def engine_is_gone(
         object_id=engine,
         summary={
             "routes": closed.routes,
-            "documents": closed.documents,
             "numbers": closed.numbers,
         },
     )

@@ -162,23 +162,14 @@ async def test_a_note_removed_before_its_publish_ran_stays_removed() -> None:
     assert (await _source(tenant_id, note["id"])).is_active is True
 
 
-async def test_knowledge_added_before_the_agent_is_published_reaches_it_on_the_sweep(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_knowledge_added_before_the_agent_is_published_reaches_it_at_once() -> None:
     """A client fills in their knowledge before their agent's first publish. Knowledge is
-    the client's (D-689), so it goes live at once with no vendor copy anywhere, and the
-    agent receives it once it has a vendor agent — here from the sweep's catch-up arm."""
+    the client's (D-689), so it goes live at once and the draft's T0 block carries it, so
+    its first publish already knows it."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
     owner = await _member(tenant_id)
     async with tenant_session(tenant_id) as session:
-        ref = (
-            await session.execute(
-                text("SELECT engine_agent_ref FROM agents WHERE id = :a"), {"a": agent_id}
-            )
-        ).scalar()
-        # Not ready and holding no engine agent, as before a first publish: a ready agent
-        # would be republished by the T0 refresh and receive the knowledge there (D-1019).
         await session.execute(
             text("UPDATE agents SET engine_agent_ref = NULL, status = 'draft' WHERE id = :a"),
             {"a": agent_id},
@@ -186,23 +177,17 @@ async def test_knowledge_added_before_the_agent_is_published_reaches_it_on_the_s
     created = await _member_submission(tenant_id, agent_id, owner)
     assert await _publish(tenant_id, created["id"]) == "published:v1"
     assert (await _source(tenant_id, created["id"])).is_active is True
-
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = :r, status = 'live' WHERE id = :a"),
-            {"r": ref, "a": agent_id},
-        )
-
-    async def _only_this_tenant() -> list[uuid.UUID]:
-        return [tenant_id]
-
-    monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _only_this_tenant)
-    _quiet_fleet_wide_arms(monkeypatch)
-    outcome = await kb_ingest.sweep_kb_uploads({})
-    assert "caught_up=1" in outcome
-    async with tenant_session(tenant_id) as session:
-        routes = await service._routes_of_source(session, uuid.UUID(str(created["id"])))
-    assert [route.agent_id for route in routes] == [agent_id]
+        compiled = (
+            await session.execute(
+                text(
+                    "SELECT pv.compiled_t0_context FROM agents a JOIN prompt_versions pv "
+                    "ON pv.id = a.system_prompt_id WHERE a.id = :a"
+                ),
+                {"a": agent_id},
+            )
+        ).scalar()
+    assert "- Fees: " in str(compiled)
 
 
 async def test_a_refused_automatic_publish_goes_live_on_the_next_sweep(
@@ -243,49 +228,6 @@ async def test_a_refused_automatic_publish_goes_live_on_the_next_sweep(
     outcome = await kb_ingest.sweep_kb_uploads({})
     assert "typed=1" in outcome
     assert (await _source(tenant_id, created["id"])).is_active is True
-
-
-async def test_a_publish_refused_on_the_wording_is_closed_with_its_reason_not_redriven(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Rendering is a pure function of the approved chunks, so this refusal repeats on every
-    re-drive; the version is closed as rejected with a reason the client's attention list
-    shows, and the sweep stops picking it up."""
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
-    owner = await _member(tenant_id)
-    created = await _member_submission(tenant_id, agent_id, owner)
-
-    async def _refuse(*_args: Any, **_kwargs: Any) -> int:
-        raise ProblemError(
-            kind="business_rule",
-            code="kb_render_refused",
-            title="This knowledge cannot be published as it stands",
-            detail="Some characters cannot be read out.",
-            remediation="Remove those characters.",
-        )
-
-    monkeypatch.setattr(service, "publish_source", _refuse)
-    assert await _publish(tenant_id, created["id"]) == "refused:kb_render_refused"
-    async with tenant_session(tenant_id) as session:
-        status, reason = (
-            await session.execute(
-                text("SELECT status, rejection_reason FROM kb_sources WHERE id = :s"),
-                {"s": created["id"]},
-            )
-        ).one()
-        await session.execute(
-            text("UPDATE kb_sources SET updated_at = now() - interval '2 hours' WHERE id = :s"),
-            {"s": created["id"]},
-        )
-    assert status == "rejected"
-    assert reason == "Some characters cannot be read out. Remove those characters."
-
-    async def _only_this_tenant() -> list[uuid.UUID]:
-        return [tenant_id]
-
-    monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _only_this_tenant)
-    assert await kb_ingest._unpublished_typed_sources(datetime.now(UTC)) == []
 
 
 async def test_the_typed_arm_starts_where_the_last_capped_tick_stopped(

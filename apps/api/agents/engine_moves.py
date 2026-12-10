@@ -83,16 +83,11 @@ async def leave_engine_agent(
     tenant_id: UUID,
     agent_id: UUID,
     ref: str,
-    now_on: VoiceEngine,
     line_id: UUID | None = None,
 ) -> None:
-    """The holder now answers from `now_on`. In the publish's transaction: its old route stays
-    active, so a late result still lands, and its deletion is owed through the outbox.
-
-    Its knowledge copies on the old engine keep their claims while the new engine has no
-    knowledge base to claim for (they go when it is deleted). Between two engines that both
-    have one, a source may have only one claim per holder, so they go now and the publish's own
-    catch-up makes the new ones."""
+    """The holder now answers from another engine. In the publish's transaction: its old
+    route stays active, so a late result still lands, and its deletion is owed through the
+    outbox."""
     from apps.api.reliability.service import enqueue_outbox
 
     await session.execute(
@@ -102,15 +97,6 @@ async def leave_engine_agent(
         ),
         {"ref": ref, "tid": tenant_id},
     )
-    if now_on.capabilities.has("knowledge_base"):
-        await session.execute(
-            text(
-                "DELETE FROM engine_kb_routes WHERE tenant_id = :tid AND agent_id = :aid "
-                "AND variant_id IS NULL AND NOT test_copy AND campaign_id IS NULL "
-                "AND inbound_line_id IS NOT DISTINCT FROM CAST(:line AS uuid)"
-            ),
-            {"tid": tenant_id, "aid": agent_id, "line": line_id},
-        )
     await enqueue_outbox(
         session,
         job=_RETIRE_JOB,
@@ -144,9 +130,7 @@ async def leave_if_deleted(
         )
         if not _on_another_engine(ref):
             return False
-        await leave_engine_agent(
-            session, tenant_id=tenant_id, agent_id=agent_id, ref=str(ref), now_on=now_on
-        )
+        await leave_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=str(ref))
     await session.execute(
         text("UPDATE agents SET engine_agent_ref = NULL, updated_at = now() WHERE id = :aid"),
         {"aid": agent_id},

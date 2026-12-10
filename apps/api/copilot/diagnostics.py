@@ -1005,7 +1005,6 @@ async def diagnose_knowledge(
     session: AsyncSession, tenant_id: UUID, agent_id: UUID | None
 ) -> Diagnosis:
     from apps.api.kb import service as kb_service
-    from apps.api.kb.reconciliation import KB_DRIFT_STATES_OUT_OF_SYNC
     from apps.api.kb.store import find_items, undelivered_source_ids
     from apps.api.teach import questions as teach_questions
 
@@ -1088,36 +1087,6 @@ async def diagnose_knowledge(
             )
         return ok("delivered", label, "Yes.", "kb_sources")
 
-    async def on_agent() -> Check:
-        label = f"{name[0].upper()}{name[1:]} holds the latest"
-        if agent_id is None:
-            return unknown("on_agent", label, "No agent was named.")
-        verdict = (
-            await session.execute(
-                text(
-                    "SELECT kb_drift_state, kb_drift_checked_at FROM engine_agent_routes "
-                    "WHERE agent_id = :aid AND active ORDER BY kb_drift_checked_at DESC "
-                    "NULLS LAST LIMIT 1"
-                ),
-                {"aid": agent_id},
-            )
-        ).first()
-        if verdict is None or verdict[1] is None:
-            return unknown("on_agent", label, "Not checked yet.", f"agent_id {agent_id}")
-        stamp = f"checked {ist_stamp(verdict[1])} IST"
-        if verdict[0] in KB_DRIFT_STATES_OUT_OF_SYNC:
-            return problem(
-                "on_agent",
-                label,
-                f"{name} does not hold your latest knowledge.",
-                f"kb_drift {verdict[0]}",
-                stamp,
-                fix=ask_fix("Put it live again", f"Put {name} live again"),
-            )
-        if verdict[0] in ("unreadable", "unreachable"):
-            return unknown("on_agent", label, "The calling platform could not be read.", stamp)
-        return ok("on_agent", label, "Yes.", stamp)
-
     async def gaps() -> Check:
         label = "Callers' questions are covered"
         found = await teach_questions.list_questions(
@@ -1140,7 +1109,6 @@ async def diagnose_knowledge(
             ("published", "It has been approved", published),
             ("states", "Nothing is stuck", states),
             ("delivered", "The agents get the words", delivered),
-            ("on_agent", "The agent holds the latest", on_agent),
             ("gaps", "Callers' questions are covered", gaps),
         ),
     )

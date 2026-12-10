@@ -2,19 +2,17 @@
 (D-689; founder 17 Oct 2026, D-806).
 
 An arm of a running script test is its own vendor agent (D-60), answering real callers with
-its own script. Before D-806 it held no knowledge of ours: `kb/service.publish_source` fanned
-out to `agents.engine_agent_ref` only, and the arm's script was its frozen prompt version, so
-neither a published document nor a pinned fact nor a new [T0 FACTS] block reached it.
+its own script. Before D-806 the arm's script was its frozen prompt version, so neither a
+published document nor a pinned fact nor a new [T0 FACTS] block reached it.
 
 Driven through the real paths (`kb.service.publish_source` / `withdraw_source`,
-`teach.pinned.recompile_agent`, `agents.experiments.conclude`) on the shared fake engine.
+`teach.pinned.recompile_agent`) on the shared fake engine.
 """
 
 from __future__ import annotations
 
 import uuid
 
-from apps.api.agents import experiments
 from apps.api.agents.prompts import insert_prompt_version
 from apps.api.agents.t0_block import T0_HEADER, with_knowledge_of
 from apps.api.db.session import tenant_session
@@ -77,37 +75,11 @@ async def _publish(tenant_id: uuid.UUID, name: str, body: str) -> uuid.UUID:
     return source_id
 
 
-async def _arm_claims(tenant_id: uuid.UUID, variant_id: uuid.UUID) -> dict[uuid.UUID, str]:
-    async with tenant_session(tenant_id) as session:
-        rows = (
-            await session.execute(
-                text("SELECT source_id, engine_kb_ref FROM engine_kb_routes WHERE variant_id = :v"),
-                {"v": variant_id},
-            )
-        ).all()
-    return {uuid.UUID(str(row[0])): str(row[1]) for row in rows}
-
-
-async def _agent_ref(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
-    async with tenant_session(tenant_id) as session:
-        return str(
-            (
-                await session.execute(
-                    text("SELECT engine_agent_ref FROM agents WHERE id = :a"), {"a": agent_id}
-                )
-            ).scalar()
-        )
-
-
 async def test_a_document_published_during_the_test_reaches_the_arm() -> None:
-    tenant_id, agent_id, variant_id, arm_ref, engine = await _arm_test()
+    tenant_id, _agent_id, _variant_id, arm_ref, engine = await _arm_test()
 
-    source_id = await _publish(tenant_id, "Fees", FEES)
+    await _publish(tenant_id, "Fees", FEES)
 
-    claims = await _arm_claims(tenant_id, variant_id)
-    assert set(claims) == {source_id}
-    assert claims[source_id] in await engine.list_kb(arm_ref)
-    assert await engine.list_kb(await _agent_ref(tenant_id, agent_id)), "and the agent's own"
     # The arm's instructions carry the recompiled [T0 FACTS] block with the knowledge line,
     # and its own script around it.
     prompt = engine._agents[arm_ref].system_prompt
@@ -119,27 +91,21 @@ async def test_an_arm_started_after_a_publish_gets_the_live_knowledge() -> None:
     tenant_id, agent_id = await _tenant_with_published_agent()
     engine = get_engine()
     assert isinstance(engine, FakeEngine)
-    source_id = await _publish(tenant_id, "Fees", FEES)
+    await _publish(tenant_id, "Fees", FEES)
 
     await _arm_version(tenant_id, agent_id)
-    variant_id, arm_ref = await _running_arm(engine, tenant_id, agent_id, body=ARM_SCRIPT)
+    _variant_id, arm_ref = await _running_arm(engine, tenant_id, agent_id, body=ARM_SCRIPT)
 
-    claims = await _arm_claims(tenant_id, variant_id)
-    assert set(claims) == {source_id}
-    assert claims[source_id] in await engine.list_kb(arm_ref)
     assert FEES in engine._agents[arm_ref].system_prompt
 
 
 async def test_a_withdrawn_document_leaves_the_arm() -> None:
-    tenant_id, _agent_id, variant_id, arm_ref, engine = await _arm_test()
+    tenant_id, _agent_id, _variant_id, arm_ref, engine = await _arm_test()
     source_id = await _publish(tenant_id, "Fees", FEES)
-    handle = (await _arm_claims(tenant_id, variant_id))[source_id]
 
     async with tenant_session(tenant_id) as session:
-        assert await kb_service.withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
+        await kb_service.withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
 
-    assert await _arm_claims(tenant_id, variant_id) == {}
-    assert handle not in await engine.list_kb(arm_ref)
     assert FEES not in engine._agents[arm_ref].system_prompt
 
 
@@ -161,36 +127,6 @@ async def test_a_pinned_fact_reaches_the_arm() -> None:
     prompt = engine._agents[arm_ref].system_prompt
     assert QUICK_FACTS_HEADER in prompt and "Yes, within five kilometres." in prompt
     assert "Greet, then help." in prompt
-
-
-async def test_a_concluded_arm_gives_its_copies_back_and_is_not_targeted() -> None:
-    tenant_id, agent_id, variant_id, arm_ref, engine = await _arm_test()
-    first = await _publish(tenant_id, "Fees", FEES)
-    handle = (await _arm_claims(tenant_id, variant_id))[first]
-    async with tenant_session(tenant_id) as session:
-        experiment_id = (
-            await session.execute(
-                text("SELECT experiment_id FROM prompt_experiment_variants WHERE id = :v"),
-                {"v": variant_id},
-            )
-        ).scalar_one()
-
-    await experiments.conclude(
-        tenant_id=tenant_id,
-        agent_id=agent_id,
-        experiment_id=uuid.UUID(str(experiment_id)),
-        promote_label=None,
-        created_by=None,
-    )
-
-    assert await _arm_claims(tenant_id, variant_id) == {}
-    assert handle not in await engine.list_kb(arm_ref)
-    second = await _publish(tenant_id, "Hours", HOURS)
-    assert await _arm_claims(tenant_id, variant_id) == {}
-    async with tenant_session(tenant_id) as session:
-        targets = await kb_service.vendor_targets(session, tenant_id=tenant_id)
-    assert all(target.variant_id is None for target in targets)
-    assert second
 
 
 def test_an_arm_takes_the_agents_knowledge_sections_and_keeps_its_own_script() -> None:

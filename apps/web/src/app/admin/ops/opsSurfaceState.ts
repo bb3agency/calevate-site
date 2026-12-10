@@ -1,15 +1,14 @@
 import type {
   DeadLetterQueue,
   EngineDrift,
-  KbDrift,
   PlatformState,
 } from "@/lib/api/admin";
 
 /**
- * WHAT THIS SCREEN MAY KNOW ABOUT THE THREE SUMMARIES ON THE PLATFORM ROW.
+ * WHAT THIS SCREEN MAY KNOW ABOUT THE TWO SUMMARIES ON THE PLATFORM ROW.
  *
- * One subject, three readers, and the reason they are together is that they are the same
- * rule three times: loading is a skeleton, failure is a refusal, and neither is a number.
+ * One subject, two readers, and the reason they are together is that they are the same
+ * rule twice: loading is a skeleton, failure is a refusal, and neither is a number.
  */
 
 /**
@@ -68,33 +67,6 @@ export function engineDriftState(query: {
   // "The server did not send it" and "we could not read it" are the same fact to an
   // operator, and the panel says so instead of reporting an all-clear it never received.
   const drift: EngineDrift | undefined = query.data.engine_drift;
-  if (!drift) return { status: "unreadable" };
-  return { status: "read", drift };
-}
-
-/**
- * The knowledge-drift summary as this screen may know it. Three states and never a fourth,
- * `EngineDriftState`'s reason: "no agent's knowledge has drifted" and "we could not find
- * out whether any has" are OPPOSITE facts, and a `KbDrift | undefined` collapses them at
- * the first `??`.
- */
-export type KbDriftState =
-  | { status: "loading" }
-  | { status: "unreadable" }
-  | { status: "read"; drift: KbDrift };
-
-export function kbDriftState(query: {
-  data: PlatformState | undefined;
-  error: unknown;
-  isLoading: boolean;
-}): KbDriftState {
-  if (query.error) return { status: "unreadable" };
-  if (query.isLoading || !query.data) return { status: "loading" };
-  // Defended at runtime for `engineDriftState`'s reason: the field is required on the
-  // wire, so this cannot happen against a current server — it happens against an OLDER
-  // one, and mid-deploy is exactly when someone is on this screen. `read !== null` is TRUE
-  // for `undefined`, which is not a type error and is a blank panel.
-  const drift: KbDrift | undefined = query.data.kb_drift;
   if (!drift) return { status: "unreadable" };
   return { status: "read", drift };
 }

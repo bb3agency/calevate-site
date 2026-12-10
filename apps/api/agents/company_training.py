@@ -31,8 +31,7 @@ own calls (founder, 16 Nov 2026). An agent of a client with no training composes
 byte as before.
 
 A save reaches live agents through the live-apply seam (`queue_live_apply`, scope tenant), in
-the transaction that saved it, and is refused first if any agent's instructions would no
-longer fit the engine's box with it.
+the transaction that saved it.
 """
 
 from __future__ import annotations
@@ -40,15 +39,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, ClassVar, Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from calevate_shared.engine import AgentConfig
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.where_it_works import acting_where_it_works
-from apps.api.core.errors import ProblemError, ProblemExtension
+from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
 
@@ -100,7 +98,7 @@ class TrainingProposal:
     due_at: datetime | None
     reasons: tuple[str, ...]
     note: str | None
-    #: Failed: the refusal's code, `crashed`, `ungrounded`, `too_long`, or `stale` for a job
+    #: Failed: the refusal's code, `crashed`, `ungrounded`, or `stale` for a job
     #: that never wrote back.
     reason: str | None = None
 
@@ -115,8 +113,6 @@ class LastWrite:
     owner_edits_kept: int
     #: Owner's facts newer knowledge replaced, each as the owner had written it.
     superseded: tuple[str, ...]
-    #: It was shortened to fit beside the longest script.
-    shortened: bool
     #: Who wrote it when it was not the account's own model (D-127 G-6).
     disclosure: str | None
     #: What the material did not state well enough to write: business, offer, customers.
@@ -214,7 +210,6 @@ def _last_write(raw: Any) -> LastWrite | None:
         reasons=tuple(str(r) for r in raw.get("reasons") or ()),
         owner_edits_kept=int(raw.get("owner_edits_kept") or 0),
         superseded=tuple(str(s) for s in raw.get("superseded") or ()),
-        shortened=bool(raw.get("shortened")),
         disclosure=raw.get("disclosure"),
         missing=tuple(str(m) for m in raw.get("missing") or ()),
     )
@@ -434,170 +429,6 @@ async def save_overview(session: AsyncSession, tenant_id: UUID, value: str) -> s
     return overview
 
 
-class CompanyTrainingTooLong(ProblemExtension):
-    """What the training would push past the calling system's box, so the screen can link
-    straight to it. Exactly one of the three is set."""
-
-    code: ClassVar[str] = "company_training_too_long"
-    status: ClassVar[int] = 422
-
-    agent_id: UUID | None = None
-    inbound_line_id: UUID | None = None
-    campaign_id: UUID | None = None
-
-
-@dataclass(frozen=True)
-class Overflow:
-    """The first script the training would push past the engine's box, and by how much."""
-
-    over: int
-    detail: str
-    remediation: str
-    extension: CompanyTrainingTooLong
-
-
-async def overflow_of(session: AsyncSession, tenant_id: UUID, training: str) -> Overflow | None:
-    """The first agent, Inbound line or campaign whose instructions would no longer fit the
-    engine's box with `training`, or None. The published Inbound lines and the campaigns
-    holding an engine agent are measured too: each carries the training over its own script
-    (D-997, D-1003), and a save's live apply republishes them (`service.republish_lines`,
-    `republish_campaign_agents`), so a line the training pushes over the box would otherwise
-    fail there, after the save.
-
-    """
-    # Looked up at call time, so a test can stand in a smaller box for the save measure.
-    from apps.api.agents.prompt_size import measure_config, publish_config
-    from apps.api.engine import get_engine
-
-    found = await _job_overflow(session, tenant_id, training)
-    if found is not None:
-        return found
-    agents = (
-        await session.execute(
-            text(
-                "SELECT id, name FROM agents WHERE deleted_at IS NULL AND archived_at IS NULL "
-                "ORDER BY created_at, id"
-            )
-        )
-    ).all()
-    for agent_id, name in agents:
-        with await acting_where_it_works(session, agent_id=agent_id):
-            engine = get_engine()
-            try:
-                cfg = await publish_config(
-                    session,
-                    tenant_id=tenant_id,
-                    agent_id=agent_id,
-                    engine=engine,
-                    company_training=training,
-                )
-            except ProblemError:
-                # An agent with no script yet has nothing to measure; its first publish is
-                # measured with the training then.
-                continue
-            size = measure_config(cfg, engine)
-        if not size.fits:
-            return Overflow(
-                over=size.over,
-                detail=f"With this training, {name}'s instructions are {size.over:,} "
-                "characters too long for the calling system.",
-                remediation=(
-                    "Shorten the training, or move product and price details into "
-                    "Knowledge, which every agent searches."
-                ),
-                extension=CompanyTrainingTooLong(agent_id=agent_id),
-            )
-    return None
-
-
-async def _job_overflow(session: AsyncSession, tenant_id: UUID, training: str) -> Overflow | None:
-    """The Inbound lines and campaigns half of `overflow_of`: exactly the ones a save
-    republishes."""
-    from apps.api.agents.prompt_size import measure_config
-    from apps.api.agents.service import (
-        CAMPAIGN_HOLDING_STATUSES,
-        _load_agent,
-        campaign_config,
-        line_config,
-    )
-    from apps.api.engine import get_engine
-
-    jobs = (
-        await session.execute(
-            text(
-                "SELECT 'line' AS kind, id, agent_id, name, created_at FROM inbound_lines "
-                "WHERE archived_at IS NULL AND engine_agent_ref IS NOT NULL "
-                "AND published_at IS NOT NULL AND script IS NOT NULL "
-                "UNION ALL SELECT 'campaign', id, agent_id, name, created_at FROM campaigns "
-                "WHERE archived_at IS NULL AND engine_agent_ref IS NOT NULL "
-                "AND status = ANY(:holding) ORDER BY created_at, id"
-            ),
-            {"holding": list(CAMPAIGN_HOLDING_STATUSES)},
-        )
-    ).all()
-    agents: dict[UUID, Any] = {}
-    for kind, job_id, agent_id, name in (row[:4] for row in jobs):
-        with await acting_where_it_works(
-            session,
-            line_id=job_id if kind == "line" else None,
-            campaign_id=job_id if kind == "campaign" else None,
-        ):
-            if agent_id not in agents:
-                row = await _load_agent(session, tenant_id, agent_id)
-                agents[agent_id] = {**row, "company_training": training}
-            try:
-                if kind == "line":
-                    cfg = await line_config(
-                        session,
-                        tenant_id=tenant_id,
-                        line_id=job_id,
-                        agent=agents[agent_id],
-                    )
-                else:
-                    cfg = await campaign_config(
-                        session,
-                        tenant_id=tenant_id,
-                        campaign_id=job_id,
-                        agent=agents[agent_id],
-                    )
-            except ProblemError:
-                # Not publishable as it stands for another reason; that publish says why.
-                continue
-            size = measure_config(cfg, get_engine())
-        if not size.fits:
-            where = "Inbound line" if kind == "line" else "campaign"
-            return Overflow(
-                over=size.over,
-                detail=f"With this training, the script of the {where} {name} is "
-                f"{size.over:,} characters too long for the calling system.",
-                remediation=(
-                    f"Shorten the training or that {where}'s script, or move product and "
-                    "price details into Knowledge, which every agent searches."
-                ),
-                extension=(
-                    CompanyTrainingTooLong(inbound_line_id=job_id)
-                    if kind == "line"
-                    else CompanyTrainingTooLong(campaign_id=job_id)
-                ),
-            )
-    return None
-
-
-async def _refuse_if_any_agent_overflows(
-    session: AsyncSession, tenant_id: UUID, training: str
-) -> None:
-    """Refuse a training with which some script would no longer fit the engine's box, naming
-    it, before anything is stored or sent."""
-    found = await overflow_of(session, tenant_id, training)
-    if found is not None:
-        raise ProblemError.business_rule(
-            "company_training_too_long",
-            found.detail,
-            remediation=found.remediation,
-            extensions=found.extension,
-        )
-
-
 async def _locked(session: AsyncSession, tenant_id: UUID) -> Any:
     """The row, locked after the client's live-apply lock, the order every writer of it takes
     (`live_apply.lock_tenant_target`)."""
@@ -634,7 +465,6 @@ async def save_training(
             "that one.",
         )
     training = _clean(value, limit=TRAINING_MAX, field="training")
-    await _refuse_if_any_agent_overflows(session, tenant_id, training)
     version = (
         await session.execute(
             text(
@@ -661,15 +491,13 @@ async def save_written(
 ) -> int | None:
     """Pip's save: live at once, and only over the version it was written from. Returns the
     new version, or None when the owner saved in between (their text is never overwritten by
-    a rewrite of what they had before). Refused like the owner's save when a script would no
-    longer fit the engine's box."""
+    a rewrite of what they had before)."""
     from apps.api.agents.live_apply import queue_live_apply
 
     row = await _locked(session, tenant_id)
     if int(row.version) != base_version:
         return None
     cleaned = _clean(training, limit=TRAINING_MAX, field="training")
-    await _refuse_if_any_agent_overflows(session, tenant_id, cleaned)
     version = (
         await session.execute(
             text(
@@ -700,12 +528,10 @@ __all__ = [
     "WRITE_MAX_WAIT_S",
     "WRITE_REASONS",
     "LastWrite",
-    "Overflow",
     "Training",
     "TrainingProposal",
     "clear_proposal",
     "live_text",
-    "overflow_of",
     "owner_edited",
     "proposal_of",
     "read_training",

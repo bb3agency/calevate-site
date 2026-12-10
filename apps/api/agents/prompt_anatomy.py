@@ -28,7 +28,6 @@ from apps.api.agents import prompt_size
 from apps.api.agents.reconciliation import HolderKind, route_holder
 from apps.api.core.errors import ProblemError
 from apps.api.engine.publish_view import PublishView, publish_view
-from apps.api.kb.service import HeldDocument, held_documents
 
 #: Who writes a layer: the platform's code, the client's script, or the engine on each call.
 LayerOwner = Literal["platform", "client", "per_call"]
@@ -165,8 +164,6 @@ class HolderAnatomy:
     #: Whether a publish now would send something else; None when the last publish recorded
     #: nothing to compare with.
     changed_since_publish: bool | None
-    documents_total: int
-    documents: tuple[HeldDocument, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,19 +224,6 @@ def _layers(cfg: AgentConfig) -> tuple[AnatomyLayer, ...]:
     )
 
 
-async def _documents(
-    session: AsyncSession, agent_id: UUID, kind: HolderKind, holder_id: UUID | None
-) -> tuple[int, tuple[HeldDocument, ...]]:
-    return await held_documents(
-        session,
-        agent_id=agent_id,
-        variant_id=holder_id if kind == "arm" else None,
-        test_copy=kind == "test_copy",
-        inbound_line_id=holder_id if kind == "line" else None,
-        campaign_id=holder_id if kind == "campaign" else None,
-    )
-
-
 async def read_anatomy(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, engine: VoiceEngine
 ) -> AgentAnatomy:
@@ -269,7 +253,6 @@ async def read_anatomy(
     out: list[HolderAnatomy] = []
     for route, kind, holder_id, business_only in held[:MAX_HOLDERS]:
         name, status = await _name_and_status(session, agent, kind, holder_id, business_only)
-        total, documents = await _documents(session, agent_id, kind, holder_id)
         published = _published(route)
         try:
             cfg = await holder_config(
@@ -312,8 +295,6 @@ async def read_anatomy(
                 refused=refusal,
                 published=published,
                 changed_since_publish=changed,
-                documents_total=total,
-                documents=documents,
             )
         )
     return AgentAnatomy(holders=tuple(out), more_holders=max(len(held) - MAX_HOLDERS, 0))

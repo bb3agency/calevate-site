@@ -35,7 +35,7 @@ on the script as it was read (a line's `version`, a campaign's script itself, wh
 version), under the holder's row lock, so an owner's save made while Pip wrote wins and its
 own pass follows.
 The save is the holder's own column write, not `save_script`, because that would queue this
-pass again; the length check it makes (`script_builder.refuse_job_if_too_long`) is made here.
+pass again.
 A live line or a campaign holding its engine agent is then put live, as an owner's save is.
 
 Metered as a script draft (hard rule 7), in the transaction that saves.
@@ -748,10 +748,7 @@ async def _save(
     digest: str,
 ) -> str:
     """Meter, then save the outcomes onto the script as it was read, with the record of what
-    Pip wrote: `saved`, `stale` (the script changed meanwhile; its own pass follows) or
-    `too_long`."""
-    from apps.api.agents import script_builder
-
+    Pip wrote: `saved` or `stale` (the script changed meanwhile; its own pass follows)."""
     kind, table = holder.kind, table_of(holder.kind)
     feature = crm_assist.ASSIST_FEATURE_SCRIPT_DRAFT
     written = answer.value
@@ -772,18 +769,6 @@ async def _save(
         await session.execute(
             text(f"SELECT 1 FROM {table} WHERE id = :h FOR UPDATE"), {"h": holder.id}
         )
-        try:
-            async with session.begin_nested():
-                await script_builder.refuse_job_if_too_long(
-                    session, kind=kind, tenant_id=tenant_id, job_id=holder.id, script=script
-                )
-        except ProblemError as refused:
-            log.info("step_outcomes_too_long", extra={"kind": kind, "reason": refused.code})
-            await session.execute(text(_REMEMBER_SQL[kind]), _remember(digest, holder.id))
-            await agent_pass.finish(
-                session, SLOTS[kind], tenant_id=tenant_id, row_id=holder.id, state="failed"
-            )
-            return "too_long"
         if kind == "campaign":
             stored = await session.execute(
                 text(

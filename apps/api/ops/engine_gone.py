@@ -50,7 +50,6 @@ _LEFT_SQL: Final = text(
     "+ (SELECT count(*) FROM campaigns WHERE engine_agent_ref ~ :mine AND archived_at IS NULL "
     "AND status IN ('running', 'paused')), "
     "(SELECT count(*) FROM engine_agent_routes WHERE engine = :engine AND active), "
-    "(SELECT count(*) FROM engine_kb_routes WHERE engine = :engine), "
     "(SELECT count(*) FROM phone_numbers WHERE provider = :provider AND released_at IS NULL)"
 )
 
@@ -58,7 +57,6 @@ _CLOSE_ROUTES: Final = text(
     "UPDATE engine_agent_routes SET active = false, updated_at = now() "
     "WHERE engine = :engine AND active"
 )
-_CLOSE_DOCUMENTS: Final = text("DELETE FROM engine_kb_routes WHERE engine = :engine")
 _CLOSE_NUMBERS: Final = text(
     "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, updated_at = now() "
     "WHERE provider = :provider AND released_at IS NULL"
@@ -88,7 +86,6 @@ class Left:
     working: int = 0
     #: Engine agents, those working included.
     routes: int = 0
-    documents: int = 0
     numbers: int = 0
 
     def __add__(self, other: Left) -> Left:
@@ -205,7 +202,6 @@ async def close_records(
             # Asked again here: an agent moved back since the count above keeps its calls.
             _refuse_if_working(label, await _left_in(session, engine))
             routes = rowcount_of(await session.execute(_CLOSE_ROUTES, params))
-            documents = rowcount_of(await session.execute(_CLOSE_DOCUMENTS, params))
             numbers = rowcount_of(await session.execute(_CLOSE_NUMBERS, params))
             for forget in _FORGET:
                 await session.execute(forget, params)
@@ -221,7 +217,7 @@ async def close_records(
                     ip=ip,
                     summary={"numbers": numbers, "reason": "engine_gone", "last": str(knowingly)},
                 )
-        closed += Left(routes=routes, documents=documents, numbers=numbers)
+        closed += Left(routes=routes, numbers=numbers)
     log.warning(
         "engine_records_closed",
         extra={"engine": engine, "routes": closed.routes, "numbers": closed.numbers},

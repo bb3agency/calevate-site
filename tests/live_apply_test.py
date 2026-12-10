@@ -251,7 +251,7 @@ async def test_a_refusal_no_retry_can_fix_is_recorded_and_alarmed(
     monkeypatch.setattr(worker, "alert", lambda stage, code, **kw: alarms.append((code, kw)))
 
     async def refused(**_: Any) -> Any:
-        raise ProblemError.business_rule("engine_prompt_too_long", "The script is too long.")
+        raise ProblemError.business_rule("engine_opening_required", "No opening line.")
 
     monkeypatch.setattr(worker, "converge_agent", refused)
     run_id = await _queue(tenant_id)
@@ -259,7 +259,7 @@ async def test_a_refusal_no_retry_can_fix_is_recorded_and_alarmed(
 
     run = await _run(run_id)
     assert (run.status, run.applied, run.failed, run.retrying) == ("done", 0, 1, 0)
-    assert run.failures[0]["code"] == "engine_prompt_too_long"
+    assert run.failures[0]["code"] == "engine_opening_required"
     assert run.failures[0]["agent_id"] == str(agent_id)
     assert run.failures[0]["agent_name"]
     assert [code for code, _ in alarms] == ["live_apply_agent_failed"]
@@ -286,7 +286,7 @@ async def test_a_line_the_platform_refused_is_recorded_not_counted_applied(
         )
 
     async def refused(_session: Any, *, tenant_id: uuid.UUID, line_id: uuid.UUID) -> str:
-        raise ProblemError.business_rule("engine_prompt_too_long", "The script is too long.")
+        raise ProblemError.business_rule("engine_opening_required", "No opening line.")
 
     monkeypatch.setattr(agents_service, "publish_line", refused)
     monkeypatch.setattr(agents_service, "alert", lambda *_a, **_kw: None)
@@ -296,7 +296,7 @@ async def test_a_line_the_platform_refused_is_recorded_not_counted_applied(
 
     run = await _run(run_id)
     assert (run.status, run.applied, run.failed) == ("done", 0, 1)
-    assert run.failures[0]["code"] == "engine_prompt_too_long"
+    assert run.failures[0]["code"] == "engine_opening_required"
     assert run.failures[0]["agent_id"] == str(agent_id)
 
 

@@ -10,7 +10,6 @@ Run: `make conformance` (or `uv run pytest -m conformance`).
 
 from __future__ import annotations
 
-import hashlib
 import json
 import uuid
 from collections.abc import Callable
@@ -34,7 +33,6 @@ from calevate_shared.engine import (
     EngineCapabilities,
     ExecutionSnapshot,
     HandoffSpec,
-    KBSourceRef,
     ModelConfig,
     NumberSearch,
     NumberSeries,
@@ -177,7 +175,7 @@ AGENT_HOSTING_VALUES: tuple[AgentHosting, ...] = AgentHosting.__args__  # type: 
 #:
 #: On that shape an account HAS agents whether or not our API client made them — they are
 #: programs deployed from a repository — so a clause that needs a ref cannot get one from
-#: `create_agent`, which refuses. `FakeEngine`'s call and knowledge-base methods are keyed on
+#: `create_agent`, which refuses. `FakeEngine`'s call methods are keyed on
 #: whatever ref they are given.
 DEPLOYED_AGENT_REF = "agent_deployed"
 
@@ -686,8 +684,8 @@ async def test_delete_agent_removes_exactly_the_agent_it_names_and_is_idempotent
     THREE PROPERTIES, and each of them is a way an adapter can be wrong:
 
     1. **It really removes.** Observed through `get_agent` rather than through the delete's
-       own return value, for `detach_kb`'s reason: an adapter that accepts the call and
-       does nothing satisfies a `assert await engine.delete_agent(ref) is None` perfectly.
+       own return value: an adapter that accepts the call and does nothing satisfies a
+       `assert await engine.delete_agent(ref) is None` perfectly.
     2. **It removes the one it NAMES.** Two agents are created and one is deleted. A
        delete that took the account down with it, or that addressed the last-written agent
        instead of the argument, passes property 1 alone — and the compensator runs while a
@@ -739,61 +737,6 @@ async def test_delete_agent_removes_exactly_the_agent_it_names_and_is_idempotent
     # Property 3: the postcondition is already satisfied, so this must not raise.
     await engine.delete_agent(doomed)
     await engine.delete_agent("agent_this_engine_never_created")
-
-
-async def test_agent_read_back_answers_or_declines_the_kb_reference_question(
-    engine: VoiceEngine,
-) -> None:
-    """D-41's dangling handle, and the right to say "I cannot tell" (gate 8).
-
-    `detach_kb` deletes the knowledge base. Whether the AGENT stops referencing it is a
-    fact about a different object, and `list_kb` — the account's KB list — cannot answer
-    it. If the reference survives, `detach_kb` is a delete PLUS an agent update, and every
-    publish that did only the delete left the agent pointing at knowledge that is gone.
-
-    Two answers are conformant and one is not. An adapter that can locate the agent's
-    reference field must report it accurately (`knowledge_base_refs_readable=True`, and
-    the attached handle really appears). An adapter that cannot must say
-    `knowledge_base_refs_readable=False` — the position of an adapter whose vendor
-    publishes nothing saying the agent object carries a KB reference or what it is called.
-    What is forbidden is the third answer: an empty list presented as knowledge, which
-    would close D-41 with "nothing dangles" on no evidence at all.
-    """
-    if not engine.capabilities.knowledge_base:
-        # D-41 is a question about an engine-side knowledge base. On an engine that has
-        # none there is no dangling handle to ask about, and the clause that DOES apply
-        # is `test_an_engine_without_a_knowledge_base_refuses_all_three_kb_methods`.
-        return
-    if not engine.capabilities.hosts_agents():
-        # D-41's OTHER precondition: the question is "does the AGENT still reference the
-        # handle", and an engine that holds no agent record of ours has no object to ask.
-        # `get_agent` refuses by name there rather than answering `readable=False`.
-        return
-    cfg = _agent_config(engine)
-    ref = await engine.create_agent(cfg)
-    handle = await engine.attach_kb(
-        ref, _kb_source("kb_readback", "Fees", "A consultation costs 500."), agent=cfg
-    )
-    snapshot = await engine.get_agent(ref)
-
-    if not snapshot.knowledge_base_refs_readable:
-        # The declared "cannot tell". It must be declared consistently: a snapshot that
-        # says unreadable and still hands over refs is claiming both.
-        assert snapshot.references_kb(handle) is None
-        assert not snapshot.knowledge_base_refs
-        return
-
-    assert snapshot.references_kb(handle) is True, (
-        "the adapter claims it can read the agent's knowledge references, and the source "
-        "just attached to this agent is not among them — so a dangling handle would be "
-        "just as invisible"
-    )
-    await engine.detach_kb(ref, handle, agent=cfg)
-    after = await engine.get_agent(ref)
-    assert after.references_kb(handle) is False, (
-        "the agent still references the detached knowledge base (D-41): `detach_kb` is a "
-        "delete PLUS an agent update on this engine, and publish must do both"
-    )
 
 
 async def test_outbound_call_returns_a_handle(engine: VoiceEngine) -> None:
@@ -1432,223 +1375,6 @@ async def test_a_status_that_is_not_even_a_string_is_not_a_success(engine: Voice
         )
 
 
-#: The smallest thing that is unambiguously a PDF. The conformance stub asserts the file
-#: part starts with it, which is what stops an adapter passing the KB clauses while
-#: uploading the approved TEXT — the exact body shape D-354 found on the wire.
-#:
-#: Rendering a real one here would put a document format in the conformance suite, which
-#: is the sibling module's job and nobody else's. What this fixture stands for is "the
-#: publisher handed us bytes", and the bytes only have to be recognisable.
-_STUB_PDF = b"%PDF-1.4\n% conformance fixture, not a rendering\n%%EOF\n"
-
-
-def _kb_source(kb_id: str, title: str, text: str) -> KBSourceRef:
-    """One approved source as the publisher hands it over: text AND a rendered document.
-
-    Both, always. An engine that ingests text reads `text`; one that ingests files reads
-    `document`; and a clause that supplied only one of them would silently exempt half
-    the adapters from the half of the contract that applies to them.
-    """
-    return KBSourceRef(
-        kb_id=kb_id,
-        title=title,
-        text=text,
-        document=_STUB_PDF,
-        content_sha256=hashlib.sha256(_STUB_PDF).hexdigest(),
-    )
-
-
-async def test_attach_kb_accepts_our_source_ref_and_returns_a_handle(
-    engine: VoiceEngine,
-) -> None:
-    """Under BYOK the KB is not a model slot (D-33) — it is a document push, and the
-    approval gate stays ours.
-
-    The handle is the load-bearing part. The engine names its own copy of the document;
-    an adapter that pushes text and returns nothing has attached something that can
-    never be taken back, and "publish v2" becomes "add v2 next to v1".
-    """
-    if not engine.capabilities.knowledge_base:
-        return  # covered instead by the refusal clause for KB-less engines
-    cfg = _agent_config(engine)
-    ref = await _agent_ref(engine, cfg)
-    handle = await engine.attach_kb(
-        ref, _kb_source("kb_1", "Clinic hours", "Mon-Sat 9am-8pm"), agent=cfg
-    )
-    assert isinstance(handle, str) and handle, "an attached source must be addressable"
-
-
-async def test_a_text_only_knowledge_base_refuses_a_source_with_no_text(
-    engine: VoiceEngine,
-) -> None:
-    """`kb_text_only` is a promise the publisher acts on: it skips a source with no text
-    rather than attaching it. The adapter must keep the same promise, refusing such a
-    source by name and leaving the agent holding nothing new, or a caller that skipped
-    the check would put a blank document named after the client's file on their agent.
-
-    The other answer is exercised too: an engine that keeps the document holds the same
-    text-less source, because the file is what it ingests.
-    """
-    if not engine.capabilities.knowledge_base:
-        return  # covered instead by the refusal clause for KB-less engines
-    cfg = _agent_config(engine)
-    ref = await _agent_ref(engine, cfg)
-    before = set(await engine.list_kb(ref))
-    textless = _kb_source("kb_textless", "Menu", "  \n\n ")
-    assert engine.capabilities.kb_can_hold(textless.text) is not engine.capabilities.kb_text_only
-    if not engine.capabilities.kb_text_only:
-        handle = await engine.attach_kb(ref, textless, agent=cfg)
-        assert handle in set(await engine.list_kb(ref))
-        return
-    refusal: Exception | None = None
-    try:
-        await engine.attach_kb(ref, textless, agent=cfg)
-    except Exception as exc:
-        refusal = exc
-    assert getattr(refusal, "code", None) == "engine_kb_text_empty", (
-        "a text-only knowledge base accepted, or refused without naming why, a source with no text"
-    )
-    assert set(await engine.list_kb(ref)) == before, "the refused source left a document"
-
-
-async def test_detach_kb_actually_removes_exactly_the_source_it_names(
-    engine: VoiceEngine,
-) -> None:
-    """The clause that makes `detach_kb` mean something.
-
-    What breaks without it: FLOWS §7 says publishing a version supersedes the previous
-    one, and rollback reactivates a prior version. Both are OUR bookkeeping. What the
-    caller hears is whatever the ENGINE holds — so if `detach_kb` is a no-op, a client
-    approves v2 and the agent goes on quoting v1's prices, with every one of our screens
-    reporting success. That is the approval gate failing at the only point it exists to
-    protect, and no test above this one can see it: `attach_kb` still returned, the
-    tables still flipped, the publish still 200'd.
-
-    So the removal is observed, never assumed. `list_kb` is read BEFORE and AFTER, and
-    the two handles make it a real test rather than a smoke test: an adapter whose
-    `detach_kb` does nothing fails on the first assertion, and one that responds by
-    wiping the agent's whole knowledge base fails on the second — a KB that empties
-    itself on every publish is the same outage as a KB that never shrinks, arriving
-    from the other side.
-    """
-    if not engine.capabilities.knowledge_base:
-        return  # covered instead by the refusal clause for KB-less engines
-    cfg = _agent_config(engine)
-    ref = await _agent_ref(engine, cfg)
-    superseded = await engine.attach_kb(
-        ref, _kb_source("kb_detach_v1", "Fees", "A consultation costs 500."), agent=cfg
-    )
-    kept = await engine.attach_kb(
-        ref, _kb_source("kb_detach_other", "Parking", "Parking is free."), agent=cfg
-    )
-    assert superseded != kept, "two sources must not share one handle — one cannot be removed"
-    assert {superseded, kept} <= set(await engine.list_kb(ref)), (
-        "an attached source must be visible to `list_kb`, or a detach can never be proven"
-    )
-
-    await engine.detach_kb(ref, superseded, agent=cfg)
-
-    remaining = await engine.list_kb(ref)
-    assert superseded not in remaining, (
-        "`detach_kb` returned without removing anything — the superseded version is "
-        "still what the agent answers from"
-    )
-    assert kept in remaining, "detach removed a source it was not asked to remove"
-
-
-async def test_the_account_listing_sees_what_no_agent_references(
-    engine: VoiceEngine,
-) -> None:
-    """`list_account_kb` must see an object `list_kb` cannot — that is its whole job.
-
-    D-519. Every failure this feature can suffer leaves the same residue: an object the
-    ACCOUNT holds that no agent references — a create whose response was lost, a crash
-    between the upload and the agent write, a COMMIT that failed after a successful
-    attach, a cleanup that itself failed, an agent deleted while it still referenced
-    knowledge. `list_kb` reads the AGENT, so every one of those is invisible to it, and
-    an adapter that answered this method from the agent's own references would pass every
-    other clause in this file while making the orphan report structurally incapable of
-    finding anything.
-
-    Staged with the one such state a conformance test can produce without breaking the
-    transport: an agent is deleted while it still holds an attached document. WHAT
-    HAPPENS TO THE VENDOR'S OBJECT THEN IS UNKNOWN on the primary engine and is
-    OPERATIONS §2 gate 43f, so this clause asserts NEITHER branch — it asserts the
-    property that is true under both: whatever the account still holds, this method
-    reports, and it never reports an object as attached to an agent that is gone.
-    """
-    if not engine.capabilities.knowledge_base:
-        return  # covered instead by the refusal clause for KB-less engines
-    cfg = _agent_config(engine)
-    ref = await _agent_ref(engine, cfg)
-    handle = await engine.attach_kb(
-        ref, _kb_source("kb_account", "Fees", "A consultation costs 500."), agent=cfg
-    )
-
-    listing = await engine.list_account_kb()
-    assert listing.complete, "the account listing was truncated on an account with one object"
-    assert handle in {obj.handle for obj in listing.objects}, (
-        "an attached document is not in the account listing, so the orphan report can "
-        "never see one that stops being attached"
-    )
-
-    await engine.delete_agent(ref)
-
-    assert handle not in set(await _kb_of_deleted_agent(engine, ref)), (
-        "a deleted agent still references the knowledge it held"
-    )
-    # THE ACCOUNT LISTING MUST STILL ANSWER, and that is the assertion. Whether the object
-    # survived its agent is the vendor's business and neither branch is asserted; what is
-    # refused is an adapter that answers this method FROM the agent — such an adapter
-    # raises here (the agent is a phantom) or reports an empty account, and either way the
-    # orphan report can never see the residue it exists for.
-    final = await engine.list_account_kb()
-    assert final.complete, "the account listing stopped being answerable once an agent went"
-
-
-async def _kb_of_deleted_agent(engine: VoiceEngine, ref: str) -> list[str]:
-    """What `list_kb` says about an agent that no longer exists: nothing, or a refusal.
-
-    Both are correct — the Protocol lets `get_agent` raise on a phantom — and the caller
-    above needs the distinction flattened, because its subject is the ACCOUNT listing.
-    """
-    try:
-        return await engine.list_kb(ref)
-    except Exception:
-        return []
-
-
-async def test_a_detach_that_did_not_happen_is_reported_rather_than_swallowed(
-    engine: VoiceEngine,
-) -> None:
-    """The second half of the same promise, aimed at the adapter that means well.
-
-    `try: delete() except: pass` passes the clause above (it does remove things when the
-    vendor is up) and is still the bug: when the engine is down or the handle is stale,
-    it reports success for a removal that never happened, and the publisher — whose very
-    next act is to attach the replacement — has no way to know. An unknown handle is the
-    one case a test can stage without breaking the transport, so it stands in for the
-    whole class: a detach the adapter cannot show it performed must raise.
-
-    An adapter whose vendor deletes idempotently satisfies this by reading the handle
-    back before or after (Bolna documents `GET /knowledgebase/{rag_id}` for exactly
-    that) — the contract asks for evidence, not for a particular status code.
-    """
-    if not engine.capabilities.knowledge_base:
-        return  # covered instead by the refusal clause for KB-less engines
-    cfg = _agent_config(engine)
-    ref = await _agent_ref(engine, cfg)
-    reported: Exception | None = None
-    try:
-        await engine.detach_kb(ref, "kb_this_engine_never_issued", agent=cfg)
-    except Exception as exc:  # adapters raise our ProblemError; the type is theirs
-        reported = exc
-    assert reported is not None, (
-        "detaching a handle this engine never issued was reported as a success — "
-        "the caller cannot distinguish a removal from a silent no-op"
-    )
-
-
 async def test_the_voice_catalogue_comes_from_the_engine_or_is_refused_by_name(
     engine: VoiceEngine,
 ) -> None:
@@ -1661,8 +1387,8 @@ async def test_the_voice_catalogue_comes_from_the_engine_or_is_refused_by_name(
     sarvam". A capability that the suite does not exercise is worse than none, so every
     adapter that says its TTS leg is ours has to be able to produce the list.
 
-    An engine that DICTATES its voices must refuse rather than answer an empty listing, for
-    `list_account_kb`'s reason: `[]` is a positive claim that the account offers no voices,
+    An engine that DICTATES its voices must refuse rather than answer an empty listing:
+    `[]` is a positive claim that the account offers no voices,
     and "that question does not apply here" is a different answer the caller must notice —
     `agents/voices.voice_selection_capability` branches on exactly that difference.
     """
@@ -1859,20 +1585,18 @@ async def test_a_byok_leg_that_can_be_read_back_holds_what_we_sent(
     applied to the setting that decides what a caller actually hears.
 
     **AN ADAPTER THAT CLAIMS A LEG IS OURS MUST BE ABLE TO READ THAT LEG BACK**, and
-    that is stricter than the `knowledge_base_refs_readable` tri-state on purpose. This
+    that is stricter than the prompt's `_readable` tri-state on purpose. This
     clause was written the weaker way first — `models_readable=False` excused everything —
     and a deliberate sabotage walked straight through it: an adapter declaring BYOK TTS
     on an engine that dictates its voices, silently dropping our voice, and declining to
     report what it holds, passed every clause in this suite. That is precisely the
     "confident wrong answer" the descriptor is supposed to make impossible.
 
-    Why the stricter rule is fair, where the KB one is not: a vendor may genuinely have no
-    field for "which knowledge base does this agent reference" — D-41 exists because
-    nobody can say whether Bolna's agent object carries one. But a vendor that lets us
-    CHOOSE a model or a voice necessarily holds that choice; it is the agent's
-    configuration. So "we set it and cannot see it" is a claim about our adapter's reading,
-    not about the vendor's model, and BYOK asserted on faith is exactly what a caller must
-    not be able to hear the consequences of on a live line.
+    Why the stricter rule is fair: a vendor that lets us CHOOSE a model or a voice
+    necessarily holds that choice; it is the agent's configuration. So "we set it and cannot
+    see it" is a claim about our adapter's reading, not about the vendor's model, and BYOK
+    asserted on faith is exactly what a caller must not be able to hear the consequences of
+    on a live line.
 
     An adapter with no BYOK leg at all is exempt: there is nothing of ours to read back.
     """
@@ -2136,45 +1860,6 @@ async def test_the_llm_leg_round_trips_its_provider_and_endpoint(engine: VoiceEn
         )
 
 
-async def test_an_engine_without_a_knowledge_base_refuses_all_three_kb_methods(
-    engine: VoiceEngine,
-) -> None:
-    """`knowledge_base=False` must mean a refusal, never an empty success.
-
-    `list_kb` is the dangerous one and the reason this clause names all three. An empty
-    list is a POSITIVE claim that the agent holds no documents, and
-    `kb/service._reconcile_engine_state` reads exactly that claim to decide whether the
-    engine is serving text our rows cannot account for. An engine with no knowledge base
-    answering `[]` is therefore not merely unhelpful — it tells the publish path that
-    everything is accounted for, every single time, which is the strongest possible
-    "carry on" from a component that was never asked the question.
-    """
-    if engine.capabilities.knowledge_base:
-        return
-    cfg = _agent_config(engine)
-    ref = await _agent_ref(engine, cfg)
-    source = _kb_source("kb_absent", "Fees", "A consultation costs 500.")
-    for label, call in (
-        ("attach_kb", lambda: engine.attach_kb(ref, source, agent=cfg)),
-        ("detach_kb", lambda: engine.detach_kb(ref, "kb_anything", agent=cfg)),
-        ("list_kb", lambda: engine.list_kb(ref)),
-        ("list_account_kb", engine.list_account_kb),
-    ):
-        refusal: Exception | None = None
-        try:
-            await call()
-        except Exception as exc:
-            refusal = exc
-        assert refusal is not None, (
-            f"`{label}` succeeded on an engine that declares no knowledge base — the "
-            "publish path would record knowledge as live that no engine is serving"
-        )
-        assert getattr(refusal, "capability", None) == "knowledge_base", (
-            f"`{label}` refused without naming the capability, so an operator cannot "
-            "tell an absent knowledge base from a knowledge base that is down"
-        )
-
-
 async def test_the_llm_credential_seam_matches_the_declaration_either_way(
     engine: VoiceEngine,
 ) -> None:
@@ -2288,8 +1973,7 @@ async def test_transfer_matches_the_declaration_either_way(engine: VoiceEngine) 
         # silence while the console reports an escalation. An adapter that can really
         # transfer can therefore be required to FAIL one: a call this engine does not
         # hold. Exactly the shape `test_a_claimed_verification_method_actually_rejects_
-        # somebody` uses for webhook methods, and the reason `detach_kb` may not swallow
-        # an unknown handle.
+        # somebody` uses for webhook methods.
         unknown: Exception | None = None
         try:
             await engine.transfer("call_this_engine_never_placed", "+919000000000", warm=False)

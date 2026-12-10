@@ -221,26 +221,17 @@ async def save_script(
     expected_digest: str | None = None,
 ) -> None:
     """The owner's edit, a reviewed Pip draft they kept, or a pass's write, kept as a version
-    under `author` (`script_history`). Measured as the campaign's own
-    engine agent Start sends, its notes included (`script_builder.refuse_job_if_too_long`),
-    so Start can never be refused for its length. Pip repairs any line the script checks
+    under `author` (`script_history`). Pip repairs any line the script checks
     fault once the owner stops saving (`agents/script_heal`).
 
     `expected_digest` is the `script_digest` the editor opened, checked under the row lock: a
     save landed since (another person's, or one of Pip's passes) is refused, never written
     over. None for the platform's own writes, which make their own check."""
-    from apps.api.agents import script_builder, script_heal
+    from apps.api.agents import script_heal
 
     row = await _campaign_row(session, campaign_id, lock=True)
     if expected_digest is not None and str(row.script_digest) != expected_digest:
         raise script_history.script_changed_elsewhere()
-    await script_builder.refuse_job_if_too_long(
-        session,
-        kind="campaign",
-        tenant_id=UUID(str(row.tenant_id)),
-        job_id=campaign_id,
-        script=script,
-    )
     await session.execute(
         text(
             "UPDATE campaigns SET script = CAST(:s AS jsonb), "

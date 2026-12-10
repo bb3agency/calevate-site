@@ -1,9 +1,8 @@
-"""A client with a written script published to an engine whose knowledge base is per engine
-agent, text only, and fetches a link itself, for tests of what the knowledge paths send it
-(`kb.service.publish_source`, `kb.service.converge_agent_knowledge`, `kb.agent_view`).
+"""A client with a written script published to the fake engine, for tests of the knowledge
+paths (`kb.service.publish_source`, `kb.service.catch_up_agent`).
 
-The engine is the fake under its own name, so `get_engine()` answers it while `_selected` is
-open and its routes are recorded as `fake`.
+`get_engine()` answers the fake while `_selected` is open, and its routes are recorded as
+`fake`.
 """
 
 from __future__ import annotations
@@ -15,46 +14,13 @@ from apps.api.agents.service import publish_agent
 from apps.api.agents.t0_block import T0_HEADER
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
-from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES, FakeEngine
-from calevate_shared.engine import AgentConfig, EngineAgentRef, EngineKBRef, KBSourceRef
+from apps.api.engine.fake import FakeEngine
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.hosted_voice_fakes import selected as _selected
 
 FACTS = f"{T0_HEADER}\nHours: mon 09:30-18:00; sun closed\nService: Root canal - Rs 8000"
 SCRIPT = f"[IDENTITY] Sunrise Clinic receptionist\n{FACTS}\n[TASK FLOW]\nGreet, then book.\n"
-
-#: A knowledge base that takes pasted text or a page address and no file.
-TEXT_ONLY_KB = DEFAULT_FAKE_CAPABILITIES.model_copy(
-    update={"kb_text_only": True, "kb_fetches_url": True}
-)
-
-
-class _KbEngine(FakeEngine):
-    """Records what each attach and detach was handed."""
-
-    def __init__(self) -> None:
-        super().__init__(capabilities=TEXT_ONLY_KB)
-        #: (title, text) of every document attached.
-        self.attached: list[tuple[str, str]] = []
-        self.detached: list[str] = []
-        #: Every page posted as an address, refused or not.
-        self.linked: list[str] = []
-
-    async def attach_kb(
-        self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
-    ) -> EngineKBRef:
-        if source.source_url:
-            self.linked.append(source.source_url)
-        handle = await super().attach_kb(ref, source, agent=agent)
-        self.attached.append((source.title, source.text))
-        return handle
-
-    async def detach_kb(
-        self, ref: EngineAgentRef, kb: EngineKBRef, *, agent: AgentConfig | None = None
-    ) -> None:
-        await super().detach_kb(ref, kb, agent=agent)
-        self.detached.append(kb)
 
 
 async def _agent(script: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -100,8 +66,6 @@ async def _publish(tenant_id: uuid.UUID, agent_id: uuid.UUID, engine: FakeEngine
 __all__ = [
     "FACTS",
     "SCRIPT",
-    "TEXT_ONLY_KB",
-    "_KbEngine",
     "_agent",
     "_publish",
     "_selected",

@@ -586,8 +586,7 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
     left_out = _left_out(fields, named) if details else _restating(fields)
     if left_out is None:
         return out[:MAX_FIELD_SUGGESTIONS]
-    # First, so "Accept all" takes the old details away before it adds the new ones: the
-    # list is measured against the engine's box at every save (`notes.save_notes`).
+    # First, so "Accept all" takes the old details away before it adds the new ones.
     return [left_out, *out[: MAX_FIELD_SUGGESTIONS - 1]]
 
 

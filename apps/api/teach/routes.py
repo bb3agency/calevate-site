@@ -90,7 +90,7 @@ class KnownItemOut(Strict):
 class PinnedNotYetOut(Strict):
     agent_id: UUID
     agent_name: str
-    #: `waiting_put_live` · `too_long` · `on_the_way`.
+    #: `waiting_put_live` · `on_the_way`.
     reason: str
     sentence: str
 

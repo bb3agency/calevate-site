@@ -659,34 +659,12 @@ def is_permanent(exc: BaseException) -> bool:
     )
 
 
-def failure_detail(exc: BaseException) -> dict[str, Any]:
-    """Counts a failure record keeps beside its code: for a script over the engine's box,
-    how long it is, the limit and its longest sections; for first words over the ceiling,
-    how long they are and the limit. Never text (hard rule 6)."""
-    from apps.api.agents.engine_limits import OpeningTooLongError, PromptTooLongError
-    from apps.api.agents.prompt_size import as_dict
-
-    if isinstance(exc, OpeningTooLongError):
-        return {
-            "total_chars": exc.length,
-            "limit_chars": exc.cap,
-            "over_chars": exc.length - exc.cap,
-        }
-    return as_dict(exc.size) if isinstance(exc, PromptTooLongError) else {}
-
-
-#: What a recorded refusal means to the owner, for the codes a live apply records most. The
-#: too-long sentences (`engine_limits.too_long_message`, `opening_too_long_message`) are
-#: built from the recorded counts; an entry here is for a refusal recorded without them.
+#: What a recorded refusal means to the owner, for the codes a live apply records most.
 HELD_BACK_MESSAGES: Final[dict[str, str]] = {
     "agreements_not_accepted": (
         "Your agent is still using its previous settings because this account's agreements "
         "are not accepted. Once the account owner accepts them, the update goes live by "
         "itself."
-    ),
-    "engine_greeting_too_long": (
-        "Your agent is still using its previous settings because what it says first is too "
-        "long. Shorten the opening line to put it live."
     ),
 }
 HELD_BACK_GENERIC: Final = (
@@ -702,42 +680,12 @@ class HeldBack:
     code: str
     message: str
     failed_at: datetime | None
-    total_chars: int | None = None
-    limit_chars: int | None = None
-    over_chars: int | None = None
-    #: (label, chars) of the script's longest sections, for a script over the box.
-    longest: tuple[tuple[str, int], ...] = ()
 
 
 def held_back_from(failure: dict[str, Any], failed_at: datetime | None) -> HeldBack:
-    from apps.api.agents.engine_limits import (
-        OPENING_TOO_LONG,
-        PROMPT_TOO_LONG,
-        opening_too_long_message,
-        too_long_message,
-    )
-
     code = str(failure.get("code", ""))
-    over = failure.get("over_chars")
-    if code == PROMPT_TOO_LONG and isinstance(over, int):
-        message = too_long_message(over)
-    elif code == OPENING_TOO_LONG and isinstance(over, int) and over > 0:
-        message = opening_too_long_message(over)
-    else:
-        message = HELD_BACK_MESSAGES.get(code, HELD_BACK_GENERIC)
-    longest = tuple(
-        (str(p.get("label", "")), int(p.get("chars", 0)))
-        for p in failure.get("longest") or []
-        if isinstance(p, dict)
-    )
     return HeldBack(
-        code=code,
-        message=message,
-        failed_at=failed_at,
-        total_chars=failure.get("total_chars"),
-        limit_chars=failure.get("limit_chars"),
-        over_chars=over if isinstance(over, int) else None,
-        longest=longest,
+        code=code, message=HELD_BACK_MESSAGES.get(code, HELD_BACK_GENERIC), failed_at=failed_at
     )
 
 
@@ -809,7 +757,6 @@ __all__ = [
     "Scope",
     "converge_agent",
     "failure_code",
-    "failure_detail",
     "held_back",
     "held_back_from",
     "held_back_since",

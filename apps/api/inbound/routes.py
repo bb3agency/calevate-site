@@ -845,10 +845,6 @@ async def archive_line(line_id: UUID, request: Request, principal: Writer) -> No
         )
         ref = await lines.archive_line(session, line_id)
         if ref:
-            from apps.api.kb.service import withdraw_line_knowledge
-
-            # Its knowledge copies would otherwise stay attached, billed and stale.
-            await withdraw_line_knowledge(session, tenant_id=tenant_id, line_id=line_id)
             # Deleted after this commits and once no call is connected on it.
             await agents_service.retire_engine_agent(
                 session, tenant_id=tenant_id, agent_id=agent_id, ref=ref

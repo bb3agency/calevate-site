@@ -3273,110 +3273,6 @@
         "title": "AgentJobsOut",
         "type": "object"
       },
-      "AgentKnowledgeItemOut": {
-        "additionalProperties": false,
-        "properties": {
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "handle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Handle"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "source_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Id"
-          },
-          "verdict": {
-            "enum": [
-              "held",
-              "missing",
-              "not_sent",
-              "not_ours"
-            ],
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "verdict"
-        ],
-        "title": "AgentKnowledgeItemOut",
-        "type": "object"
-      },
-      "AgentKnowledgeOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "from_our_store": {
-            "title": "From Our Store",
-            "type": "boolean"
-          },
-          "holders": {
-            "items": {
-              "$ref": "#/components/schemas/HolderKnowledgeOut"
-            },
-            "title": "Holders",
-            "type": "array"
-          }
-        },
-        "required": [
-          "agent_id",
-          "from_our_store",
-          "holders"
-        ],
-        "title": "AgentKnowledgeOut",
-        "type": "object"
-      },
       "AgentLanguageOut": {
         "properties": {
           "default_extra": {
@@ -3811,16 +3707,6 @@
               }
             ],
             "title": "First Words When Calling"
-          },
-          "greeting_budget": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GreetingBudgetOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "id": {
             "format": "uuid",
@@ -18838,56 +18724,6 @@
         "title": "CompanyTrainingOut",
         "type": "object"
       },
-      "CompanyTrainingTooLong": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ProblemBody"
-          },
-          {
-            "properties": {
-              "agent_id": {
-                "anyOf": [
-                  {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Agent Id"
-              },
-              "campaign_id": {
-                "anyOf": [
-                  {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Campaign Id"
-              },
-              "inbound_line_id": {
-                "anyOf": [
-                  {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Inbound Line Id"
-              }
-            },
-            "type": "object"
-          }
-        ],
-        "description": "What the training would push past the calling system's box, so the screen can link\nstraight to it. Exactly one of the three is set.",
-        "title": "CompanyTrainingTooLong"
-      },
       "CompareOut": {
         "additionalProperties": false,
         "properties": {
@@ -27714,10 +27550,6 @@
       "EngineLeftOut": {
         "additionalProperties": false,
         "properties": {
-          "documents": {
-            "title": "Documents",
-            "type": "integer"
-          },
           "numbers": {
             "title": "Numbers",
             "type": "integer"
@@ -27734,7 +27566,6 @@
         "required": [
           "working",
           "routes",
-          "documents",
           "numbers"
         ],
         "title": "EngineLeftOut",
@@ -33481,46 +33312,6 @@
         "title": "GrantOut",
         "type": "object"
       },
-      "GreetingBudgetOut": {
-        "additionalProperties": false,
-        "description": "What the agent says first, against the most the calling system speaks there (D-846).\n\nEach room is how many characters the opening line may have after the notices: with\nthe switches as they are, and with that one switch turned on. Negative when the notices\nalone leave none. Counted the way the publish counts (`engine_limits.greeting_chars`),\nso a screen counting down from here and the publish refusal agree.",
-        "properties": {
-          "limit": {
-            "title": "Limit",
-            "type": "integer"
-          },
-          "opening_advised": {
-            "title": "Opening Advised",
-            "type": "integer"
-          },
-          "opening_chars": {
-            "title": "Opening Chars",
-            "type": "integer"
-          },
-          "opening_room": {
-            "title": "Opening Room",
-            "type": "integer"
-          },
-          "opening_room_with_ai_disclosure": {
-            "title": "Opening Room With Ai Disclosure",
-            "type": "integer"
-          },
-          "opening_room_with_recording_notice": {
-            "title": "Opening Room With Recording Notice",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "limit",
-          "opening_chars",
-          "opening_room",
-          "opening_room_with_ai_disclosure",
-          "opening_room_with_recording_notice",
-          "opening_advised"
-        ],
-        "title": "GreetingBudgetOut",
-        "type": "object"
-      },
       "HandoffAttemptOut": {
         "additionalProperties": false,
         "description": "One handover that actually happened, as the client sees it.\n\n**THE NUMBER IS NOT ON THIS OBJECT AND THE LABEL MAY BE NULL**, which is deliberate\nrather than an oversight. `handoff_attempts.destination_e164` records the number that\nrang because an operator may have to answer for it; a client's own screen already knows\nwho is on the list and gains nothing from seeing the digits again on every row (hard\nrule 6, minimum necessary). `member` is null when that person has since been removed\nfrom the roster \u2014 the FK is `SET NULL` precisely so removing somebody does not rewrite\nthe history of the calls they took \u2014 and the row still says what happened.",
@@ -34144,49 +33935,9 @@
             ],
             "title": "Failed At"
           },
-          "limit_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit Chars"
-          },
-          "longest": {
-            "items": {
-              "$ref": "#/components/schemas/SizeOut"
-            },
-            "title": "Longest",
-            "type": "array"
-          },
           "message": {
             "title": "Message",
             "type": "string"
-          },
-          "over_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Over Chars"
-          },
-          "total_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Chars"
           }
         },
         "required": [
@@ -34195,25 +33946,6 @@
           "failed_at"
         ],
         "title": "HeldBackOut",
-        "type": "object"
-      },
-      "HeldDocumentOut": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "kind"
-        ],
-        "title": "HeldDocumentOut",
         "type": "object"
       },
       "HeldLeadOut": {
@@ -34493,58 +34225,6 @@
         "title": "HolderGiveTimeOut",
         "type": "object"
       },
-      "HolderKnowledgeOut": {
-        "additionalProperties": false,
-        "description": "One engine agent carrying this agent's work (D-1019) and what it holds.",
-        "properties": {
-          "engine_agent_ref": {
-            "title": "Engine Agent Ref",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AgentKnowledgeItemOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "kind": {
-            "enum": [
-              "agent",
-              "line",
-              "campaign",
-              "test_copy",
-              "arm"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "listed": {
-            "title": "Listed",
-            "type": "boolean"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "required": [
-          "kind",
-          "name",
-          "engine_agent_ref",
-          "listed",
-          "items"
-        ],
-        "title": "HolderKnowledgeOut",
-        "type": "object"
-      },
       "HolderMistakeOut": {
         "additionalProperties": false,
         "properties": {
@@ -34665,17 +34345,6 @@
             ],
             "title": "Changed Since Publish"
           },
-          "documents": {
-            "items": {
-              "$ref": "#/components/schemas/HeldDocumentOut"
-            },
-            "title": "Documents",
-            "type": "array"
-          },
-          "documents_total": {
-            "title": "Documents Total",
-            "type": "integer"
-          },
           "drift_checked_at": {
             "anyOf": [
               {
@@ -34733,24 +34402,9 @@
             "title": "Layers",
             "type": "array"
           },
-          "limit_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit Chars"
-          },
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "over_chars": {
-            "title": "Over Chars",
-            "type": "integer"
           },
           "published": {
             "anyOf": [
@@ -34804,17 +34458,13 @@
           "layers",
           "separator_chars",
           "total_chars",
-          "limit_chars",
-          "over_chars",
           "caller_memory",
           "drift_state",
           "drift_checked_at",
           "sent_now",
           "refused",
           "published",
-          "changed_since_publish",
-          "documents_total",
-          "documents"
+          "changed_since_publish"
         ],
         "title": "HolderPromptOut",
         "type": "object"
@@ -38060,211 +37710,6 @@
         "title": "JourneysOut",
         "type": "object"
       },
-      "KbDriftOut": {
-        "additionalProperties": false,
-        "description": "How far the KNOWLEDGE on the voice platform has drifted from what we approved\n(D-158) \u2014 the same measurement as `EngineDriftOut`, on the other object.\n\nWHY A SECOND FIELD AND NOT A SECOND ENDPOINT: `EngineDriftOut`'s argument exactly \u2014\none read, one permission, and no new entry in `ADMIN_CONSOLE_GETS` (a GET declaring\n`ops:manage` has to be allowlisted, and `tests/impersonation_reads_test.py` warns that\nentries are how that list \"quietly becomes a hole\").\n\nWHY A SECOND FIELD AND NOT MORE COLUMNS ON `EngineDriftOut`: the two sweeps run on\ndifferent schedules over different objects and each `oldest_checked_at` is its OWN\nsweep's pulse. Folding them into one panel would let a healthy agent sweep's timestamp\nvouch for a KB sweep that had died \u2014 which is precisely the \"lying by omission\" the\npulse field exists to prevent.\n\nTHE ALARM IS `out_of_sync`, and `undetermined` is deliberately NOT folded into it. It\ncarries more weight here than on the agent panel: an empty knowledge listing is\nambiguous between \"the documents are gone\" and \"the vendor's listing does not attribute\nrows to agents\" (pilot gate 8, open), so a large `undetermined` is a real and\nactionable signal about the VENDOR rather than a count of drifted clients.\n\nCOUNTS AND TIMESTAMPS ONLY (hard rule 6). No source name, no chunk, no engine handle.",
-        "properties": {
-          "engine_supports_knowledge_base": {
-            "title": "Engine Supports Knowledge Base",
-            "type": "boolean"
-          },
-          "in_sync": {
-            "title": "In Sync",
-            "type": "integer"
-          },
-          "live_agents": {
-            "title": "Live Agents",
-            "type": "integer"
-          },
-          "never_checked": {
-            "title": "Never Checked",
-            "type": "integer"
-          },
-          "oldest_checked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oldest Checked At"
-          },
-          "oldest_drift_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oldest Drift At"
-          },
-          "out_of_sync": {
-            "title": "Out Of Sync",
-            "type": "integer"
-          },
-          "undetermined": {
-            "title": "Undetermined",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "live_agents",
-          "never_checked",
-          "out_of_sync",
-          "in_sync",
-          "undetermined",
-          "oldest_drift_at",
-          "oldest_checked_at",
-          "engine_supports_knowledge_base"
-        ],
-        "title": "KbDriftOut",
-        "type": "object"
-      },
-      "KbOrphanReportOut": {
-        "description": "Counts that are always exact, plus a bounded list of findings.",
-        "properties": {
-          "accounted": {
-            "title": "Accounted",
-            "type": "integer"
-          },
-          "engine": {
-            "title": "Engine",
-            "type": "string"
-          },
-          "findings": {
-            "title": "Findings",
-            "type": "integer"
-          },
-          "listing_complete": {
-            "title": "Listing Complete",
-            "type": "boolean"
-          },
-          "listing_incomplete_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Listing Incomplete Reason"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/KbOrphanRowOut"
-            },
-            "title": "Rows",
-            "type": "array"
-          },
-          "stranded": {
-            "title": "Stranded",
-            "type": "integer"
-          },
-          "supported": {
-            "title": "Supported",
-            "type": "boolean"
-          },
-          "truncated": {
-            "title": "Truncated",
-            "type": "boolean"
-          },
-          "unclaimed": {
-            "title": "Unclaimed",
-            "type": "integer"
-          },
-          "unrecorded": {
-            "title": "Unrecorded",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "engine",
-          "supported",
-          "accounted",
-          "unrecorded",
-          "unclaimed",
-          "stranded",
-          "findings",
-          "truncated",
-          "listing_complete",
-          "listing_incomplete_reason",
-          "rows"
-        ],
-        "title": "KbOrphanReportOut",
-        "type": "object"
-      },
-      "KbOrphanRowOut": {
-        "description": "One finding, in the shape an operator acts on.",
-        "properties": {
-          "created_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "handle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Handle"
-          },
-          "source_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Id"
-          },
-          "tenant_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tenant Id"
-          },
-          "verdict": {
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "verdict",
-          "handle",
-          "source_id",
-          "tenant_id",
-          "created_at"
-        ],
-        "title": "KbOrphanRowOut",
-        "type": "object"
-      },
       "KbReviewOut": {
         "additionalProperties": false,
         "description": "The review verdict, as a DECLARED model rather than a `dict[str, str]` (D-303).\n\nThese two handlers returned a bare mapping, which is not a shape \u2014 it is the absence\nof one. Three things read a response model and none of them can read a mapping:\n`scripts/check_redaction_exposure.py` walks response models and is structurally blind\nto a route that declares none, the generated TypeScript client renders it as an index\nsignature so the frontend hand-writes its own interface, and BACKEND-PATTERNS \u00a71's\n\"the response model IS the output whitelist\" has nothing to whitelist. Nothing leaked\nhere \u2014 the value is a literal three lines below \u2014 but the guardrail could not have\nsaid so, which is the same argument `tests/response_shape_test.py` already made for\nthe panels.",
@@ -39205,10 +38650,6 @@
             "title": "Reasons",
             "type": "array"
           },
-          "shortened": {
-            "title": "Shortened",
-            "type": "boolean"
-          },
           "superseded": {
             "items": {
               "type": "string"
@@ -39222,7 +38663,6 @@
           "reasons",
           "owner_edits_kept",
           "superseded",
-          "shortened",
           "disclosure"
         ],
         "title": "LastWriteOut",
@@ -43007,47 +42447,14 @@
             "title": "Code",
             "type": "string"
           },
-          "limit_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit Chars"
-          },
           "message": {
             "title": "Message",
             "type": "string"
-          },
-          "over_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Over Chars"
           },
           "tenant_id": {
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
-          },
-          "total_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Chars"
           }
         },
         "required": [
@@ -45632,94 +45039,6 @@
         ],
         "title": "NoticeLanguageOut",
         "type": "object"
-      },
-      "NoticeNeedsRoomOnAgent": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ProblemBody"
-          },
-          {
-            "properties": {
-              "agent_id": {
-                "format": "uuid",
-                "title": "Agent Id",
-                "type": "string"
-              },
-              "agent_name": {
-                "title": "Agent Name",
-                "type": "string"
-              },
-              "campaign_id": {
-                "anyOf": [
-                  {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Campaign Id"
-              },
-              "campaign_name": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Campaign Name"
-              },
-              "campaign_opening": {
-                "anyOf": [
-                  {
-                    "enum": [
-                      "a",
-                      "b"
-                    ],
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Campaign Opening"
-              },
-              "line_id": {
-                "anyOf": [
-                  {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Line Id"
-              },
-              "line_name": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Line Name"
-              }
-            },
-            "required": [
-              "agent_id",
-              "agent_name"
-            ],
-            "type": "object"
-          }
-        ],
-        "description": "Switching a notice on for the account was refused: these first words have no room for\nit. Names the agent, and the Inbound line or campaign when the words are its own script's,\nso the screen can open the one thing to fix. `agent_id` is the line's or campaign's voice\nthen.",
-        "title": "NoticeNeedsRoomOnAgent"
       },
       "NotificationFeedOut": {
         "additionalProperties": false,
@@ -50951,9 +50270,6 @@
             ],
             "title": "Halt Reason"
           },
-          "kb_drift": {
-            "$ref": "#/components/schemas/KbDriftOut"
-          },
           "load_shed_mode": {
             "title": "Load Shed Mode",
             "type": "string"
@@ -50987,8 +50303,7 @@
           "load_shed_reason",
           "tm_registration",
           "outbox_dead_letters",
-          "engine_drift",
-          "kb_drift"
+          "engine_drift"
         ],
         "title": "PlatformStateOut",
         "type": "object"
@@ -58253,29 +57568,6 @@
         "title": "RemoveContactsOut",
         "type": "object"
       },
-      "RemoveDocumentIn": {
-        "additionalProperties": false,
-        "properties": {
-          "handle": {
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "Handle",
-            "type": "string"
-          },
-          "holder_ref": {
-            "maxLength": 512,
-            "minLength": 1,
-            "title": "Holder Ref",
-            "type": "string"
-          }
-        },
-        "required": [
-          "holder_ref",
-          "handle"
-        ],
-        "title": "RemoveDocumentIn",
-        "type": "object"
-      },
       "RenameIn": {
         "additionalProperties": false,
         "properties": {
@@ -61068,17 +60360,6 @@
         "additionalProperties": false,
         "description": "The builder's limits on this deployment's engine (D-714).",
         "properties": {
-          "instructions_limit": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Instructions Limit"
-          },
           "max_branches": {
             "title": "Max Branches",
             "type": "integer"
@@ -61137,7 +60418,6 @@
           "max_procedure_steps",
           "procedure_step_max",
           "procedure_wait_max",
-          "instructions_limit",
           "script_target_chars",
           "special_targets"
         ],
@@ -61302,23 +60582,8 @@
       },
       "ScriptSizeOut": {
         "additionalProperties": false,
-        "description": "How long the saved script is against its target and its box, in characters, as a\npublish would send it (`script_builder.job_size`). The target never refuses anything.",
+        "description": "How long the saved script is against its target, in characters, as a publish would\nsend it (`script_builder.job_size`). The target never refuses anything.",
         "properties": {
-          "fits": {
-            "title": "Fits",
-            "type": "boolean"
-          },
-          "limit_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit Chars"
-          },
           "over_target": {
             "title": "Over Target",
             "type": "boolean"
@@ -61335,9 +60600,7 @@
         "required": [
           "script_chars",
           "target_chars",
-          "over_target",
-          "limit_chars",
-          "fits"
+          "over_target"
         ],
         "title": "ScriptSizeOut",
         "type": "object"
@@ -63207,25 +62470,6 @@
           "pledge_text_sha256"
         ],
         "title": "SignupTermsOut",
-        "type": "object"
-      },
-      "SizeOut": {
-        "additionalProperties": false,
-        "properties": {
-          "chars": {
-            "title": "Chars",
-            "type": "integer"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "chars"
-        ],
-        "title": "SizeOut",
         "type": "object"
       },
       "SlowCall": {
@@ -85967,111 +85211,6 @@
         "x-calevate-permission": "agents:write"
       }
     },
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge": {
-      "get": {
-        "description": "Per engine agent carrying the agent (its own while it has one, each published inbound line, each campaign holding one, its test copy, each running script test arm): our copies (held, or missing on the platform), the client's live items not on it and why, and documents the platform holds that we did not send.",
-        "operationId": "admin_agent_knowledge_v1_admin_tenants__tenant_id__agents__agent_id__knowledge_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentKnowledgeOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Everything one agent's engine agents hold on the voice platform",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge/remove": {
-      "post": {
-        "description": "Deletes, on the voice platform, a document one of this agent's engine agents (`holder_ref`) holds that no record of ours names. 409 for one of the client's own items (removed from their page instead); 404 when that engine agent is not one of this agent's or does not hold it.",
-        "operationId": "admin_remove_unrecorded_document_v1_admin_tenants__tenant_id__agents__agent_id__knowledge_remove_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RemoveDocumentIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Remove a document we did not send from one agent",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "agents:write"
-      }
-    },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt": {
       "get": {
         "operationId": "prompt_history_v1_admin_tenants__tenant_id__agents__agent_id__prompt_get",
@@ -89689,7 +88828,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/kb/{source_id}/publish": {
       "post": {
-        "description": "Not a step after approval: approving already publishes (D-951). This is the rollback door (republish an earlier version, FLOWS \u00a77) and the repair door `runbooks/kb-out-of-sync.md` re-runs after a refused publish.",
+        "description": "Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS \u00a77).",
         "operationId": "publish_kb_v1_admin_tenants__tenant_id__kb__source_id__publish_post",
         "parameters": [
           {
@@ -89731,7 +88870,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Push to the engine KB and make this the active version",
+        "summary": "Make this the active version",
         "tags": [
           "admin"
         ],
@@ -102789,7 +101928,7 @@
     },
     "/v1/campaigns/{campaign_id}/opening-b": {
       "put": {
-        "description": "Half the people hear this opening, half the script's own. The agent's notices are\nsaid beside it whenever it does not say them itself (`agents.service.campaign_first_words`),\nand the two together must fit what a call may say first.",
+        "description": "Half the people hear this opening, half the script's own. The agent's notices are\nsaid beside it whenever it does not say them itself (`agents.service.campaign_first_words`).",
         "operationId": "save_opening_b_v1_campaigns__campaign_id__opening_b_put",
         "parameters": [
           {
@@ -105196,20 +104335,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/CompanyTrainingTooLong"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
           },
           "default": {
             "content": {
@@ -121325,35 +120450,6 @@
         "x-calevate-permission": "platform:config"
       }
     },
-    "/v1/ops/kb-orphans": {
-      "get": {
-        "description": "The account-level knowledge cross-check, on demand.\n\n**THIS ROUTE WAS NAMED BY THREE ALARM REMEDIATIONS AND BY THE SWEEP ITSELF BEFORE IT\nEXISTED.** `workers/kb_orphans.account_kb_report` is public with the stated reason that\n\"the ops route calls it too, and the two must not be two readings of the same account\nthat can disagree about what `unclaimed` means\" \u2014 and there was no ops route, so an\noperator following `engine_kb_orphans_detected` mid-incident reached a 404. This calls\nthat same function rather than re-deriving the answer, which is the whole of why it is\na two-line handler.\n\n**IT RUNS THE VENDOR WALK, WHICH IS THE DEAREST READ THIS PRODUCT MAKES** (the sweep is\ndaily for that reason). Bounded by the adapter's own paging cap; an operator triggering\nit repeatedly costs vendor calls and nothing else.\n\n**NO STEP-UP AND NO AUDIT ROW**, this file's stated posture for a read: it writes\nnothing, deletes nothing, and demanding a confirmation to run a read teaches operators\nto type past confirmations. `tenant_id` appears where a CLAIM ROW attributes an object\n\u2014 that is an id, not caller data, and it is the column that tells an operator whose\ndocument they are looking at before they decide anything.\n\n**NOTHING IS EVER DELETED FROM HERE.** The verdicts are advisory by construction: an\n`unclaimed` object may be a hand-made upload from an incident, and adopting an\n`unrecorded` one by writing a claim row would invent a digest and an agent linkage\nnobody holds.",
-        "operationId": "read_kb_orphans_v1_ops_kb_orphans_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KbOrphanReportOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Knowledge the platform account holds that no client of ours claims (gate 43f)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
     "/v1/ops/live-apply": {
       "get": {
         "description": "Newest first. Each pass was queued with the write that made it necessary and republishes every live agent in its scope, reading each back. A call already in progress finishes on its previous settings. `scope=platform` narrows to ops console settings.",
@@ -124578,20 +123674,6 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/OpeningIntroducesOnAgent"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/NoticeNeedsRoomOnAgent"
                     }
                   ]
                 }
