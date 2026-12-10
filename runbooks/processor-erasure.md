@@ -19,9 +19,9 @@ Each task names a processor by ROLE. What each role holds, and what to ask for:
 
 | Processor | Vendor | Holds | The ids quoted |
 | --- | --- | --- | --- |
-| `telephony` | The carrier our own call runtime used, removed by D-763 (named in its decision row, ROADMAP §6) | The caller's and the called number, its call detail records and the call audio, for calls placed on that runtime. Opened only for erased calls that carry a carrier call id, which ThinnestAI calls never do. | The carrier's own call ids (`calls.carrier_call_id`, the `CallUUID`). |
+| `telephony` | The carrier our own call runtime used, removed by D-763 (named in its decision row, ROADMAP §6) | The caller's and the called number, its call detail records and the call audio, for calls placed on that runtime. Opened only for erased calls that carry a carrier call id. | The carrier's own call ids (`calls.carrier_call_id`, the `CallUUID`). |
 | `voice_engine_manual` | Bolna (D-1097) | Its copy of the calls: recordings, transcripts and call data. Its API deletes a whole agent and not one call, so the erasure job emails the request to support@bolna.ai itself, once (`apps/workers/engine_erasure_requests.py`), and the task moves to `requested`. A person still records Bolna's written answer. | One person: the platform's call ids. A client that left: its agent ids, and deleting an agent takes every call it ran. |
-| `voice_engine` | The hosted voice platform that ran the call (ThinnestAI) | Its copy of the person's calls, conversations and recordings. Code asks for every deletion and closes the task itself (D-798, §6): each call's content is deleted (`DELETE /calls/{id}/content`) in whichever workspace holds it, and where the tenant has its own workspace the person's contact is erased there too (`DELETE /contacts/{id}`, D-691). The task is `confirmed` once ThinnestAI has confirmed every call and, for a contact, sent `contact.erased`. In our developer workspace the contact is shared with other businesses and is not erased; the task says `contact-not-asked`. A contact shown as `<id>=held` is waiting, by design, for our own copy of a connected call's recording inside the 90-day floor (D-810): the nightly retention sweep asks again and the contact is erased once the copy lands, the floor passes or the call ends unconnected (a booked dial the platform confirms it cancelled before ringing is closed as never connected at once, D-811). Such a task, and one whose call content deletion waits on the same rule (D-803), does not page `processor_erasure_overdue` while every call it still waits on is inside its floor; it pages once any one of its calls is ready and still not deleted, or a held call's floor date has passed (D-811, D-812; `list --all` shows the date); do not erase the contact by hand while it is held, because that deletes the only copy of a recording the floor keeps. A TENANT erasure's `voice_engine` task is settled by code too (D-922, §7 below): `erase_tenant_at_engine` deletes the account's agents, the contacts its calls created in our developer workspace and its own customer workspace, and confirms the task. | The vendor's call ids and the contact it deleted; for a tenant task on ThinnestAI, the account's raw agent ids (on another engine, its agent ids and knowledge-base handles). |
+| `voice_engine` | ThinnestAI, the engine before D-1124 | Its copy of the calls, conversations and recordings of clients it served. Code asked for these deletions and closed the task itself while we held ThinnestAI's key; since D-1124 nothing in code reaches ThinnestAI, so an open task is listed under *Deletions to ask for* and closed by hand (§3, §6). | The vendor's call ids and, where one was looked up, the contact; for a tenant task, the account's agent ids. |
 | `speech`, `llm` | Sarvam; Azure OpenAI / OpenAI / Google | Call audio sent to our own runtime before D-763 and the transcripts the post-call extraction pass reads (speech); conversation turns and prompts (language). Opened on TENANT erasures only — a per-subject task could never be closed, since neither keys its records on an id we hold. | None. The request is "delete what you hold for this customer of ours". |
 
 `docs/evidence/subprocessor-erasure-reach.md` is the evidence file for the speech and language
@@ -47,8 +47,7 @@ The alert splits the count. Read it before doing anything:
 
 **On the screen:** Operations, *Deletions to ask for* (`/admin/ops#vendor-deletions`). Each row
 gives the words to send and the ids to quote; mark it sent, then record the answer with its
-proof. Both are audited. `voice_engine` tasks are not there while we hold that platform's key, because
-code closes them (§6). Once the key is taken out they are listed like the rest.
+proof. Both are audited. ThinnestAI's `voice_engine` tasks are listed like the rest (§6).
 
 **From a terminal**, when the console cannot load:
 
@@ -139,88 +138,11 @@ Two things follow, both outside this repository:
 
 ---
 
-## 6. ThinnestAI: call content and call retention (D-798)
+## 6. ThinnestAI tasks opened before D-1124
 
-ThinnestAI deletes one call's recording, transcript, summary and collected fields on request
-and keeps only the billing record (`thinnest-findings/mirror/snapshots/2026-10-15/pages/
-api-reference/post-call/delete-call-content.md:443-589`). Three things ask for it, each
-through the outbox job `delete_engine_call_content`:
-
-* the nightly retention sweep, for calls past the shorter of the tenant's recording and
-  transcript periods;
-* a DPDP erasure, for the subject's calls;
-* a tenant erasure, for every call the platform still holds for that client.
-
-Each call records `engine_content_delete_requested_at`, `engine_content_deleted_at` and
-`engine_content_recordings_pending`. A call still live or booked (409) is asked again in 30
-minutes; anything not settled a day later is queued again by the retention sweep.
-
-**A `voice_engine` task stuck in `requested`.** Ask, for the tenant:
-
-```sql
-SELECT engine_call_id, engine_content_delete_requested_at, engine_content_deleted_at,
-       engine_content_recordings_pending
-FROM calls WHERE split_part(engine_call_id, '@', 1) = ANY(<the task's vendor_refs>);
-```
-
-* `deleted_at` empty: the deletion has not succeeded. Read `engine_call_content_delete_failed`
-  and the `engine_error` log lines for that tenant.
-* `recordings_pending` above 0: ThinnestAI retries those files nightly; the backstop asks
-  again each day and the task closes when it reaches 0.
-* every call settled and the task's reference shows a contact above 0: ThinnestAI has not
-  sent `contact.erased` for it. It can take three nights for a recording still being written.
-  Past that, ask their support, then record the answer by hand (§3).
-
-**Call retention.** Every workspace's `callRetentionDays` is the shorter of the tenant's
-recording and transcript periods, capped at the plan's `planRetentionDays` (30 on
-pay-as-you-go; `workspace/update-workspace.md:528-599`), never left unset, because unset keeps
-transcripts with no end. Our developer workspace gets the new-tenant defaults. It is set when
-a client's workspace is provisioned (`sync_engine_retention`) and read back hourly
-(`sweep_engine_retention`). On `engine_workspace_retention_drift`, read the tenant's
-`tenant_engine_workspaces.retention_error_code`: `engine_rejected` with a 403 is a key that is
-not a full key; with a 400, a number above the plan's window (the plan changed; the next run
-reads the new window); `engine_bad_response` means the platform answered with
-another number, which is a question for their support.
-
-## 7. ThinnestAI: a closed account's agents, contacts and workspace (D-922)
-
-A tenant erasure on ThinnestAI opens its `voice_engine` task with `vendor_reference`
-`engine-erasure-owed` and queues `erase_tenant_at_engine` in the same transaction
-(`compliance/engine_tenant_erasure.py`). After commit the job (`workers/engine_tenant_erasure.py`):
-
-1. looks up, by the numbers the erasure read before clearing them, the contacts this
-   account's calls created in our developer workspace, leaving out any number another
-   client's call there also reached, and records them on the task as held;
-2. deletes nothing while one of the account's calls inside the 90-day floor has no
-   recording copy of ours (log line `engine_tenant_erasure_held`; the same rule as §1);
-3. deletes every agent of the account, in whichever workspace holds it (knowledge goes with
-   the agent);
-4. erases each recorded contact;
-5. deletes the account's own customer workspace (the platform erases its contents 30 days
-   later), never our developer workspace (`engine_tenant_erasure_workspace_refused`, a
-   provisioning defect, if a row ever names it);
-6. confirms the task once 3-5 are done.
-
-A 404 or 410 counts as done, so a repeat is harmless. The nightly retention sweep queues the
-job again for every tenant task still owed.
-
-**A tenant task that stays open.** Read its `vendor_reference` and the latest
-`engine_tenant_erased` / `engine_tenant_erasure_*` log lines for the tenant:
-
-* log `engine_tenant_erasure_held` with `calls_waiting` above 0: waiting on our recording copy or the
-  floor, by design. Nothing to do.
-* log `engine_tenant_erasure_workspace_holds_numbers`: the workspace still rents a number
-  (409). It is deleted on the first nightly run after the account's number hold ends and
-  the offboarding releases the number (`runbooks/number-holds.md`). Do not release the
-  number by hand to hurry this.
-* `contacts-not-looked-up` (with `engine_tenant_erasure_failed`): the contact lookup failed
-  for good, and the numbers it needed are already erased here, so code cannot repeat it.
-  The agents and workspace are still deleted; code never confirms this task. Ask ThinnestAI
-  support to find and erase this account's contacts in our developer workspace, then record
-  the answer by hand (§3).
-* `engine_tenant_erasure_failed` without that: a request failed after its retries. Read the
-  `engine_error` lines for the tenant (a 503 or 429 clears on the next nightly run;
-  `engine_key_not_full` needs a full key).
-
-A tenant task opened before D-922 carries no `vendor_reference`; code does not settle it,
-and it stays with the operator as in §3.
+While ThinnestAI ran calls, code asked it to delete call content and contacts and closed the
+`voice_engine` task on its confirmation (D-798, D-922). This release has no ThinnestAI adapter,
+so a task still `open` or `requested` is the operator's: write to ThinnestAI's support with the
+ids the list command prints (§3), quoting for a tenant task the account's agent ids, then record
+the answer. Their copy cannot be reached any other way, so do not tell a data principal it is
+gone until the task says `confirmed`.
