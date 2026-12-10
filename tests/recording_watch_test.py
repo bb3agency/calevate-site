@@ -264,6 +264,7 @@ async def test_a_copy_is_not_waited_for_from_an_engine_that_is_gone(
         target = await recording_watch.recopy_target(session, retired)
     assert target.refusal == "engine_retired"
 
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
     monkeypatch.setattr(get_settings(), "closed_engines", "bolna")
     assert await _missing(tenant_id) == set()
 
