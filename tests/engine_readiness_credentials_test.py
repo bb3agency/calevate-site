@@ -92,37 +92,40 @@ def _settings(**overrides: Any) -> Settings:
     return Settings(_env_file=None, **base)  # type: ignore[arg-type]
 
 
-def _thinnest(**overrides: Any) -> Settings:
-    """`_settings` on ThinnestAI with its non-credential requirements met (public callback
-    origins and the engine intake key), so only the API key clause can report anything."""
+def _bolna(**overrides: Any) -> Settings:
+    """`_settings` on Bolna with its non-credential requirements met (public callback origins,
+    the engine intake key, our own speech and model keys), so only the API key clause can
+    report anything."""
     return _settings(
-        engine="thinnest",
+        engine="bolna",
         webhook_base_url="https://hooks.example.com",
         engine_actions_base_url="https://api.example.com",
         engine_intake_kek=base64.b64encode(b"e" * 32).decode(),
+        sarvam_voice_api_key="sk-sarvam-voice",
+        gemini_api_key="g-key",
         **overrides,
     )
 
 
-def test_a_credential_less_thinnest_deployment_is_not_ready() -> None:
+def test_a_credential_less_bolna_deployment_is_not_ready() -> None:
     """THE BUG, stated as the assertion that was missing.
 
     Before D-104 this returned `[]` and `/healthz/ready` was 200 — the deployment declared
     itself fit to receive traffic while every outbound call it could be asked to place
     would refuse at the vendor boundary.
     """
-    missing = runtime_config_missing_keys(_thinnest())
-    assert "THINNEST_API_KEY" in missing, (
+    missing = runtime_config_missing_keys(_bolna())
+    assert "BOLNA_API_KEY" in missing, (
         "a deployment that cannot reach its voice platform reported itself ready — "
         "the exact condition /healthz/ready exists to catch"
     )
 
 
-def test_a_credentialled_thinnest_deployment_is_ready() -> None:
-    """The other half, and it is not symmetric decoration: a readiness probe that is red
-    when it should be green is an outage of its own, and the cheapest way to get the test
-    above passing is a check that never goes green."""
-    assert runtime_config_missing_keys(_thinnest(thinnest_api_key="k")) == []
+def test_a_credentialled_bolna_deployment_is_ready() -> None:
+    """The other half: a readiness probe that is red when it should be green is an outage
+    of its own, and the cheapest way to get the test above passing is a check that never
+    goes green."""
+    assert runtime_config_missing_keys(_bolna(bolna_api_key="k")) == []
 
 
 def test_the_fake_engine_never_holds_readiness_down() -> None:
@@ -169,8 +172,8 @@ def test_readiness_reads_the_settings_it_was_handed_not_a_cached_adapter() -> No
 
     reset_engine_cache()
     try:
-        get_engine(_thinnest(thinnest_api_key="warm-the-cache"))
-        assert runtime_config_missing_keys(_thinnest()) == ["THINNEST_API_KEY"], (
+        get_engine(_bolna(bolna_api_key="warm-the-cache"))
+        assert runtime_config_missing_keys(_bolna()) == ["BOLNA_API_KEY"], (
             "readiness answered from a cached adapter built from different settings"
         )
     finally:

@@ -190,7 +190,7 @@ def test_model_options_read_as_names() -> None:
 
 def test_the_route_serves_the_control_and_the_option_labels() -> None:
     out = _out(_fields()["engine"], ("fake", DEFAULT_FAKE_CAPABILITIES))
-    assert out.control.kind == "select"
+    assert out.control.kind == "segmented"
     assert out.control.risk == "high"
     assert {option.value: option.label for option in out.options}["bolna"] == "Bolna"
 

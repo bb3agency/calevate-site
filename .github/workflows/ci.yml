@@ -255,6 +255,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run python -m scripts.check_ledger_immutability
 
+      - name: "Guardrail: the deploy's ThinnestAI preflight still runs (D-1124)"
+        if: ${{ !cancelled() }}
+        # `scripts/vps-deploy.sh` runs it against production's database before migrations.
+        # On the test double it counts nothing, so this step proves the entry point imports
+        # and exits 0; the refusals are `tests/engine_retired_preflight_test.py`.
+        run: uv run python -m scripts.check_engine_retired
+
       - name: "Guardrail: models and schema agree about columns (P4.3)"
         if: ${{ !cancelled() }}
         # `alembic/env.py` generates the next migration against `Base.metadata`, so a

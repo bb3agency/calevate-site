@@ -267,7 +267,6 @@ def test_the_paging_rules_are_the_severities() -> None:
         "voice_probe_failed",
         "caller_heard_failure_repeat",
         "voice_domain_failing",
-        "engine_call_own_key_failed",
         "voice_switch_relapsed",
         "voice_switch_no_fallback",
         "voice_switch_breaker",
@@ -275,9 +274,6 @@ def test_the_paging_rules_are_the_severities() -> None:
         "healer_action_breaker",
     ):
         assert ALARM_SEVERITY[code] == "page", code
-    # One voice_failed with a healthy probe stays attention plus the owner's line.
-    assert ALARM_SEVERITY["engine_call_voice_failed"] == "attention"
-    assert ALARM_SEVERITY["studio_call_voice_failed"] == "attention"
     assert ALARM_SEVERITY["voice_switched"] == "attention"
     assert ALARM_SEVERITY["call_objective_slow_burn"] == "attention"
 

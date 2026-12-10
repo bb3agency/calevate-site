@@ -67,7 +67,7 @@ async def _booked_call(
     caller: str = CALLER,
 ) -> tuple[UUID, UUID]:
     tenant_id, agent_id, _ = await make_client("save")
-    await give_calevate_number(tenant_id, agent_id)
+    _number_id, ours = await give_calevate_number(tenant_id, agent_id)
     call_id = uuid.uuid4()
     async with tenant_session(tenant_id) as session:
         await save_number.write_switch(session, enabled=switched_on)
@@ -75,7 +75,7 @@ async def _booked_call(
             text(
                 "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
                 "from_e164, to_e164, status, outcome_tag, summary_language, started_at, "
-                "created_at, updated_at) VALUES (:id, :t, :a, :e, 'inbound', :f, '+918000000999', "
+                "created_at, updated_at) VALUES (:id, :t, :a, :e, 'inbound', :f, :ours, "
                 "'completed', 'call_back_booked', :lang, now(), now(), now())"
             ),
             {
@@ -84,6 +84,7 @@ async def _booked_call(
                 "a": agent_id,
                 "e": f"in_{call_id}",
                 "f": caller,
+                "ours": ours,
                 "lang": language,
             },
         )
@@ -126,7 +127,9 @@ async def test_a_booking_queues_it_once_and_the_caller_gets_it_once(transport: T
     assert len(transport.sent) == 1
     message = transport.sent[0]
     assert message.template == save_number.TEMPLATE and message.to_e164 == CALLER
-    assert message.variables == ("Forwarding Business", "+918000000999")
+    async with tenant_session(tenant_id) as session:
+        ours = (await session.execute(text("SELECT e164 FROM phone_numbers"))).scalar_one()
+    assert message.variables == ("Forwarding Business", ours)
     async with tenant_session(tenant_id) as session:
         rows = (
             (await session.execute(text("SELECT status FROM save_number_messages"))).scalars().all()

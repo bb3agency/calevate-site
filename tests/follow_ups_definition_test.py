@@ -203,7 +203,6 @@ def test_a_call_back_key_round_trips_and_nothing_else_parses() -> None:
 
 def test_a_refusal_for_good_names_why_the_run_ended() -> None:
     assert runner.end_reason_for_refusal("dnc") == "do_not_call"
-    assert runner.end_reason_for_refusal("engine_recipient_opted_out") == "do_not_call"
     assert runner.end_reason_for_refusal("trial_ended") == "refused:trial_ended"
 
 

@@ -290,6 +290,9 @@ guardrails:  ## Executable governance (ENGINEERING-PRACTICES.md §2); grows per 
 	# Most refusals are scoped to APP_ENV != local, so a laptop exercises the subset that
 	# applies to it — the negative controls live in tests/deploy_env_preflight_test.py.
 	uv run python -m scripts.check_deploy_env
+	# The deploy's other preflight (D-1124): reads the database for ThinnestAI left behind. On
+	# the test double it counts nothing, so here it proves the entry point still runs.
+	uv run python -m scripts.check_engine_retired
 	# The same rule for the OTHER tier's config. `next build` INLINES every
 	# NEXT_PUBLIC_* value, so an undeclared or misspelled browser key is not a build
 	# error — it is the empty string in the bundle and a broken screen in production.

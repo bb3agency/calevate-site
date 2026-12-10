@@ -946,7 +946,7 @@ def _voice(
         label=label,
         vendor_label=label,
         display_label=None,
-        provider="thinnest",
+        provider="cartesia" if source == "byok" else "sarvam",
         accent=accent,
         description=None,
         language_note="",
@@ -973,7 +973,7 @@ def _ranked(rows: list[HostedVoiceRow], rung: str, attested: set[str]) -> list[s
         for row in rank_voices(
             rows,
             rung=rung,  # type: ignore[arg-type]
-            engine="thinnest",
+            engine="bolna",
             language="te-IN",
             attested=attested,
             platform="the platform",

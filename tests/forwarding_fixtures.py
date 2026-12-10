@@ -11,7 +11,6 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.campaigns import engine_numbers
 from apps.api.core.context import Principal
 from apps.api.core.settings import Settings, get_settings
 from apps.api.db.session import tenant_session
@@ -39,8 +38,8 @@ async def make_client(prefix: str = "fwd") -> tuple[UUID, UUID, str]:
 
 
 async def give_calevate_number(tenant_id: UUID, agent_id: UUID) -> tuple[UUID, str]:
-    """A number we rented for the client in our ThinnestAI workspace, as production records
-    one: `provider = 'thinnest'`. Without it the row is an engine-owned number with no
+    """A number we rented for the client on our own call loop, as production records one:
+    `provider = 'pipecat'`. Without a provider the row is an engine-owned number with no
     rental on file, which the monthly number meter rightly alarms on for every suite after."""
     number_id = uuid.uuid4()
     e164 = f"+9180{uuid.uuid4().int % 10**8:08d}"
@@ -49,7 +48,7 @@ async def give_calevate_number(tenant_id: UUID, agent_id: UUID) -> tuple[UUID, s
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, agent_id, e164, series, dlt_status, "
                 "direction, engine_owned, provider, created_at, updated_at) VALUES (:id, :t, "
-                ":a, :e, 'standard', 'pending', 'inbound', true, 'thinnest', now(), now())"
+                ":a, :e, 'standard', 'pending', 'inbound', true, 'pipecat', now(), now())"
             ),
             {"id": number_id, "t": tenant_id, "a": agent_id, "e": e164},
         )
@@ -124,14 +123,12 @@ class FakeForwarding:
 class Rig:
     engine: FakeForwarding
     enqueued: list[tuple[str, dict[str, Any]]]
-    lent: list[tuple[str, str]]
 
 
 @pytest.fixture(name="rig")
 async def rig_fixture(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Rig]:
     engine = FakeForwarding()
     enqueued: list[tuple[str, dict[str, Any]]] = []
-    lent: list[tuple[str, str]] = []
     monkeypatch.setattr(get_settings(), "trial_caller_number", TRIAL_NUMBER)
     monkeypatch.setattr(get_settings(), "forwarding_test_second_number", SECOND_NUMBER)
     monkeypatch.setattr(testing, "get_engine", lambda: engine)
@@ -146,13 +143,8 @@ async def rig_fixture(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Rig]:
         enqueued.append((job, payload))
         return job
 
-    async def _lend(number: str, agent_ref: str) -> bool:
-        lent.append((number, agent_ref))
-        return True
-
     monkeypatch.setattr(testing, "enqueue", _enqueue)
-    monkeypatch.setattr(engine_numbers, "lend_platform_line", _lend)
-    yield Rig(engine=engine, enqueued=enqueued, lent=lent)
+    yield Rig(engine=engine, enqueued=enqueued)
     # The legs share the platform's one trial line: end any this test left live. As the
     # owner, because a leg is written only from its own tenant's session (f8a2d6c41e95)
     # and this cleanup is for every tenant the test made.

@@ -396,7 +396,6 @@ def test_a_live_call_keeps_its_worker_path_in_every_shed_mode(mode: LoadShedMode
     for path, method in (
         ("/v1/worker/engine-actions/{engine}/{tool}", "POST"),
         ("/v1/worker/engine-actions/{engine}/client/{name}", "POST"),
-        ("/v1/worker/engine-lookups/{engine}", "POST"),
         ("/v1/worker/engine-lookups/bolna", "GET"),
     ):
         assert path in live, f"{path} is no longer a route; update this census"

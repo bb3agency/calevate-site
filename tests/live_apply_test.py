@@ -436,11 +436,11 @@ async def test_a_platform_setting_live_agents_carry_queues_the_platform_run() ->
 
     admin_id = await _admin_id()
     async with untenanted_session() as session:
-        before = (await config_service.read_rows(session)).get("thinnest_byok_enabled")
+        before = (await config_service.read_rows(session)).get("call_acknowledgements")
         written = await config_service.set_value(
             session,
-            key="thinnest_byok_enabled",
-            value=not get_settings().thinnest_byok_enabled,
+            key="call_acknowledgements",
+            value=not get_settings().call_acknowledgements,
             note="live apply test",
             actor_id=admin_id,
             expected_revision=before.revision if before else 0,
@@ -449,13 +449,13 @@ async def test_a_platform_setting_live_agents_carry_queues_the_platform_run() ->
         assert written.live_apply_run_id is not None
         run = await _run(written.live_apply_run_id)
         assert run.scope == "platform"
-        assert "thinnest_byok_enabled" in run.reasons
+        assert "call_acknowledgements" in run.reasons
         assert await _outbox(APPLY_JOB, written.live_apply_run_id) == 1
     finally:
         async with untenanted_session() as session:
             await config_service.clear_value(
                 session,
-                key="thinnest_byok_enabled",
+                key="call_acknowledgements",
                 actor_id=admin_id,
                 expected_revision=written.revision,
             )
@@ -716,6 +716,6 @@ def test_a_new_call_behaviour_value_moves_the_platform_revision(
     from apps.api.engine import hosted_platform
 
     before = live_apply.platform_prompt_revision()
-    changed = {**hosted_platform.PLATFORM_AGENT_VALUES["thinnest"], "reaskAfterSeconds": 6}
-    monkeypatch.setitem(hosted_platform.PLATFORM_AGENT_VALUES, "thinnest", changed)
+    changed = {**hosted_platform.PLATFORM_AGENT_VALUES["bolna"], "bolna_voice_buffer": 0}
+    monkeypatch.setitem(hosted_platform.PLATFORM_AGENT_VALUES, "bolna", changed)
     assert live_apply.platform_prompt_revision() != before
