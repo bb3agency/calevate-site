@@ -69,10 +69,10 @@ def test_ascii_counts_at_googles_four_characters_and_other_script_at_one_each() 
 
 
 def test_the_assumed_size_counts_every_character_a_token() -> None:
-    assert omp.ASSUMED_PROMPT_CHARS == 20_000
-    assert omp.CEILING_PROMPT_TOKENS == 20_000
-    assert omp.CEILING_BASIS.source == "ceiling"
-    assert "no prompt size computed" in omp.CEILING_BASIS.label
+    chars = get_settings().rate_floor_assumed_prompt_chars
+    assert omp.assumed_prompt_tokens() == chars
+    assert omp.assumed_basis().source == "ceiling"
+    assert "no prompt size computed" in omp.assumed_basis().label
 
 
 # --- the measured inversion ---------------------------------------------------------------
@@ -118,7 +118,7 @@ def test_a_measured_size_of_zero_does_not_stand() -> None:
 
 def test_with_no_agent_and_no_call_the_ceiling_stands_never_900() -> None:
     basis = omp.basis_from([], [], computed_at=NOW)
-    assert (basis.source, basis.prompt_tokens) == ("ceiling", omp.CEILING_PROMPT_TOKENS)
+    assert (basis.source, basis.prompt_tokens) == ("ceiling", omp.assumed_prompt_tokens())
     assert "no live agent or own-model call yet" in basis.label
 
 
@@ -130,7 +130,7 @@ def test_the_floor_rises_with_the_prompt_and_defaults_to_the_ceiling() -> None:
     large = rates.own_model_floor_inr_per_min(MODEL, prompt_tokens=8_000)
     assert small < large < rates.own_model_floor_inr_per_min(MODEL)
     assert rates.own_model_floor_inr_per_min(MODEL) == rates.own_model_floor_inr_per_min(
-        MODEL, prompt_tokens=omp.CEILING_PROMPT_TOKENS
+        MODEL, prompt_tokens=omp.assumed_prompt_tokens()
     )
     # The published §10.1 figure is unchanged: it is still the 900-token reference call.
     assert rates.llm_cost_inr_per_minute(5, model=MODEL) == rates.own_model_floor_inr_per_min(
@@ -184,7 +184,7 @@ async def test_a_refreshed_basis_is_what_the_routes_read(monkeypatch: pytest.Mon
     monkeypatch.setattr(get_settings(), "engine", "bolna")
     assert omp.tokens_of(await omp.floor_prompt_basis()) == 6_150
     await get_redis().delete("calevate:own_model_prompt_basis")
-    assert await omp.current_prompt_basis() == omp.CEILING_BASIS
+    assert await omp.current_prompt_basis() == omp.assumed_basis()
 
 
 # --- one tenant's rows --------------------------------------------------------------------
@@ -323,7 +323,7 @@ async def test_an_unreadable_cache_reads_as_the_ceiling(monkeypatch: pytest.Monk
             raise RedisConnectionError("redis is down")
 
     monkeypatch.setattr(omp, "get_redis", lambda: _Down())
-    assert await omp.current_prompt_basis() == omp.CEILING_BASIS
+    assert await omp.current_prompt_basis() == omp.assumed_basis()
 
 
 def test_a_floor_is_never_struck_at_a_negative_prompt() -> None:

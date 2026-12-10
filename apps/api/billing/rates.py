@@ -2331,14 +2331,14 @@ def own_model_floor_inr_per_min(model: str, *, prompt_tokens: int | None = None)
 
     `prompt_tokens` is the size `billing/own_model_prompt.floor_prompt_basis` resolves
     (measured calls, else the largest published prompt); without one, the engine's prompt
-    ceiling (`own_model_prompt.CEILING_PROMPT_TOKENS`), the most any agent can send.
+    assumed size (`own_model_prompt.assumed_prompt_tokens`).
 
     Every input token is priced at the full input rate, cache hits included: the hit rate is
     measured per call (D-817) but not promised, and a floor must hold on a cold cache."""
     if prompt_tokens is None:
-        from apps.api.billing.own_model_prompt import CEILING_PROMPT_TOKENS
+        from apps.api.billing.own_model_prompt import assumed_prompt_tokens
 
-        prompt_tokens = CEILING_PROMPT_TOKENS
+        prompt_tokens = assumed_prompt_tokens()
     return _reference_call_inr_per_minute(
         OWN_MODEL_FLOOR_CALL_MINUTES,
         price=own_model_reference_inr_per_ktok(model),

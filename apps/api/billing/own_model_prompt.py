@@ -19,11 +19,10 @@ module decides that prompt size, best source first:
    guess at our prompt instead of a measurement of it (D-796).
 2. **Published**: the largest engine prompt any live agent would publish now, composed by
    the publish path itself (`agents/prompt_size.publish_config`), in tokens.
-3. **Assumed**: `ASSUMED_PROMPT_CHARS`, every character counted as a token, for a caller with
-   no basis at hand. Neither engine we run caps an agent's prompt, so this is an ASSUMPTION,
-   not a ceiling: 20,000 characters is the most any agent could publish until D-1124 (the
-   retired engine's cap), above every prompt live then. The source keeps its stored name,
-   `ceiling`.
+3. **Assumed**: the console setting `rate_floor_assumed_prompt_chars`, every character
+   counted as a token, for a caller with no basis at hand. Neither engine we run caps an
+   agent's prompt, so this is an operator's figure, not a ceiling. The source keeps its stored
+   name, `ceiling`.
 
 CHARACTERS TO TOKENS. Google: "For Gemini models, a token is equivalent to about 4
 characters" (https://ai.google.dev/gemini-api/docs/tokens, read 13 Oct 2026; the page says
@@ -73,10 +72,12 @@ GEMINI_CHARS_PER_TOKEN: Final = 4
 #: outside ASCII). No vendor figure exists for these scripts; measured calls replace it.
 NON_ASCII_TOKENS_PER_CHAR: Final = 1
 
-#: ASSUMPTION (module docstring, source 3): the prompt size a floor is struck at with no
-#: basis at hand, in characters and in tokens.
-ASSUMED_PROMPT_CHARS: Final = 20_000
-CEILING_PROMPT_TOKENS: Final[int] = ASSUMED_PROMPT_CHARS * NON_ASCII_TOKENS_PER_CHAR
+
+def assumed_prompt_tokens() -> int:
+    """The prompt size, in tokens, a floor is struck at with no basis at hand (module
+    docstring, source 3)."""
+    return get_settings().rate_floor_assumed_prompt_chars * NON_ASCII_TOKENS_PER_CHAR
+
 
 #: Own-model calls needed before the measured size replaces the published one. Twenty
 #: because under nearest-rank ⌈0.95·n⌉ = n for every n < 20, so a smaller sample's "p95"
@@ -144,13 +145,19 @@ class PromptBasis:
             if self.computed_at is not None
             else "no prompt size computed in the last 3 hours"
         )
-        return f"{tokens}: an assumed {ASSUMED_PROMPT_CHARS:,}-character prompt ({why})"
+        chars = get_settings().rate_floor_assumed_prompt_chars
+        return f"{tokens}: an assumed {chars:,}-character prompt ({why})"
 
 
-#: The basis a caller assumes when none was computed.
-CEILING_BASIS: Final = PromptBasis(
-    prompt_tokens=CEILING_PROMPT_TOKENS, source="ceiling", calls=0, agents=0, computed_at=None
-)
+def assumed_basis() -> PromptBasis:
+    """The basis a caller assumes when none was computed."""
+    return PromptBasis(
+        prompt_tokens=assumed_prompt_tokens(),
+        source="ceiling",
+        calls=0,
+        agents=0,
+        computed_at=None,
+    )
 
 
 def basis_from(
@@ -167,7 +174,7 @@ def basis_from(
             return PromptBasis(tokens, "measured", calls, agents, computed_at)
     if published:
         return PromptBasis(max(published), "published", calls, agents, computed_at)
-    return PromptBasis(CEILING_PROMPT_TOKENS, "ceiling", calls, agents, computed_at)
+    return PromptBasis(assumed_prompt_tokens(), "ceiling", calls, agents, computed_at)
 
 
 # --- one tenant's rows --------------------------------------------------------------------
@@ -261,15 +268,15 @@ async def refresh_prompt_basis(engine: VoiceEngine) -> PromptBasis:
 
 
 async def current_prompt_basis() -> PromptBasis:
-    """The stored basis, or `CEILING_BASIS` when none is stored or Redis cannot answer: the
+    """The stored basis, or `assumed_basis()` when none is stored or Redis cannot answer: the
     ceiling only raises a floor, so an outage cannot make a card look cheaper."""
     try:
         raw = await get_redis().get(_CACHE_KEY)
     except RedisError as exc:
         log.warning("own_model_prompt_basis_unreadable", extra={"error": type(exc).__name__})
-        return CEILING_BASIS
+        return assumed_basis()
     if raw is None:
-        return CEILING_BASIS
+        return assumed_basis()
     stored = json.loads(raw)
     return PromptBasis(
         prompt_tokens=int(stored["prompt_tokens"]),
@@ -294,10 +301,7 @@ def tokens_of(basis: PromptBasis | None) -> int | None:
 
 
 __all__ = [
-    "ASSUMED_PROMPT_CHARS",
     "CACHE_TTL_S",
-    "CEILING_BASIS",
-    "CEILING_PROMPT_TOKENS",
     "GEMINI_CHARS_PER_TOKEN",
     "MIN_CALLS",
     "MIN_CALL_SECONDS",
@@ -306,6 +310,8 @@ __all__ = [
     "PromptBasis",
     "PromptSource",
     "TenantPrompts",
+    "assumed_basis",
+    "assumed_prompt_tokens",
     "basis_from",
     "compute_prompt_basis",
     "current_prompt_basis",

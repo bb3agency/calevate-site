@@ -1240,6 +1240,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Comma-separated account ids whose lookups are compared. Empty means none.",
     ),
     # ---- billing ---------------------------------------------------------------------
+    "rate_floor_assumed_prompt_chars": _m(
+        "billing",
+        "prices",
+        "Prompt size assumed for a cost floor",
+        "Characters of agent instructions a model cost floor assumes before any agent is live.",
+        details="Once agents are live or calls are measured, those figures replace it.",
+    ),
     "self_serve_inr_per_min": _m(
         "billing",
         "prices",
@@ -2286,6 +2293,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "maintenance_notice_lead_hours": ControlHint(unit="hours"),
     "campaign_consent_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "engine_recording_keep_days": ControlHint(unit="days"),
+    "rate_floor_assumed_prompt_chars": ControlHint(unit="characters"),
     "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "a2p_declaration_enforced_from": ControlHint(kind="date", help="A day in IST."),
     "self_serve_trial_days": ControlHint(unit="days"),
