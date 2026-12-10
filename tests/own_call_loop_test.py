@@ -52,7 +52,7 @@ from apps.api.engine.carriers import CarrierEvent
 from apps.api.engine.own_stack import hearing_terms, nudge_line
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
-from apps.api.engine.thinnest_actions import (
+from apps.api.engine.in_call_actions import (
     CALL_ID_HEADER,
     SECRET_HEADER,
     ActionDefinition,

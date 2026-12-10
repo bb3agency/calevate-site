@@ -29,7 +29,7 @@ from apps.api.engine.bolna import (
 from apps.api.engine.bolna_actions import BolnaActions, our_name, wire_name
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.own_stack import with_call_frame
-from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
+from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
 from apps.api.engine.vendor_http import EngineRateLimitedError
 from apps.api.ops import engine_setup_routes
 from apps.api.reliability.engine_intake_keys import engine_callback_secret

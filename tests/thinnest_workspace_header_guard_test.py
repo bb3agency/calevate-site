@@ -31,7 +31,7 @@ import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.engine.catalogue import VoiceCloneSample
 from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
-from apps.api.engine.thinnest_actions import ActionDefinition, ThinnestActions
+from apps.api.engine.in_call_actions import ActionDefinition, ThinnestActions
 from apps.api.engine.thinnest_customer_data import ThinnestCustomerData
 from apps.api.engine.thinnest_customers import ThinnestCustomers
 from apps.api.engine.thinnest_numbers import BusinessDocument, ThinnestNumbers

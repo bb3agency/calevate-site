@@ -157,7 +157,7 @@ async def test_an_in_call_opt_out_never_suppresses_the_business_number(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """While the call is live the row is not marked yet: the locator classifies it."""
-    from apps.api.engine.thinnest_actions import LiveCall
+    from apps.api.engine.in_call_actions import LiveCall
     from apps.api.worker import in_call_tools
     from apps.api.worker.engine_actions import ActionRoute, call_locator
     from calevate_shared.worker_api import CallerIdentityIn, OptOutToolIn

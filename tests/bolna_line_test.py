@@ -26,7 +26,7 @@ from apps.api.engine.bolna import receiver_address
 from apps.api.engine.bolna_actions import BolnaActions
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.hang_up import can_end
-from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
+from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
 from apps.api.healer import carrier_forwards
 from apps.api.reliability.call_claims import CARRIER_PATH, read_claim
 from calevate_shared.engine import AgentConfig, HandoffSpec

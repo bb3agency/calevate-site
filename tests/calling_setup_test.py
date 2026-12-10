@@ -32,7 +32,7 @@ from apps.api.engine.thinnest import (
     ThinnestEngine,
     other_surfaces,
 )
-from apps.api.engine.thinnest_actions import ThinnestActions, parse_call_start, set_thinnest_actions
+from apps.api.engine.in_call_actions import ThinnestActions, parse_call_start, set_thinnest_actions
 from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import DEFAULT_PLAN, LeadCallPlan, when_to_call
 from apps.api.main import app as api_app

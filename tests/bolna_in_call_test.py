@@ -19,7 +19,7 @@ from apps.api.core.alerting import alert_scope
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.bolna_actions import BolnaActions, set_bolna_actions
-from apps.api.engine.thinnest_actions import SECRET_HEADER
+from apps.api.engine.in_call_actions import SECRET_HEADER
 from apps.api.kb import service as kb_service
 from apps.api.main import app as api_app
 from apps.api.reliability.engine_actions import (
