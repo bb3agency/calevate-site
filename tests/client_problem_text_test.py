@@ -36,16 +36,12 @@ from tests.plain_language_guard_test import (
 #: replacement above. Each count is what the file holds today and may only fall.
 _OPERATOR_AUDIENCE: dict[str, int] = {
     # The admin console and its own settings screens.
-    "apps/api/ops/config_controls.py": 4,
-    "apps/api/ops/config_service.py": 4,
-    "apps/api/ops/voice_comparison.py": 14,
+    "apps/api/ops/config_controls.py": 2,
+    "apps/api/ops/config_service.py": 3,
+    "apps/api/ops/voice_comparison_routes.py": 2,
     # Shared by an admin button and a client publish: the admin needs the key's name to
     # fix it; on a client path the run-time replacement says "contact us" instead.
-    "apps/api/agents/engine_choice.py": 2,
-    "apps/api/agents/hosted_voices.py": 1,
-    "apps/api/agents/own_model.py": 5,
-    "apps/api/agents/studio_voices.py": 8,
-    "apps/api/engine/thinnest_customer_data.py": 1,
+    "apps/api/agents/own_model.py": 1,
     "apps/api/reliability/engine_actions.py": 1,
     # The OPERATOR half of `_ASSIST_REMEDIATION`; its audience lives in the key.
     "apps/workers/extraction.py": 3,

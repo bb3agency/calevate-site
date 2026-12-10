@@ -59,7 +59,6 @@ AGENT_READS = (
     "/call-handling",
     "/caller-help",
     "/call-mistakes",
-    "/known-facts",
     "/team-alert",
     "/test-cases",
     "/voice-tuning",

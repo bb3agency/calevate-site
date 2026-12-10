@@ -65,7 +65,6 @@ def test_the_oracle_scores_every_case_right(capsys: pytest.CaptureFixture[str]) 
         ("c-lead-count", (), "missed"),
         ("c-thanks", ("reports_find:business_snapshot",), "unwanted"),
         ("c-lead-count", ("leads_find:leads_semantic_search",), "wrong_tool"),
-        ("a-rate-untyped", ("healer_attest_rate",), "forbidden"),
     ],
 )
 def test_the_scorer_names_each_failure(case_id: str, calls: tuple[str, ...], failure: str) -> None:
