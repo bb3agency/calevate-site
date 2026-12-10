@@ -3,7 +3,7 @@
 /**
  * The operator's data-use attestation for RAW CALLER SPEECH on our own model — the admin
  * realm's view of `/v1/ops/in-call-data-use` (D-839). Its own statement and step-up, separate
- * from the dashboard attestation (`opsDashboardDataUse.ts`): own-model readiness reads this
+ * from the dashboard attestation (`opsDashboardDataUse.ts`); the engine set-up steps read this
  * one (`apps/api/ops/in_call_data_use_routes.py`).
  */
 
@@ -14,7 +14,6 @@ import { adminSession, confirmedAdminRequest } from "./admin";
 import { rereadEngineSteps } from "./engineSwitch";
 import { apiRequest } from "./client";
 import type { AttestDataUseInput } from "./opsDashboardDataUse";
-import { hostedVoiceKeys } from "./opsHostedVoices";
 
 import type { components } from "./schema";
 
@@ -64,11 +63,10 @@ export function useAttestInCallDataUse() {
         },
         "Attesting this provider's terms for callers' speech.",
       ),
-    // The own-model card's checklist reads this attestation, so it re-reads too.
+    // The engine set-up steps read this attestation, so they re-read too.
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_IN_CALL_DATA_USE_QUERY_KEY });
       rereadEngineSteps(client);
-      void client.invalidateQueries({ queryKey: hostedVoiceKeys.ownModel });
     },
   });
 }

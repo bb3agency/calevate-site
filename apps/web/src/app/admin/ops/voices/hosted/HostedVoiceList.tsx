@@ -11,7 +11,6 @@ import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import { ProblemNotice, SECONDARY_BUTTON_SM, ToggleSwitch, formatCount } from "@/components/ui";
 import { adminSession } from "@/lib/api/admin";
 import {
-  BAND_LABEL,
   HOSTED_STATE,
   RUNG_LABEL,
   useSetHostedState,
@@ -76,17 +75,11 @@ export function archiveBlocked(voice: HostedVoice): string | null {
   return `${formatCount(n)} ${n === 1 ? "agent uses" : "agents use"} this voice. Move ${n === 1 ? "it" : "them"} to another voice first, then archive it.`;
 }
 
-/** The tier as a row prints it: ours first, the platform's band as its detail. */
+/** The tier as a row prints it: ours first, the key it speaks on as its detail. */
 export function tierText(voice: HostedVoice): { tier: string; detail: string | null } {
   const tier = voice.rung ? (lookup(RUNG_LABEL, voice.rung) ?? voice.rung) : "Not sold";
   const detail =
-    voice.source === "byok"
-      ? "Our Cartesia key"
-      : voice.band
-        ? (lookup(BAND_LABEL, voice.band) ?? voice.band)
-        : voice.rung === "clear"
-          ? "Our Sarvam key"
-          : null;
+    voice.source === "byok" ? "Our Cartesia key" : voice.rung === "clear" ? "Our Sarvam key" : null;
   return { tier, detail };
 }
 
