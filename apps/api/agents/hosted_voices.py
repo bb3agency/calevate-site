@@ -1154,8 +1154,7 @@ def hosted_voice_unofferable_reason(
     own synthesis not priced, which is a second cost on that minute (hard rule 7;
     `voice_offer.tts_price_is_billable`).
     Whether this account's Studio publish would go through is not here: it is per account,
-    not per voice, and the picker asks `studio_voices.studio_open_to`. A publish asks the
-    engine live (`studio_voices.require_studio_key`)."""
+    not per voice, and the picker asks `studio_voices.studio_open_to`."""
     if row.rate_key not in attested:
         if audience == "client":
             return "Not available yet: this voice has not been priced."

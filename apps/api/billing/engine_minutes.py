@@ -103,22 +103,6 @@ def priced_rate_keys(engine: str) -> tuple[str, ...]:
     return (clear_rate_key(engine), own_voice_rate_key(engine), CARRIER_RATE_KEY)
 
 
-#: `meta.kind` of the compensating rows the retired ThinnestAI charge reconciler wrote beside a
-#: call's minute. No code writes them now; a call metered before D-1124 still sums them.
-FEE_RESTATEMENT_META_KIND: Final = "engine_topup_fee_restatement"
-FEE_CORRECTION_META_KIND: Final = "engine_topup_fee_correction"
-
-
-def minute_cost_rows(prefix: str = "") -> str:
-    """The rows a call's engine-minute cost is: its metered minute, and on a call metered before
-    D-1124 the compensating rows above. One spelling for every reader of a call's cost."""
-    return (
-        f"({prefix}unit_type = 'platform_min' OR ({prefix}unit_type = 'other' "
-        f"AND {prefix}meta->>'kind' IN ('{FEE_RESTATEMENT_META_KIND}', "
-        f"'{FEE_CORRECTION_META_KIND}')))"
-    )
-
-
 def client_rungs(engine: str) -> Mapping[str, rates.VoiceTier] | None:
     """Which of an engine's rate keys a client may be SOLD, and the client price rung each one
     bills on; None for an engine with no such rule (the agent's own voice decides).
@@ -507,8 +491,6 @@ __all__ = [
     "CARRIER_RATE_KEY",
     "CLEAR_RATE_KEY",
     "ENGINE_RATE_KEYS",
-    "FEE_CORRECTION_META_KIND",
-    "FEE_RESTATEMENT_META_KIND",
     "OWN_VOICE_RATE_KEYS",
     "PRICED_RATE_KEYS",
     "PULSE_SECONDS",
@@ -526,7 +508,6 @@ __all__ = [
     "client_voice_tier",
     "engine_minute_cost",
     "engine_minute_is_billable",
-    "minute_cost_rows",
     "own_voice_rate_key",
     "priced_rate_keys",
     "rate_key_ran",

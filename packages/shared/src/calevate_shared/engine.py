@@ -138,16 +138,9 @@ def tenant_of_pipecat_ref(ref: str) -> UUID | None:
 #:
 #: Collision with a vendor id is what the prefix rules out: an engine id is an opaque
 #: vendor token, or on historical rows `pipecat:<tenant>:<call>`; neither carries this
-#: prefix. A dial the vendor refused, or whose answer was lost, keeps it for good, so the
-#: erasure path must not quote it as a vendor id (`names_vendor_execution`).
+#: prefix. A dial the vendor refused, or whose answer was lost, keeps it for good, so it must
+#: never be quoted to a vendor as a vendor id.
 UNCONFIRMED_ENGINE_CALL_PREFIX: Final = "local:"
-
-
-def names_vendor_execution(ref: str) -> bool:
-    """Whether a `calls.engine_call_id` names an execution a third-party engine holds: not a
-    call our former runtime ran and not the placeholder of a dial the vendor never named.
-    Neither is a vendor id, so neither may be quoted to a vendor or asked deleted there."""
-    return tenant_of_pipecat_ref(ref) is None and not ref.startswith(UNCONFIRMED_ENGINE_CALL_PREFIX)
 
 
 NumberSeries = Literal["140", "160", "standard"]
@@ -7579,7 +7572,6 @@ __all__ = [
     "fenced_script",
     "mark_caller_name",
     "named_lead_opening",
-    "names_vendor_execution",
     "neutralise_markers",
     "phone_value",
     "places_calls",

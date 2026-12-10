@@ -148,7 +148,61 @@ _MATERIALS_REASON = (
     "`campaign_materials` and `company_training_materials`"
 )
 
+_D1124_REASON = (
+    "D-1124: ThinnestAI was taken out (its workspaces, BYOK switches, signed webhooks and "
+    "call-start secrets, content deletion, charge and agent moves, hot facts), so nothing "
+    "reads or writes these columns now. Kept with their rows under hard rule 8's two-step; "
+    "closes with the next release's migration that drops them"
+)
+
 UNWIRED_BASELINE: dict[str, str] = {
+    # D-1124: one reason, one entry per column.
+    "AgentHotFacts.budget_chars": _D1124_REASON,
+    "AgentHotFacts.used_chars": _D1124_REASON,
+    "AgentWorkspaceMove.alarmed_code": _D1124_REASON,
+    "AgentWorkspaceMove.moved_at": _D1124_REASON,
+    "Call.engine_content_delete_requested_at": _D1124_REASON,
+    "Call.engine_content_recordings_pending": _D1124_REASON,
+    "EngineAgentRoute.call_start_secret_ciphertext": _D1124_REASON,
+    "EngineAgentRoute.call_start_secret_dek_nonce": _D1124_REASON,
+    "EngineAgentRoute.call_start_secret_dek_wrapped": _D1124_REASON,
+    "EngineAgentRoute.call_start_secret_kek_version": _D1124_REASON,
+    "EngineAgentRoute.call_start_secret_nonce": _D1124_REASON,
+    "EngineAgentRoute.facts_digest": _D1124_REASON,
+    "EngineAgentRoute.webhook_checked_at": _D1124_REASON,
+    "EngineAgentRoute.webhook_secret_ciphertext": _D1124_REASON,
+    "EngineAgentRoute.webhook_secret_dek_nonce": _D1124_REASON,
+    "EngineAgentRoute.webhook_secret_dek_wrapped": _D1124_REASON,
+    "EngineAgentRoute.webhook_secret_kek_version": _D1124_REASON,
+    "EngineAgentRoute.webhook_secret_nonce": _D1124_REASON,
+    "EngineVoiceCloneCopy.vendor_clone_id": _D1124_REASON,
+    "EngineVoiceCloneCopy.vendor_voice_id": _D1124_REASON,
+    "Organization.call_lines_applied": _D1124_REASON,
+    "Organization.call_lines_applied_at": _D1124_REASON,
+    "PlatformState.developer_retention_checked_at": _D1124_REASON,
+    "PlatformState.developer_retention_days": _D1124_REASON,
+    "PlatformState.developer_retention_plan_days": _D1124_REASON,
+    "PlatformState.own_model_developer_checked_at": _D1124_REASON,
+    "PlatformState.own_model_developer_enabled_at": _D1124_REASON,
+    "PlatformState.own_model_developer_error_code": _D1124_REASON,
+    "PlatformState.studio_developer_ready": _D1124_REASON,
+    "PlatformVoiceCatalogEntry.sample_object_key": _D1124_REASON,
+    "TenantEngineWorkspace.agent_allowance": _D1124_REASON,
+    "TenantEngineWorkspace.business_checked_at": _D1124_REASON,
+    "TenantEngineWorkspace.business_document_id": _D1124_REASON,
+    "TenantEngineWorkspace.external_ref": _D1124_REASON,
+    "TenantEngineWorkspace.last_error_code": _D1124_REASON,
+    "TenantEngineWorkspace.own_model_checked_at": _D1124_REASON,
+    "TenantEngineWorkspace.own_model_enabled_at": _D1124_REASON,
+    "TenantEngineWorkspace.own_model_error_code": _D1124_REASON,
+    "TenantEngineWorkspace.provisioned_at": _D1124_REASON,
+    "TenantEngineWorkspace.retention_checked_at": _D1124_REASON,
+    "TenantEngineWorkspace.retention_days": _D1124_REASON,
+    "TenantEngineWorkspace.retention_error_code": _D1124_REASON,
+    "TenantEngineWorkspace.retention_plan_days": _D1124_REASON,
+    "TenantEngineWorkspace.studio_checked_at": _D1124_REASON,
+    "TenantEngineWorkspace.studio_enabled_at": _D1124_REASON,
+    "TenantEngineWorkspace.studio_error_code": _D1124_REASON,
     # D-1005 retired the sweep of agent scripts that wrote and read it; kept under hard rule
     # 8's two-step, closes with the migration that drops it.
     "Agent.script_checked_version": "the sweep of live agent scripts (D-989) is retired",

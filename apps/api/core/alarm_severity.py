@@ -714,7 +714,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-687: Studio speaks on a voice key that is not our Cartesia one, so its
     # voices are not offered. Nobody's call fails; somebody must fix the key.
     "studio_voice_key_wrong_provider": "attention",
-    "studio_account_not_ready": "record",
     # D-764: a call on our model with no attested price for the model. The tokens are on the
     # ledger with no cost, never ₹0, and the model should not have been offerable.
     "own_model_tokens_unpriced": "page",

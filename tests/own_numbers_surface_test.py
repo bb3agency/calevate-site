@@ -23,7 +23,7 @@ from sqlalchemy import text
 from tests.bolna_own_numbers_test import _apply, _buy, _client, _offered, vendor  # noqa: F401
 from tests.engine_subjects.bolna import BolnaDouble
 from tests.numbers_support import attested_price as _attested
-from tests.numbers_support import buy_headers as _buy_headers
+from tests.numbers_support import buy_headers
 from tests.numbers_support import client_headers as _client_headers
 from tests.numbers_support import http as _http
 
@@ -143,15 +143,11 @@ async def test_a_replayed_purchase_says_so_in_first_period(
         as_float = await http.post(
             "/v1/numbers/own/purchase",
             json={**body, "inr_per_month": float(price)},
-            headers=_buy_headers(headers),
+            headers=buy_headers(headers),
         )
         assert as_float.status_code == 422, "the confirmed price is a string, never a float"
-        first = await http.post(
-            "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
-        )
-        again = await http.post(
-            "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
-        )
+        first = await http.post("/v1/numbers/own/purchase", json=body, headers=buy_headers(headers))
+        again = await http.post("/v1/numbers/own/purchase", json=body, headers=buy_headers(headers))
     assert first.status_code == 201, first.text
     assert first.json()["first_period"] == "charged"
     assert (again.json()["replayed"], again.json()["first_period"]) == (True, "replayed")

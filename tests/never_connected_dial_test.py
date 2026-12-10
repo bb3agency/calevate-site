@@ -25,7 +25,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.workers import pipeline
 from apps.workers.engine_delivery import FindsPlacedCalls
 from sqlalchemy import text
-from tests.call_fixtures import routed_tenant as _routed_tenant
+from tests.call_fixtures import routed_tenant
 
 
 class _Finder(FakeEngine):
@@ -48,7 +48,7 @@ class _Finder(FakeEngine):
 
 @pytest.fixture
 async def tenant() -> AsyncIterator[tuple[uuid.UUID, uuid.UUID]]:
-    tenant_id, agent_id = await _routed_tenant()
+    tenant_id, agent_id = await routed_tenant()
     yield tenant_id, agent_id
     # A queued outbound row holds a platform-wide line in other tests' counts.
     async with tenant_session(tenant_id) as session:
@@ -289,7 +289,7 @@ async def test_one_accounts_sweep_never_closes_another_accounts_dial(
     tenant: tuple[uuid.UUID, uuid.UUID], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id = tenant
-    other_id, other_agent = await _routed_tenant()
+    other_id, other_agent = await routed_tenant()
     try:
         ours = await _intent_row(tenant_id, agent_id, minutes_old=15)
         theirs = await _intent_row(other_id, other_agent, minutes_old=15)

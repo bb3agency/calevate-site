@@ -1235,17 +1235,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "DELETE /v1/first-run/documents/{upload_id}",
         )
     },
-    # The go-live guide (D-859): the account's agents' move, sliced to
-    # `go_live/moves.MAX_LISTED_AGENTS` with the full count beside it.
-    **{
-        route: BoundedByConstruction(
-            by=(
-                "the ONE guide of the caller's account; its agents are sliced to "
-                "`go_live/moves.MAX_LISTED_AGENTS` (50) and `total` counts the rest."
-            )
-        )
-        for route in ("GET /v1/go-live", "POST /v1/go-live/finish", "POST /v1/go-live/dismiss")
-    },
     "GET /v1/agents/starters": BoundedByConstruction(
         by=(
             "`agents/starters.STARTER_JOBS` (three jobs), each with the constant steps of its "
@@ -1477,10 +1466,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one `HostedVoiceOut`; `languages` is the one voice's vendor-listed languages."
     ),
     # D-720: the surfaces besides the phone the engine reports for one agent.
-    "GET /v1/agents/{agent_id}/engine-state": BoundedByConstruction(
-        by="`answers_also_on` is the engine's `voice.surfaces` for ONE agent less the phone: "
-        "a vendor enum of channels (website call button, WhatsApp), never a row count."
-    ),
     # D-722: `choices` is every business type, a static seed table, never a row count.
     "GET /v1/admin/tenants/{tenant_id}/business-type": BoundedByConstruction(
         by="`choices` is one row per `calevate_shared/verticals.json` type, a fixed "
