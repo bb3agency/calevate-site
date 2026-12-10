@@ -83,7 +83,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import engine_capabilities
-from apps.api.engine.hosted_platform import engine_number_console
 
 log = get_logger(__name__)
 
@@ -248,24 +247,6 @@ def provisioning_not_configured(reason: str | None) -> ProblemError:
                 "yet. Nothing has been bought and nothing has been charged."
             ),
             remediation="Record the written reseller authorisation before buying any number.",
-        )
-    if engine_number_console(get_settings().engine) is not None:
-        # A voice platform that rents numbers and attaches them in its own console (D-678):
-        # the generic sentence below would send an operator to a buying connection that
-        # does not exist.
-        return ProblemError(
-            kind="dependency",
-            code="number_provisioning_not_configured",
-            title="This deployment cannot buy a phone number",
-            detail=(
-                "On this deployment's voice platform, numbers are rented and attached to "
-                "agents in the platform's own console, so a number cannot be bought from here."
-            ),
-            remediation=(
-                "Ask us: the number is rented and attached in the voice "
-                "platform's console, and the client's Numbers page in the admin console "
-                "lists the steps."
-            ),
         )
     return ProblemError(
         kind="dependency",

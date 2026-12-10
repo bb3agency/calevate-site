@@ -808,9 +808,14 @@ def _no_ambient_credentials() -> Iterator[None]:
 
     # The env-only credentials too (the engine intake keys):
     # `manageable_secret_keys()` excludes them by construction, and a real value in a
-    # developer's `.env` changes what the adapter and the webhook routes do.
+    # developer's `.env` changes what the adapter and the webhook routes do. And every retired
+    # key (`RETIRED_ENV_KEYS`): `Settings()` refuses one, so a line a developer has not yet
+    # deleted would fail every test here and none in CI.
+    from calevate_shared.config import RETIRED_ENV_KEYS
+
     stripped = (
         *AMBIENT_CREDENTIALS,
+        *RETIRED_ENV_KEYS,
         *all_credential_env_keys(),
         *(env_var_for(key) for key in manageable_secret_keys()),
         *(env_var_for(key) for key in ENV_ONLY_REASONS if is_secret_key(key)),
