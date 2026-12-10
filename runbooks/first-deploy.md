@@ -50,9 +50,8 @@ Nothing below can be improvised, and each is somebody else's to provide:
       you happened to be on. In the dashboard it is "Create bucket" → **Location** →
       choose a region instead of leaving *None*. The full argument, both buckets, and why
       a hint is placement and NOT residency: `infra/README.md` §5 item 2.
-- [ ] **A ThinnestAI full-access API key** (`ta_live_…`, ThinnestAI **Settings → API
-      keys**; a Build key cannot place calls). It goes into `/var/www/calevate/.env` as
-      `THINNEST_API_KEY` and nowhere else (DEPLOYMENT §12).
+- [ ] **A Bolna account with money in its wallet and an API key** (`runbooks/bolna.md`, Set it
+      up). The key is saved in the ops console at §9a, never in `.env`.
 - [ ] ~~A non-Cloudflare offsite target for the nightly dump~~ — not used: production keeps
       one backup chain on R2 (D-927).
 - [ ] A secrets manager holding, generated there and never typed from memory:
@@ -249,9 +248,8 @@ IDEMPOTENCY_SCOPE_SECRET=<32 random bytes>
 IMPERSONATION_GRANT_SECRET=<32 random bytes>
 # The engine (DEPLOYMENT §12). ENGINE is where this server starts; one chosen in the console
 # wins over it, and the pre-swap check cannot read the console, so .env declares it too.
-# The key and the intake key are env-only.
-ENGINE=thinnest
-THINNEST_API_KEY=<ta_live_… from §0>
+# The intake key is env-only; Bolna's key is saved in the console (§9a).
+ENGINE=bolna
 ENGINE_INTAKE_KEK=<32 random bytes, base64; back it up with PLATFORM_KEK>
 ```
 
@@ -280,9 +278,9 @@ Expect `DEPLOY ENV: OK`. If it says `dsn_host_unreachable_from_container` you us
 `localhost` where you needed `host.docker.internal`. If it says `retired_env_key`, the
 file was copied from an older host and carries a key a decision deleted (the message
 names the decision): delete those lines. Every process refuses to boot while they remain.
-If it says `thinnest_api_key_missing`, `thinnest_api_key_unusable`,
-`engine_intake_kek_missing` or `engine_intake_kek_unusable`, the engine lines above are
-missing or hold a value that cannot work (DEPLOYMENT §12 says which). If it says
+If it says `engine_intake_kek_missing` or `engine_intake_kek_unusable`, the intake key line
+above is missing or holds a value that cannot work (DEPLOYMENT §12 says which). If it says
+`engine_retired`, `ENGINE` names an engine this release no longer has: set `ENGINE=bolna`. If it says
 `webhook_base_url_not_public`, this file holds a value for that console-managed key that
 cannot work: remove the line and set the value in the console at §9a.
 
@@ -450,11 +448,11 @@ scripts/vps-deploy.sh nginx
 
 ---
 
-## 9a. The ThinnestAI engine, and the values that point it at us — **[unrun]**
+## 9a. The Bolna engine, and the values that point it at us — **[unrun]**
 
-ThinnestAI hosts the whole call (D-678); nothing else is deployed for it. Its webhooks and
-in-call actions need the hooks and API hosts reachable over https, so do this after step 9.
-Every variable is described in DEPLOYMENT §12.
+Bolna hosts the call; nothing else is deployed for it. Its call events and in-call actions
+need the hooks and API hosts reachable over https, so do this after step 9. Every variable
+is described in DEPLOYMENT §12.
 
 **1. Set the console half** (Platform configuration, after step 7 gives you an operator).
 These are console-managed: do not put them in `.env`. `ENGINE` is not here because `.env`
@@ -462,8 +460,8 @@ declares it (§3), and the console shows it as set in the environment.
 
 | Key | Value |
 |---|---|
-| `WEBHOOK_BASE_URL` | `https://hooks.<ROOT_DOMAIN>`. ThinnestAI posts `call.completed` and `call.analysed` to `<WEBHOOK_BASE_URL>/hooks/v1/engine/thinnest`. It must be https and a public host. |
-| `ENGINE_ACTIONS_BASE_URL` | `https://api.<ROOT_DOMAIN>`. Each agent's in-call actions call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/thinnest/<tool>`; publish refuses while it is unset or not public. |
+| `WEBHOOK_BASE_URL` | `https://hooks.<ROOT_DOMAIN>`. Bolna posts its call events to `<WEBHOOK_BASE_URL>/hooks/v1/engine/bolna`, with a secret in the address. It must be https and a public host. |
+| `ENGINE_ACTIONS_BASE_URL` | `https://api.<ROOT_DOMAIN>`. Each agent's in-call actions call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/bolna/<tool>`; publish refuses while it is unset or not public. |
 
 **2. Check readiness on both services.** It names, by key, whatever is still missing:
 
@@ -473,8 +471,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/healthz/ready   #
 ```
 
 A 503 writes `health_not_ready` to the service's log with `missing_config_keys`, which is
-where the names are. Then continue with
-`runbooks/thinnest-first-live-call.md`.
+where the names are. Then set up Bolna itself (keys, phone line, rates) with
+`runbooks/bolna.md`, Set it up, and place the first calls with `runbooks/new-engine-go-live.md`.
 
 ---
 
@@ -550,7 +548,7 @@ The same deploy a push to `production` runs, by hand, for when that cannot.
    sudo /usr/local/sbin/calevate-predeploy-backup
    ```
 
-2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=thinnest` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
+2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=bolna` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
 
 3. **Switch to the service account, export the four nginx variables** (§4, never in `.env`), and update the checkout:
 

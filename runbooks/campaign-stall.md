@@ -103,11 +103,13 @@ All strings from `dispatch_campaign_tick` in `apps/workers/campaign_dispatch.py`
 
 ## 3. Platform pool exhaustion
 
-Pool math (`engine/dial_lines.outbound_line_pool`, D-663): the workspace's lines are
-`THINNEST_MAX_CONCURRENT_CALLS` (default 5, inbound and outbound together), the inbound
+Pool math (`engine/dial_lines.outbound_line_pool`, D-663): the account's lines are the
+setting named after the engine in use, `bolna_max_concurrent_calls` (**Simultaneous calls on
+the Bolna account**) or `pipecat_max_concurrent_calls` (default 10 each); the inbound
 reserve is `INBOUND_RESERVED_LINES` when set, otherwise `max(1, ceil(lines ×
-INBOUND_RESERVE_RATIO))` (ratio default 0.3, so 2 lines), and the outbound pool is the rest
-— 3 lines at the defaults, shared across ALL tenants. The tick subtracts our outbound
+INBOUND_RESERVE_RATIO))` (ratio default 0.3, so 3 lines), and the outbound pool is the rest
+— 7 lines at the defaults, shared across ALL tenants. Bolna limits outbound calls only, but
+the reserve is still taken there because its calls can ride our Plivo or Exotel account. The tick subtracts our outbound
 `calls` rows in `queued / ringing / in_progress` updated within the last hour
 (`ACTIVE_STATUSES`, `ACTIVE_CALL_HORIZON`). Inbound callers share the same ceiling and we
 cannot see them while they talk, which is what the reserve is for.
@@ -123,23 +125,25 @@ GROUP BY direction, status;
 ```
 
 - Counts that look too high vs. real traffic are stranded rows: a call whose
-  `call.completed` never reached us. Each ages out of the line count at its horizon on its
+  final event never reached us. Each ages out of the line count at its horizon on its
   own; nothing has to release it. Check webhook delivery
   (`runbooks/webhook-delivery-failures.md`) rather than fixing rows by hand.
 - `no_outbound_pool` (pool ≤ 0) means config, not traffic: someone lowered
-  `THINNEST_MAX_CONCURRENT_CALLS` or raised the inbound reserve. Fix the config, not the
+  the engine's `*_max_concurrent_calls` or raised the inbound reserve. Fix the config, not the
   data.
 - A dial the tick did not make (the "call this lead" button, lead ingest, a call-back) is
   refused `carrier_lines_busy` by the same count inside `agents.service.dispatch_call`.
-- After a `429` from ThinnestAI every dial is held off for its `Retry-After` (at least 60 s,
+- After a `429` from the engine every dial is held off for its `Retry-After` (at least 60 s,
   at most 15 min); the tick reads the same hold (`engine/dial_lines.dial_backoff_remaining_s`).
 
-### 3a. Is `THINNEST_MAX_CONCURRENT_CALLS` still the workspace's real number?
+### 3a. Is the engine's `*_max_concurrent_calls` still the account's real number?
 
-It is OUR typed-in reading of the ThinnestAI workspace's ceiling: 5 on pay-as-you-go
-(FOUNDER-RELAYED, 7 Oct 2026; DEPLOYMENT §12). Set it to the raised figure when ThinnestAI
-confirms one by email. Set too LOW, the platform idles lines the plan allows. Set too HIGH,
-ThinnestAI refuses the surplus dial with `429`, which holds every dial off as above.
+It is OUR typed-in reading of the account's ceiling. On Bolna it is the total concurrency on
+Bolna's Account page (`runbooks/bolna.md`, Set it up, step 5); **Check now** on the set-up page
+shows how many calls Bolna runs at once, and `bolna_call_limit_lower` fires when the account
+runs fewer than the setting says. On our own loop it is the phone carrier account's limit.
+Set too LOW, the platform idles lines the account allows. Set too HIGH, the surplus dial is
+refused or waits at the vendor.
 
 ## 4. Per-tenant ceiling
 
@@ -208,7 +212,7 @@ ORDER BY 1;   -- the tick's own order; anything sorting before yours spends firs
 ```
 
 Immediate relief is to lower the earlier tenants' `plans.concurrency_ceiling` or their
-campaign sliders so the budget reaches the tail, or raise `THINNEST_MAX_CONCURRENT_CALLS` if
+campaign sliders so the budget reaches the tail, or raise the engine's `*_max_concurrent_calls` if
 step 3a shows the vendor ceiling is genuinely higher than we believe. The durable fix is
 a per-tenant guaranteed FLOOR alongside the cap — see
 `docs/evidence/bolna-subaccounts-platform.md` §2.3, which sets out the mechanism and the

@@ -11,7 +11,8 @@ The operating manual for coding agents is [CLAUDE.md](CLAUDE.md) (and
 ```
 apps/web            Next.js 15 (App Router) + TS — admin.calevate.tech + app.calevate.tech
 apps/api            FastAPI modular monolith
-apps/voice-runtime  FastAPI — ThinnestAI's signed engine webhooks. LATENCY-CRITICAL.
+apps/voice-runtime  FastAPI — Bolna's call events and the carriers' callbacks. LATENCY-CRITICAL.
+apps/voice-worker   Our own call loop (`ENGINE=pipecat`), on Plivo or Exotel.
 apps/workers        ARQ workers — post-call pipeline, recordings,
                     embeddings, campaigns, number rental
 packages/shared     Pydantic models, VoiceEngine protocol, normalized events
@@ -73,9 +74,9 @@ been updated to match; changing any of these needs a new entry.
 
 ## What still blocks a client going live
 
-Production runs on ThinnestAI, which switches off on 31 Dec 2026. Bolna and our own call loop are
-built beside it and an operator switches between them (D-1097). What still stands between that
-and a client's calls is outside the code: the accounts, keys and first real calls of
+Bolna is the production engine and our own call loop the second one; an operator switches
+between them (D-1097). ThinnestAI was taken out of the code (D-1124). What still stands between
+that and a client's calls is outside the code: the accounts, keys and first real calls of
 `runbooks/new-engine-go-live.md` (OPERATIONS §2, the E-series gates), and each client's KYC and
 no-cold-calls pledge for outbound (D-692). [docs/README.md](docs/README.md) lists them with their gates. The
 adapter interface in `packages/shared/src/calevate_shared/engine.py` stays engine-agnostic,
