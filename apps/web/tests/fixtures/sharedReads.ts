@@ -788,14 +788,14 @@ export function adminOverviewSummaryReads(tenantId: string) {
 
 /**
  * The reads behind the overview's assistant facts (`accountFacts.ts`): KYC and pledge,
- * readiness, workspace, trial and the business profile. Left unanswered — the facts then
+ * readiness, numbers, trial and the business profile. Left unanswered — the facts then
  * say "still loading", and no file that spreads this in is about them.
  */
 export function adminAccountFactReads(tenantId: string) {
   return {
     [`/v1/admin/tenants/${tenantId}/kyc`]: noReply(),
     [`/v1/admin/tenants/${tenantId}/readiness`]: noReply(),
-    [`/v1/admin/engine-workspaces/tenants/${tenantId}`]: noReply(),
+    [`/v1/admin/numbers/tenants/${tenantId}`]: noReply(),
     [`/v1/admin/tenants/${tenantId}/trial`]: noReply(),
     [`/v1/admin/tenants/${tenantId}/business-profile`]: noReply(),
     // The Overview usage card and its assistant facts (`UsagePanel`): the month spend read.
@@ -923,21 +923,6 @@ export function callLinesRoute(tenantId: string) {
       max_lines: 50,
       paid_default: 2,
       trial_default: 1,
-    },
-  };
-}
-
-/** A client's calling setups on the console default, keyed by its route. */
-export function agentAllowanceRoute(tenantId: string) {
-  return {
-    [`/v1/admin/engine-workspaces/tenants/${tenantId}/agent-allowance`]: {
-      limit: 2,
-      agent_allowance: null,
-      default: 2,
-      in_use: null,
-      settable: false,
-      min_allowance: 1,
-      max_allowance: 1000,
     },
   };
 }

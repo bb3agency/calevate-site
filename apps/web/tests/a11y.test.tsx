@@ -5676,62 +5676,14 @@ const ADMIN_SCREENS: Screen[] = [
       // One number we bought and one the client brought that has NO vendor handle: the
       // second is what renders the "link and route" input, which is the only form on the
       // page and therefore the only thing with a label for axe to judge.
-      // A voice platform that rents numbers in its own console (D-678), so the panel that
-      // lists them and its steps is part of what axe judges.
       "/v1/admin/numbers/accounts": [],
-      "/v1/admin/numbers/tenants/t1/engine": {
-        managed_in_engine_console: true,
-        platform: "ThinnestAI",
-        steps: ["Open Phone Numbers.", "Set Inbound to the agent."],
-        notes: ["Releasing a rented number is permanent."],
-        numbers: [
-          // Held in the platform account, so the testing-only flag is swept (D-693).
-          { e164: "+918012345678", provider: "ThinnestAI", engine_owned: true, agent_id: "a1", agent_name: "Front desk", unassigned: false, number_id: "num-1", platform_held: true },
-          // Not recorded yet: renders "Record this number" (D-691).
-          { e164: "+918012345679", provider: "ThinnestAI", engine_owned: true, agent_id: null, agent_name: null, unassigned: true, number_id: null },
-        ],
-        other_numbers: 1,
-        agents: [{ agent_id: "a1", name: "Front desk", engine_agent_ref: "ag_123", answers_a_number: true }],
-      },
-      // The client's own workspace (D-693) at the plan's cap with a rejected application,
-      // the state that renders the most notices and every operator control.
-      "/v1/admin/engine-workspaces/tenants/t1": {
-        available: true,
-        status: "plan_limit",
-        workspace_id: null,
-        last_error_code: "engine_plan_customer_limit",
-        attempts: 2,
-        provisioned_at: null,
-        business_details: {
-          status: "rejected",
-          can_rent: false,
-          review_note: "The name on the certificate does not match.",
-          submitted_at: "2026-10-08T09:41:12Z",
-          checked_at: "2026-10-08T10:00:00Z",
-        },
-        purchase_step: "workspace",
-        purchase_blockers: ["engine_workspace_not_provisioned", "business_details_not_approved"],
-        client_inr_per_month: "499.00",
-        numbers: { own_workspace: 0, platform_held: 1 },
-        agents_in_platform_account: 1,
-      },
-      // Raised for this client, so the limit row says so and offers Change.
-      "/v1/admin/engine-workspaces/tenants/t1/agent-allowance": {
-        limit: 3,
-        agent_allowance: 3,
-        default: 2,
-        in_use: 2,
-        settable: true,
-        min_allowance: 1,
-        max_allowance: 1000,
-      },
       "/v1/admin/numbers/tenants/t1": [
         {
           id: "num-1",
           e164: "+918041234567",
           series: "standard",
           dlt_status: "pending",
-          provider: "thinnest",
+          provider: "plivo",
           engine_owned: true,
           engine_linked: true,
           monthly_rental_usd: "5.0000",

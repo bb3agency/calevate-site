@@ -14,7 +14,6 @@ import {
   confirmedAdminRequest,
   engineRefConfirmation,
   lastNumberConfirmation,
-  recordEngineNumberConfirmation,
   releaseNumberConfirmation,
 } from "./admin";
 import { apiRequest } from "./client";
@@ -57,7 +56,6 @@ export function useSetNumberEngineRef(tenantId: string) {
       void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
       void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
       // The voice-platform panel on the same page names each number's answering agent.
-      void client.invalidateQueries({ queryKey: ["admin", "engine-numbers", tenantId] });
     },
   });
 }
@@ -87,7 +85,6 @@ export function useSetNumberAgent(tenantId: string) {
       void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
       void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
       // The voice-platform panel on the same page names each number's answering agent.
-      void client.invalidateQueries({ queryKey: ["admin", "engine-numbers", tenantId] });
     },
   });
 }
@@ -161,65 +158,6 @@ export function useReleaseNumber(tenantId: string) {
       void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
       void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
       void client.invalidateQueries({ queryKey: ["admin", "number-accounts"] });
-      // The voice-platform panel beside it lists the same number.
-      void client.invalidateQueries({ queryKey: ["admin", "engine-numbers", tenantId] });
     },
-  });
-}
-
-export type EngineNumbers = components["schemas"]["EngineNumbersOut"];
-
-/**
- * The numbers held in the voice platform's OWN console, and the steps that rent and attach
- * one (D-678). `managed_in_engine_console` is false on every engine whose numbers this
- * console records and routes itself, and the lists are then empty.
- */
-export function useTenantEngineNumbers(tenantId: string) {
-  return useQuery({
-    queryKey: ["admin", "engine-numbers", tenantId],
-    queryFn: () =>
-      apiRequest<EngineNumbers>(adminSession(), `/v1/admin/numbers/tenants/${tenantId}/engine`),
-    enabled: Boolean(tenantId),
-  });
-}
-
-export type RecordedEngineNumber = components["schemas"]["RecordedEngineNumberOut"];
-export type RecordEngineNumber = components["schemas"]["RecordEngineNumberIn"];
-
-/**
- * Record a number the voice platform holds for this client, from its own list (D-691).
- *
- * Only the number and how it is used are sent: whether it is rented, its handle and its
- * series are read from the platform. A rented number is priced at the attested monthly
- * rate and its first month is collected in the same request, and the platform is told
- * which agent answers it.
- */
-export function useRecordEngineNumber(tenantId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: RecordEngineNumber) =>
-      confirmedAdminRequest<RecordedEngineNumber>(
-        `/v1/admin/numbers/tenants/${tenantId}/engine/record`,
-        { method: "POST", body, confirmAction: recordEngineNumberConfirmation(tenantId) },
-        "Recording this number.",
-      ),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["admin", "engine-numbers", tenantId] });
-      void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
-      void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
-    },
-  });
-}
-
-export type EngineBusinessDetails = components["schemas"]["BusinessDetailsOut"];
-
-export const ENGINE_BUSINESS_DETAILS_PATH = "/v1/admin/numbers/engine/business-details";
-
-/** The voice platform's business-details application, read live. Read-only (D-691). */
-export function useEngineBusinessDetails() {
-  return useQuery({
-    queryKey: ["admin", "engine-business-details"],
-    queryFn: () =>
-      apiRequest<EngineBusinessDetails>(adminSession(), ENGINE_BUSINESS_DETAILS_PATH),
   });
 }

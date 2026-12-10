@@ -26,7 +26,6 @@ import { useState } from "react";
 import { FileX, PhoneOff } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { RowMenu } from "@/components/arc/menu";
 import {
   FIELD_INLINE,
@@ -40,9 +39,7 @@ import {
   useSetNumberEngineRef,
   type TenantNumberCost,
 } from "@/lib/api/numbers";
-import { useWorkspaceForget } from "@/lib/api/engineWorkspaces";
 import { withoutPadding } from "@/lib/numberDisplay";
-import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { StatusPill } from "@/components/admin/kit";
 
@@ -72,15 +69,12 @@ export function NumberRow({
 }) {
   const attach = useSetNumberAgent(tenantId);
   const link = useSetNumberEngineRef(tenantId);
-  const forget = useWorkspaceForget(tenantId);
   // Inline throughout: each write's refusal and the server's outcome sentence sit on the
   // row, beside the control that sent it. The select has no face of its own, so its
   // pending state is the "Saving…" beside it.
   useActionFeedback(attach, { errorDisplay: "inline" });
   const linkFeedback = useActionFeedback(link, { errorDisplay: "inline" });
-  const forgetFeedback = useActionFeedback(forget, { errorDisplay: "inline" });
   const [ref, setRef] = useState("");
-  const [forgetting, setForgetting] = useState(false);
 
   // Any agent can hold a number; it does what the agent does (an agent that only makes
   // calls calls out from it). Deleted agents are excluded: archiving RELEASES an agent's
@@ -102,33 +96,7 @@ export function NumberRow({
         {!number.released && number.held_by && !number.usable_now && (
           <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
         )}
-        {number.platform_held && (
-          <StatusPill tone="warn">Calevate&apos;s number, not moved yet</StatusPill>
-        )}
-        {/* A number the voice platform holds is released from its workspace panel
-            (`EngineNumberActions`), the one path that also checks which workspace holds it.
-            That panel lists only numbers the platform still holds, so a number it has lost
-            can only have our record released here. */}
-        {!number.released && number.on_engine && canWrite && (
-          <span className="ml-auto">
-            <RowMenu
-              label={formatPhone(number.e164)}
-              items={[
-                {
-                  id: "forget",
-                  label: "Take it back",
-                  tone: "danger",
-                  icon: <FileX aria-hidden className="h-4 w-4" />,
-                  onSelect: () => {
-                    resetIfSettled(forget);
-                    setForgetting(true);
-                  },
-                },
-              ]}
-            />
-          </span>
-        )}
-        {number.engine_owned && !number.released && !number.on_engine && canWrite && (
+        {number.engine_owned && !number.released && canWrite && (
           <span className="ml-auto">
             <RowMenu
               label={formatPhone(number.e164)}
@@ -151,25 +119,6 @@ export function NumberRow({
           </span>
         )}
       </div>
-
-      {forgetting && (
-        <GiveUpDialog
-          title={`Take ${formatPhone(number.e164)} back`}
-          confirmLabel="Take it back"
-          pendingLabel="Taking it back…"
-          status={forgetFeedback.status}
-          error={forget.error}
-          onCancel={() => setForgetting(false)}
-          onConfirm={(knowingly) =>
-            forget.mutate({ numberId: number.id, knowingly }, { onSuccess: () => setForgetting(false) })
-          }
-        >
-          <p>
-            This client stops using and paying for it. If the number is still held, it comes back
-            to Calevate&apos;s account with the same digits, free to give again.
-          </p>
-        </GiveUpDialog>
-      )}
 
       {!number.released && (
         <div className="space-y-2">

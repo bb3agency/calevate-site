@@ -17,20 +17,14 @@ import {
 } from "@/lib/api/kyc";
 
 import { StatusPill } from "@/components/admin/kit";
-import { useTenantWorkspace } from "@/lib/api/engineWorkspaces";
 import { FactList, SubHeading } from "./FactList";
 import { KycRecordForm } from "./KycRecordForm";
 import { KycReviewPanel } from "./KycReviewPanel";
-import { NumberApprovalPanel, NumberApprovalPill } from "./NumberApprovalPanel";
 import { recordStamp } from "./kycDraft";
 
 /**
- * A business's identity verification and its approval for phone numbers — the two records
- * behind "may this business have a phone connection?".
- *
- * The approval is the voice platform's answer to the business details we sent for the
- * client's own voice workspace (D-693), read from its API (`NumberApprovalPanel`). Where the
- * deployment has no client workspaces there is nothing to approve and the panel does not show.
+ * A business's identity verification: the record behind "may this business have a phone
+ * connection?".
  *
  * Read through impersonation, written through the admin surface (D-22): there is no
  * admin-realm read of a tenant's KYC, because `org:read` keeps it visible in a read-only
@@ -45,10 +39,6 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const record = useTenantKyc(slug);
   const write = useAdminAccess("admin:tenants", "record an identity verification");
-  // Where each client has its own voice workspace (D-693) the number approval is the voice
-  // platform's, read from its API.
-  const workspace = useTenantWorkspace(tenantId);
-  const ownWorkspace = workspace.data?.available === true ? workspace.data : null;
 
   // The tenant layout resolves this before mounting the page.
   if (!tenant) return null;
@@ -61,13 +51,8 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
             Identity verification (<Term id="kyc" audience="operator" />)
           </>
         }
-        status={
-          <>
-            {record.data && <OurPill record={record.data} />}
-            {ownWorkspace && <NumberApprovalPill workspace={ownWorkspace} />}
-          </>
-        }
-        description="Our identity check and the approval for phone numbers. Both gate a phone number."
+        status={record.data && <OurPill record={record.data} />}
+        description="Our identity check gates a phone number."
       />
 
       <KycReviewPanel tenantId={tenantId} access={write} />
@@ -141,12 +126,6 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           )}
         </div>
       </Section>
-
-      {ownWorkspace ? (
-        <NumberApprovalPanel tenantId={tenantId} workspace={ownWorkspace} canWrite={write.allowed} />
-      ) : (
-        workspace.error && <ProblemNotice error={workspace.error} onRetry={() => void workspace.refetch()} />
-      )}
     </div>
   );
 }

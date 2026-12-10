@@ -101,7 +101,7 @@ export function adminSession(orgSlug = ""): Session {
 /**
  * The `X-Confirm-Action` strings of the operator writes D-731 put behind step-up, copied
  * VERBATIM from the API (`admin/routes.py`, `members_routes.py`, `flags/routes.py`,
- * `billing/*_routes.py`, `engine_workspace_routes.py`, `copilot/admin_routes.py`).
+ * `billing/*_routes.py`, `number_routes.py`, `copilot/admin_routes.py`).
  */
 export const CREATE_TENANT_CONFIRMATION = "create_tenant";
 export const RECONCILE_PAYMENTS_CONFIRMATION = "reconcile_payments";
@@ -109,8 +109,6 @@ export const inviteMemberConfirmation = (tenantId: string) => `invite_member:${t
 export const readdressInvitationConfirmation = (tenantId: string, invitationId: string) =>
   `readdress_invitation:${tenantId}:${invitationId}`;
 export const provisionNumberConfirmation = (tenantId: string) => `provision_number:${tenantId}`;
-export const recordEngineNumberConfirmation = (tenantId: string) =>
-  `record_engine_number:${tenantId}`;
 export const recordKycConfirmation = (tenantId: string) => `record_kyc:${tenantId}`;
 export const kycReviewConfirmation = (tenantId: string, decision: "approve" | "reject") =>
   `kyc_review:${tenantId}:${decision}`;
@@ -128,29 +126,15 @@ export const feePaymentConfirmation = (tenantId: string, chargeId: string) =>
 export const recordPaymentConfirmation = (tenantId: string) => `record_payment:${tenantId}`;
 export const endTrialConfirmation = (tenantId: string, outcome: string) =>
   `end_trial:${tenantId}:${outcome}`;
-export const workspaceProvisionConfirmation = (tenantId: string) =>
-  `provision_workspace:${tenantId}`;
-export const workspaceOffboardConfirmation = (tenantId: string) =>
-  `offboard_workspace:${tenantId}`;
 export const buyNumberConfirmation = (tenantId: string) => `buy_number:${tenantId}`;
 export const releaseNumberConfirmation = (tenantId: string, numberId: string) =>
   `release_number:${tenantId}:${numberId}`;
 /** An operator giving a client's last number that answers up, knowingly. */
 export const lastNumberConfirmation = (tenantId: string, numberId: string) =>
   `give_up_last_number:${tenantId}:${numberId}`;
-export const forgetNumberConfirmation = (tenantId: string, numberId: string) =>
-  `forget_number:${tenantId}:${numberId}`;
 export const undoCopilotConfirmation = (actionId: string) => `undo_copilot_action:${actionId}`;
-export const moveNumberConfirmation = (tenantId: string, numberId: string) =>
-  `move_number:${tenantId}:${numberId}`;
-export const TRIAL_LINE_CONFIRMATION = "set_up_trial_line";
 export const callLinesConfirmation = (tenantId: string) => `set_call_lines:${tenantId}`;
 export const llmDefaultConfirmation = (tenantId: string) => `set_llm_default:${tenantId}`;
-/** Mirrors `engine_retirement_routes.retirement_confirmation` (D-1019). */
-export const agentEngineRetirementConfirmation = (tenantId: string) =>
-  `retire_agent_engine_agents:${tenantId}`;
-/** Mirrors `engine_workspace_routes.agent_allowance_confirmation`. */
-export const agentAllowanceConfirmation = (tenantId: string) => `set_agent_allowance:${tenantId}`;
 
 /**
  * A confirmed operator write (D-731): sends `X-Confirm-Action`, and when the API answers

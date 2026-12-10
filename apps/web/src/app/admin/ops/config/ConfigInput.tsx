@@ -21,10 +21,9 @@ import {
   formatPhone,
 } from "@/components/ui";
 import { useTenants } from "@/lib/api/admin";
-import { useThinnestWorkspace, type ConfigField } from "@/lib/api/opsConfig";
+import type { ConfigField } from "@/lib/api/opsConfig";
 import { useTrialNumber } from "@/lib/api/opsTrialNumber";
 import { DefaultVoicePicker } from "./DefaultVoicePicker";
-import { TrialLinePanel } from "./TrialLinePanel";
 
 import {
   controlKind,
@@ -410,8 +409,6 @@ function EntityPicker(props: ConfigInputProps) {
   switch (props.field.control.source) {
     case "trial_numbers":
       return <TrialNumberPicker {...props} />;
-    case "thinnest_workspace":
-      return <WorkspacePicker {...props} />;
     case "tenants":
       return <TenantPicker {...props} />;
     case "client_voices":
@@ -521,7 +518,6 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
           </p>
         </NoticeBox>
       )}
-      {isTrial && data.line && <TrialLinePanel line={data.line} />}
       <ChoiceCards
         legend={words.legend}
         selected={(value) => value === draft}
@@ -533,59 +529,6 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
           Read live from {data.platform}. Numbers recorded against a client are left out.
         </span>
         <RefreshButton onClick={() => void numbers.refetch()} busy={numbers.isFetching} />
-      </div>
-    </div>
-  );
-}
-
-function WorkspacePicker({ field, draft, onChange }: ConfigInputProps) {
-  const workspace = useThinnestWorkspace(true);
-  if (workspace.error) {
-    return (
-      <div className="space-y-2">
-        <p className={FIELD_LABEL}>New value</p>
-        <ProblemNotice error={workspace.error} onRetry={() => void workspace.refetch()} />
-      </div>
-    );
-  }
-  if (workspace.isLoading || workspace.data === undefined) {
-    return <Skeleton rows={1} label="Reading our workspace from ThinnestAI…" />;
-  }
-  const read = workspace.data;
-  const current = draftOf(field, field.value);
-  const cards: Card[] = [
-    {
-      value: read.workspace_id,
-      title: `Use this workspace: ${read.name ?? "our ThinnestAI workspace"}`,
-      detail: <span className="font-mono">{read.workspace_id}</span>,
-    },
-  ];
-  if (current !== "" && current !== read.workspace_id) {
-    cards.push({
-      value: current,
-      title: "The workspace set now",
-      detail: (
-        <>
-          <span className="font-mono">{current}</span> — not the workspace our ThinnestAI key
-          belongs to.
-        </>
-      ),
-    });
-  }
-  if (field.nullable) {
-    cards.push({ value: "", title: "Not set", detail: "Read from ThinnestAI when it is needed." });
-  }
-  return (
-    <div className="space-y-2">
-      <ChoiceCards
-        legend="Choose our developer workspace"
-        selected={(value) => value === draft}
-        onToggle={onChange}
-        cards={cards}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={FIELD_HINT}>Read live from ThinnestAI with our API key.</span>
-        <RefreshButton onClick={() => void workspace.refetch()} busy={workspace.isFetching} />
       </div>
     </div>
   );

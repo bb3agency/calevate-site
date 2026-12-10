@@ -6,7 +6,7 @@ import TenantNumbersPage from "@/app/admin/tenants/[tenantId]/numbers/page";
 import type { TenantSummary } from "@/lib/api/admin";
 import { NUMBER_ACCOUNTS_PATH, type NumberAccount, type TenantNumberCost } from "@/lib/api/numbers";
 
-import { agentAllowanceRoute, callLinesRoute } from "./fixtures/sharedReads";
+import { callLinesRoute } from "./fixtures/sharedReads";
 import { type Routes } from "./harness";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 
@@ -89,16 +89,6 @@ function healthy(numbers: TenantNumberCost[]): Routes {
     } satisfies TenantSummary,
     [COSTS_PATH]: numbers,
     [NUMBER_ACCOUNTS_PATH]: [],
-    // The voice platform in these cases manages no numbers of its own (D-678).
-    [`${COSTS_PATH}/engine`]: {
-      managed_in_engine_console: false,
-      platform: null,
-      steps: [],
-      notes: [],
-      numbers: [],
-      other_numbers: 0,
-      agents: [],
-    },
     "/v1/agents": [
       {
         id: AGENT,
@@ -305,7 +295,7 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
     "reports the voice platform's own attachment outcome (%s) where it attaches numbers itself",
     async (outcome, sentence) => {
       await render({
-        ...healthy([number({ provider: "thinnest" })]),
+        ...healthy([number({ provider: "plivo" })]),
         [ATTACH_PATH]: {
           number_id: NUMBER,
           agent_id: AGENT,
@@ -326,67 +316,11 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
   );
 });
 
-const CLIENT_WORKSPACE_ROUTES: Routes = {
-  // The client's own workspace (D-693) is read on this engine; not the subject here.
-  [`/v1/admin/engine-workspaces/tenants/${TENANT}`]: { available: false },
-  ...agentAllowanceRoute(TENANT),
-  [`${COSTS_PATH}/engine`]: {
-    managed_in_engine_console: true,
-    platform: "ThinnestAI",
-    steps: [],
-    notes: [],
-    numbers: [],
-    other_numbers: 0,
-    agents: [],
-  },
-};
-
 async function openDrawer() {
   const add = await screen.findByRole("button", { name: "Add a number" });
   await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(add);
 }
-
-describe("a number in the client's own workspace is recorded on the numbers screen", () => {
-  it("sends the direction and the voice platform's number id the operator chose", async () => {
-    const calls: unknown[] = [];
-    await render({
-      ...healthy([]),
-      ...CLIENT_WORKSPACE_ROUTES,
-      [RECORD_PATH]: (call: { body: string | null }) => {
-        calls.push(JSON.parse(call.body ?? "null"));
-        return { id: NUMBER, e164: "+918041234567", series: "standard", dlt_status: "pending" };
-      },
-    });
-
-    await openDrawer();
-    // An ordinary business line, not a DLT class, until the operator says otherwise.
-    expect(((await screen.findByLabelText("Series")) as HTMLSelectElement).value).toBe("standard");
-    fireEvent.change(await screen.findByLabelText("The number, with its country code"), {
-      target: { value: "+918041234567" },
-    });
-    // Outbound "call this lead" is refused as `number_inbound_only` unless the number was
-    // recorded for outgoing calls, and nothing changes the direction afterwards.
-    fireEvent.change(screen.getByLabelText("Calls on this number"), { target: { value: "both" } });
-    fireEvent.change(screen.getByLabelText("The voice platform's number id (optional)"), {
-      target: { value: " 0192f0aa-aaaa-7000-8000-000000000999 " },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Record this number" }));
-
-    await waitFor(() =>
-      expect(calls).toEqual([
-        {
-          e164: "+918041234567",
-          series: "standard",
-          provider: "thinnest",
-          direction: "both",
-          engine_number_ref: "0192f0aa-aaaa-7000-8000-000000000999",
-        },
-      ]),
-    );
-  });
-
-});
 
 const BOLNA: NumberAccount = {
   engine: "bolna",
@@ -493,51 +427,22 @@ describe("a number from our own account", () => {
   });
 
   it("says when a number is held where calls no longer run", async () => {
-    await render(healthy([number({ provider: "thinnest", held_by: "ThinnestAI", usable_now: false })]));
-    expect(await screen.findByText("Held by ThinnestAI")).toBeTruthy();
+    await render(healthy([number({ provider: "plivo", held_by: "Our Plivo account", usable_now: false })]));
+    expect(await screen.findByText("Held by Our Plivo account")).toBeTruthy();
     expect(screen.getByText(/nobody can call out from it/)).toBeTruthy();
   });
 });
 
-describe("a recorded number the voice platform has lost can have our record released here", () => {
-  // The voice-workspace panel lists only numbers the platform still holds, so this row is
-  // the only place a lost number's record (and the client's monthly charge) can be stopped.
-  const FORGET_PATH = `/v1/admin/engine-workspaces/tenants/${TENANT}/numbers/${NUMBER}/forget`;
-
-  it("offers 'Take it back' on a voice-platform row, confirms what it does, and posts confirm", async () => {
-    const calls: unknown[] = [];
-    await render({
-      ...healthy([number({ provider: "thinnest", engine_owned: true, on_engine: true })]),
-      [FORGET_PATH]: (call: { body: string | null }) => {
-        calls.push(JSON.parse(call.body ?? "null"));
-        return { number_id: NUMBER, released: true };
-      },
-    });
-
-    fireEvent.click(await screen.findByRole("button", { name: "More actions for +91 80412 34567" }));
-    const menu = await screen.findByRole("menu");
-    // The generic release refuses a voice-platform number, so it is not offered beside it.
-    expect(within(menu).queryByRole("menuitem", { name: "Give it up for good" })).toBeNull();
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Take it back" }));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/stops using and paying for it/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Take it back" }));
-
-    await waitFor(() => expect(calls).toEqual([{ confirm: true }]));
-  });
-
+describe("taking back a number of our own account", () => {
   it("keeps a number of our own account when it is taken back, and offers nothing on a released one", async () => {
     const kept: string[] = [];
     await render({
       ...healthy([
-        number({ engine_owned: true, on_engine: false }),
+        number({ engine_owned: true }),
         number({
           id: "0192f0aa-7777-7000-8000-000000000444",
           e164: "+918041234568",
-          provider: "thinnest",
           engine_owned: true,
-          on_engine: true,
           released: true,
         }),
       ]),

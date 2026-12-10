@@ -30,7 +30,7 @@ function harness() {
 }
 
 describe("attaching an agent to a number", () => {
-  it("refreshes the voice-platform numbers panel that names the answering agent", async () => {
+  it("refreshes the numbers list whose row names the answering agent", async () => {
     stubApi({ [`POST /v1/admin/tenants/${TENANT}/numbers/n-1/agent`]: {} });
     const { wrapper, keys } = harness();
     const { result } = renderHook(() => useSetNumberAgent(TENANT), { wrapper });
@@ -40,13 +40,13 @@ describe("attaching an agent to a number", () => {
     });
 
     await waitFor(() => {
-      expect(keys()).toContain(JSON.stringify(["admin", "engine-numbers", TENANT]));
+      expect(keys()).toContain(JSON.stringify(["admin", "number-costs"]));
     });
   });
 });
 
 describe("releasing a number", () => {
-  it("refreshes the voice-platform numbers panel beside the list", async () => {
+  it("refreshes the numbers list it was released from", async () => {
     stubApi({ [`POST /v1/admin/numbers/tenants/${TENANT}/n-1/release`]: {} });
     const { wrapper, keys } = harness();
     const { result } = renderHook(() => useReleaseNumber(TENANT), { wrapper });
@@ -56,7 +56,7 @@ describe("releasing a number", () => {
     });
 
     await waitFor(() => {
-      expect(keys()).toContain(JSON.stringify(["admin", "engine-numbers", TENANT]));
+      expect(keys()).toContain(JSON.stringify(["admin", "number-costs"]));
     });
   });
 });

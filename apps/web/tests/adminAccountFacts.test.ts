@@ -70,7 +70,7 @@ function reads(overrides: Partial<AccountReads> = {}): AccountReads {
       data: VERIFIED_KYC,
     },
     readiness: { data: { tenant_id: TENANT_ID, may_operate: true, blocked_on_calevate: 0, rows: [] } },
-    workspace: { isError: true },
+    numbers: { isError: true },
     trial: { data: null },
     wallet: { data: undefined },
     owner: { data: { owner_present: true, invite_pending: false } },
@@ -93,7 +93,7 @@ describe("the admin client page's account facts", () => {
     expect(byKey.pledge).toBe("accepted on 2026-10-09");
     expect(byKey.outbound_blockers).toBe("nothing at account level is blocking outbound calls");
     // A failed read is said to be one, never reported as "none".
-    expect(byKey.workspace).toBe("could not be read");
+    expect(byKey.numbers).toBe("could not be read");
     const wire = JSON.stringify(facts);
     expect(wire).not.toContain("Raghava Rao");
     expect(wire).not.toContain("1234");
