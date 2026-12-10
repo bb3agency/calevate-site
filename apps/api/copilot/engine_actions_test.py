@@ -30,7 +30,7 @@ from apps.api.db.session import tenant_session
 __all__ = ["account", "engines"]
 
 #: The engine the agent is on, and the one selected.
-_NEW = sorted(n for n in SELECTABLE_ENGINES if n != "thinnest" and n != "fake")
+_NEW = sorted(n for n in SELECTABLE_ENGINES if n != "fake")
 _PLACES = [*((name, name) for name in _NEW), (_NEW[0], _NEW[1])]
 
 

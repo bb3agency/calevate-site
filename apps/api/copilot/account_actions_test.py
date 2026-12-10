@@ -370,7 +370,7 @@ async def test_numbers_list_says_what_to_do_about_the_new_number(
     tenant_id, _slug, _token = await _make_tenant()
     await give_calevate_number(tenant_id, await _agent_of(tenant_id))
     async with tenant_session(tenant_id) as session:
-        await session.execute(text("UPDATE phone_numbers SET provider = 'thinnest'"))
+        await session.execute(text("UPDATE phone_numbers SET provider = 'bolna'"))
     monkeypatch.setattr(new_numbers, "next_engine", lambda *_wanted: "pipecat")
     before = await _read("numbers_list", tenant_id)
     assert "Nothing to do about a new phone number now" in before
