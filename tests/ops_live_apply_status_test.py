@@ -37,11 +37,17 @@ def _run(*, status: str, age: timedelta, reasons: list[str]) -> LiveApplyRunView
 
 
 def test_a_run_queued_past_the_pick_up_time_is_flagged() -> None:
-    late = _out(_run(status="pending", age=timedelta(hours=22), reasons=["hot_facts_enabled"]))
+    late = _out(
+        _run(status="pending", age=timedelta(hours=22), reasons=["call_nudge_after_seconds"])
+    )
     assert late.not_started is True
-    fresh = _out(_run(status="pending", age=timedelta(seconds=5), reasons=["hot_facts_enabled"]))
+    fresh = _out(
+        _run(status="pending", age=timedelta(seconds=5), reasons=["call_nudge_after_seconds"])
+    )
     assert fresh.not_started is False
-    running = _out(_run(status="running", age=timedelta(hours=22), reasons=["hot_facts_enabled"]))
+    running = _out(
+        _run(status="running", age=timedelta(hours=22), reasons=["call_nudge_after_seconds"])
+    )
     assert running.not_started is False
     assert late.not_started_after_minutes == int(NOT_STARTED_AFTER.total_seconds() // 60)
 
@@ -51,10 +57,10 @@ def test_reasons_read_as_labels_and_a_removed_setting_says_so() -> None:
         _run(
             status="done",
             age=timedelta(minutes=1),
-            reasons=["hot_facts_enabled", "ai_notice_introduces_agent"],
+            reasons=["call_nudge_after_seconds", "ai_notice_introduces_agent"],
         )
     )
-    assert run.reason_labels == [FIELD_META["hot_facts_enabled"].label, REMOVED_SETTING]
+    assert run.reason_labels == [FIELD_META["call_nudge_after_seconds"].label, REMOVED_SETTING]
 
 
 def test_a_release_that_changed_the_platform_wording_is_not_called_a_removed_setting() -> None:

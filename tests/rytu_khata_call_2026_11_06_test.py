@@ -3,7 +3,7 @@
 1. The caller said "give me a minute, I'll do it" while installing the app, and was asked
    "are you there?" about every 11 s, twice. That question is the engine's own nudge
    (`voice.nudgeAfterSeconds`, `nudgePhrase`), not the model: Calevate sent 8 s and no phrase.
-   The wait is now the console's `thinnest_nudge_after_seconds` (default 15, floor 10), and an
+   The wait is now the console's `call_nudge_after_seconds` (default 15, floor 10), and an
    agent of one language asks in the founder's words from `spoken_lines.json`.
 2. The caller spoke over "Android or iPhone?" and the next turn asked it word for word; asked
    "how do I use it?", the agent said its explanation of the app again.
@@ -38,18 +38,18 @@ from tests.agent_call_rules_test import _cfg
 
 
 def test_the_still_there_wait_is_a_console_value_of_at_least_ten_seconds() -> None:
-    assert get_settings().thinnest_nudge_after_seconds == 15
-    assert validated_value("thinnest_nudge_after_seconds", 10) == 10
+    assert get_settings().call_nudge_after_seconds == 15
+    assert validated_value("call_nudge_after_seconds", 10) == 10
     for bad in (8, 9, 181):
         with pytest.raises(ProblemError):
-            validated_value("thinnest_nudge_after_seconds", bad)
-    assert applies_rule("thinnest_nudge_after_seconds").applies == LIVE_AGENTS
+            validated_value("call_nudge_after_seconds", bad)
+    assert applies_rule("call_nudge_after_seconds").applies == LIVE_AGENTS
 
 
 def test_every_agent_without_its_own_wait_follows_the_console(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(get_settings(), "thinnest_nudge_after_seconds", 25)
+    monkeypatch.setattr(get_settings(), "call_nudge_after_seconds", 25)
     assert platform_settings().nudge_after_seconds == 25
     resolved = resolve_settings(CallSettings(), CallSettings())
     assert (resolved.values.nudge_after_seconds, resolved.sources["nudge_after_seconds"]) == (

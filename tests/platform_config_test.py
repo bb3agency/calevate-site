@@ -115,7 +115,7 @@ async def test_the_engine_chosen_in_the_console_beats_the_one_in_the_environment
 ) -> None:
     """Production's `.env` names its engine. With nothing saved that is the one in use, so there is
     no moment on the test double, and a switch needs no edit on the server (D-1121)."""
-    monkeypatch.setenv("ENGINE", "thinnest")
+    monkeypatch.setenv("ENGINE", "pipecat")
 
     def reported() -> tuple[str, str]:
         return get_settings().engine, next(
@@ -124,7 +124,7 @@ async def test_the_engine_chosen_in_the_console_beats_the_one_in_the_environment
 
     await _drop_row("engine")
     await pc.refresh(force=True)
-    assert reported() == ("thinnest", "env")
+    assert reported() == ("pipecat", "env")
     await _write_row("engine", '"bolna"')
     try:
         await pc.refresh(force=True)
@@ -180,12 +180,8 @@ async def test_the_bootstrap_six_are_never_managed_and_never_appliable() -> None
         "platform_kek_retired",
         "redis_url",
         "resend_api_key",
-        # D-678. The ThinnestAI key is captured when the adapter is built, and the base URL
-        # decides which host that key is sent to, so neither may be editable in the console.
-        "thinnest_api_key",
-        "thinnest_api_base_url",
-        # D-678. The engine intake key and its previous generation: voice-runtime opens
-        # ThinnestAI signing secrets with it and never opens the credential store.
+        # D-678. The engine intake key and its previous generation: voice-runtime proves call
+        # events with it and never opens the credential store.
         "engine_intake_kek",
         "engine_intake_kek_retired",
     } == ENV_ONLY_KEYS

@@ -51,11 +51,7 @@ def test_bolna_needs_our_speech_and_model_keys_and_no_carrier_of_ours() -> None:
     assert own_key_engine_missing(cfg) == ["gemini_api_key"]
 
 
-def test_thinnest_needs_none_of_them() -> None:
-    assert own_key_engine_missing(_cfg(engine="thinnest", sarvam_voice_api_key=None)) == []
-
-
-@pytest.mark.parametrize("engine", ["thinnest", "bolna", "pipecat"])
+@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
 def test_every_real_engine_needs_the_intake_key_and_public_addresses(engine: str) -> None:
     cfg = _cfg(
         engine=engine,
