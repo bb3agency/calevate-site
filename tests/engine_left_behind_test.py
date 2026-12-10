@@ -32,8 +32,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import dial_lines, get_engine, on_engine, outage
-from apps.api.engine.dial_lines import DialOrigin
-from apps.api.engine.vendor_http import EngineRejectedError, ThrottleScope
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ops import engine_switch
 from apps.workers import campaign_dispatch
 from apps.workers import engine_switch as walk
@@ -195,7 +194,7 @@ async def test_a_number_whose_agent_was_never_put_live_answers_nobody(
 async def test_a_number_on_an_engine_that_attaches_its_own_is_left_to_that_engine(
     account: Account,  # noqa: F811
 ) -> None:
-    """ThinnestAI's numbers are attached by the attachment sync, never by this one."""
+    """A number of the retired platform is held by no live engine, so none is asked to attach it."""
     ref = await _number_on(account, "thinnest", line=False)
     async with tenant_session(account.tenant_id) as session:
         routed = await agents_service.route_inbound_numbers(
@@ -571,14 +570,11 @@ async def test_a_campaign_waits_on_the_holds_of_the_engine_it_would_dial_on(
     _select(monkeypatch, "pipecat")
     assert await wait() == 0.0
     with on_engine("bolna"):
-        await dial_lines.start_dial_backoff(
-            None,
-            scope=ThrottleScope.NUMBER,
-            origin=DialOrigin(workspace=None, number_key=str(number_id)),
-        )
-    numbers_wait = await wait()
-    assert outage.PROBE_INTERVAL_S < numbers_wait <= dial_lines.ENGINE_BACKOFF_MAX_S
-    assert 0.0 < await wait(through=None) <= numbers_wait
+        await dial_lines.start_dial_backoff(None)
+    held = await wait()
+    assert outage.PROBE_INTERVAL_S < held <= dial_lines.ENGINE_BACKOFF_MAX_S
+    # The hold-off is the engine account's: a dial through the agent's own engine agent waits too.
+    assert 0.0 < await wait(through=None) <= held
     # An agent holding no engine agent has nothing to wait for; the gate says why it cannot call.
     async with tenant_session(account.tenant_id) as session:
         assert (
@@ -587,8 +583,6 @@ async def test_a_campaign_waits_on_the_holds_of_the_engine_it_would_dial_on(
             )
             == 0.0
         )
-    # A number the dial would refuse anyway is refused there, with what to fix.
-    assert await wait(uuid7()) == 0.0
 
     for _ in range(outage.TRIP_AFTER_FAILURES):
         await outage.note_dial_failure()

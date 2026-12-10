@@ -29,7 +29,6 @@ from apps.api.engine import acting_engine_name, acting_on, get_engine, number_ho
 from apps.api.inbound.publish import put_line_live
 from apps.api.kb import service as kb_service
 from apps.api.ops import engine_gone
-from apps.api.reliability import engine_webhooks
 from apps.workers import campaign_dispatch, healer, number_holds, number_rental
 from apps.workers.engine_delivery import can_still_say
 from sqlalchemy import text
@@ -351,8 +350,9 @@ async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
 # --- numbers on an engine not in use (5, 6, 7) ------------------------------------------
 
 
-async def _thinnest_number(account: Account) -> UUID:  # noqa: F811
-    """A number of ThinnestAI's, whose handle names no engine, and which a client pays for."""
+async def _retired_number(account: Account) -> UUID:  # noqa: F811
+    """A number of the retired platform (provider `thinnest`, a handle naming no engine) that a
+    client pays for."""
     number_id = uuid7()
     digits = f"9180{uuid.uuid4().int % 10**8:08d}"
     async with tenant_session(account.tenant_id) as session:
@@ -373,7 +373,7 @@ async def test_a_number_whose_engine_we_cannot_reach_is_released_and_not_charged
     engines: dict[str, NamedEngine],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    number_id = await _thinnest_number(account)
+    number_id = await _retired_number(account)
     assert not number_holder_in_reach("thinnest")
 
     async def mine() -> list[UUID]:
@@ -391,7 +391,7 @@ async def test_a_number_whose_engine_we_cannot_reach_is_released_and_not_charged
     assert charged == []
 
     def refuse(*_a: Any, **_kw: Any) -> Any:
-        raise AssertionError("another engine was asked to release ThinnestAI's number")
+        raise AssertionError("a live engine was asked to release the retired platform's number")
 
     for engine in engines.values():
         monkeypatch.setattr(engine, "release_number", refuse)
@@ -408,7 +408,7 @@ async def test_the_clients_own_release_works_after_the_switch_too(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
 ) -> None:
-    number_id = await _thinnest_number(account)
+    number_id = await _retired_number(account)
     async with tenant_session(account.tenant_id) as session:
         assert await release_engine_number(
             session, tenant_id=account.tenant_id, number_id=number_id, by_admin=True
@@ -587,7 +587,6 @@ async def test_an_agent_whose_calls_go_with_it_is_not_deleted_before_they_are_ou
 
     monkeypatch.setattr(agents_service, "call_connected_on", nothing)
     monkeypatch.setattr(agents_service, "retire_in_call_actions", nothing)
-    monkeypatch.setattr(engine_webhooks, "retire_agent_webhook", nothing)
     ref = (await account.refs())["campaign"]
     handle = await account.dial()
     async with tenant_session(account.tenant_id) as session:
