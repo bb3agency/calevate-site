@@ -1,5 +1,5 @@
-"""D-839: what the Our own model card reads — a client whose first set-up failed, where an
-unofferable default is fixed, the clients the picker offers, and the cache share."""
+"""D-839: what the Our own model card reads — where an unofferable default is fixed, and the
+share of a call's input our model's cache served."""
 
 from __future__ import annotations
 
@@ -10,57 +10,18 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import own_model
 from apps.api.agents.llm_models import (
     ACCESS_RESTRICTED_REASON,
     NO_ATTESTED_PRICE_REASON,
     NO_CREDENTIAL_REASON,
     NO_DEPLOYMENT_REASON,
 )
-from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.catalogue import OwnVoiceKeyState
 from apps.api.ops import own_model_cache
 from apps.api.ops.hosted_voice_routes import default_fix
-from apps.api.tenancy.engine_workspace import own_model_workspaces
 from sqlalchemy import text
-from tests.conftest import make_tenant_with_pip
-from tests.own_model_test import _OwnModelEngine
-from tests.thinnest_publish_limits_test import _agent_with_script
-from tests.workspace_support import give_own_workspace
-
-
-async def test_a_first_set_up_that_failed_is_kept_and_listed_as_not_on_our_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """FAILS IF: the failure record is rolled back with the refused publish (so the client
-    never shows), or a client never on our key is listed as on it."""
-    tenant_id, _slug, _token = await make_tenant_with_pip()
-    workspace = await give_own_workspace(tenant_id)
-
-    async def _fail(*_a: Any, **_k: Any) -> OwnVoiceKeyState:
-        raise ProblemError(kind="dependency", code="engine_unreachable", title="t", detail="d")
-
-    monkeypatch.setattr(own_model, "_switch_on", _fail)
-    engine = _OwnModelEngine(
-        OwnVoiceKeyState(enabled=False, scope=None, complete=False, using="none")
-    )
-    with pytest.raises(ProblemError):
-        await own_model.ensure_own_model_workspace(
-            engine,  # type: ignore[arg-type]
-            tenant_id=tenant_id,
-            workspace=workspace,
-        )
-    enabled = frozenset(w.tenant_id for w in await own_model_workspaces())
-    assert tenant_id not in enabled
-    failures = await own_model.own_model_failures()
-    pending = await own_model.pending_own_model_workspaces(enabled, failures)
-    assert {p.tenant_id: p.error_code for p in pending}.get(tenant_id) == "engine_unreachable"
-
-    # A later success forgets it, so the card stops listing the client.
-    await own_model.forget_own_model_failure(tenant_id)
-    assert tenant_id not in await own_model.own_model_failures()
+from tests.publish_fixtures import _agent_with_script
 
 
 @pytest.mark.parametrize(

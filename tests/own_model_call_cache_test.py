@@ -1,16 +1,8 @@
 """Calls on our own Google key run Gemini 3.1 Flash-Lite and price cache hits at the cached
 rung (D-817).
 
-Every test here fails at c47d0d7e: the in-call default was `gemini-2.5-flash-lite`, which
-our Google project answers 404 on; Gemini 3 was refused on the own-model leg along with every
-other call path; a 2.5 model passed the own-model gate whatever Google's access limit; the
-own-model floor raised for a model outside the reference card; and a call's cached input was
-priced as ordinary input with no unit to hold it.
-
-Vendor facts: ThinnestAI asks a Gemini 3 model to think less on calls
-(`thinnest-findings/mirror/snapshots/2026-10-18/pages/api-reference/bring-your-own-keys.md:
-167-169`); `usage.cachedInputTokens` is "How many of `inputTokens` the provider served from
-its cache" and `inputTokens` includes them (`.../calls/get-call.md:1189-1207`). Prices at
+A call's input token count includes the tokens the model's cache served; those are metered on
+their own unit at the cached price where one is attested, and in full where none is. Prices at
 `PLANNING_USD_INR` = 95 for 3.1 Flash-Lite's $0.25 / $1.50 / $0.025 per million
 (ai.google.dev/gemini-api/docs/pricing, updated 2026-10-16): input ₹0.0238 per thousand,
 output ₹0.1425 per thousand, cached ₹0.0238 per ten thousand.
@@ -38,15 +30,15 @@ from apps.workers import pipeline
 from calevate_shared.config import Settings
 from calevate_shared.engine import (
     GOOGLE_DIRECT_MODELS,
+    IN_CALL_MODEL_DEFAULT,
     LLM_MODELS,
     OWN_MODEL_CALL_LLM_MODELS,
     SELECTABLE_LLM_MODELS,
-    THINNEST_OWN_MODEL_DEFAULT,
 )
 from calevate_shared.events import CallLlmUsage
 from calevate_shared.model_lifecycle import MODEL_LIFECYCLE
 from sqlalchemy import text
-from tests.thinnest_publish_limits_test import _agent_with_script, _thinnest
+from tests.publish_fixtures import _agent_with_script, bolna_fake
 
 FLASH_LITE_3 = "gemini-3.1-flash-lite"
 FLASH_LITE_25 = "gemini-2.5-flash-lite"
@@ -92,8 +84,8 @@ def priced_without_rung() -> Iterator[None]:
 
 
 def test_the_in_call_default_is_31_flash_lite_on_the_own_model_leg_only() -> None:
-    assert THINNEST_OWN_MODEL_DEFAULT == FLASH_LITE_3
-    assert Settings.model_fields["thinnest_own_model_default"].default == FLASH_LITE_3
+    assert IN_CALL_MODEL_DEFAULT == FLASH_LITE_3
+    assert Settings.model_fields["in_call_model_default"].default == FLASH_LITE_3
     assert FLASH_LITE_3 in OWN_MODEL_CALL_LLM_MODELS
     assert LLM_MODELS[FLASH_LITE_3].own_model_call
     # Still refused where our code would run a call, and still no client's to pick.
@@ -170,45 +162,21 @@ async def test_the_console_refuses_saving_a_25_default_and_names_why(
 async def test_a_stored_25_default_reads_not_ready_and_no_call_is_placed_on_it(
     google_key_and_prices: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def _attested(_session: Any, *, engine: str, at: Any) -> frozenset[str]:
-        return frozenset({"byok_llm_voice"})
-
-    async def _workspaces() -> list[Any]:
-        return []
-
-    async def _developer(_session: Any) -> Any:
-        from datetime import UTC, datetime
-
-        from apps.api.tenancy.engine_workspace import DeveloperOwnModelRecord
-
-        return DeveloperOwnModelRecord(datetime.now(UTC), datetime.now(UTC), None)
-
-    monkeypatch.setattr(own_model, "attested_rate_keys", _attested)
-    monkeypatch.setattr(own_model, "own_model_workspaces", _workspaces)
-    monkeypatch.setattr(own_model, "read_developer_own_model", _developer)
-
     async def _in_call(_session: Any) -> frozenset[str]:
         return frozenset({"google"})
 
-    async def _pending(*_a: Any) -> list[Any]:
-        return []
-
     monkeypatch.setattr(own_model, "in_call_permitted_providers", _in_call)
-    monkeypatch.setattr(own_model, "pending_own_model_workspaces", _pending)
     monkeypatch.setattr(get_settings(), "gemini_api_key", "AIza-test")
-    monkeypatch.setattr(get_settings(), "thinnest_own_model_default", THINNEST_OWN_MODEL_DEFAULT)
+    monkeypatch.setattr(get_settings(), "in_call_model_default", IN_CALL_MODEL_DEFAULT)
 
-    ready = await own_model.own_model_readiness(object(), engine="thinnest")  # type: ignore[arg-type]
+    ready = await own_model.own_model_readiness(object())  # type: ignore[arg-type]
     assert ready.default_model == FLASH_LITE_3 and ready.ready
 
-    monkeypatch.setattr(get_settings(), "thinnest_own_model_default", FLASH_LITE_25)
-    stale = await own_model.own_model_readiness(object(), engine="thinnest")  # type: ignore[arg-type]
+    monkeypatch.setattr(get_settings(), "in_call_model_default", FLASH_LITE_25)
+    stale = await own_model.own_model_readiness(object())  # type: ignore[arg-type]
     assert not stale.ready and not stale.default_offerable
     assert stale.default_reason == llm_models.ACCESS_RESTRICTED_REASON
     assert any(FLASH_LITE_25 in step for step in stale.missing())
-    with pytest.raises(ProblemError) as refused:
-        await own_model.assert_own_model_ready(object(), True)  # type: ignore[arg-type]
-    assert refused.value.code == own_model.OWN_MODEL_NOT_READY
     # The publish seam: an agent with no model of its own would run the stored default, and
     # it is refused rather than published onto a model that 404s.
     assert own_model.own_model_for(None) == FLASH_LITE_25
@@ -366,7 +334,7 @@ async def test_the_ledger_takes_the_cached_row_and_the_floor_samples_the_call_on
                     "m": meta,
                 },
             )
-        sample = await omp.sample_tenant(session, tenant_id=tenant_id, engine=_thinnest())
+        sample = await omp.sample_tenant(session, tenant_id=tenant_id, engine=bolna_fake())
         hit_rate = (
             await session.execute(
                 text(

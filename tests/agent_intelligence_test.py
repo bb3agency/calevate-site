@@ -1,5 +1,5 @@
-"""Agent intelligence after the first live call (10 Oct 2026): the prompt, script v2, the
-in-call model default and its price band, and the pre-launch test conversations.
+"""Agent intelligence after the first live call (10 Oct 2026): the prompt, script v2 and
+the pre-launch test conversations.
 
 `docs/evidence/first-call-review-2026-10-10.md` F-2, F-8 and founder decisions 1, 2, 3, 9
 and 11. Each test names the failure it guards against.
@@ -12,15 +12,8 @@ from typing import Any
 
 import pytest
 from apps.api.agents import lifecycle, test_conversations
-from apps.api.agents.engine_choice import (
-    MODEL_PAID,
-    _check_model,
-    in_call_default_model,
-)
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine.catalogue import CatalogueModel, EngineCatalogue
 from calevate_shared.call_script import (
     BUILTIN_END_CALL_RULE,
     GUARDRAILS_BLOCK,
@@ -171,8 +164,7 @@ def test_the_spoken_register_is_concrete_for_telugu() -> None:
 
 def test_a_clarification_stops_after_two_tries_at_what_the_account_allows() -> None:
     """A production call of 11 Oct 2026 asked one question three times. After two tries the
-    agent falls back on what the account allows, so a trial agent still offers no call back.
-    Not asking it the same way twice is ThinnestAI's own speaking rule (D-824)."""
+    agent falls back on what the account allows, so a trial agent still offers no call back."""
     body = compile_call_script(V2)
     paying = compose_engine_prompt(_cfg(body))
     assert "Ask what they meant, reworded; never guess, pick for them or count it done." in paying
@@ -231,48 +223,45 @@ def test_a_full_v2_prompt_fits_the_engine_and_the_guide_budget() -> None:
     prompt = compose_engine_prompt(
         _cfg(compile_call_script(V2), facts_in_knowledge=True, knowledge_tool="search_knowledge")
     )
-    # Not the engine's box (20,000, `engine/thinnest.INSTRUCTIONS_MAX_CHARS`): this prompt's
-    # size, held so the platform text cannot regrow unnoticed; the guide's whole-prompt target
-    # (`docs/PROMPT-GUIDE.md` §2) is 8,000. D-845 added the START OF THE CALL section (5,832
-    # before), which tells the model its opening line was already said; D-849 the
-    # greeting-language, cut-off, recall and price rules (5,948 before). D-856 moved the call
-    # rules in from `CALL_INSTRUCTIONS` (6,239 before), so what a call reads of ours fell from
-    # 6,239 + 1,112 to 6,802 + 149 (`tests/agent_prompt_budget_test.PER_CALL_MAX`). D-861 told
-    # an answering agent its test call opens with another line and to answer the caller's
-    # reply rather than greet again (6,802 before); the per-call platform text it measures
-    # without an opening stayed within `PER_CALL_MAX`. D-864 quotes the whole opening already
-    # spoken and says to go on after a bare hello (6,908 before; the quote is the agent's own
-    # opening, so it grows with that line, not with the platform text). D-877 names "fixed" and
-    # "confirmed" among the claims, says "one goodbye and nothing more" and asks each truthful
-    # answer "when asked" (7,032 before); the per-call sums stayed within `PER_CALL_MAX`.
-    # D-883 trimmed the platform layers and added the ambiguous-amount read-back (7,042 before).
-    # D-888 added today's date and the name as per-call values, the name and days rules, and
-    # named places, projects and how the caller found the business among facts (6,894 before).
-    # D-894 made a reaction fit or go, put the one question last, answered a pace complaint,
-    # said a caller's time or number back in their words and asked for a short first
-    # sentence (7,276 before). The founder's 27 Oct Telugu examples quote a caller's time
-    # back in their words, a longer exchange than the one they replaced (7,530 before).
-    # Part of a number is never acted on, thanked for or ended on (27 Oct 2026, 7,550 before).
-    # Fewer than ten digits: ask for the rest, wait, take it down only once all ten are confirmed
-    # (founder, 27 Oct 2026, 7,610 before). D-910 kept it: the partial-number bullet, one
-    # question on one thing and no second opening after a first question, paid for by trims.
-    # D-958 named a hello said back and the opening's names in START OF THE CALL, and D-959
-    # said when "anything else?" belongs (7,708 before). D-961 says to answer from knowledge
-    # before a call back and asks the name after the first answer (7,856 before). D-965 says
-    # what a no, busy or later to the opening's question gets in START OF THE CALL; HOW TO
-    # SPEAK and WHAT YOU CAN DO stayed the same size (7,870 before). D-969 reads every number
-    # digit by digit, explains one step a turn, books a call back at a day and time, and has a
-    # placed call ask if now suits (7,930 before). 5 Nov 2026: speech written as native
-    # speakers write it (F-5); a mid-call hello never restarts, "I don't remember you" gets
-    # who and why, and "what do you hold?" gets THIS CALL's name and details (8,120 before).
-    # The founder's Rytu Khata call of 6 Nov 2026: a line the caller spoke over comes back in
-    # new words, a question is answered rather than the last point repeated, and no greeting
-    # in any later turn (8,199 before); `PER_CALL_MAX` held.
-    # The founder's Rytu Khata calls of 9 Nov 2026: a suffix joins as the language's print
-    # does, a step that says to greet or introduce is told that is done, and a reaction is
-    # never the same twice in a call (8,249 before, 8,345 after).
-    # D-1022, the Rytu Khata call of 19 Nov 2026: no turn is a reaction alone, the plan moves
-    # with an answer, "anything else?" once, a known name never asked (8,454 after).
+    # This prompt's size, held so the platform text cannot regrow unnoticed; the guide's
+    # whole-prompt target (`docs/PROMPT-GUIDE.md` §2) is 8,000. D-845 added the START OF THE CALL
+    # section (5,832 before), which tells the model its opening line was already said; D-849 the
+    # greeting-language, cut-off, recall and price rules (5,948 before). D-856 moved the call rules
+    # in from `CALL_INSTRUCTIONS` (6,239 before), so what a call reads of ours fell from 6,239 +
+    # 1,112 to 6,802 + 149 (`tests/agent_prompt_budget_test.PER_CALL_MAX`). D-861 told an answering
+    # agent its test call opens with another line and to answer the caller's reply rather than greet
+    # again (6,802 before); the per-call platform text it measures without an opening stayed within
+    # `PER_CALL_MAX`. D-864 quotes the whole opening already spoken and says to go on after a bare
+    # hello (6,908 before; the quote is the agent's own opening, so it grows with that line, not
+    # with the platform text). D-877 names "fixed" and "confirmed" among the claims, says "one
+    # goodbye and nothing more" and asks each truthful answer "when asked" (7,032 before); the
+    # per-call sums stayed within `PER_CALL_MAX`. D-883 trimmed the platform layers and added the
+    # ambiguous-amount read-back (7,042 before). D-888 added today's date and the name as per-call
+    # values, the name and days rules, and named places, projects and how the caller found the
+    # business among facts (6,894 before). D-894 made a reaction fit or go, put the one question
+    # last, answered a pace complaint, said a caller's time or number back in their words and asked
+    # for a short first sentence (7,276 before). The founder's 27 Oct Telugu examples quote a
+    # caller's time back in their words, a longer exchange than the one they replaced (7,530
+    # before). Part of a number is never acted on, thanked for or ended on (27 Oct 2026, 7,550
+    # before). Fewer than ten digits: ask for the rest, wait, take it down only once all ten are
+    # confirmed (founder, 27 Oct 2026, 7,610 before). D-910 kept it: the partial-number bullet, one
+    # question on one thing and no second opening after a first question, paid for by trims. D-958
+    # named a hello said back and the opening's names in START OF THE CALL, and D-959 said when
+    # "anything else?" belongs (7,708 before). D-961 says to answer from knowledge before a call
+    # back and asks the name after the first answer (7,856 before). D-965 says what a no, busy or
+    # later to the opening's question gets in START OF THE CALL; HOW TO SPEAK and WHAT YOU CAN DO
+    # stayed the same size (7,870 before). D-969 reads every number digit by digit, explains one
+    # step a turn, books a call back at a day and time, and has a placed call ask if now suits
+    # (7,930 before). 5 Nov 2026: speech written as native speakers write it (F-5); a mid-call hello
+    # never restarts, "I don't remember you" gets who and why, and "what do you hold?" gets THIS
+    # CALL's name and details (8,120 before). The founder's Rytu Khata call of 6 Nov 2026: a line
+    # the caller spoke over comes back in new words, a question is answered rather than the last
+    # point repeated, and no greeting in any later turn (8,199 before); `PER_CALL_MAX` held. The
+    # founder's Rytu Khata calls of 9 Nov 2026: a suffix joins as the language's print does, a step
+    # that says to greet or introduce is told that is done, and a reaction is never the same twice
+    # in a call (8,249 before, 8,345 after). D-1022, the Rytu Khata call of 19 Nov 2026: no turn is
+    # a reaction alone, the plan moves with an answer, "anything else?" once, a known name never
+    # asked (8,454 after).
     assert len(prompt) <= 8_460
 
 
@@ -366,70 +355,6 @@ def test_every_language_style_is_flagged_for_native_review() -> None:
     assert telugu is not None and telugu.register_name == "Neutral spoken Telugu"
     assert "Telangana and Andhra" in telugu.register
     assert register_guidance("xx-XX") is None
-
-
-# --- the in-call model (item 1) -------------------------------------------------------------
-
-
-class _Thinnest:
-    name = "thinnest"
-
-    class capabilities:  # noqa: N801 - mirrors the attribute shape
-        @staticmethod
-        def is_ours(leg: str) -> bool:
-            return False
-
-
-def test_the_in_call_default_is_unset_unless_the_console_sets_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine: Any = _Thinnest()
-    assert get_settings().thinnest_in_call_default_model is None
-    assert in_call_default_model(engine, voice_id="engine:kavya") is None
-    monkeypatch.setattr(get_settings(), "thinnest_in_call_default_model", "gpt-oss-120b")
-    assert in_call_default_model(engine, voice_id="engine:kavya") == "gpt-oss-120b"
-    # A Studio voice (our voice key) gets it too (D-717); the console write only accepts a
-    # model a voice-only BYOK call may run (`resolve_in_call_default`).
-    assert in_call_default_model(engine, voice_id="byok:abc") == "gpt-oss-120b"
-    # The platform's own model is a different setting and does not move.
-    assert get_settings().platform_llm_model == "gemini-2.5-flash-lite"
-
-
-def test_paid_models_are_never_offered_and_unread_ones_are_not_either() -> None:
-    """D-750 (founder, 11 Oct 2026): only models included in the per-minute price are sold, so
-    a Premium-band model is refused beside any voice, Premium voices included."""
-    from apps.api.agents.engine_catalogue_offer import (
-        PAID_MODEL_OPERATOR,
-        model_unofferable_reason,
-    )
-
-    premium = CatalogueModel(
-        model_id="gpt-5-mini",
-        label="GPT-5 Mini",
-        call_capable=True,
-        plan_allows=True,
-        surcharge="premium",
-    )
-    catalogue = EngineCatalogue(models=[premium], complete=True)
-    every = frozenset({"platform", "standard", "premium", "studio"})
-    with pytest.raises(ProblemError) as refused:
-        _check_model(catalogue, "gpt-5-mini", attested=every, platform="P", with_own_voice=False)
-    assert refused.value.code == MODEL_PAID
-    assert (
-        model_unofferable_reason(premium, attested=every, platform="P", audience="operator")
-        == PAID_MODEL_OPERATOR
-    )
-    free = premium.model_copy(update={"surcharge": "none"})
-    _check_model(
-        EngineCatalogue(models=[free], complete=True),
-        "gpt-5-mini",
-        attested=every,
-        platform="P",
-        with_own_voice=False,
-    )
-
-    unread = CatalogueModel(model_id="q", label="Qwen3.6 27B", call_capable=True, plan_allows=True)
-    assert model_unofferable_reason(unread, attested=every, platform="P", audience="client")
 
 
 # --- pre-launch test conversations (item 5) -----------------------------------------------
@@ -562,41 +487,6 @@ def test_a_branch_to_a_section_that_does_not_exist_is_refused() -> None:
 def test_a_section_detail_fits_the_engines_step() -> None:
     with pytest.raises(ValueError):
         ConversationStage(id="a", name="A", instruction="x" * 500, sounds_like="y" * 150)
-
-
-def test_the_thinnest_body_carries_steps_and_reads_them_back() -> None:
-    from apps.api.engine import thinnest
-
-    steps = native_steps(GRAPH, can=Capabilities(call_backs=True, hand_over=True))
-    cfg = _cfg(compile_call_script(GRAPH)).model_copy(update={"script_steps": steps})
-    body = thinnest._steps_body(cfg)
-    assert body[1] == {
-        "title": "Price",
-        "detail": 'Say: "Prices are in our list."',
-        "branches": [{"when": "Otherwise", "action": "End the call politely"}],
-        "collect": [],
-    }
-    # The vendor's read-back (AgentStep) compared in our shape: equal, then drifted.
-    assert thinnest._steps_held(body) == body
-    assert thinnest._settings_drift({"steps": body}, {"steps": body}) == []
-    assert thinnest._settings_drift({"steps": body}, {"steps": []}) == ["script_steps"]
-    with pytest.raises(ProblemError):
-        thinnest._refuse_unsaved_steps({"steps": body}, {"steps": []})
-    # A script with no structured sections sends `[]`, which clears a held script.
-    assert thinnest._steps_body(_cfg("x")) == []
-
-
-def test_instructions_over_the_console_ceiling_are_refused() -> None:
-    from apps.api.agents.engine_limits import PROMPT_TOO_LONG, refuse_over_engine_limits
-    from apps.api.engine.thinnest import INSTRUCTIONS_MAX_CHARS
-    from tests.thinnest_publish_limits_test import _thinnest
-
-    over_the_ceiling = "word " * (INSTRUCTIONS_MAX_CHARS // len("word ") + 200)
-    assert len(over_the_ceiling) > INSTRUCTIONS_MAX_CHARS
-    with pytest.raises(ProblemError) as refused:
-        refuse_over_engine_limits(_thinnest(), _cfg(over_the_ceiling))
-    assert refused.value.code == PROMPT_TOO_LONG
-    assert "characters too long for the calling system" in refused.value.detail
 
 
 # --- conversion round trip and the draft (founder decisions 4 and 6) -----------------------

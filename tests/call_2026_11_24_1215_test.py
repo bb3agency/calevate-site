@@ -27,8 +27,9 @@ from calevate_shared.engine import (
     screen_steps_bullet,
 )
 from calevate_shared.spoken_style import FILLERS_LEAD, SWAPS_LEAD, register_guidance, style_for
+from tests.hosted_voice_fakes import selected
 from tests.notes_per_job_test import _campaign
-from tests.thinnest_publish_limits_test import _agent_with_script, _selected, _thinnest
+from tests.publish_fixtures import _agent_with_script, bolna_fake
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,7 @@ async def test_a_te_in_campaigns_engine_agent_carries_the_word_list_and_no_fille
     campaign_id = await _campaign(uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id)))
     style = style_for("te-IN")
     assert style is not None
-    with _selected(_thinnest()):
+    with selected(bolna_fake()):
         async with tenant_session(tenant_id) as session:
             config = await agents_service.campaign_config(
                 session,
