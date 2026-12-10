@@ -284,4 +284,4 @@ async def test_a_campaigns_test_call_is_placed_with_the_testers_name(
             campaign_id=campaign_id,
         )
     assert placed.status == "queued", placed
-    assert [(c.lead_name, c.lead_name_files_contact) for c in sent] == [("Umesh", False)]
+    assert [c.lead_name for c in sent] == ["Umesh"]

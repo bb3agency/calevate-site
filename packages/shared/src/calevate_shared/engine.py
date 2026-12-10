@@ -5913,10 +5913,6 @@ class CallContext(BaseModel):
 
     lead_id: str | None = None
     lead_name: str | None = None
-    #: False: `lead_name` only fills `{{lead_name}}` for this call and no contact is filed
-    #: under it at the engine. A test call's name is the tester's (D-1045), and contact data
-    #: belongs only in a client's own workspace, never under the number a test rang.
-    lead_name_files_contact: bool = True
     context_note: str | None = None
     #: What this person's earlier calls with this agent said, for an agent that remembers its
     #: callers on an engine that keeps no memory (D-1098). One producer, so one place redacts
