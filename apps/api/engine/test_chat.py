@@ -1,23 +1,17 @@
-"""An engine that can talk to a live agent in a sandbox: the pre-launch test conversations
-(founder decision 11, 10 Oct 2026, `agents/test_conversations.py`).
+"""One turn of a test conversation with an agent, run on our own keys: the pre-launch test
+conversations (founder decision 11, 10 Oct 2026, `agents/test_conversations.py`,
+`agents/own_stack_chat.py`).
 
-Our shape, not a vendor's (hard rule 2): one turn in, the reply and the tools the agent used
-out. The adapter maps its vendor's answer onto this.
+One turn in, the reply and the tools the agent used out.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Literal, Protocol, runtime_checkable
+from typing import Final, Literal
 
-from calevate_shared.engine import EngineAgentRef
-
-#: The machine code for "this agent cannot be tested here right now" (its chat channel is off,
-#: or the engine refuses test chats on this deployment).
+#: The machine code for "this agent cannot be tested here right now".
 TEST_CHAT_UNAVAILABLE: Final = "engine_test_chat_unavailable"
-#: The machine code for "this agent cannot be tested as a call": the engine's call mode needs
-#: calling set up on the agent (D-847).
-TEST_CALL_NOT_SET_UP: Final = "engine_test_call_not_set_up"
 
 #: How a test turn was run: as the agent's chat, or with its call prompt, model and thinking
 #: level (D-847). A reply in one mode is not comparable with a reply in the other.
@@ -35,7 +29,7 @@ class TestChatTool:
     #: tool was ours and the engine passed our answer back; None otherwise.
     status: str | None = None
     #: What the agent passed one of OUR actions, for the parameters `OUR_ARGUMENTS` names
-    #: only: our own parameter names, never a vendor tool's input shape (hard rule 2).
+    #: only.
     arguments: tuple[tuple[str, str], ...] = ()
 
 
@@ -64,23 +58,9 @@ class TestChatTurn:
     mode: TestChatMode | None = "chat"
 
 
-@runtime_checkable
-class RunsTestChat(Protocol):
-    async def test_chat(
-        self,
-        ref: EngineAgentRef,
-        message: str,
-        *,
-        session: str | None = None,
-        call_mode: bool = False,
-    ) -> TestChatTurn: ...
-
-
 __all__ = [
     "OUR_ARGUMENTS",
-    "TEST_CALL_NOT_SET_UP",
     "TEST_CHAT_UNAVAILABLE",
-    "RunsTestChat",
     "TestChatMode",
     "TestChatTool",
     "TestChatTurn",

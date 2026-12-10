@@ -15,7 +15,7 @@ import httpx
 
 from apps.api.core.errors import ProblemError
 from apps.api.engine import voice_records as records
-from apps.api.engine.thinnest_actions import (
+from apps.api.engine.in_call_actions import (
     SECRET_HEADER,
     ActionDefinition,
     ActionParam,
@@ -26,7 +26,7 @@ from apps.api.engine.thinnest_actions import (
 )
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S
 
-#: `LiveCall.live` reads the words the other engine uses for a call still on the line.
+#: Our loop's words for a call still on the line, in the ones `LiveCall.live` reads.
 _LIVE_WORDS: Final[dict[str, str]] = {
     "queued": "ringing",
     "ringing": "ringing",
@@ -78,7 +78,7 @@ class PipecatActions:
     async def create(
         self, agent_ref: str, definition: ActionDefinition, *, secret: str
     ) -> VendorAction:
-        assert_action_acceptable(definition, has_built_ins=False)
+        assert_action_acceptable(definition)
         tools = [dict(row) for row in (await records.read_agent(agent_ref)).tools]
         row = _held(definition, enabled=False)
         await records.set_tools(
@@ -97,7 +97,7 @@ class PipecatActions:
     ) -> VendorAction:
         """A new secret needs nothing here: the session reads it from the route."""
         if definition is not None:
-            assert_action_acceptable(definition, has_built_ins=False)
+            assert_action_acceptable(definition)
         tools = [dict(row) for row in (await records.read_agent(agent_ref)).tools]
         for index, row in enumerate(tools):
             if row["name"] != action_id:

@@ -248,25 +248,11 @@ ENV_ONLY_REASONS: dict[str, str] = {
         "credential with two homes is one an operator can rotate in the place that does "
         "not win. Set RESEND_API_KEY in each host's environment (DEPLOYMENT §6)."
     ),
-    # D-678. The ThinnestAI pair. The key is full-access (it places calls and messages
-    # customers) and the adapter captures it when it is built, so a console write would not
-    # reach a running process; the base URL decides where that key is sent, so a console
-    # edit to it could hand the key to another host.
-    "thinnest_api_key": (
-        "the ThinnestAI key can place calls and message customers, and the engine adapter "
-        "captures it when the app starts, so a value saved here would not reach a running "
-        "process. Set THINNEST_API_KEY (a full-access `ta_live_` key) in the VPS environment."
-    ),
-    "thinnest_api_base_url": (
-        "it decides which host the ThinnestAI key is sent to, so it must not be editable "
-        "where the key is not. Leave THINNEST_API_BASE_URL unset in production; it exists to "
-        "point a test environment at a double."
-    ),
-    # D-678. Read by voice-runtime, which never opens the credential store and verifies
-    # ThinnestAI deliveries with the secrets this key seals, and by the api and workers.
+    # D-678. Read by voice-runtime, which never opens the credential store and proves
+    # deliveries with secrets derived from this key, and by the api and workers.
     "engine_intake_kek": (
-        "the voice-runtime service opens ThinnestAI webhook signing secrets and seals "
-        "verified deliveries with it, and that service never opens this credential store. "
+        "the voice-runtime service proves every call event and seals verified deliveries "
+        "with it, and that service never opens this credential store. "
         "Set ENGINE_INTAKE_KEK (base64 of 32 random bytes) in the VPS environment, the same "
         "value for api, workers and voice-runtime."
     ),
@@ -914,9 +900,8 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
             missing.append(env_var_for("alerts_email"))
     if cfg.engine in CALLING_ENGINES and _callback_base_not_public(cfg):
         # Every call result reaches us at `<WEBHOOK_BASE_URL>/hooks/v1/engine/<engine>`, and on
-        # our own loop the carrier asks us there how to answer. ThinnestAI refuses an address
-        # inside its own network and wants https (`thinnest-findings/mirror/pages/
-        # api-reference/webhooks.md:59-62`); the others cannot reach one either.
+        # our own loop the carrier asks us there how to answer. No vendor can reach an
+        # address inside our own network.
         missing.append(env_var_for("webhook_base_url"))
     if _engine_intake_kek_unusable(cfg):
         missing.append(env_var_for("engine_intake_kek"))
@@ -962,8 +947,8 @@ def _engine_intake_kek_unusable(cfg: Settings) -> bool:
     """On an engine that carries real calls, outside `local`, is the engine intake key absent
     or unusable?
 
-    The api seals each webhook signing secret with it at publish (ThinnestAI) or derives from it
-    the secret in the address an unsigned vendor is given (Bolna, the phone carriers) and the
+    The api derives from it the secret in the address an unsigned vendor is given (Bolna, the
+    phone carriers) and the
     signature on each call's claim (our own loop); voice-runtime checks all of them, and the
     worker opens the sealed delivery bodies (`reliability/engine_intake_keys.py`). Without it
     every call result is refused, so it is a

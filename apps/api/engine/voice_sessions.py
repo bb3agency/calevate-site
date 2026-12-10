@@ -41,6 +41,7 @@ from calevate_shared.voice_session import (
 from pydantic import SecretStr
 
 from apps.api.core.settings import get_settings
+from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
@@ -50,11 +51,10 @@ from apps.api.engine.own_stack import (
     spoken_voice,
     with_call_frame,
 )
-from apps.api.engine.thinnest_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.voice_records import HeldAgent
 
-#: Our turn detection in the loop's words. `smart` is ThinnestAI's name for a model that judges the
-#: end of a turn.
+#: Our turn detection in the loop's words. `smart`, a model that judges the end of a turn, is
+#: what agents saved before `timer_v2` hold.
 _TURN_MODES: Final[dict[TurnDetection, Literal["timer", "ear", "check"]]] = {
     "timer": "timer",
     "ear": "ear",

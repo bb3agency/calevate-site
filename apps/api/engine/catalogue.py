@@ -1,10 +1,8 @@
-"""An engine's OWN models and voices, in our vocabulary (D-678, D-687).
+"""The voices an engine speaks, in our vocabulary (D-687).
 
-`VoiceEngine.list_voices` answers a different question — which voices of OUR catalogue the
-engine accepts — and refuses by name on an engine that dictates its own speech, which is
-what the conformance suite requires. An engine that dictates its speech still offers a
-choice from its own catalogue; the reads and writes for that choice are kept off the
-Protocol here, so the BYOK contract of `list_voices` is unchanged for every other adapter.
+`VoiceEngine.list_voices` answers a different question: which voices of OUR catalogue the
+engine accepts. The reads and writes here are kept off that Protocol, so its contract is
+unchanged for every adapter.
 
 Nothing vendor-shaped crosses: ids and labels are opaque data.
 
@@ -17,63 +15,16 @@ Two kinds of voice an engine may host (D-687):
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Literal, Protocol, runtime_checkable
 
-from calevate_shared.engine import ByokVoiceTuning, LlmTier
+from calevate_shared.engine import ByokVoiceTuning
 from pydantic import BaseModel, ConfigDict, Field
 
 HostedVoiceSource = Literal["engine", "byok"]
 
-#: The price band an engine files each of its own voices under, cheapest first. On
-#: ThinnestAI it is `GET /voices` `tier` (snapshots/2026-10-07b/pages/api-reference/voices/
-#: list-voices.md:436-442). Every band is stored so an operator sees the whole platform; only
-#: the band sold as Clear can be added and offered (`agents/hosted_voices.sold_hosted_band`).
+#: The price band an engine files each of its own voices under, cheapest first. Every band is
+#: stored so an operator sees the whole platform.
 HostedVoiceBand = Literal["standard", "premium", "studio"]
-
-
-class CatalogueModel(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    model_id: str
-    label: str
-    #: The engine says the model is fast enough to answer a phone call.
-    call_capable: bool
-    #: The engine account's plan may select it today.
-    plan_allows: bool
-    #: OUR tier for this model (D-680), derived from `surcharge` by
-    #: `agents/engine_model_bands.with_recorded_bands`; an adapter leaves it `None`. A client
-    #: never reads `label`, because an engine's model names are the names of the companies
-    #: that make them (D-679).
-    tier: LlmTier | None = None
-    #: The engine lets a call run on this model while only the VOICE is our own key. An
-    #: agent speaking a `byok` voice may be set to no other (D-687).
-    voice_only_byok: bool = False
-    #: The per-minute price band the model lifts a call to, as an operator recorded it
-    #: (`agents/engine_model_bands.py`; an adapter leaves it `None`): `none` (the call bills
-    #: at its voice's band) or `premium`. `None` is UNKNOWN, and a model with
-    #: an unknown band is never offered for calls (hard rule 7): a call on it could bill at
-    #: a band nobody priced.
-    surcharge: Literal["none", "premium"] | None = None
-    #: The reply latency the engine's own console shows for the model, in milliseconds, when
-    #: on record. Shown to operators choosing a model; the engine's API returns none.
-    console_latency_ms: int | None = None
-    #: The tier the engine itself says a call on this model bills at with a standard voice,
-    #: when its listing says. Checked against `surcharge` (`agents/engine_model_bands.
-    #: band_disagrees`) and never billed from: the operator-attested rate bills (hard rule 7).
-    listed_call_tier: Literal["standard", "premium"] | None = None
-    #: The engine's own price for one call minute at that tier, in `listed_currency`, plan
-    #: discount included; None when it could not say. Shown to operators only.
-    listed_price_per_minute: Decimal | None = None
-    listed_currency: str | None = None
-
-
-class EngineCatalogue(BaseModel):
-    """The models, and whether the list is all of them — `EngineVoiceListing`'s argument: a
-    short page reads as a shorter catalogue, so a caller may not prune on `complete=False`."""
-
-    models: list[CatalogueModel] = Field(default_factory=list)
-    complete: bool
 
 
 class HostedVoice(BaseModel):
@@ -87,10 +38,6 @@ class HostedVoice(BaseModel):
     source: HostedVoiceSource
     #: Cloned by our account rather than taken from a shared catalogue.
     is_custom: bool = False
-    #: Listed in a customer workspace as one of OUR developer workspace's clones, which every
-    #: customer's agents may speak (`sharedFromDeveloper`, snapshots/2026-10-15/pages/
-    #: api-reference/voices/list-voices.md:579-589). Never set in our developer workspace.
-    shared_from_developer: bool = False
     #: The language or accent the listing names, as a tag (`hi`, `en-IN`), when it names one.
     language: str | None = None
     description: str | None = None
@@ -182,21 +129,6 @@ class OwnVoiceKeyState(BaseModel):
 
 
 @runtime_checkable
-class HoldsCatalogue(Protocol):
-    """An adapter whose engine publishes a model catalogue of its own."""
-
-    async def read_catalogue(self) -> EngineCatalogue: ...
-
-
-@runtime_checkable
-class ReportsOwnKeys(Protocol):
-    """An adapter whose engine can say whether its account runs on the account's own keys
-    (BYOK), so a publish can check the operator's setting against the vendor's state."""
-
-    async def own_keys_in_use(self) -> bool: ...
-
-
-@runtime_checkable
 class HostsVoices(Protocol):
     """An adapter whose engine speaks voices it hosts, which an operator curates (D-687), and
     whose agents each say whether they speak on the account's own voice key (D-688)."""
@@ -235,30 +167,7 @@ class HostsVoices(Protocol):
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None: ...
 
 
-@runtime_checkable
-class RunsOwnModel(Protocol):
-    """An adapter whose agents can each answer on the account's OWN language-model key
-    (BYOK scopes `llm` and `llm_voice`, D-764), with a model of that key chosen per agent."""
-
-    name: str
-
-    async def own_key_state(self) -> OwnVoiceKeyState: ...
-
-    async def install_own_model_key(self, *, provider: str, api_key: str, model: str) -> None: ...
-
-    async def enable_own_model_key(self) -> OwnVoiceKeyState: ...
-
-    async def set_own_model_key_model(self, model: str) -> None: ...
-
-    async def set_agent_own_keys(
-        self, ref: str, *, own_voice: bool, own_model: str | None
-    ) -> None: ...
-
-
 __all__ = [
-    "CatalogueModel",
-    "EngineCatalogue",
-    "HoldsCatalogue",
     "HostedVoice",
     "HostedVoiceBand",
     "HostedVoiceListing",
@@ -266,8 +175,6 @@ __all__ = [
     "HostsVoices",
     "OwnVoiceKeyState",
     "PreviewAudio",
-    "ReportsOwnKeys",
-    "RunsOwnModel",
     "VoiceClone",
     "VoiceCloneSample",
 ]

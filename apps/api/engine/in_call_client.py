@@ -12,12 +12,11 @@ from typing import Protocol, runtime_checkable
 
 from calevate_shared.config import EngineName
 
-from apps.api.engine.thinnest_actions import (
+from apps.api.engine.in_call_actions import (
     ActionDefinition,
     ActionTestResult,
     LiveCall,
     VendorAction,
-    thinnest_actions,
 )
 
 
@@ -74,8 +73,6 @@ class WritesActionsTogether(Protocol):
 
 def in_call_client(engine: EngineName) -> InCallClient:
     """`engine`'s client. Raises `KeyError` for an engine with no in-call tools."""
-    if engine == "thinnest":
-        return thinnest_actions()
     if engine == "bolna":
         from apps.api.engine.bolna_actions import bolna_actions
 

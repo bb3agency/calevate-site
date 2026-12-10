@@ -87,118 +87,11 @@ class CallEvent(BaseModel):
         return self.status in TERMINAL_STATUSES
 
 
-EngineNoticeKind = Literal["lead_captured", "conversation_escalated"]
-
-
-class EngineNotice(BaseModel):
-    """Something the ENGINE's own agent did during a conversation that is not a call
-    lifecycle step: it took down a lead, or it handed the conversation to a person.
-
-    Ids only. The vendor's description of the lead (a name, a number) is never carried:
-    our own extraction pass over the transcript is the record of what was said, and this
-    notice only tells the receiver that the engine acted, so it can be routed and counted.
-    `tenant_id`/`agent_id` are resolved from `engine_agent_ref` by the receiver, as on
-    `CallEvent`.
-    """
-
-    kind: EngineNoticeKind
-    #: The engine's id for the delivery, stable across its retries; the inbox dedupe key.
-    notice_id: str
-    engine_agent_ref: str | None = None
-    #: The call it happened on, when the engine names one (a chat has none).
-    engine_call_id: str | None = None
-    occurred_at: datetime | None = None
-    tenant_id: UUID | None = None
-    agent_id: UUID | None = None
-    engine: str
-
-
-class EngineOptOut(BaseModel):
-    """A caller asked the engine's own agent not to be called again, and it recorded them.
-
-    `reason` is the caller's own words when the engine kept them. It is personal data: the
-    receiver redacts it before it is stored and never logs it.
-    """
-
-    #: The number as the engine wrote it; None when the delivery named none.
-    phone: str | None = None
-    #: The call it was heard on, when the engine names one.
-    engine_call_id: str | None = None
-    reason: str | None = None
-    engine: str
-
-
 EngineProblemKind = Literal["no_answer_from_model", "own_key_failed", "slow_reply", "voice_failed"]
 #: The problems a caller heard as silence, an apology or a cut-off, rather than a wait.
 CALLER_HEARD_FAILURE: frozenset[EngineProblemKind] = frozenset(
     {"no_answer_from_model", "own_key_failed", "voice_failed"}
 )
-
-
-class EngineProblem(BaseModel):
-    """Something the engine reports going wrong on a call while it is still live.
-
-    Kind and time, and for `own_key_failed` alone the engine's sentence about the key (D-769),
-    because which key failed and why is what an operator needs and the kind does not say it.
-    Every other kind's sentence is not carried, so nothing a vendor writes reaches a screen
-    through this model.
-    """
-
-    kind: EngineProblemKind
-    #: The engine's id for the delivery, stable across its retries.
-    problem_id: str
-    engine_agent_ref: str | None = None
-    engine_call_id: str
-    occurred_at: datetime | None = None
-    engine: str
-    #: The engine's own sentence on an `own_key_failed`, shortened by the adapter with long
-    #: digit runs masked, since it is vendor text we cannot vouch holds no caller detail. It
-    #: reaches the operator alarm only (whose line `alert` logs), never a client surface.
-    operator_detail: str | None = None
-
-
-class EngineContactErased(BaseModel):
-    """The engine finished erasing one contact: the last of its recordings is gone.
-
-    Ids and a time only; the engine sends no personal data with it.
-    """
-
-    #: The engine's id for the delivery, stable across its retries.
-    event_id: str
-    #: The engine's id for the erased contact.
-    contact_id: str
-    #: The customer workspace the delivery names, when it names one (a developer-wide
-    #: endpoint); None when it came from an endpoint inside the workspace itself.
-    workspace: str | None = None
-    erased_at: datetime | None = None
-    engine: str
-
-
-EngineByokChange = Literal[
-    "key_added",
-    "key_replaced",
-    "key_removed",
-    "key_failed_verification",
-    "byok_enabled",
-    "byok_disabled",
-    "scope_changed",
-]
-
-
-class EngineByokChanged(BaseModel):
-    """The own-keys set-up of one engine workspace changed. Never carries key material."""
-
-    event_id: str
-    change: EngineByokChange
-    #: Which key changed (`stt`, `llm`, `tts`) for the four key changes; None otherwise.
-    kind: str | None = None
-    provider: str | None = None
-    #: Where the workspace stands AFTER the change.
-    byok_enabled: bool | None = None
-    scope: str | None = None
-    #: As on `EngineContactErased`.
-    workspace: str | None = None
-    engine: str
 
 
 class CallQuality(BaseModel):
@@ -459,13 +352,6 @@ __all__ = [
     "CallStatus",
     "CallTimeline",
     "CallVoicePlan",
-    "EngineByokChange",
-    "EngineByokChanged",
-    "EngineContactErased",
-    "EngineNotice",
-    "EngineNoticeKind",
-    "EngineOptOut",
-    "EngineProblem",
     "EngineProblemKind",
     "InsightNoReason",
     "InsightOutcome",

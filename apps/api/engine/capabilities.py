@@ -186,7 +186,7 @@ def engine_not_configured(reason: str | None) -> ProblemError:
 
     RFC-9457: the machine code is the LAST SEGMENT of `type` and there is no `code` key.
     The authored `reason` is logged for an operator and never returned — a client cannot
-    act on `no_engine_credentials:thinnest`, and naming our vendor to them leaks an
+    act on `no_engine_credentials:bolna`, and naming our vendor to them leaks an
     internal detail they have no use for.
     """
     log.warning("engine_not_configured", extra={"reason": reason or "unknown"})

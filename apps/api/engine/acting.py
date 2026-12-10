@@ -4,8 +4,8 @@ New work goes to the selected engine (`ENGINE`). A job about something that alre
 (a call, a published agent, a number) acts on the engine that made it, and everything it
 calls has to ask that same engine: the limits a prompt is measured against, the numbers a
 dial may present, the account a hold-off belongs to. `on_engine` states it once for the whole
-block, as `thinnest_workspace.in_workspace` states a workspace, instead of every helper on the
-way down taking one more argument that a new helper could forget.
+block, instead of every helper on the way down taking one more argument that a new helper could
+forget.
 
 Outside such a block the selected engine answers, which is the state of every request.
 """
@@ -15,10 +15,9 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import get_args
 
 from calevate_shared.config import EngineName
-from calevate_shared.engine_scope import UNNAMED_HANDLES
+from calevate_shared.engine_scope import UNNAMED_HANDLE_PATTERN, UNNAMED_HANDLES
 
 from apps.api.core.settings import get_settings
 
@@ -70,12 +69,9 @@ def moving_engine() -> EngineName | None:
 
 
 def handle_pattern(name: EngineName) -> str:
-    """The pattern (PostgreSQL's and Python's alike) of a handle `name` issued. ThinnestAI and
-    the fake name none of theirs, so they are told by every other engine's name being absent."""
-    if name in UNNAMED_HANDLES:
-        named = "|".join(n for n in get_args(EngineName) if n not in UNNAMED_HANDLES)
-        return f"^(?!({named}):)"
-    return f"^{name}:"
+    """The pattern (PostgreSQL's and Python's alike) of a handle `name` issued. The fake names
+    none of its own, so its handles are told by every other engine's name being absent."""
+    return UNNAMED_HANDLE_PATTERN if name in UNNAMED_HANDLES else f"^{name}:"
 
 
 __all__ = [

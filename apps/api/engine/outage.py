@@ -55,7 +55,6 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.engine import acting_engine_name, get_engine
 from apps.api.engine.health import SPIKE_WINDOW_MINUTES
-from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE
 from apps.workers.engine_outage import engine_unavailable
 
@@ -197,8 +196,7 @@ async def _engine_answers() -> bool:
         # Nothing to ask: an engine we cannot probe is not held on our guess.
         return True
     try:
-        with in_workspace(None):
-            await engine.find_placed_call(PROBE_REFERENCE)
+        await engine.find_placed_call(PROBE_REFERENCE)
     except Exception as exc:
         # The same reading as the trip: a refusal the vendor answered (a 4xx, a 429, a page
         # we could not use) is the engine up, and holding on it would keep every dial

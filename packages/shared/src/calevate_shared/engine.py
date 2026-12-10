@@ -546,11 +546,6 @@ WEBHOOK_AUTH_BY_ENGINE: dict[str, WebhookAuthMethod] = {
     # difference would stop the clause saying which one it measured. Never selectable as
     # `ENGINE=` (`config.EngineName` does not include it), so it can reach no deployment.
     "fake-deployed": "none",
-    # ThinnestAI signs every delivery: `x-thinnest-signature: sha256=<HMAC-SHA256 of the raw
-    # body>` under the endpoint's own secret (D-678;
-    # `thinnest-findings/mirror/pages/api-reference/webhooks.md:36-39`). The check itself is
-    # `calevate_shared.webhook_signature`, used by the adapter and the receiver alike.
-    "thinnest": "hmac",
     # Bolna signs nothing. A delivery is proved by the secret in the address we gave them
     # and their published sending addresses, and is only ever a hint to read the call back
     # with our key (D-1097).
@@ -1342,17 +1337,14 @@ DOCUMENT_OCR_MODEL: Final[LlmModelName] = "gemini-3.5-flash-lite"
 COPILOT_FAST_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.1-flash-lite"
 COPILOT_PLANNING_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.5-flash-lite"
 
-#: The model our own Google key runs on ThinnestAI calls when an agent names none (D-764;
-#: founder, 18 Oct 2026, D-817). Not a Gemini 2.5 model: Google limits 2.5 to projects that
+#: The model our own Google key answers calls with when an agent names none (D-764, D-817;
+#: `Settings.in_call_model_default`). Not a Gemini 2.5 model: Google limits 2.5 to projects that
 #: used it before, and our project answers 404 "no longer available to new users" on
 #: `gemini-2.5-flash-lite` and `gemini-2.5-flash` where `gemini-3.1-flash-lite` answers 200
-#: (live test, 18 Oct 2026). Gemini 3 cannot switch thinking off, which is why it is refused
-#: where our code runs a call; on this leg ThinnestAI runs the turn and asks a Gemini 3 model
-#: to think less itself (`LlmModelSpec.own_model_call`). The cheapest model a new project can
-#: call: $0.25 input, $1.50 output, $0.025 cached input per 1M tokens
-#: (ai.google.dev/gemini-api/docs/pricing, updated 2026-10-16); what bills is the operator's
-#: attested figure (hard rule 7).
-THINNEST_OWN_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.1-flash-lite"
+#: (live test, 18 Oct 2026). The cheapest model a new project can call: $0.25 input, $1.50
+#: output, $0.025 cached input per 1M tokens (ai.google.dev/gemini-api/docs/pricing, updated
+#: 2026-10-16); what bills is the operator's attested figure (hard rule 7).
+IN_CALL_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.1-flash-lite"
 
 
 @dataclass(frozen=True, slots=True)
@@ -3655,18 +3647,6 @@ ACTION_CLAIM_RULE: Final = (
     '- Never say "as I said" about what you did not say.'
 )
 
-#: When to use the hand-over tool, for an agent the engine adds no hand-over rule to
-#: (`AgentConfig.engine_own_rules`, D-847). ThinnestAI's own `onRequest` text also hands over
-#: a caller who is upset and cannot drop that clause (its email of 21 Oct 2026,
-#: `docs/vendor/thinnest-replies-2026-10-12.md` §21.0); ours hands over on request only, as
-#: `escalation.onRequest` was meant to. Phrased by the tool rather than the rota, so the
-#: prompt does not change when the person on duty does: the tool is attached only while
-#: someone is (`AgentConfig.handoff`).
-OWN_RULES_HANDOVER_RULE: Final = (
-    "- Hand-over tool, if you have one: use it only when they ask for a person; never guess "
-    "an answer instead."
-)
-
 #: Our call rules, sent as ThinnestAI's `voice.callInstructions` while
 #: `AgentConfig.engine_call_instructions` is on (D-850). That field REPLACES the engine's
 #: default call rules (about 1,675 characters on every turn, verbatim in
@@ -4188,8 +4168,6 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
     # (`agents/config_versions`). When someone is on duty the hand-over tool is attached,
     # and its own description says when to use it (`agents/handoff.HANDOFF_TRIGGER_DEFAULT`).
     person = f"- Asked for a person with no hand-over tool: say nobody is free and {nobody}."
-    if cfg.engine_own_rules:
-        person = f"{OWN_RULES_HANDOVER_RULE}\n{person}"
     return (
         f"{CANNOT_HELP_HEADER}\n"
         # The two-tries limit lives here rather than in HOW TO SPEAK so a script cannot undo
@@ -4724,11 +4702,6 @@ class AgentConfig(BaseModel):
     #: too); None, on the engine's own model. Kept off `ModelConfig` for `engine_model_id`'s
     #: reason.
     engine_own_model: str | None = None
-    #: The client's own engine workspace a NEW vendor agent is created in (`org_…`, D-693),
-    #: resolved by `tenancy/engine_workspace.workspace_for_tenant`. None on every engine
-    #: without customer workspaces. Excluded from every dump, so every digest over the
-    #: config stays byte-identical across engines.
-    engine_workspace: str | None = Field(default=None, exclude=True)
     #: The business facts are in the engine's knowledge base, not in `system_prompt`, so the
     #: prompt tells the model to look them up (`FACTS_IN_KNOWLEDGE_GUIDANCE`). False on every
     #: engine that holds the facts in the prompt, which leaves its composition unchanged.
@@ -4784,11 +4757,6 @@ class AgentConfig(BaseModel):
     #: not promise one (founder decision 1, 10 Oct 2026). Read at publish, so an account that
     #: starts paying gets the call-back wording at its agents' next publish or settings sweep.
     callbacks_offered: bool = True
-    #: The engine leaves its own lead, hand-over and call-back sentences out and our prompt
-    #: carries the hand-over rule instead (`OWN_RULES_HANDOVER_RULE`, D-847). Read at publish
-    #: from the console switch, only on an engine that has one. Excluded from every dump for
-    #: `detect_machines`' reason.
-    engine_own_rules: bool = Field(default=False, exclude=True)
     #: Calls run on our call rules (`CALL_INSTRUCTIONS`, D-850), in place of the engine's
     #: defaults where it has any. Read at publish (`engine/hosted_platform.runs_our_call_rules`).
     #: Excluded from every dump for `detect_machines`' reason.
@@ -4811,8 +4779,8 @@ class AgentConfig(BaseModel):
     speech_habits: str = Field(default="", exclude=True)
     #: Hang up when an answering machine picks up an outbound call: the CLIENT's switch, off
     #: by default (founder decision 14, 10 Oct 2026; `lead_call_policies.detect_machines`).
-    #: Only an engine with the setting reads it. Excluded from every dump for
-    #: `engine_workspace`'s reason, so stored configs and their digests do not move.
+    #: Only an engine with the setting reads it. Excluded from every dump, so stored configs
+    #: and their digests do not move.
     detect_machines: bool = Field(default=False, exclude=True)
     #: How long the caller must be quiet before the agent replies, in milliseconds, and
     #: whether the agent releases the line when it has finished (D-751), each resolved agent
@@ -6489,8 +6457,7 @@ class ExecutionSnapshot(BaseModel):
     #: reported nothing (yet): a call it did not measure, one that never connected, or the
     #: moment a call ends before its figures are ready.
     quality: CallQuality | None = None
-    #: What went wrong on the call for the caller, on an engine that says so in the call's own
-    #: record rather than while the call is live (`EngineProblem` is the live one).
+    #: What went wrong on the call for the caller, as the call's own record says.
     problem: EngineProblemKind | None = None
     #: The language-model tokens the call's replies used (D-764), our own model key's
     #: included. None when the engine reported nothing.
@@ -7535,7 +7502,6 @@ __all__ = [
     "NAME_RULE",
     "NAME_VARIABLE",
     "OPENING_CONTINUES_RULE",
-    "OWN_RULES_HANDOVER_RULE",
     "PHONE_LINE",
     "PHONE_VARIABLE",
     "PIPECAT_REF_PREFIX",

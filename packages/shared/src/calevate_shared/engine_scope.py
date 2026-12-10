@@ -1,15 +1,11 @@
-"""Engine handles scoped to a client's own engine workspace (D-693).
+"""Which engine issued a handle we hold, read off the handle itself.
 
-ThinnestAI runs one customer workspace per client, all reached with our one API key and a
-`Thinnest-Workspace: org_…` header (`thinnest-findings/mirror/snapshots/2026-10-08/pages/
-api-reference/customers.md:68-91`). An agent, call, webhook or number issued inside a
-customer workspace is only addressable inside it, so we keep the workspace WITH the handle,
-as `<raw>@<org_…>`. Every caller that stores or passes a handle keeps working unchanged, and
-the adapter addresses the right workspace from the handle alone. A handle with no scope
-names an object in our own developer workspace: every handle issued before D-693.
+Bolna's and our own loop's handles carry their engine's name (`bolna:<id>`, `pipecat:<id>`), so
+an engine switch leaves running calls and published agents alone: each still reaches the engine
+that made it. A handle with no name is the fake engine's in a deployment that runs the fake, and
+otherwise one the retired ThinnestAI issued before it closed (31 Dec 2026): nothing can reach it.
 
-Ours rather than a vendor shape: the `@` form is never sent to the vendor. It lives in
-`calevate_shared` because voice-runtime matches a delivery against the handle its url
+It lives in `calevate_shared` because voice-runtime matches a delivery against the handle its url
 carries, and voice-runtime may not import the API's engine package (hard rule 3).
 """
 
@@ -19,17 +15,15 @@ from typing import Final, cast, get_args
 
 from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES, EngineName
 
-SCOPE_SEPARATOR: Final = "@"
-
-#: The only shape a customer workspace id takes (`org_…`, customers.md:41). Our developer
-#: workspace is never named by one of ours: it is the absence of a scope.
-WORKSPACE_PREFIX: Final = "org_"
-
-
-#: Engines whose handles carry no name of their own: every handle stored before D-1097 is
-#: ThinnestAI's, and `fake` mints whatever a test needs.
+#: Engines whose handles carry no name of their own: the fake mints whatever a test needs.
 UNNAMED_HANDLES: Final[frozenset[str]] = SELECTABLE_ENGINES - OWN_KEY_ENGINES
 ENGINE_SEPARATOR: Final = ":"
+
+#: The pattern (PostgreSQL's and Python's alike) of a handle no engine's name begins: the fake's
+#: where it runs, else a retired ThinnestAI one (`is_retired_handle`).
+UNNAMED_HANDLE_PATTERN: Final = "^(?!({}):)".format(
+    "|".join(sorted(n for n in get_args(EngineName) if n not in UNNAMED_HANDLES))
+)
 
 
 def named_handle(engine: EngineName, raw: str) -> str:
@@ -41,13 +35,40 @@ def named_handle(engine: EngineName, raw: str) -> str:
     return f"{engine}{ENGINE_SEPARATOR}{raw}"
 
 
-def engine_of_handle(handle: str, *, selected: EngineName) -> EngineName:
-    """The engine that issued `handle`. A handle with no name is the selected engine's when
-    that engine names none of its own, else ThinnestAI's, the only other that names none."""
+def _named_engine(handle: str) -> EngineName | None:
     head, separator, _rest = handle.partition(ENGINE_SEPARATOR)
     if separator and head in get_args(EngineName) and head not in UNNAMED_HANDLES:
         return cast("EngineName", head)
-    return selected if selected in UNNAMED_HANDLES else "thinnest"
+    return None
+
+
+def is_retired_handle(handle: str, *, selected: EngineName) -> bool:
+    """True when `handle` was issued by the retired ThinnestAI, which nothing can reach any more.
+
+    THE one test of it; every other module calls this rather than reading the handle itself.
+
+    Contract:
+    * `handle` is any engine handle we stored (an agent, call, number, document or test copy).
+    * `selected` is the deployment's selected engine (`Settings.engine`).
+    * True exactly when the handle carries no live engine's name (`bolna:`, `pipecat:`) and the
+      selected engine is not `fake`. Under `fake` an unnamed handle is the fake's own, so tests
+      keep minting bare ids.
+    * A retired handle resolves to no adapter (`engine_of_handle` returns None). Whatever would
+      ask a vendor about it (hang up, read the call, publish over it, release a number, delete a
+      document) is skipped, and the record is left or closed in our records exactly as for an
+      engine on `closed_engines`; nothing is raised at a user. Reading the row from our own
+      database (calls, transcripts, copied recordings, bills, leads) is unaffected.
+    """
+    return selected != "fake" and _named_engine(handle) is None
+
+
+def engine_of_handle(handle: str, *, selected: EngineName) -> EngineName | None:
+    """The engine that issued `handle`, or None for a retired ThinnestAI one
+    (`is_retired_handle`). An unnamed handle is the fake's while the fake is selected."""
+    named = _named_engine(handle)
+    if named is not None:
+        return named
+    return None if is_retired_handle(handle, selected=selected) else "fake"
 
 
 def vendor_id(handle: str) -> str:
@@ -58,52 +79,12 @@ def vendor_id(handle: str) -> str:
     return handle
 
 
-def is_customer_workspace(workspace: str | None) -> bool:
-    """True only for a customer workspace id."""
-    return (
-        isinstance(workspace, str)
-        and workspace.startswith(WORKSPACE_PREFIX)
-        and len(workspace) > len(WORKSPACE_PREFIX)
-        and SCOPE_SEPARATOR not in workspace
-    )
-
-
-def scoped_handle(raw: str, scope: str | None) -> str:
-    """`raw` as held by us: unchanged in the developer workspace, `<raw>@<scope>` otherwise."""
-    if SCOPE_SEPARATOR in raw:
-        raise ValueError("an engine handle may not already carry a scope")
-    return raw if not scope else f"{raw}{SCOPE_SEPARATOR}{scope}"
-
-
-def split_handle(handle: str) -> tuple[str, str | None]:
-    """`(raw vendor id, scope or None)`. Splits on the LAST separator: the scope is ours and
-    never contains one."""
-    raw, separator, scope = handle.rpartition(SCOPE_SEPARATOR)
-    if not separator or not raw or not scope:
-        return handle, None
-    return raw, scope
-
-
-def scope_of(handle: str | None) -> str | None:
-    """The workspace a handle was issued in; None for the developer workspace."""
-    return None if not handle else split_handle(handle)[1]
-
-
-def raw_of(handle: str) -> str:
-    """The vendor's own id, as the vendor spells it."""
-    return split_handle(handle)[0]
-
-
 __all__ = [
-    "SCOPE_SEPARATOR",
+    "ENGINE_SEPARATOR",
     "UNNAMED_HANDLES",
-    "WORKSPACE_PREFIX",
+    "UNNAMED_HANDLE_PATTERN",
     "engine_of_handle",
-    "is_customer_workspace",
+    "is_retired_handle",
     "named_handle",
-    "raw_of",
-    "scope_of",
-    "scoped_handle",
-    "split_handle",
     "vendor_id",
 ]

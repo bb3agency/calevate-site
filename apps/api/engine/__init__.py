@@ -42,16 +42,10 @@ from apps.api.engine.capabilities import (
     require_capability,
     require_speech_leg,
 )
-from apps.api.engine.catalogue import (
-    CatalogueModel,
-    EngineCatalogue,
-    HoldsCatalogue,
-)
 
 _instances: dict[str, VoiceEngine] = {}
 #: The console-managed credential each cached adapter was built with. An adapter copies its key
-#: when it is built, so one whose key an operator has since replaced is built again; ThinnestAI's
-#: key is env-only and cannot change under a running process.
+#: when it is built, so one whose key an operator has since replaced is built again.
 _built_with: dict[str, str | None] = {}
 
 
@@ -76,12 +70,6 @@ def build_engine(cfg: Settings) -> VoiceEngine:
     here is a type error rather than a silently-fake engine.
     """
     name: EngineName = cfg.engine
-    if name == "thinnest":
-        from apps.api.engine.thinnest import ThinnestEngine
-
-        # No signing-secret resolver here: the request path never verifies a delivery
-        # (voice-runtime does), and the worker path that does passes its own.
-        return ThinnestEngine(api_key=cfg.thinnest_api_key, base_url=cfg.thinnest_api_base_url)
     if name == "bolna":
         from apps.api.engine.bolna import BolnaEngine
 
@@ -133,14 +121,22 @@ def engine_named(name: EngineName) -> VoiceEngine:
     return get_engine(cfg if cfg.engine == name else cfg.model_copy(update={"engine": name}))
 
 
-def engine_for(handle: str) -> VoiceEngine:
-    """The engine that issued `handle`: an agent, call, number or knowledge handle we hold."""
-    return engine_named(engine_of_handle(handle, selected=get_settings().engine))
+def engine_for(handle: str) -> VoiceEngine | None:
+    """The engine that issued `handle`: an agent, call, number or knowledge handle we hold.
+
+    None for a handle of the retired ThinnestAI (`engine_scope.is_retired_handle`): no adapter
+    can reach it, so the caller skips whatever it would have asked the vendor and leaves or
+    closes the record in our own, as for an engine on `closed_engines`."""
+    issuer = engine_of_handle(handle, selected=get_settings().engine)
+    return None if issuer is None else engine_named(issuer)
 
 
 def acting_for(handle: str) -> AbstractContextManager[None]:
-    """A block that acts on the engine that issued `handle`."""
-    return on_engine(engine_of_handle(handle, selected=get_settings().engine))
+    """A block that acts on the engine that issued `handle`. A retired ThinnestAI handle names
+    no engine, so the block acts on the selected one, which must never be handed that handle:
+    a caller that may hold one asks `engine_for` first and skips on None."""
+    issuer = engine_of_handle(handle, selected=get_settings().engine)
+    return nullcontext() if issuer is None else on_engine(issuer)
 
 
 def acting_on(name: str) -> AbstractContextManager[None]:
@@ -246,14 +242,23 @@ def sweeps_every_engine(sweep: _Sweep) -> _Sweep:
 def on_the_jobs_engine(job: _Job) -> _Job:
     """A job about something an engine told us or holds, acting on that engine whichever is
     selected when it runs: the one its payload names, else the one that issued the call it
-    names."""
+    names.
+
+    A job naming an engine this build lacks, or a call of the retired ThinnestAI, is skipped:
+    nothing can be asked about it, and running it on the selected engine would ask that one
+    about a call it never had."""
 
     @wraps(job)
     async def named(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         engine, call = payload.get("engine"), payload.get("execution_id")
+        scope: AbstractContextManager[None]
         if isinstance(engine, str) and engine:
-            scope = acting_on(engine)
+            if engine not in SELECTABLE_ENGINES:
+                return f"skipped: {engine} is no engine of this build"
+            scope = on_engine(cast("EngineName", engine))
         elif isinstance(call, str) and call:
+            if engine_for(call) is None:
+                return "skipped: the call is on a retired engine"
             scope = acting_for(call)
         else:
             scope = nullcontext()
@@ -305,7 +310,6 @@ def all_credential_env_keys() -> tuple[str, ...]:
     from apps.api.engine.bolna import BolnaEngine
     from apps.api.engine.fake import FakeEngine
     from apps.api.engine.pipecat import PipecatEngine
-    from apps.api.engine.thinnest import ThinnestEngine
 
     # KEYED OFF EACH ADAPTER'S OWN `name`, and NEVER a literal set of engine names here:
     # `tests/engine_name_drift_test.py` fails a third spelling, because this repo has
@@ -315,7 +319,6 @@ def all_credential_env_keys() -> tuple[str, ...]:
     # already declare `name`, so the mapping is derivable and the literal bought nothing.
     adapters: tuple[type[VoiceEngine], ...] = (
         FakeEngine,
-        ThinnestEngine,
         BolnaEngine,
         PipecatEngine,
     )
@@ -336,16 +339,6 @@ def all_credential_env_keys() -> tuple[str, ...]:
     return tuple(keys)
 
 
-async def engine_catalogue(engine: VoiceEngine | None = None) -> EngineCatalogue:
-    """The selected engine's OWN voices and models (`engine/catalogue.py`), for the offer
-    seam. Refuses on the `tts` capability where the engine publishes no catalogue of its own:
-    an empty catalogue would read as an account with nothing to offer."""
-    adapter = engine if engine is not None else get_engine()
-    if not isinstance(adapter, HoldsCatalogue):
-        raise engine_lacks("tts", engine=adapter.name)
-    return await adapter.read_catalogue()
-
-
 def reset_engine_cache() -> None:
     """Tests switch engines between cases; production never calls this."""
     _instances.clear()
@@ -353,17 +346,14 @@ def reset_engine_cache() -> None:
 
 
 __all__ = [
-    "CatalogueModel",
     "EngineCapabilities",
     "EngineCapabilityAbsentError",
-    "EngineCatalogue",
     "acting_engine_name",
     "acting_for",
     "acting_on",
     "all_credential_env_keys",
     "build_engine",
     "engine_capabilities",
-    "engine_catalogue",
     "engine_for",
     "engine_lacks",
     "engine_named",

@@ -350,7 +350,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per search (`worker/in_call_knowledge`).
     "in_call_knowledge_passages": AppliesRule(LIVE),
     "in_call_knowledge_chars": AppliesRule(LIVE),
-    # Stamped on every agent at publish, like `thinnest_turn_detection`.
+    # Stamped on every agent of our own loop at publish.
     "own_loop_turn_detection": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent on our own call loop onto it{_NOW}"
     ),
@@ -714,103 +714,45 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # result object and the shadow answer reaches a log line and nothing else.
     "retrieval_shadow_arm": AppliesRule(LIVE),
     "retrieval_shadow_tenant_ids": AppliesRule(LIVE),
-    # Whether the ThinnestAI workspace runs on its own keys (D-678). It decides which rate key
-    # a publish stamps and whether a per-agent catalogue choice is allowed, both at publish.
-    "thinnest_byok_enabled": AppliesRule(
-        LIVE_AGENTS,
-        "each agent's per-minute rate is stamped when it is published, so saving it "
-        f"restamps every live agent{_NOW}",
-    ),
-    # Which ThinnestAI voice band is sold as Clear (D-688). The picker and the rate card
-    # follow it at once; an agent already published keeps the rate key of the band its voice
-    # was published on until it is re-published on a voice of the new band.
-    "thinnest_clear_voice_band": AppliesRule(
-        LIVE_AGENTS,
-        "saving it republishes every live agent; an agent whose voice is not in the new "
-        "band keeps billing at its old band, and the console lists it as not applied until "
-        f"it is given a voice of the new band{_NOW}",
-    ),
-    # The in-call model a Clear agent with no model of its own is sent at publish. The
-    # settings sweep (`agents/engine_settings.py`) also puts a live agent onto it, reporting
-    # each agent it moves, so no agent stays on the old model for long either way.
-    "thinnest_in_call_default_model": AppliesRule(
-        LIVE_AGENTS,
-        f"saving it moves every live Clear agent with no model of its own onto it{_NOW}",
-    ),
-    # Our own model on ThinnestAI calls (D-764): the agent's own-key scope, its model and its
-    # rate key are all stamped at publish, so saving either republishes every live agent.
-    "thinnest_own_model": AppliesRule(
-        LIVE_AGENTS,
-        "saving it republishes every live agent, free-trial agents included, onto our model "
-        f"(on) or back onto the voice platform's own (off){_NOW}",
-    ),
-    "thinnest_own_model_default": AppliesRule(
-        LIVE_AGENTS,
-        "saving it moves every live agent with no model of its own onto it while our own "
-        f"model is switched on{_NOW}",
+    # The model each agent with none of its own answers with, stamped at publish.
+    "in_call_model_default": AppliesRule(
+        LIVE_AGENTS, f"saving it moves every live agent with no model of its own onto it{_NOW}"
     ),
     # Each agent's `maxReplyTokens` is stamped at publish (D-769), so saving it republishes
     # every live agent; the settings sweep repairs one whose ceiling moved.
-    "thinnest_reply_length": AppliesRule(
+    "call_reply_length": AppliesRule(
         LIVE_AGENTS,
         f"saving it moves every live agent with no reply length of its own onto it{_NOW}",
     ),
-    # `ownRules` and the hand-over rule it moves into our prompt are both stamped at publish
-    # (D-847), so saving it republishes every live agent.
-    "thinnest_own_rules": AppliesRule(
-        LIVE_AGENTS,
-        "saving it republishes every live agent with the voice platform's lead, hand-over "
-        f"and call-back sentences left out (on) or added back (off){_NOW}",
-    ),
-    # `voice.callInstructions` is stamped at publish (D-850), so saving it republishes every
-    # live agent.
-    "thinnest_call_instructions": AppliesRule(
-        LIVE_AGENTS,
-        "saving it republishes every live agent with our call rules in place of the voice "
-        f"platform's default call rules (on) or back on the defaults (off){_NOW}",
-    ),
-    # Read on every practice-test message (`agents/test_window.send_test_message`, D-847).
-    "thinnest_test_chat_call_mode": AppliesRule(LIVE),
-    # Stamped on every agent at publish (D-849), like the reply length.
-    "thinnest_turn_detection": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
-    ),
-    # Stamped at publish on an agent an operator put on the timer (D-903).
-    "thinnest_timer_turn_silence_ms": AppliesRule(
-        LIVE_AGENTS,
-        "saving it moves every live agent an operator put on the silence timer that has no "
-        f"pause of its own or its account's onto it{_NOW}",
-    ),
-    # Stamped on every agent at publish (D-901), like the turn detection.
-    "thinnest_opening_wait_ms": AppliesRule(
+    # Stamped on every agent at publish (D-901).
+    "call_opening_wait_ms": AppliesRule(
         LIVE_AGENTS,
         "saving it moves every live agent that waits for hello and has no wait of its own "
-        f"onto it; unset, the voice platform's own wait applies{_NOW}",
+        f"onto it; unset, the engine's own wait applies{_NOW}",
     ),
-    "thinnest_acknowledgements": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent onto it while turns end by ear{_NOW}"
+    "call_acknowledgements": AppliesRule(
+        LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
     # Stamped on every agent at publish (`agents/call_handling.platform_settings`).
-    "thinnest_nudge_after_seconds": AppliesRule(
+    "call_nudge_after_seconds": AppliesRule(
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
     ),
     # Calevate's level of the per-agent and account call settings, stamped at publish
     # (`agents/call_handling.platform_settings`), like the "still there?" wait.
-    "thinnest_turn_silence_ms": AppliesRule(
+    "call_turn_silence_ms": AppliesRule(
         LIVE_AGENTS,
-        "saving it moves every live agent whose own and account's pause are unset onto it, "
-        f"except one an operator put on the silence timer{_NOW}",
+        f"saving it moves every live agent whose own and account's pause are unset onto it{_NOW}",
     ),
-    "thinnest_nudge_count": AppliesRule(
+    "call_nudge_count": AppliesRule(
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's count are unset onto it{_NOW}",
     ),
-    "thinnest_end_after_silence_seconds": AppliesRule(
+    "call_end_after_silence_seconds": AppliesRule(
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's hang-up are unset onto it{_NOW}",
     ),
-    "thinnest_reask_after_ms": AppliesRule(
+    "call_reask_after_ms": AppliesRule(
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
     ),
@@ -820,26 +762,23 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         f"saving it moves every live agent with no longest call of its own onto it{_NOW}",
     ),
     # Stamped on every agent at publish (D-852).
-    "thinnest_early_answers": AppliesRule(
+    "call_early_answers": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
-    "thinnest_interrupt_words": AppliesRule(
+    "call_interrupt_words": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
     # Stated on every agent at publish (`agents/service._to_config`), like the interrupt words.
-    "thinnest_agent_temperature_tenths": AppliesRule(
+    "call_temperature_tenths": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
-    "thinnest_thinking_delay_ms": AppliesRule(
+    "call_thinking_delay_ms": AppliesRule(
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
     ),
-    "thinnest_thinking_repeat_ms": AppliesRule(
+    "call_thinking_repeat_ms": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
-    # Read inside every ThinnestAI dial's intent transaction (`agents/service.dispatch_call`)
-    # and once per dispatch tick for the outbound pool, like `carrier_concurrency`.
-    "thinnest_max_concurrent_calls": AppliesRule(LIVE),
     # Read on every load of the Voice response time report (D-770, D-896).
     "reply_time_typical_target_ms": AppliesRule(LIVE),
     "reply_time_slow_target_ms": AppliesRule(LIVE),
@@ -859,17 +798,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "saving it republishes every live agent; a lower ceiling drops its least asked facts at "
         f"once, a higher one is filled when its facts are next chosen{_NOW}",
     ),
-    # Read by the ops dashboard and the provisioning alarm each time (D-693).
-    "thinnest_customer_plan": AppliesRule(LIVE),
-    # Counted before each campaign makes its own engine agent (D-1003).
-    "thinnest_agents_per_workspace": AppliesRule(LIVE),
     # Read at each tick of the hourly adoption sweep (D-1019).
     "agent_engine_retirement_sweep": AppliesRule(LIVE),
     # Read by every publish (D-1019); an agent already published is not changed by saving it.
     "agents_hold_engine_agent": AppliesRule(LIVE),
-    "thinnest_action_source_ips": AppliesRule(LIVE),
-    # Compared on every workspace header and every own-workspace check (D-693).
-    "thinnest_developer_workspace_id": AppliesRule(LIVE),
     # Read on every open of the client console's Help menu (W12.3).
     "support_contact_phone": AppliesRule(LIVE),
     "support_contact_hours": AppliesRule(LIVE),
@@ -914,7 +846,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "qa_sample_percent": AppliesRule(
         LIVE, "the next weekly draw uses it; weeks already drawn keep their sample"
     ),
-    # Where ThinnestAI's in-call actions call us. Written into each action at publish
+    # Where an engine's in-call actions call us. Written into each action at publish
     # (`reliability/engine_actions.py`); the drift check repairs a live agent's actions on
     # its next pass, and a republish does it at once.
     "engine_actions_base_url": AppliesRule(
@@ -941,11 +873,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # They are classified here, in the SAME table, because there is one question and it
     # should not have two answers in two places.
     #
-    # Read per use by the Studio key installer (`agents/studio_voices`,
-    # `workers/studio_voice_key`), which pushes a rotation to the voice platform.
+    # Read per use by the voice adapters (`engine/own_stack`); a rotation reaches Bolna through
+    # `workers/bolna_keys`.
     "cartesia_api_key": AppliesRule(LIVE),
-    # Read per use by the voice-comparison set-up (`ops/voice_comparison`); a rotation is
-    # pushed to the comparison workspace by `workers/voice_comparison_key`.
     "sarvam_voice_api_key": AppliesRule(LIVE),
     # `sentry_sdk.init` runs once at boot (from `init_observability`) with this DSN;
     # nothing reconfigures it afterwards.
@@ -958,11 +888,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # once per dispatch tick for the outbound pool, on an engine with no ceiling of its own.
     "carrier_concurrency": AppliesRule(LIVE),
     "sarvam_api_key": AppliesRule(LIVE),  # workers/extraction.get_extractor(), per job
-    # Our Google key. The model picker, the dashboard AI and document OCR read it per use.
-    # On ThinnestAI the in-call leg (D-764) holds its own copy in each client workspace on our
-    # model; a save enqueues `push_own_model_key`, which replaces it there through the outbox
-    # (`apps/workers/own_model_key.py`), as `cartesia_api_key` is pushed for Studio.
-    # Gemini still serves no extraction pass: `GEMINI_EXTRACTION_DEFAULT is False`.
+    # Our Google key. The model picker, the dashboard AI, the in-call leg and document OCR
+    # read it per use. Gemini still serves no extraction pass: `GEMINI_EXTRACTION_DEFAULT is False`.
     "gemini_api_key": AppliesRule(LIVE),
     # OpenAI direct (D-456's third declared leg), and the row above's answer for the row
     # above's reason — the in-call leg authenticates from the ENGINE's credential store,
@@ -1289,7 +1216,7 @@ def validate_value(field: str, raw: Any) -> Any:
     the `Decimal` exactly.
 
     Raises `ValidationError` — the caller turns it into problem+json with the field's own
-    message, because "engine must be one of fake, thinnest" is a sentence an
+    message, because "engine must be one of fake, bolna" is a sentence an
     operator can act on and "invalid value" is not.
     """
     adapter = _adapter(field)

@@ -294,7 +294,7 @@ def with_call_frame(composed: str, cfg: AgentConfig) -> str:
     on our keys run it: neither has call rules of its own, or a field for ours.
 
     Our call frame and the agent's speech-habit block (`call_instructions`) go after every
-    rule and before this call's values: late enough to weigh, as ThinnestAI places them, and
+    rule and before this call's values: late enough to weigh, and
     still ahead of what changes per call, so the model's cached prefix covers them."""
     rules = without_this_call(composed)
     return f"{rules}{LAYER_SEPARATOR}{call_instructions(cfg)}{composed[len(rules) :]}"
@@ -302,7 +302,7 @@ def with_call_frame(composed: str, cfg: AgentConfig) -> str:
 
 def in_call_model(cfg: AgentConfig) -> str:
     """The Gemini model this agent answers with: its own choice, else the platform's."""
-    return cfg.engine_own_model or get_settings().thinnest_own_model_default
+    return cfg.engine_own_model or get_settings().in_call_model_default
 
 
 def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]:

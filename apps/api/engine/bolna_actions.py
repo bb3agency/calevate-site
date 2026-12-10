@@ -39,7 +39,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.bolna import EXECUTION_VARIABLE, BolnaEngine, held_tools
-from apps.api.engine.thinnest_actions import (
+from apps.api.engine.in_call_actions import (
     CALL_ID_FIELD,
     SECRET_HEADER,
     ActionDefinition,

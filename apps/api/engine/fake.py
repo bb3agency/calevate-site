@@ -54,7 +54,6 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     compose_first_utterance,
 )
-from calevate_shared.engine_scope import scope_of, scoped_handle
 from calevate_shared.events import (
     TERMINAL_STATUSES,
     CallDirection,
@@ -472,8 +471,8 @@ FAKE_ENGINE_VOICES: Final[tuple[EngineVoice, ...]] = (
 def _held_greeting(engine: FakeEngine, cfg: AgentConfig) -> str:
     """The greeting a real adapter of this engine's name would hold for `cfg`.
 
-    Imported here rather than at the top: `hosted_platform` imports the ThinnestAI adapter,
-    and this module is imported while `apps.api.engine` itself is still loading.
+    Imported here rather than at the top: `hosted_platform` imports the Bolna adapter, and
+    this module is imported while `apps.api.engine` itself is still loading.
     """
     from apps.api.engine.hosted_platform import engine_greeting
 
@@ -604,23 +603,18 @@ class FakeEngine:
     async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
         self._assert_this_engine_hosts_agents()
         self._assert_speech_is_ours(cfg)
-        # Scoped like a real adapter's on an engine with customer workspaces (D-693); a
-        # config with no workspace (every other engine) keeps the bare id it always had.
-        # Found by its name tag first, as ThinnestAI's `create_agent` finds one it made
-        # earlier (`thinnest._find_agent`): an agent another holder took over by an update
+        # Found by its name tag first: an agent another holder took over by an update
         # (D-1019) answers to that holder's tag now, never to the one it was made with.
         tag = self._name_tag(cfg)
         for held, held_tag in self._tags.items():
-            if held_tag == tag and held in self._agents and scope_of(held) == cfg.engine_workspace:
+            if held_tag == tag and held in self._agents:
                 self._agents[held] = cfg
                 return held
         parts = [cfg.tenant_id, cfg.agent_id, *([cfg.holder] if cfg.holder else [])]
-        ref = scoped_handle(self._stable_id("fakeagent", *parts), cfg.engine_workspace)
+        ref = self._stable_id("fakeagent", *parts)
         suffix = 2
         while self._tags.get(ref) not in (None, tag):
-            ref = scoped_handle(
-                self._stable_id("fakeagent", *parts, f"#{suffix}"), cfg.engine_workspace
-            )
+            ref = self._stable_id("fakeagent", *parts, f"#{suffix}")
             suffix += 1
         self._agents[ref] = cfg
         self._tags[ref] = tag
@@ -630,8 +624,8 @@ class FakeEngine:
         self._assert_this_engine_hosts_agents()
         self._assert_speech_is_ours(cfg)
         self._agents[ref] = cfg
-        # An update re-sends the name with the holder's tag (`thinnest.vendor_agent_name`),
-        # so the agent is renamed to whoever it now belongs to.
+        # An update re-sends the name with the holder's tag, so the agent is renamed to
+        # whoever it now belongs to.
         self._tags[ref] = self._name_tag(cfg)
 
     def _name_tag(self, cfg: AgentConfig) -> str:

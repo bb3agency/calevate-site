@@ -54,20 +54,16 @@ specifics into the one module that has none.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import random
 import re
 from collections.abc import Callable
-from enum import StrEnum
 from typing import Any, Final
 
 import httpx
 
-from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger, redact_text
-from apps.api.core.redis import get_redis
 from apps.api.engine.answering import (
     ENGINE_NOT_ANSWERING_REMEDIATION,
     ENGINE_NOT_ANSWERING_TITLE,
@@ -85,8 +81,8 @@ REQUEST_TIMEOUT_S = 10.0
 # --- Throttle handling (SURFACES §3.3) ---------------------------------------
 # A 429 refuses the request rather than performing it. A vendor answers one when the account
 # is over a per-second (or per-minute) rate OR its concurrent-call limit, and its error
-# envelope names the limit (ThinnestAI: the envelope `code`; the older shape:
-# `error.details.limitType` with `error.details.retryAfter` in seconds). The two need
+# envelope may name the limit (`error.details.limitType` with `error.details.retryAfter` in
+# seconds). The two need
 # different answers:
 #
 # * `cps` clears within a second, so the ladder below backs off and retries, taking
@@ -157,77 +153,6 @@ CPS_LIMIT_TYPE = "cps"
 def is_line_limit(limit_type: str | None) -> bool:
     """Is this 429 over a limit that frees only when a call ends? Any named limit but `cps`."""
     return limit_type is not None and limit_type != CPS_LIMIT_TYPE
-
-
-# ThinnestAI's 429 is `{"error": "<sentence>", "code": "<code>", "limit": {name, perMinute |
-# max, windowSeconds}}` beside a `Retry-After` header (thinnest-findings/mirror/snapshots/
-# 2026-10-08/pages/api-reference/errors.md:39-54, :95-107). Its per-minute limits clear
-# inside this ladder like `cps`; `concurrent_calls` clears only when a call ends
-# (the line limit); `number_daily_limit` is one `from` number's 200 calls for the day
-# (:106, place-call.md:965-971) and clears tomorrow, so neither is retried here.
-THINNEST_CONCURRENT_CALLS: Final = "concurrent_calls"
-THINNEST_NUMBER_DAILY_LIMIT: Final = "number_daily_limit"
-_THINNEST_LINE_LIMIT_CODES: Final = frozenset(
-    {THINNEST_CONCURRENT_CALLS, THINNEST_NUMBER_DAILY_LIMIT}
-)
-
-#: The one per-minute limit the vendor documents as counted per workspace: "ordinary API
-#: requests for this workspace" (snapshots/2026-10-29/pages/api-reference/errors.md:100).
-#: `rate_limit_family` is "across all of a developer's customers" (:101), and
-#: `rate_limit_calls`, `concurrent_calls` and `rate_limited` state no scope (:102, :106,
-#: :108), so those are held account-wide rather than guessed narrower.
-THINNEST_WORKSPACE_RATE_LIMIT: Final = "rate_limit_resources"
-
-
-class ThrottleScope(StrEnum):
-    """What a throttled request's refusal covers, and so what its dial hold-off holds."""
-
-    #: Every dial on the engine account.
-    ACCOUNT = "account"
-    #: Dials placed in the one engine workspace the refused request was sent to.
-    WORKSPACE = "workspace"
-    #: Dials that ring from the one `from` number the refused request named.
-    NUMBER = "number"
-
-
-def _throttle_scope(vendor_code: str | None) -> ThrottleScope:
-    return (
-        ThrottleScope.WORKSPACE
-        if vendor_code == THINNEST_WORKSPACE_RATE_LIMIT
-        else ThrottleScope.ACCOUNT
-    )
-
-
-#: The code a dial is refused under when the number it would ring from has placed its calls
-#: for today at the voice platform. Nothing rang; another number, or tomorrow, will work.
-NUMBER_DAILY_LIMIT_CODE: Final = "engine_number_daily_limit"
-
-
-class EngineNumberDailyLimitError(ProblemError):
-    """`engine_number_daily_limit`, carrying the vendor's `Retry-After` when it sent one.
-
-    `scope` is always `NUMBER`: the vendor's `number_daily_limit` is "a chosen `from` number
-    has placed its calls for today" (snapshots/2026-10-29/pages/api-reference/calls/
-    place-call.md:674-679, errors.md:107), so the dial gate holds only that number.
-    """
-
-    def __init__(self, *, retry_after_s: float | None = None) -> None:
-        super().__init__(
-            kind="transient",
-            code=NUMBER_DAILY_LIMIT_CODE,
-            title="This number has placed its calls for today",
-            detail="The number this call would ring from has placed as many calls as the "
-            "voice platform allows it in a day, so the call was not placed.",
-            remediation="Try again tomorrow, or give the agent another number to call from.",
-            failure_stage="CORE_LOGIC",
-        )
-        self.retry_after_s = retry_after_s
-        self.scope = ThrottleScope.NUMBER
-
-
-def number_daily_limit_error(retry_after_s: float | None = None) -> EngineNumberDailyLimitError:
-    """`engine_number_daily_limit`: the calling number's daily allowance is used up."""
-    return EngineNumberDailyLimitError(retry_after_s=retry_after_s)
 
 
 #: The code a request is reported under when the voice platform gave no answer at all.
@@ -301,54 +226,6 @@ def request_never_sent(exc: BaseException) -> bool:
     )
 
 
-#: One `engine_number_daily_limit` alarm per calling number per window. A campaign keeps
-#: reaching for an exhausted number until its allowance resets, and every refusal after the
-#: first is the same news. Twelve hours because the vendor's day boundary is not documented.
-NUMBER_DAILY_LIMIT_ALERT_WINDOW_S: Final = 12 * 3600
-
-
-def _calling_number_ref(request_kwargs: dict[str, Any]) -> str:
-    """A stable reference to the `from` number a refused dial named, never the number.
-
-    The number is one of OUR rented calling lines (shown as caller ID on every call it
-    places), not a person's, so an unkeyed digest is enough to keep it out of logs and alert
-    bodies (hard rule 6) while letting an operator match two alarms. `unspecified` when the
-    request let the vendor choose."""
-    body = request_kwargs.get("json")
-    number = body.get("from") if isinstance(body, dict) else None
-    if not isinstance(number, str) or not number:
-        return "unspecified"
-    return hashlib.sha256(f"calling-number/v1\0{number}".encode()).hexdigest()[:16]
-
-
-async def _alert_number_daily_limit(*, engine: str, number_ref: str) -> None:
-    """Raise `engine_number_daily_limit` once per number per window. Fails towards alerting:
-    when Redis cannot answer, the alarm is raised and `alert()`'s own repeat window bounds
-    it."""
-    try:
-        first = bool(
-            await get_redis().set(
-                f"alert:{NUMBER_DAILY_LIMIT_CODE}:{number_ref}",
-                "1",
-                nx=True,
-                ex=NUMBER_DAILY_LIMIT_ALERT_WINDOW_S,
-            )
-        )
-    except Exception:
-        first = True
-    if first:
-        alert(
-            "CORE_LOGIC",
-            "engine_number_daily_limit",
-            detail=(
-                "a calling number has placed as many calls today as the voice platform "
-                "allows it; dials from it are refused until its allowance resets"
-            ),
-            engine=engine,
-            number_ref=number_ref,
-        )
-
-
 #: The code a dial is refused under when every line the account allows is in use. Raised
 #: here for the carrier's own 429 and by the dial gate's line count
 #: (`engine/dial_lines.py`); both mean no line was seized.
@@ -391,13 +268,6 @@ def lines_busy_error() -> ProblemError:
 #: be ringing", and a status joins this set by being READ in their docs, never by looking
 #: safe. 429 never reaches here: it has its own rung above.
 REQUEST_REFUSED_STATUSES = frozenset({400, 401, 403, 404})
-
-#: 404 codes that are about the request's scope, not the object it names: ThinnestAI answers
-#: `workspace_not_found` when the `Thinnest-Workspace` header names a workspace it does not
-#: know (snapshots/2026-10-08/pages/api-reference/errors.md:90, phone-numbers/
-#: get-phone-number.md:392). A delete or release told that has not found the object absent,
-#: so `absent_is_success` never reads one as "already gone".
-SCOPE_NOT_FOUND_CODES: Final = frozenset({"workspace_not_found"})
 
 #: The bound that lets the vendor's error code into a log line at all — see
 #: `_vendor_error_code`.
@@ -516,16 +386,14 @@ class EngineRejectedError(ProblemError):
 
     @property
     def object_absent(self) -> bool:
-        """A 404 about the object named, not about the workspace it was asked in
-        (`SCOPE_NOT_FOUND_CODES`)."""
-        return self.vendor_status == 404 and self.vendor_code not in SCOPE_NOT_FOUND_CODES
+        """The vendor says the object named does not exist."""
+        return self.vendor_status == 404
 
 
 #: A dial the VENDOR refused because the person opted out with it or is on its own
 #: do-not-call list. A fact about the person, not the account: a batch dialler settles the
 #: contact rather than re-asking every thirty minutes for ever, and nothing rang
-#: (`agents.service.DIAL_NOT_PLACED_CODES`). Whether the entry is this client's or another
-#: client's in the shared workspace list is decided by `compliance/platform_dnc.py`.
+#: (`agents.service.DIAL_NOT_PLACED_CODES`).
 RECIPIENT_OPTED_OUT_CODE = "engine_recipient_opted_out"
 
 
@@ -547,17 +415,12 @@ class EngineRateLimitedError(ProblemError):
 
     Same code, kind and wording as before, so every reader keyed on `code` is unchanged.
     `retry_after_s` is opt-in, for the dial gate's engine back-off
-    (`engine/dial_lines.start_dial_backoff`): a dial refused for the workspace's call
+    (`engine/dial_lines.start_dial_backoff`): a dial refused for the account's call
     ceiling should hold the next dial off for as long as the vendor asked, not re-ask it
-    for every contact the same tick claimed. `scope` is how far that hold-off reaches.
+    for every contact the same tick claimed.
     """
 
-    def __init__(
-        self,
-        *,
-        retry_after_s: float | None = None,
-        scope: ThrottleScope = ThrottleScope.ACCOUNT,
-    ) -> None:
+    def __init__(self, *, retry_after_s: float | None = None) -> None:
         super().__init__(
             kind="transient",
             code="engine_rate_limited",
@@ -567,7 +430,6 @@ class EngineRateLimitedError(ProblemError):
             failure_stage="CORE_LOGIC",
         )
         self.retry_after_s = retry_after_s
-        self.scope = scope
 
 
 def _error_envelope(response: httpx.Response) -> dict[str, Any] | None:
@@ -748,8 +610,8 @@ def _retry_after_seconds(response: httpx.Response) -> float | None:
 def _throttle_details(response: httpx.Response) -> tuple[str | None, float | None]:
     """`(limitType, retryAfter)` from a 429's error envelope, either one None when absent.
 
-    ThinnestAI names the limit in the envelope's `code`; the older shape is
-    `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Bolna puts
+    The older shape is `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Bolna
+    puts
     `retry_after_seconds` at the top level while a number just bought is being activated
     (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/calls/make.md`). Anything
     else is no information, and the ladder falls back to the header and its own backoff.
@@ -758,10 +620,6 @@ def _throttle_details(response: httpx.Response) -> tuple[str | None, float | Non
     stated = envelope.get("retry_after_seconds") if envelope is not None else None
     if isinstance(stated, int | float) and not isinstance(stated, bool) and stated >= 0:
         return None, float(stated)
-    name = _vendor_error_name(envelope)
-    if name is not None:
-        # ThinnestAI: the code names the limit, and the wait is the `Retry-After` header.
-        return (name if name in _THINNEST_LINE_LIMIT_CODES else CPS_LIMIT_TYPE), None
     error = envelope.get("error") if envelope is not None else None
     details = error.get("details") if isinstance(error, dict) else None
     if not isinstance(details, dict):
@@ -776,28 +634,6 @@ def _throttle_details(response: httpx.Response) -> tuple[str | None, float | Non
         else None
     )
     return (limit_type if isinstance(limit_type, str) else None), seconds
-
-
-def _limit_extra(response: httpx.Response) -> dict[str, Any]:
-    """ThinnestAI's `limit` object as log fields — which limit and its size — or nothing.
-    Integers and a short identifier only (errors.md:39-54)."""
-    envelope = _error_envelope(response)
-    limit = envelope.get("limit") if envelope is not None else None
-    if not isinstance(limit, dict):
-        return {}
-    name = limit.get("name")
-    out: dict[str, Any] = {}
-    if isinstance(name, str) and _VENDOR_CODE_RE.fullmatch(name):
-        out["limit"] = name
-    for key, field_name in (
-        ("perMinute", "limit_per_minute"),
-        ("max", "limit_max"),
-        ("windowSeconds", "limit_window_s"),
-    ):
-        value = limit.get(key)
-        if isinstance(value, int) and not isinstance(value, bool):
-            out[field_name] = value
-    return out
 
 
 def throttle_delay_s(
@@ -933,10 +769,6 @@ async def _vendor_response(
 
     if response.status_code == THROTTLE_STATUS:
         limit_type = _throttle_details(response)[0]
-        if limit_type == THINNEST_NUMBER_DAILY_LIMIT:
-            log.warning("engine_number_daily_limit", extra={"engine": engine, "route": route})
-            await _alert_number_daily_limit(engine=engine, number_ref=_calling_number_ref(kwargs))
-            raise number_daily_limit_error(_retry_after_seconds(response))
         if is_line_limit(limit_type):
             log.warning("carrier_lines_busy", extra={"engine": engine, "route": route})
             raise lines_busy_error()
@@ -949,14 +781,13 @@ async def _vendor_response(
         # button press for them.
         log.warning(
             "engine_throttle_exhausted",
-            extra={"engine": engine, "route": route, **_limit_extra(response)},
+            extra={"engine": engine, "route": route},
         )
         header_after = _retry_after_seconds(response)
         raise EngineRateLimitedError(
             retry_after_s=(
                 header_after if header_after is not None else _throttle_details(response)[1]
             ),
-            scope=_throttle_scope(_vendor_error_name(_error_envelope(response))),
         )
     if 300 <= response.status_code < 400:
         # **A REDIRECT IS NOT AN ANSWER, AND UNTIL THIS RUNG EXISTED IT WAS A SUCCESS.**
@@ -993,11 +824,7 @@ async def _vendor_response(
             extra={"engine": engine, "status": response.status_code, "route": route},
         )
         raise unreadable_problem()
-    if (
-        absent_is_success
-        and response.status_code == 404
-        and _vendor_error_name(_error_envelope(response)) not in SCOPE_NOT_FOUND_CODES
-    ):
+    if absent_is_success and response.status_code == 404:
         # NOT a swallowed error: the caller declared that an absent object satisfies
         # it. Logged at info so a compensation that found nothing to compensate is
         # still legible in the record — `delete_agent`'s caller is an orphan
@@ -1196,23 +1023,18 @@ __all__ = [
     "ENGINE_UNREACHABLE_CODE",
     "INSUFFICIENT_BALANCE_REASONS",
     "LINES_BUSY_CODE",
-    "NUMBER_DAILY_LIMIT_CODE",
     "RECIPIENT_OPTED_OUT_CODE",
     "REQUEST_REFUSED_STATUSES",
     "REQUEST_TIMEOUT_S",
-    "SCOPE_NOT_FOUND_CODES",
     "THROTTLE_BASE_S",
     "THROTTLE_MAX_ATTEMPTS",
     "THROTTLE_MAX_SLEEP_S",
     "THROTTLE_STATUS",
     "VENDOR_RESPONSE_MAX_BYTES",
-    "EngineNumberDailyLimitError",
     "EngineRateLimitedError",
     "EngineRejectedError",
-    "ThrottleScope",
     "assert_safe_vendor_path",
     "lines_busy_error",
-    "number_daily_limit_error",
     "recipient_opted_out_error",
     "request_never_sent",
     "throttle_delay_s",

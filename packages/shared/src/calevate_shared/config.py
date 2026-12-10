@@ -28,17 +28,16 @@ from calevate_shared.engine import (
     AZURE_RESOURCE_PATTERN,
     COPILOT_FAST_MODEL_DEFAULT,
     COPILOT_PLANNING_MODEL_DEFAULT,
+    IN_CALL_MODEL_DEFAULT,
     PLATFORM_DEFAULT_LLM_MODEL,
     REPLY_TOKENS_DEFAULT,
     REPLY_TOKENS_MAX,
     REPLY_TOKENS_MIN,
     SARVAM_DEFAULT_STT,
-    THINNEST_OWN_MODEL_DEFAULT,
     AzureOpenAIModel,
     GoogleDirectModel,
     LlmModelName,
     SarvamSttModel,
-    TurnDetection,
 )
 
 log = logging.getLogger(__name__)
@@ -74,7 +73,23 @@ SDK_OWNED_ENV_KEYS: frozenset[str] = frozenset(
 #: the line does nothing, as a saved console row of the same name does nothing. A credential or an
 #: address that was retired is refused instead (`RETIRED_ENV_KEYS`).
 DROPPED_SETTINGS: frozenset[str] = frozenset(
-    {"SCRIPT_EDIT_REPAIR_ROUNDS", "SCRIPT_MISTAKE_REPAIR_PASSES"}
+    {
+        "SCRIPT_EDIT_REPAIR_ROUNDS",
+        "SCRIPT_MISTAKE_REPAIR_PASSES",
+        # ThinnestAI's own switches and limits (D-1124).
+        "THINNEST_AGENTS_PER_WORKSPACE",
+        "THINNEST_BYOK_ENABLED",
+        "THINNEST_CALL_INSTRUCTIONS",
+        "THINNEST_CLEAR_VOICE_BAND",
+        "THINNEST_CUSTOMER_PLAN",
+        "THINNEST_IN_CALL_DEFAULT_MODEL",
+        "THINNEST_MAX_CONCURRENT_CALLS",
+        "THINNEST_OWN_MODEL",
+        "THINNEST_OWN_RULES",
+        "THINNEST_TEST_CHAT_CALL_MODE",
+        "THINNEST_TIMER_TURN_SILENCE_MS",
+        "THINNEST_TURN_DETECTION",
+    }
 )
 
 
@@ -137,6 +152,12 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "VOBIZ_SIGNATURE_REQUIRED": "D-763",
         # D-952 moved embeddings to Gemini on `GEMINI_API_KEY`.
         "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "D-952",
+        # D-1124 took the ThinnestAI engine out: its key, its address, our workspace there and
+        # the addresses its in-call actions came from.
+        "THINNEST_ACTION_SOURCE_IPS": "D-1124",
+        "THINNEST_API_BASE_URL": "D-1124",
+        "THINNEST_API_KEY": "D-1124",
+        "THINNEST_DEVELOPER_WORKSPACE_ID": "D-1124",
     }
 )
 
@@ -214,18 +235,18 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
 
 
 Environment = Literal["local", "staging", "prod"]
-# `thinnest` is the ThinnestAI control-plane engine (D-678, `docs/THINNEST-INTEGRATION.md`),
-# which its vendor switches off on 31 Dec 2026. `bolna` is Bolna's hosted agents and
-# `pipecat` our own call loop (`apps/voice-worker`) on a phone carrier (D-1097). An
-# operator switches between them in the console; calls and agents made on one engine keep
-# answering to it (`engine_scope.engine_of_handle`).
+# `bolna` is Bolna's hosted agents and `pipecat` our own call loop (`apps/voice-worker`) on a
+# phone carrier (D-1097). An operator switches between them in the console; calls and agents
+# made on one engine keep answering to it (`engine_scope.engine_of_handle`). ThinnestAI, the
+# engine before them, closed on 31 Dec 2026 and is no engine of this build (D-1124): what it
+# left in our records is told apart by `engine_scope.is_retired_handle`.
 # `fake` runs the whole pipeline offline for local work and tests.
 #
 # THE ONE DEFINITION OF WHAT `ENGINE=` MAY BE (D-103). It is a `Literal` because pydantic
 # validates the setting against it and mypy checks every comparison against it, and
 # neither can be done with a runtime set — so this is the one spelling of these names on
 # the selection axis, and `SELECTABLE_ENGINES` below is how every other module asks.
-EngineName = Literal["fake", "thinnest", "bolna", "pipecat"]
+EngineName = Literal["fake", "bolna", "pipecat"]
 
 #: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
 #: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
@@ -472,23 +493,12 @@ class Settings(BaseSettings):
     #: confirms that an engine is gone, and cleared of one that is used again. Nothing of ours
     #: asks an engine named here, key or no key, unless it is the one selected.
     closed_engines: str = Field(default="", max_length=128, pattern=r"^([a-z]+(,[a-z]+)*)?$")
-    #: Our Cartesia key: the Studio rung speaks on it through ThinnestAI's own-key voice
-    #: (`scope: voice`, D-717/D-727), installed into each Studio workspace by
-    #: `agents/studio_voices`.
+    #: Our Cartesia key: the Studio rung speaks on it (`engine/own_stack.py`).
     cartesia_api_key: str | None = None
     #: A Sarvam key for its voices (Bulbul) alone, installed in our voice-comparison
     #: workspace on ThinnestAI and nowhere else (D-946). Not `sarvam_api_key`: that key reads
     #: raw transcripts for extraction, and this one is handed to another company to hold.
     sarvam_voice_api_key: str | None = None
-    #: ThinnestAI API key (`ta_live_…`, full access: a Build key cannot place calls —
-    #: `thinnest-findings/mirror/pages/api-reference/authentication.md:29-37`). ENV-ONLY
-    #: (`core/settings.ENV_ONLY_REASONS`). Absent ⇒ the adapter reports itself unconfigured.
-    thinnest_api_key: str | None = Field(default=None, max_length=256)
-    #: ThinnestAI REST base (`api-reference/introduction.md:24-28`). ENV-ONLY: it decides
-    #: where the API key is sent, so a console edit could redirect the key to another host.
-    thinnest_api_base_url: str = Field(
-        default="https://app.thinnest.ai/api/v1", max_length=512, pattern=r"^https?://\S+$"
-    )
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.
@@ -597,7 +607,7 @@ class Settings(BaseSettings):
     in_call_knowledge_passages: int = Field(default=4, ge=1, le=10)
     in_call_knowledge_chars: int = Field(default=2400, ge=500, le=8000)
     #: How an agent on our own loop knows the caller has finished, when an operator set none of
-    #: its own (`thinnest_turn_detection` is ThinnestAI's). `timer`: the pause alone. `ear`: it
+    #: its own. `timer`: the pause alone. `ear`: it
     #: also waits through a pause in the middle of a sentence or of a phone number, read from the
     #: words. `timer_v2`: as `ear`, and the model is asked when the words cannot say.
     own_loop_turn_detection: Literal["timer", "ear", "timer_v2"] = "ear"
@@ -618,175 +628,67 @@ class Settings(BaseSettings):
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.
     caller_memory_calls_recalled: int = Field(default=3, ge=1, le=10)
-    #: The developer workspace runs on ALL THREE of its own keys (full BYOK, scope `all`): our
-    #: speech-to-text, language-model and voice accounts. NOT the Studio tier, which is our
-    #: Cartesia key alone, switched on per client workspace (D-717). ThinnestAI sets full
-    #: BYOK in its console (Settings → Your keys) or through its API (`PUT /byok/credentials`,
-    #: `PATCH /byok`, `thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/
-    #: bring-your-own-keys.md:135-222`); this setting is the operator's statement that it is
-    #: so, checked against `GET /byok` at every publish. On, a per-agent voice or model does not
-    #: apply (`agents/engine_choice.py` refuses one and the pickers lock), and every minute is
-    #: metered at the `platform` rate key, the ₹1/min BYOK rate (:21), instead of a tier. A
-    #: write needs step-up and the typed confirmation (`ops/config_catalog.HIGH_RISK`).
-    thinnest_byok_enabled: bool = False
-    #: The ThinnestAI voice band sold as the Clear rung (D-688). `studio` by default (D-792:
-    #: Clear is sold on ThinnestAI's Studio band): the shared Studio catalogue and our clones,
-    #: listed only on Pro and above (`thinnest-findings/mirror/snapshots/2026-10-07b/pages/
-    #: api-reference/voices/list-voices.md:7`). `premium` stays selectable for an account
-    #: without Pro. Only voices of this band can be added and offered as Clear, and a Clear
-    #: minute is metered at this band's attested rate. An agent already published keeps its
-    #: band's rate key until it is republished.
-    thinnest_clear_voice_band: Literal["premium", "studio"] = "studio"
-    #: The IN-CALL language model a Clear agent answers calls with when the agent names
-    #: none. Unset (the default) sends nothing, so the agent stays on ThinnestAI's own
-    #: default, Prana [Voice] (`thinnest-findings/mirror/snapshots/2026-10-08/pages/
-    #: api-reference/agents/update-agent.md:539-545`). The founder chose GPT-OSS 120B
-    #: (10 Oct 2026); its id is not in the docs, so the console takes the model's name and
-    #: stores the id `GET /models` returns for it (`agents/engine_choice.
-    #: resolve_in_call_default`). Set through the environment, it must be the id. A write is
-    #: refused unless the live list marks it `voice: true` and `available: true` and an
-    #: operator has recorded its per-minute band (`agents/engine_model_bands.py`), because a
-    #: model can lift a call to a dearer band (GPT-5 Mini is tagged "premium",
-    #: founder-relayed console reading, 10 Oct 2026). Studio agents get it too (D-717), so it
-    #: must be a model a voice-only BYOK call may run (`voiceOnlyByok`,
-    #: `bring-your-own-keys.md:44-58`). In-call leg only: the platform's own model
-    #: (`platform_llm_model`) is a different setting.
-    thinnest_in_call_default_model: str | None = Field(default=None, min_length=1, max_length=128)
-    #: OUR language model on ThinnestAI calls (D-764, founder's target set-ups, 13 Oct 2026).
-    #: On, a paying client's Clear agents answer on our Google key with ThinnestAI's
-    #: speech-to-text and voice (BYOK scope `llm`, billed at the voice band's own minute) and
-    #: its Studio agents answer on our Google key and speak on our Cartesia key (scope
-    #: `llm_voice`, a flat minute an operator attests as `byok_llm_voice`)
-    #: (`thinnest-findings/mirror/snapshots/2026-10-13/pages/api-reference/
-    #: bring-your-own-keys.md:13-29,80-103`). Off, every agent answers on ThinnestAI's own
-    #: model, as before. Free-trial agents (our developer workspace) stay on ThinnestAI's
-    #: model either way. Turning it on is refused until `agents/own_model.own_model_readiness`
-    #: answers ready; saving it republishes every live agent.
-    thinnest_own_model: bool = False
-    #: The model of our Google key an agent runs when the switch is on and the agent names
-    #: none of its own. Saving it is refused unless `agents/llm_models.
-    #: own_model_offerable_models` offers it: permitted on our own-model leg, key installed,
-    #: price attested, and no Google access limit (`THINNEST_OWN_MODEL_DEFAULT`, D-817).
-    thinnest_own_model_default: GoogleDirectModel = THINNEST_OWN_MODEL_DEFAULT
+    #: The model of our Google key an agent answers calls with when it names none of its own.
+    #: Saving it is refused unless `agents/llm_models.own_model_offerable_models` offers it:
+    #: key installed, price attested, and no Google access limit (`IN_CALL_MODEL_DEFAULT`,
+    #: D-817).
+    in_call_model_default: GoogleDirectModel = IN_CALL_MODEL_DEFAULT
     #: The reply ceiling, in tokens, every agent with none of its own is published with
     #: (D-769). A reply that reaches it is cut off mid-sentence, so the default is the top of
     #: the range, not the vendor's 300 (`calevate_shared.engine.REPLY_TOKENS_DEFAULT` says why).
-    thinnest_reply_length: int = Field(
+    call_reply_length: int = Field(
         default=REPLY_TOKENS_DEFAULT, ge=REPLY_TOKENS_MIN, le=REPLY_TOKENS_MAX
     )
-    #: Every agent is published with `ownRules: true` (D-847): ThinnestAI then leaves out its
-    #: contact-details sentence, its hand-over rule ("never promise that someone will follow
-    #: up") and its "cannot arrange a call back" sentence, and our own prompt states the
-    #: hand-over rule instead (`calevate_shared.engine.OWN_RULES_HANDOVER_RULE`).
-    #: VENDOR-STATED, ThinnestAI's email of 21 Oct 2026 (`docs/vendor/
-    #: thinnest-replies-2026-10-12.md` §21); `Agent.ownRules` is in the live openapi.json
-    #: (21 Oct 2026, §23), so OPERATIONS gate T-31 is met. On by default (founder, 9 Nov 2026:
-    #: "lets make ours default"; production has run it since 21 Oct). Saving it republishes
-    #: every live agent.
-    thinnest_own_rules: bool = True
-    #: Practice tests and the register eval talk to the agent through Test Chat's call mode
-    #: (`mode: "call"`, D-847): the agent's call prompt, the model its calls use and, on our
-    #: Gemini key, the call's thinking level. `TestChatRequest.mode` is in the live
-    #: openapi.json (21 Oct 2026, §23): OPERATIONS gate T-32 is met.
-    thinnest_test_chat_call_mode: bool = False
-    #: Every agent is published with our call rules (`calevate_shared.engine.
-    #: CALL_INSTRUCTIONS`) as `voice.callInstructions`, which replaces ThinnestAI's ~1,675
-    #: character default call rules on every turn (D-850; field in the live openapi.json,
-    #: 21 Oct 2026). Off: `null`, the defaults. On by default (founder, 9 Nov 2026: "lets make
-    #: ours default"; production has run it since 21 Oct, and tests/call_instructions_test
-    #: maps each default sentence to where ours carries it). Saving it republishes every live
-    #: agent.
-    thinnest_call_instructions: bool = True
-    #: How every agent decides the caller has finished (`voice.turnDetection`, D-849). `timer`
-    #: is what agents have always been sent (D-767); `ear` is for the founder's trial of
-    #: real-time recognition, which waits through a pause mid-sentence; `timer_v2` (D-940) is
-    #: the timer with an AI check of whether the caller has finished. Saving it republishes
-    #: every live agent.
-    thinnest_turn_detection: TurnDetection = "timer"
-    #: The pause, in milliseconds, of an agent an operator put on the timer on its own (D-901)
-    #: while neither the agent nor its account set one (`agents/call_handling.
-    #: platform_turn_silence_ms`). Under the timer the pause starts after the recogniser's
-    #: final words, so 400 is the top of ThinnestAI's 0.35-0.4 s starting point (email of
-    #: 27 Oct 2026, VENDOR-STATED; no Telugu measurement exists). Saving it republishes every
-    #: live agent.
-    thinnest_timer_turn_silence_ms: int = Field(default=400, ge=200, le=3000)
     #: How long an opening that waits for the person's hello waits through silence before it
-    #: plays, in milliseconds on whole tenths (`voice.openingWaitSeconds`, 0.5 to 10 s, live
-    #: from 28 Oct 2026; ThinnestAI email of 27 Oct 2026, VENDOR-STATED; D-901). Unset: the
-    #: field is never sent and the vendor's 4 s applies, and clients are not offered their own
-    #: wait, because a field sent before the vendor accepts it may refuse the whole publish.
-    #: Set, it is the default every agent without its own follows. Saving it republishes every
-    #: live agent.
-    thinnest_opening_wait_ms: int | None = Field(default=None, ge=500, le=10_000, multiple_of=100)
-    #: Seconds of caller silence before an agent asks whether they are still on the line
-    #: (`voice.nudgeAfterSeconds`, 5-180 s; `channels/voice.md:812`, 29 Oct 2026 snapshot), for
+    #: plays, in milliseconds on whole tenths (D-901). Unset: the engine's own wait applies, and
+    #: clients are not offered their own wait. Set, it is the default every agent without its
+    #: own follows. Saving it republishes every live agent.
+    call_opening_wait_ms: int | None = Field(default=None, ge=500, le=10_000, multiple_of=100)
+    #: Seconds of caller silence before an agent asks whether they are still on the line, for
     #: every agent whose own and account values are unset. The floor is the founder's "at least
-    #: 10 seconds" (6 Nov 2026: at 8 s a caller installing an app was asked twice); the vendor
-    #: adds two or three seconds of audio processing to what is set (same page). The engine asks
-    #: on its own timer outside the model, so a caller saying "one minute" cannot lengthen it
-    #: (ThinnestAI, `docs/vendor/thinnest-replies-2026-10-12.md:885`). Saving it republishes
-    #: every live agent.
-    thinnest_nudge_after_seconds: int = Field(default=15, ge=10, le=180)
+    #: 10 seconds" (6 Nov 2026: at 8 s a caller installing an app was asked twice). Saving it
+    #: republishes every live agent.
+    call_nudge_after_seconds: int = Field(default=15, ge=10, le=180)
     #: Calevate's level of the call settings an agent and its account may each set
     #: (`agents/call_handling.platform_settings`), for every agent whose own and account
-    #: values are unset. Each range is the per-agent column's CHECK, which is ThinnestAI's
-    #: `voice` range (`agents/models.py`). Saving one republishes every live agent.
-    #: The pause after the caller's last words: the vendor's own 0.25 s "on most lines"
-    #: (D-751). An agent an operator put on the timer starts from
-    #: `thinnest_timer_turn_silence_ms` instead.
-    thinnest_turn_silence_ms: int = Field(default=250, ge=200, le=3000)
+    #: values are unset. Each range is the per-agent column's CHECK (`agents/models.py`). Saving
+    #: one republishes every live agent.
+    #: The pause after the caller's last words (D-751).
+    call_turn_silence_ms: int = Field(default=250, ge=200, le=3000)
     #: How many times an agent asks whether a quiet caller is still there (founder F9).
-    thinnest_nudge_count: int = Field(default=1, ge=1, le=5)
+    call_nudge_count: int = Field(default=1, ge=1, le=5)
     #: Seconds of caller silence before the agent hangs up (founder F9, 12 Oct 2026).
-    thinnest_end_after_silence_seconds: int = Field(default=20, ge=5, le=180)
+    call_end_after_silence_seconds: int = Field(default=20, ge=5, le=180)
     #: Milliseconds before an unanswered question of the agent's is asked again, on whole
     #: tenths (D-835, D-907). "Never" stays a per-agent or account choice: a platform that
     #: never re-asks leaves a caller who missed the question in silence on every agent.
-    thinnest_reask_after_ms: int = Field(default=5000, ge=1500, le=10_000, multiple_of=100)
-    #: Under `ear` only, whether the agent says a short "haan ji" when a caller pauses
-    #: mid-explanation (`voice.acknowledgements`, vendor default on; thinnest-findings
-    #: snapshots/2026-10-29/pages/api-reference/agents/update-agent.md:1745-1751). Off by the
-    #: founder's decision of 25 Nov 2026: off, the agent waits silently. On, the words are the
-    #: agent's languages' listening words (`thinnest.acknowledgement_words`).
-    #: When on they are
-    #: spoken on our Cartesia key and counted in `usage.ttsCharacters` (VENDOR-STATED,
-    #: ThinnestAI's email of 21 Oct 2026, `docs/vendor/thinnest-replies-2026-10-12.md` §25.0).
-    #: Saving it republishes every live agent.
-    thinnest_acknowledgements: bool = False
-    #: Whether the engine starts the model on a turn before the caller has finished
-    #: (`voice.earlyAnswers`, D-852). On, the vendor's default, replies start sooner, but a
-    #: run discarded because the caller kept talking is billed to our Google key and is not
-    #: in the call's `usage`; off, a reply starts only once the caller has finished, a little
-    #: later (live openapi.json and §25.0, 21 Oct 2026). Saving it republishes every live
-    #: agent.
-    thinnest_early_answers: bool = True
-    #: Words a caller must say over the agent to stop it (`voice.interruptWords`, 1 to 6;
-    #: vendor default 3). At 3 a one- or two-word answer ("Saturday", "afternoon") never
-    #: stops it, so the agent talked over a Telugu caller giving short answers (founder,
-    #: 23 Oct 2026). Under `ear`, "haan ji" and "okay" are told apart from an interruption
-    #: by the engine, which is what makes 2 safe (channels/voice.md:845-885, 19 Oct 2026
-    #: snapshot). Saving it republishes every live agent.
-    thinnest_interrupt_words: int = Field(default=2, ge=1, le=6)
-    #: How adventurous every agent's wording is, in tenths (`temperature`, 0 to 2, vendor
-    #: default 0.3; `update-agent.md:751-755` of the 12 Nov 2026 snapshot). Tenths so the
-    #: console edits a whole number. Stated on every agent at the vendor's own 0.3 so a
-    #: change of the vendor default cannot move it; it reaches our Gemini on both BYOK modes,
-    #: and an agent with none set runs at 0.8 (VENDOR-STATED 28 Oct 2026,
-    #: `docs/vendor/thinnest-replies-2026-10-12.md` §39). Saving it republishes every live
-    #: agent.
-    thinnest_agent_temperature_tenths: int = Field(default=3, ge=0, le=20)
-    #: Milliseconds of quiet before the filler line is said (`voice.thinkingDelayMs`, 200 to
-    #: 5,000, vendor default 900; same page :1424-1433). 3,500: at 900 (D-835, 20 Oct 2026)
-    #: and again at 2,000 the filler came before most replies, since on the production call
-    #: of 29 Nov 2026 the typical wait for an answer was 2.6 s (founder: the agent "was
-    #: frequently saying okka second before responding", D-1061). A lookup still gets its
-    #: line at once (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/
-    #: voice.md:526-529`). Saving it republishes every live agent.
-    thinnest_thinking_delay_ms: int = Field(default=3500, ge=200, le=5000)
-    #: Milliseconds after one filler before another may be said (`voice.thinkingRepeatMs`,
-    #: 1,000 to 10,000, vendor default 2,500; same page :1434-1444). Saving it republishes
-    #: every live agent.
-    thinnest_thinking_repeat_ms: int = Field(default=2500, ge=1000, le=10_000)
+    call_reask_after_ms: int = Field(default=5000, ge=1500, le=10_000, multiple_of=100)
+    #: Whether the agent says a short "haan ji" when a caller pauses mid-explanation (Bolna's
+    #: `backchanneling`). Off by the founder's decision of 25 Nov 2026: off, the agent waits
+    #: silently. Saving it republishes every live agent.
+    call_acknowledgements: bool = False
+    #: Whether our own call loop starts the model on a turn before the caller has finished
+    #: (D-852). On, replies start sooner, but a run discarded because the caller kept talking is
+    #: billed to our Google key; off, a reply starts only once the caller has finished, a little
+    #: later. Saving it republishes every live agent.
+    call_early_answers: bool = True
+    #: Words a caller must say over the agent to stop it, 1 to 6. At 3 a one- or two-word answer
+    #: ("Saturday", "afternoon") never stops it, so the agent talked over a Telugu caller giving
+    #: short answers (founder, 23 Oct 2026). Saving it republishes every live agent.
+    call_interrupt_words: int = Field(default=2, ge=1, le=6)
+    #: How adventurous every agent's wording is, in tenths (0 to 2). Tenths so the console edits
+    #: a whole number. Stated on every agent so a change of an engine's default cannot move it
+    #: (D-1088). Saving it republishes every live agent.
+    call_temperature_tenths: int = Field(default=3, ge=0, le=20)
+    #: Milliseconds of quiet before the filler line is said (200 to 5,000). 3,500: at 900
+    #: (D-835, 20 Oct 2026) and again at 2,000 the filler came before most replies, since on
+    #: the production call of 29 Nov 2026 the typical wait for an answer was 2.6 s (founder:
+    #: the agent "was frequently saying okka second before responding", D-1061). Saving it
+    #: republishes every live agent.
+    call_thinking_delay_ms: int = Field(default=3500, ge=200, le=5000)
+    #: Milliseconds after one filler before another may be said (1,000 to 10,000). Saving it
+    #: republishes every live agent.
+    call_thinking_repeat_ms: int = Field(default=2500, ge=1000, le=10_000)
     #: The percent of each client's calls per IST week drawn for a person to review
     #: (`quality/sampling.qa_sample_rate`; SURFACES §1 set 5). A tenant with any calls
     #: still gets at least one drawn. Read by the weekly draw; weeks already drawn keep
@@ -815,41 +717,14 @@ class Settings(BaseSettings):
     #: smaller of this and what the agent's instructions leave under the engine's limit;
     #: every character is re-read on every reply, so this bounds what a reply costs.
     hot_facts_max_chars: int = Field(default=6000, ge=0, le=12_000)
-    #: The public `https://` origin of `apps/api` (e.g. `https://api.calevate.tech`) that
-    #: ThinnestAI's custom actions call for our in-call tools (`reliability/engine_actions.py`).
+    #: The public `https://` origin of `apps/api` (e.g. `https://api.calevate.tech`) that an
+    #: engine's in-call tools call (`reliability/engine_actions.py`).
     #: Not `webhook_base_url`: that is voice-runtime's face, which may not write the DNC list
-    #: or the call-back book (hard rule 3). The vendor refuses anything but `https://`
-    #: (`thinnest-findings/mirror/snapshots/2026-10-07/pages/api-reference/actions/
-    #: create-action.md:174-181`), so the pattern does too. Baked into each action at publish.
+    #: or the call-back book (hard rule 3). `https://` only, since the tool request carries the
+    #: agent's secret. Baked into each tool at publish.
     engine_actions_base_url: str | None = Field(
         default=None, max_length=255, pattern=r"^https://[^\s]+$"
     )
-    #: Simultaneous calls the ThinnestAI workspace runs, inbound and outbound together: API
-    #: calls "count toward the same concurrency ceiling as calls people make to you"
-    #: (`thinnest-findings/mirror/pages/api-reference/place-call.md:333-336`) and a dial over
-    #: it is refused with `429` (`place-call.md:288-291`). ThinnestAI set our pay-as-you-go
-    #: account to 20 on 23 Oct 2026 and said "already increased" on 30 Oct with no figure
-    #: (VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md` §28.1, §41). The default
-    #: stays at the published pay-as-you-go 5 so an unset deployment never dials past what
-    #: was granted; an operator sets the confirmed figure in the console. The dial gate
-    #: keeps `inbound_reserved_lines` of it free for callers
-    #: (`engine/dial_lines.outbound_line_pool`).
-    thinnest_max_concurrent_calls: int = Field(default=5, ge=1, le=1000)
-    #: Which ThinnestAI plan our developer account is on, as an operator attests it (D-693). It
-    #: sets how many customer workspaces we may hold (`engine/thinnest_customers.
-    #: PLAN_CUSTOMER_CAPS` holds the figures, pay-as-you-go raised to 100 on 23 Oct 2026),
-    #: and a deleted one counts until it is erased
-    #: (`thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/customers.md:
-    #: 191-200`). Read for the ops dashboard's headroom and the plan-limit alarm; the vendor's
-    #: own 402 is what actually refuses a workspace over the cap.
-    thinnest_customer_plan: Literal["payg", "pro", "scale", "enterprise"] = "payg"
-    #: How many engine agents one client's own workspace may hold (D-1003): the agents', the
-    #: inbound lines' and the campaigns'. ThinnestAI counts agents per workspace, 2 on
-    #: pay-as-you-go and raised per workspace on request (VENDOR-STATED 23 Oct 2026,
-    #: `docs/vendor/thinnest-relationship-2026-10-23.md:136-142`). Campaign Start refuses
-    #: plainly at it. It is the default: a raise ThinnestAI confirms for one workspace is
-    #: recorded on that client (`tenant_engine_workspaces.agent_allowance`), not here.
-    thinnest_agents_per_workspace: int = Field(default=2, ge=1, le=1000)
     #: The hourly sweep that gives each agent's own engine agent to the line or campaign that
     #: uses it, or retires it (D-1019, `agents/engine_retirement`). Off: it runs only when an
     #: operator runs it for one client from the admin console.
@@ -860,22 +735,6 @@ class Settings(BaseSettings):
     #: those. An agent that already holds one keeps having it updated either way. On by
     #: default until every client's agents have been handed to their lines and campaigns.
     agents_hold_engine_agent: bool = True
-    #: Our OWN (developer) workspace's id, `org_…` like every customer's (`GET /workspace`,
-    #: `thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/workspace/
-    #: get-workspace.md:327-351`). Never accepted as a client's own workspace: a person-level
-    #: write sent there would act on every legacy client at once (D-693). Read from the API by
-    #: the provisioning job too; this setting covers processes that have not read it.
-    thinnest_developer_workspace_id: str | None = Field(
-        default=None, max_length=128, pattern=r"^org_[^@\s]{1,120}$"
-    )
-    #: Where ThinnestAI's in-call action requests come from, comma-separated (D-743). Named in
-    #: ThinnestAI's email of 11 Oct 2026 (VENDOR-STATED; not in the docs, read 11 Oct 2026).
-    #: A SOFT check: a request from elsewhere is still served when its per-agent secret is
-    #: valid, and alarms `engine_action_source_unexpected` once per episode, so a vendor
-    #: renumbering never breaks a booking.
-    thinnest_action_source_ips: str = Field(
-        default="34.47.220.98", max_length=500, pattern=r"^[0-9A-Fa-f:., ]*$"
-    )
     #: THE SHARED TRIAL NUMBER (D-697): the one number every free-trial test call rings
     #: from. It must be a number held in our developer workspace (a platform-held number) and
     #: recorded against no client; a trial call lends it to the calling agent
@@ -1771,8 +1630,7 @@ class Settings(BaseSettings):
     # How far the agent's other mistakes may rise, per 100 calls, before the block is put
     # back as making the agent worse.
     speech_heal_worse_per_100_calls: int = Field(default=50, ge=0, le=1000)
-    # The longest block, in characters. The call rules it joins hold 4,000 at most
-    # (`engine/thinnest.CALL_INSTRUCTIONS_MAX_CHARS`) and our frame is about 1,000 of them.
+    # The longest block, in characters. Every character is in the prompt of every reply.
     speech_heal_block_max_chars: int = Field(default=600, ge=200, le=1500)
     # The agent's newest calls read for the words of its habits.
     speech_heal_calls_read: int = Field(default=20, ge=2, le=100)
@@ -2423,10 +2281,10 @@ class Settings(BaseSettings):
     platform_kek_retired: str | None = None
 
     # THE ENGINE INTAKE KEY (D-678), base64 of 32 bytes, and its previous generation. It
-    # seals only ThinnestAI's per-endpoint webhook signing secrets and the verified
-    # delivery bodies queued for the worker (`apps/api/reliability/engine_intake_keys.py`),
-    # so voice-runtime can hold it while `PLATFORM_KEK` stays out of that service. ENV-ONLY
-    # (`core/settings.ENV_ONLY_REASONS`): voice-runtime never opens the credential store.
+    # seals the verified delivery bodies queued for the worker
+    # (`apps/api/reliability/engine_intake_keys.py`), so voice-runtime can hold it while
+    # `PLATFORM_KEK` stays out of that service. ENV-ONLY (`core/settings.ENV_ONLY_REASONS`):
+    # voice-runtime never opens the credential store.
     # Unset is a public development key under APP_ENV=local only.
     engine_intake_kek: str | None = None
     engine_intake_kek_retired: str | None = None
