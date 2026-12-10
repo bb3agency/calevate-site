@@ -13,12 +13,11 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from apps.api.agents.hosted_voices import hosted_voice_id
+from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, hosted_voice_id
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session
+from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.catalogue import (
-    CatalogueModel,
-    EngineCatalogue,
     HostedVoice,
     HostedVoiceListing,
     HostedVoiceSource,
@@ -28,43 +27,9 @@ from apps.api.engine.catalogue import (
     VoiceCloneSample,
 )
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.thinnest import THINNEST_CAPABILITIES
-from apps.api.engine.thinnest_workspace import current_workspace
-from apps.api.tenancy.engine_workspace import StudioWorkspace
+from apps.api.engine.own_stack import CLEAR_PROVIDER
 from calevate_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 from sqlalchemy import text
-
-#: The bands below match the rows migration `e5b1c8d42a07` seeds for these ids, which is what
-#: a caller reading through `agents/engine_model_bands.banded_catalogue` sees; the pure
-#: predicates read them straight off these constants.
-PRANA = CatalogueModel(
-    model_id="prana-voice",
-    label="Prana",
-    call_capable=True,
-    plan_allows=True,
-    voice_only_byok=True,
-    surcharge="none",
-)
-#: A Standard model a Studio voice may not run beside (`voiceOnlyByok` false).
-NANO = CatalogueModel(
-    model_id="gpt-5.4-nano",
-    label="GPT-5.4 Nano",
-    call_capable=True,
-    plan_allows=True,
-    surcharge="none",
-)
-#: A model that lifts the call to the Premium band (the console tags GPT-5 Mini so).
-PREMIUM_MODEL = CatalogueModel(
-    model_id="gpt-5-mini",
-    label="GPT-5 Mini",
-    call_capable=True,
-    plan_allows=True,
-    surcharge="premium",
-)
-UNPRICED = CatalogueModel(model_id="qwen", label="Qwen", call_capable=True, plan_allows=True)
-SLOW = CatalogueModel(model_id="gpt-slow", label="Slow", call_capable=False, plan_allows=True)
-LOCKED = CatalogueModel(model_id="gpt-x", label="X", call_capable=True, plan_allows=False)
-MODELS = (PRANA, NANO, SLOW, LOCKED, PREMIUM_MODEL, UNPRICED)
 
 READY_KEY = OwnVoiceKeyState(
     enabled=True, scope="voice", complete=True, using="own", voice_provider="cartesia"
@@ -73,8 +38,8 @@ OFF_KEY = OwnVoiceKeyState(enabled=False, scope=None, complete=False, using="non
 
 
 class HostingEngine(FakeEngine):
-    """A `HostsVoices` + `HoldsCatalogue` engine named `thinnest`, recording what it was sent,
-    with each agent's own-voice-key switch held as the vendor would hold it."""
+    """A `HostsVoices` engine named `bolna`, recording what it was sent, with each agent's
+    own-voice-key switch held as the vendor would hold it."""
 
     def __init__(
         self,
@@ -84,55 +49,33 @@ class HostingEngine(FakeEngine):
         own_key_provider: str | None = "cartesia",
         own_key_complete: bool = True,
         key_state: OwnVoiceKeyState = READY_KEY,
-        models: tuple[CatalogueModel, ...] = MODELS,
-        complete: bool = True,
         **kw: Any,
     ) -> None:
-        super().__init__(name="thinnest", capabilities=THINNEST_CAPABILITIES, **kw)
+        super().__init__(name="bolna", capabilities=BOLNA_CAPABILITIES, **kw)
         self.hosted = hosted or []
-        #: `GET /voices` as a customer workspace answers it, where our clones are listed
-        #: `sharedFromDeveloper`; a workspace not here lists `hosted`.
-        self.hosted_in: dict[str, list[HostedVoice]] = {}
         #: Voices listed in a tier the adapter does not read, by the vendor's word.
         self.unread_bands: dict[str, int] = {}
         self.own_key = own_key or []
         self.own_key_provider = own_key_provider
         self.own_key_complete = own_key_complete
         self.key_state = key_state
-        self.models = models
-        self.complete = complete
-        self.reads = 0
         self.sent: list[AgentConfig] = []
         self.deleted: list[str] = []
         self.clones: dict[str, VoiceClone] = {}
         self.moved = 0
         self.installed: list[tuple[str, str | None]] = []
-        #: The workspace each install landed in (None: our developer workspace).
-        self.installed_in: list[str | None] = []
-        #: Each customer workspace's own-keys state; one not here reads as `key_state`.
-        self.workspace_keys: dict[str, OwnVoiceKeyState] = {}
         self.enabled = 0
-        self.enabled_in: list[str | None] = []
         self.previews: list[str] = []
         self.preview_tunings: list[ByokVoiceTuning | None] = []
         #: The line and language each preview was asked to speak.
         self.preview_lines: list[tuple[str | None, str | None]] = []
         self.own_keys_listed = 0
-        #: The workspace each own-key listing was read in.
-        self.listed_in: list[str | None] = []
         #: Each agent's `byok`, as ours: True on our voice key. Unset agents read as None.
         self.own_voice_key: dict[str, bool] = {}
         #: Refs whose switch the vendor refuses to change (a failed PATCH).
         self.refuse_switch: set[str] = set()
         #: Refs whose switch reads back unchanged however it is set.
         self.stuck_switch: set[str] = set()
-
-    async def read_catalogue(self) -> EngineCatalogue:
-        self.reads += 1
-        return EngineCatalogue(models=list(self.models), complete=self.complete)
-
-    async def own_keys_in_use(self) -> bool:
-        return False
 
     async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
         self.sent.append(cfg)
@@ -166,13 +109,10 @@ class HostingEngine(FakeEngine):
         self.deleted.append(ref)
 
     async def list_hosted_voices(self) -> HostedVoiceListing:
-        workspace = current_workspace()
-        voices = self.hosted_in.get(workspace, self.hosted) if workspace else self.hosted
-        return HostedVoiceListing(voices=voices, unread_bands=self.unread_bands)
+        return HostedVoiceListing(voices=self.hosted, unread_bands=self.unread_bands)
 
     async def list_own_key_voices(self) -> HostedVoiceListing:
         self.own_keys_listed += 1
-        self.listed_in.append(current_workspace())
         return HostedVoiceListing(
             voices=self.own_key, provider=self.own_key_provider, complete=self.own_key_complete
         )
@@ -211,61 +151,20 @@ class HostingEngine(FakeEngine):
         return self.moved
 
     async def own_key_state(self) -> OwnVoiceKeyState:
-        workspace = current_workspace()
-        if workspace is None:
-            return self.key_state
-        return self.workspace_keys.get(workspace, self.key_state)
-
-    def _set_state(self, state: OwnVoiceKeyState) -> None:
-        workspace = current_workspace()
-        if workspace is None:
-            self.key_state = state
-        else:
-            self.workspace_keys[workspace] = state
+        return self.key_state
 
     async def install_own_voice_key(
         self, *, provider: str, api_key: str, model: str | None
     ) -> None:
         self.installed.append((provider, model))
-        self.installed_in.append(current_workspace())
-        state = await self.own_key_state()
-        self._set_state(state.model_copy(update={"voice_provider": provider}))
+        self.key_state = self.key_state.model_copy(update={"voice_provider": provider})
 
     async def enable_own_voice_key(self) -> OwnVoiceKeyState:
         self.enabled += 1
-        self.enabled_in.append(current_workspace())
-        state = await self.own_key_state()
-        self._set_state(READY_KEY.model_copy(update={"voice_provider": state.voice_provider}))
-        return await self.own_key_state()
-
-
-#: The client workspace `use_studio_workspace` reports as running Studio.
-STUDIO_WS = "org_studio-fixture"
-
-
-def use_studio_workspace(
-    monkeypatch: Any, workspace: str = STUDIO_WS, tenant_id: uuid.UUID | None = None
-) -> StudioWorkspace:
-    """Make `tenancy.engine_workspace.studio_workspaces` answer one Studio client workspace
-    wherever it is read, without writing a tenant row every test shares."""
-    from apps.api.agents import hosted_voices
-    from apps.api.agents import studio_voices as studio_module
-    from apps.workers import studio_voice_key
-
-    row = StudioWorkspace(
-        tenant_id=tenant_id or uuid.uuid4(),
-        workspace_id=workspace,
-        enabled_at=datetime.now(UTC),
-        checked_at=None,
-        error_code=None,
-    )
-
-    async def _rows(*, limit: int = 1000) -> list[StudioWorkspace]:
-        return [row]
-
-    for module in (hosted_voices, studio_module, studio_voice_key):
-        monkeypatch.setattr(module, "studio_workspaces", _rows)
-    return row
+        self.key_state = READY_KEY.model_copy(
+            update={"voice_provider": self.key_state.voice_provider}
+        )
+        return self.key_state
 
 
 #: The smallest bytes our sniff reads as MP3 (an ID3 header).
@@ -328,7 +227,7 @@ class CatalogueRows:
                     "vendor": vendor,
                     "label": label,
                     "source": source,
-                    "provider": "thinnest" if source == "engine" else "cartesia",
+                    "provider": CLEAR_PROVIDER if source == "engine" else STUDIO_VOICE_PROVIDER,
                     "custom": clone_id is not None,
                     "state": state,
                     "origin": origin,
@@ -356,15 +255,9 @@ class CatalogueRows:
 
 
 __all__ = [
-    "LOCKED",
-    "MODELS",
     "MP3",
-    "NANO",
     "OFF_KEY",
-    "PRANA",
-    "PREMIUM_MODEL",
     "READY_KEY",
-    "SLOW",
     "WAV",
     "CatalogueRows",
     "HostingEngine",

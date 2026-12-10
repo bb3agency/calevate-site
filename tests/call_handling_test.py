@@ -1,16 +1,14 @@
 """The pause before an agent replies and hanging up when it has finished (D-751).
 
-Storage and the agent -> organisation -> Calevate resolution, the range, the ThinnestAI body
-and its read-back drift, the routes in both realms, the live apply each save queues, and
+Storage and the agent -> organisation -> Calevate resolution, the range, the Bolna body,
+the routes in both realms, the live apply each save queues, and
 that one client cannot read or move another's.
 """
 
 from __future__ import annotations
 
-import json
 import uuid
 
-import httpx
 import pytest
 from apps.api.agents import lifecycle, prompts
 from apps.api.agents.call_handling import (
@@ -22,15 +20,17 @@ from apps.api.agents.call_handling_routes import admin_router, router
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine, thinnest
-from apps.api.engine.thinnest import ThinnestEngine
+from apps.api.engine import get_engine
+from calevate_shared.engine_scope import vendor_id
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from tests.agent_config_fixtures import _cfg
 from tests.conftest import accept_agreements, create_org_with_receptionist
-from tests.thinnest_engine_test import WS, _cfg, _engine, _recorder
+from tests.engine_subjects.bolna import BolnaDouble, over
 
 # --- resolution ----------------------------------------------------------------------
 
@@ -47,83 +47,26 @@ def test_each_setting_resolves_agent_then_account_then_calevate() -> None:
     assert resolve_end_call_on_finish(None, None).enabled is END_CALL_ON_FINISH_DEFAULT is True
 
 
-# --- ThinnestAI: body, read-back, repair -------------------------------------------------
+# --- Bolna: the body -------------------------------------------------------------------
 
 
-def test_the_agent_body_states_both_settings() -> None:
-    voice = ThinnestEngine(api_key="ta_live_test")._agent_body(
-        _cfg(turn_silence_ms=700, end_call_on_finish=False)
-    )["voice"]
-    assert voice["turnSilenceSeconds"] == 0.7
-    assert voice["endCallOnFinish"] is False
+async def test_the_agent_body_states_both_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("sarvam_voice_api_key", "gemini_api_key"):
+        monkeypatch.setattr(get_settings(), name, f"{name}-value")
+    vendor = BolnaDouble()
+    cfg = _cfg(
+        turn_silence_ms=700,
+        end_call_on_finish=False,
+        engine_voice_id="sarvam-v3-priya",
+        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+    )
+    ref = await over(vendor).create_agent(cfg)
+    task = vendor.agents[vendor_id(ref)]["tasks"][0]
+    assert task["tools_config"]["transcriber"]["endpointing"] == 700
+    assert task["task_config"]["incremental_delay"] == 700
+    assert task["task_config"]["hangup_after_LLMCall"] is False
     # Excluded from dumps, so stored configs and their digests do not move.
     assert "turn_silence_ms" not in _cfg(turn_silence_ms=700).model_dump()
-
-
-@pytest.mark.parametrize(
-    ("held", "drifted"),
-    [
-        (0.7, []),
-        (0.70, []),
-        (0.5, ["turn_silence"]),
-        # A console reset reads back null: drift, because we always state the value.
-        (None, ["turn_silence"]),
-        (True, ["turn_silence"]),
-    ],
-)
-def test_a_pause_that_differs_from_ours_is_drift(held: object, drifted: list[str]) -> None:
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(turn_silence_ms=700))
-    live = {**body, "voice": {**body["voice"], "turnSilenceSeconds": held}}
-    assert thinnest._settings_drift(body, live) == drifted
-
-
-def test_whole_seconds_read_back_as_an_integer_match() -> None:
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(turn_silence_ms=1000))
-    live = {**body, "voice": {**body["voice"], "turnSilenceSeconds": 1}}
-    assert thinnest._settings_drift(body, live) == []
-
-
-@pytest.mark.parametrize("held", [None, "smart", "ear"])
-def test_a_turn_mode_other_than_timer_is_drift_on_the_pause(held: object) -> None:
-    """Under `smart` the same seconds are a ceiling, not the silence that ends a turn, and
-    `null` follows whatever the platform chooses next (update-agent.md:1349-1381)."""
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(turn_silence_ms=700))
-    assert body["voice"]["turnDetection"] == "timer"
-    live = {**body, "voice": {**body["voice"], "turnDetection": held}}
-    assert thinnest._settings_drift(body, live) == ["turn_silence"]
-
-
-@pytest.mark.parametrize("held", [False, None])
-def test_the_platforms_do_not_call_tool_switched_off_is_drift(held: object) -> None:
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg())
-    assert body["voice"]["recordDoNotCall"] is True
-    live = {**body, "voice": {**body["voice"], "recordDoNotCall": held}}
-    assert thinnest._settings_drift(body, live) == ["do_not_call_tool"]
-
-
-def test_a_hang_up_switched_in_the_vendor_console_is_drift() -> None:
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(end_call_on_finish=False))
-    live = {**body, "voice": {**body["voice"], "endCallOnFinish": True}}
-    assert thinnest._settings_drift(body, live) == ["end_call_on_finish"]
-
-
-async def test_a_repair_rewrites_only_the_drifted_voice_fields() -> None:
-    handler, seen = _recorder({("PATCH", "/agents/ag_1"): httpx.Response(200, json={})})
-    engine = _engine(handler)
-    cfg = _cfg(turn_silence_ms=700, end_call_on_finish=False)
-    await engine.repair_settings(f"ag_1@{WS}", cfg, ["turn_silence", "end_call_on_finish"])
-    patch = next(r for r in seen if r.method == "PATCH")
-    assert json.loads(patch.content) == {
-        "voice": {"turnSilenceSeconds": 0.7, "turnDetection": "timer", "endCallOnFinish": False}
-    }
-
-
-async def test_the_read_back_reports_and_the_sweep_repairs() -> None:
-    cfg = _cfg(turn_silence_ms=700)
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(cfg)
-    held = {**body, "id": "ag_1", "voice": {**body["voice"], "turnSilenceSeconds": None}}
-    handler, _seen = _recorder({("GET", "/agents/ag_1"): httpx.Response(200, json=held)})
-    assert await _engine(handler).settings_drift(f"ag_1@{WS}", cfg) == ["turn_silence"]
 
 
 # --- storage, routes and live apply ---------------------------------------------------
