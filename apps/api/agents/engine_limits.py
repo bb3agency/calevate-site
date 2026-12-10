@@ -1,9 +1,10 @@
 """Refuse a publish whose text will not fit the engine's own fields — before the vendor write.
 
-On an engine that holds our agent in its records (ThinnestAI today), the composed prompt,
-the first words (notices, then opening line) and an outbound call's first utterance each
-land in a vendor field with a ceiling (`engine/hosted_platform.HostedAgentLimits`). Two
-other responses were rejected:
+On an engine that holds our agent in its records, the composed prompt, the first words
+(notices, then opening line) and an outbound call's first utterance each land in a vendor
+field that may have a ceiling (`engine/hosted_platform.HostedAgentLimits`; Bolna and our own
+loop declare none, but an outbound call there needs first words). Two other responses to a
+ceiling were rejected:
 
 * **Truncating to fit.** `compose_engine_prompt` puts the confidentiality rule and hard
   rule 5's truthful-answer block LAST, so the characters a cut removes are exactly the ones
@@ -315,9 +316,9 @@ class FirstWordsOver:
 
 
 def _greeting_length(engine: VoiceEngine, cfg: AgentConfig) -> int:
-    # The text the engine holds as the greeting on every direction: on ThinnestAI the
-    # opening line and the notices switched on (D-861, D-865), so the ceiling and the
-    # outbound requirement apply to both together.
+    # The text the engine holds as the greeting on every direction: the opening line and the
+    # notices switched on (D-861, D-865), so the ceiling and the outbound requirement apply to
+    # both together.
     return greeting_chars(
         engine,
         notices=cfg.opening_line,

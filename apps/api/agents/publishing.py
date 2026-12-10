@@ -521,7 +521,7 @@ class _AgentRow:
     live_tts_provider: str | None
     verify_state: str
     verified_at: datetime | None
-    #: The voice chosen from an engine's own catalogue (ThinnestAI), and its name there.
+    #: The voice chosen from the catalogue of an engine that hosts voices, and its name there.
     engine_voice_id: str | None = None
     engine_voice_label: str | None = None
     #: The rate key its active route is metered at, which decides the rung a call bills on.
@@ -802,7 +802,7 @@ def _unnamed_note(voices: tuple[AgentVoice | None, ...]) -> str | None:
 
 
 def _engine_voice_state(row: _AgentRow) -> VoiceState:
-    """The voice of an agent whose engine supplies its own voices (ThinnestAI).
+    """The voice of an agent whose engine hosts its voices (`engine/catalogue.HostsVoices`).
 
     Choosing one in the catalogue re-publishes a live agent in the same request, so what
     is configured is what a published agent holds: nothing here can be "waiting for the
@@ -1073,7 +1073,7 @@ _ARM_BY_ENGINE_REF_SQL = (
 )
 
 #: The other holders a route can name besides the agent and its arms: an inbound line's own
-#: engine agent (D-997) and the agent's developer-workspace test copy (D-859), which may hold
+#: engine agent (D-997) and the agent's test copy (D-859), which may hold
 #: "Just the business" (D-1000).
 _LINE_BY_ENGINE_REF_SQL = (
     "SELECT id, archived_at IS NOT NULL FROM inbound_lines "
@@ -1368,8 +1368,7 @@ async def _drift_of(
     Split out of `engine_drift_for` when the arm case arrived (D-380) rather than copied
     into it: the two differ only in which config is compared against which ref, and a
     second rendering would be a second place for the `not_applied` sentence and the
-    hard-rule-6 log line to be got wrong. An agent in our developer workspace is compared
-    against our model like any other while it is on (D-834).
+    hard-rule-6 log line to be got wrong.
     """
     verdict = await verify_publish(engine, ref, config)
     log.info(

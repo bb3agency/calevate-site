@@ -1,6 +1,6 @@
 """Give each agent's own engine agent to what uses it, or retire it (D-1019, release R2).
 
-An agent is an employee and holds no engine agent in its client's workspace; only its
+An agent is an employee and holds no engine agent of its own; only its
 assignments do: live inbound lines and running or paused campaigns. Agents published before
 D-1019 still hold one, and it may be what a number or a campaign actually rings. This job
 walks one client's agents that still hold a ref and, per agent, in its own transaction:
@@ -22,9 +22,8 @@ walks one client's agents that still hold a ref and, per agent, in its own trans
    keep working through the ref. A refusal that may pass (the platform, maintenance, a
    knowledge publish in flight) records `waiting` and the next run tries again.
 
-A ref still in our developer workspace while the engine gives clients workspaces of their
-own (a trial agent, or one not yet moved) can be adopted by nothing in the client's
-workspace: it is retired when unused and held otherwise.
+A ref of the retired engine (`engine_scope.is_retired_handle`) reaches no vendor, so nothing
+adopts it: it is retired in our records when unused and held otherwise.
 
 LOCK ORDER is `publish_line`'s: the tenant's knowledge lock, then the agent row, then the
 holder's row (taken inside the publish). Nothing runs while `agents_hold_engine_agent` is on,
@@ -41,7 +40,7 @@ from typing import Final
 from uuid import UUID
 
 from calevate_shared.call_script import CallScript
-from calevate_shared.engine_scope import scope_of
+from calevate_shared.engine_scope import is_retired_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,7 +53,6 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.tenancy.engine_workspace import engine_has_workspaces
 
 log = get_logger(__name__)
 
@@ -65,7 +63,7 @@ MAX_AGENTS_PER_RUN: Final = 200
 #: Our reason codes for a held agent (`runbooks/alarm-index.md`, `agent_engine_agent_held`).
 SEVERAL_USES: Final = "several_uses"
 NUMBER_WITHOUT_LINE: Final = "number_without_line"
-DEVELOPER_WORKSPACE_IN_USE: Final = "developer_workspace_in_use"
+RETIRED_ENGINE_IN_USE: Final = "retired_engine_in_use"
 #: The agent's ref changed between the plan and the lock (`waiting`).
 REF_CHANGED: Final = "ref_changed"
 
@@ -185,8 +183,8 @@ async def _plan(session: AsyncSession, *, agent_id: UUID, ref: str) -> _Plan:
     )
     if not lines and not own and not campaigns:
         return _Plan(outcome="retired", holder_id=None, reason=None)
-    if engine_has_workspaces() and scope_of(ref) is None:
-        return _Plan(outcome="held", holder_id=None, reason=DEVELOPER_WORKSPACE_IN_USE)
+    if is_retired_handle(ref, selected=get_settings().engine):
+        return _Plan(outcome="held", holder_id=None, reason=RETIRED_ENGINE_IN_USE)
     if own:
         return _Plan(outcome="held", holder_id=None, reason=NUMBER_WITHOUT_LINE)
     if len(lines) == 1 and not campaigns:
@@ -419,10 +417,10 @@ async def retire_for_tenant(*, tenant_id: UUID, dry_run: bool) -> RetirementRun:
 
 
 __all__ = [
-    "DEVELOPER_WORKSPACE_IN_USE",
     "MAX_AGENTS_PER_RUN",
     "NUMBER_WITHOUT_LINE",
     "REF_CHANGED",
+    "RETIRED_ENGINE_IN_USE",
     "SEVERAL_USES",
     "AgentRetirement",
     "RetirementRun",

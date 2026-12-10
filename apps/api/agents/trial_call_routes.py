@@ -112,9 +112,7 @@ async def read_rings_from(
         line_id=line_id,
         campaign_id=campaign_id,
     )
-    return RingsFromOut(
-        own_number=found.own_number, unavailable=found.unavailable
-    )
+    return RingsFromOut(own_number=found.own_number, unavailable=found.unavailable)
 
 
 @router.post(
