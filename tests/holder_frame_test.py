@@ -8,7 +8,7 @@ follow its own script, and a campaign's test call carries the tester's name.
    callers time" by the owner's choice on a booking script keeps the ordinary question.
 3. A campaign's test call is placed with the tester's own name as `lead_name` when the
    campaign's list carries names; never a name holding a digit, and none from an empty list.
-   It only fills `{{lead_name}}`: no contact is filed under it at the engine.
+   It only fills `{{lead_name}}`: no contact is filed under it.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ import uuid
 from typing import Any
 from uuid import UUID
 
-import httpx
 import pytest
 from apps.api.agents import give_callers_time as gct
 from apps.api.agents import service as agents_service
@@ -25,7 +24,6 @@ from apps.api.agents import trial_calls
 from apps.api.core.context import Principal
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
-from apps.api.engine.thinnest import ThinnestEngine
 from calevate_shared import spoken_lines
 from calevate_shared.call_script import CallScript
 from calevate_shared.engine import (
@@ -43,16 +41,9 @@ from tests.campaign_engine_agents_test import _campaign
 from tests.decisions_2026_11_25_test import BOOKING, GUIDED, _campaign_config, _line_config
 from tests.notes_per_job_test import _campaign as _dlt_campaign
 from tests.notes_per_job_test import _line
-from tests.thinnest_engine_test import _agent_with_greeting, _body, _engine, _recorder
-from tests.thinnest_publish_limits_test import _agent_with_script
+from tests.paid_test_call_fixtures import SCRIPT, paid_account
+from tests.publish_fixtures import _agent_with_script
 from tests.trial_call_placement_test import Line, line  # noqa: F401
-from tests.workspace_slots_test import (
-    SCRIPT,
-    _client_workspace,
-    _fill,
-    _paid_with_own_number,
-    _workspace,
-)
 
 pytestmark = pytest.mark.anyio
 
@@ -81,23 +72,17 @@ def test_the_holder_row_carries_the_scripts_frame_apart_from_the_preset() -> Non
     assert row["caller_has_screen"] is True, "the agent's row is never written"
 
 
-def _held(config: AgentConfig) -> dict[str, Any]:
-    return ThinnestEngine(api_key="ta_live_test")._agent_body(config)
-
-
 def _screen_frame(config: AgentConfig) -> None:
     assert config.caller_has_screen
     assert call_instructions(config) == SCREEN_CALL_INSTRUCTIONS
     assert sends_our_call_rules(config)
     assert screen_steps_bullet(config.language_primary) in compose_engine_prompt(config)
-    assert _held(config)["voice"]["holdShortSpeech"] is False
 
 
 def _no_screen_frame(config: AgentConfig) -> None:
     assert not config.caller_has_screen
     assert call_instructions(config) == CALL_INSTRUCTIONS
     assert screen_steps_bullet(config.language_primary) not in compose_engine_prompt(config)
-    assert _held(config)["voice"]["holdShortSpeech"] is True
 
 
 async def _agent_switch(tenant_id: UUID, agent_id: UUID, *, on: bool) -> None:
@@ -273,10 +258,7 @@ async def test_a_campaigns_test_call_is_placed_with_the_testers_name(
     line: Line,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, principal = await _paid_with_own_number(line, monkeypatch)
-    workspace = _workspace()
-    _client_workspace(monkeypatch, workspace)
-    await _fill(tenant_id, agent_id, workspace)
+    tenant_id, agent_id, principal = await paid_account(line, monkeypatch)
     campaign_id = await _campaign(tenant_id, agent_id, script=SCRIPT)
     await _contact(tenant_id, campaign_id, "Lakshmi")
     tester = Principal(
@@ -303,17 +285,3 @@ async def test_a_campaigns_test_call_is_placed_with_the_testers_name(
         )
     assert placed.status == "queued", placed
     assert [(c.lead_name, c.lead_name_files_contact) for c in sent] == [("Umesh", False)]
-
-
-async def test_a_test_calls_name_fills_the_variable_and_files_no_contact() -> None:
-    handler, seen = _recorder(
-        {
-            ("GET", "/agents/ag_1"): _agent_with_greeting("Namaskaram {{lead_name}} garu."),
-            ("POST", "/calls"): httpx.Response(202, json={"id": "out_1", "status": "ringing"}),
-        }
-    )
-    ctx = CallContext(lead_name="Umesh", lead_name_files_contact=False)
-    await _engine(handler).start_outbound_call("ag_1", "+919876543210", ctx)
-    body = _body(seen[-1])
-    assert body["variables"]["lead_name"] == "Umesh"
-    assert "name" not in body, "no contact is filed under the tester's name"

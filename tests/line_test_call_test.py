@@ -7,8 +7,8 @@ engine agent, through every gate a test call has.
 3. A refused gate is an answer and readies nothing; a line with no script is refused by
    name with the key freed.
 
-The engine is the test deployment's fake; the shared number's lend is the recorder
-`trial_call_placement_test` uses.
+The engine is the test deployment's fake, its dials from the shared number recorded by
+`trial_call_placement_test`'s `line` fixture.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ async def test_a_draft_line_with_no_number_is_heard_and_stays_a_draft(line: Line
         ).scalar_one()
     assert agent_ref is None, "the agent itself was never published"
     assert held.engine_agent_ref is not None and held.published_at is None and not held.live
-    assert line.lent_to == [held.engine_agent_ref], "rung through the line's own engine agent"
+    assert line.shared_dials == [held.engine_agent_ref], "rung through the line's own engine agent"
     assert (call.inbound_line_id, call.trial_call) == (line_id, True)
     assert route == line_id
 
@@ -103,7 +103,7 @@ async def test_a_refused_gate_readies_nothing(line: Line) -> None:  # noqa: F811
     assert placed.status == "blocked" and placed.blocked_rule
     async with tenant_session(tenant_id) as session:
         held = await lines.read_line(session, line_id)
-    assert held.engine_agent_ref is None and line.lent_to == []
+    assert held.engine_agent_ref is None and line.shared_dials == []
 
 
 async def test_a_line_with_no_script_is_refused_by_name_and_frees_the_key(line: Line) -> None:  # noqa: F811

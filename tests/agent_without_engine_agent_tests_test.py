@@ -1,12 +1,11 @@
 """Test calls, chats and tests of an agent that holds no engine agent of its own (D-1019).
 
 Only an inbound line or a campaign holds an engine agent; the agent itself is tried through its
-test copy holding "Just the business" (`agents/business_only`): in our developer workspace on
-the shared test number for a trial or a paid account with no number of its own, and in the
-client's own workspace from its number once it has one (D-1020), falling back to ours when
-that workspace has no free engine agent. An agent still holding one keeps its own path.
-Driven through `trial_calls.place_trial_call`, `paid_test_calls.line_of`, `try_chat.send`,
-the saved-test worker, the copies sweep and the workspace move.
+test copy holding "Just the business" (`agents/business_only`): on the shared test number for
+a trial or a paid account with no number of its own, and from the client's own number once it
+has one (D-1020). An agent still holding one keeps its own path. Driven through
+`trial_calls.place_trial_call`, `paid_test_calls.line_of`, `try_chat.send` and the saved-test
+worker.
 """
 
 from __future__ import annotations
@@ -27,9 +26,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.test_chat import TestChatTurn as ChatTurn
-from apps.api.go_live import moves
 from apps.api.teach import try_chat
-from apps.workers import agent_moves
 from apps.workers import agent_test_cases as case_worker
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
@@ -55,18 +52,18 @@ async def _drop_own_ref(tenant_id: UUID, agent_id: UUID) -> None:
     ("ref", "numbers", "expected"),
     [
         (None, [], "trial_line_copy"),
-        (None, ["num_1@org_mine"], "trial_line_copy"),
-        ("ag_dev", [], "trial_line_own"),
-        ("ag_1@org_mine", ["num_1@org_mine"], "own_number"),
-        ("ag_1@org_mine", [], "trial_line_copy"),
-        ("ag_1@org_other", ["num_1@org_mine"], "trial_line_copy"),
+        (None, ["num_1"], "trial_line_copy"),
+        ("ag_1", ["num_1"], "own_number"),
+        ("ag_1", [], "trial_line_copy"),
+        # Made by an engine other than the one in use: it cannot place this engine's call.
+        ("pipecat:ag_1", ["num_1"], "trial_line_copy"),
     ],
 )
 def test_the_line_of_a_paid_test_call(
     ref: str | None, numbers: list[str], expected: paid_test_calls.PaidLine
 ) -> None:
     row = ("live", "both", ref, numbers, None)
-    assert paid_test_calls.line_of(row, "org_mine") == expected
+    assert paid_test_calls.line_of(row) == expected
 
 
 # --- the test call ---------------------------------------------------------------------------
@@ -131,17 +128,17 @@ async def _place(tenant_id: UUID, agent_id: UUID, principal: Any) -> trial_calls
         )
 
 
-def _own_number(monkeypatch: pytest.MonkeyPatch, workspace: str | None) -> None:
-    """Whether the paid account holds a number of its own in its workspace (D-1020)."""
+def _own_number(monkeypatch: pytest.MonkeyPatch, has_number: bool) -> None:
+    """Whether the paid account holds a number of its own its test calls ring from (D-1020)."""
 
-    async def _workspace(*_a: Any, **_k: Any) -> str | None:
-        return workspace
+    async def _from_own(*_a: Any, **_k: Any) -> bool:
+        return has_number
 
     async def _paid_account(*_a: Any, **_k: Any) -> bool:
         return True
 
-    monkeypatch.setattr(trial_calls, "own_test_workspace", _workspace)
-    if workspace is not None:
+    monkeypatch.setattr(trial_calls, "tests_from_own_number", _from_own)
+    if has_number:
         monkeypatch.setattr(trial_calls, "has_paid", _paid_account)
         # A test call from the client's own number is offered only on the real engine.
         monkeypatch.setattr(trial_calls, "TRIAL_CALL_ENGINES", frozenset({get_engine().name}))
@@ -160,15 +157,15 @@ async def _call_cap(tenant_id: UUID, agent_id: UUID) -> int | None:
 @pytest.mark.parametrize(
     ("paid_line", "has_number", "holds_own", "copy", "dial_ref"),
     [
-        (None, False, True, None, None),  # trial, its own developer-workspace agent
+        (None, False, True, None, None),  # trial, its own engine agent
         (None, False, False, True, COPY),  # trial, nothing of its own: the business copy
         ("trial_line_copy", False, False, True, COPY),  # paid, nothing of its own
-        ("trial_line_own", False, True, None, None),  # paid, not moved yet
+        # paid, its own engine agent answers no number: its test copy on the shared line
+        ("trial_line_copy", False, True, False, COPY),
         ("own_number", False, True, None, "own"),  # paid, its own number
-        # D-1020: a paid account with a number rings every test from it, through a copy in
-        # its own workspace.
+        # D-1020: a paid account with a number rings every test from it, through a copy.
         ("trial_line_copy", True, False, True, "client_copy"),
-        ("trial_line_own", True, True, False, "client_copy"),
+        ("trial_line_copy", True, True, False, "client_copy"),
         ("own_number", True, True, None, "own"),
     ],
 )
@@ -185,25 +182,15 @@ async def test_a_plain_test_call_rings_through_the_business_copy_without_an_engi
     tenant_id, agent_id, principal = await _account(line)
     if paid_line is not None:
         _paid(monkeypatch, paid_line)
-    _own_number(monkeypatch, "org_mine" if has_number else None)
+    _own_number(monkeypatch, has_number)
     if not holds_own:
         await _drop_own_ref(tenant_id, agent_id)
 
     placed = await _place(tenant_id, agent_id, principal)
 
     assert placed.status == "queued", placed
-    assert not placed.shared_fallback
     assert dials.refreshed == (
-        []
-        if copy is None
-        else [
-            {
-                "tenant_id": tenant_id,
-                "agent_id": agent_id,
-                "business": copy,
-                "in_client": has_number,
-            }
-        ]
+        [] if copy is None else [{"tenant_id": tenant_id, "agent_id": agent_id, "business": copy}]
     )
     [call] = dials.calls
     trial = call["trial"]
@@ -228,47 +215,6 @@ async def test_a_plain_test_call_rings_through_the_business_copy_without_an_engi
         )
 
 
-async def test_a_full_workspace_rings_the_plain_test_from_the_shared_line_and_says_so(
-    line: Line,  # noqa: F811
-    dials: _Dials,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """D-1020: no free engine agent in the client's workspace for the copy (our pre-check or
-    the platform's own refusal) falls back to the developer-workspace copy on the shared test
-    number, and the answer carries the flag; with no shared number it is not ready."""
-    tenant_id, agent_id, principal = await _account(line)
-    _paid(monkeypatch, "trial_line_copy")
-    _own_number(monkeypatch, "org_mine")
-    await _drop_own_ref(tenant_id, agent_id)
-    refused_with = iter(["engine_agent_allowance_full", "engine_agent_allowance_used"])
-
-    async def _refresh(**kwargs: Any) -> str:
-        dials.refreshed.append(kwargs)
-        if kwargs["in_client"]:
-            raise ProblemError.business_rule(next(refused_with), "No free calling setup.")
-        return COPY
-
-    monkeypatch.setattr(trial_calls, "refresh_test_copy", _refresh)
-    for _ in range(2):
-        dials.refreshed.clear()
-        dials.calls.clear()
-        placed = await _place(tenant_id, agent_id, principal)
-        assert placed.status == "queued", placed
-        assert placed.shared_fallback
-        assert [r["in_client"] for r in dials.refreshed] == [True, False]
-        [call] = dials.calls
-        assert call["copy_test"] is None
-        assert call["trial"].agent_ref == COPY
-        assert call["trial"].from_e164 == get_settings().trial_caller_number
-        assert call["owner_test"].max_call_seconds == get_settings().trial_call_max_seconds
-
-    monkeypatch.setattr(trial_calls, "trial_calling_ready", lambda: False)
-    refused_with = iter(["engine_agent_allowance_full"])
-    blocked = await _place(tenant_id, agent_id, principal)
-    # No shared number to fall back to: the full workspace's own refusal, not "not ready".
-    assert (blocked.status, blocked.blocked_rule) == ("blocked", "engine_agent_allowance_full")
-
-
 async def test_a_trial_test_call_is_not_rung_while_the_shared_number_is_not_ready(
     line: Line,  # noqa: F811
     dials: _Dials,
@@ -281,14 +227,14 @@ async def test_a_trial_test_call_is_not_rung_while_the_shared_number_is_not_read
     assert dials.calls == [] and dials.refreshed == []
 
 
-async def test_another_refusal_of_the_client_copy_is_not_a_fallback(
+async def test_a_copy_that_cannot_be_readied_dials_nothing(
     line: Line,  # noqa: F811
     dials: _Dials,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, agent_id, principal = await _account(line)
     _paid(monkeypatch, "trial_line_copy")
-    _own_number(monkeypatch, "org_mine")
+    _own_number(monkeypatch, True)
     await _drop_own_ref(tenant_id, agent_id)
 
     async def _refresh(**_kwargs: Any) -> str:
@@ -332,7 +278,7 @@ async def test_an_account_with_its_agreements_waiting_is_refused_before_the_copy
             business=True,
         )
     assert (placed.status, placed.blocked_rule) == ("blocked", "agreements_not_accepted")
-    assert refreshed == [] and line.lent_to == []
+    assert refreshed == [] and line.shared_dials == []
 
 
 async def test_from_onboarding_to_the_first_test_call_without_an_engine_agent(
@@ -353,7 +299,7 @@ async def test_from_onboarding_to_the_first_test_call_without_an_engine_agent(
             )
         ).one()
     assert copy.business_only
-    assert line.lent_to == [copy.engine_agent_ref]
+    assert line.shared_dials == [copy.engine_agent_ref]
 
 
 # --- the chat and the saved tests ------------------------------------------------------------
@@ -438,8 +384,7 @@ async def test_saved_tests_of_an_agent_with_no_engine_agent_run_on_the_business_
     async def _no_pause() -> None:
         return None
 
-    monkeypatch.setattr(case_worker, "get_engine", lambda: _Chat())
-    monkeypatch.setattr(case_worker, "RunsTestChat", object)
+    monkeypatch.setattr(case_worker, "chat_engine", lambda _engine=None: _Chat())
     monkeypatch.setattr(case_worker, "_pause", _no_pause)
     monkeypatch.setattr(
         case_worker, "hosted_agent_limits", lambda _e: SimpleNamespace(knowledge_tool=None)
@@ -479,59 +424,4 @@ async def test_a_copy_under_a_live_call_is_tested_as_it_is(
     assert (
         await paid_test_calls.agent_test_ref(tenant_id=tenant_id, agent_id=agent_id, own_ref="own")
         == "own"
-    )
-
-
-# --- copies and moves ------------------------------------------------------------------------
-
-
-async def test_the_sweep_keeps_the_copy_of_an_agent_with_no_engine_agent_once_numbered(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    await _drop_own_ref(tenant_id, agent_id)
-    retired: list[str] = []
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, "
-                "business_only) VALUES (:i, :t, :a, :r, false)"
-            ),
-            {"i": uuid7(), "t": tenant_id, "a": agent_id, "r": f"ref_{uuid.uuid4().hex}"},
-        )
-
-        async def _retire(_session: Any, *, ref: str, **_k: Any) -> None:
-            retired.append(ref)
-
-        monkeypatch.setattr(agents_service, "retire_engine_agent", _retire)
-        monkeypatch.setattr(agent_moves, "_OWN_NUMBERS_SQL", "SELECT 'num@org_own'")
-        monkeypatch.setattr(agent_moves, "scope_of", lambda _ref: "org_own")
-        await agent_moves._retire_test_copies(session, tenant_id=tenant_id, workspace="org_own")
-    assert retired == []
-
-
-async def test_nothing_moves_once_agents_hold_no_engine_agent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    async with tenant_session(tenant_id) as session:
-        assert await moves.agents_to_move(session, tenant_id=tenant_id, workspace="org_x") == [
-            agent_id
-        ]
-        monkeypatch.setattr(moves, "agents_hold_engine_agent", lambda: False)
-        assert await moves.agents_to_move(session, tenant_id=tenant_id, workspace="org_x") == []
-        progress = await moves.read_move_progress(session, tenant_id=tenant_id, workspace="org_x")
-    assert progress.state == "done" and progress.agents == ()
-    assert await moves.move_agent(tenant_id=tenant_id, agent_id=agent_id, workspace="org_x") == (
-        "already"
-    )
-
-
-async def test_an_agent_with_no_engine_agent_is_not_a_move_candidate() -> None:
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    await _drop_own_ref(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        assert await moves.agents_to_move(session, tenant_id=tenant_id, workspace="org_x") == []
-    assert await moves.move_agent(tenant_id=tenant_id, agent_id=agent_id, workspace="org_x") == (
-        "already"
     )

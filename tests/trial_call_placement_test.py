@@ -1,9 +1,8 @@
 """Placing a free-trial test call end to end (D-697): the gate, the idempotency record,
-the platform's one trial line, the lend of the shared number and the dial, through
+the platform's one trial line and the dial from the shared number, through
 `trial_calls.place_trial_call` and `agents.service.dispatch_call(trial=...)`.
 
-The engine is the test deployment's fake; the shared number's lend is replaced with a
-recorder, so no vendor is reached.
+The engine is the test deployment's fake, with its dials recorded, so no vendor is reached.
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from uuid import UUID
 import pytest
 from apps.api.agents import service as agents_service
 from apps.api.agents import trial_calls
-from apps.api.campaigns import engine_numbers
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.trial_access import TrialAccess
 from apps.api.core.context import Principal
@@ -27,6 +25,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import long_running_statements, tenant_session
 from apps.api.engine import get_engine
+from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
 from calevate_shared.engine import CallContext
@@ -40,8 +39,8 @@ pytestmark = [pytest.mark.rls]
 
 @dataclass
 class Line:
-    lend: bool = True
-    lent_to: list[str] = field(default_factory=list)
+    #: The engine agents dialled from the shared trial number, in order.
+    shared_dials: list[str] = field(default_factory=list)
     tenants: list[UUID] = field(default_factory=list)
 
 
@@ -51,12 +50,15 @@ async def line(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Line]:
     monkeypatch.setattr(trial_calls, "trial_calling_ready", lambda: True)
     monkeypatch.setattr(get_settings(), "trial_caller_number", TRIAL_NUMBER)
     monkeypatch.setattr(compliance_service, "within_calling_hours", lambda *a, **k: True)
+    dial = FakeEngine.start_outbound_call
 
-    async def _lend(agent_ref: str) -> bool:
-        state.lent_to.append(agent_ref)
-        return state.lend
+    async def _recording(self: FakeEngine, ref: str, to: str, ctx: CallContext) -> str:
+        if ctx.from_e164 == TRIAL_NUMBER:
+            state.shared_dials.append(ref)
+        return await dial(self, ref, to, ctx)
 
-    monkeypatch.setattr(engine_numbers, "lend_trial_line", _lend)
+    # On the class, so an engine made afresh during the test is recorded too.
+    monkeypatch.setattr(FakeEngine, "start_outbound_call", _recording)
     yield state
     # The trial line is platform-wide: end every test call this file started, so no
     # later test finds the line held.
@@ -121,7 +123,7 @@ async def test_a_test_call_is_placed_from_the_shared_number_and_a_retry_replays_
     placed = await _place(principal, agent_id, key)
     assert placed.status == "queued"
     assert placed.call_handle
-    assert len(line.lent_to) == 1, "the shared number is lent to the dialling agent"
+    assert len(line.shared_dials) == 1, "the agent rings from the shared number"
     assert await _trial_calls(tenant_id) != []
     async with tenant_session(tenant_id) as session:
         audited = (
@@ -137,14 +139,14 @@ async def test_a_test_call_is_placed_from_the_shared_number_and_a_retry_replays_
 
     again = await _place(principal, agent_id, key)
     assert again == placed, "the same key answers from the stored response"
-    assert len(line.lent_to) == 1, "and dials nothing a second time"
+    assert len(line.shared_dials) == 1, "and dials nothing a second time"
 
 
 async def test_a_ready_answer_only_agent_places_a_test_call_from_the_shared_number(
     line: Line,
 ) -> None:
     """D-853: an agent that only answers calls, got ready and not taking calls, rings the
-    owner through the same lend and dial as any test call; its greeting opens the call."""
+    owner through the same dial as any test call."""
     from apps.api.agents import lifecycle
 
     tenant_id, agent_id, principal = await _account(line, direction="inbound")
@@ -152,7 +154,7 @@ async def test_a_ready_answer_only_agent_places_a_test_call_from_the_shared_numb
         await lifecycle.prepare_agent(session, tenant_id=tenant_id, agent_id=agent_id)
     placed = await _place(principal, agent_id, str(uuid.uuid4()))
     assert placed.status == "queued", placed
-    assert len(line.lent_to) == 1
+    assert len(line.shared_dials) == 1
 
 
 async def test_a_refused_gate_is_an_answer_stored_against_the_key(line: Line) -> None:
@@ -162,23 +164,7 @@ async def test_a_refused_gate_is_an_answer_stored_against_the_key(line: Line) ->
     assert (blocked.status, blocked.blocked_rule) == ("blocked", "outbound_pledge_missing")
     assert blocked.call_handle is None
     assert await _place(principal, agent_id, key) == blocked
-    assert line.lent_to == [] and await _trial_calls(tenant_id) == []
-
-
-async def test_a_number_the_line_cannot_be_lent_closes_the_dial_and_frees_the_key(
-    line: Line,
-) -> None:
-    tenant_id, agent_id, principal = await _account(line)
-    key = str(uuid.uuid4())
-    line.lend = False
-    with pytest.raises(ProblemError) as refused:
-        await _place(principal, agent_id, key)
-    assert refused.value.code == "trial_line_unavailable"
-    assert "queued" not in await _trial_calls(tenant_id), "the unplaced dial holds no line"
-
-    line.lend = True
-    retried = await _place(principal, agent_id, key)
-    assert retried.status == "queued", "a dial that never rang may be retried on its key"
+    assert line.shared_dials == [] and await _trial_calls(tenant_id) == []
 
 
 async def test_a_busy_line_refuses_and_frees_the_key(line: Line) -> None:
@@ -189,7 +175,7 @@ async def test_a_busy_line_refuses_and_frees_the_key(line: Line) -> None:
     with pytest.raises(ProblemError) as busy:
         await _place(principal, agent_id, key)
     assert busy.value.code == "trial_line_busy"
-    assert line.lent_to == []
+    assert line.shared_dials == []
 
     async with tenant_session(other) as session:
         await session.execute(
@@ -343,7 +329,7 @@ async def test_at_night_only_a_number_attested_as_the_owners_own_is_rung(
     _tenant_id, agent_id, principal = await _account(line)
     blocked = await _place(principal, agent_id, str(uuid.uuid4()))
     assert (blocked.status, blocked.blocked_rule) == ("blocked", "calling_hours")
-    assert line.lent_to == []
+    assert line.shared_dials == []
 
     assert principal.tenant_id is not None
     async with tenant_session(principal.tenant_id) as session:
@@ -356,7 +342,7 @@ async def test_at_night_only_a_number_attested_as_the_owners_own_is_rung(
             own_number_attested=True,
         )
     assert placed.status == "queued"
-    assert len(line.lent_to) == 1
+    assert len(line.shared_dials) == 1
 
 
 @pytest.mark.parametrize("attested", [True, False])

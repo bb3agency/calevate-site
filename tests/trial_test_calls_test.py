@@ -1,32 +1,23 @@
 """A free trial is outbound test calls from one shared number; the first payment unlocks the
-rest (D-697).
-
-Vendor shapes from `thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/`:
-`PATCH /phone-numbers/{number}` takes `agent` (null makes nothing answer it) and
-`callingAgent` (`phone-numbers/update-phone-number.md:451-470`); `POST /calls` takes `from`
-(one of the agent's numbers, its own or lent) and `overrides.maxCallSeconds`, 60..1200
-(`calls/place-call.md:971-977,1103-1126`).
-"""
+rest (D-697)."""
 
 from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents import lifecycle as agent_lifecycle
 from apps.api.agents import prompts
 from apps.api.agents import service as agents_service
 from apps.api.agents.service import TrialDial, publish_agent
+from apps.api.billing.engine_minutes import BYOK_LLM_VOICE_RATE_KEY, CLEAR_RATE_KEY
 from apps.api.billing.first_payment import has_paid, on_payment_credited
 from apps.api.billing.service import record_entry
 from apps.api.billing.trials import read_trial, start_trial
-from apps.api.campaigns import engine_numbers
 from apps.api.campaigns.engine_number_purchase import purchase_readiness
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.kyc_routes import _kyc_writer
@@ -44,13 +35,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
-from apps.api.engine.thinnest_numbers import ThinnestNumbers, set_thinnest_numbers
-from apps.api.engine.thinnest_workspace import (
-    trial_agent_in_developer_workspace,
-    workspace_headers,
-)
-from apps.workers import engine_workspaces
 from apps.workers import trials as trial_sweep
 from calevate_shared.engine import CallContext
 from calevate_shared.invisible_text import plain_joins
@@ -216,8 +200,8 @@ async def test_an_account_with_neither_a_trial_nor_a_payment_places_no_test_call
 async def test_a_paid_account_passes_the_account_gate_for_its_own_test_call(
     open_hours: None,
 ) -> None:
-    """After payment the test call is the paid one (D-859); what it needs beyond the dial
-    gate (a moved agent with its own number) is `agents/paid_test_calls`'s."""
+    """After payment the test call is the paid one (D-859); which number it rings from is
+    `agents/paid_test_calls`'s."""
     tenant_id, agent_id = await _trial_tenant()
     await fund_wallet(tenant_id)
     async with tenant_session(tenant_id) as session:
@@ -486,74 +470,30 @@ async def test_a_paused_agent_with_no_engine_agent_is_not_ready(open_hours: None
 # --- the shared number ---------------------------------------------------------------
 
 
-class _Numbers:
-    def __init__(self) -> None:
-        self.row: dict[str, Any] = {
-            "number": TRIAL_NUMBER.removeprefix("+"),
-            "label": None,
-            "source": "rented",
-            "agent": "ag_founder",
-            "since": "2026-10-08T07:15:40Z",
-            "provider": None,
-            "callingAgent": None,
-        }
-        self.patches: list[dict[str, Any]] = []
-        self.refuse = False
+async def test_the_trial_number_is_never_recorded_against_a_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.campaigns import engine_numbers, number_accounts
 
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            return httpx.Response(200, json=self.row)
-        body = json.loads(request.content)
-        self.patches.append(body)
-        if self.refuse:
-            return httpx.Response(409, json={"error": "Turn voice on.", "code": "conflict"})
-        self.row.update(body)
-        return httpx.Response(200, json=self.row)
+    async def committed(_session: Any, key: str) -> str | None:
+        return TRIAL_NUMBER if key == "trial_caller_number" else None
 
-
-@pytest.fixture
-def numbers(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Numbers]:
-    fake = _Numbers()
-    set_thinnest_numbers(
-        ThinnestNumbers(
-            api_key="ta_live_test",
-            client=httpx.AsyncClient(
-                transport=httpx.MockTransport(fake.handler), base_url=BASE_URL
-            ),
-        )
-    )
-    monkeypatch.setattr(get_settings(), "trial_caller_number", TRIAL_NUMBER)
-    yield fake
-    set_thinnest_numbers(None)
-
-
-async def test_lending_sets_nothing_to_answer_and_lends_to_the_agent(numbers: _Numbers) -> None:
-    assert await engine_numbers.lend_trial_line("ag_trial")
-    assert numbers.patches == [{"agent": None, "callingAgent": "ag_trial"}]
-
-
-async def test_a_refused_lend_is_reported_not_placed(numbers: _Numbers) -> None:
-    numbers.refuse = True
-    assert not await engine_numbers.lend_trial_line("ag_trial")
-
-
-async def test_the_trial_number_is_never_recorded_against_a_client(numbers: _Numbers) -> None:
+    monkeypatch.setattr(engine_numbers, "committed_value", committed)
     tenant_id, _ = await _trial_tenant()
     await fund_wallet(tenant_id)
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as refused:
-            await engine_numbers.record_engine_number(
+            await number_accounts.record_held_number(
                 session,
                 tenant_id=tenant_id,
+                provider="bolna",
                 e164=TRIAL_NUMBER,
+                series="standard",
                 direction="inbound",
                 agent_id=None,
                 purpose=None,
             )
-    assert refused.value.code in {
-        "engine_number_is_platform_line",
-        "number_provider_not_on_this_engine",
-    }
+    assert refused.value.code == "engine_number_is_platform_line"
 
 
 async def test_one_test_call_at_a_time_across_every_trial_account() -> None:
@@ -586,45 +526,6 @@ async def test_a_lost_end_ages_out_of_the_line() -> None:
             {"t": tenant_id},
         )
         await agents_service._hold_trial_line(session)
-
-
-async def test_the_adapter_sends_from_and_the_per_call_limit() -> None:
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if request.method == "GET":
-            return httpx.Response(200, json={"id": "ag_1", "greeting": "Idi AI assistant."})
-        return httpx.Response(200, json={"id": "out_1", "status": "ringing"})
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)),
-    )
-    await engine.start_outbound_call(
-        "ag_1",
-        "+919876543210",
-        CallContext(from_e164=TRIAL_NUMBER, max_call_seconds=180, call_id=str(uuid.uuid4())),
-    )
-    call = seen[-1]
-    body = json.loads(call.content)
-    # The trial agent is named and rings from the lent shared number, in our developer
-    # workspace (place-call `agent`, `from`: "its own, or one lent to it for calling").
-    assert body["agent"] == "ag_1"
-    assert body["from"] == TRIAL_NUMBER
-    assert body["overrides"] == {"maxCallSeconds": 180}
-    assert "Thinnest-Workspace" not in call.headers
-
-
-def test_a_trial_agent_may_be_created_in_the_developer_workspace_and_nothing_else() -> None:
-    with pytest.raises(ProblemError):
-        workspace_headers("POST", "/agents", None)
-    with trial_agent_in_developer_workspace():
-        assert workspace_headers("POST", "/agents", None) == {}
-        with pytest.raises(ProblemError):
-            workspace_headers("POST", "/do-not-call", None)
-    with pytest.raises(ProblemError):
-        workspace_headers("POST", "/agents", None)
 
 
 # --- the first payment -----------------------------------------------------------------
@@ -668,26 +569,6 @@ async def test_a_grant_is_not_a_payment() -> None:
         assert await restricting_trial(session, tenant_id=tenant_id) is not None
 
 
-async def test_the_backfill_owes_a_workspace_only_to_paid_accounts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    unpaid, _ = await _trial_tenant()
-    paid, _ = await _trial_tenant()
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    await fund_wallet(paid)
-    queued: list[uuid.UUID] = []
-
-    async def record(session: Any, *, tenant_id: uuid.UUID, reopen: bool = False) -> bool:
-        queued.append(tenant_id)
-        return True
-
-    monkeypatch.setattr(engine_workspaces, "queue_workspace_provisioning", record)
-    monkeypatch.setattr(engine_workspaces, "PROVISION_SWEEP_BUDGET", 10_000)
-    await engine_workspaces.retry_engine_workspaces({})
-    assert paid in queued
-    assert unpaid not in queued
-
-
 async def test_the_sweep_ends_a_trial_whose_minutes_are_used() -> None:
     tenant_id, agent_id = await _trial_tenant(minutes=1)
     await _trial_call_row(tenant_id, agent_id, status="completed", seconds=75)
@@ -704,18 +585,18 @@ async def test_the_sweep_ends_a_trial_whose_minutes_are_used() -> None:
 
 @pytest.fixture
 def platform_numbers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The developer workspace's numbers as `GET /phone-numbers` would list them."""
-    from apps.api.campaigns import engine_numbers as numbers_module
+    """Our own account's numbers on the engine in use, one of them recorded against a client."""
+    from types import SimpleNamespace
+
     from apps.api.ops import trial_number
     from calevate_shared.engine import ProvisionedNumber
 
     held = [TRIAL_NUMBER, "+918045678902"]
 
-    async def listed(workspace: str | None) -> list[ProvisionedNumber]:
-        assert workspace is None, "only the developer workspace is read"
+    async def listed() -> list[ProvisionedNumber]:
         return [
             ProvisionedNumber(
-                e164=e164, provider=None, engine_number_ref=e164[1:], engine_owned=True
+                e164=e164, provider="bolna", engine_number_ref=e164[1:], engine_owned=True
             )
             for e164 in held
         ]
@@ -723,9 +604,10 @@ def platform_numbers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     async def recorded() -> set[str]:
         return {"918045678902"}
 
-    monkeypatch.setattr(numbers_module, "vendor_numbers", listed)
+    engine = SimpleNamespace(name="bolna", list_engine_numbers=listed)
+    monkeypatch.setattr(trial_number, "get_engine", lambda: engine)
     monkeypatch.setattr(trial_number, "recorded_number_digits", recorded)
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
     return held
 
 
@@ -802,18 +684,16 @@ async def test_an_operator_can_run_the_smoke_call_path(
 # --- Studio minutes on a trial (D-727) ----------------------------------------------------
 
 
-async def _on_studio(
-    tenant_id: uuid.UUID, agent_id: uuid.UUID, *, studio: bool = True, key: str = "byok_voice"
-) -> None:
-    """Stamp the agent's live route with a Studio rate key, as a Studio publish does: `byok_voice`,
-    or `byok_llm_voice` once the agent answers on our own model (`own_model_rate_key`)."""
+async def _on_studio(tenant_id: uuid.UUID, agent_id: uuid.UUID, *, studio: bool = True) -> None:
+    """Stamp the agent's live route with the Studio rate key, as a Studio publish does, or the
+    Clear one."""
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
                 "UPDATE engine_agent_routes SET engine_rate_key = :key "
                 "WHERE agent_id = :aid AND active"
             ),
-            {"key": key if studio else None, "aid": agent_id},
+            {"key": BYOK_LLM_VOICE_RATE_KEY if studio else CLEAR_RATE_KEY, "aid": agent_id},
         )
 
 
@@ -857,11 +737,12 @@ async def test_a_clear_test_call_is_not_counted_against_studio_by_another_route_
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, engine_rate_key, created_at, updated_at) VALUES (:e, :r, :t, :a, true, "
-                "'byok_voice', now(), now())"
+                ":studio, now(), now())"
             ),
             {
                 "e": get_settings().engine,
                 "r": f"copy_{uuid.uuid4().hex}",
+                "studio": BYOK_LLM_VOICE_RATE_KEY,
                 "t": tenant_id,
                 "a": agent_id,
             },
@@ -893,7 +774,7 @@ async def test_the_studio_limit_holds_for_an_agent_on_the_engine_not_in_use(
     """Agents move one at a time (D-1097), and each dials on the engine it is on."""
     monkeypatch.setattr(get_settings(), "trial_studio_minutes", 1)
     tenant_id, agent_id = await _trial_tenant()
-    await _on_studio(tenant_id, agent_id, key="byok_llm_voice")
+    await _on_studio(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE engine_agent_routes SET engine = 'pipecat' WHERE agent_id = :a"),
@@ -910,13 +791,12 @@ async def test_the_studio_limit_holds_for_an_agent_on_the_engine_not_in_use(
     assert await _refusal(tenant_id, agent_id) == "trial_studio_minutes_used"
 
 
-@pytest.mark.parametrize("key", ["byok_voice", "byok_llm_voice"])
 async def test_studio_test_calls_stop_at_the_trials_studio_minutes(
-    monkeypatch: pytest.MonkeyPatch, key: str
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "trial_studio_minutes", 2)
     tenant_id, agent_id = await _trial_tenant()
-    await _on_studio(tenant_id, agent_id, key=key)
+    await _on_studio(tenant_id, agent_id)
     await _trial_call_row(tenant_id, agent_id, status="completed", seconds=60)
     assert await _refusal(tenant_id, agent_id) is None
     await _trial_call_row(tenant_id, agent_id, status="completed", seconds=60)
@@ -972,11 +852,7 @@ async def test_a_studio_test_call_is_cut_at_the_studio_minutes_left(
     await _on_studio(tenant_id, agent_id, studio=studio)
     await _trial_call_row(tenant_id, agent_id, status="completed", seconds=used_s)
 
-    async def _lent(*_: Any, **__: Any) -> None:
-        return None
-
     recorder = _DialRecorder(agents_service.get_engine())
-    monkeypatch.setattr(agents_service, "_lend_trial_line", _lent)
     monkeypatch.setattr(agents_service, "get_engine", lambda: recorder)
     try:
         async with tenant_session(tenant_id) as session:
@@ -997,11 +873,7 @@ async def test_a_studio_test_call_is_cut_at_the_studio_minutes_left(
 async def _trial_dial_context(
     monkeypatch: pytest.MonkeyPatch, tenant_id: uuid.UUID, agent_id: uuid.UUID
 ) -> CallContext:
-    async def _lent(*_: Any, **__: Any) -> None:
-        return None
-
     recorder = _DialRecorder(agents_service.get_engine())
-    monkeypatch.setattr(agents_service, "_lend_trial_line", _lent)
     monkeypatch.setattr(agents_service, "get_engine", lambda: recorder)
     try:
         async with tenant_session(tenant_id) as session:
@@ -1094,29 +966,6 @@ def test_the_test_call_line_is_the_language_line_then_the_notices() -> None:
         )
         is None
     )
-
-
-async def test_the_adapter_speaks_the_dials_own_first_words_and_falls_back_when_too_long() -> None:
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if request.method == "GET":
-            return httpx.Response(200, json={"id": "ag_1", "greeting": "Thanks for calling."})
-        return httpx.Response(200, json={"id": "out_1", "status": "ringing"})
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)),
-    )
-    await engine.start_outbound_call(
-        "ag_1", "+919876543210", CallContext(opening="Hello, this is Anjali. Good time?")
-    )
-    assert [r.method for r in seen] == ["POST"]
-    assert json.loads(seen[-1].content)["purpose"] == "Hello, this is Anjali. Good time?"
-    seen.clear()
-    await engine.start_outbound_call("ag_1", "+919876543210", CallContext(opening="x" * 301))
-    assert json.loads(seen[-1].content)["purpose"] == "Thanks for calling."
 
 
 async def test_metered_studio_minutes_count_after_the_agent_moves_to_clear(
@@ -1244,7 +1093,7 @@ async def test_a_trial_dial_on_a_capped_engine_holds_an_engine_line_and_no_accou
     async def _account_line(_session: Any, **_: Any) -> None:
         held.append("account")
 
-    async def _clear(_origin: Any) -> None:
+    async def _clear() -> None:
         return None
 
     monkeypatch.setattr(agents_service, "engine_concurrency_cap", lambda: 5)

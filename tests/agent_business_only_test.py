@@ -1,14 +1,14 @@
 """'Just the business': the agent page tries an agent with no job's script (founder, 16 Nov 2026).
 
 An agent is staff with no script of its own; its words are written on an Inbound line or a
-campaign. Try it on the agent page tries it on "just the business" through its developer-
-workspace test copy, composed from the company training and the knowledge with every platform
-layer around it (`agents/business_only`), or links to a job's own test call. The agent's jobs
-are read for that list, for the Overview's "Give it a job" step and for the readiness score.
+campaign. Try it on the agent page tries it on "just the business" through its test copy,
+composed from the company training and the knowledge with every platform layer around it
+(`agents/business_only`), or links to a job's own test call. The agent's jobs are read for that
+list, for the Overview's "Give it a job" step and for the readiness score.
 
 Driven through the real paths on the shared fake engine: `publish_agent(onto_test_copy=True,
-business_only=True)`, `kb.service._publish_config`, `try_chat.send`, `place_trial_call`, the
-copies sweep, `GET /v1/agents/{id}/jobs` and `POST /v1/agents`.
+business_only=True)`, `kb.service._publish_config`, `try_chat.send`, `place_trial_call`,
+`GET /v1/agents/{id}/jobs` and `POST /v1/agents`.
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.kb import service as kb_service
 from apps.api.main import app
 from apps.api.teach import try_chat
-from apps.workers import agent_moves
 from calevate_shared.call_script import CallScript, compile_call_script
 from calevate_shared.engine import (
     CONFIDENTIALITY_MARKER,
@@ -232,62 +231,8 @@ async def test_a_business_call_rings_through_the_copy_on_the_shared_line(
             business=True,
         )
     assert placed.status == "queued", placed
-    assert asked == [
-        {"tenant_id": tenant_id, "agent_id": agent_id, "business": True, "in_client": False}
-    ]
-    assert line.lent_to == ["fakeagent_business_copy"]
-
-
-async def test_the_sweep_keeps_a_business_copy_once_the_client_has_a_number(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, _slug, _token = await _make_tenant()
-    retired: list[str] = []
-    async with tenant_session(tenant_id) as session:
-        agents = [
-            UUID(str(a))
-            for a in (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalars()
-        ]
-        second = await _second_agent(session, tenant_id)
-        # A copy kept for paid test calls is of an agent still holding an engine agent of its
-        # own; one that holds none is tried only through its copy (D-1019).
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = :r WHERE id = :a"),
-            {"r": f"ag_own_{uuid.uuid4().hex}@org_own", "a": agents[0]},
-        )
-        kept_for_calls, business_copy = (
-            f"ref_agent_{uuid.uuid4().hex}",
-            f"ref_biz_{uuid.uuid4().hex}",
-        )
-        for agent_id, ref, business in (
-            (agents[0], kept_for_calls, False),
-            (second, business_copy, True),
-        ):
-            await session.execute(
-                text(
-                    "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, "
-                    "business_only) VALUES (:i, :t, :a, :r, :b)"
-                ),
-                {"i": uuid7(), "t": tenant_id, "a": agent_id, "r": ref, "b": business},
-            )
-
-        async def _retire(_session: Any, *, ref: str, **_k: Any) -> None:
-            retired.append(ref)
-
-        import apps.api.agents.service as agents_service
-
-        monkeypatch.setattr(agents_service, "retire_engine_agent", _retire)
-        monkeypatch.setattr(agent_moves, "_OWN_NUMBERS_SQL", "SELECT 'num@org_own'")
-        await agent_moves._retire_test_copies(session, tenant_id=tenant_id, workspace="org_own")
-    assert retired == [kept_for_calls]
-
-
-async def _second_agent(session: Any, tenant_id: UUID) -> UUID:
-    from apps.api.agents import lifecycle
-
-    return await lifecycle.create_agent(
-        session, tenant_id=tenant_id, name="Second", direction="both", language_primary="en-IN"
-    )
+    assert asked == [{"tenant_id": tenant_id, "agent_id": agent_id, "business": True}]
+    assert line.shared_dials == ["fakeagent_business_copy"]
 
 
 # --- the agent's jobs -------------------------------------------------------------------
@@ -463,7 +408,7 @@ async def test_a_new_agent_with_no_script_is_published_inside_every_platform_lay
     assert "--- HOW TO SPEAK ---" in composed
 
 
-# --- the copy under a live test call, and copies of accounts with no workspace -------------
+# --- the copy under a live test call ----------------------------------------------------
 
 
 async def _live_test_call(tenant_id: UUID, agent_id: UUID) -> None:
@@ -559,42 +504,3 @@ async def test_the_business_copy_says_every_notice_switched_on_in_its_first_word
         said=said_notices(cfg.system_prompt, business=cfg.business),
     )
     assert "--- HOW TO SPEAK ---" in compose_engine_prompt(cfg)
-
-
-async def test_an_idle_copy_of_an_account_with_no_workspace_is_retired(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, _slug, _token = await _make_tenant()
-    idle, fresh = f"ref_idle_{uuid.uuid4().hex}", f"ref_fresh_{uuid.uuid4().hex}"
-    async with tenant_session(tenant_id) as session:
-        first = UUID(str((await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar()))
-        second = await _second_agent(session, tenant_id)
-        for agent_id, ref, days in ((first, idle, 60), (second, fresh, 0)):
-            await session.execute(
-                text(
-                    "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, "
-                    "business_only, last_used_at) VALUES (:i, :t, :a, :r, true, "
-                    "now() - make_interval(days => :d))"
-                ),
-                {"i": uuid7(), "t": tenant_id, "a": agent_id, "r": ref, "d": days},
-            )
-            await session.execute(
-                text(
-                    "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
-                    "agent_id, active, created_at, updated_at) VALUES (:e, :r, :t, :a, true, "
-                    "now(), now())"
-                ),
-                {"e": get_engine().name, "r": ref, "t": tenant_id, "a": agent_id},
-            )
-    retired: list[str] = []
-
-    async def _retire(_session: Any, *, ref: str, **_k: Any) -> None:
-        retired.append(ref)
-
-    import apps.api.agents.service as agents_service
-
-    monkeypatch.setattr(agents_service, "retire_engine_agent", _retire)
-    monkeypatch.setattr(agent_moves, "engine_has_workspaces", lambda: True)
-    await agent_moves.sweep_agent_moves({})
-    assert idle in retired
-    assert fresh not in retired

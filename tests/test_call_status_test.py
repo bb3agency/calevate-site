@@ -12,7 +12,6 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import test_call_reads, trial_calls
-from apps.api.campaigns import engine_numbers
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.trial_access import ist_day_start
 from apps.api.core.context import Principal
@@ -37,11 +36,6 @@ async def placing(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[list[UUID]]:
     monkeypatch.setattr(trial_calls, "trial_calling_ready", lambda: True)
     monkeypatch.setattr(get_settings(), "trial_caller_number", TRIAL_NUMBER)
     monkeypatch.setattr(compliance_service, "within_calling_hours", lambda *a, **k: True)
-
-    async def _lend(agent_ref: str) -> bool:
-        return True
-
-    monkeypatch.setattr(engine_numbers, "lend_trial_line", _lend)
     yield tenants
     # The trial line is platform-wide: end every test call placed here.
     for tenant_id in tenants:
