@@ -27,15 +27,4 @@ hot-linked. Trademarks remain their owners'.
 | `claude-color.svg` | `icons/claude-color.svg` | Anthropic (Claude) | `a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364` |
 | `xai.svg` | `icons/xai.svg` | xAI (Grok) | `89eb7de9f0d02a41cfecd9109e253d7fd3529e27467dee4254faa67f3ac21451` |
 
-## Makers not in LobeHub's set
-
-| File | Source | Maker | SHA-256 |
-| --- | --- | --- | --- |
-| `thinnestai.png` | https://www.thinnest.ai/icon.png (the site icon its homepage links in `<link rel="icon">`), 32×37 PNG, read 11 Oct 2026 | ThinnestAI (Prana models) | `c34c1da586c4b375e79e70df3768f4a9e3eb0eb74f1594307568ffbc67f5e139` |
-
-ThinnestAI publishes no brand page or logo licence (`/brand`, `/press` and `/media-kit` return
-404). Its Terms of Service s.8 (https://www.thinnest.ai/legal/terms, read 11 Oct 2026) say its
-branding is owned by Thinnest. We use the mark only to identify the maker of its own models on
-our internal operator console, unaltered.
-
 Replace a file only from the same kind of source, and update its row and hash here.

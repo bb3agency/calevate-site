@@ -18,7 +18,6 @@ export interface ModelMaker {
 }
 
 const MAKERS: readonly { pattern: RegExp; maker: ModelMaker }[] = [
-  { pattern: /\bprana\b/i, maker: { name: "ThinnestAI", src: "/brand/models/thinnestai.png" } },
   { pattern: /\bgpt|\bo[134]\b|\bopenai\b/i, maker: { name: "OpenAI", src: "/brand/models/openai.svg" } },
   { pattern: /\bgemini\b|\bgemma\b/i, maker: { name: "Google", src: "/brand/models/gemini-color.svg" } },
   { pattern: /\bqwen\b/i, maker: { name: "Qwen", src: "/brand/models/qwen-color.svg" } },

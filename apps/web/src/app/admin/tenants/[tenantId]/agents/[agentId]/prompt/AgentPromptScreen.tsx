@@ -245,7 +245,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
               );
             case "model":
               return (
-                <ModelPanel tenantId={tenantId} slug={slug} agent={agent} write={write} />
+                <ModelPanel tenantId={tenantId} />
               );
             case "limits":
               return (
