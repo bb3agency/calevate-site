@@ -745,7 +745,7 @@ components_for_paths() {
       # inbox claim. The set is ALLOWED_APPS_MODULES in
       # tests/voice_runtime_import_surface_test.py; tests/deploy_swap_gates_test.py asks this
       # function about every module in it.
-      apps/api/__init__.py|apps/api/db/__init__.py|apps/api/db/base.py|apps/api/db/result.py|apps/api/db/session.py|apps/api/reliability/__init__.py|apps/api/reliability/service.py|apps/api/reliability/engine_intake_keys.py|apps/api/reliability/call_claims.py|apps/api/reliability/held_callers.py|apps/api/reliability/loop_reading.py|apps/api/reliability/untaken_callers.py)
+      apps/api/__init__.py|apps/api/db/__init__.py|apps/api/db/base.py|apps/api/db/result.py|apps/api/db/session.py|apps/api/reliability/__init__.py|apps/api/reliability/service.py|apps/api/reliability/engine_intake_keys.py|apps/api/reliability/call_claims.py|apps/api/reliability/held_callers.py|apps/api/reliability/loop_reading.py|apps/api/reliability/untaken_callers.py|apps/api/reliability/carrier_signing.py)
         hit[api]=1; hit[voice-runtime]=1; hit[workers]=1; hit[workers-bulk]=1 ;;
       apps/voice-runtime/*)
         hit[voice-runtime]=1 ;;

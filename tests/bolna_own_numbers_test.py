@@ -11,13 +11,13 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator
-from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.billing.number_rental import add_months, today_ist
 from apps.api.campaigns import new_number_papers
 from apps.api.campaigns.engine_number_purchase import (
     PurchaseReadiness,
@@ -245,16 +245,16 @@ async def test_the_number_is_recorded_at_our_cost_and_its_rent_renews_through_th
     assert str(row[4]).startswith("bolna:")
     assert cost == 1, "this month's cost to us is metered at purchase"
 
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE phone_numbers SET created_at = created_at - :age WHERE id = :id"),
-            {"age": timedelta(days=40), "id": bought.number_id},
-        )
+    # The renewal tick runs on the number's next renewal date. Moving `created_at` back
+    # instead would move the anchor, and early in a month the period then falls in the
+    # month the purchase already paid for.
+    next_renewal = add_months(today_ist(), 1)
 
     async def only_this_client() -> list[UUID]:
         return [tenant_id]
 
     monkeypatch.setattr(number_rental, "_directory", only_this_client)
+    monkeypatch.setattr(number_rental, "today_ist", lambda: next_renewal)
     after_first = await _balance(tenant_id)
     assert "charged" in await number_rental.renew_number_rentals({})
     assert await _balance(tenant_id) == after_first - price

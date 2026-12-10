@@ -3093,6 +3093,7 @@ class _NumberReleaseArgs(BaseModel):
 async def _plan_number_release(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
+    from apps.api.campaigns.bolna_own_numbers import bought_by_client
     from apps.api.campaigns.last_number import refuse_last_number
     from apps.workers.redaction import redact
 
@@ -3100,10 +3101,7 @@ async def _plan_number_release(
 
     row = (
         await session.execute(
-            text(
-                "SELECT e164, released_at IS NOT NULL, engine_number_ref, provider "
-                "FROM phone_numbers WHERE id = :nid"
-            ),
+            text("SELECT e164, released_at IS NOT NULL FROM phone_numbers WHERE id = :nid"),
             {"nid": parsed.number_id},
         )
     ).first()
@@ -3114,9 +3112,10 @@ async def _plan_number_release(
             "that number is already released; tell the person, and do not propose it again",
             plain="That number is already released.",
         )
-    # A number with no engine handle was recorded by hand for the account, and only support
-    # gives it back; asked before the card so the person is not refused after confirming.
-    if not row[2]:
+    # `release_engine_number`'s own rule, asked before the card: a client gives up only a
+    # number it bought itself, and one an operator gave it is support's to take back. Asked
+    # after the confirm instead, the person is refused with "not found" for a card they agreed.
+    if parsed.number_id not in await bought_by_client(session):
         raise WriteRefusedError(
             "this number is held for the account by the platform and only support can "
             "release it; tell the person to contact support, and do not propose it again",

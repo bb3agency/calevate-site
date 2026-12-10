@@ -263,7 +263,7 @@ async def _signed_by_plivo(request: Request) -> bool:
             kind="dependency",
             code="carrier_signing_unavailable",
             title="Requests cannot be checked",
-            detail="This request cannot be checked right now.",
+            detail="Calls cannot be taken right now. Try again in a minute.",
             status=503,
         )
     base = urlsplit(get_settings().webhook_base_url)

@@ -37,8 +37,6 @@ KNOWN_RESPONSE_OFFENDERS: frozenset[str] = frozenset(
         "apps.api.ops.reply_times.SlowCall",
         "apps.api.ops.reply_times.TierReplyTimes",
         "apps.api.ops.reply_times.TurnSplit",
-        "apps.api.ops.routes.KbOrphanReportOut",
-        "apps.api.ops.routes.KbOrphanRowOut",
     }
 )
 

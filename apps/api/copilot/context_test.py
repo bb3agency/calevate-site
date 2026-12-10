@@ -93,7 +93,7 @@ def test_the_account_standing_is_stated_not_inferred() -> None:
     assert (
         '<account lifecycle="active" kyc="verified" kyc_path="manual" '
         'no_cold_calls_pledge="accepted" trial="active" paid="no" '
-        'voice_workspace="not_provisioned" owner_joined="yes" '
+        'owner_joined="yes" '
         'business_profile_missing="nothing"/>'
     ) in rendered
     assert not redact(rendered).changed
