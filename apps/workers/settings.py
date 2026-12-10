@@ -275,6 +275,7 @@ from apps.workers.maintenance import (
     maintenance_tick,
     notify_maintenance,
 )
+from apps.workers.moved_engine_agents import retire_moved_engine_agent
 from apps.workers.new_numbers import CHECK_MINUTES as NUMBER_APPLICATION_MINUTES
 from apps.workers.new_numbers import check_number_applications, notify_new_number
 from apps.workers.notifications import (
@@ -553,6 +554,10 @@ FUNCTIONS: list[Any] = [
         move_agents_to_engine,
         move_agent_to_engine,
         refresh_left_engine_agent,
+        # An engine agent nothing of ours uses any more, deleted once no call needs it: owed by
+        # a publish that recreated it, a holder or test copy given back, and an engine switch
+        # (`agents/service.RETIRE_MOVED_AGENT_JOB`).
+        retire_moved_engine_agent,
         # A stopped client's rented numbers held, resumed or released, and the owner told
         # (D-860), from the outbox (`campaigns/number_holds.queue_hold_settlement`).
         settle_number_holds,
@@ -2103,7 +2108,6 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "reconcile_engine_charges",
         "reconcile_engine_webhooks",
         "remove_engine_dnc",
-        "retire_moved_engine_agent",
         "retry_engine_workspaces",
         "submit_engine_business_details",
         "sweep_agent_moves",

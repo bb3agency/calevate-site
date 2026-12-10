@@ -30,7 +30,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
-from apps.workers import engine_workspaces as jobs
+from apps.workers import moved_engine_agents as jobs
 from apps.workers.campaign_engine_agents import (
     _IDLE_LINE_HOLDERS_SQL,
     TEST_HOLDER_IDLE,
