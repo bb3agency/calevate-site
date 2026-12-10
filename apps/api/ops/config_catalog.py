@@ -1408,6 +1408,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Its calls, recordings and charges are kept; its list of people and its "
         "materials are deleted. Turn this off before launch.",
     ),
+    "engine_recording_keep_days": _m(
+        "compliance",
+        "checks",
+        "Days the voice platform keeps a call's recording",
+        "A call whose recording we have not copied is flagged as at risk before this many days.",
+        details="The platform does not publish this. Set it from its written answer.",
+    ),
     "pe_verification_max_age_days": _m(
         "compliance",
         "checks",
@@ -2278,6 +2285,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "db_statement_timeout_ms": ControlHint(kind="duration", unit="milliseconds"),
     "maintenance_notice_lead_hours": ControlHint(unit="hours"),
     "campaign_consent_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
+    "engine_recording_keep_days": ControlHint(unit="days"),
     "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "a2p_declaration_enforced_from": ControlHint(kind="date", help="A day in IST."),
     "self_serve_trial_days": ControlHint(unit="days"),

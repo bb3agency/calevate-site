@@ -2,7 +2,8 @@
 
 We keep our own copy of every call recording for the TRAI 90-day floor
 (docs/SECURITY-COMPLIANCE.md). A copy we never made cannot be made once the voice platform has
-deleted its own, and how long Bolna keeps one is not documented (`PLAN_FLOOR_DAYS`).
+deleted its own, and how long Bolna keeps one is not documented, so an operator sets it
+(`engine_recording_keep_days`).
 
 The pipeline alarms on the failures it sees (`recording_copy_failed`, `recording_source_gone`)
 and arq's exhausted ladder raises `job_retries_exhausted`, but none of those fires for a call
@@ -61,12 +62,6 @@ log = get_logger(__name__)
 #: `tests/recording_watch_test.py` pins it against those numbers.
 COPY_GRACE: Final = timedelta(hours=2)
 
-#: How long after a call its missing copy is counted down to, standing in for the platform's
-#: own deletion. How long Bolna keeps a call's recording is UNKNOWN: its documentation
-#: (bolna-findings/snapshots/2026-12-02) states no retention, so this is our horizon, not a
-#: vendor figure. Our own loop's recordings are ours from the start.
-PLAN_FLOOR_DAYS: Final = 30
-
 #: The sweep's minute past the hour: one no other cron fires on.
 RECORDING_WATCH_MINUTE: Final = 51
 
@@ -115,7 +110,7 @@ PAST_DELETION_DAYS: Final = 3
 #: * `engine_content_deleted_at`: the platform has said this call's content is gone.
 #: * `erased_subject_ref`, or a whole-engagement erasure on file: the pointer is null because
 #:   an erasure cleared it, not because a copy is missing.
-#: * The platform's deletion is taken as `PLAN_FLOOR_DAYS` after the call. The clock is
+#: * The platform's deletion is taken as `engine_recording_keep_days` after the call. The clock is
 #:   `workers/retention._call_clock`'s.
 _MISSING_SQL: Final = """
 WITH missing AS (
@@ -156,7 +151,7 @@ async def missing_copies(session: AsyncSession, *, now: datetime) -> list[Missin
         await session.execute(
             text(_MISSING_SQL),
             {
-                "plan_floor": PLAN_FLOOR_DAYS,
+                "plan_floor": settings.engine_recording_keep_days,
                 "own_runtime_refs": f"{PIPECAT_REF_PREFIX}:%",
                 "settled_before": now - COPY_GRACE,
                 "past_days": PAST_DELETION_DAYS,
@@ -437,7 +432,6 @@ __all__ = [
     "AT_RISK_IDS_NAMED",
     "COPY_GRACE",
     "PAST_DELETION_DAYS",
-    "PLAN_FLOOR_DAYS",
     "RECOPY_JOB",
     "RECOPY_PER_SWEEP",
     "RECORDING_WATCH_MINUTE",

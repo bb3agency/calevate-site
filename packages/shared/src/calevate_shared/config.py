@@ -774,6 +774,11 @@ class Settings(BaseSettings):
     #: A caller who names a call-back day but no time is offered this call's own time of day
     #: on that day, rounded up to this many minutes (`calling_window.offer_on_day`, D-1088).
     callback_offer_round_minutes: int = Field(default=30, ge=1, le=60)
+    #: How many days after a call the engine is taken to keep its recording, the deadline a
+    #: missing copy of ours is counted down to (`workers/recording_watch`). Bolna's
+    #: documentation states no retention (bolna-findings/snapshots/2026-12-02), so this is
+    #: an operator's figure, set from Bolna's written answer once there is one.
+    engine_recording_keep_days: int = Field(default=30, ge=1, le=3650)
     #: The name of the agent a new account starts with: the free trial's agent and the paid
     #: tiers' starter agent (founder, 16 Nov 2026; `agents/default_agent`). No full stop or
     #: line break, so `first_run/names.identity_with_name` can find it again in the script.
