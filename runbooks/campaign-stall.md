@@ -372,7 +372,7 @@ campaign before any tenant dialled:
 | `truthful_answer_drift` / `disclosure_not_said` | non-terminal — the agent's live engine prompt or opening lost a disclosure; republish the agent (`agent-engine-drift.md`) |
 | `outbound_pledge_missing` / `outbound_pledge_outdated` | non-terminal — the owner has not accepted the current no-cold-calls pledge (D-692) |
 | `payment_dispute` / `platform_fee_overdue` | non-terminal — outbound held on an open dispute or an unpaid platform fee (`topup-payments.md`) |
-| `trial_campaigns_unavailable` / `trial_ended` / `trial_minutes_used` / `trial_daily_cap` | non-terminal — a free-trial account; campaigns open after the first payment (`trial-calling.md`) |
+| `trial_campaigns_unavailable` / `trial_ended` / `trial_minutes_used` / `trial_daily_cap` | non-terminal — a free-trial account; campaigns open after the first payment |
 | `call_lines_busy` | non-terminal — the account's own calls-at-once are all in use (`organizations.call_lines`) |
 | `a2p_declaration_missing` / `a2p_declaration_not_yet_effective` / `a2p_number_undeclared` | non-terminal — the calling number is not on the account's effective declaration (D-941) |
 | `campaign_not_running` / `campaign_window_closed` | non-terminal — the campaign itself was paused/cancelled, or its own narrowed window closed mid-batch |
