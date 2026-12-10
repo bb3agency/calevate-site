@@ -10,8 +10,8 @@ network call.
 - **Outbox** makes side effects survive a crash: the row is written in the SAME
   transaction as the domain write, so "lead created but notification lost" cannot
   happen. A separate dispatcher publishes it.
-- **Inbox** dedupes provider events. An engine may deliver one event more than once
-  (ThinnestAI retries, `signed_intake`), so this is where an event becomes a single unit
+- **Inbox** dedupes provider events. An engine or a carrier may deliver one event more than
+  once, so this is where an event becomes a single unit
   of work.
 """
 

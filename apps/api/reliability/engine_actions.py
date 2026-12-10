@@ -60,13 +60,11 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.session import tenant_session
 from apps.api.engine.hosted_platform import OWN_KNOWLEDGE_TOOL, hosted_agent_limits
+from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
 from apps.api.engine.in_call_client import InCallClient, WritesActionsTogether, in_call_client
-from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.team_alerts import service as team_alerts
 
 log = get_logger(__name__)
-
-THINNEST: Final = "thinnest"
 
 #: Engines whose in-call tools are requests to our API: every engine that runs real calls.
 #: `fake` runs none.
@@ -78,11 +76,8 @@ ACTION_ENGINES: Final = frozenset(SELECTABLE_ENGINES) - {"fake"}
 ACTIONS_PATH: Final = "/v1/worker/engine-actions"
 AGENT_QUERY_PARAM: Final = "agent"
 
-#: Tool leaf -> the action name the model sees. Names are the vendor's pattern
-#: `^[a-z][a-z0-9_]{2,39}$` (create-action.md:412) and must not read as one of the agent's
-#: built-in tools (`thinnest_actions.clashes_with_built_in`). The vendor refused the earlier
-#: set on 10 Oct 2026 without naming the clash, so every name here is far from every
-#: built-in id.
+#: Tool leaf -> the action name the model sees, `^[a-z][a-z0-9_]{2,39}$`
+#: (`in_call_actions.action_problems`).
 OPT_OUT: Final = "opt-out"
 CALLBACK: Final = "callback"
 CALLBACK_CANCEL: Final = "callback-cancel"
@@ -95,7 +90,7 @@ ACTION_NAMES: Final[dict[str, str]] = {
     HANDOFF: "connect_to_staff_member",
 }
 #: The search of the business's knowledge. Apart from the set above because only an engine
-#: with no search of its own is given it, and on ThinnestAI the name is the built-in one's.
+#: with no search of its own is given it.
 KNOWLEDGE_ACTION_NAME: Final = OWN_KNOWLEDGE_TOOL
 #: The names registered before 10 Oct 2026. An agent published under them may still hold
 #: them, so publishing and retiring remove them as ours.
@@ -325,9 +320,9 @@ def _param_description(tool: LoadedTool, name: str, description: str) -> str:
 async def client_definitions(
     session: AsyncSession, engine: str, engine_agent_ref: str, agent_id: UUID
 ) -> tuple[ActionDefinition, ...]:
-    """The client's live during-call actions as vendor actions on THIS agent, in the agent's
-    own workspace (its handle carries it, D-693). Only the agent-filled parameters are
-    declared; static and call values are applied by our executor."""
+    """The client's live during-call actions as vendor actions on THIS agent. Only the
+    agent-filled parameters are declared; static and call values are applied by our
+    executor."""
     tools = await in_call_tools(session, agent_id=agent_id)
     # An inbound line's engine agent (D-997) carries the agent's actions less the ones the
     # line switched off, as its config's `action_tools` does; the route names the line.
@@ -453,8 +448,8 @@ async def _sync_one(session: AsyncSession, *, agent_id: UUID, engine: str, ref: 
         )
         return "deferred"
     except Exception as exc:
-        # Not only our own refusals: a transport error, a vendor answer we cannot read or a
-        # workspace guard would otherwise turn a saved action into a 500 the client retries.
+        # Not only our own refusals: a transport error or a vendor answer we cannot read
+        # would otherwise turn a saved action into a 500 the client retries.
         log.exception(
             "client_actions_sync_failed",
             extra={"agent_id": str(agent_id), "error": type(exc).__name__},

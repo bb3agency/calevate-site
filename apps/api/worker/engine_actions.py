@@ -15,16 +15,13 @@ AUTHENTICATION, before anything is parsed. The action carries `X-Agent-Secret`, 
 minted per vendor agent and hold sealed on its `engine_agent_routes` row. The url names the
 vendor agent (`?agent=`), which selects the secret; the header is compared in constant
 time. Unknown agent, a retired route with no call named, no secret held and a wrong header all
-answer the same 401 (agent/custom-api.md:127-134).
+answer the same 401.
 
 WHICH CALL. The engine names it, never the caller:
 
-* ThinnestAI sends the `X-Call-Id` header and fills our body template's `{{call.id}}`;
-  "so a caller cannot talk the agent into sending a different one"
-  (snapshots/2026-10-08/pages/agent/custom-api.md:84-119).
 * Bolna fills the body's `call_id` and puts the running call's own id over whatever the model
   wrote (`engine/bolna_actions`).
-* Our own loop sends either.
+* Our own loop sends the `X-Call-Id` header, the body's `call_id`, or both.
 
 So a call is identified when:
 
@@ -43,29 +40,17 @@ arrive, so a minimal `in_progress` row is inserted under the vendor's call id, w
 post-call upsert (`workers/pipeline._upsert_call_row`, `ON CONFLICT (engine_call_id)`)
 then completes rather than duplicates.
 
-A TEST CHAT writes nothing. Every action request from ThinnestAI's test chat carries
-`X-Test-Chat: true` and no `X-Call-Id` (ThinnestAI email of 12 Oct 2026, VENDOR-STATED), so a
-marked request is answered as the action succeeding, with a `*_in_test` status, and nothing
-is written: no DNC entry, no call-back, no cancellation, no hand-over and no client action
-(founder decision F6, 12 Oct 2026). A call-back is first put through the real tool's
-refusals and read-back, and a client action answers that it has no result, so a test never
-hears a success a real call would not. The marker wins over a call id, because writing nothing is
-the safe reading of a request that says it is a test, with one exception: an opt-out that
-names a call is acted on as a real one. Dropping a real caller's do-not-call request is the
-failure that cannot be undone (a wrongly added number is restored from the DNC screen), and a
-test chat names no call. A request with neither the marker nor a
-call keeps the older rule: an opt-out while the owner is testing the agent
-(`agents/test_window`) answers as recorded and writes nothing, and anything else is answered
-as not matched.
+A request that names no call while the owner is testing the agent (`agents/test_window`)
+writes nothing: an opt-out answers as recorded, and anything else is answered as not matched.
 
 ONCE PER CALL. A turn the platform re-runs on its backup model can call the same tool again
 (`reliability/in_call_once.py`), so each tool runs once per call and per
 `MEANINGFUL_ARGUMENTS`; a repeat answers with the first answer.
 
 RESPONSES are the smallest object the agent can act on — `status`, `say`, and the booked
-time on a call-back — because what an action returns may be read aloud (custom-api.md:151-
-163). "No such call" and "number does not match" are one answer. HARD RULE 6: ids, states
-and outcome words in logs; never the number, never the caller's words.
+time on a call-back — because what an action returns may be read aloud. "No such call" and
+"number does not match" are one answer. HARD RULE 6: ids, states and outcome words in logs;
+never the number, never the caller's words.
 """
 
 from __future__ import annotations
@@ -79,13 +64,11 @@ from typing import Annotated, Any, Final, cast
 from uuid import UUID
 
 from calevate_shared.config import EngineName, source_addresses
-from calevate_shared.engine_scope import scope_of
 from calevate_shared.worker_api import (
     MAX_IDENTIFIER,
     MAX_TOOL_TEXT,
     CallbackBookIn,
     CallbackCancelIn,
-    CallbackToolOut,
     CallerIdentityIn,
     HandoffToolIn,
     OptOutToolIn,
@@ -106,13 +89,13 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.in_call_client import InCallClient, in_call_client
-from apps.api.engine.thinnest_actions import (
+from apps.api.engine.in_call_actions import (
     CALL_ID_FIELD,
     CALL_ID_HEADER,
     SECRET_HEADER,
     LiveCall,
 )
+from apps.api.engine.in_call_client import InCallClient, in_call_client
 from apps.api.forwarding.service import published_numbers
 from apps.api.forwarding.testing import classify_caller
 from apps.api.ingest.service import normalize_phone
@@ -125,7 +108,6 @@ from apps.api.reliability.engine_actions import (
     HANDOFF,
     KNOWLEDGE,
     OPT_OUT,
-    THINNEST,
     open_action_secret,
 )
 from apps.api.reliability.in_call_once import Family, once_per_call
@@ -135,8 +117,6 @@ from apps.api.worker.in_call_tools import (
     CallLocator,
     ToolCall,
     book_callback_for,
-    callback_before_booking,
-    callback_booked_say,
     cancel_callback_for,
     record_opt_out_for,
     request_handoff_unplaced,
@@ -162,40 +142,6 @@ NOT_MATCHED_SAY: Final = (
 )
 #: The opt-out's answer inside a test chat: nothing written, the agent told it was done.
 TEST_CHAT_OPT_OUT_STATUS: Final = "recorded_in_test"
-
-#: The header ThinnestAI adds to every action request made from a test chat (email of
-#: 12 Oct 2026, VENDOR-STATED); its value is the string "true".
-TEST_CHAT_HEADER: Final = "X-Test-Chat"
-
-#: Per platform tool, the answer a test chat gets: what the tool's success tells the agent,
-#: so the owner hears what a caller would, and a status that says nothing was written. The
-#: call-back is not here: it answers through `in_call_tools.callback_before_booking`, so a
-#: test hears the trial refusal and the read-back a real call would.
-TEST_CHAT_ANSWERS: Final[dict[str, tuple[str, str]]] = {
-    OPT_OUT: (TEST_CHAT_OPT_OUT_STATUS, OPTOUT_DONE_SAY),
-    CALLBACK_CANCEL: ("cancelled_in_test", "Tell the caller we will not ring them back."),
-    HANDOFF: (
-        "handover_in_test",
-        "This is a test, so nobody was contacted. Tell the person testing that on a real "
-        "call this is where the caller would be passed to the team.",
-    ),
-}
-#: The call-back's status in a test chat once it would have been booked.
-TEST_CHAT_CALLBACK_STATUS: Final = "booked_in_test"
-#: A client's own action in a test chat (F6): it reaches none of the client's systems, so
-#: there is no result, and the agent is told so rather than invited to invent one.
-TEST_CHAT_CLIENT_STATUS: Final = "not_run_in_test"
-TEST_CHAT_CLIENT_SAY: Final = (
-    "This is a test, so the business's system was not reached and there is NO result. Do "
-    "NOT make up an answer or say it is done. Tell the person testing that on a real call "
-    "the answer from the business's system would be used here."
-)
-
-
-def is_test_chat(header: str | None) -> bool:
-    """Does this action request say it comes from a test chat? Only the value "true"."""
-    return (header or "").strip().lower() == "true"
-
 
 UNAVAILABLE_SAY: Final = (
     "Nothing was done: the system could not be reached just now. Do NOT tell the caller "
@@ -302,19 +248,10 @@ def _callback_request(args: dict[str, str], caller: CallerIdentityIn) -> Callbac
     )
 
 
-#: The header the platform adds to every action call naming the workspace it came from
-#: (`thinnest-findings/mirror/snapshots/2026-10-08/pages/agent/custom-api.md:116-119`).
-WORKSPACE_ID_HEADER: Final = "X-Workspace-Id"
-
-
 def _action_sources(engine: str) -> frozenset[str]:
     """The addresses an engine says its action requests come from; empty when it names none.
-    ThinnestAI's is one fixed address (email of 11 Oct 2026, VENDOR-STATED); Bolna's are the
-    ones its webhooks come from (`tool-calling/custom-function-calls.md`, "Source IP
-    whitelist")."""
-    if engine == THINNEST:
-        stated = get_settings().thinnest_action_source_ips.split(",")
-        return frozenset(part.strip() for part in stated if part.strip())
+    Bolna's are the ones its webhooks come from (`tool-calling/custom-function-calls.md`,
+    "Source IP whitelist")."""
     return source_addresses(get_settings(), engine)
 
 
@@ -351,42 +288,24 @@ def _note_source_of_work(
         note_action_source(request, engine, route)
 
 
-def workspace_matches(engine_agent_ref: str, header: str | None) -> bool:
-    """False only when the agent lives in a client's own workspace (D-693) and the platform
-    named a different one. The header is sent "when known", so its absence is not a
-    mismatch; an agent in our developer workspace has no workspace id of ours to compare."""
-    expected = scope_of(engine_agent_ref)
-    claimed = (header or "").strip()
-    return expected is None or not claimed or claimed == expected
-
-
-#: The engine that names the call in a header of its own on every request; on the others the
-#: body alone may name it.
-_HEADER_NAMES_CALL: Final = frozenset({THINNEST})
-
-
-def named_call_id(
-    header: str | None, body_call_id: str | None, *, engine: str = THINNEST
-) -> str | None:
+def named_call_id(header: str | None, body_call_id: str | None) -> str | None:
     """The call the platform says this action came from, or None when it names none or
     names two. The body's `call_id` is empty outside a call and absent from an older
     template."""
     header_id = (header or "").strip()[:_REF_MAX] or None
     body_id = (body_call_id or "").strip()[:_REF_MAX] or None
     if header_id is None:
-        return None if engine in _HEADER_NAMES_CALL else body_id
+        return body_id
     if body_id is not None and body_id != header_id:
         return None
     return header_id
 
 
-#: How long the read of the live call may take. The platform gives an action ten seconds
-#: ("Answer within 10 seconds", thinnest-findings/mirror/snapshots/2026-10-28/pages/mcp/
-#: own-database.md:48) and this read comes BEFORE the work: a client action then has
-#: `actions/in_call.IN_CALL_BUDGET_S` (6 s) and a repeat waits `in_call_once.WAIT_S` (6 s).
-#: The vendor client's own bound is `REQUEST_TIMEOUT_S` (10 s) plus a 429 retry ladder, so
-#: without this a slow vendor alone spends the whole ten seconds and the caller hears the
-#: platform's failure instead of our honest `unavailable`.
+#: How long the read of the live call may take. This read comes BEFORE the work: a client
+#: action then has `actions/in_call.IN_CALL_BUDGET_S` (6 s) and a repeat waits
+#: `in_call_once.WAIT_S` (6 s). The vendor client's own bound is `REQUEST_TIMEOUT_S` (10 s) plus
+#: a 429 retry ladder, so without this a slow vendor alone spends the whole ten seconds and the
+#: caller hears the platform's failure instead of our honest `unavailable`.
 LIVE_CALL_BUDGET_S: Final = 2.0
 
 
@@ -558,21 +477,6 @@ async def _admitted(request: Request, engine: str, agent: str) -> ActionRoute | 
     if route is None:
         log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
         return JSONResponse(_UNAUTHORISED, status_code=401)
-    if not workspace_matches(agent, request.headers.get(WORKSPACE_ID_HEADER)):
-        # The secret is this agent's, yet the platform says the call came from another
-        # workspace: a misregistered or replayed action. Refused, and an operator told.
-        alert(
-            "ROUTE_HANDLER",
-            "engine_action_workspace_mismatch",
-            detail=(
-                "an in-call action arrived with this agent's secret but from a different voice "
-                "platform workspace than the agent lives in, and was refused. Republish the "
-                "agent to re-register its actions; if it recurs, rotate by republishing and "
-                "check the platform's console for a copied action."
-            ),
-            agent_id=str(route.agent_id),
-        )
-        return JSONResponse(_UNAUTHORISED, status_code=401)
     return route
 
 
@@ -583,7 +487,7 @@ def _note_unnamed_call(
     the call id is a value the engine fills into a body we wrote, so a request with the model's
     words and no call means it stopped filling it, and every opt-out and booking answers "could
     not be done" from then on. Our own probe sends an empty body."""
-    if call_id is not None or not sent or engine in _HEADER_NAMES_CALL:
+    if call_id is not None or not sent:
         return
     alert(
         "ROUTE_HANDLER",
@@ -627,38 +531,17 @@ async def engine_action(
         )
     _note_source_of_work(request, engine, route, args)
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": tool}
-    call_id = named_call_id(
-        request.headers.get(CALL_ID_HEADER), args.get(CALL_ID_FIELD), engine=engine
-    )
+    call_id = named_call_id(request.headers.get(CALL_ID_HEADER), args.get(CALL_ID_FIELD))
     if call_id is None and not route.active:
         log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
         return JSONResponse(_UNAUTHORISED, status_code=401)
     _note_unnamed_call(engine, route, call_id=call_id, sent=args)
     if tool == KNOWLEDGE:
         # Before the call is read back: it writes nothing, tells only what this business has
-        # published, and every moment of it is a caller waiting. A test chat gets the real
-        # answer for the same reason.
+        # published, and every moment of it is a caller waiting.
         return JSONResponse(
             await search_knowledge(tenant_id=route.tenant_id, question=args.get("question") or "")
         )
-    if is_test_chat(request.headers.get(TEST_CHAT_HEADER)) and not (
-        tool == OPT_OUT and call_id is not None
-    ):
-        # Before the call is resolved and before `once_per_call`: a test chat names no call,
-        # so there is nothing to key the once-per-call guard on and nothing to write.
-        log.info("engine_action_test_chat", extra=ids)
-        if tool == CALLBACK:
-            checked = await callback_before_booking(
-                route.tenant_id, _callback_request(args, CallerIdentityIn())
-            )
-            if isinstance(checked, CallbackToolOut):
-                return _answer(checked.status, checked.say, booked_for=checked.booked_for)
-            return _answer(
-                TEST_CHAT_CALLBACK_STATUS, callback_booked_say(checked), booked_for=checked.spoken
-            )
-        status, say = TEST_CHAT_ANSWERS[tool]
-        return _answer(status, say)
-
     if tool == HANDOFF:
 
         async def _handoff() -> dict[str, Any]:
@@ -759,7 +642,7 @@ async def client_action(
     """A client's own action (D-700), called by the voice platform on its agent's behalf.
 
     The same gates as the platform's four tools, in the same order: the agent's secret, the
-    workspace, the engine, then the live call. What runs is decided by
+    engine, then the live call. What runs is decided by
     `actions/in_call.run_in_call_action`, the one door a client action runs through.
     """
     route = await _admitted(request, engine, agent)
@@ -776,21 +659,15 @@ async def client_action(
         )
     _note_source_of_work(request, engine, route, args)
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": "client"}
-    call_id = named_call_id(
-        request.headers.get(CALL_ID_HEADER), args.pop(CALL_ID_FIELD, None), engine=engine
-    )
+    call_id = named_call_id(request.headers.get(CALL_ID_HEADER), args.pop(CALL_ID_FIELD, None))
     if call_id is None and not route.active:
         log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
         return JSONResponse(_UNAUTHORISED, status_code=401)
     _note_unnamed_call(engine, route, call_id=call_id, sent=args)
-    if is_test_chat(request.headers.get(TEST_CHAT_HEADER)):
-        # A test chat (F6): the client's systems are not reached and nothing is queued.
-        log.info("engine_action_test_chat", extra=ids)
-        return _answer(TEST_CHAT_CLIENT_STATUS, TEST_CHAT_CLIENT_SAY)
     if call_id is None:
-        # The vendor's own test (`POST …/actions/{id}/test`) has no conversation and so no
-        # call id: answered without running anything, because a client action writes to
-        # the client's systems and a test from the vendor console is not their instruction.
+        # An engine's own test of the tool has no conversation and so no call id: answered
+        # without running anything, because a client action writes to the client's systems
+        # and a test from the engine's console is not their instruction.
         return _answer("no_call", NO_CALL_SAY)
     client = _client_of(engine)
     try:
@@ -850,17 +727,11 @@ __all__ = [
     "LIVE_CALL_BUDGET_S",
     "NOT_MATCHED_SAY",
     "NO_CALL_SAY",
-    "TEST_CHAT_ANSWERS",
-    "TEST_CHAT_CALLBACK_STATUS",
-    "TEST_CHAT_CLIENT_SAY",
-    "TEST_CHAT_CLIENT_STATUS",
-    "TEST_CHAT_HEADER",
     "TEST_CHAT_OPT_OUT_STATUS",
     "UNAVAILABLE_SAY",
     "ActionRoute",
     "call_locator",
     "client_action",
-    "is_test_chat",
     "named_call_id",
     "resolve_live_call",
     "router",

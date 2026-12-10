@@ -31,12 +31,11 @@ The contract this file must satisfy, in order:
    those has a chosen answer here; none of them is a 500. The last two were the ones
    this list claimed and did not have.
 
-The deeper reason it is this thin: an engine that retries (ThinnestAI, `signed_intake`)
-turns a slow ack into duplicate deliveries, and an engine that does not retry turns it
-into a lost event. Being fast is a correctness property here, not a performance nicety.
-The reconciliation poller (`workers/pipeline.reconcile_executions`) is what makes a lost
-event recoverable (D-31), and it is the poller — not this endpoint — that is the
-guarantee of record.
+The deeper reason it is this thin: an engine that retries turns a slow ack into duplicate
+deliveries, and an engine that does not retry turns it into a lost event. Being fast is a
+correctness property here, not a performance nicety. The reconciliation poller
+(`workers/pipeline.reconcile_executions`) is what makes a lost event recoverable (D-31), and
+it is the poller — not this endpoint — that is the guarantee of record.
 """
 
 from __future__ import annotations
@@ -47,7 +46,6 @@ import json
 import time
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 
 from apps.api.core.alerting import (
@@ -63,7 +61,6 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import untenanted_session
-from apps.api.reliability.engine_intake_keys import intake_ring, seal_delivery
 from apps.api.reliability.service import (
     body_hash,
     claim_inbox_event,
@@ -72,21 +69,9 @@ from apps.api.reliability.service import (
 )
 from calevate_shared.carrier import CALLBACK_SECRET_PARAM
 from calevate_shared.client_address import client_ip
-from engine_intake import engine_label, extract, keyable, verify_source
+from engine_intake import engine_label, extract, verify_source
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
-from signed_intake import (
-    AGENT_QUERY_PARAM,
-    SIGNED_INTAKES,
-    STALE_DELIVERY,
-    SignedEvent,
-    SignedIntake,
-    delivery_attempt,
-    delivery_is_fresh,
-    delivery_signature_matches,
-    keyed_event,
-    signing_secret,
-)
 from sqlalchemy import text
 from starlette.requests import ClientDisconnect
 
@@ -151,14 +136,9 @@ router = APIRouter(prefix="/hooks/v1", tags=["engine-webhooks"])
 # restore the amplifier — but an operator can now see that somebody is replaying our
 # deliveries with rewritten content, which nothing in this system could see before.
 _DEDUPE_TTL_S = 3600
-# The jobs this receiver enqueues, spelled here as literals so `scripts/check_job_wiring`
-# can read every name at its enqueue site; `signed_intake` routes each signed event to one
-# of them and `tests/thinnest_intake_security_test.py` holds the two spellings equal.
+# The job this receiver enqueues, spelled here as a literal so `scripts/check_job_wiring` can
+# read the name at its enqueue site.
 INGEST_JOB = "ingest_engine_event"
-ENGINE_OPT_OUT_JOB = "ingest_engine_opt_out"
-ENGINE_NOTICE_JOB = "ingest_engine_notice"
-ENGINE_PROBLEM_JOB = "ingest_engine_problem"
-ENGINE_WORKSPACE_EVENT_JOB = "ingest_engine_workspace_event"
 
 # Hard rule 3's number, in one place so the metric, the alert and the docs agree.
 _ACK_BUDGET_MS = 500.0
@@ -639,11 +619,6 @@ async def _receive(
     engine: str, request: Request, response: Response, started: float
 ) -> dict[str, str]:
     """The receiver proper. Split from the route only so `measured` can wrap every exit."""
-    # An engine that SIGNS THE BODY cannot be admitted before the body is read; its own
-    # path verifies the signature over the bounded bytes and admits nothing until it does.
-    intake = SIGNED_INTAKES.get(engine)
-    if intake is not None:
-        return await _receive_signed(engine, intake, request, response, started)
     # Step 1 — WHO is calling, decided from the socket and the edge headers alone.
     # It reads no body, so a caller we are going to refuse never gets us to allocate
     # for them: on a public, unsigned endpoint that ordering is the difference between
@@ -674,9 +649,7 @@ async def _receive(
         )
         raise ProblemError.unauthorized("This caller is not permitted to post events.")
 
-    # Step 2 — the RAW bytes, bounded, read once and never re-parsed downstream. A
-    # signing engine never reaches this path (`_receive_signed` above verifies over the
-    # same bounded bytes); this one serves the engines that sign nothing.
+    # Step 2 — the RAW bytes, bounded, read once and never re-parsed downstream.
     raw = await read_bounded(request, engine=engine, meter=WEBHOOK_ACK)
     if raw is None:
         raise _too_large(engine)
@@ -749,32 +722,8 @@ async def _receive(
     )
 
 
-def _refuse_signed(engine: str, source_ip: str | None, reason: str) -> ProblemError:
-    alert(
-        "ROUTE_HANDLER",
-        "webhook_source_rejected",
-        detail=reason,
-        engine=engine_label(engine),
-        source_ip=source_ip or "unknown",
-    )
-    return ProblemError.unauthorized("This caller is not permitted to post events.")
-
-
-def _intake_unavailable(engine: str, reason: str) -> ProblemError:
-    """NOT an ack: the vendor counts it as a failed delivery, and the reconciliation sweep
-    (`workers/engine_webhooks.py`) switches the endpoint back on and settles the call from
-    the call list."""
-    alert("ROUTE_HANDLER", "webhook_intake_unavailable", detail=reason, engine=engine)
-    return ProblemError(
-        kind="transient",
-        code="webhook_intake_unavailable",
-        title="Event could not be verified",
-        detail="The event could not be verified right now; it was not accepted.",
-    )
-
-
 def _too_large(engine: str) -> ProblemError:
-    """The one 413 both intake paths answer when `read_bounded` refuses the body."""
+    """The 413 the intake answers when `read_bounded` refuses the body."""
     alert("ROUTE_HANDLER", "webhook_payload_too_large", engine=engine)
     return ProblemError(
         kind="validation",
@@ -783,129 +732,6 @@ def _too_large(engine: str) -> ProblemError:
         detail="The event body exceeds the accepted size.",
         status=413,
     )
-
-
-async def _receive_signed(
-    engine: str, intake: SignedIntake, request: Request, response: Response, started: float
-) -> dict[str, str]:
-    """Body first, then the agent's secret, then the signature — and only then the inbox.
-
-    The agent comes from OUR url (`?agent=`), so a stranger can at most choose which
-    secret their forgery fails against. The verified body is sealed under the engine intake
-    key for the queue: for an inbound call it is the only copy of the transcript
-    (`get-call.md:50-52`), and Redis must not hold it in the clear (hard rule 6).
-    """
-    settings = get_settings()
-    source_ip = client_ip(
-        request.client.host if request.client else None,
-        request.headers,
-        app_env=settings.app_env,
-    )
-    # Not limited to the engine selected today: the one being left still reports the calls
-    # it carried (D-1097). What admits a delivery is a secret held for a live route of THIS
-    # engine, and the job names the engine the worker must read it with.
-    agent_ref = keyable(request.query_params.get(AGENT_QUERY_PARAM) or "")
-    if agent_ref is None:
-        raise _refuse_signed(engine, source_ip, "signed delivery names no agent")
-
-    raw = await read_bounded(request, engine=engine, meter=WEBHOOK_ACK)
-    if raw is None:
-        raise _too_large(engine)
-
-    # ONE ring opens the secret and seals the body. Fetched once here rather than once per
-    # use, so sealing cannot fail after opening succeeded and needs no failure arm of its own.
-    try:
-        ring = intake_ring()
-        async with asyncio.timeout(WEBHOOK_ACK.durable_deadline_s):
-            secret = await signing_secret(engine, agent_ref, ring=ring)
-    except TimeoutError:
-        raise _intake_unavailable(engine, "signing secret lookup timed out") from None
-    except ProblemError as exc:
-        # The intake key is unusable or cannot open the envelope: our configuration, not
-        # a forgery.
-        raise _intake_unavailable(engine, exc.code) from None
-    if secret is None:
-        raise _refuse_signed(engine, source_ip, "no signing secret is held for this agent")
-    if not delivery_signature_matches(intake, raw, request.headers, secret):
-        raise _refuse_signed(engine, source_ip, "signature does not verify")
-    # After the signature, because the delivery time is part of what it signs: a stranger
-    # cannot restamp a captured body. A refusal, not an ack, so a genuine attempt delayed
-    # past the window is retried by the vendor with a fresh time (webhooks.md:110-117).
-    if not delivery_is_fresh(intake, request.headers, now=datetime.now(UTC)):
-        raise _refuse_signed(engine, source_ip, STALE_DELIVERY)
-
-    try:
-        decoded = json.loads(raw)
-        body = raw.decode("utf-8")
-    except (ValueError, RecursionError):
-        decoded = None
-        body = ""
-    if not isinstance(decoded, dict):
-        alert("ROUTE_HANDLER", "webhook_unkeyable", engine=engine)
-        return acknowledge_ignored(
-            response, started, engine, reason="unreadable payload", meter=WEBHOOK_ACK
-        )
-    keyed = keyed_event(
-        intake,
-        decoded,
-        engine_agent_ref=agent_ref,
-        event_id_header=request.headers.get(intake.event_id_header),
-    )
-    if isinstance(keyed, str):
-        if keyed not in ("event not consumed", "test delivery"):
-            alert("ROUTE_HANDLER", "webhook_unkeyable", engine=engine, detail=keyed)
-        return acknowledge_ignored(response, started, engine, reason=keyed, meter=WEBHOOK_ACK)
-
-    sealed = seal_delivery(
-        body,
-        engine=engine,
-        execution_id=keyed.execution_id,
-        event_name=keyed.event_name,
-        ring=ring,
-    )
-    return await settle(
-        InboxWork(
-            provider=engine,
-            key_id=keyed.execution_id,
-            event_name=keyed.event_name,
-            payload_hash=body_hash(
-                {
-                    "engine": engine,
-                    "execution_id": keyed.execution_id,
-                    "raw_status": keyed.event_name,
-                }
-            ),
-            redis_key=inbox_fast_path_key(engine, f"{keyed.execution_id}:{keyed.event_name}"),
-            job=keyed.job,
-            job_id=_signed_job_id(keyed, engine),
-            job_payload={
-                "engine": engine,
-                "execution_id": keyed.execution_id,
-                "raw_status": keyed.event,
-                "engine_agent_ref": agent_ref,
-                "delivery": sealed,
-            },
-            attempt=delivery_attempt(intake, request.headers),
-        ),
-        raw,
-        response=response,
-        started=started,
-        meter=WEBHOOK_ACK,
-        signed=True,
-    )
-
-
-def _signed_job_id(keyed: SignedEvent, engine: str) -> str:
-    """The job id of a signed event, each job named by its constant."""
-    if keyed.job == ENGINE_OPT_OUT_JOB:
-        return job_id_for(ENGINE_OPT_OUT_JOB, engine, keyed.execution_id, keyed.event_name)
-    if keyed.job == ENGINE_NOTICE_JOB:
-        return job_id_for(ENGINE_NOTICE_JOB, engine, keyed.execution_id, keyed.event_name)
-    if keyed.job == ENGINE_PROBLEM_JOB:
-        return job_id_for(ENGINE_PROBLEM_JOB, engine, keyed.execution_id, keyed.event_name)
-    if keyed.job == ENGINE_WORKSPACE_EVENT_JOB:
-        return job_id_for(ENGINE_WORKSPACE_EVENT_JOB, engine, keyed.execution_id, keyed.event_name)
-    return job_id_for(INGEST_JOB, engine, keyed.execution_id, keyed.event_name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1028,11 +854,9 @@ async def settle(
             extra={"engine": source, "execution_id": work.key_id},
         )
         if work.job != INGEST_JOB:
-            # A call event is re-read by the execution poller whatever happens here. An
-            # opt-out, an erasure, a captured lead, an escalation, a call problem or a key
-            # change has no poller: if arq refused it for any reason but a copy in flight,
-            # nothing will ever act on it, and an opt-out not acted on is hard rule 5. `alert()`
-            # never raises, so the ack is not at risk.
+            # A call event is re-read by the execution poller whatever happens here. Any other
+            # event has no poller: if arq refused it for any reason but a copy in flight,
+            # nothing will ever act on it. `alert()` never raises, so the ack is not at risk.
             alert(
                 "ROUTE_HANDLER",
                 "webhook_event_without_job",

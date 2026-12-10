@@ -165,7 +165,7 @@ def verify_source(engine: str, source_ip: str | None, secret: str | None = None)
     if method == "none":
         # An engine that declares NO authenticity control at all. Which makes this route an
         # unauthenticated write endpoint, and the route table is identical in every
-        # environment: on a prod box running ENGINE=thinnest, `/hooks/v1/engine/fake` would
+        # environment: on a prod box running ENGINE=bolna, `/hooks/v1/engine/fake` would
         # hand any stranger who found the URL an inbox claim, a forensic row and an ARQ job.
         #
         # TWO GATES (D-615). The first is that the engine IS this deployment's engine —
@@ -187,8 +187,8 @@ def verify_source(engine: str, source_ip: str | None, secret: str | None = None)
         # that verifies nothing "is allowed … but it must say so, in `method='none'` … the
         # receiver's own per-engine check is what keeps such an adapter out of production".
         #
-        # It costs nothing on any engine that really is called from outside: `thinnest` is
-        # `hmac`. What it costs `fake` on a staging or production box is the ability to drive the
+        # It costs nothing on any engine that really is called from outside: none declares
+        # `none`. What it costs `fake` on a staging or production box is the ability to drive the
         # pipeline by POSTing at it, which is the capability
         # being removed on purpose.
         settings = get_settings()

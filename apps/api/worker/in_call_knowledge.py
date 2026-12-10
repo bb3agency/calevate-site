@@ -1,9 +1,8 @@
 """What the business's own knowledge says, asked by its agent in the middle of a call (D-1097).
 
-ThinnestAI keeps a copy of a client's knowledge and searches it inside the call. Bolna's takes
-only files and web addresses and our own call loop has none, so on both the agent asks here and
-the answer comes from the store the dashboard already searches (`retrieval/service.look_up`),
-in the caller's own tenant session.
+Bolna's knowledge takes only files and web addresses and our own call loop has none, so on both
+the agent asks here and the answer comes from the store the dashboard already searches
+(`retrieval/service.look_up`), in the caller's own tenant session.
 
 THE CALLER HEARS THIS AS SILENCE. Two searches start together: the full one, which asks a model
 for the question's meaning, and the words alone, which asks nobody. The full one answers if it
@@ -35,9 +34,9 @@ log = get_logger(__name__)
 
 #: How long the caller waits for the better answer.
 FULL_SEARCH_S: Final = 0.9
-#: How long after that the words alone may still take: about a second in all, inside ThinnestAI's
-#: ten seconds for an action. How long Bolna waits for a tool no page of its docs says
-#: (`runbooks/bolna.md`, what only a real account can prove).
+#: How long after that the words alone may still take: about a second in all. How long Bolna
+#: waits for a tool no page of its docs says (`runbooks/bolna.md`, what only a real account can
+#: prove).
 WORDS_SEARCH_S: Final = 0.6
 #: When a search nobody is waiting for any more gives its database connection back.
 ABANDON_S: Final = 4.0

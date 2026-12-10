@@ -1,10 +1,7 @@
 """Run an in-call action at most once per call, per action, per meaningful arguments.
 
-ThinnestAI never retries an action, but when the primary model fails mid-turn the turn runs
-again on a backup model, which can call the same action a second time (ThinnestAI's email of
-11 Oct 2026, VENDOR-STATED; the live docs describe the backup only as `rescues` in a call's
-quality figures, docs.thinnest.ai api-reference/webhooks "Call quality", read 11 Oct 2026).
-A booking, a message or a payment link made twice is not undone, so the second call answers
+When the primary model fails mid-turn the turn runs again on a backup model
+(`Settings.bolna_backup_llm_model`), which can call the same action a second time. A booking, a message or a payment link made twice is not undone, so the second call answers
 with the first one's answer.
 
 HOW. `SET key "pending" NX EX` claims the run; the winner runs it and stores its answer under

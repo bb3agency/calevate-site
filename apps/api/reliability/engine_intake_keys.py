@@ -1,24 +1,19 @@
 """The engine intake key: what the webhook receiver may decrypt, and nothing else (D-678).
 
-THE PROBLEM. ThinnestAI signs each delivery with a per-endpoint secret
-(`thinnest-findings/mirror/pages/api-reference/webhooks.md:36-40`), so voice-runtime must
-read that secret to verify a delivery before it acks. voice-runtime deliberately holds no
-`PLATFORM_KEK` (`compose.prod.yml`: "THE KEK STAYS OUT OF THE INTERNET-FACING SERVICE"),
-and the secret may not sit in the database in plaintext.
+voice-runtime deliberately holds no `PLATFORM_KEK` (`compose.prod.yml`: "THE KEK STAYS OUT OF
+THE INTERNET-FACING SERVICE"), yet it must prove every delivery before it acks and must not
+put a caller's words on the queue in the clear. So a second, narrower key,
+`ENGINE_INTAKE_KEK`, is used for exactly three things:
 
-THE ANSWER: a second, narrower key, `ENGINE_INTAKE_KEK`, used for exactly two things —
+* the secret in the address an engine that signs nothing is given (Bolna, the phone carriers),
+  derived rather than stored (`engine_callback_secret`);
+* the signature on each call's claim our own loop presents (`sign_call_claim`);
+* a verified delivery's body, sealed by the receiver for the queue and opened by the worker,
+  so it crosses Redis as ciphertext rather than as a caller's words (hard rule 6).
 
-* the per-endpoint webhook signing secret, sealed at registration and opened by the
-  receiver to verify a delivery;
-* a verified delivery's body, sealed by the receiver for the queue and opened by the
-  worker. An inbound ThinnestAI call cannot be fetched by id (`get-call.md:51-52`), so the
-  signed delivery is the only copy of its transcript and recording link, and it crosses
-  Redis as ciphertext rather than as a caller's words (hard rule 6).
-
-Holding it gives voice-runtime nothing it does not already see: it receives these bodies
-in the clear and needs the secrets to check them. It does not open any vendor credential,
-which stays under `PLATFORM_KEK`. Envelope encryption is `core/envelope.py`'s, reused with
-a ring built here, so there is still one implementation of AES-GCM in the tree.
+Holding it gives voice-runtime nothing it does not already see. It does not open any vendor
+credential, which stays under `PLATFORM_KEK`. Envelope encryption is `core/envelope.py`'s,
+reused with a ring built here, so there is still one implementation of AES-GCM in the tree.
 
 `Settings.engine_intake_kek` / `engine_intake_kek_retired` are env-only and are NOT blanked
 for voice-runtime in `compose.prod.yml`. Outside `local` an unset key refuses by name, so
@@ -107,35 +102,6 @@ def build_intake_ring(active: str | None, retired: str | None, app_env: str) -> 
 def intake_ring() -> KekRing:
     cfg = get_settings()
     return build_intake_ring(cfg.engine_intake_kek, cfg.engine_intake_kek_retired, cfg.app_env)
-
-
-# --- webhook signing secrets ----------------------------------------------------------
-
-
-def webhook_secret_context(engine: str, engine_agent_ref: str) -> str:
-    """The AAD that binds a sealed secret to ONE route row, so it cannot be moved to
-    another agent's row and verify that agent's deliveries."""
-    return f"engine_webhook_secret:{engine}:{engine_agent_ref}"
-
-
-def seal_webhook_secret(
-    secret: str, *, engine: str, engine_agent_ref: str, ring: KekRing | None = None
-) -> Envelope:
-    return seal(
-        secret,
-        context=webhook_secret_context(engine, engine_agent_ref),
-        ring=ring or intake_ring(),
-    )
-
-
-def open_webhook_secret(
-    envelope: Envelope, *, engine: str, engine_agent_ref: str, ring: KekRing | None = None
-) -> str:
-    return unseal(
-        envelope,
-        context=webhook_secret_context(engine, engine_agent_ref),
-        ring=ring or intake_ring(),
-    )
 
 
 # --- engines that sign nothing ----------------------------------------------------------
@@ -259,9 +225,6 @@ __all__ = [
     "engine_callback_secret",
     "intake_ring",
     "open_delivery",
-    "open_webhook_secret",
     "seal_delivery",
-    "seal_webhook_secret",
     "sign_call_claim",
-    "webhook_secret_context",
 ]
