@@ -79,6 +79,8 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         # The known-facts chooser (D-896): the facts live in the prompt whole (D-1124).
         "HOT_FACTS_ENABLED",
         "HOT_FACTS_MAX_CHARS",
+        # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
+        "PAID_TEST_COPY_IDLE_DAYS",
         # ThinnestAI's own switches and limits (D-1124).
         "THINNEST_AGENTS_PER_WORKSPACE",
         "THINNEST_BYOK_ENABLED",
@@ -750,9 +752,8 @@ class Settings(BaseSettings):
     #: ceiling; this bounds how fast a leaked or looping key can dial.
     api_daily_calls_trial: int = Field(default=20, ge=0, le=1000)
     api_daily_calls_paid: int = Field(default=500, ge=1, le=100000)
-    #: The longest a trial test call may run, sent as the per-call `maxCallSeconds` override,
-    #: which the platform bounds to 60..1200 (`thinnest-findings/mirror/snapshots/2026-10-08/
-    #: pages/api-reference/calls/place-call.md:1122-1126`).
+    #: The longest a trial test call may run (`CallContext.max_call_seconds`, whose bounds
+    #: these are).
     trial_call_max_seconds: int = Field(default=180, ge=60, le=1200)
     #: The longest call of an agent that has no length of its own (`agents.
     #: max_call_duration_s`), the cost-runaway guard (SURFACES §2b). The range is the
@@ -794,17 +795,12 @@ class Settings(BaseSettings):
     default_agent_language: str = Field(
         default="te-IN", min_length=5, max_length=5, pattern=r"^[a-z]{2}-IN$"
     )
-    #: Days a paying client's developer-workspace test copy of an agent may sit unused before
-    #: the hourly sweep retires it (D-859, option A); the next test call recreates it. Each
-    #: copy holds one of the developer workspace's agent slots.
-    paid_test_copy_idle_days: int = Field(default=14, ge=1, le=365)
     #: How many test calls one paying account may place per IST day (D-859), counted apart
     #: from the free trial's `trial_daily_call_cap`, whose default it shares.
     paid_test_daily_call_cap: int = Field(default=10, ge=1, le=100)
     #: The longest a paying account's test call from its own number may run, whatever the
     #: agent's own longest-call setting (D-904); never below `trial_call_max_seconds`. Within
-    #: the per-call `maxCallSeconds` bound of 60..1200 (`thinnest-findings/mirror/snapshots/
-    #: 2026-10-08/pages/api-reference/calls/place-call.md:1122-1126`).
+    #: `CallContext.max_call_seconds`' bounds.
     own_number_test_max_seconds: int = Field(default=900, ge=60, le=1200)
     #: The staged agent languages clients may choose (D-855), comma-separated BCP-47 tags
     #: from `calevate_shared.languages.STAGED_LANGUAGE_IDS`. Empty, the default, offers

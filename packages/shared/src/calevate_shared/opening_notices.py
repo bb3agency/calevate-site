@@ -135,8 +135,7 @@ def kept_by_owner(notices: OpeningNotices, line: str) -> bool:
 
 
 #: What a woven notice may add to the opening line's length. Both together take a 120-character
-#: line to 200, ThinnestAI's greeting ceiling (`engine/thinnest.GREETING_MAX_CHARS`); the
-#: publish still measures the real greeting against that ceiling.
+#: line to 200; the publish still measures the real greeting against the engine's own ceiling.
 WOVEN_AI_CHARS: Final = 50
 WOVEN_RECORDING_CHARS: Final = 30
 

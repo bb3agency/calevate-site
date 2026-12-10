@@ -233,9 +233,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_number_not_linked": "attention",
     "engine_number_purchase_unusable": "attention",
     "engine_publish_not_applied": "attention",
-    # An operator recording a model band while the engine returned only part of its model
-    # list: the record is refused, and nothing a client runs is affected.
-    "engine_catalogue_incomplete": "attention",
     "number_provisioning_not_configured": "attention",
     "number_resale_not_authorized": "attention",
     "payments_not_configured": "attention",
@@ -293,23 +290,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_rate_limited": "attention",
     "engine_bad_response": "attention",
     "engine_live_call_slow": "attention",
-    # A ThinnestAI agent config that did not state `byok` was refused before it was sent:
-    # left unstated it would follow a switched-on workspace onto our voice key.
-    "engine_agent_byok_unstated": "attention",
     # An agent's test failed a rule the platform owns (D-823): one agent, one run, and the
     # owner was told we are fixing it, so somebody looks today.
     "agent_test_platform_rule_failed": "attention",
     # The "Improve my agent" job crashed; the owner was told it is on our side.
     "agent_test_improve_crashed": "attention",
-    # ThinnestAI (D-678). A paged list stopped short, so a publish was refused rather than
-    # risk a second live agent, or a knowledge read could not be completed. Retryable and
-    # nobody's line is down.
-    "engine_listing_incomplete": "attention",
-    # ThinnestAI could not index approved knowledge; the agent keeps answering from what it
-    # already had, so it is somebody's next task rather than an outage.
-    "engine_kb_ingest_failed": "attention",
-    "engine_kb_part_failed": "attention",
-    "engine_facts_replace_failed": "attention",
     # HARD RULE 5. A live agent running a script we did not publish is an agent whose
     # AI-disclosure and recording-notice lines are not ours — the invariant that "no
     # column, config row or client-authored script can withdraw it" is exactly what has
@@ -436,113 +421,31 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "reconciliation_fetch_failed": "record",
     "reconciliation_probe_incomplete": "record",
     "reconciliation_listing_incomplete": "attention",
-    "reconciliation_workspace_unreadable": "attention",
-    "engine_webhook_sweep_incomplete": "attention",
-    # The endpoint is on and delivering what it holds; the vendor cannot save the newer
-    # events. Nothing is lost for call results, and the fix is theirs: attention, once a day.
-    "engine_webhook_events_pending": "attention",
-    # D-691, a `contact.opted_out` the vendor reported and we could not file. The vendor's
-    # own workspace list still refuses the number, so nobody is rung meanwhile: attention.
-    "engine_optout_abandoned": "attention",
-    # D-691, numbers rented in ThinnestAI's console. Each is one number or one workspace
-    # application, recoverable by an operator in the day; none moves money by itself.
-    "engine_number_attachment_failed": "attention",
-    "engine_number_attachment_repaired": "attention",
-    "engine_number_unrecorded": "attention",
-    "engine_number_missing_at_vendor": "attention",
-    # D-697, the shared free-trial number. A failed lend refuses one test call (the client
-    # is told to try again); a trial number recorded to a client is left alone by the sweep.
-    "trial_line_lend_failed": "attention",
-    # Both are recorded only: `trial_line_lend_failed` and `engine_dial_setup_refused`
-    # already raise the alarm for the same failure.
-    "engine_agent_phone_not_held": "record",
-    "engine_agent_not_answering": "record",
     "trial_call_not_placed": "record",
-    "trial_number_recorded_to_client": "attention",
-    "engine_business_details_lapsed": "attention",
-    # D-691, a person-level write the client's own workspace did not take. Our own list and
-    # erasure already did their part; the remaining copy is one task for an operator.
-    "engine_dnc_push_failed": "attention",
-    "engine_dnc_remove_failed": "attention",
-    "engine_contact_erasure_failed": "attention",
-    # D-922. An erased account's data at the platform is not all deleted yet; the erasure task
-    # stays open and the nightly sweep asks again, so one operator task rather than a page.
-    "engine_tenant_erasure_failed": "attention",
-    # D-798. The platform's copy of some calls is still held past a retention period or an
-    # erasure; the nightly backstop asks again, so one operator task rather than a page.
-    "engine_call_content_delete_failed": "attention",
-    # D-798. A workspace kept calls for another number of days: set back (attention), or it
-    # could not be set and the platform may keep a client's calls past its policy (page).
-    "engine_workspace_retention_repaired": "attention",
-    "engine_workspace_retention_drift": "page",
-    # D-693, each client's own ThinnestAI customer workspace. A client without one cannot
-    # publish or buy a number, which is one client and recoverable in the day by an operator
-    # (a plan upgrade, a retry): attention, never a page. A workspace left holding rented
-    # numbers after an offboarding is money leaking monthly, still one operator task.
-    "engine_workspace_plan_limit": "attention",
-    # A7-06. A client's own workspace held another calls-at-once cap than ours; the daily
-    # sweep set it back, so one operator question (who changed it), never a page.
-    "engine_call_lines_drift": "attention",
-    "engine_workspace_provisioning_failed": "attention",
-    "engine_workspace_offboarding_failed": "attention",
     # D-860. A held number not released before its renewal costs us one month's rent; the
     # margin is a day of hourly retries, so an operator acts in the day. A hold email not
     # delivered leaves a date on the client's Phone numbers page unannounced.
     "number_hold_unsettled": "attention",
     "number_holds_truncated": "attention",
     "number_hold_notice_undelivered": "attention",
-    "engine_business_details_submit_failed": "attention",
     "engine_agent_retire_failed": "attention",
     # Nothing is lost while the agent stands; its call has not reached us.
     "engine_agent_calls_not_kept": "attention",
-    # D-859. A paying client's agent left in our developer workspace keeps working there, so
-    # nothing a caller hears is broken: attention. The plan's agent allowance refusing a new
-    # agent stops a client getting an agent ready, which an operator lifts in the day.
-    "agent_move_held": "attention",
-    "agent_move_failed": "attention",
-    "agent_move_sweep_failed": "attention",
-    "engine_agent_allowance_used": "attention",
     # Money taken back from an account that has paid: a human decision, made in the day.
     "paid_account_payment_reversed": "attention",
-    "engine_number_rent_unfunded": "attention",
-    # A number moving into a client's workspace that could not be moved after its retries:
-    # it still answers where it was, or nobody; one operator task.
-    "engine_number_move_failed": "attention",
-    # What the voice platform reports about a live call (`call.problem`). One caller heard
-    # silence or an apology; a run of them is the healer's to score and page on. A Studio
-    # call has no fallback voice, so its failure names our own key as the thing to check.
-    "studio_call_voice_failed": "attention",
-    "engine_call_voice_failed": "attention",
-    "engine_call_model_unanswered": "attention",
-    # One of our own keys on the voice platform failed on a call: there is no backup on our
-    # own keys, so the remedy is the key or its provider account, and every call on that key
-    # fails the same way until it is fixed: a page (D-987).
-    "engine_call_own_key_failed": "page",
-    # The platform's own status says its records are degraded while calls work: results
-    # arrive late and the sweeps catch up. A platform that says calls are down opens the
-    # outage incident, which pages through `engine_platform_outage`.
-    "engine_platform_status_degraded": "attention",
-    # An authenticated in-call action from an address ThinnestAI did not name (D-743): served,
+    # An authenticated in-call action from an address the engine did not name (D-743): served,
     # because the secret is the credential; an operator confirms the move or rotates.
     "engine_action_source_unexpected": "attention",
-    # The healer's number forward (D-743). A refused forward leaves the line on the polite
-    # pause, one client and recoverable; a forward left on a restored agent keeps every
-    # caller away from it, so it wakes somebody.
-    "healer_forward_refused": "attention",
     # A forwarded number that normally brings calls has had none for three days (D-746): one
     # client, and the client is told in the product too. Once per episode.
     "forwarded_line_quiet": "attention",
     # The hourly forwarded-line walk could not check some clients (D-746); it runs again
     # within the hour.
     "forwarded_lines_sweep_incomplete": "attention",
-    # The shared trial number's paused line did not take its settings (D-742): callers who
-    # ring it back hear the platform's standard sentence; test calls go on.
-    "trial_line_agent_not_held": "attention",
-    "healer_forward_not_cleared": "page",
-    # The same two on Bolna, where the phone company forwards a number on our own account
+    # The healer's number forward (D-743), done by the phone company on our own account
     # (`engine/carrier_hold.py`). A refusal leaves the agent's own hand-over in place; a number
-    # not put back keeps callers from the restored agent, and so does a hold whose record of the
-    # number's answering was deleted in the phone company's console.
+    # not put back keeps callers from the restored agent, and so does a hold whose record of
+    # the number's answering was deleted in the phone company's console.
     "healer_carrier_forward_refused": "attention",
     "healer_carrier_forward_not_restored": "page",
     "carrier_hold_record_lost": "page",
@@ -559,10 +462,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-678 phase 2, call lifecycle. The vendor deleted (or pointed away) a recording we
     # had not copied: unrecoverable against our 90-day floor.
     "recording_source_gone": "page",
-    # Every ThinnestAI dial is refused until a human acts: the workspace balance is empty,
-    # or the API key is not a full key. Campaigns stall, nobody is rung, nothing is lost.
-    "engine_balance_exhausted": "page",
-    "engine_key_cannot_place_calls": "page",
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
@@ -607,15 +506,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # An owner's saved line or campaign change was queued while the phone service did not
     # answer, and could not be put live although the service now answers other requests.
     "job_put_live_gave_up": "attention",
-    # D-690, per-call cost. A variance is a wrong attested rate on that call's money; a
-    # Studio call with no Cartesia cost row understates its cost.
-    "engine_call_cost_variance": "page",
-    "engine_studio_synthesis_cost_missing": "page",
-    # The attested per-minute rate no longer matches what the vendor charges (money is
-    # being metered wrong on every call), or the call log matches nothing of ours.
-    "engine_charge_mismatch": "page",
-    "engine_charge_unmatched": "attention",
-    "engine_charge_workspace_unreadable": "attention",
     # D-678 phase 2, in-call actions. Repaired is recovered and bounded; unreachable means a
     # live agent's callers cannot opt out mid-call (the post-call transcript pass still
     # can), which is the compliance tool, so it pages.
@@ -623,13 +513,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-688: a live agent's own-voice-key switch did not match its rung and was put back.
     "engine_agent_voice_key_repaired": "attention",
     "engine_actions_unreachable": "page",
-    # D-716: a live agent's caller lookup was missing, moved or had no secret we hold, and
-    # was put back. Calls in the gap went ahead without the caller's name.
-    "engine_caller_lookup_repaired": "attention",
-    # D-716: the caller lookup could not be set this time (the vendor could not sign). Never
-    # fails a publish; the drift sweep retries and raises the `engine_caller_lookup_repaired`
-    # alarm when it lands.
-    "engine_call_start_signing_unavailable": "record",
     # D-687: a live agent speaks a voice the platform no longer has (a deleted clone), so its
     # callers hear the platform's standard voice. The call works; the voice is wrong.
     "engine_agent_voice_withdrawn": "attention",
@@ -806,8 +689,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # secret lookup): every delivery 503s and counts towards the vendor switching the
     # endpoint off (D-678).
     "webhook_intake_unavailable": "page",
-    # The engine intake key (D-678) is absent or malformed: no ThinnestAI delivery can be
-    # verified and no webhook secret sealed. A credential that is unusable pages.
+    # The engine intake key (D-678) is absent or malformed: no signed engine delivery can be
+    # verified. A credential that is unusable pages.
     "engine_intake_kek_unusable": "page",
     "webhook_body_timeout": "record",
     "webhook_ack_slow": "attention",
@@ -828,66 +711,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # applies. This is the guard reporting a catch, not a loss.
     "fx_rate_implausible": "attention",
     "voice_catalogue_empty": "attention",
-    # D-687: the Studio workspace speaks on a voice key that is not our Cartesia one, so its
+    # D-687: Studio speaks on a voice key that is not our Cartesia one, so its
     # voices are not offered. Nobody's call fails; somebody must fix the key.
     "studio_voice_key_wrong_provider": "attention",
-    # D-717: a Studio client workspace was found off our Cartesia key and switched back on
-    # by the hourly check. Nothing is broken now; somebody changed it.
-    "studio_workspace_repaired": "attention",
-    # D-717: a refused Studio switch-on is a refusal to one caller; the hourly check and
-    # `studio_workspace_drift` carry the alarm when it persists.
     "studio_account_not_ready": "record",
-    "studio_workspace_not_ready": "record",
-    # D-727: Studio ready, or the hourly repair, did not read the developer workspace back
-    # on; the operator sees the refusal, and the sweep's `studio_developer_drift` carries it.
-    "studio_developer_not_ready": "record",
-    # D-717: a Studio client workspace is off our key and could not be switched back on, so
-    # its Studio calls speak the wrong voice at the wrong price, or none. Pages.
-    "studio_workspace_drift": "page",
-    # D-727: our developer workspace was found off our key and switched back on, or could
-    # not be. Only trial agents speak Studio there, so neither pages.
-    "studio_developer_repaired": "attention",
-    "studio_developer_drift": "attention",
-    # D-688: a rotated Cartesia key did not reach the voice platform. If the old key was
-    # revoked, every Studio call stops speaking, with no fallback, so it pages.
-    "studio_voice_key_push_failed": "page",
-    # D-946: the admin voice comparison's Sarvam key did not reach its workspace. No client
-    # hears it, so it does not page.
-    "voice_comparison_key_push_failed": "attention",
-    # D-764: a rotated Google key did not reach a client workspace on our model. If the old
-    # key was revoked, every call there hears an apology instead of an answer: pages.
-    "own_model_key_push_failed": "page",
-    # D-764: a client workspace was found off our Google key and switched back on. Nothing is
-    # broken now; somebody changed it.
-    "own_model_workspace_repaired": "attention",
-    # D-764: a client workspace is off our Google key and could not be switched back on, so
-    # its agents on our model run on another stack at another price. Pages.
-    "own_model_workspace_drift": "page",
-    # D-834: our developer workspace, where free-trial agents answer on our Google key, was
-    # found off it and switched back on, or could not be. Trial agents only: paying clients'
-    # own workspaces are unaffected, so attention, like `studio_developer_drift`.
-    "own_model_developer_repaired": "attention",
-    "own_model_developer_drift": "attention",
-    # D-834: Set up developer workspace finished but did not read back ready; the operator
-    # read the refusal, and the hourly check carries a persisting state.
-    "own_model_developer_not_ready": "record",
-    # D-764: a refused switch-on of our Google key is a refusal to one publish; the hourly
-    # check and `own_model_workspace_drift` carry it when it persists.
-    "own_model_account_not_ready": "record",
-    "own_model_workspace_not_ready": "record",
     # D-764: a call on our model with no attested price for the model. The tokens are on the
     # ledger with no cost, never ₹0, and the model should not have been offerable.
     "own_model_tokens_unpriced": "page",
-    # D-687, D-688: the voice platform listed voices but none in the band sold as Clear (the
-    # setting, or a plan below Pro for the Studio band). Not paged: the account answered,
-    # nothing a live call speaks broke this hour, and the fix is an operator's daylight act.
-    "voice_catalogue_no_studio_band": "attention",
     # The voice platform said its own-key voice list may be short; it was applied without
     # withdrawing anything, so no client loses a voice. Asked again next hour.
     "voice_catalogue_partial": "attention",
-    # A client's calls-at-once cap did not read back as set on the voice platform. Nobody's
-    # call fails; the client may hold more or fewer lines than chosen until it is saved again.
-    "engine_call_lines_not_saved": "attention",
     # A stored or vendor-returned id would have turned one vendor route into another; the
     # request was never sent. Not paged: nothing was changed on the platform.
     "engine_path_refused": "attention",
@@ -1166,10 +999,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # (D-689). The catch-up converges it without anyone acting; attention, never a page.
     "kb_fan_out_incomplete": "attention",
     "pinned_facts_not_delivered": "attention",
-    # An agent keeps its previous facts known by heart (D-896); calls are answered, at most
-    # a lookup slower. The nightly sweep or the next knowledge change tries again.
-    "hot_facts_not_delivered": "attention",
-    "hot_facts_sweep_truncated": "attention",
     # Pip's hourly notes pass (D-936) did not reach every account; the rest are next hour.
     "pip_notes_sweep_truncated": "attention",
     # An archived agent's vendor copy of the client's knowledge would not come down. It

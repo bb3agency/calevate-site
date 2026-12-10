@@ -75,11 +75,11 @@ _VARIABLE_PATTERN: Final = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}")
 _VARIABLE_KEY_PATTERN: Final = re.compile(r"^[a-z][a-z0-9_]*$")
 
 #: The merge fields every agent is offered: only what a call can actually fill (founder,
-#: 18 Oct 2026). On ThinnestAI a call's variables are `lead_name` (an outbound lead's name,
-#: or an inbound caller we already know, `crm/caller_lookup.ALWAYS_KEYS`) plus whatever the
-#: client's own caller lookup returns (`engine/thinnest.start_outbound_call`), which the
-#: client declares as its own variables, plus the columns of a campaign's list, which the
-#: script route offers per agent (D-905, `campaigns/contact_details.list_columns`). The
+#: 18 Oct 2026). A call's variables are `lead_name` (an outbound lead's name, or an inbound
+#: caller we already know, `crm/caller_lookup.ALWAYS_KEYS`) plus whatever the client's own
+#: caller lookup returns, which the client declares as its own variables, plus the columns
+#: of a campaign's list, which the script route offers per agent (D-905,
+#: `campaigns/contact_details.list_columns`). The
 #: dialled number reaches the agent on its THIS CALL lines, not as a merge field to speak.
 #: Kept beside the grammar so the editor's menu and the dial-time substitution read one list.
 STANDARD_VARIABLES: Final[tuple[tuple[str, str], ...]] = (("lead_name", "Caller's name"),)
@@ -472,12 +472,11 @@ class FaqEntry(BaseModel):
 #: v2 builder, so nothing already published changes without somebody saving it.
 SCRIPT_SCHEMA_VERSION: Final = 2
 
-#: Twelve because ThinnestAI's native `steps` holds at most twelve (snapshots/2026-10-08/
-#: pages/api-reference/agents/update-agent.md:588-595), and a script has one shape on every
-#: engine.
+#: The builder's limits on a script's sections, one shape on every engine. They were set to
+#: the native step list of the engine before Bolna (twelve steps, a title of 80 and a detail
+#: of 600 characters, D-1124 retired it) and are kept so every saved script stays valid; the
+#: builder refuses longer rather than letting text vanish.
 MAX_SCRIPT_STAGES: Final = 12
-#: ThinnestAI cuts a step's title at 80 and its detail at 600 characters
-#: (update-agent.md:865-905); the builder refuses longer rather than letting text vanish.
 STAGE_TITLE_MAX: Final = 80
 STAGE_DETAIL_MAX: Final = 600
 MAX_STAGE_BRANCHES: Final = 6
@@ -488,8 +487,8 @@ SCENARIO_SCRIPT_MAX: Final = 1000
 MAX_STAGE_COLLECT: Final = 10
 #: A section's step-by-step list (D-908): the small actions a caller does one at a time, such as
 #: tapping through an app install. Ours, not a vendor limit: the list is compiled into the
-#: instructions text (`PROCEDURE_HEADER`), whose box is the engine's (20,000 characters on
-#: ThinnestAI), not into the 600-character step detail, so a guided call is not squeezed into
+#: instructions text (`PROCEDURE_HEADER`), whose box is the engine's, not into the
+#: 600-character step detail, so a guided call is not squeezed into
 #: twelve sections of 600. Fifteen steps of 200 is a ceiling against a runaway list; the
 #: prompt-size meter and the publish refusal (D-752) count what is actually there.
 MAX_PROCEDURE_STEPS: Final = 15
@@ -843,7 +842,7 @@ class ConversationStage(BaseModel):
     is the single line scripts held before examples existed. `branches` are the ways out
     on a condition, `otherwise` where to go when none holds (empty: the next section), and
     `collect` what must be in hand first. `position` is the canvas layout and is never
-    compiled. Instruction and sounds-like share ThinnestAI's 600-character step detail.
+    compiled. Instruction and sounds-like share the 600-character step detail.
     `procedure` is an ordered list of small steps compiled into the instructions text under
     the section's name (D-908); the step detail only points at it.
     """
@@ -1018,8 +1017,7 @@ class CallScript(BaseModel):
     #: 1 for every script saved before 10 Oct 2026; such a script compiles exactly as it
     #: always did. 2 adds the sections below.
     schema_version: Literal[1, 2] = 1
-    #: One line on what the business is. Also the engine's own business line where it has
-    #: one (ThinnestAI `businessDescription`, at most 200 characters, update-agent.md:531).
+    #: One line on what the business is.
     business_line: str = Field(default="", max_length=200)
     #: Who the agent is and its role.
     identity: str = Field(default="", max_length=1000)
@@ -1235,10 +1233,8 @@ PROCEDURE_POINTER: Final = "Then go through its steps under {name} in {header}, 
 #: are the scenario's script line in the caller's language, held under `SCENARIO_HEADER`;
 #: the description stays an instruction in English and is never spoken. Best effort: an
 #: engine with a fixed-text node speaks it without the model (Retell's "static sentence",
-#: docs.retellai.com/build/conversation-flow/conversation-node, 23 Nov 2026); ThinnestAI's
-#: `AgentStepInput` has no such field, only title, detail, branches and collect
-#: (snapshots/2026-10-29/pages/api-reference/agents/create-agent.md:1225), so the model
-#: is told, as for a v1 "Say:" step.
+#: docs.retellai.com/build/conversation-flow/conversation-node, 23 Nov 2026); ours have no
+#: such node, so the model is told, as for a v1 "Say:" step.
 SAY_EXACT_STEP: Final = "Say its line exactly as written, word for word."
 #: Opens a "say" scenario's lines under `SCENARIO_HEADER`, overriding `SCENARIO_LEAD`'s "in
 #: your own natural words" for that scenario only, so a script with no "say" scenario
@@ -1630,8 +1626,8 @@ def _stage_line(stage: ConversationStage, names: dict[str, str], outcome: str = 
 
 @dataclass(frozen=True, slots=True)
 class NativeStep:
-    """One section in the shape an engine with its own step list takes (ThinnestAI `steps`).
-    Ours, not a vendor's: the adapter maps it to the wire."""
+    """One section as a step list: what the live-apply preview and the call simulator render.
+    Ours, not a vendor's."""
 
     title: str
     detail: str

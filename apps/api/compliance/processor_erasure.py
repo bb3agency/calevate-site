@@ -67,24 +67,16 @@ from calevate_shared.engine_scope import engine_of_handle, vendor_id
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 
 __all__ = [
-    "CALL_CLOCK_SQL",
-    "CALL_COPY_SAFE_SQL",
-    "CALL_OUTSTANDING_SQL",
-    "CALL_READY_SQL",
     "ENGINE_ERASURE_REQUEST_JOB",
-    "HELD_PAST_FLOOR_SQL",
-    "HELD_UNTIL_SQL",
     "MANUAL_ERASURE_ADDRESSES",
     "MANUAL_ERASURE_ASK_AGENTS",
     "MANUAL_ERASURE_ASK_CALLS",
     "MANUAL_ERASURE_ENGINES",
     "MANUAL_ERASURE_SENTENCE",
-    "NOT_HELD_SQL",
     "OVERDUE_AFTER_DAYS",
     "OWN_RUNTIME_ENGINES",
     "PROCESSORS",
@@ -123,10 +115,10 @@ __all__ = [
 #: `deletion.ERASURE_EXCEPTIONS` is the certificate's side of the same obligation.
 #:
 #: `voice_engine` was the retired platform that deleted one call's content on our request
-#: (D-798, D-1124). Nothing opens one now; the ones still open are read below until an
-#: operator records the answer. Calls our own runtime ran (`OWN_RUNTIME_ENGINES`) have no
-#: vendor record to ask for: the call row, the turns and the outcome are ours and the erasure
-#: reaches them.
+#: (D-798, D-1124). Nothing opens one now, and nothing deletes at that platform any more, so
+#: one still open is counted like any other task until an operator records the answer.
+#: Calls our own runtime ran (`OWN_RUNTIME_ENGINES`) have no vendor record to ask for: the
+#: call row, the turns and the outcome are ours and the erasure reaches them.
 #:
 #: `voice_engine_manual` is a voice platform with no way to delete one call (`MANUAL_ERASURE_
 #: ENGINES`): a person writes to it, quoting its call ids, and records its answer. No code ever
@@ -182,76 +174,6 @@ STATUSES: Final = ("open", "requested", "confirmed", "refused")
 #: DPDP Rule 13(2) gives a Data Fiduciary a comparable window to act on a principal's
 #: request. An alarm that fires later than the obligation it guards is decoration.
 OVERDUE_AFTER_DAYS: Final = 30
-
-# How an open `voice_engine` task is judged (D-803, D-810, D-812). Each reads only our own
-# rows, so a task opened before the platform closed stays readable and is paged once nothing
-# holds it back.
-
-#: A call (alias `c`) whose recording the voice platform cannot hold the only copy of: we
-#: hold the AI leg's audio ourselves (its pointer, or an erasure's hold on it, since an
-#: erasure clears the pointer first), or the call never connected. A call outside this
-#: waits for `deletion.RECORDING_FLOOR_DAYS` past `CALL_CLOCK_SQL` before the platform's
-#: copy may go.
-CALL_COPY_SAFE_SQL: Final = (
-    "(c.recording_url IS NOT NULL "
-    "OR c.status IN ('failed', 'no_answer', 'busy') "
-    "OR EXISTS (SELECT 1 FROM recording_erasure_holds h WHERE h.call_id = c.id "
-    "AND h.object_key NOT LIKE '%-transfer.wav'))"
-)
-#: The call's clock, `workers/retention._call_clock`'s, spelled here because the API does
-#: not import the worker.
-CALL_CLOCK_SQL: Final = (
-    "COALESCE(c.ended_at, c.created_at + make_interval(secs => COALESCE(c.duration_s, 0)))"
-)
-
-#: Whether the platform's copy of a call (alias `c`) may go now without taking the only
-#: copy of a recording inside the floor: it is copy-safe, or its floor has passed. Takes
-#: `:floor`.
-CALL_READY_SQL: Final = (
-    f"({CALL_COPY_SAFE_SQL} OR {CALL_CLOCK_SQL} <= now() - make_interval(days => :floor))"
-)
-#: A call (alias `c`) whose content the platform has not confirmed gone: not deleted, or
-#: deleted with recording files still queued.
-CALL_OUTSTANDING_SQL: Final = (
-    "(c.engine_content_deleted_at IS NULL OR COALESCE(c.engine_content_recordings_pending, 0) > 0)"
-)
-
-#: The outstanding calls a `voice_engine` task (alias `t`) names, matched on the vendor's
-#: raw id, the form the task quotes. Empty for every other processor.
-_TASK_OUTSTANDING_CALLS: Final = (
-    "FROM calls c WHERE t.processor = 'voice_engine' "
-    "AND split_part(c.engine_call_id, '@', 1) IN "
-    "(SELECT jsonb_array_elements_text(t.vendor_refs)) "
-    f"AND {CALL_OUTSTANDING_SQL}"
-)
-
-#: The instant a `voice_engine` task (alias `t`) stops waiting for our own recording copy:
-#: the latest floor date among its outstanding calls that are not `CALL_COPY_SAFE_SQL`.
-#: NULL for a task that waits on none, and for every other processor. Takes `:floor`.
-HELD_UNTIL_SQL: Final = (
-    f"(SELECT max({CALL_CLOCK_SQL}) + make_interval(days => :floor) "
-    f"{_TASK_OUTSTANDING_CALLS} AND NOT {CALL_COPY_SAFE_SQL})"
-)
-
-#: Whether a task (alias `t`) may count as overdue, judged per call (D-812): it names no
-#: outstanding call (its contact half, or another processor's request, is what is open),
-#: or at least one outstanding call is `CALL_READY_SQL`, whose deletion nothing holds back
-#: and which is therefore stuck whatever its siblings wait for. A task whose outstanding
-#: calls all wait inside their floor (D-803's content deletion, D-810's contact DELETE)
-#: goes on its own once a copy lands or a floor passes, so paging for it before then would
-#: ask an operator to do nothing, daily, for up to 60 days. Takes `:floor`. The alarm
-#: (`workers/dispatcher`) and `overdue_tasks` share it, so the page and the list agree.
-NOT_HELD_SQL: Final = (
-    f"(NOT EXISTS (SELECT 1 {_TASK_OUTSTANDING_CALLS}) "
-    f"OR EXISTS (SELECT 1 {_TASK_OUTSTANDING_CALLS} AND {CALL_READY_SQL}))"
-)
-
-#: Whether a counted task (alias `t`) has an outstanding call that waited for our copy and
-#: whose floor has now passed. Takes `:floor`.
-HELD_PAST_FLOOR_SQL: Final = (
-    f"EXISTS (SELECT 1 {_TASK_OUTSTANDING_CALLS} AND NOT {CALL_COPY_SAFE_SQL} "
-    f"AND {CALL_CLOCK_SQL} <= now() - make_interval(days => :floor))"
-)
 
 # An opaque vendor identifier: uuids, the vendor's own prefixed ids, Twilio-shaped SIDs.
 # Deliberately NOT permissive — the point is to REFUSE anything that could be a phone
@@ -331,9 +253,6 @@ class ProcessorErasureTask:
     #: "the platform confirmed deletion on this date" — and it is the reason `settled_tasks`
     #: exists rather than the answer being written and forgotten.
     answered_at: datetime | None = None
-    #: The floor date a `voice_engine` task waits for before the platform's copy may go
-    #: (`HELD_UNTIL_SQL`); `None` when it waits on nothing.
-    held_until: datetime | None = None
 
 
 async def open_tasks_for_request(
@@ -507,7 +426,6 @@ async def overdue_tasks(
     *,
     tenant_id: UUID,
     min_days: int | None = None,
-    include_held: bool = False,
 ) -> list[ProcessorErasureTask]:
     """Every task still unanswered past `min_days`, oldest first.
 
@@ -519,17 +437,12 @@ async def overdue_tasks(
     operator script passes 0 for `list --all`, because someone who has just been paged
     about one tenant usually wants to send every outstanding request in one email rather
     than the ones that happen to have crossed a 30-day line.
-
-    A task whose outstanding calls all wait for a recording floor still to pass
-    (`NOT_HELD_SQL`) is the alarm's exception and is left out unless `include_held`;
-    `--all` includes it, with its `held_until`, so the operator sees what it waits for.
     """
     days = OVERDUE_AFTER_DAYS if min_days is None else min_days
     rows = await session.execute(
         text(
             "SELECT t.id, t.processor, t.status, t.subject_ref, t.vendor_refs, t.answered_at, "
-            "       EXTRACT(DAY FROM now() - t.opened_at)::int AS days_open, "
-            f"      {HELD_UNTIL_SQL} AS held_until "
+            "       EXTRACT(DAY FROM now() - t.opened_at)::int AS days_open "
             "FROM processor_erasure_tasks t "
             "WHERE t.tenant_id = :tid AND t.status IN ('open', 'requested') "
             # `<=` and not `<`: `now()` is TRANSACTION start time, and a task opened
@@ -538,15 +451,9 @@ async def overdue_tasks(
             # an empty list for tasks it had just opened. At the 30-day default the
             # two spellings differ only on an exact boundary instant.
             "  AND t.opened_at <= now() - make_interval(days => :days) "
-            f"  AND (CAST(:include_held AS boolean) OR {NOT_HELD_SQL}) "
             "ORDER BY t.opened_at"
         ),
-        {
-            "tid": str(tenant_id),
-            "days": days,
-            "floor": RECORDING_FLOOR_DAYS,
-            "include_held": include_held,
-        },
+        {"tid": str(tenant_id), "days": days},
     )
     return [
         ProcessorErasureTask(
@@ -557,7 +464,6 @@ async def overdue_tasks(
             vendor_refs=list(row.vendor_refs or []),
             days_open=row.days_open,
             answered_at=row.answered_at,
-            held_until=row.held_until,
         )
         for row in rows
     ]

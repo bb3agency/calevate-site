@@ -993,10 +993,9 @@ def keeps_default_temperature(model: str) -> bool:
 
 def call_temperature(cfg: AgentConfig) -> float:
     """The wording temperature an agent's calls run at: the console's
-    `thinnest_agent_temperature_tenths`, whichever model answers.
+    `call_temperature_tenths`, whichever model answers.
 
-    ThinnestAI cannot be told to send no temperature: its agent always holds one and passes it
-    to our own Gemini key too (VENDOR-STATED 28 Oct 2026). D-1078 published our own Gemini 3
+    D-1078 published our own Gemini 3
     agents at Google's default 1.0 (`TEMPERATURE_KEEP_DEFAULT`); on the production call of
     1 Dec 2026 such an agent opened nearly every reply with a reaction, re-asked the call-back
     time three times and talked 85% of the call, so the console's figure governs again
@@ -1447,14 +1446,14 @@ class LlmModelSpec:
     #: a dashboard: a thinking floor costs it latency and output tokens, not dead air
     #: (D-786). Only meaningful on a model that is not `selectable`, which already serves both.
     off_call_only: bool = False
-    #: Refused where our code would run the call, permitted on ThinnestAI calls that answer
-    #: on our Google key (D-764's own-model leg, D-817). There ThinnestAI runs the turn and
-    #: itself asks a Gemini 3 model to think less ("On calls, a Google Gemini 2.5 or 3 model
-    #: is asked to think less before it speaks", `thinnest-findings/mirror/snapshots/
-    #: 2026-10-18/pages/api-reference/bring-your-own-keys.md:167-169`), so the trap that
-    #: withholds the model from calls is not ours to mitigate on that leg. Clients still
-    #: choose no model (D-750); an operator puts an agent on it or makes it the console
-    #: default. Only meaningful on a Google model that is not `selectable`.
+    #: Refused where our code would run the call, permitted on calls that answer on our Google
+    #: key through the hosting engine (D-764's own-model leg, D-817), where the engine runs the
+    #: turn. The permission was granted when the engine then in use documented asking a
+    #: Gemini 3 model to think less on calls (D-817); the Bolna mirror documents no such
+    #: setting for a hosted Gemini model (`bolna-findings/snapshots/2026-12-02/pages/docs/
+    #: agent-setup/llm-tab.md`), so that premise is an open question for the founder.
+    #: Clients still choose no model (D-750); an operator puts an agent on it or makes it the
+    #: console default. Only meaningful on a Google model that is not `selectable`.
     own_model_call: bool = False
 
     def __post_init__(self) -> None:
@@ -1808,7 +1807,7 @@ OFF_CALL_LLM_MODELS: Final[frozenset[str]] = frozenset(
     name for name, spec in LLM_MODELS.items() if spec.selectable or spec.off_call_only
 )
 
-#: What ThinnestAI calls on our Google key may run on merit (D-817): every selectable Google
+#: What calls on our Google key may run on merit (D-817): every selectable Google
 #: model plus the `own_model_call` ones. Condition (1) of `agents/llm_models.
 #: own_model_offerable_models()`, which adds the key, the billable price and Google's access
 #: limit (`ModelLifecycle.access_restriction`).
@@ -3784,8 +3783,8 @@ CALL_NUMBER_RULE: Final = (
 #: over, or at the close" (D-965): "after your first answer" still asked every caller's name
 #: mid-help when nothing would be done with it.
 #: "Never ask a name THIS CALL has, or invent one" (D-1022): on a placed call the name comes
-#: from the contact list (`CallContext.lead_name`, sent as the `lead_name` variable by
-#: `engine/thinnest._dial_variables`), and nothing said the agent may not ask for it or make
+#: from the contact list (`CallContext.lead_name`, sent as the `lead_name` variable,
+#: `call_variables`), and nothing said the agent may not ask for it or make
 #: one up when the list had none. The timing stays D-965's, not "early": early asked the name
 #: ahead of the help.
 NAME_RULE: Final = (
@@ -3864,10 +3863,9 @@ THIS_CALL_HEADER: Final = "--- THIS CALL ---"
 CALLER_HIDDEN_LINE: Final = f"Caller number hidden: {{{{{CALLER_HIDDEN_VARIABLE}}}}}"
 
 #: Today's date and weekday in IST, filled per call by us (D-888): an outbound dial sends it
-#: as a Place Call variable (`engine/thinnest.start_outbound_call`) and an inbound call gets it
-#: from the caller lookup (`worker/engine_lookups.py`), the two ways ThinnestAI fills a
-#: `{{name}}` in the instructions (docs.thinnest.ai api-reference/calls/place-call `variables`
-#: and agents/update-agent `callStartUrl`, read 25 Oct 2026). Neither page says what the
+#: as a call variable (`call_variables`) and an inbound call gets it from the caller lookup
+#: (`worker/engine_lookups.py`), the two ways an engine fills a `{{name}}` in the
+#: instructions. The engine docs read when this was added (25 Oct 2026) did not say what the
 #: engine's own date line holds or in which zone, and on 25 Oct 2026 (a Sunday evening) an
 #: agent offered "this weekend, Saturday or Sunday" and agreed that tomorrow was Thursday.
 TODAY_VARIABLE: Final = "today"
@@ -4064,9 +4062,8 @@ def _clip(value: str, limit: int) -> str:
 def call_variable_key(header: str) -> str | None:
     """A list column's header as a variable name: `Village Name` -> `village_name`.
 
-    ThinnestAI lower-cases names and turns spaces into `_` (place-call `variables`); we also
-    fold every other non-letter into `_`, so a header names the same variable whichever way
-    it is spelt. A header with no Latin letter (a Telugu `ఊరు`) has no such name: its value
+    Spaces and every other non-letter are folded into `_`, so a header names the same
+    variable whichever way it is spelt. A header with no Latin letter (a Telugu `ఊరు`) has no such name: its value
     still reaches the agent through `DETAILS_LINE`."""
     key = re.sub(r"[^a-z0-9]+", "_", header.strip().lower()).strip("_")
     return key if _CALL_VARIABLE_KEY.match(key) else None
@@ -4782,15 +4779,15 @@ class AgentConfig(BaseModel):
     #: the setting reads it; excluded from every dump for `detect_machines`' reason.
     opening_waits_for_caller: bool = Field(default=False, exclude=True)
     #: Milliseconds of silence before such an opening plays anyway (D-901), resolved agent ->
-    #: organisation -> the console's `thinnest_opening_wait_ms` by `apps/api/agents/
+    #: organisation -> the console's `call_opening_wait_ms` by `apps/api/agents/
     #: call_handling`; None leaves the engine's own (4 s). Whole tenths, 500 to 10,000.
     #: Excluded from every dump for `detect_machines`' reason.
     opening_wait_ms: int | None = Field(
         default=None, ge=500, le=10_000, multiple_of=100, exclude=True
     )
     #: How the engine decides the caller has finished, and whether it says a short "haan ji"
-    #: while they explain (D-849): the console's `thinnest_turn_detection` and
-    #: `thinnest_acknowledgements`, or an operator's per-agent `agents.turn_detection` (D-901).
+    #: while they explain (D-849): the console's `call_acknowledgements`, or an operator's
+    #: per-agent `agents.turn_detection` (D-901).
     #: Excluded from every dump for `detect_machines`' reason.
     turn_detection: TurnDetection = Field(default="timer", exclude=True)
     acknowledgements: bool = Field(default=False, exclude=True)
@@ -4799,19 +4796,19 @@ class AgentConfig(BaseModel):
     #: reason.
     early_answers: bool = Field(default=True, exclude=True)
     #: Words a caller must say over the agent to stop it: the console's
-    #: `thinnest_interrupt_words`. Excluded from every dump for `detect_machines`' reason.
+    #: `call_interrupt_words`. Excluded from every dump for `detect_machines`' reason.
     interrupt_words: int = Field(default=2, ge=1, le=6, exclude=True)
-    #: How adventurous the wording is, 0 to 2: the console's `thinnest_agent_temperature_tenths`
+    #: How adventurous the wording is, 0 to 2: the console's `call_temperature_tenths`
     #: over ten; what is sent is `call_temperature`. Excluded from every dump for
     #: `detect_machines`' reason.
     temperature: float = Field(default=0.3, ge=0.0, le=2.0, exclude=True)
     #: The filler line's quiet and repeat gap in milliseconds: the console's
-    #: `thinnest_thinking_delay_ms` and `thinnest_thinking_repeat_ms`. Excluded from every
+    #: `call_thinking_delay_ms` and `call_thinking_repeat_ms`. Excluded from every
     #: dump for `detect_machines`' reason.
     thinking_delay_ms: int = Field(default=3500, ge=200, le=5000, exclude=True)
     thinking_repeat_ms: int = Field(default=2500, ge=1000, le=10_000, exclude=True)
     #: The reply ceiling in tokens (D-769): the agent's own, else the console's
-    #: `thinnest_reply_length`, resolved by `apps/api/agents/reply_length`. Excluded from
+    #: `call_reply_length`, resolved by `apps/api/agents/reply_length`. Excluded from
     #: every dump for `detect_machines`' reason.
     max_reply_tokens: int = Field(
         default=REPLY_TOKENS_DEFAULT, ge=REPLY_TOKENS_MIN, le=REPLY_TOKENS_MAX, exclude=True
@@ -4821,7 +4818,7 @@ class AgentConfig(BaseModel):
     #: seconds (None: never ask), this many times, in the client's own words (None: the
     #: engine's own, in the caller's language), and hang up after this many seconds of
     #: silence. Excluded from every dump for `detect_machines`' reason. The default is the
-    #: console's (`thinnest_nudge_after_seconds`); a publish always sets the resolved value.
+    #: console's (`call_nudge_after_seconds`); a publish always sets the resolved value.
     nudge_after_seconds: int | None = Field(default=15, exclude=True)
     nudge_count: int = Field(default=1, exclude=True)
     nudge_phrase: str | None = Field(default=None, exclude=True)
@@ -5478,7 +5475,7 @@ def _languages_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     language pack (D-666).
 
     Every agent follows the caller's language (founder, 19 Oct 2026; the engine is sent
-    `auto`, `engine/thinnest.language_fields`). A one-language agent without a pack needs no
+    `auto`). A one-language agent without a pack needs no
     section: `VOICE_STYLE_GUIDANCE` says to match the caller's language. With extras, the
     model is told the set by name, because "mirror the caller" alone lets it answer a Hindi
     caller in Telugu when the primary dominates the script. With a pack, HOW TO SPEAK no
@@ -5997,9 +5994,8 @@ class CallContext(BaseModel):
     #: has no use for it; an engine that needs it refuses a dial without it.
     call_id: str | None = None
     #: THE LONGEST THIS ONE CALL MAY RUN, in seconds, or None for the agent's own limit.
-    #: Set only for a free-trial test call (D-697), and trial calls are placed only on
-    #: ThinnestAI (`agents/trial_calls.py` refuses every other engine before dialling), whose
-    #: adapter sends it as the per-call `maxCallSeconds` override.
+    #: Set for a test call (D-697); an engine with a per-call limit reads it (our own loop),
+    #: others keep the agent's own.
     max_call_seconds: int | None = Field(default=None, ge=60, le=1200)
     #: THE FIRST WORDS OF THIS ONE CALL in place of the agent's greeting, or None for the
     #: greeting. Set for every call a "both" agent places (its outbound opening, D-920) and
@@ -6007,8 +6003,7 @@ class CallContext(BaseModel):
     #: greeting thanks a caller for calling, which is wrong on a call the agent made.
     #: `agents.service.dial_first_words` composes it from the same notices the greeting
     #: carries (`compose_opening_line`, the agent's two switches), so hard rule 5 and D-163
-    #: hold as on any call. Only an engine whose dial takes per-call first words reads it
-    #: (ThinnestAI's `purpose`).
+    #: hold as on any call. Only an engine whose dial takes per-call first words reads it.
     opening: str | None = None
     #: TRUE ONLY FOR THE OWNER'S TEST CALL TO A NUMBER THEY ATTESTED AS THEIR OWN (D-866):
     #: the one dial our gate lets ring outside `calling_window.DEFAULT_WINDOW`. Every other

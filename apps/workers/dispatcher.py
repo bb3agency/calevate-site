@@ -20,11 +20,9 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS, redrive_stalled_erasures
+from apps.api.compliance.deletion import redrive_stalled_erasures
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS, RIGHTS_RESPONSE_DAYS
 from apps.api.compliance.processor_erasure import (
-    HELD_PAST_FLOOR_SQL,
-    NOT_HELD_SQL,
     OVERDUE_AFTER_DAYS,
 )
 from apps.api.core.alerting import alert
@@ -459,18 +457,11 @@ WHERE completed_at IS NULL AND requested_at < :cutoff
 #:
 #: It rides the SAME bounded per-tenant walk rather than adding a second full-fleet
 #: sweep — one way per problem, and the walk is already the expensive part.
-#:
-#: A `voice_engine` task is judged per call (`processor_erasure.NOT_HELD_SQL`, D-811,
-#: D-812): it is not counted while every outstanding call it names waits inside its
-#: recording floor, and is counted once any one of them is ready and still outstanding.
-#: `held_past_floor` counts the overdue ones with a call that waited and is now past its
-#: floor, which the nightly retention sweep should have released.
-_OVERDUE_PROCESSOR_TASKS = f"""
+_OVERDUE_PROCESSOR_TASKS = """
 SELECT count(*) FILTER (WHERE t.status = 'open')      AS unasked,
-       count(*) FILTER (WHERE t.status = 'requested') AS unanswered,
-       count(*) FILTER (WHERE {HELD_PAST_FLOOR_SQL}) AS held_past_floor
+       count(*) FILTER (WHERE t.status = 'requested') AS unanswered
 FROM processor_erasure_tasks t
-WHERE t.status IN ('open', 'requested') AND t.opened_at < :cutoff AND {NOT_HELD_SQL}
+WHERE t.status IN ('open', 'requested') AND t.opened_at < :cutoff
 """
 
 #: A client's customers' DPDP requests nearing or past their 90-day deadline (D-943). Rides
@@ -580,7 +571,6 @@ async def report_overdue_erasures(ctx: dict[str, Any]) -> str:
     probed = 0
     unasked = 0
     unanswered = 0
-    held_past_floor = 0
     processor_tenants = 0
     processor_tenant_ids: list[UUID] = []
     rights_now = datetime.now(UTC)
@@ -609,7 +599,7 @@ async def report_overdue_erasures(ctx: dict[str, Any]) -> str:
                 stuck = (
                     await session.execute(
                         text(_OVERDUE_PROCESSOR_TASKS),
-                        {"cutoff": processor_cutoff, "floor": RECORDING_FLOOR_DAYS},
+                        {"cutoff": processor_cutoff},
                     )
                 ).one()
                 rights = (
@@ -628,7 +618,6 @@ async def report_overdue_erasures(ctx: dict[str, Any]) -> str:
         if stuck.unasked or stuck.unanswered:
             unasked += int(stuck.unasked or 0)
             unanswered += int(stuck.unanswered or 0)
-            held_past_floor += int(stuck.held_past_floor or 0)
             processor_tenants += 1
             processor_tenant_ids.append(tenant_id)
         if rights.overdue or rights.due_soon:
@@ -663,18 +652,7 @@ async def report_overdue_erasures(ctx: dict[str, Any]) -> str:
                 f"{OVERDUE_AFTER_DAYS} days: {unasked} never sent to the processor, "
                 f"{unanswered} sent and unanswered. The erasure itself ran, so "
                 "re-queueing it does nothing; where no API reaches the copy, a person "
-                "writes to the vendor."
-                + (
-                    f" {held_past_floor} of them waited by design for our own copy of a "
-                    "call recording (D-803, D-810) and are past their "
-                    f"{RECORDING_FLOOR_DAYS}-day "
-                    "floor, so the nightly retention sweep should already have sent them: "
-                    "check that sweep."
-                    if held_past_floor
-                    else ""
-                )
-                + " A task whose outstanding calls all still wait inside their recording "
-                "floor is not counted and needs nothing. runbooks/processor-erasure.md"
+                "writes to the vendor. runbooks/processor-erasure.md"
             ),
             # `scripts.processor_erasure` needs `--tenant` (the tasks are FORCE-RLS'd), so the
             # page names the tenants or the operator cannot run the command it points at.

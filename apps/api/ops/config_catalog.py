@@ -837,16 +837,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Minutes of Studio-voice test calls one trial account may make. 0 allows none.",
         details="They cost us more. Once used, Studio test calls are refused and Clear ones go on.",
     ),
-    "paid_test_copy_idle_days": _m(
-        "calling-limits",
-        "trial",
-        "Days a paid account's test copy may sit unused",
-        "Days before an unused test copy of a paying client's agent is removed.",
-        details=(
-            "A paying client's test calls ride a copy of its agent until it has a number. The next"
-            " test call makes the copy again."
-        ),
-    ),
     "paid_test_daily_call_cap": _m(
         "calling-limits",
         "trial",
@@ -2353,7 +2343,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "healer_publish_watch_hours": ControlHint(unit="hours"),
     "healer_publish_watch_drop_points": ControlHint(unit="points"),
     "healer_summary_hours": ControlHint(unit="hours"),
-    "paid_test_copy_idle_days": ControlHint(unit="days"),
     "paid_test_daily_call_cap": ControlHint(unit="calls a day"),
     "own_number_test_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),

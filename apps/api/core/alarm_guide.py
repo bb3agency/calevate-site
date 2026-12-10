@@ -179,10 +179,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Call recordings will be lost within a week unless saved",
         "The clients whose calls are listed: those calls have no copy of their recording.",
     ),
-    "engine_balance_exhausted": _s(
-        "The voice platform balance cannot pay for calls",
-        "Every client: outbound and test calls are refused until the balance is topped up.",
-    ),
     "engine_dial_setup_refused": _s(
         "Calls can't be placed",
         "Every call through the refused agent or number fails, test calls included, until the "
@@ -228,22 +224,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "engine_agent_settings_drifted": _s(
         "A live agent's settings are wrong and could not be repaired",
         "One client's agent may be able to dial, message or transfer outside our controls.",
-    ),
-    "engine_call_cost_variance": _s(
-        "A call's cost does not match what we were charged",
-        "Our margin: the price we meter for calls no longer matches the vendor's charge.",
-    ),
-    "engine_studio_synthesis_cost_missing": _s(
-        "A Studio call is missing its voice cost",
-        "Our margin: the call looks cheaper than it was.",
-    ),
-    "engine_key_cannot_place_calls": _s(
-        "Our voice platform key cannot place calls",
-        "Every client: every outbound and test call is refused.",
-    ),
-    "engine_charge_mismatch": _s(
-        "Call charges do not match our price",
-        "Our margin and client billing: every call's recorded cost may be wrong.",
     ),
     "engine_actions_unreachable": _s(
         "An agent's in-call actions cannot reach us",
@@ -357,10 +337,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every client with agents on it: their lines are held and campaigns paused until it "
         "recovers.",
     ),
-    "healer_forward_not_cleared": _s(
-        "A restored agent's calls are still forwarded",
-        "One client's callers ring the client's own phone instead of the agent.",
-    ),
     "healer_carrier_forward_not_restored": _s(
         "A restored agent's number still rings the backup phone",
         "One client's callers ring the client's own phone instead of the agent.",
@@ -413,10 +389,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "An agent's voice failed again after it came back",
         "One client's agent stays on its backup voice until someone decides.",
     ),
-    "engine_call_own_key_failed": _s(
-        "One of our own keys failed on a live call",
-        "Every call on that key fails the same way until the key is fixed.",
-    ),
     "call_objective_fast_burn": _s(
         "Many calls are failing for callers",
         "Calls with silence or cut-offs are far above the objective right now.",
@@ -424,26 +396,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "healer_action_breaker": _s(
         "The auto-healer stopped every automatic repair",
         "Too many repairs ran at once; nothing repairs itself until a person looks.",
-    ),
-    "studio_voice_key_push_failed": _s(
-        "A new Studio voice key did not reach a workspace",
-        "Studio calls there still use the previous key, and stop speaking if that key was revoked.",
-    ),
-    "studio_workspace_drift": _s(
-        "A Studio client workspace is off our voice key",
-        "One client's Studio agents are on a different voice and rate than we bill, or silent.",
-    ),
-    "engine_workspace_retention_drift": _s(
-        "The voice platform could not be set to the client's retention period",
-        "The platform may keep that client's call recordings and transcripts past its policy.",
-    ),
-    "own_model_key_push_failed": _s(
-        "A new model key did not reach a workspace",
-        "Calls there still use the previous key, and fail if that key was revoked.",
-    ),
-    "own_model_workspace_drift": _s(
-        "A client workspace is off our model key",
-        "One client's agents run on another model and rate than the one we meter.",
     ),
     "own_model_tokens_unpriced": _s(
         "Calls ran on a model with no price",
