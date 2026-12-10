@@ -1378,7 +1378,6 @@ async def check_dispatch(
     # A test call the owner places to a number they have attested as their own is not a
     # commercial communication to a subscriber, which is what the 21:00-09:00 band forbids;
     # without the attestation the trial could ring anyone at night, so it keeps the window.
-    # The same exemption is carried to the engine as `CallContext.rings_at_any_hour` (D-872).
     if not (trial_call and own_number_attested) and not within_calling_hours():
         return DispatchDecision(
             allowed=False,

@@ -6335,7 +6335,7 @@ async def dispatch_call(
     through `trial.agent_ref` when that is the agent's test copy.
 
     `rings_at_any_hour` is the owner's own-number test call (D-866), the one dial the gate
-    lets ring outside the window; every other dial carries the window to the engine (D-872).
+    lets ring outside the window: it takes no hold on the person.
 
     `contact_details` is the person's row of the client's list (`campaign_contacts.custom`,
     D-905), which the engine hands the agent as call variables; without one, a dial for a
@@ -6641,7 +6641,6 @@ async def dispatch_call(
                     )
                     or held_first_words
                 ),
-                rings_at_any_hour=rings_at_any_hour,
             ),
         )
     except Exception as exc:

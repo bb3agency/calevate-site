@@ -41,10 +41,8 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from calevate_shared.calling_window import (
-    DEFAULT_WINDOW,
     ist_wall_clock,
     next_window_opening,
-    within_window,
 )
 from calevate_shared.indian_mobile import INDIA_E164_PREFIX, MOBILE_LEADING_DIGITS
 from sqlalchemy import text
@@ -996,7 +994,7 @@ async def ingest_lead(
         return {"lead_id": resolved_lead, "dispatched": None, "call_id": unconfirmed.call_id}
     except ProblemError as refused:
         retry_soon = refused.code in LINE_REFUSALS or refused.kind == "transient"
-        if refused.code != CALLING_HOURS_RULE and not retry_soon:
+        if not retry_soon:
             # Nothing rang (`dispatch_call` raises `DialUnconfirmedError` whenever the phone
             # may be ringing): the dial was refused for a reason a resend would meet again
             # (the platform's balance, the agent's setup).
@@ -1009,22 +1007,6 @@ async def ingest_lead(
             )
             record_speed_to_lead(time.time() - received_at, outcome=f"blocked_{refused.code}")
             return {"lead_id": resolved_lead, "dispatched": False, "blocked": refused.code}
-        if refused.code == CALLING_HOURS_RULE:
-            # The phone system refused the calling hours we sent (D-872): the dial reached
-            # it after 21:00. Booked for the next opening as the gate's refusal is above.
-            due = retry_after_engine_hours_refusal(compliance_service.ist_now().astimezone(UTC))
-            due = align(plan, due) or due
-            return await _defer_to_callback(
-                session,
-                config=config,
-                agent_id=agent_id,
-                lead_id=resolved_lead,
-                phone=phone,
-                rule=CALLING_HOURS_RULE,
-                due=due,
-                source_execution_id=run_key,
-                received_at=received_at,
-            )
         # Every line or dial slot was taken, or the platform throttled us: nothing rang, and
         # the person is no less owed a call than a moment ago. Raising would roll the lead back
         # with it, so the call is booked as a call-back due now, which the dispatch tick
@@ -1113,28 +1095,6 @@ async def next_allowed_dial(rule: str, *, now: datetime) -> datetime:
     elif rule in (BIG_RED_SWITCH_RULE, PERSON_ON_A_CALL_RULE):
         earliest = now + RETRY_AFTER
     return next_window_opening(ist_wall_clock(earliest)).astimezone(UTC)
-
-
-def retry_after_engine_hours_refusal(now: datetime) -> datetime:
-    """The first instant (UTC) to retry a dial the engine refused against the calling hours
-    we sent it (D-872).
-
-    Those hours are `DEFAULT_WINDOW`, so this is the window's next opening by our clock, and
-    the refusal's own `nextOpening` would name the same instant. The one exception is our
-    clock still reading inside the window, which means the two clocks disagree by the
-    moment between our gate and the vendor: in the window's second half the vendor has
-    passed the close, so the next morning; in its first half it has not reached the
-    opening, so now.
-    """
-    wall = ist_wall_clock(now)
-    if not within_window(wall):
-        return next_window_opening(wall).astimezone(UTC)
-    start, end = DEFAULT_WINDOW
-    midpoint = (start.hour * 60 + start.minute + end.hour * 60 + end.minute) / 2
-    if wall.hour * 60 + wall.minute < midpoint:
-        return now
-    closed = wall.replace(hour=end.hour, minute=end.minute, second=0, microsecond=0)
-    return next_window_opening(closed).astimezone(UTC)
 
 
 async def _defer_to_callback(
