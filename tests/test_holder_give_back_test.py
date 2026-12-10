@@ -5,12 +5,9 @@
    and used to keep it young for ever.
 2. The hourly sweep reads its candidates without a lock; a test call or a Start between that
    read and the retire keeps the engine agent (the predicate is asked again under the row).
-3. A Start or a line put live in a full workspace first gives back the test holders there
-   that no call is on, and only then refuses; the refusal never tells the owner to archive a
-   draft line or stop a campaign that has not started to free a test holder.
-4. A draft line whose test holder the platform no longer has makes a new one.
-5. The deletion job leaves alone a vendor agent a line or campaign holds again by its tag.
-6. A scheduled start the platform refuses for a full workspace says so, not "not ready".
+3. A draft line whose test holder the platform no longer has makes a new one; an archived
+   line is never published.
+4. The deletion job leaves alone a vendor agent a line or campaign holds again by its tag.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """
@@ -24,10 +21,8 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import service as agents_service
-from apps.api.agents.workspace_slots import SlotHolder, allowance_remediation
 from apps.api.campaigns.engine_agent import _UNNEEDED_SQL
 from apps.api.core.errors import ProblemError
-from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.workers import moved_engine_agents as jobs
@@ -43,10 +38,6 @@ from tests.campaign_engine_agents_test import SCRIPT, _campaign, _live_agent
 pytestmark = pytest.mark.rls
 
 IDLE = TEST_HOLDER_IDLE.total_seconds()
-
-
-def _workspace() -> str:
-    return f"org_{uuid.uuid4().hex[:12]}"
 
 
 async def _draft_line(tenant_id: UUID, agent_id: UUID) -> UUID:
@@ -84,7 +75,7 @@ async def _hold(
     campaign_id: UUID | None = None,
     aged: str = "10 minutes",
 ) -> None:
-    """`ref` held by a draft line or a campaign in the client's workspace, last published
+    """`ref` held by a draft line or a campaign, last published
     `aged` ago, with its active route."""
     async with tenant_session(tenant_id) as session:
         if line_id is not None:
@@ -130,15 +121,6 @@ async def _owed(tenant_id: UUID, ref: str) -> int:
             r=ref,
         )
     )
-
-
-def _client_workspace(monkeypatch: pytest.MonkeyPatch, workspace: str, limit: int = 2) -> None:
-    async def resolve(_session: Any, _tenant: UUID) -> str:
-        return workspace
-
-    monkeypatch.setattr(agents_service, "engine_has_workspaces", lambda *_a, **_k: True)
-    monkeypatch.setattr(agents_service, "resolve_workspace", resolve)
-    monkeypatch.setattr(agents_service.get_settings(), "thinnest_agents_per_workspace", limit)
 
 
 # --- 1. a draft line's holder ages by its own stamp --------------------------------------
@@ -263,222 +245,7 @@ async def test_a_start_between_the_sweeps_read_and_its_retire_keeps_the_campaign
     assert await _owed(tenant_id, ref) == 0
 
 
-# --- 3. a full workspace gives back idle test holders first --------------------------------
-
-
-async def test_putting_a_line_live_gives_back_idle_test_holders_before_refusing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    _client_workspace(monkeypatch, workspace)
-    draft = await _draft_line(tenant_id, agent_id)
-    campaign_id = await _campaign(tenant_id, agent_id)
-    line_ref = f"line_{uuid.uuid4().hex[:6]}@{workspace}"
-    campaign_ref = f"camp_{uuid.uuid4().hex[:6]}@{workspace}"
-    await _hold(tenant_id, agent_id, line_ref, line_id=draft)
-    await _hold(tenant_id, agent_id, campaign_ref, campaign_id=campaign_id)
-    async with tenant_session(tenant_id) as session:
-        # The launch check counts them as room: Start would free them.
-        assert (
-            await agents_service.engine_agent_allowance_blocker(
-                session, tenant_id=tenant_id, campaign_id=uuid7()
-            )
-            is None
-        )
-        await agents_service._refuse_if_allowance_full(
-            session, tenant_id=tenant_id, workspace=workspace, context="line_live"
-        )
-    assert not await _active(tenant_id, line_ref)
-    assert not await _active(tenant_id, campaign_ref)
-    assert line_ref not in engine._agents and campaign_ref not in engine._agents
-    # Deleted now, so nothing is owed to the outbox.
-    assert await _owed(tenant_id, line_ref) == 0 and await _owed(tenant_id, campaign_ref) == 0
-    assert (
-        await _scalar(
-            tenant_id, "SELECT engine_agent_ref FROM inbound_lines WHERE id = :l", l=draft
-        )
-        is None
-    )
-    assert (
-        await _scalar(
-            tenant_id, "SELECT engine_agent_ref FROM campaigns WHERE id = :c", c=campaign_id
-        )
-        is None
-    )
-
-
-async def test_a_test_holder_on_a_call_or_just_published_is_kept_and_described_as_such(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    _client_workspace(monkeypatch, workspace)
-    on_call, fresh = await _draft_line(tenant_id, agent_id), await _draft_line(tenant_id, agent_id)
-    on_call_ref = f"busy_{uuid.uuid4().hex[:6]}@{workspace}"
-    fresh_ref = f"fresh_{uuid.uuid4().hex[:6]}@{workspace}"
-    await _hold(tenant_id, agent_id, on_call_ref, line_id=on_call)
-    await _hold(tenant_id, agent_id, fresh_ref, line_id=fresh, aged="10 seconds")
-    await _exec(
-        tenant_id,
-        "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, to_e164, "
-        "paid_test_call, inbound_line_id, engine_agent_ref, status, created_at, updated_at) "
-        "VALUES (:id, :t, :a, :e, 'outbound', '+919876543210', true, :l, :r, 'ringing', "
-        "now(), now())",
-        id=uuid7(),
-        t=tenant_id,
-        a=agent_id,
-        e=f"ring-{uuid.uuid4().hex}",
-        l=on_call,
-        r=on_call_ref,
-    )
-    async with tenant_session(tenant_id) as session:
-        assert await agents_service.idle_test_holders_in(session, workspace=workspace) == 0
-        with pytest.raises(ProblemError) as refused:
-            await agents_service._refuse_if_allowance_full(
-                session, tenant_id=tenant_id, workspace=workspace, context="start"
-            )
-    assert await _active(tenant_id, on_call_ref) and await _active(tenant_id, fresh_ref)
-    problem = refused.value
-    assert problem.code == agents_service.ENGINE_AGENT_ALLOWANCE_FULL_RULE
-    remediation = problem.remediation or ""
-    assert "archive" not in remediation.lower() and "stop a campaign" not in remediation.lower()
-    assert "held for test calls" in remediation
-    holders = problem.as_problem()["holders"]
-    assert {(h["kind"], h["test_only"]) for h in holders} == {("inbound_line", True)}
-
-
-async def _client_copy(tenant_id: UUID, agent_id: UUID, ref: str) -> None:
-    async with tenant_session(tenant_id) as session:
-        await agents_service._record_test_copy(
-            session, None, tenant_id=tenant_id, agent_id=agent_id, ref=ref
-        )
-        await session.execute(
-            text("UPDATE agent_test_copies SET last_used_at = now() - interval '10 minutes'")
-        )
-
-
-async def test_an_idle_test_copy_makes_room_and_one_on_a_call_does_not(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    _client_workspace(monkeypatch, workspace, limit=1)
-    ref = f"copy_{uuid.uuid4().hex[:6]}@{workspace}"
-    await _client_copy(tenant_id, agent_id, ref)
-    on_a_call = [True]
-
-    async def live(_session: Any, _agent_id: UUID) -> bool:
-        return on_a_call[0]
-
-    monkeypatch.setattr("apps.api.agents.paid_test_calls.copy_call_live", live)
-
-    async def make_room() -> None:
-        async with tenant_session(tenant_id) as session:
-            await agents_service._refuse_if_allowance_full(
-                session, tenant_id=tenant_id, workspace=workspace, context="start"
-            )
-
-    async def offered() -> int:
-        async with tenant_session(tenant_id) as session:
-            return await agents_service.idle_test_holders_in(session, workspace=workspace)
-
-    assert await offered() == 0
-    with pytest.raises(ProblemError):
-        await make_room()
-    assert await _active(tenant_id, ref)
-    on_a_call[0] = False
-    assert await offered() == 1
-    await make_room()
-    assert not await _active(tenant_id, ref)
-    async with tenant_session(tenant_id) as session:
-        assert await agents_service.test_copy_ref(session, agent_id) is None
-
-
-async def test_a_holder_the_platform_would_not_delete_is_freed_here_and_its_deletion_owed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    _client_workspace(monkeypatch, workspace)
-    draft, campaign_id = (
-        await _draft_line(tenant_id, agent_id),
-        await _campaign(tenant_id, agent_id),
-    )
-    refs = [f"{kind}_{uuid.uuid4().hex[:6]}@{workspace}" for kind in ("line", "camp", "copy")]
-    await _hold(tenant_id, agent_id, refs[0], line_id=draft)
-    await _hold(tenant_id, agent_id, refs[1], campaign_id=campaign_id)
-    await _client_copy(tenant_id, agent_id, refs[2])
-
-    async def refuses(_ref: str) -> None:
-        raise ProblemError(kind="dependency", code="engine_unreachable", title="x", detail="x")
-
-    monkeypatch.setattr(engine, "delete_agent", refuses)
-    async with tenant_session(tenant_id) as session:
-        given = await agents_service.give_back_idle_test_holders(
-            session, tenant_id=tenant_id, workspace=workspace
-        )
-    assert given == 3
-    assert [await _owed(tenant_id, ref) for ref in refs] == [1, 1, 1]
-
-
-async def test_a_campaigns_test_holder_on_a_call_is_kept(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    campaign_id = await _campaign(tenant_id, agent_id)
-    ref = f"camp_{uuid.uuid4().hex[:6]}@{workspace}"
-    await _hold(tenant_id, agent_id, ref, campaign_id=campaign_id)
-
-    async def live(_session: Any, _ref: str) -> bool:
-        return True
-
-    monkeypatch.setattr(agents_service, "_holder_call_live", live)
-    async with tenant_session(tenant_id) as session:
-        assert not await agents_service.give_back_idle_test_holders(
-            session, tenant_id=tenant_id, workspace=workspace
-        )
-    assert await _active(tenant_id, ref)
-
-
-async def test_a_lost_test_holder_is_made_again_in_the_clients_account_only_with_room(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    line_id = await _draft_line(tenant_id, agent_id)
-    workspace = _workspace()
-    gone = f"gone_{uuid.uuid4().hex[:8]}@{workspace}"
-    await _hold(tenant_id, agent_id, gone, line_id=line_id)
-    asked: list[str] = []
-
-    async def placed(_session: Any, _engine: Any, *, config: Any, **_kw: Any) -> Any:
-        return config.model_copy(update={"engine_workspace": workspace})
-
-    async def lost(_ref: str, _cfg: Any) -> None:
-        raise ProblemError.not_found("Agent")
-
-    async def full(_session: Any, *, context: str, **_kw: Any) -> None:
-        asked.append(context)
-        raise ProblemError.business_rule("engine_agent_allowance_full", "No free setup.")
-
-    monkeypatch.setattr(agents_service, "_in_client_workspace", placed)
-    monkeypatch.setattr(engine, "update_agent", lost)
-    monkeypatch.setattr(agents_service, "_refuse_if_allowance_full", full)
-    made = len(engine._agents)
-    async with tenant_session(tenant_id) as session:
-        with pytest.raises(ProblemError) as refused:
-            await agents_service.publish_line(
-                session, tenant_id=tenant_id, line_id=line_id, test=True, in_client=True
-            )
-    assert refused.value.code == "engine_agent_allowance_full"
-    assert asked == ["test_call"] and len(engine._agents) == made
+# --- 3. a test holder the platform lost is made again --------------------------------------
 
 
 async def test_an_archived_line_is_never_published() -> None:
@@ -489,52 +256,6 @@ async def test_an_archived_line_is_never_published() -> None:
         with pytest.raises(ProblemError) as gone:
             await agents_service.publish_line(session, tenant_id=tenant_id, line_id=line_id)
     assert gone.value.kind == "not_found"
-
-
-async def test_a_test_call_needing_a_setup_takes_nobody_elses(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    _client_workspace(monkeypatch, workspace)
-    draft = await _draft_line(tenant_id, agent_id)
-    ref = f"line_{uuid.uuid4().hex[:6]}@{workspace}"
-    await _hold(tenant_id, agent_id, ref, line_id=draft)
-    await _exec(
-        tenant_id,
-        "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-        "active, created_at, updated_at) VALUES ('fake', :r, :t, :a, true, now(), now())",
-        r=f"own_{uuid.uuid4().hex[:6]}@{workspace}",
-        t=tenant_id,
-        a=agent_id,
-    )
-    async with tenant_session(tenant_id) as session:
-        with pytest.raises(ProblemError):
-            await agents_service._refuse_if_allowance_full(
-                session, tenant_id=tenant_id, workspace=workspace, context="test_call"
-            )
-    assert await _active(tenant_id, ref)
-
-
-def _holder(kind: Any, *, removing: bool = False, test_only: bool = False) -> SlotHolder:
-    return SlotHolder(kind=kind, id=uuid.uuid4(), name="x", removing=removing, test_only=test_only)
-
-
-def test_a_draft_lines_or_unstarted_campaigns_holder_is_not_offered_as_one_to_free() -> None:
-    said = allowance_remediation(
-        [_holder("inbound_line", test_only=True), _holder("campaign", test_only=True)]
-    )
-    assert said == (
-        "A setup held for test calls is freed an hour after the last one, or when you start a "
-        "campaign or put a line live with no test call on it. To have more, ask us to raise "
-        "your limit."
-    )
-    both = allowance_remediation([_holder("inbound_line"), _holder("campaign", test_only=True)])
-    assert both.startswith("Archive an inbound line you no longer use to free one. A setup")
-
-
-# --- 4. a test holder the platform lost is made again --------------------------------------
 
 
 async def test_a_draft_lines_test_holder_gone_at_the_platform_is_made_again(
@@ -576,7 +297,7 @@ async def test_a_draft_lines_test_holder_gone_at_the_platform_is_made_again(
     assert refused.value.kind == "not_found"
 
 
-# --- 5. the deletion job leaves a holder held again ----------------------------------------
+# --- 4. the deletion job leaves a holder held again ----------------------------------------
 
 
 async def test_the_deletion_job_leaves_a_line_holder_its_line_took_back_by_its_tag() -> None:

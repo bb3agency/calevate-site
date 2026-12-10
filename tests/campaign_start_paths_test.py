@@ -1,14 +1,14 @@
 """Every start of a campaign goes through one door, and test holders give way safely.
 
 1. Start, a scheduled start and Pip's launch share `put_live_for_start`: Pip's launch publishes
-   the campaign's own engine agent (a test holder it held is republished for its calls), and
-   `launch_campaign` refuses a campaign still holding one outside the client's workspace.
-2. The launch gate counts a calling setup only for a campaign Start would make one for.
-3. "A test call may still be on it" is bounded by the longest test call allowed, and a holder
-   given back at once waits for a connected call and keeps its webhook until it is deleted.
-4. The deletion job leaves alone a client-workspace test copy a test call made again, and the
-   idle sweep skips a copy whose agent is being republished.
-5. An edit's publish puts nothing live for a campaign no longer running or paused.
+   the campaign's own engine agent (a test holder it held is republished for its calls), and a
+   launch the gate refuses makes no engine agent.
+2. "A test call may still be on it" is bounded by the longest test call allowed, and a holder
+   given back at once waits for a connected call and keeps its actions until it is deleted.
+3. The deletion job leaves alone a test copy a test call made again, and the idle sweep skips
+   a copy whose agent is being republished.
+4. An edit's publish puts nothing live for a campaign no longer running or paused.
+5. A campaign's test holder the platform no longer has is made again.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """
@@ -24,14 +24,13 @@ from uuid import UUID
 import pytest
 from apps.api.agents import paid_test_calls
 from apps.api.agents import service as agents_service
-from apps.api.campaigns import engine_agent, service
+from apps.api.campaigns import engine_agent
 from apps.api.compliance.trial_access import TRIAL_LINE_MARGIN, live_test_call_horizon
 from apps.api.copilot import agent_actions
 from apps.api.copilot.actions import ToolActor
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.reliability import engine_webhooks
 from apps.workers import moved_engine_agents as jobs
 from calevate_shared.call_script import CallScript
 from sqlalchemy import text
@@ -47,10 +46,6 @@ from tests.campaign_schedule_test import (  # noqa: F401 (fixtures, autouse)
 pytestmark = pytest.mark.rls
 
 SCRIPT = CallScript(opening_line="Namaste, Start Motors here about your service visit.")
-
-
-def _workspace() -> str:
-    return f"org_{uuid.uuid4().hex[:12]}"
 
 
 async def _exec(tenant_id: UUID, sql: str, **params: Any) -> None:
@@ -140,75 +135,7 @@ async def test_pips_launch_refused_by_the_gate_makes_no_engine_agent() -> None:
     assert await _held(tenant_id, campaign_id) == ("draft", None)
 
 
-async def test_a_campaign_holding_a_test_holder_outside_its_workspace_does_not_start(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _fresh_engine()
-    tenant_id, _agent, campaign_id = await _ready_campaign()
-    workspace = _workspace()
-
-    async def resolve(_session: Any, _tenant: UUID) -> str:
-        return workspace
-
-    monkeypatch.setattr(service, "engine_has_workspaces", lambda *_a, **_k: True)
-    monkeypatch.setattr(service, "resolve_workspace", resolve)
-    # A test holder in our developer workspace, left by a start whose publish did not happen.
-    await _exec(
-        tenant_id,
-        "UPDATE campaigns SET engine_agent_ref = 'dev_holder_1', engine_agent_at = now() "
-        "WHERE id = :c",
-        c=campaign_id,
-    )
-
-    async with tenant_session(tenant_id) as session:
-        with pytest.raises(ProblemError) as refused:
-            await service.launch_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
-    rules = [field["rule"] for field in refused.value.fields or []]
-    assert rules == [service.START_NOT_READY_RULE]
-    assert (await _held(tenant_id, campaign_id))[0] == "draft"
-
-    # One held in the client's own workspace starts.
-    await _exec(
-        tenant_id,
-        "UPDATE campaigns SET engine_agent_ref = :r WHERE id = :c",
-        r=f"camp_1@{workspace}",
-        c=campaign_id,
-    )
-    async with tenant_session(tenant_id) as session:
-        await service.launch_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
-    assert (await _held(tenant_id, campaign_id))[0] == "running"
-
-
-# --- 2. a calling setup is counted only where Start would make one ---------------------------
-
-
-@pytest.mark.parametrize("needs_one", [True, False])
-async def test_the_gate_counts_a_setup_only_for_a_campaign_that_makes_one(
-    monkeypatch: pytest.MonkeyPatch, needs_one: bool
-) -> None:
-    _fresh_engine()
-    tenant_id, _agent, campaign_id = await _ready_campaign()
-
-    async def full(*_a: Any, **_k: Any) -> tuple[str, str, tuple[Any, ...]]:
-        return (agents_service.ENGINE_AGENT_ALLOWANCE_FULL_RULE, "Both setups are in use.", ())
-
-    async def needs(_session: Any, _campaign_id: UUID) -> bool:
-        return needs_one
-
-    monkeypatch.setattr(service, "engine_agent_allowance_blocker", full)
-    monkeypatch.setattr(engine_agent, "needs_its_own", needs)
-
-    async with tenant_session(tenant_id) as session:
-        rules = {
-            b.rule
-            for b in await service.launch_blockers(
-                session, tenant_id=tenant_id, campaign_id=campaign_id
-            )
-        }
-    assert (agents_service.ENGINE_AGENT_ALLOWANCE_FULL_RULE in rules) is needs_one
-
-
-# --- 3. the longest test call, and giving a holder back at once ------------------------------
+# --- 2. the longest test call, and giving a holder back at once ------------------------------
 
 
 def test_the_live_horizon_is_the_longest_test_call_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -228,8 +155,7 @@ async def test_an_own_number_test_call_past_the_shared_lines_limit_still_holds(
     monkeypatch.setattr(settings, "trial_call_max_seconds", 180)
     monkeypatch.setattr(settings, "own_number_test_max_seconds", 900)
     tenant_id, agent_id = await _live_agent()
-    workspace = _workspace()
-    holder_ref, copy_ref = f"camp_2@{workspace}", f"copy_2@{workspace}"
+    holder_ref, copy_ref = f"camp_{uuid.uuid4().hex[:8]}", f"copy_{uuid.uuid4().hex[:8]}"
     await _exec(
         tenant_id,
         "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, business_only) "
@@ -274,21 +200,17 @@ async def test_a_holder_given_back_at_once_waits_for_a_connected_call(
         steps.append("asked")
         return True
 
-    async def webhook(*_a: Any, **_k: Any) -> None:
-        steps.append("webhook")
-
     monkeypatch.setattr(agents_service, "call_connected_on", connected)
-    monkeypatch.setattr(engine_webhooks, "retire_agent_webhook", webhook)
     async with tenant_session(tenant_id) as session:
         deleted = await agents_service._delete_holder_now(
             session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
         )
     assert deleted is False
-    assert steps == ["asked"], "a holder with a call on it lost its webhook"
+    assert steps == ["asked"], "a holder with a call on it was deleted"
     assert ref in engine._agents
 
 
-async def test_a_refused_delete_keeps_the_holders_webhook_and_actions(
+async def test_a_refused_delete_keeps_the_holders_actions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     engine = _fresh_engine()
@@ -308,12 +230,8 @@ async def test_a_refused_delete_keeps_the_holders_webhook_and_actions(
         steps.append("actions")
         return 0
 
-    async def webhook(*_a: Any, **_k: Any) -> None:
-        steps.append("webhook")
-
     monkeypatch.setattr(engine, "delete_agent", refuse)
     monkeypatch.setattr(agents_service, "retire_in_call_actions", actions)
-    monkeypatch.setattr(engine_webhooks, "retire_agent_webhook", webhook)
     async with tenant_session(tenant_id) as session:
         deleted = await agents_service._delete_holder_now(
             session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
@@ -322,7 +240,7 @@ async def test_a_refused_delete_keeps_the_holders_webhook_and_actions(
     assert steps == ["delete"]
 
 
-# --- 4. a test copy made again is not deleted under its test call ----------------------------
+# --- 3. a test copy made again is not deleted under its test call ----------------------------
 
 
 async def _copy(tenant_id: UUID, agent_id: UUID, ref: str, *, aged: str = "3 hours") -> None:
@@ -338,10 +256,10 @@ async def _copy(tenant_id: UUID, agent_id: UUID, ref: str, *, aged: str = "3 hou
     )
 
 
-async def test_the_deletion_job_leaves_a_client_workspace_copy_made_again() -> None:
+async def test_the_deletion_job_leaves_a_test_copy_made_again() -> None:
     _fresh_engine()
     tenant_id, agent_id = await _live_agent()
-    ref = f"copy_3@{_workspace()}"
+    ref = f"copy_{uuid.uuid4().hex[:8]}"
     await _copy(tenant_id, agent_id, ref)
     payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id), "old_ref": ref}
     assert await jobs.retire_moved_engine_agent({"job_try": 1}, payload) == "held_again"
@@ -353,7 +271,7 @@ async def test_the_deletion_job_leaves_a_client_workspace_copy_made_again() -> N
 async def test_the_idle_sweep_skips_a_copy_whose_agent_is_being_republished() -> None:
     _fresh_engine()
     tenant_id, agent_id = await _live_agent()
-    ref = f"copy_4@{_workspace()}"
+    ref = f"copy_{uuid.uuid4().hex[:8]}"
     await _copy(tenant_id, agent_id, ref)
     idle = timedelta(hours=1).total_seconds()
 
@@ -392,7 +310,7 @@ async def test_the_idle_sweep_skips_a_copy_whose_agent_is_being_republished() ->
     assert owed == 1
 
 
-# --- 5. an edit's publish leaves a campaign that stopped alone -------------------------------
+# --- 4. an edit's publish leaves a campaign that stopped alone -------------------------------
 
 
 async def test_an_edit_puts_nothing_live_for_a_campaign_no_longer_holding_one() -> None:
@@ -431,7 +349,7 @@ async def test_an_edit_puts_nothing_live_for_a_campaign_no_longer_holding_one() 
         )
 
 
-# --- 6. a campaign's test holder the platform no longer has ----------------------------------
+# --- 5. a campaign's test holder the platform no longer has ----------------------------------
 
 
 async def test_a_campaigns_test_holder_gone_at_the_platform_is_made_again(

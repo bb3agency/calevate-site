@@ -9,7 +9,7 @@ points, never typed.
 from __future__ import annotations
 
 from apps.api.actions.sheets import digits_tail
-from apps.api.engine.thinnest_numbers import digits
+from apps.api.engine.number_shapes import digits
 
 NUMBER = "9876543210"
 

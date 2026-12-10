@@ -1,11 +1,8 @@
 """The number an inbound call rang, and why a booked call never rang (D-842).
 
-ThinnestAI's call record leaves `from` null on a call that came in (snapshots/2026-10-19/
-pages/api-reference/calls/get-call.md:878-883), so the pipeline takes the number from the
-answering agent when it holds exactly one, and the brought-number check reads the agent's
-numbers when it holds several. A booked call that could not be placed carries `error`
-(get-call.md:1027-1031); the one case the docs word exactly is a number lent to another agent
-(channels/phone-numbers.md:696-702).
+A call record that names the number it rang keeps it; one that does not takes the answering
+agent's number when the agent holds exactly one, and none when it holds several. A call that
+could not be placed stores our reason code and shows our sentence for it.
 
 SHARED DATABASE DISCIPLINE: every row is minted here and every assertion is scoped to it.
 """
@@ -18,14 +15,11 @@ from datetime import UTC, datetime, timedelta
 from apps.api.crm.service import NOT_PLACED_WORDS, get_call
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import ThinnestEngine
 from apps.workers import pipeline
 from calevate_shared.engine import ExecutionSnapshot
 from calevate_shared.events import NOT_PLACED_REASONS
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
-
-_LENT = "The number this call was to ring from is no longer on this agent."
 
 
 def _number() -> str:
@@ -70,54 +64,7 @@ async def _to_e164(tenant_id: uuid.UUID, call_id: uuid.UUID) -> str | None:
     return None if value is None else str(value)
 
 
-# --- the adapter ---------------------------------------------------------------------------
-
-
-def test_an_inbound_call_names_the_caller_and_not_the_number_it_rang() -> None:
-    engine = ThinnestEngine(api_key="ta_x")
-    inbound = engine.snapshot_from_delivery(
-        {
-            "data": {
-                "callRef": "c_1",
-                "status": "completed",
-                "direction": "inbound",
-                "phone": "+919812345678",
-                "from": None,
-            }
-        }
-    )
-    outbound = engine.snapshot_from_delivery(
-        {
-            "data": {
-                "id": "out_1",
-                "status": "completed",
-                "direction": "outbound",
-                "phone": "+919812345678",
-                "from": "+914049998888",
-            }
-        }
-    )
-    assert (inbound.from_e164, inbound.to_e164) == ("+919812345678", None)
-    assert (outbound.from_e164, outbound.to_e164) == ("+914049998888", "+919812345678")
-
-
-def test_an_inbound_call_carrying_to_names_the_number_it_rang() -> None:
-    """Get Call / List Calls carry `to` on a call that came in (ThinnestAI's email of
-    21 Oct 2026, §21.0, D-847); a call we placed keeps `from` and ignores `to`."""
-    engine = ThinnestEngine(api_key="ta_x")
-    call = {
-        "callRef": "c_2",
-        "status": "completed",
-        "direction": "inbound",
-        "phone": "+919812345678",
-        "from": None,
-        "to": "918045678901",
-    }
-    assert engine.snapshot_from_delivery({"data": call}).to_e164 == "+918045678901"
-    assert engine.parse_webhook({"data": call}).to_e164 == "+918045678901"
-    placed = {**call, "id": "out_2", "direction": "outbound", "from": "+914049998888"}
-    snapshot = engine.snapshot_from_delivery({"data": placed})
-    assert (snapshot.from_e164, snapshot.to_e164) == ("+914049998888", "+919812345678")
+# --- the pipeline fills the number ----------------------------------------------------------
 
 
 async def test_an_inbound_call_naming_its_number_keeps_it_over_the_agents() -> None:
@@ -126,25 +73,6 @@ async def test_an_inbound_call_naming_its_number_keeps_it_over_the_agents() -> N
     rang = _number()
     call_id = await pipeline._upsert_call(tenant_id, agent_id, _snapshot(to_e164=rang), None)
     assert await _to_e164(tenant_id, call_id) == rang
-
-
-def test_a_booked_call_that_was_not_placed_carries_our_reason_only() -> None:
-    engine = ThinnestEngine(api_key="ta_x")
-
-    def reason(**call: object) -> str | None:
-        snap = engine.snapshot_from_delivery({"data": {"id": "sch_1", **call}})
-        return snap.not_placed_reason
-
-    assert reason(status="failed", hangup="not_placed", error=_LENT) == "from_number_withdrawn"
-    assert reason(status="failed", error=_LENT.upper().rstrip(".")) == "from_number_withdrawn"
-    assert reason(status="failed", hangup="not_placed", error="+919812345678 is busy") == (
-        "unstated"
-    )
-    assert reason(status="cancelled", hangup="not_placed", error=None) == "unstated"
-    assert reason(status="completed", hangup="answered", error=None) is None
-
-
-# --- the pipeline fills the number ----------------------------------------------------------
 
 
 async def test_an_inbound_call_takes_the_number_of_an_agent_holding_exactly_one() -> None:

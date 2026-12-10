@@ -10,7 +10,7 @@ import pytest
 from apps.api.agents.call_handling import platform_turn_detection, platform_turn_silence_ms
 from apps.api.agents.voice_stamp import stamp_of
 from apps.api.core.settings import get_settings
-from apps.api.engine.hosted_platform import turn_detection_modes, turn_pause_counts
+from apps.api.engine.hosted_platform import turn_detection_modes
 from apps.api.engine.pipecat import PipecatEngine, report_quality, report_timeline
 from apps.api.engine.voice_parts import on_the_calls_clock
 from apps.api.engine.voice_records import HeldAgent
@@ -147,9 +147,6 @@ def test_an_agent_with_none_follows_the_console(monkeypatch: pytest.MonkeyPatch)
 def test_what_a_screen_may_offer_on_each_engine() -> None:
     assert turn_detection_modes("pipecat") == ("timer", "ear", "timer_v2")
     assert turn_detection_modes("bolna") == ()
-    assert "smart" in turn_detection_modes("thinnest")
-    assert turn_pause_counts("pipecat", "timer_v2")
-    assert not turn_pause_counts("thinnest", "timer_v2")
 
 
 def test_a_call_is_stamped_with_what_it_really_ran_on() -> None:

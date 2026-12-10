@@ -481,7 +481,7 @@ async def test_a_delivery_from_the_engine_being_left_is_still_taken(
 ) -> None:
     """Calls running when an operator switches engines end after it, and their results are the
     last thing the old engine owes us."""
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
     call = str(uuid.uuid4())
     payload = completed_call(call, agent="a-1", to="+919876512211", frm=None)
     assert await _deliver(payload, key=engine_callback_secret("bolna")) == 202

@@ -1,8 +1,7 @@
 """Saving an in-call action on a free-trial account, through the real route (D-697, D-700).
 
-A trial agent lives in our developer workspace (its handle carries no `@org_…`), and the
-save pushes the agent's actions to the voice platform straight away. Whatever that push
-meets, the client's save must stand: the action is written and the drift sweep retries.
+The save writes the action and its audit row; the audit summary carries the action's
+`name`, which once collided with a LogRecord attribute and turned a written save into a 500.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.thinnest_in_call_actions_test import vendor  # noqa: F401 — the fixture
 
 pytestmark = [pytest.mark.rls]
 
@@ -42,19 +40,11 @@ BOOK_A_TIME: dict[str, Any] = {
 }
 
 
-async def _trial_agent_on_the_platform() -> tuple[uuid.UUID, uuid.UUID, str, str, uuid.UUID]:
+async def _trial_agent() -> tuple[uuid.UUID, uuid.UUID, str, str, uuid.UUID]:
     tenant_id, slug, token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
         await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None)
-        await session.execute(
-            text(
-                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "active, created_at, updated_at) VALUES ('thinnest', :ref, :tid, :aid, true, "
-                "now(), now())"
-            ),
-            {"ref": f"ag_{uuid.uuid4()}", "tid": tenant_id, "aid": agent_id},
-        )
         calendar = await creds.create_credential(
             session,
             tenant_id=tenant_id,
@@ -66,8 +56,8 @@ async def _trial_agent_on_the_platform() -> tuple[uuid.UUID, uuid.UUID, str, str
     return tenant_id, agent_id, slug, token, calendar.id
 
 
-async def test_a_trial_account_saves_a_calendar_booking_action(vendor: Any) -> None:  # noqa: F811
-    tenant_id, agent_id, slug, token, calendar_id = await _trial_agent_on_the_platform()
+async def test_a_trial_account_saves_a_calendar_booking_action() -> None:
+    tenant_id, agent_id, slug, token, calendar_id = await _trial_agent()
     body = {**BOOK_A_TIME, "credential_id": str(calendar_id)}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
         saved = await http.post(
