@@ -3,35 +3,24 @@
 Up to four languages per agent, its main language first; a new agent starts from the business
 profile's languages, else Telugu then English. The list is the agent's own
 (`agents.language_primary` then `agents.languages_extra`) and is shown on the roster. It
-shapes the prompt, and ThinnestAI is sent it as `languages`, main language first (D-983,
-founder 12 Nov 2026, replacing D-830's `language: "auto"`): the agent follows the caller among
-its own languages, and the recogniser listens only for them.
+shapes the prompt and what the engine is sent; what Bolna is sent is
+`tests/bolna_adapter_test.py`'s.
 """
 
 from __future__ import annotations
 
-import json
 import uuid
-from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents.languages import default_extra_languages
 from apps.api.agents.routes import AgentCreateIn, AgentUpdateIn
 from apps.api.agents.service import _load_agent
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest import (
-    ThinnestEngine,
-    _settings_drift,
-)
 from pydantic import ValidationError
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _app, _client, _code, _tenant
-from tests.thinnest_engine_test import WS, _cfg, _engine
 
 pytestmark = [pytest.mark.rls]
-
-AGENT = f"ag_1@{WS}"
 
 
 # --- the request ---------------------------------------------------------------------------
@@ -201,43 +190,3 @@ async def test_a_refusal_names_its_reason_for_the_client() -> None:
     assert response.status_code == 422
     assert "only once" in response.text
     assert _code(response.json())
-
-
-# --- what the voice platform is sent ---------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("extra", "names"),
-    [
-        ([], ["Telugu"]),
-        (["en-IN"], ["Telugu", "English"]),
-        (["hi-IN", "en-IN"], ["Telugu", "Hindi", "English"]),
-    ],
-)
-def test_every_agent_names_its_own_languages_main_first(extra: list[str], names: list[str]) -> None:
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(languages_extra=extra))
-    assert body["languages"] == names and "language" not in body
-    assert body["voice"]["language"] is None
-
-
-def test_the_list_read_back_by_name_or_tag_is_in_step_and_auto_is_drift() -> None:
-    wanted = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg())
-    held: dict[str, Any] = json.loads(json.dumps(wanted))
-    held["languages"] = ["te-IN"]
-    held["language"] = "Telugu"
-    held["voice"]["reaskAfterSeconds"] = 5.0
-    assert _settings_drift(wanted, held) == []
-    held["languages"] = []
-    assert _settings_drift(wanted, held) == ["language"]
-
-
-async def test_a_repair_puts_the_agents_languages_back() -> None:
-    sent: list[dict[str, Any]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.method == "PATCH":
-            sent.append(json.loads(request.content))
-        return httpx.Response(200, json={})
-
-    await _engine(handler).repair_settings(AGENT, _cfg(), ["language"])
-    assert sent == [{"languages": ["Telugu"]}]

@@ -39,8 +39,6 @@ from apps.api.agents.turn_checks import (
     conversation_problems,
     turn_problems,
 )
-from apps.api.engine import thinnest
-from apps.api.engine.thinnest import ThinnestEngine
 from apps.workers import pipeline
 from apps.workers.moments import derive_moments
 from calevate_shared import spoken_lines
@@ -56,7 +54,6 @@ from calevate_shared.engine import (
 )
 from calevate_shared.events import TranscriptTurn
 from calevate_shared.extraction import MODEL_MOMENT_KINDS, MOMENT_KINDS
-from tests.thinnest_engine_test import _cfg
 
 
 @dataclass(frozen=True)
@@ -416,18 +413,6 @@ def test_the_new_rules_come_after_the_client_script_and_before_confidentiality()
     secret = prompt.index(CONFIDENTIALITY_MARKER)
     for rule in (CANNOT_HELP_HEADER, ACTION_CLAIM_RULE, CALL_NUMBER_RULE):
         assert fence < prompt.index(rule) < secret, rule
-
-
-# --- ending the call on ThinnestAI -----------------------------------------------------
-
-
-def test_every_agent_releases_the_line_when_it_ends_the_call() -> None:
-    engine = ThinnestEngine(api_key="ta_live_test")
-    body = engine._agent_body(_cfg())
-    assert body["voice"]["endCallOnFinish"] is True
-    held = {**body, "voice": {**body["voice"], "endCallOnFinish": False}}
-    assert thinnest._settings_drift(body, held) == ["end_call_on_finish"]
-    assert thinnest._settings_drift(body, body) == []
 
 
 # --- after the call: the owner sees the claim ------------------------------------------
