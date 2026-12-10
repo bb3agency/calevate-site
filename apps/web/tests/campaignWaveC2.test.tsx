@@ -113,7 +113,6 @@ function lines(over: Partial<MyCallLines> = {}): MyCallLines {
     in_progress: 0,
     on_trial: false,
     max_lines: 50,
-    being_applied: false,
     request: null,
     self_serve_up_to: 4,
     self_serve_blocked: null,
@@ -129,7 +128,7 @@ function Tile() {
 
 describe("adding a line yourself", () => {
   it("adds one more call at once and says the price past four is not set yet", async () => {
-    const raised: SelfServeLines = { outcome: "raised", call_lines: 3, being_applied: true, reason: null, request: null };
+    const raised: SelfServeLines = { outcome: "raised", call_lines: 3, reason: null, request: null };
     const { calls } = await renderClientPage(<Tile />, {
       "/v1/me": OWNER,
       "/v1/call-lines": lines(),

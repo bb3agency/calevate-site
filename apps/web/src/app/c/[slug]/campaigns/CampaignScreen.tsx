@@ -298,7 +298,6 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   );
   const startButton = (showLeft: boolean) => (
     <StartCampaign
-      slug={slug}
       campaignId={campaignId}
       status={status}
       check={check}

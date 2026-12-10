@@ -33,7 +33,7 @@ import {
   Skeleton,
   formatPhone,
 } from "@/components/ui";
-import { useProvisionNumber } from "@/lib/api/admin";
+import { useProvisionNumber, type ProvisionNumberBody } from "@/lib/api/admin";
 import { codeOf } from "@/lib/authn/problems";
 import {
   useBuyNumber,
@@ -48,6 +48,18 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { firstPeriodPhrase } from "./firstPeriod";
 
 type Direction = "inbound" | "outbound" | "both";
+
+/**
+ * The platforms the give-a-number route records a number on. A `Record` over the route's own
+ * `provider` type, so a platform added to or dropped from that route breaks this line rather
+ * than offering an account whose numbers the route refuses.
+ */
+const GIVES_ON: Record<ProvisionNumberBody["provider"], true> = { bolna: true, pipecat: true, plivo: true };
+type GivingAccount = NumberAccount & { engine: ProvisionNumberBody["provider"] };
+
+function givesOn(account: NumberAccount): account is GivingAccount {
+  return Object.hasOwn(GIVES_ON, account.engine);
+}
 type Way = "held" | "new";
 
 /** What the server's number search takes. */
@@ -75,14 +87,15 @@ export function AddNumberDrawer({
   canWrite: boolean;
   onClose: () => void;
 }) {
-  const places = accounts.map((account) => ({
+  const giving = accounts.filter(givesOn);
+  const places = giving.map((account) => ({
     value: account.engine as string,
     label: sentence(account.label),
   }));
   const asked = places.find((place) => place.value === startOn)?.value;
   const [picked, setPicked] = useState<string | null>(null);
   const place = picked ?? asked ?? places[0]?.value ?? "";
-  const account = accounts.find((one) => one.engine === place);
+  const account = giving.find((one) => one.engine === place);
 
   return (
     <Drawer open onClose={onClose} title="Add a number" description={`For ${clientName}.`}>
@@ -127,7 +140,7 @@ function FromAccount({
 }: {
   tenantId: string;
   clientName: string;
-  account: NumberAccount;
+  account: GivingAccount;
   canWrite: boolean;
   onDone: () => void;
 }) {
@@ -219,7 +232,7 @@ function HeldNumbers({
 }: {
   tenantId: string;
   clientName: string;
-  account: NumberAccount;
+  account: GivingAccount;
   direction: Direction;
   canWrite: boolean;
   onDone: () => void;
@@ -301,7 +314,7 @@ function NewNumber({
 }: {
   tenantId: string;
   clientName: string;
-  account: NumberAccount;
+  account: GivingAccount;
   direction: Direction;
   canWrite: boolean;
   onDone: () => void;

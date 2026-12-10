@@ -25,7 +25,6 @@ export const OPS_RATE_CARD = {
     chars_per_call_minute: "540",
     usd_inr: "95",
     usd_inr_source: "typed",
-    wallet_fee_percent: "2.36",
     gateway_fee_percent: null,
     unattested: ["razorpay_topup_fee"],
   },

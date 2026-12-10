@@ -8,7 +8,7 @@ import { ArrowRight, Check } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
 import { LifecycleError } from "../agents/AgentLifecycle";
@@ -32,10 +32,7 @@ import { Why } from "@/components/why";
 /** The route this screen lives on, for links into it. */
 export const GO_LIVE_ROUTE = "/c/{slug}/go-live";
 
-/**
- * The owner's steps. Moving the agents into the account's own calling set-up is ours and
- * runs beside them (one quiet line while it does), never a step the owner is asked to take.
- */
+/** The owner's steps. */
 export const GO_LIVE_STEPS = [
   { id: "verify", label: "Verify your business" },
   { id: "number", label: "Get your number" },
@@ -46,7 +43,7 @@ type Stage = (typeof GO_LIVE_STEPS)[number]["id"];
 
 /** Where a guide that is not finished picks up: the server's first step not done. */
 export function stageOf(current: GoLiveStep): Stage {
-  return current === "done" ? "switch_on" : current === "move" ? "verify" : current;
+  return current === "done" ? "switch_on" : current;
 }
 
 /**
@@ -139,21 +136,11 @@ export function GoLiveGuide({ slug }: { slug: string }) {
           <StepRail steps={GO_LIVE_STEPS} current={step} onGo={(at) => at < step && go(GO_LIVE_STEPS[at].id)} />
         </aside>
         <section className="min-w-0 max-w-xl space-y-4" aria-label="This step">
-          {guide.data !== undefined && movingNow(guide.data) ? (
-            <p role="status" className="text-meta text-ink-muted">
-              {GO_LIVE.gettingReady}
-            </p>
-          ) : null}
           {body}
         </section>
       </div>
     </div>
   );
-}
-
-/** Our move is still under way: the owner is told once, quietly, and carries on. */
-export function movingNow(guide: GoLive): boolean {
-  return guide.move.state === "waiting_for_account" || guide.move.state === "moving";
 }
 
 /**
@@ -319,38 +306,6 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
     action: "Add credit",
     path: "/billing?tab=credits",
   },
-  setting_up: {
-    title: "We're setting up your calling account",
-    hint: "Nothing to do. This page moves on by itself.",
-    why: "Your number is bought in your business's name, in its own calling account.",
-    action: null,
-    path: null,
-  },
-  send_details: {
-    title: "Send your business details",
-    hint: "Needed once, to buy a number in your name.",
-    action: "Send my details",
-    path: "/phone-number",
-  },
-  waiting_approval: {
-    title: "Your details are being approved",
-    hint: "Nothing to do. This page moves on by itself.",
-    why: "The phone network checks the business a number is registered to.",
-    action: null,
-    path: null,
-  },
-  needs_attention: {
-    title: "Your details need a fix",
-    hint: "See what the review said and ask us to correct them.",
-    action: "See what the review said",
-    path: "/phone-number",
-  },
-  not_on_sale: {
-    title: "Numbers open soon",
-    hint: "We'll tell you when you can choose one.",
-    action: null,
-    path: null,
-  },
   ask: {
     title: "Get your number",
     hint: "Ask for one. We get it in your business's name.",
@@ -368,12 +323,6 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
     hint: "Nothing to do. This page moves on by itself.",
     action: null,
     path: null,
-  },
-  todo: {
-    title: "Choose your number",
-    hint: "Callers ring it. Your agent calls from it.",
-    action: "Choose my number",
-    path: "/phone-number",
   },
   done: {
     title: "You have your number",
@@ -397,7 +346,6 @@ function NumberStep({
   const router = useRouter();
   const copy = NUMBER_COPY[guide.number];
   const done = guide.number === "done";
-  const note = guide.number === "needs_attention" ? guide.business_review_note : null;
   return (
     <StepScreen
       title={copy.title}
@@ -415,20 +363,10 @@ function NumberStep({
       }
       onSubmit={() => (done ? onNext() : copy.path !== null ? router.push(to(copy.path)) : undefined)}
     >
-      {note ? (
-        <p className="rounded-card border border-line bg-surface-muted px-4 py-3 text-body text-ink">
-          <span className="font-medium">{GO_LIVE.reviewNote}</span> {note}
-        </p>
-      ) : null}
       {guide.number === "locked" ? (
         <button type="button" className={PRIMARY_BUTTON} onClick={onBack}>
           {GO_LIVE.backToVerify}
         </button>
-      ) : null}
-      {guide.number === "waiting_approval" ? (
-        <Link href={to("/phone-number")} className={SECONDARY_BUTTON}>
-          {GO_LIVE.seeSent}
-        </Link>
       ) : null}
     </StepScreen>
   );

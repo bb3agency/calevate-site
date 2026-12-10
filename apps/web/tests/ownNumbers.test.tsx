@@ -50,13 +50,10 @@ function status(over: Partial<OwnNumbersStatus> = {}): OwnNumbersStatus {
     trial: null,
     step: "ready",
     blocker: null,
-    account_setup: "active",
     kyc_status: "verified",
     business_status: "accepted",
     business_review_note: null,
     business_submitted_at: "2026-10-08T09:41:12Z",
-    business_details_by: "client",
-    can_send_business_details: false,
     inr_per_month: "499.00",
     ...over,
   };
@@ -66,8 +63,7 @@ function offer(n: number) {
   return { number: `91801234567${n}`, e164: `+91801234567${n}`, city: "Hyderabad", inr_per_month: "499.00" };
 }
 
-const FIRST_PAGE = `${OWN_NUMBERS_PATHS.available("Hyderabad", "", null)}`;
-const SECOND_PAGE = `${OWN_NUMBERS_PATHS.available("Hyderabad", "", "c2")}`;
+const SEARCHED = OWN_NUMBERS_PATHS.available("Hyderabad", "");
 
 function routes(own: OwnNumbersStatus, extra: Routes = {}): Routes {
   return {
@@ -81,8 +77,7 @@ function routes(own: OwnNumbersStatus, extra: Routes = {}): Routes {
       { name: "Hyderabad", available: 12 },
       { name: "Bengaluru", available: 3 },
     ],
-    [FIRST_PAGE]: { numbers: [offer(1), offer(2)], next_cursor: "c2" },
-    [SECOND_PAGE]: { numbers: [offer(3)], next_cursor: null },
+    [SEARCHED]: { numbers: [offer(1), offer(2)] },
     ...extra,
   };
 }
@@ -113,7 +108,6 @@ function onTrial(over: Partial<OwnNumbersStatus> = {}): OwnNumbersStatus {
     trial: "running",
     step: "add_credit",
     blocker: "trial_numbers_unavailable",
-    account_setup: "not_provisioned",
     business_status: null,
     business_submitted_at: null,
     ...over,
@@ -184,33 +178,13 @@ describe("what the page shows for the account's state", () => {
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
 
-  it("with no trial and nothing paid: asks for credit, since the calling account comes with it", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(
-        status({
-          paid: false,
-          trial: null,
-          step: "workspace",
-          blocker: "engine_workspace_not_provisioned",
-          account_setup: "not_provisioned",
-          business_status: null,
-        }),
-      ),
-    );
-    expect(await screen.findByRole("heading", { name: "Add credit to get your own phone number" })).toBeTruthy();
-    expect(screen.getByText("Add credit to get your own number.")).toBeTruthy();
-    expect(screen.queryByText("Your calling account is being set up")).toBeNull();
-    expect(screen.queryByText(/trial/)).toBeNull();
-  });
-
   it("once paid: shows the three steps with the server's step marked next", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: null, can_send_business_details: true })),
+      routes(status({ step: "verify_business", kyc_status: "not_started", business_status: null })),
     );
     const next = await screen.findByText("Next step");
-    expect(next.closest("li")?.textContent).toContain("Business details for phone numbers");
+    expect(next.closest("li")?.textContent).toContain("Verify your business");
     expect(screen.getAllByText("Next step")).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
   });
@@ -223,19 +197,6 @@ describe("what the page shows for the account's state", () => {
 });
 
 describe("the three steps, as the server names them", () => {
-  it("says the calling account is being set up, and asks nothing of the client", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "workspace", account_setup: "pending", business_status: null })),
-    );
-    expect(await screen.findByText("Your calling account is being set up")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Send business details/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show numbers" })).toBeNull();
-    // A verified business with the account still being set up has nothing to do next: the
-    // details cannot be sent until the calling account exists.
-    expect(screen.queryByText("Next step")).toBeNull();
-  });
-
   it("sends an unverified business to verify first, with the later steps waiting", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
@@ -257,38 +218,21 @@ describe("the three steps, as the server names them", () => {
     expect(screen.queryByText("Next step")).toBeNull();
   });
 
-  it("sends the business details when nothing has been sent yet", async () => {
-    const { calls } = await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: null, can_send_business_details: true }), {
-        [`POST ${OWN_NUMBERS_PATHS.businessDetails}`]: {
-          business_status: "submitted",
-          business_review_note: null,
-        },
-      }),
-    );
-    expect(await screen.findByText("Not sent yet.")).toBeTruthy();
-    fireEvent.click(await enabledButton("Send business details"));
-    await waitFor(() =>
-      expect(calls.filter((call) => call.method === "POST" && call.path === OWN_NUMBERS_PATHS.businessDetails))
-        .toHaveLength(1),
-    );
-  });
-
-  it("where our team sends the details, waits on us and offers no send", async () => {
+  it("waits on our team for the business details and offers no send", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "none", business_details_by: "our_team" })),
+      routes(status({ step: "business_details", business_status: "none" })),
     );
     expect(await screen.findByText(/Our team sends them for approval/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
-    expect(screen.queryByText("Not sent yet.")).toBeNull();
+    // Nothing for the owner to do, so the step waits rather than reading as theirs.
+    expect(screen.queryByText("Next step")).toBeNull();
   });
 
-  it("where our team sends the details, says a review takes about a day", async () => {
+  it("says a review of the details takes about a day", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "submitted", business_details_by: "our_team" })),
+      routes(status({ step: "business_details", business_status: "submitted" })),
     );
     expect(await screen.findByText("Being checked. Usually within a day.")).toBeTruthy();
   });
@@ -296,28 +240,13 @@ describe("the three steps, as the server names them", () => {
   it("asks a business with no GST registration to contact us", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "needs_gst", business_details_by: "our_team" })),
+      routes(status({ step: "business_details", business_status: "needs_gst" })),
     );
     expect(await screen.findByText(/Needs your GST registration/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
   });
 
-  it("offers the buy flow where our team sent the details and they are approved", async () => {
-    await renderClientPage(<PhoneNumberPage />, routes(status({ business_details_by: "our_team" })));
-    await search();
-    expect(screen.getByRole("button", { name: "Buy +91 80123 45671" })).toBeTruthy();
-  });
-
-  it("says the details are being checked", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "submitted" })),
-    );
-    expect(await screen.findByText(/Being checked/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
-  });
-
-  it("shows a rejection's review note and offers to fix and send again", async () => {
+  it("shows a rejection's review note and a way to have it corrected", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
       routes(
@@ -325,7 +254,6 @@ describe("the three steps, as the server names them", () => {
           step: "business_details",
           business_status: "rejected",
           business_review_note: "The name on the certificate does not match.",
-          can_send_business_details: true,
         }),
       ),
     );
@@ -333,45 +261,7 @@ describe("the three steps, as the server names them", () => {
     // The details sent are the verified ones, which the owner can no longer edit.
     expect(screen.getByRole("link", { name: "Ask us to correct them" }).getAttribute("href")).toMatch(/^mailto:/);
     expect(screen.queryByRole("link", { name: "Verify your business" })).toBeNull();
-    expect((await enabledButton("Send the details again")).disabled).toBe(false);
-  });
-
-  it("offers no send while the server says the details may not be sent", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "rejected", can_send_business_details: false })),
-    );
-    expect(await screen.findByText("Not approved.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
-  });
-
-  it("words an expired approval and offers to send again", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "expired", can_send_business_details: true })),
-    );
-    expect(await screen.findByText("Approval lapsed. Send the details again.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Send the details again" })).toBeTruthy();
-  });
-
-  it("sends a suspended approval to us, never to a resend the server refuses", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(
-        status({
-          step: "business_details",
-          business_status: "suspended",
-          business_review_note: "Approval withdrawn by the authority.",
-          can_send_business_details: false,
-        }),
-      ),
-    );
-    expect(await screen.findByText("Approval withdrawn. Please contact us.")).toBeTruthy();
-    expect(screen.getByText("Approval withdrawn by the authority.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Ask us to correct them" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
-    // "Please contact us" is a button, not a sentence with nowhere to go (Y5-05).
-    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
   });
 
   it("says numbers are not on sale yet while no price is set", async () => {
@@ -382,14 +272,11 @@ describe("the three steps, as the server names them", () => {
 });
 
 describe("buying a number", () => {
-  it("pages through the numbers with the cursor and shows our monthly price", async () => {
-    const { calls } = await renderClientPage(<PhoneNumberPage />, routes(status()));
+  it("lists the numbers on offer with our monthly price", async () => {
+    await renderClientPage(<PhoneNumberPage />, routes(status()));
     await search();
     expect(screen.getAllByText(/₹499(\.00)? a month/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByRole("button", { name: "Buy +91 80123 45673" })).toBeTruthy();
-    expect(calls.some((call) => call.path === SECOND_PAGE)).toBe(true);
-    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Buy +91 80123 45672" })).toBeTruthy();
   });
 
   it("searches again when the same search is pressed after it failed", async () => {
@@ -397,10 +284,10 @@ describe("buying a number", () => {
     const { calls } = await renderClientPage(
       <PhoneNumberPage />,
       routes(status(), {
-        [FIRST_PAGE]: () =>
+        [SEARCHED]: () =>
           failing
             ? problem(503, { type: "about:blank", title: "Unavailable", status: 503, detail: "Search failed." })
-            : { numbers: [offer(1)], next_cursor: null },
+            : { numbers: [offer(1)] },
       }),
     );
     fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Hyderabad" } });
@@ -412,7 +299,7 @@ describe("buying a number", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Show numbers" }));
     await enabledButton("Buy +91 80123 45671");
-    expect(calls.filter((call) => call.path === FIRST_PAGE)).toHaveLength(2);
+    expect(calls.filter((call) => call.path === SEARCHED)).toHaveLength(2);
   });
 
   it("reuses one request key when Buy is pressed again after an unconfirmed purchase", async () => {
@@ -592,16 +479,11 @@ describe("buying a number", () => {
     expect(screen.queryByText(/charged now/)).toBeNull();
   });
 
-  it("says the agent must be published again when the number cannot reach it", async () => {
-    await buyAnswering({ attachment: "other_workspace", replayed: false, first_period: "charged" });
-    expect(screen.getByText("Publish the agent again, then pick it below.")).toBeTruthy();
-  });
-
   it("keeps only digits in the search, ten at most, so the server never refuses it", async () => {
-    const searched = OWN_NUMBERS_PATHS.available("Hyderabad", "9180123456", null);
+    const searched = OWN_NUMBERS_PATHS.available("Hyderabad", "9180123456");
     const { calls } = await renderClientPage(
       <PhoneNumberPage />,
-      routes(status(), { [searched]: { numbers: [], next_cursor: null } }),
+      routes(status(), { [searched]: { numbers: [] } }),
     );
     fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Hyderabad" } });
     const digits = screen.getByLabelText("Digits it contains (optional)") as HTMLInputElement;
@@ -616,10 +498,10 @@ describe("buying a number", () => {
   });
 
   it("takes the digits a Telugu keyboard types, and says the digits found nothing rather than the city", async () => {
-    const searched = OWN_NUMBERS_PATHS.available("Hyderabad", "4321", null);
+    const searched = OWN_NUMBERS_PATHS.available("Hyderabad", "4321");
     const { calls } = await renderClientPage(
       <PhoneNumberPage />,
-      routes(status(), { [searched]: { numbers: [], next_cursor: null } }),
+      routes(status(), { [searched]: { numbers: [] } }),
     );
     fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Hyderabad" } });
     const digits = screen.getByLabelText("Digits it contains (optional)") as HTMLInputElement;
@@ -924,7 +806,6 @@ describe("white label", () => {
 
   it("names no vendor in any refusal or step state", async () => {
     for (const own of [
-      status({ step: "workspace", account_setup: "plan_limit" }),
       status({ step: "business_details", business_status: "rejected", business_review_note: "Fix it." }),
       status({ step: "price", inr_per_month: null }),
     ]) {
@@ -951,7 +832,6 @@ describe("accessibility", () => {
           step: "business_details",
           business_status: "rejected",
           business_review_note: "The name does not match.",
-          can_send_business_details: true,
         }),
       ),
     );

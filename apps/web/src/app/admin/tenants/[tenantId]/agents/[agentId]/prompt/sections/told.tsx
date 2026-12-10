@@ -296,9 +296,7 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
             hint={
               holder.over_chars > 0
                 ? `${formatCount(holder.over_chars)} characters over: a publish is refused until the script is shorter.`
-                : holder.engine_added_chars != null
-                  ? `The voice platform adds about ${formatCount(holder.engine_added_chars)} characters of its own on every turn, outside this limit.`
-                  : undefined
+                : undefined
             }
           />
           {holder.training_cut_chars > 0 && (
@@ -307,13 +305,6 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
               characters here so the instructions fit. The owner sees this on Company training.
             </p>
           )}
-          {holder.caller_memory === "kept_by_engine" && (
-            <p className="max-w-prose text-meta text-ink-muted">
-              Caller memory is kept by the voice platform and added on each call, so it is not
-              part of this text.
-            </p>
-          )}
-
           {holder.caller_memory === "from_our_calls" && (
             <p className="max-w-prose text-meta text-ink-muted">
               Each call adds short summaries of this caller&apos;s earlier calls, so they are not

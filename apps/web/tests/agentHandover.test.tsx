@@ -104,7 +104,6 @@ const AGENT: Agent = {
   caller_memory_notice_line: "I keep a short note of what you ask about.",
   caller_memory_enabled: false,
   caller_memory_available: true,
-  caller_memory_recaps: false,
   caller_memory_paused: false,
   caller_has_screen: false,
   purpose: "sales",
@@ -289,16 +288,6 @@ describe("what the handover panel promises about the person answering", () => {
     );
     await panelHeading();
     expect(container.textContent).toContain("Right now, callers reach Ravi");
-  });
-
-  it("states where live transfer works when the server says it depends on the number", async () => {
-    const note = "Live transfer works on numbers rented through Calevate.";
-    const { container } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff({ platform_note: note }) }),
-    );
-    await panelHeading();
-    expect(container.textContent).toContain(note);
   });
 
   it("prints the server's remedy when the opening hours are missing", async () => {

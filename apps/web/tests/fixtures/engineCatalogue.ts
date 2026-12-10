@@ -14,19 +14,11 @@ export function operatorEngineCatalogue(over: Partial<EngineCatalogue> = {}): En
   const models: EngineCatalogueModel[] = OPERATOR_MODEL_NAMES.map((model) => ({
     model_id: `engine-model:${model.id}`,
     label: model.name,
-    call_capable: true,
-    plan_allows: true,
-    usable_with_studio_voice: true,
-    band_disagrees: false,
-    price_band: "none",
-    latency_ms: null,
     offerable: true,
     reason: null,
   }));
   return {
     available: true,
-    complete: true,
-    choosable: true,
     studio_available: true,
     note: "2 of 2 voices can be chosen today.",
     default_model_label: "Gemini 2.5 Flash Lite",

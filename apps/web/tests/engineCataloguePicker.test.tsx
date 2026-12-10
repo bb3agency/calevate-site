@@ -22,8 +22,6 @@ const AGENT_PATH = `/v1/agents/${AGENT}`;
 
 const CATALOGUE: EngineCatalogue = {
   available: true,
-  complete: true,
-  choosable: true,
   studio_available: true,
   note: "3 of 4 voices can be chosen today.",
   voices: [
@@ -92,22 +90,14 @@ const CATALOGUE: EngineCatalogue = {
     {
       model_id: "m_fast",
       label: "Standard",
-      call_capable: true,
-      plan_allows: true,
       offerable: true,
       reason: null,
-      usable_with_studio_voice: true,
-      band_disagrees: false,
     },
     {
       model_id: "m_rich",
       label: "Rich",
-      call_capable: true,
-      plan_allows: true,
       offerable: true,
       reason: null,
-      usable_with_studio_voice: false,
-      band_disagrees: false,
     },
   ],
 };

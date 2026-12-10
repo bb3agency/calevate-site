@@ -39,7 +39,7 @@ export function AddCallLine({ session }: { session: Session }) {
           status={feedback.status}
           pendingLabel="Adding"
           successLabel={add.data?.outcome === "queued" ? "Sent" : "Added"}
-          disabled={!write.allowed || data.being_applied}
+          disabled={!write.allowed}
           title={write.allowed ? undefined : (write.reason ?? undefined)}
           onClick={() => feedback.run(data.call_lines + 1)}
         >
@@ -47,7 +47,6 @@ export function AddCallLine({ session }: { session: Session }) {
           {`Add a line (up to ${upTo})`}
         </ActionButton>
       ) : null}
-      {data.being_applied && <p className="text-meta text-ink-muted">A change to your lines is being applied.</p>}
       {queued && (
         <p role="status" className="text-meta text-ink">
           {queued}

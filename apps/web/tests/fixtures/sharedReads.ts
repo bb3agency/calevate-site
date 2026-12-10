@@ -314,7 +314,6 @@ export function agentTurnDetection(agentId = "agent-1") {
     turn_detection_effective: "ear" as const,
     console_turn_detection: "ear" as const,
     modes: ["timer" as const, "ear" as const, "timer_v2" as const],
-    uses_pause: true,
     turn_silence_ms_effective: 250,
     turn_silence_source: "platform" as const,
   };
@@ -378,8 +377,7 @@ export function promptHolder(over: Partial<PromptHolder> = {}): PromptHolder {
     total_chars: 205,
     limit_chars: 20000,
     over_chars: 0,
-    engine_added_chars: 3500,
-    caller_memory: "kept_by_engine",
+    caller_memory: "from_our_calls",
     drift_state: "applied",
     drift_checked_at: "2026-10-25T04:30:00Z",
     sent_now: {
@@ -475,7 +473,6 @@ export function agentRow(over: Partial<Agent> = {}): Agent {
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
     caller_memory_available: true,
-    caller_memory_recaps: false,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -729,16 +726,12 @@ export const HOSTED_VOICES_PROBE_PATH = "/v1/ops/voices/hosted?scope=added";
 export const NOT_HOSTED = {
   available: false,
   platform: "the voice platform",
-  own_keys: false,
   scope: "added",
   voices: [],
   cached: 0,
   offered: 0,
   studio_ready: false,
-  clear_band: null,
   note: "Voices on this platform come from Calevate's own catalogue.",
-  bands: {},
-  plan_note: null,
 } satisfies HostedVoices;
 
 /** `GET /v1/numbers/own/status` — the path every screen that reads it is asked on. */
@@ -754,13 +747,10 @@ export const OWN_NUMBERS_OFF = {
   trial: null,
   step: null,
   blocker: null,
-  account_setup: null,
   kyc_status: null,
   business_status: null,
   business_review_note: null,
   business_submitted_at: null,
-  business_details_by: "client",
-  can_send_business_details: false,
   inr_per_month: null,
 } satisfies OwnNumbersStatus;
 

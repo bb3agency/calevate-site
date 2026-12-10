@@ -29,13 +29,8 @@ describe("turn detection for one agent", () => {
     expect(offered).toEqual(["Console", "Silence", "Ear", "Silence + check"]);
   });
 
-  it("says the pause only where it counts", async () => {
-    await opened({ turn_detection_effective: "timer_v2", uses_pause: true });
+  it("says the pause in force beside the mode", async () => {
+    await opened({ turn_detection_effective: "timer_v2" });
     expect(screen.getByText(/^Silence \+ check · pause 0\.25 s/)).toBeTruthy();
-  });
-
-  it("says it does not where the engine is sent none", async () => {
-    await opened({ turn_detection_effective: "timer_v2", uses_pause: false });
-    expect(screen.getByText("Silence + check · pause not used")).toBeTruthy();
   });
 });

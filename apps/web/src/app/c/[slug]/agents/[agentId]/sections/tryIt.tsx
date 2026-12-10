@@ -48,7 +48,7 @@ import {
   useTrialPanel,
 } from "@/lib/api/trialCalls";
 
-import { FallbackNote, TestCallFollow } from "../../../TestCallStatus";
+import { TestCallFollow } from "../../../TestCallStatus";
 import { TestCallTranscript } from "../../../TestCallTranscript";
 
 export function TryIt({
@@ -322,7 +322,6 @@ function TrialTestCall({
               link={false}
             />
             <TestCallTranscript callId={place.data.call_id} />
-            <FallbackNote shown={place.data.shared_fallback} />
           </>
         ) : null}
         {place.data?.status === "blocked" && (
@@ -342,14 +341,12 @@ function TrialTestCall({
           ? `${agent.name} rings you from a shared trial number.`
           : ringsFrom.data?.unavailable
             ? ringsFrom.data.unavailable
-            : ringsFrom.data?.setups_busy
-              ? `${agent.name} rings from our test number. Your setups are all in use.`
-              : ownNumber
-                ? `${agent.name} rings you from your number ${formatPhone(ownNumber)}. Billed like any call.`
-                : ownNumber === null
-                  ? `${agent.name} rings you from our test number. Billed like any call.`
-                  : // Not said until the server has: a failed read claims neither number.
-                    `${agent.name} rings your phone. Billed like any call.`
+            : ownNumber
+              ? `${agent.name} rings you from your number ${formatPhone(ownNumber)}. Billed like any call.`
+              : ownNumber === null
+                ? `${agent.name} rings you from our test number. Billed like any call.`
+                : // Not said until the server has: a failed read claims neither number.
+                  `${agent.name} rings your phone. Billed like any call.`
       }
       action={
         paid && !business && panel.data?.needs_number ? (

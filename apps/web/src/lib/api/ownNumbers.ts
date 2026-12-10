@@ -5,15 +5,14 @@
  * (D-693).
  *
  * The journey is three steps, and the server decides which one the account is on
- * (`status.step`): verify the business, have the business details approved for phone
- * numbers, then buy. Nothing here re-derives that order — a screen that recomputed it would
+ * (`status.step`): verify the business, have the business details (which our team sends)
+ * approved for phone numbers, then buy. Nothing here re-derives that order — a screen that recomputed it would
  * disagree with the purchase gate on exactly the day it matters.
  *
  * Client-facing words name no vendor, plan or vendor price: `inr_per_month` is OUR price.
  */
 
 import {
-  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -40,7 +39,6 @@ export type PurchaseOwnNumberIn = Schemas["PurchaseOwnNumberIn"];
 export type CallingNumbersAtPurchase = Schemas["CallingNumbersAtPurchaseIn"];
 export type PurchasedOwnNumber = Schemas["PurchasedOwnNumberOut"];
 export type ReleasedOwnNumber = Schemas["ReleasedOwnNumberOut"];
-export type BusinessDetailsSent = Schemas["BusinessDetailsSentOut"];
 export type FirstPeriod = PurchasedOwnNumber["first_period"];
 export type OwnNumberDirection = PurchaseOwnNumberIn["direction"];
 
@@ -50,22 +48,15 @@ export type OwnNumberDirection = PurchaseOwnNumberIn["direction"];
  * - `trial`: on a free trial still running (`trial_access.restricting_trial`). Numbers,
  *   business verification and the business details are all refused until it pays, so
  *   nothing in the flow is offered; adding credit is the one action.
- * - `needs_credit`: the trial ended unpaid, or there never was a trial and nothing has been
- *   paid and no calling account exists. The calling account is set up on the first payment
- *   (`billing/first_payment`), so the flow cannot start until credit is added.
- * - `journey`: the three steps, with the server's `step` marked next.
- *
- * An unpaid account with no trial whose calling account an operator already set up gets the
- * journey: that account can go on, and its purchase meets the credit check at Buy.
+ * - `needs_credit`: the trial ended unpaid, or the server's next step is adding credit.
+ * - `journey`: the three steps, with the server's `step` marked next. An unpaid account with
+ *   no trial gets it too; its purchase meets the credit check at Buy.
  */
 export type NumberStage = "trial" | "needs_credit" | "journey";
 
 export function numberStage(status: OwnNumbersStatus): NumberStage {
   if (status.trial === "running") return "trial";
   if (status.trial === "ended" || status.step === "add_credit") return "needs_credit";
-  if (!status.paid && status.step === "workspace" && status.account_setup === "not_provisioned") {
-    return "needs_credit";
-  }
   return "journey";
 }
 
@@ -82,14 +73,12 @@ export function searchDigits(value: string): string {
 
 export const OWN_NUMBERS_PATHS = {
   status: `${BASE}/status`,
-  businessDetails: `${BASE}/business-details`,
   cities: `${BASE}/cities`,
   purchase: `${BASE}/purchase`,
   release: (numberId: string) => `${BASE}/${numberId}/release`,
-  available: (city: string, pattern: string, cursor: string | null) => {
+  available: (city: string, pattern: string) => {
     const query = new URLSearchParams({ city });
     if (pattern) query.set("pattern", pattern);
-    if (cursor) query.set("cursor", cursor);
     return `${BASE}/available?${query.toString()}`;
   },
 } as const;
@@ -108,18 +97,6 @@ export function useOwnNumbersStatus(session: Session): UseQueryResult<OwnNumbers
   });
 }
 
-export function useSendOwnBusinessDetails(session: Session) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      apiRequest<BusinessDetailsSent>(session, OWN_NUMBERS_PATHS.businessDetails, {
-        method: "POST",
-      }),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: ownNumberKeys.status(session.orgSlug) }),
-  });
-}
-
 export function useOwnNumberCities(session: Session, enabled: boolean): UseQueryResult<OwnNumberCity[]> {
   return useQuery({
     queryKey: ownNumberKeys.cities(session.orgSlug),
@@ -129,20 +106,18 @@ export function useOwnNumberCities(session: Session, enabled: boolean): UseQuery
   });
 }
 
-/** Numbers on offer in one city, a page at a time; the next page is asked for by cursor. */
+/** Numbers on offer in one city, matching the digits typed. */
 export function useOwnAvailableNumbers(
   session: Session,
   search: { city: string; pattern: string } | null,
-) {
-  return useInfiniteQuery({
+): UseQueryResult<OwnAvailableNumbers> {
+  return useQuery({
     queryKey: ownNumberKeys.available(session.orgSlug, search?.city ?? "", search?.pattern ?? ""),
-    queryFn: ({ pageParam }) =>
+    queryFn: () =>
       apiRequest<OwnAvailableNumbers>(
         session,
-        OWN_NUMBERS_PATHS.available(search?.city ?? "", search?.pattern ?? "", pageParam),
+        OWN_NUMBERS_PATHS.available(search?.city ?? "", search?.pattern ?? ""),
       ),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last: OwnAvailableNumbers) => last.next_cursor,
     enabled: search !== null,
     // A search is a round trip to a rate-limited inventory; the list is a minute's truth.
     staleTime: 60_000,

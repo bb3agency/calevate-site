@@ -17,7 +17,6 @@ import {
 import { callOutcome, outcomeWords } from "@/lib/callReview";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
-  FALLBACK_TO_TEST_NUMBER,
   testCallIsLive,
   useTestCall,
   type RingsFrom,
@@ -25,10 +24,6 @@ import {
 } from "@/lib/api/trialCalls";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
-
-/** Said before a call that will ring from our test number because every calling setup is in use. */
-export const SETUPS_BUSY_NOTE =
-  "From our test number: your calling setups are all in use.";
 
 /**
  * Where a test call rings from, said before the call (D-1020): the account's own number once
@@ -54,21 +49,9 @@ export function RingsFromNote({ from }: { from: RingsFrom | undefined }) {
           </span>
           .
         </>
-      ) : from.setups_busy ? (
-        SETUPS_BUSY_NOTE
       ) : (
         "It rings from our test number."
       )}
-    </p>
-  );
-}
-
-/** Said after a call that rang from our test number because the account's slots were busy. */
-export function FallbackNote({ shown }: { shown: boolean | undefined }) {
-  if (!shown) return null;
-  return (
-    <p role="status" className="mt-1 text-meta text-warn">
-      {FALLBACK_TO_TEST_NUMBER}
     </p>
   );
 }

@@ -74,13 +74,6 @@ export function stepSentence(rows: readonly EngineMinutePrice[]): string | null 
   return `Calls are billed ${stepPhrase(step ?? null)}.`;
 }
 
-/** The all-in figure beside a posted rate: what a billed minute is metered at. */
-export function allInNote(row: EngineMinutePrice): string | null {
-  if (!row.inr_per_min_with_fee) return null;
-  if (!row.topup_fee_percent || row.topup_fee_percent === "0") return null;
-  return `${formatRupeeRateExact(withoutPadding(row.inr_per_min_with_fee))} with the ${row.topup_fee_percent}% top-up fee`;
-}
-
 /** How a cost input reads beside its label: "2.36%", "₹349.00 a month", or not recorded. */
 export function costValue(cost: CostAttestation): string {
   if (!cost.value) return "Not recorded";
@@ -256,7 +249,7 @@ export function EngineMinutePricePanel({
                   {row.inr_per_min ? (
                     <p className="text-meta text-ink-muted">
                       {formatRupeeRateExact(withoutPadding(row.inr_per_min))} per minute posted
-                      {allInNote(row) ? ` · ${allInNote(row)}` : ""} ·{" "}
+                      {" · "}
                       {row.source_note ?? "—"}
                       {row.attested_at ? ` · recorded ${formatIST(row.attested_at)}` : ""}
                     </p>

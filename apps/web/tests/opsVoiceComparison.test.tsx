@@ -8,7 +8,6 @@ import {
   COMPARISON_SENTENCES_PATH,
   COMPARISON_SETUP_PATH,
   COMPARISON_VOICES_PATH,
-  SETUP_CONFIRMATION,
   roundPath,
   trialPath,
   type ComparisonSummary,
@@ -30,8 +29,7 @@ import { problem, renderAdminPage, stubDownloads } from "./harness";
  *
  * 1. Before a round is finished nothing on screen names a voice or a provider.
  * 2. A rating sends both scores and the preference for the pair named.
- * 3. The set-up sends the server's confirmation string.
- * 4. It fits a 375px phone and a session without ops:manage is told so.
+ * 3. It fits a 375px phone and a session without ops:manage is told so.
  */
 
 const SUPERADMIN: AdminMe = {
@@ -101,7 +99,6 @@ function routes(extra: Record<string, unknown> = {}) {
   return {
     [ADMIN_ME_PATH]: SUPERADMIN,
     [COMPARISON_SETUP_PATH]: COMPARISON_SETUP,
-    [`POST ${COMPARISON_SETUP_PATH}`]: COMPARISON_SETUP,
     [COMPARISON_VOICES_PATH]: COMPARISON_VOICES,
     // The round's language is asked for by name; Telugu is the picker's first.
     [`${COMPARISON_SENTENCES_PATH}?language=te-IN`]: COMPARISON_SENTENCES,
@@ -117,12 +114,6 @@ function routes(extra: Record<string, unknown> = {}) {
     },
     ...extra,
   };
-}
-
-function header(headers: Record<string, string> | undefined, name: string) {
-  return Object.entries(headers ?? {}).find(
-    ([k]) => k.toLowerCase() === name,
-  )?.[1];
 }
 
 let restore: (() => void) | null = null;
@@ -248,24 +239,6 @@ describe("Ops > Voice comparison", () => {
       sarvam_voice_ids: ["anushka"],
       sentences: ["నమస్కారం అండి", "వన్ ట్వంటీ రూపీస్"],
     });
-  });
-
-  it("sets up Sarvam voices with the server's confirmation string", async () => {
-    const page = renderAdminPage(<VoiceComparisonPage />, routes());
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Set up Sarvam voices" }),
-    );
-    await waitFor(() =>
-      expect(
-        page.calls.some(
-          (c) => c.method === "POST" && c.path === COMPARISON_SETUP_PATH,
-        ),
-      ).toBe(true),
-    );
-    const post = page.calls.find(
-      (c) => c.method === "POST" && c.path === COMPARISON_SETUP_PATH,
-    );
-    expect(header(post?.headers, "x-confirm-action")).toBe(SETUP_CONFIRMATION);
   });
 
   it("reveals the providers once the round is finished, with the CSV", async () => {

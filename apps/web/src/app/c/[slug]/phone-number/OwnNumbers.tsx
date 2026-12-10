@@ -23,7 +23,6 @@ import { useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { LoadMore } from "@/components/interior/load-more";
 import {
   FIELD,
   FIELD_HINT,
@@ -53,7 +52,6 @@ import {
   useOwnNumberCities,
   usePurchaseOwnNumber,
   useReleaseOwnNumber,
-  useSendOwnBusinessDetails,
   numberStage,
   type FirstPeriod,
   type OwnAvailableNumber,
@@ -74,9 +72,7 @@ import type { NoticeTone } from "@/components/ui";
 /** The refusals this journey can meet, each in the words of what to do next. */
 const REFUSALS: Record<string, string> = {
   trial_numbers_unavailable: "Add credit and verify first. Nothing was charged.",
-  engine_workspace_not_provisioned: "Still setting up. Try again soon. Nothing charged.",
   kyc_not_verified: "Verify your business first. Nothing was charged.",
-  business_details_kyc_not_verified: "Verify your business first.",
   business_details_not_approved: "Business details not approved yet. Nothing charged.",
   number_price_not_attested: "Numbers are not on sale yet. Nothing was charged.",
   number_price_changed: "The price has changed. Nothing was charged.",
@@ -85,7 +81,6 @@ const REFUSALS: Record<string, string> = {
   engine_number_unavailable: "Taken, or your details are in review. Nothing charged.",
   // Pressing Buy again replays the same request key, so it can never buy a second number.
   engine_number_purchase_unconfirmed: "Not confirmed. Press Buy again. You won't pay twice.",
-  engine_number_agent_not_moved: "That agent isn't published. Pick no agent, or publish.",
   number_is_the_last_that_answers: "It is your last number that answers. Get a new one first.",
   number_insufficient_credit: "Not enough credit for the first month. Top up first.",
   // The tick on the purchase listed numbers that are no longer the confirmed ones (D-1116).
@@ -178,24 +173,11 @@ const KYC_COPY: Record<string, string> = {
   not_started: "Needs your certificate and the owner's ID.",
 };
 
-/** The business-details application, in the client's words. */
-const DETAILS_COPY: Record<string, string> = {
-  none: "Not sent yet.",
-  draft: "Started, but not sent yet.",
-  submitted: "Being checked. Usually a few minutes.",
-  accepted: "Approved.",
-  rejected: "Not approved.",
-  // A suspension is not resubmittable (`RESUBMITTABLE` on the server), so it says to contact us.
-  suspended: "Approval withdrawn. Please contact us.",
-  expired: "Approval lapsed. Send the details again.",
-  unknown: "Status unclear. We keep checking.",
-};
-
 /**
- * The same application where our team sends it (`business_details_by: "our_team"`): nothing for the
- * owner to send, and its review takes about a day rather than minutes.
+ * The business-details application, which our team sends: nothing for the owner to send, and
+ * its review takes about a day.
  */
-const DETAILS_BY_US_COPY: Record<string, string> = {
+const DETAILS_COPY: Record<string, string> = {
   none: "Our team sends them for approval. Nothing for you to do.",
   submitted: "Being checked. Usually within a day.",
   accepted: "Approved.",
@@ -204,10 +186,9 @@ const DETAILS_BY_US_COPY: Record<string, string> = {
   unknown: "Status unclear. We keep checking.",
 };
 
-/** The business-details sentence, worded for whoever sends them. */
+/** The business-details sentence, from the server's `business_status`. */
 export function detailsSentence(status: OwnNumbersStatus): string {
-  const copy = status.business_details_by === "our_team" ? DETAILS_BY_US_COPY : DETAILS_COPY;
-  return lookup(copy, status.business_status ?? "none") ?? copy.unknown;
+  return lookup(DETAILS_COPY, status.business_status ?? "none") ?? DETAILS_COPY.unknown;
 }
 
 /**
@@ -279,8 +260,6 @@ export function OwnNumbersJourney({ status }: { status: OwnNumbersStatus }) {
 
 function Journey({ status }: { status: OwnNumbersStatus }) {
   const { session, href } = useClientRealm();
-  const send = useSendOwnBusinessDetails(session);
-  const sendFeedback = useActionFeedback(send, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "get a phone number");
   const verifyHref = href(`/c/${session.orgSlug}/verify-business`);
 
@@ -291,16 +270,14 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
   const detailsStatus = status.business_status ?? "none";
   const detailsDone = detailsStatus === "accepted" && status.step !== "business_details";
   const ready = status.step === "ready";
+  // Our team sends the details, so the owner has something to do only when the review needs
+  // a correction or a GST registration from them; otherwise the step waits on us.
+  const ownerActsOnDetails =
+    status.step === "business_details" && (detailsStatus === "rejected" || detailsStatus === "needs_gst");
 
   return (
     <Section title="Get a phone number in your business's name">
       <div className="space-y-4 p-4">
-        {status.step === "workspace" && (
-          <NoticeBox tone="neutral" title="Your calling account is being set up">
-            Nothing to do. This updates by itself.
-          </NoticeBox>
-        )}
-
         <ol className="space-y-3">
           <StepRow
             index={1}
@@ -318,7 +295,7 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
           <StepRow
             index={2}
             title="Business details for phone numbers"
-            state={detailsDone ? "done" : status.step === "business_details" ? "now" : "waiting"}
+            state={detailsDone ? "done" : ownerActsOnDetails ? "now" : "waiting"}
           >
             {!kycDone ? (
               <p>Starts after step 1.</p>
@@ -328,14 +305,11 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
                 {status.business_submitted_at && detailsStatus === "submitted" && (
                   <p className={FIELD_HINT}>Sent {formatIST(status.business_submitted_at)}.</p>
                 )}
-                {status.business_review_note &&
-                  (detailsStatus === "rejected" || detailsStatus === "suspended") && (
+                {status.business_review_note && detailsStatus === "rejected" && (
                     <NoticeBox tone="stop" title="What the review said">
                       <p className="mt-1">{status.business_review_note}</p>
                     </NoticeBox>
                   )}
-                {/* Only a rejection is corrected and sent again; a suspension is not
-                    (`RESUBMITTABLE` on the server), so its sentence above says to contact us. */}
                 {/* The details sent are the verified ones, which Verify your business no
                     longer lets the owner change, so a correction goes through us. */}
                 {detailsStatus === "rejected" && (
@@ -346,29 +320,14 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
                     Ask us to correct them
                   </a>
                 )}
-                {(detailsStatus === "suspended" || detailsStatus === "needs_gst") && (
+                {detailsStatus === "needs_gst" && (
                   <a
                     className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our phone number approval was withdrawn")}`}
+                    href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our GST registration")}`}
                   >
                     Contact us
                   </a>
                 )}
-                {status.can_send_business_details && (
-                  <ActionButton
-                    variant="primary-sm"
-                    status={sendFeedback.status}
-                    disabled={!write.allowed}
-                    onClick={() => sendFeedback.run()}
-                    pendingLabel="Sending…"
-                    successLabel="Sent"
-                  >
-                    {detailsStatus === "none" || detailsStatus === "draft"
-                      ? "Send business details"
-                      : "Send the details again"}
-                  </ActionButton>
-                )}
-                <OwnNumberProblem error={send.error} />
               </>
             )}
           </StepRow>
@@ -394,7 +353,7 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
 
 const NO_AGENT = "";
 
-/** City, then numbers a page at a time, then a confirmation that names the price. */
+/** City, then the numbers on offer, then a confirmation that names the price. */
 function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
   const { session, href } = useClientRealm();
   const cities = useOwnNumberCities(session, true);
@@ -434,8 +393,7 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
     return <ProblemNotice error={cities.error ?? new Error("The list of cities did not load.")} onRetry={() => void cities.refetch()} />;
   }
 
-  const pages = available.data?.pages;
-  const numbers = pages === undefined ? undefined : pages.flatMap((page) => page.numbers);
+  const numbers = available.data?.numbers;
   const chosenAgent = agents.data?.find((agent) => agent.id === agentId);
   // The number does what its agent does (`agents/service.attach_number_to_agent`); with no
   // agent yet it stays open for both, so any agent can be put on it later.
@@ -454,12 +412,6 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
         >
           {firstPeriodSentence(bought.first_period, bought.inr_per_month) && (
             <p className="mt-1">{firstPeriodSentence(bought.first_period, bought.inr_per_month)}</p>
-          )}
-          {(bought.attachment === "partial" || bought.attachment === "refused") && (
-            <p className="mt-1">Not on the agent yet. Pick it on the number below.</p>
-          )}
-          {bought.attachment === "other_workspace" && (
-            <p className="mt-1">Publish the agent again, then pick it below.</p>
           )}
           {bought.calling_number_confirmed ? (
             <p className="mt-1">Confirmed as a calling number.</p>
@@ -513,10 +465,9 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
           <ActionButton
             type="submit"
             variant="secondary-sm"
-            status={available.isFetching && !available.isFetchingNextPage ? "pending" : "idle"}
+            status={available.isFetching ? "pending" : "idle"}
             pendingLabel="Searching…"
-            // While the list below loads its next page, this holds rather than spins.
-            disabled={!city || available.isFetchingNextPage}
+            disabled={!city}
           >
             Show numbers
           </ActionButton>
@@ -564,18 +515,6 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
                 </li>
               ))}
             </ul>
-            {available.hasNextPage && (
-              <LoadMore
-                auto={false}
-                hasMore={available.hasNextPage}
-                onLoad={async () => {
-                  const result = await available.fetchNextPage();
-                  if (result.isError) throw result.error;
-                  return result.hasNextPage;
-                }}
-                className="py-1"
-              />
-            )}
           </>
         ))}
 

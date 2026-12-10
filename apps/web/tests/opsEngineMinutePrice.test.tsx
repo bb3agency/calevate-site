@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   EngineMinutePricePanel,
-  allInNote,
   costValue,
   saleNote,
   stepSentence,
@@ -41,8 +40,6 @@ function row(overrides: Partial<EngineMinutePrice>): EngineMinutePrice {
     billable: false,
     billed_in_seconds: 30,
     sold_as: null,
-    topup_fee_percent: "0",
-    inr_per_min_with_fee: null,
     published_parts: [],
     published_total_inr: null,
     ...overrides,
@@ -151,11 +148,6 @@ describe("the costs beside the minute", () => {
   });
 
   it("builds its sentences from the server's figures only", () => {
-    expect(
-      allInNote(row({ inr_per_min: "2.50", inr_per_min_with_fee: "2.5590", topup_fee_percent: "2.36" })),
-    ).toBe("₹2.559 with the 2.36% top-up fee");
-    expect(allInNote(row({}))).toBeNull();
-    expect(allInNote(row({ inr_per_min_with_fee: "2.50", topup_fee_percent: null }))).toBeNull();
     expect(costValue({ ...COSTS[0], value: "2.36" })).toBe("2.36%");
     expect(costValue({ ...COSTS[1], value: "349" })).toBe("₹349 a month");
     expect(costValue(COSTS[0])).toBe("Not recorded");
@@ -189,7 +181,6 @@ describe("the engines that run on our own keys", () => {
     engine: "pipecat",
     rate_key: "studio",
     sold_as: "Clear",
-    topup_fee_percent: "0",
     published_parts: [
       {
         label: "The phone line",

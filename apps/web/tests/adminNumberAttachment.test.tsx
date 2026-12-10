@@ -61,8 +61,6 @@ function number(overrides: Partial<TenantNumberCost> = {}): TenantNumberCost {
     agent_name: null,
     monthly_rental_usd: null,
     released: false,
-    platform_held: false,
-    on_engine: false,
     answers: false,
     usable_now: true,
     ...overrides,
@@ -105,7 +103,6 @@ function healthy(numbers: TenantNumberCost[]): Routes {
         caller_memory_notice_line: "I may remember you.",
         caller_memory_enabled: false,
         caller_memory_available: true,
-        caller_memory_recaps: false,
         opening_line: "This is an AI assistant. This call is recorded.",
         truthful_answer_rule: "Always answer truthfully.",
       },
@@ -124,7 +121,6 @@ function healthy(numbers: TenantNumberCost[]): Routes {
         caller_memory_notice_line: "I may remember you.",
         caller_memory_enabled: false,
         caller_memory_available: true,
-        caller_memory_recaps: false,
         opening_line: "This is an AI assistant. This call is recorded.",
         truthful_answer_rule: "Always answer truthfully.",
       },
@@ -287,33 +283,6 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
       await screen.findByText(/the voice platform refused the routing/),
     ).toBeTruthy();
   });
-
-  it.each([
-    ["partial", /did not take it — this number may be answered by another agent or none/],
-    ["applied", /the voice platform now agrees which agent answers this number/],
-  ])(
-    "reports the voice platform's own attachment outcome (%s) where it attaches numbers itself",
-    async (outcome, sentence) => {
-      await render({
-        ...healthy([number({ provider: "plivo" })]),
-        [ATTACH_PATH]: {
-          number_id: NUMBER,
-          agent_id: AGENT,
-          bound: 0,
-          released: 0,
-          failed: 0,
-          unsupported: 1,
-          platform_attachment: outcome,
-        },
-      });
-
-      fireEvent.change(await screen.findByLabelText("Answered by"), {
-        target: { value: AGENT },
-      });
-
-      expect(await screen.findByText(sentence)).toBeTruthy();
-    },
-  );
 });
 
 async function openDrawer() {

@@ -53,7 +53,6 @@ import { AddArea } from "../../../knowledge/AddArea";
 import { knowledgeTally } from "../../../knowledge/WhatItKnows";
 import { countsOf, lastRunLine } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
-import { KnownFactsPanel } from "./knownFacts";
 import { TryIt } from "./tryIt";
 import { BUSINESS, TryItOn } from "./tryOn";
 
@@ -143,7 +142,7 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
       {/* One list of folded rows rather than cards: a fact on each closed row, the chevron
           beside its title. */}
       <div className={DISCLOSURE_LIST}>
-        <WhatItKnows slug={slug} agent={agent} />
+        <WhatItKnows slug={slug} />
         <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
       </div>
     </div>
@@ -159,8 +158,7 @@ function countLine(n: number, one: string, many: string): string {
  * belongs to the business and every agent answers from it (D-689), so this never offers a
  * per-agent copy; the editing happens on the Knowledge page.
  */
-function WhatItKnows({ slug, agent }: { slug: string; agent: Agent }) {
-  const agentId = agent.id;
+function WhatItKnows({ slug }: { slug: string }) {
   const session = useClientSession();
   const { href } = useClientRealm();
   const teach = useWriteAccess(session, "kb:write", "teach your agents");
@@ -224,8 +222,6 @@ function WhatItKnows({ slug, agent }: { slug: string; agent: Agent }) {
     <Disclosure variant="row" headingLevel={3} title="Facts and answers" subtitle={line}>
       <div className="space-y-6">
         {body}
-        {/* The shared facts above, then which of them this agent answers at once (D-896). */}
-        <KnownFactsPanel agentId={agentId} />
         <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION} inline-flex items-center gap-1.5`}>
           <BookOpen aria-hidden className="h-4 w-4" />
           Open What your agents know

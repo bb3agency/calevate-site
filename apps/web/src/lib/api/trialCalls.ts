@@ -72,9 +72,6 @@ export function useOwnNumberCheck(session: Session) {
   });
 }
 
-/** Said after a test call that fell back to our test number (D-1020). */
-export const FALLBACK_TO_TEST_NUMBER = "Rang from our test number: both your calling slots were busy.";
-
 /** One test call as the dashboard card follows it (D-885). */
 export type TestCall = Schemas["TestCallOut"];
 

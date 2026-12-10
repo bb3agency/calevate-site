@@ -9,7 +9,6 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON,
   ScrollRegion,
@@ -33,7 +32,6 @@ import {
   useComparisonVoices,
   useFinishRound,
   useRateTrial,
-  useSetUpSarvam,
   useStartRound,
   type ComparisonCandidate,
   type ComparisonVoices,
@@ -70,8 +68,6 @@ export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
 
 function SetupCard({ enabled }: { enabled: boolean }) {
   const setup = useComparisonSetup(enabled);
-  const setUp = useSetUpSarvam();
-  const setUpFeedback = useActionFeedback(setUp, { errorDisplay: "inline" });
   const data = setup.data;
   return (
     <Card title="Set-up">
@@ -85,7 +81,6 @@ function SetupCard({ enabled }: { enabled: boolean }) {
       ) : (
         <div className="space-y-3 text-body">
           <ul className="space-y-1">
-            <li>Sarvam key stored: {data.sarvam_key_stored ? "yes" : "no"}</li>
             <li>Sarvam voices ready: {data.sarvam_ready ? "yes" : "no"}</li>
             <li>Cartesia voices ready: {data.cartesia_ready ? "yes" : "no"}</li>
           </ul>
@@ -96,21 +91,6 @@ function SetupCard({ enabled }: { enabled: boolean }) {
               ))}
             </ol>
           )}
-          <p className="text-ink-muted">
-            Sarvam gets a workspace of its own on the voice platform, with no
-            agents in it.
-          </p>
-          {setUp.error && <ProblemNotice error={setUp.error} />}
-          <ActionButton
-            variant="secondary"
-            status={setUpFeedback.status}
-            pendingLabel="Setting up…"
-            successLabel="Set up"
-            waitingFor={data.sarvam_key_stored ? null : "Store the Sarvam key first."}
-            onClick={() => setUpFeedback.run()}
-          >
-            Set up Sarvam voices
-          </ActionButton>
         </div>
       )}
     </Card>
@@ -291,11 +271,6 @@ function NewRoundForm({
               onChange={setSarvam}
             />
           </div>
-          {voices.sarvam_note && (
-            <NoticeBox tone="warn" title="Sarvam voices are not listed">
-              <p className="mt-1">{voices.sarvam_note}</p>
-            </NoticeBox>
-          )}
           <label className="block">
             <span className={FIELD_LABEL}>Sentences, one per line</span>
             <span className={FIELD_HINT}>

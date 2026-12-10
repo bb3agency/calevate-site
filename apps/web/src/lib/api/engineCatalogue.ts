@@ -40,8 +40,8 @@ function catalogueOptions(session: Session, audienceKey: string, agentId?: strin
 }
 
 /**
- * A client's audience key carries its org: the answer is per account (whether its Studio
- * voices are offerable follows that account's workspace), and one `QueryClient` holds more
+ * A client's audience key carries its org: the answer is per account (which of its voices
+ * are offerable follows that account's plan and settings), and one `QueryClient` holds more
  * than one account across an org switch or a view-as session.
  */
 export function clientCatalogueAudience(session: Session): string {

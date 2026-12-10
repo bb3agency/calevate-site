@@ -377,7 +377,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (scoped === "GET /v1/help/contact") return jsonResponse({ available: false, phone: null, hours: null });
         if (scoped === "GET /v1/auth/client/accounts") return jsonResponse({ accounts: [], more: false });
         if (scoped === "GET /v1/compliance/remembered-callers") {
-          return jsonResponse({ memory_on: false, callers: [], more: false, limit: 200, engine_memory_clearable: false });
+          return jsonResponse({ memory_on: false, callers: [], more: false, limit: 200 });
         }
         // THE BUSINESS TYPES (`calevate_shared/verticals.json`), answered as shipped: every
         // business-type picker and label reads them. A test about the list names the route.

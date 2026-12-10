@@ -13,9 +13,8 @@ import { problem, renderClientPage } from "./harness";
 
 /**
  * "GO LIVE" (D-859): after the first payment the owner verifies the business, gets a number
- * and switches an agent on, in plain words with no provider named. Our move of the agents is
- * one quiet line, never a step (e2e audit OB-8), and each waiting step names its real
- * reason (OB-1, OB-2, OB-10).
+ * and switches an agent on, in plain words with no provider named, and each waiting step names
+ * its real reason (OB-1, OB-2, OB-10).
  */
 
 const nav = vi.hoisted(() => ({ pushed: [] as string[] }));
@@ -39,8 +38,6 @@ beforeEach(() => {
 
 const page = <GoLivePage params={Promise.resolve({ slug: "acme" })} />;
 
-const MOVED: GoLive["move"] = { state: "done", agents: [], total: 0 };
-
 function guide(over: Partial<GoLive> = {}): GoLive {
   return {
     due: true,
@@ -48,19 +45,10 @@ function guide(over: Partial<GoLive> = {}): GoLive {
     finished_at: null,
     dismissed_at: null,
     current: "verify",
-    move: {
-      state: "moving",
-      agents: [
-        { agent_id: "a1", name: "Sravani", state: "moved" },
-        { agent_id: "a2", name: "Ravi", state: "moving" },
-      ],
-      total: 2,
-    },
     verify: "todo",
     agreements: "done",
     pledge: "todo",
     number: "locked",
-    business_review_note: null,
     numbers: 0,
     switch_on: "todo",
     live_agents: 0,
@@ -74,19 +62,17 @@ function routes(over: Record<string, unknown> = {}) {
 }
 
 describe("what the guide derives", () => {
-  it("has three owner steps and never resumes on the move", () => {
+  it("has three owner steps", () => {
     expect(GO_LIVE_STEPS.map((step) => step.id)).toEqual(["verify", "number", "switch_on"]);
-    expect(stageOf("move")).toBe("verify");
     expect(stageOf("verify")).toBe("verify");
     expect(stageOf("done")).toBe("switch_on");
   });
 
   it("polls only while something is under way", () => {
-    expect(pollMs(guide())).toBe(3_000);
-    expect(pollMs(guide({ move: MOVED, verify: "in_review" }))).toBe(20_000);
-    expect(pollMs(guide({ move: MOVED, verify: "done", number: "setting_up" }))).toBe(20_000);
-    expect(pollMs(guide({ move: MOVED, verify: "done", number: "being_got" }))).toBe(20_000);
-    expect(pollMs(guide({ move: MOVED, verify: "done" }))).toBe(false);
+    expect(pollMs(guide())).toBe(false);
+    expect(pollMs(guide({ verify: "in_review" }))).toBe(20_000);
+    expect(pollMs(guide({ verify: "done", number: "being_got" }))).toBe(20_000);
+    expect(pollMs(guide({ verify: "done" }))).toBe(false);
   });
 
   it("is offered on the dashboard until finished, even once put aside", () => {
@@ -108,18 +94,10 @@ describe("the guide", () => {
     expect(classes).not.toContain("grid-cols-1");
   });
 
-  it("says our move in one line and names no provider", async () => {
-    await renderClientPage(page, routes());
-    expect(await screen.findByRole("heading", { name: "Verify your business" })).toBeTruthy();
-    expect(screen.getByText("Getting your account ready. Your agents keep working.")).toBeTruthy();
-    expect(screen.queryByText("Ravi")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Bolna|workspace|Move your agents/i);
-  });
-
   it("lists the agreements and the pledge beside the business check, each with its button", async () => {
     await renderClientPage(
       page,
-      routes({ "/v1/go-live": guide({ move: MOVED, verify: "done", agreements: "todo", pledge: "todo" }) }),
+      routes({ "/v1/go-live": guide({ verify: "done", agreements: "todo", pledge: "todo" }) }),
     );
     expect(await screen.findByRole("heading", { name: "Accept the agreements" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Read and accept" }).getAttribute("href")).toBe("/c/acme/agreements");
@@ -131,13 +109,12 @@ describe("the guide", () => {
 
   it.each([
     ["add_credit", "Opens once you add credit.", "Add credit", "/c/acme/billing?tab=credits"],
-    ["send_details", "Needed once, to buy a number in your name.", "Send my details", "/c/acme/phone-number"],
     ["ask", "Ask for one. We get it in your business's name.", "Ask for a number", "/c/acme/phone-number"],
     ["send_certificate", "Send it, and we go on getting your number.", "Send the certificate", "/c/acme/phone-number"],
   ] as const)("a verified business held by %s is told its real reason", async (number, hint, action, to) => {
     await renderClientPage(
       page,
-      routes({ "/v1/go-live": guide({ current: "number", move: MOVED, verify: "done", number }) }),
+      routes({ "/v1/go-live": guide({ current: "number", verify: "done", number }) }),
     );
     expect(await screen.findByText(hint)).toBeTruthy();
     expect(screen.queryByText(/once your business is verified/)).toBeNull();
@@ -146,54 +123,25 @@ describe("the guide", () => {
     await waitFor(() => expect(nav.pushed).toContain(to));
   });
 
-  it("says numbers are not on sale yet without a button", async () => {
-    await renderClientPage(
-      page,
-      routes({ "/v1/go-live": guide({ current: "number", move: MOVED, verify: "done", number: "not_on_sale" }) }),
-    );
-    expect(await screen.findByRole("heading", { name: "Numbers open soon" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Verify business first" })).toBeNull();
-  });
-
-  it("shows a rejected application's review note and a way to fix it", async () => {
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/go-live": guide({
-          current: "number",
-          move: MOVED,
-          verify: "done",
-          number: "needs_attention",
-          business_review_note: "The address does not match the GST certificate.",
-        }),
-      }),
-    );
-    expect(await screen.findByRole("heading", { name: "Your details need a fix" })).toBeTruthy();
-    expect(screen.getByText("The address does not match the GST certificate.")).toBeTruthy();
-    expect(screen.queryByText(/moves on by itself/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "See what the review said" }));
-    await waitFor(() => expect(nav.pushed).toContain("/c/acme/phone-number"));
-  });
-
   it("moves on by itself when the check it waits on is done, as it says it will", async () => {
-    let current = guide({ current: "verify", move: MOVED, verify: "in_review" });
+    let current = guide({ current: "verify", verify: "in_review" });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await renderClientPage(page, routes({ "/v1/go-live": () => current }), "acme", client);
     expect(await screen.findByRole("heading", { name: "We're checking your details" })).toBeTruthy();
 
-    current = { ...current, current: "number", verify: "done", number: "todo" };
+    current = { ...current, current: "number", verify: "done", number: "ask" };
     await act(async () => {
       await client.invalidateQueries();
     });
 
-    expect(await screen.findByRole("heading", { name: "Choose your number" })).toBeTruthy();
+    expect(await screen.findByText("Ask for one. We get it in your business's name.")).toBeTruthy();
   });
 
   it("points an account with no agent to making one, on the switch-on step", async () => {
     await renderClientPage(
       page,
       routes({
-        "/v1/go-live": guide({ current: "switch_on", move: MOVED }),
+        "/v1/go-live": guide({ current: "switch_on" }),
         "/v1/agents": [],
         "/v1/inbound-lines": { lines: [] },
       }),
@@ -216,7 +164,6 @@ describe("the guide", () => {
       routes({
         "/v1/go-live": guide({
           current: "switch_on",
-          move: { state: "done", agents: [], total: 0 },
           verify: "done",
           number: "done",
           numbers: 1,
@@ -259,7 +206,6 @@ describe("the guide", () => {
       routes({
         "/v1/go-live": guide({
           current: "switch_on",
-          move: { state: "done", agents: [], total: 0 },
           verify: "done",
           number: "done",
           numbers: 1,

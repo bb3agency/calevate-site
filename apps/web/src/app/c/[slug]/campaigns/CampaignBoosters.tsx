@@ -59,9 +59,8 @@ import { useTestRingsFrom } from "@/lib/api/trialCalls";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
 import { FirstWordsPlayer } from "../agents/first/FirstWordsPlayer";
-import { FallbackNote, RingsFromNote } from "../TestCallStatus";
+import { RingsFromNote } from "../TestCallStatus";
 import { FoldSection } from "./FoldSection";
-import { SlotsFullProblem, isSlotsFull } from "./SlotHolders";
 import { agentSectionId } from "./campaignSections";
 import { AgentChoice } from "./NewCampaignSteps";
 import { TestCallList } from "./TestCallList";
@@ -147,7 +146,6 @@ type TestCallAnswer = {
   status: "queued" | "blocked";
   blocked_reason?: string | null;
   call_id?: string | null;
-  shared_fallback?: boolean;
 };
 
 /**
@@ -342,15 +340,11 @@ export function TestCallForm({
           {errorText(saveNumbers.error, "The number did not save")}
         </p>
       )}
-      {call.error != null &&
-        !errorIsPause &&
-        (isSlotsFull(call.error) ? (
-          <SlotsFullProblem slug={slug} error={call.error} />
-        ) : (
-          <p role="alert" className="mt-2 text-meta text-danger">
-            {errorText(call.error, "The test call did not start")}
-          </p>
-        ))}
+      {call.error != null && !errorIsPause && (
+        <p role="alert" className="mt-2 text-meta text-danger">
+          {errorText(call.error, "The test call did not start")}
+        </p>
+      )}
       {result?.status === "queued" && (
         <p role="status" className="mt-2 text-meta text-ink">
           Calling you now.{" "}
@@ -363,9 +357,6 @@ export function TestCallForm({
             </Link>
           )}
         </p>
-      )}
-      {result?.status === "queued" && (
-        <FallbackNote shown={result.shared_fallback} />
       )}
       {result?.status === "blocked" && (
         <p role="alert" className="mt-2 text-meta text-warn">

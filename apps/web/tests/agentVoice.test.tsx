@@ -86,8 +86,6 @@ function tuning(over: Partial<VoiceTuning> = {}): VoiceTuning {
 /** A platform that speaks its own voices: one voice priced, one not. */
 const ENGINE_CATALOGUE: EngineCatalogue = {
   available: true,
-  complete: true,
-  choosable: true,
   studio_available: false,
   note: "1 of 2 voices can be chosen today.",
   voices: [
@@ -126,12 +124,8 @@ const ENGINE_CATALOGUE: EngineCatalogue = {
     {
       model_id: "gpt-4.1",
       label: "GPT-4.1",
-      call_capable: false,
-      plan_allows: false,
       offerable: false,
       reason: "This model is too slow to answer a phone call.",
-      usable_with_studio_voice: true,
-      band_disagrees: false,
     },
   ],
 };
@@ -139,8 +133,6 @@ const ENGINE_CATALOGUE: EngineCatalogue = {
 /** The platform publishes no voices of its own — the list renders nothing. */
 const NO_ENGINE_CATALOGUE: EngineCatalogue = {
   available: false,
-  complete: true,
-  choosable: true,
   studio_available: false,
   note: "Voices on this account come from Calevate's own catalogue.",
   voices: [],

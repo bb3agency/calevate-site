@@ -874,7 +874,6 @@ const AGENT = {
   caller_memory_notice_line: "I keep a short note of what you ask about.",
   caller_memory_enabled: false,
   caller_memory_available: true,
-  caller_memory_recaps: false,
   recording_notice_enabled: true,
   opening_line:
     "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
@@ -2432,12 +2431,10 @@ const CLIENT_SCREENS: Screen[] = [
         finished_at: null,
         dismissed_at: "2026-10-23T07:00:00Z",
         current: "verify",
-        move: { state: "done", agents: [], total: 0 },
         verify: "todo",
         agreements: "done",
         pledge: "todo",
         number: "locked",
-        business_review_note: null,
         numbers: 0,
         switch_on: "todo",
         live_agents: 0,
@@ -2894,18 +2891,6 @@ const CLIENT_SCREENS: Screen[] = [
       // markup — the roster row, the duty pill, the spoken line and one attempt — and
       // the disabled state is a subset of it. An empty roster would leave the panel's
       // real controls unswept while still turning the test green.
-      // The Training tab's "What it knows by heart" card (D-896).
-      "/v1/agents/agent-1/known-facts": {
-        enabled: true,
-        applies: true,
-        by_heart: [{ text: "Red chilli powder is ₹120 for 250 g.", asks: 4 }],
-        looked_up: ["We deliver in Kukatpally."],
-        looked_up_total: 1,
-        used_chars: 90,
-        budget_chars: 6000,
-        calls_read: 12,
-        computed_at: "2026-10-27T01:00:00Z",
-      },
       "/v1/agents/agent-1/handoff": {
         agent_id: "agent-1",
         enabled: true,
@@ -3140,19 +3125,10 @@ const CLIENT_SCREENS: Screen[] = [
         finished_at: null,
         dismissed_at: null,
         current: "verify",
-        move: {
-          state: "moving",
-          agents: [
-            { agent_id: AGENT.id, name: AGENT.name, state: "moved" },
-            { agent_id: "0192f3a4-0000-7000-8000-00000000b002", name: "Ravi", state: "moving" },
-          ],
-          total: 2,
-        },
         verify: "todo",
         agreements: "todo",
         pledge: "todo",
         number: "locked",
-        business_review_note: null,
         numbers: 0,
         switch_on: "todo",
         live_agents: 0,
@@ -3678,7 +3654,6 @@ const CLIENT_SCREENS: Screen[] = [
         ],
         more: false,
         limit: 200,
-        engine_memory_clearable: false,
       },
       // One open request per kind of row action, so the desk's buttons are swept.
       "/v1/compliance/rights-requests?limit=100": {
@@ -4552,7 +4527,6 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     withdrawn_at: null,
     preview_available: true,
     preview_source: "upload",
-    deletable_clone: false,
     used_by: { live: 0, ready: 0, not_published: 0, total: 0 },
     person_clone: false,
     clone_consent: null,
@@ -5464,7 +5438,6 @@ const ADMIN_SCREENS: Screen[] = [
             offered: false,
             preview_available: false,
             preview_source: null,
-            deletable_clone: false,
             used_by: { live: 2, ready: 0, not_published: 0, total: 2 },
           }),
           hostedVoice({
@@ -5482,23 +5455,16 @@ const ADMIN_SCREENS: Screen[] = [
         cached: 37,
         offered: 2,
         studio_ready: false,
-        clear_band: null,
         note: "2 voices are offered to clients.",
-        bands: { studio: 3 },
-        plan_note: null,
       },
       "/v1/ops/voices/studio-voices": {
         ready: false,
         cartesia_key_configured: true,
-        developer_holds_key: false,
-        developer_switch_on: false,
         minute_attested: true,
         synthesis_priced: true,
         voices_listed: false,
         missing: ["Refresh the voices to list the Studio voices."],
-        workspaces: [],
         live_studio_agents: 0,
-        clients: [],
         explanation: "Studio voices are our voice key.",
         note: "Not ready: Refresh the voices to list the Studio voices.",
         key: {
@@ -6068,7 +6034,6 @@ const ADMIN_SCREENS: Screen[] = [
         turn_detection_effective: "timer",
         console_turn_detection: "ear",
         modes: ["timer", "ear", "smart", "timer_v2"],
-        uses_pause: true,
         turn_silence_ms_effective: 700,
         turn_silence_source: "agent",
       },

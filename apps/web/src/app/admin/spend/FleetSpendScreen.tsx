@@ -323,10 +323,9 @@ function ClientTable({ data }: { data: FleetSpend }) {
       ),
     },
     {
-      // D-840: rows with no cost, and what the voice platform charged against what we
-      // metered for the month's settled calls. Shown, never corrected on the ledger.
+      // D-840: usage rows with no cost, shown rather than silently counted as free.
       id: "unpriced",
-      header: "Not priced · vs charged",
+      header: "Not priced",
       align: "right",
       hideBelow: "lg",
       cell: (tenant) => (
@@ -337,11 +336,6 @@ function ClientTable({ data }: { data: FleetSpend }) {
             </span>
           ) : (
             "—"
-          )}
-          {tenant.charge_variance_inr != null && (
-            <span className="block text-meta">
-              {formatINRExact(tenant.charge_variance_inr)} vs charged
-            </span>
           )}
         </span>
       ),

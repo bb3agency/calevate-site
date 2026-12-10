@@ -23,7 +23,6 @@ import { ConsentProvenanceAnswer, ConsentProvenanceFields } from "./ConsentProve
 import { FoldSection } from "./FoldSection";
 import { complianceCardId } from "./campaignSections";
 import { LaunchConfirm } from "./LaunchConfirm";
-import { SLOTS_FULL_RULE, SlotHolders, SlotsFullProblem, isSlotsFull } from "./SlotHolders";
 import { CONSENT_SOURCES } from "./choices";
 import { Why } from "@/components/why";
 import {
@@ -153,9 +152,7 @@ export function LaunchGate({
       ) : undefined;
     const link = blockerDestination(blocker.rule, at, campaignId, progress.data?.agent_id);
     const detail =
-      blocker.rule === SLOTS_FULL_RULE ? (
-        <SlotHolders slug={slug} holders={blocker.holders ?? []} />
-      ) : note?.owner === "calevate" || why ? (
+      note?.owner === "calevate" || why ? (
         <>
           {note?.owner === "calevate" ? <span className="mr-3">{OWNER_BADGE[note.owner]}</span> : null}
           {why ? <Why inline>{why}</Why> : null}
@@ -216,12 +213,7 @@ export function LaunchGate({
                 waiting={check.isRefetching && launch.status !== "pending" ? "Checking your campaign again" : null}
               />
               {/* The launch's feedback is inline, so a refusal of this button is said here. */}
-              {launch.error != null &&
-                (isSlotsFull(launch.error) ? (
-                  <SlotsFullProblem slug={slug} error={launch.error} />
-                ) : (
-                  <ProblemNotice error={launch.error} />
-                ))}
+              {launch.error != null && <ProblemNotice error={launch.error} />}
               {!canWrite && writeReason && <p className="text-meta text-ink-muted">{writeReason}</p>}
             </div>
           ) : (

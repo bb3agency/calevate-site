@@ -179,7 +179,6 @@ describe("what your agents remember", () => {
     callers: [CALLER],
     more: false,
     limit: 200,
-    engine_memory_clearable: false,
   };
   const base = {
     "/v1/me": OWNER,
@@ -200,7 +199,7 @@ describe("what your agents remember", () => {
     expect(screen.getByText(/Anjali · 3 calls/)).toBeTruthy();
   });
 
-  it("forgets through the erasure path after a confirmation that names the engine's limit", async () => {
+  it("forgets through the erasure path after a confirmation", async () => {
     const { calls } = await renderClientPage(<DataRightsPage />, {
       ...base,
       "/v1/compliance/remembered-callers": LISTED,
@@ -208,26 +207,14 @@ describe("what your agents remember", () => {
         request_id: "0192f0aa-6666-7000-8000-0000000000d1",
         status: "pending",
         already_open: false,
-        engine_memory_cleared: false,
       },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
     const dialog = await screen.findByRole("dialog", { name: /Forget Caller ending 4321/ });
-    expect(within(dialog).getByText(/may stay until we can clear it/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Forget this caller" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path.endsWith(`${CALLER.call_id}/forget`))).toBe(true),
     );
-  });
-
-  it("promises nothing is left behind where the memory is our own call records", async () => {
-    await renderClientPage(<DataRightsPage />, {
-      ...base,
-      "/v1/compliance/remembered-callers": { ...LISTED, engine_memory_clearable: true },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
-    const dialog = await screen.findByRole("dialog", { name: /Forget Caller ending 4321/ });
-    expect(within(dialog).queryByText(/may stay until we can clear it/)).toBeNull();
   });
 
   it("says memory is off with nobody listed", async () => {

@@ -119,7 +119,6 @@ function made(over: Partial<MakePaidResult> = {}): MakePaidResult {
       trial: "ended",
     }),
     trial_converted: true,
-    workspace_queued: true,
     grant: null,
     ...over,
   };

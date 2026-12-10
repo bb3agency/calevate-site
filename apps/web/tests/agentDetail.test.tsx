@@ -139,7 +139,6 @@ function agent(over: Partial<Agent> = {}): Agent {
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
     caller_memory_available: true,
-    caller_memory_recaps: false,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -395,17 +394,6 @@ const TRAINING_READS = {
     pinned_not_yet_on: [],
   },
   "/v1/kb/teach/open": { teaching: null },
-  "/v1/agents/agent-1/known-facts": {
-    enabled: true,
-    applies: true,
-    by_heart: [{ text: "Red chilli powder is ₹120 for 250 g.", asks: 4 }],
-    looked_up: ["We deliver in Kukatpally."],
-    looked_up_total: 1,
-    used_chars: 90,
-    budget_chars: 6000,
-    calls_read: 12,
-    computed_at: "2026-10-27T01:00:00Z",
-  },
   "/v1/agents/agent-1/test-cases": { cases: [], limit: 20 },
   "/v1/agents/agent-1/script/tests": {
     available: true,
@@ -2003,35 +1991,6 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     expect(facts).toEqual(["Red chilli powder is ₹120 for 250 g.", "We deliver in Kukatpally."]);
     const link = within(panel).getByRole("link", { name: /Open What your agents know/ });
     expect(link.getAttribute("href")).toBe("/c/acme/knowledge");
-  });
-
-  it("says which facts this agent knows by heart and how many it looks up (D-896)", async () => {
-    await renderClientPage(page, routes(TRAINING_READS));
-
-    const heading = await screen.findByRole("heading", { level: 4, name: "Knows by heart" });
-    const known = heading.closest("section") as HTMLElement;
-    // Inside the folded "Facts and answers" section, so the tab stays one line per part (D-893 §6).
-    const whatItKnows = screen.getByRole("heading", { level: 3, name: "Facts and answers" });
-    expect(whatItKnows.closest("details")?.contains(known)).toBe(true);
-    await within(known).findByText(/Knows 1 fact by heart/);
-    expect(within(known).getByLabelText("Known by heart")).toBeTruthy();
-    expect(known.textContent).toContain("Looks up 1 fact when asked");
-  });
-
-  it("hides the split where every fact is in the agent's instructions anyway", async () => {
-    await renderClientPage(
-      page,
-      routes({
-        ...TRAINING_READS,
-        "/v1/agents/agent-1/known-facts": {
-          ...TRAINING_READS["/v1/agents/agent-1/known-facts"],
-          applies: false,
-        },
-      }),
-    );
-    await screen.findByRole("heading", { level: 3, name: "Facts and answers" });
-    await screen.findAllByText("Red chilli powder is ₹120 for 250 g.");
-    expect(screen.queryByRole("heading", { level: 4, name: "Knows by heart" })).toBeNull();
   });
 
   it("does not say the agent was never tested when the last run could not be read", async () => {

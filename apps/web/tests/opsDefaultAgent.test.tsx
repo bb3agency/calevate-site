@@ -45,7 +45,6 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     withdrawn_at: null,
     preview_available: true,
     preview_source: "vendor",
-    deletable_clone: false,
     used_by: { live: 0, ready: 0, not_published: 0, total: 0 },
     person_clone: false,
     clone_consent: null,
@@ -75,10 +74,7 @@ function voices(list: HostedVoice[]) {
     cached: list.length,
     offered: list.filter((v) => v.offered).length,
     studio_ready: true,
-    clear_band: "studio",
     note: "",
-    bands: {},
-    plan_note: null,
   };
 }
 

@@ -304,7 +304,6 @@ function card(
       chars_per_call_minute: "540",
       usd_inr: "95",
       usd_inr_source: "typed",
-      wallet_fee_percent: "2.36",
       gateway_fee_percent: null,
       unattested: ["razorpay_topup_fee"],
     },
@@ -551,7 +550,7 @@ describe("the rate card an operator is about to date", () => {
   it("says what the floors are struck at and names a fee they leave out (D-840)", async () => {
     const { container } = renderOps(routes({ [OPS_RATE_CARD_PATH]: card() }));
     await screen.findByText("17.60%");
-    expect(container.textContent).toContain("with the wallet top-up fee at 2.36%");
+    expect(container.textContent).toContain("with the payment gateway's fee at —");
     expect(container.textContent).toContain(
       "Not recorded, so left out of every floor: the payment gateway's fee on a client's top-up",
     );

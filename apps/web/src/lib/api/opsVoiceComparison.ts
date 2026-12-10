@@ -1,8 +1,7 @@
 /**
  * The blind voice comparison (D-946) — admin realm, `ops:manage`. No client is affected.
  *
- *   GET  /v1/ops/voice-comparison/setup                 Sarvam key, workspace, Cartesia ready
- *   POST /v1/ops/voice-comparison/setup                 set up Sarvam voices (step-up)
+ *   GET  /v1/ops/voice-comparison/setup                 whether Sarvam and Cartesia are ready
  *   GET  /v1/ops/voice-comparison/voices                the candidates of each provider
  *   GET  /v1/ops/voice-comparison/sentences             the default Telugu sentences
  *   GET  /v1/ops/voice-comparison/rounds                the latest rounds
@@ -26,7 +25,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { adminSession, confirmedAdminRequest } from "./admin";
+import { adminSession } from "./admin";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
 
@@ -52,8 +51,6 @@ export const roundPath = (id: string) => `${COMPARISON_ROUNDS_PATH}/${id}`;
 export const trialPath = (id: string) =>
   `${VOICE_COMPARISON_PATH}/trials/${id}`;
 
-/** The confirmation the API names for the set-up (`voice_comparison_routes.py`). */
-export const SETUP_CONFIRMATION = "set_up_sarvam_voices";
 /** The server's limits (`ops/voice_comparison.py`), restated for the form's own hints. */
 export const MAX_VOICES_PER_PROVIDER = 3;
 export const MAX_PAIRS = 120;
@@ -158,26 +155,6 @@ export function useComparisonClip(
       ),
     enabled,
     staleTime: Infinity,
-  });
-}
-
-export function useSetUpSarvam(): UseMutationResult<
-  ComparisonSetup,
-  Error,
-  void
-> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      confirmedAdminRequest<ComparisonSetup>(
-        COMPARISON_SETUP_PATH,
-        { method: "POST", confirmAction: SETUP_CONFIRMATION },
-        "Setting up Sarvam voices for the comparison.",
-      ),
-    onSuccess: (data) => {
-      client.setQueryData(voiceComparisonKeys.setup, data);
-      return client.invalidateQueries({ queryKey: voiceComparisonKeys.voices });
-    },
   });
 }
 

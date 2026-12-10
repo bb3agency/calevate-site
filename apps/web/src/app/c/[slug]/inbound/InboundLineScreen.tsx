@@ -94,7 +94,6 @@ import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
 import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { JobAlerts } from "../campaigns/JobAlerts";
 import { TestCallRows } from "../campaigns/TestCallList";
-import { SlotsFullProblem, isSlotsFull } from "../campaigns/SlotHolders";
 import { GENERATE_LABEL, PipGenerateBand } from "../campaigns/PipGenerateBand";
 import { jobBack } from "../campaigns/jobBack";
 import { PipFailed, PipWriting, retryable } from "../campaigns/PipScriptStatus";
@@ -219,8 +218,6 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
       />
       <LineTodayBar slug={slug} lineId={data.id} />
       <RestrictionNote reason={write.reason} />
-      {/* No free calling setup: what holds each one, as links (the toast cannot). */}
-      <SlotsFullProblem slug={slug} error={publish.error} />
       {isScriptNeedsFix(publish.error) && (
         <ScriptNeedsFix holder={{ kind: "line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
       )}
@@ -549,9 +546,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           once that went through, the refusal is no longer true. */}
       {save.error != null && (awaitsPutLive || !isSavedNotLive(save.error)) && (
         <div className="mb-3">
-          {isSlotsFull(save.error) ? (
-            <SlotsFullProblem slug={session.orgSlug} error={save.error} />
-          ) : isScriptChangedElsewhere(save.error) ? (
+          {isScriptChangedElsewhere(save.error) ? (
             <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
           ) : isScriptNeedsFix(save.error) ? (
             <ScriptNeedsFix holder={{ kind: "line", id: line.id }} canWrite={canWrite} refusal={refusal} />

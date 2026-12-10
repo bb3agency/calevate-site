@@ -54,8 +54,6 @@ const MEERA = voice({
 
 const CATALOGUE: EngineCatalogue = {
   available: true,
-  complete: true,
-  choosable: true,
   studio_available: true,
   note: "4 of 4 voices can be chosen today.",
   voices: [ANJALI, KIRAN, RAVI, MEERA],

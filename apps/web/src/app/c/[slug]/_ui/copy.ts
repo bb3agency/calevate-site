@@ -141,10 +141,8 @@ export const ATTENTION = {
 
 export const GO_LIVE = {
   subtitle: "3 steps to real calls",
-  gettingReady: "Getting your account ready. Your agents keep working.",
   agreementsTitle: "Accept the agreements",
   agreementsHint: "Needed before an agent can take calls.",
-  reviewNote: "What to change:",
   skip: "Skip for now",
   skipping: "Skipping…",
   backToVerify: "Verify business first",

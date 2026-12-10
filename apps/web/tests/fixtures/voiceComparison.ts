@@ -6,10 +6,7 @@ import type {
 
 /** Ops > Voice comparison (D-946), ready to start a round and with one round open. */
 export const COMPARISON_SETUP: ComparisonSetup = {
-  sarvam_key_stored: true,
-  workspace_made: true,
   sarvam_ready: true,
-  voice_provider: "sarvam",
   cartesia_ready: true,
   steps: [],
 };
@@ -26,8 +23,6 @@ export const COMPARISON_VOICES: ComparisonVoices = {
   sarvam: [
     { vendor_id: "anushka", label: "Anushka", language: "te-IN", gender: null },
   ],
-  sarvam_complete: true,
-  sarvam_note: null,
 };
 
 export const COMPARISON_ROUND_ID = "0192f0aa-0000-7000-8000-00000000a001";

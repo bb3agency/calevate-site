@@ -1,10 +1,10 @@
 import { formatINRExact } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 
-export type FirstPeriod = components["schemas"]["RecordedEngineNumberOut"]["first_period"];
+export type FirstPeriod = components["schemas"]["BoughtNumberOut"]["first_period"];
 
 /**
- * What recording or buying a rented number did to the client's account, for the operator.
+ * What buying a rented number did to the client's account, for the operator.
  *
  * Worded from the server's `first_period` — what the charge ACTUALLY did — because a trial
  * account, an invoiced account and a closed one are not charged now, and "charged from

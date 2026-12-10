@@ -176,7 +176,6 @@ export function EngineVoiceList({
     <div className="space-y-6">
       <p className="text-meta text-ink-muted">
         {data.note}
-        {!data.complete && " The platform's list was cut short, so some may be missing."}
       </p>
       {control && lockReason && <p className="text-meta text-ink-muted">{lockReason}</p>}
       {control?.error && <ProblemNotice error={control.error} />}

@@ -72,7 +72,6 @@ function blocked(rule: string): TrialCallResult {
     blocked_rule: rule,
     call_id: null,
     caller_number: null,
-    shared_fallback: false,
   };
 }
 
@@ -332,7 +331,7 @@ describe("an inbound line's and a campaign's test call", () => {
     const page = await renderClientPage(<LineTestCall />, {
       "/v1/me": OWNER_ME,
       "/v1/inbound-lines/line-1/test-numbers": { numbers: [] },
-      "POST /v1/inbound-lines/line-1/test-call": inTurn(blocked("a2p_declaration_missing"), { status: "queued", call_id: "c3", shared_fallback: false }),
+      "POST /v1/inbound-lines/line-1/test-call": inTurn(blocked("a2p_declaration_missing"), { status: "queued", call_id: "c3" }),
       "/v1/legal/readiness": LEGAL_READY,
       [`GET ${CALLING_NUMBERS_PATH}`]: {
         recorded: false,

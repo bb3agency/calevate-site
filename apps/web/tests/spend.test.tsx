@@ -1061,12 +1061,12 @@ describe("the operator's half", () => {
     expect(container.textContent).not.toContain("not in the totals above");
   });
 
-  it("counts usage the costs leave out and shows each client's charge variance (D-840)", async () => {
+  it("counts usage the costs leave out (D-840)", async () => {
     const fleet = {
       ...FLEET,
       unpriced_rows: 3,
       tenants: FLEET.tenants.map((tenant, index) =>
-        index === 0 ? { ...tenant, unpriced_rows: 3, charge_variance_inr: "0.51" } : tenant,
+        index === 0 ? { ...tenant, unpriced_rows: 3 } : tenant,
       ),
     };
     const { container } = await renderAdminRoute(<FleetSpendPage />, {
@@ -1078,7 +1078,6 @@ describe("the operator's half", () => {
     expect(text).toContain("3 usage rows have no cost this month");
     expect(text).toContain("costs above are floors and the margins are ceilings");
     expect(text).toContain("3 not priced");
-    expect(text).toContain("₹0.51 vs charged");
   });
 
   it("says nothing about unpriced usage when every row is priced", async () => {
@@ -1090,33 +1089,13 @@ describe("the operator's half", () => {
     expect(container.textContent).not.toContain("have no cost this month");
   });
 
-  it("shows the voice platform's charge against what we metered for one client", async () => {
+  it("counts one client's usage the costs leave out", async () => {
     const { container } = await renderAdminRoute(tenantPage, {
       ...TENANT_PAGE_READS,
-      [TENANT_ROUTE]: {
-        ...TENANT_SPEND,
-        unpriced_rows: 1,
-        charge_variance: {
-          calls: 1,
-          vendor_inr: "2.55",
-          metered_inr: "3.07",
-          variance_inr: "0.51",
-          largest: [
-            {
-              call_id: "0192f0aa-7777-7000-8000-000000000001",
-              vendor_inr: "2.55",
-              metered_inr: "3.07",
-              variance_inr: "0.51",
-            },
-          ],
-        },
-      },
+      [TENANT_ROUTE]: { ...TENANT_SPEND, unpriced_rows: 1 },
     });
     await screen.findByText("₹7,20,899.00");
-    const text = container.textContent ?? "";
-    expect(text).toContain("1 usage row has no cost this month");
-    expect(text).toContain("Charged by the voice platform vs metered");
-    expect(text).toContain("₹2.55 charged · ₹3.07 metered");
+    expect(container.textContent).toContain("1 usage row has no cost this month");
   });
 
   it("refuses out loud when the walk fails, and reports no fleet total", async () => {

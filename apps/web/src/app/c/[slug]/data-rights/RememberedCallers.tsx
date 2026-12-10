@@ -5,9 +5,7 @@
  * Forget for each.
  *
  * The list is read from this account's own calls. Forget files the same erasure as "Erase a
- * person's data" above, by the call's id so the number never leaves the server. Where the
- * agent's memory is kept somewhere we cannot clear, the server says so
- * (`engine_memory_clearable`) and the dialog does too.
+ * person's data" above, by the call's id so the number never leaves the server.
  */
 
 import { useState } from "react";
@@ -34,7 +32,6 @@ export const REMEMBER_COPY = {
   confirmTitle: (who: string) => `Forget ${who}?`,
   confirmBody:
     "This erases this person's calls, recordings past the legal hold and lead from your account. It cannot be undone.",
-  engineNote: "What the agent itself remembers may stay until we can clear it too.",
   confirm: "Forget this caller",
   pending: "Filing…",
   done: "Erasure filed",
@@ -55,7 +52,6 @@ export function RememberedCallers({ session }: { session: Session }) {
   });
   const access = useActAccess(session, "org:manage", "compliance.erasure_request", "forget a caller");
   const [asking, setAsking] = useState<RememberedCaller | null>(null);
-  const staysElsewhere = list.data?.engine_memory_clearable === false;
 
   return (
     <Section
@@ -65,7 +61,6 @@ export function RememberedCallers({ session }: { session: Session }) {
           {REMEMBER_COPY.description}
           <WhyTip about="what your agents remember" label="How?">
             <p>{REMEMBER_COPY.why}</p>
-            {staysElsewhere ? <p>{REMEMBER_COPY.engineNote}</p> : null}
           </WhyTip>
         </span>
       }
@@ -125,7 +120,6 @@ export function RememberedCallers({ session }: { session: Session }) {
           }
         >
           <span className="block">{REMEMBER_COPY.confirmBody}</span>
-          {staysElsewhere ? <span className="mt-2 block">{REMEMBER_COPY.engineNote}</span> : null}
         </ConfirmDialog>
       ) : null}
     </Section>

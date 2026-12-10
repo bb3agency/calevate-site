@@ -673,7 +673,7 @@ const UNATTESTED_LABELS: Record<string, string> = {
 
 /**
  * What every cell's cost floor is struck at on an engine priced by attested minute (D-840):
- * the fleet's speaking rate, the dollar, and the two attested fees. A fee nobody recorded is
+ * the fleet's speaking rate, the dollar, and the attested gateway fee. A fee nobody recorded is
  * left out of the floor, so the margins above read better than they are by that fee.
  */
 function FloorInputsNotice({ inputs }: { inputs: RateCard["floor_inputs"] }) {
@@ -683,9 +683,7 @@ function FloorInputsNotice({ inputs }: { inputs: RateCard["floor_inputs"] }) {
         Cost floors are struck at <MonoValue>{inputs.chars_per_call_minute}</MonoValue>{" "}
         characters a call-minute ({inputs.speaking_rate_basis}) and ₹
         <MonoValue>{inputs.usd_inr}</MonoValue> to the dollar ({inputs.usd_inr_source}), with
-        the wallet top-up fee at{" "}
-        {inputs.wallet_fee_percent === null ? "—" : `${inputs.wallet_fee_percent}%`} and the
-        payment gateway&apos;s fee at{" "}
+        the payment gateway&apos;s fee at{" "}
         {inputs.gateway_fee_percent === null ? "—" : `${inputs.gateway_fee_percent}%`} of the
         minute&apos;s price.
       </p>

@@ -50,7 +50,6 @@ const SHARED = [
   "src/app/c/[slug]/agents/panels/openingLineFix.tsx",
   "src/app/c/[slug]/agents/[agentId]/script/ImprovementReview.tsx",
   "src/app/c/[slug]/agents/[agentId]/sections/tryIt.tsx",
-  "src/app/c/[slug]/agents/[agentId]/sections/knownFacts.tsx",
   "src/lib/api/kyc.ts",
   "src/lib/api/members.ts",
   "src/lib/callReview.ts",

@@ -73,11 +73,6 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     why: "Edit the campaign and choose another agent.",
     owner: "client",
   },
-  // The setups in use are listed under it, each a link with what frees it (`SlotHolders`).
-  engine_agent_allowance_full: {
-    text: "Starting needs a free calling setup. All are in use.",
-    owner: "client",
-  },
   agent_inbound_only: {
     text: "This agent only answers calls.",
     why: "Choose an agent that makes calls, or change this one in Agents.",
@@ -98,11 +93,6 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     text: "Everyone here is on your do-not-call list.",
     why: "Nobody is left to call. Add other people.",
     owner: "client",
-  },
-  number_not_in_agent_account: {
-    text: "Your number is still being moved to your account.",
-    why: "Calevate moves it. Nothing to do on your side.",
-    owner: "calevate",
   },
   number_not_on_carrier: {
     text: "Your number can't make calls any more.",

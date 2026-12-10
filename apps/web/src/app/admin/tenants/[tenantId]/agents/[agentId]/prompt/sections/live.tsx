@@ -499,15 +499,6 @@ function LiveConfirmation({
                 />
                 <PropertyVerdict label="Voice" verdict={engineState.data.voice_applied} />
               </dl>
-              {/* Drift (D-753): Calevate agents answer on the phone only, and the settings
-                  sweep sets anything else back. */}
-              {engineState.data.answers_also_on && engineState.data.answers_also_on.length > 0 ? (
-                <p className="mt-2 text-meta text-ink-muted">
-                  Also answers on: {engineState.data.answers_also_on.join(", ")}. This agent
-                  should answer on the phone only; the settings check puts it back within half an hour, or
-                  publish it again now.
-                </p>
-              ) : null}
             </>
           ) : null}
         </div>

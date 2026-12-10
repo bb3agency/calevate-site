@@ -26,9 +26,7 @@ export function PhoneNumbersNext() {
           ? "Next: approval of your business details."
           : step === "price"
             ? "Ready. Numbers are not on sale yet."
-            : step === "workspace"
-              ? "Your calling account is being set up."
-              : "Verify your business first.";
+            : "Verify your business first.";
   return (
     <Card title="Phone numbers in your business's name">
       <p className="text-body text-ink">{sentence}</p>

@@ -22,7 +22,6 @@ function lines(over: Partial<MyCallLines> = {}): MyCallLines {
     in_progress: 0,
     on_trial: false,
     max_lines: 50,
-    being_applied: false,
     request: null,
     self_serve_up_to: 4,
     self_serve_blocked: null,
@@ -145,14 +144,5 @@ describe("asking for more calls at once", () => {
     await renderClientPage(<Tile />, { "/v1/me": OWNER, "/v1/call-lines": lines({ call_lines: 1, on_trial: true }) });
     await screen.findByText("Trial: one line. More once you pay.");
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("says a change is being applied until the phone system holds it (A7-06)", async () => {
-    await renderClientPage(<Tile />, {
-      "/v1/me": OWNER,
-      "/v1/call-lines": lines({ call_lines: 4, being_applied: true, request: asked() }),
-    });
-    await screen.findByText("A change to your lines is being applied.");
-    expect(screen.queryByText(/Raised to/)).toBeNull();
   });
 });

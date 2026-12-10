@@ -84,7 +84,6 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     withdrawn_at: null,
     preview_available: true,
     preview_source: "upload",
-    deletable_clone: false,
     used_by: { live: 0, ready: 0, not_published: 0, total: 0 },
     person_clone: false,
     clone_consent: null,
@@ -103,7 +102,6 @@ const CLONE = voice({
   offered: false,
   preview_available: false,
   preview_source: null,
-  deletable_clone: false,
   used_by: { live: 1, ready: 1, not_published: 0, total: 2 },
 });
 
@@ -153,16 +151,12 @@ function hosted(over: Partial<HostedVoices> = {}): HostedVoices {
   return {
     available: true,
     platform: "Bolna",
-    own_keys: true,
     scope: "added",
     voices: [voice(), CLONE, STOCK_NO_PREVIEW, STUDIO],
     cached: 37,
     offered: 2,
     studio_ready: true,
-    clear_band: null,
     note: "2 voices are offered to clients.",
-    bands: { studio: 3 },
-    plan_note: null,
     ...over,
   };
 }
@@ -172,15 +166,11 @@ const EXPLANATION = "Studio voices are our Cartesia key. Every Studio call carri
 const STUDIO_ON: StudioVoices = {
   ready: true,
   cartesia_key_configured: true,
-  developer_holds_key: true,
-  developer_switch_on: true,
   minute_attested: true,
   synthesis_priced: true,
   voices_listed: true,
   missing: [],
-  workspaces: [],
   live_studio_agents: 2,
-  clients: [],
   explanation: EXPLANATION,
   note: "Ready: Studio voices can be sold.",
   key: {
@@ -451,7 +441,6 @@ describe("the offered voices list", () => {
           pruned: 0,
           complete: true,
           in_force: 1,
-          bands: { studio: 2 },
           note: sentence,
         },
       }),

@@ -69,9 +69,8 @@ export function useAttestEngineMinutePrice() {
 }
 
 /**
- * THE COST INPUTS BESIDE THE MINUTE (D-840): the wallet top-up fee and the payment gateway's
- * fee on a client's top-up, typed in PERCENT, and the monthly rent of a number rented in the
- * voice platform's console, in rupees. Each recording is a new dated row.
+ * THE COST INPUTS BESIDE THE MINUTE (D-840): the payment gateway's fee on a client's top-up,
+ * typed in PERCENT, and the monthly rent of a number, in rupees. Each recording is a new dated row.
  *
  *   POST /v1/ops/cost-attestations/{subject}   step-up `attest_cost:<subject>`
  */

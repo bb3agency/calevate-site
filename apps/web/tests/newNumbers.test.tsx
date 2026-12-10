@@ -189,12 +189,10 @@ const NOT_SOLD_HERE = {
   trial: null,
   step: null,
   blocker: null,
-  account_setup: null,
   kyc_status: null,
   business_status: null,
   business_review_note: null,
   business_submitted_at: null,
-  can_send_business_details: false,
   inr_per_month: null,
 };
 
