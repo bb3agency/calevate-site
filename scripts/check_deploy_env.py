@@ -241,9 +241,7 @@ REFUSAL_CODES: frozenset[str] = frozenset(
         "placeholder_value",
         "retired_env_key",
         "webhook_base_url_not_public",
-        "thinnest_api_key_missing",
-        "thinnest_api_key_unusable",
-        "thinnest_api_base_url_unusable",
+        "engine_retired",
         "engine_intake_kek_missing",
         "engine_intake_kek_unusable",
         "env_file_missing",
@@ -696,36 +694,46 @@ def retired_keys(env: Mapping[str, str]) -> list[Finding]:
     ]
 
 
-THINNEST_KEY = "THINNEST_API_KEY"
 CALLBACK_BASE_KEY = "WEBHOOK_BASE_URL"
-THINNEST_BASE_KEY = "THINNEST_API_BASE_URL"
 INTAKE_KEK_KEY = "ENGINE_INTAKE_KEK"
 INTAKE_KEK_RETIRED_KEY = "ENGINE_INTAKE_KEK_RETIRED"
 
 
+#: Engines an older release could run and this one cannot, each with the decision that took it
+#: out. Never a Settings field, so `ENGINE=<one of these>` is otherwise only pydantic's
+#: "Input should be ..." under `settings_unbuildable`.
+RETIRED_ENGINES: Mapping[str, str] = {"thinnest": "D-1124"}
+
+
+def retired_engine(env: Mapping[str, str]) -> list[Finding]:
+    """`ENGINE` names an engine this release no longer has (D-1124).
+
+    Refused before the swap with the line to change, rather than as a container that boots
+    on no engine at all. The engine saved on Switch engine, which wins over this line
+    (D-1121), is read from the database by `scripts/check_engine_retired`."""
+    engine = _present(env, "ENGINE")
+    if engine not in RETIRED_ENGINES:
+        return []
+    return [
+        Finding(
+            "engine_retired",
+            ("ENGINE",),
+            f"is {engine}, an engine this release no longer has ({RETIRED_ENGINES[engine]}). "
+            "Change the line to ENGINE=bolna in the .env this deploy reads, once the switch "
+            "to Bolna has finished on the release now running.",
+        )
+    ]
+
+
 def voice_engine(env: Mapping[str, str]) -> list[Finding]:
-    """The voice engine's env-only keys (D-678, D-1097): the intake key every engine that
-    carries real calls needs, and ThinnestAI's own.
+    """The voice engine's env-only key (D-678, D-1097): the intake key every engine that
+    carries real calls needs.
 
     The engine is console-managed and this gate cannot read the console, so it can only act
     on an `ENGINE` the environment itself declares. Bolna's key, the carriers' and our call
-    loop's are saved in the console, so `/healthz/ready` answers for them. A widget key in
-    ThinnestAI's API key's place is refused in every environment: it is the documented
-    confusion between the two
-    (`thinnest-findings/mirror/pages/api-reference/authentication.md:17-24`), and it would
-    fail every request.
+    loop's are saved in the console, so `/healthz/ready` answers for them.
     """
     findings: list[Finding] = []
-    key = _present(env, THINNEST_KEY)
-    if key.startswith("pk_"):
-        findings.append(
-            Finding(
-                "thinnest_api_key_unusable",
-                (THINNEST_KEY,),
-                "holds a public widget key (`pk_…`), not an API key. Create a full-access "
-                "API key under Settings → API keys in ThinnestAI.",
-            )
-        )
     intake = _present(env, INTAKE_KEK_KEY)
     if _stated_env(env) != "local" and intake:
         # The ring's own rules (base64, 32 bytes, not the published development key),
@@ -763,27 +771,6 @@ def voice_engine(env: Mapping[str, str]) -> list[Finding]:
                 "an address nobody outside can reach gets none.",
             )
         )
-    if engine != "thinnest":
-        return findings
-    if not key:
-        findings.append(
-            Finding(
-                "thinnest_api_key_missing",
-                (THINNEST_KEY,),
-                "is not set while ENGINE=thinnest. It is env-only, so the environment is its "
-                "only home; without it no agent is published and no call is placed.",
-            )
-        )
-    base = _present(env, THINNEST_BASE_KEY)
-    if base and not base.startswith("https://"):
-        findings.append(
-            Finding(
-                "thinnest_api_base_url_unusable",
-                (THINNEST_BASE_KEY,),
-                "is not an https:// URL, so the API key would travel in the clear. Remove the "
-                "line to use ThinnestAI's own API.",
-            )
-        )
     return findings
 
 
@@ -808,8 +795,14 @@ def settings_constructible() -> list[Finding]:
         Settings()
     except ValidationError as exc:
         # A retired key is already a `retired_env_key` finding from `evaluate`; reporting
-        # it twice would bury it under a second code for the same line.
-        errors = [error for error in exc.errors() if error["type"] != RETIRED_ENV_KEY_ERROR]
+        # it twice would bury it under a second code for the same line. A retired engine is
+        # `engine_retired`'s, for the same reason.
+        errors = [
+            error
+            for error in exc.errors()
+            if error["type"] != RETIRED_ENV_KEY_ERROR
+            and not (error["loc"] == ("engine",) and error.get("input") in RETIRED_ENGINES)
+        ]
         if not errors:
             return []
         problems = "; ".join(
@@ -842,6 +835,7 @@ def evaluate(env: Mapping[str, str], example: Mapping[str, str] | None) -> list[
     findings.extend(placeholders(env, example))
     findings.extend(console_managed_in_env(env, example))
     findings.extend(retired_keys(env))
+    findings.extend(retired_engine(env))
     findings.extend(voice_engine(env))
     if example is None:
         findings.append(

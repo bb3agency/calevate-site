@@ -993,6 +993,10 @@ verify_bootstrap_env() {
   # installed on the host. One question split by WHEN it can be answered, not two
   # implementations of one check.
   compose run --rm --no-deps --entrypoint python api -m scripts.check_deploy_env
+  # This release has no ThinnestAI engine (D-1124). `check_deploy_env` refuses ENGINE=thinnest
+  # in `.env`; this reads the database, before migrations, for what that gate cannot see: the
+  # engine saved on Switch engine, and anything of ThinnestAI's not yet moved, closed or settled.
+  compose run --rm --no-deps --entrypoint python api -m scripts.check_engine_retired
 }
 
 # --- 6. migrations ------------------------------------------------------------------

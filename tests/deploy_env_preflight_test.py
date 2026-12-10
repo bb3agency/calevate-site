@@ -167,22 +167,14 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     # The field's own default: every engine callback would point at the container.
     (
         "webhook_base_url_not_public",
-        _both(_set("ENGINE", "thinnest"), _set("WEBHOOK_BASE_URL", "http://localhost:8100")),
+        _both(_set("ENGINE", "bolna"), _set("WEBHOOK_BASE_URL", "http://localhost:8100")),
     ),
-    # ThinnestAI (D-678): its checks run only where the environment declares the engine.
-    ("thinnest_api_key_missing", _set("ENGINE", "thinnest")),
-    ("engine_intake_kek_missing", _set("ENGINE", "thinnest")),
+    # An engine this release no longer has (D-1124): refused with the line to change.
+    ("engine_retired", _set("ENGINE", "thinnest")),
+    # The intake key's check runs only where the environment declares a calling engine.
+    ("engine_intake_kek_missing", _set("ENGINE", "bolna")),
     ("engine_intake_kek_unusable", _set("ENGINE_INTAKE_KEK", PUBLISHED_INTAKE_KEK)),
     ("engine_intake_kek_unusable", _set("ENGINE_INTAKE_KEK", "not-base64-at-all!")),
-    ("thinnest_api_key_unusable", _set("THINNEST_API_KEY", "pk_widget_key_not_an_api_key")),
-    (
-        "thinnest_api_base_url_unusable",
-        _both(
-            _set("ENGINE", "thinnest"),
-            _set("THINNEST_API_KEY", "ta_live_preflight_test_key"),
-            _set("THINNEST_API_BASE_URL", "http://app.thinnest.ai/api/v1"),
-        ),
-    ),
 )
 
 
