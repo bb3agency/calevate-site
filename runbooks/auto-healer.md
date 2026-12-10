@@ -219,8 +219,7 @@ and suggests one of three confirmed actions, each going through the screen's own
 the incident (for example "3 of 14 charged calls differ since 09 Oct 19:12 IST. premium: we
 hold ₹2.50/min, charges imply ₹2.75/min. One rate explains all. Alarm open.") and puts the
 same sentence in the page email. It re-reads the evidence hourly and closes the incident
-itself when the alarm is clear and the calls charged after the newest attestation all match
-(for `engine_charge_unmatched`: when any call since it opened carries a charge). The
+itself when the alarm is clear and the calls charged after the newest attestation all match. The
 evidence is read only from our own rows: `calls.engine_charged_inr` (recorded by the charge
 reconciler), the minute rows in `usage_events` and `platform_engine_minute_prices`
 (`apps/api/healer/money.py`). Pip's `healer_money_review` lists the calls that differ and
