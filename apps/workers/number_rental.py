@@ -174,7 +174,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
     """Write one `number_rental` usage event per bought number for the current IST month."""
     month = current_billing_month()
     tenants = await _directory()
-    rents: dict[str, tuple[Decimal, Decimal] | None] = {}
+    rents: dict[str, Decimal | None] = {}
     metered = replayed = unpriced = failed = probed = 0
     # Budgeted and resumed (`fleet_walk`), each tenant read and metered in one step: past
     # `job_timeout` arq cancels the tick and never retries it, so the newest accounts (last in
