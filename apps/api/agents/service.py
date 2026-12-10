@@ -103,7 +103,12 @@ from calevate_shared.call_script import (
     without_placed_opening,
 )
 from calevate_shared.calling_window import IST
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, NOT_TAKEN_MESSAGE, engine_holding
+from calevate_shared.carrier import (
+    ENGINE_NUMBER_PROVIDER,
+    NOT_TAKEN_MESSAGE,
+    RETIRED_NUMBER_PROVIDERS,
+    engine_holding,
+)
 from calevate_shared.config import OWN_KEY_ENGINES, EngineName
 from calevate_shared.engine import (
     UNCONFIRMED_ENGINE_CALL_PREFIX,
@@ -1504,6 +1509,11 @@ async def _apply_inbound_bindings(
     for number_id, e164, series, provider, engine_number_ref in rows:
         # A stopped client's held number answers nobody until the hold ends (D-860).
         answers = agent_answers and number_id not in held
+        # Only the retired platform could act on its numbers: no engine is told about one,
+        # and it is counted so its agent is not alarmed as answering none.
+        if provider in RETIRED_NUMBER_PROVIDERS:
+            unsupported += 1
+            continue
         holder = engine_holding(provider)
         here = acting_engine_name()
         if holder is not None and here not in (holder, "fake"):
