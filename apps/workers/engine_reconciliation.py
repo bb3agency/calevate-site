@@ -106,9 +106,8 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, sweeps_every_engine
-from apps.api.engine.catalogue import HostsVoices, RunsOwnModel
+from apps.api.engine.catalogue import HostsVoices
 from apps.api.reliability.engine_actions import check_agent_actions
-from apps.api.reliability.engine_lookups import check_call_start
 from apps.workers.set_aside import REFUSED_INPUT_SET_ASIDE, set_aside, set_aside_ids
 
 log = get_logger(__name__)
@@ -203,24 +202,14 @@ _assert_the_tick_fits_its_interval()
 _assert_the_sweep_can_refresh_a_verdict_before_it_expires()
 
 
-async def _repair_own_voice_key(
-    engine_name: str, candidate: DriftCandidate, *, on: bool, own_model: str | None = None
-) -> None:
-    """Set one live agent's own-key switches back to what its settings require: our voice
-    key by its rung, our model key and its model while our model is on (D-764). A vendor
+async def _repair_own_voice_key(engine_name: str, candidate: DriftCandidate, *, on: bool) -> None:
+    """Set one live agent's own-voice-key switch back to what its rung requires. A vendor
     failure is left to the next tick, which finds the same drift first."""
     # `own_voice_key_expected` is set only by an engine that hosts its voices (`service.
     # _engine_voice_fields`), so the configured engine is one.
     engine = get_engine()
     try:
-        if isinstance(engine, RunsOwnModel):
-            await engine.set_agent_own_keys(
-                candidate.engine_agent_ref, own_voice=on, own_model=own_model
-            )
-        else:
-            await cast(HostsVoices, engine).set_agent_own_voice_key(
-                candidate.engine_agent_ref, on=on
-            )
+        await cast(HostsVoices, engine).set_agent_own_voice_key(candidate.engine_agent_ref, on=on)
     except ProblemError as exc:
         log.warning(
             "engine_agent_voice_key_repair_failed",
@@ -233,7 +222,7 @@ async def _repair_own_voice_key(
         detail=(
             f"engine={engine_name}: a live agent was "
             + ("off" if on else "on")
-            + " our own voice key, or off the language model it publishes, and was put back"
+            + " our own voice key, and was put back"
         ),
         agent_id=str(candidate.agent_id),
         tenant_id=str(candidate.tenant_id),
@@ -476,36 +465,12 @@ async def _reconcile_one(engine_name: str, candidate: DriftCandidate) -> str | N
             tenant_id=str(candidate.tenant_id),
         )
 
-    # THE CALLER LOOKUP (D-716): `voice.callStartUrl` read back and pointed at our endpoint
-    # again, with a fresh secret when we hold none we can read.
-    lookup = await check_call_start(
-        tenant_id=candidate.tenant_id,
-        engine=engine_name,
-        engine_agent_ref=candidate.engine_agent_ref,
-    )
-    if lookup == "repaired":
-        alert(
-            "WORKER_STALL",
-            "engine_caller_lookup_repaired",
-            detail=(
-                f"engine={engine_name}: this live agent's caller lookup was missing, pointed "
-                "elsewhere or had no signing secret we could read, and is ours again"
-            ),
-            agent_id=str(candidate.agent_id),
-            tenant_id=str(candidate.tenant_id),
-        )
-
     # THE AGENT'S OWN-VOICE-KEY SWITCH (D-688), REPAIRED rather than only recorded, and the
     # one exception besides the in-call actions to this module's read-only rule: it is a
     # single field our rung decides, nobody's emergency edit, and a Clear agent left on our
     # Cartesia key bills every call at the Studio rate. The script is not touched.
     if drift.own_voice_key_applied is False and drift.own_voice_key_expected is not None:
-        await _repair_own_voice_key(
-            engine_name,
-            candidate,
-            on=drift.own_voice_key_expected,
-            own_model=drift.own_model_expected,
-        )
+        await _repair_own_voice_key(engine_name, candidate, on=drift.own_voice_key_expected)
 
     # THE AGENT'S CALL SETTINGS (D-690): voice, model, recording, call cap, caller memory,
     # escalation, call-backs, collected fields, call language, built-in tools and hand-over.
@@ -513,9 +478,8 @@ async def _reconcile_one(engine_name: str, candidate: DriftCandidate) -> str | N
     # alarmed naming which moved. The script is still only reported.
     await _reconcile_settings(engine_name, candidate)
 
-    # A VOICE THE ENGINE NO LONGER HAS (D-687): a clone deleted on the platform moves every
-    # agent on it to a standard voice (delete-voice-clone.md:7), so callers hear a voice
-    # nobody chose. The read-back cannot see it; the catalogue row's withdrawal can.
+    # A VOICE THE ENGINE NO LONGER HAS: an agent on a voice withdrawn from our catalogue speaks
+    # one nobody chose. The read-back cannot see it; the catalogue row's withdrawal can.
     async with tenant_session(candidate.tenant_id) as session:
         withdrawn = await agent_voice_withdrawn(session, agent_id=candidate.agent_id)
     if withdrawn:
