@@ -109,7 +109,6 @@ from apps.api.reliability.engine_actions import (
 from apps.api.reliability.in_call_once import Family, once_per_call
 from apps.api.worker.in_call_knowledge import search_knowledge
 from apps.api.worker.in_call_tools import (
-    OPTOUT_DONE_SAY,
     CallLocator,
     ToolCall,
     book_callback_for,
