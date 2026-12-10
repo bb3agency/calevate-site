@@ -19,7 +19,6 @@ from typing import Any, Final
 from uuid import UUID
 
 from calevate_shared.call_script import STYLE_HEADER
-from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
@@ -30,12 +29,11 @@ from calevate_shared.engine import (
     call_instructions,
     engine_prompt_layers,
     fenced_script,
-    sends_our_call_rules,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.own_model_prompt import GEMINI_CHARS_PER_TOKEN
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.hosted_platform import hosted_agent_limits, runs_our_call_rules
 
 #: The length the owner's script (the `client_script` layer) aims to stay under: a target the
 #: script screen shows, never a refusal; the box (`PromptSize.limit`) is the only refusal.
@@ -249,11 +247,10 @@ async def publish_config(
 
 
 def measure_config(cfg: AgentConfig, engine: VoiceEngine) -> PromptSize:
-    ours = sends_our_call_rules(cfg) and engine.name in OWN_KEY_ENGINES
     return measure(
         cfg,
         hosted_agent_limits(engine).prompt_chars,
-        call_rules=len(call_instructions(cfg)) if ours else 0,
+        call_rules=len(call_instructions(cfg)) if runs_our_call_rules(engine) else 0,
     )
 
 

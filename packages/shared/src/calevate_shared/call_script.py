@@ -1585,8 +1585,8 @@ def _stage_line(stage: ConversationStage, names: dict[str, str], outcome: str = 
 
 @dataclass(frozen=True, slots=True)
 class NativeStep:
-    """One section as a step list: what the live-apply preview and the call simulator render.
-    Ours, not a vendor's."""
+    """One section as a step: its title, the detail the compiled outline words it with, its
+    exits and what it collects. Read by the live-apply revision (`render_steps`)."""
 
     title: str
     detail: str
@@ -1696,7 +1696,7 @@ def _examples_shown(stage: ConversationStage, languages: Sequence[str]) -> Conve
 def native_steps(
     script: CallScript, *, can: Capabilities | None = None, languages: Sequence[str] = ()
 ) -> tuple[NativeStep, ...]:
-    """The script's sections as engine steps, or () when it has none to send that way.
+    """The script's sections as steps, or () when it has none.
 
     `can` turns a "hand over" or "call back" branch into what the account can do now. v2
     sections map one to one. A v1 script's steps map as untitled steps. A raw script, or a v1
@@ -1730,8 +1730,8 @@ def native_steps(
 
 
 def render_steps(steps: Sequence[NativeStep]) -> str:
-    """The steps as text, for a preview of what an engine with its own step list holds."""
-    lines = ["--- STEPS (sent as the voice platform's own step list) ---"]
+    """The steps as text."""
+    lines = ["--- STEPS ---"]
     for i, step in enumerate(steps, 1):
         lines.append(f"{i}. {step.title}: {step.detail}")
         lines += [f"   When {when}: {action}." for when, action in step.branches]

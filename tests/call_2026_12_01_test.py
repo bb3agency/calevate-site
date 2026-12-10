@@ -154,7 +154,6 @@ def _varsha(*, screen: bool = False) -> AgentConfig:
         opening_line=script.outbound_opening_line,
         call_is_recorded=True,
         knowledge_tool="search_knowledge",
-        engine_call_instructions=True,
         caller_has_screen=screen,
         temperature=0.3,
         engine_own_model=IN_CALL_MODEL_DEFAULT,

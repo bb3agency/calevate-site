@@ -272,7 +272,7 @@ from apps.api.engine.dial_lines import (
     outbound_line_pool,
     start_dial_backoff,
 )
-from apps.api.engine.hosted_platform import hosted_agent_limits, runs_our_call_rules
+from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.engine.outage import (
     OUTAGE_HOLD_CODE,
     PROBE_INTERVAL_S,
@@ -469,7 +469,7 @@ def call_cap_max_s() -> int:
 
 def refuse_call_cap_out_of_range(max_call_duration_s: int | None) -> None:
     """The cap's range check for every writer: the CHECK on the column is the floor, this
-    is the sentence (and the engine's lower ceiling, which no CHECK can know)."""
+    is the sentence an owner reads, between `CALL_CAP_MIN_S` and `call_cap_max_s`."""
     ceiling = call_cap_max_s()
     if max_call_duration_s is None or CALL_CAP_MIN_S <= max_call_duration_s <= ceiling:
         return
@@ -1068,8 +1068,6 @@ def _to_config(
         # script must not withhold them. `.get`: test fixtures build partial rows.
         callbacks_offered=bool(agent.get("callbacks_offered", True))
         and not call_backs_withheld(agent.get("prompt")),
-        # Our call rules in place of the engine's default call rules (D-850).
-        engine_call_instructions=runs_our_call_rules(engine),
         detect_machines=bool(agent.get("detect_machines", False)),
         opening_waits_for_caller=bool(agent.get("opening_waits_for_caller", False)),
         **_call_settings_fields(

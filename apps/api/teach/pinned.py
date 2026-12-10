@@ -13,8 +13,7 @@ A change re-splices every agent in a worker (`RECOMPILE_JOB`): a new prompt vers
 and re-published on a live agent unless a script edit is staged, exactly as a knowledge
 recompile (`agents/t0.recompile_t0`). Pinned facts are re-sent on every reply, so the list
 has its own ceiling, `MAX_PINNED_CHARS` (3,000, founder decision F5, 12 Oct 2026), which
-bounds what each turn costs and keeps the prompt inside the room a typical agent leaves the
-owner (`tests/agent_prompt_budget_test.py`'s `OWNER_RESERVE`).
+bounds what each turn costs.
 """
 
 from __future__ import annotations

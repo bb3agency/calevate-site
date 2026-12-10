@@ -123,7 +123,6 @@ def _agent(case: dict[str, Any]) -> AgentConfig:
         opening_line=script.opening_line,
         call_is_recorded=True,
         knowledge_tool="search_knowledge",
-        engine_call_instructions=True,
         caller_has_screen=bool(case.get("caller_has_screen", False)),
     )
 

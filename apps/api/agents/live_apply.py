@@ -222,7 +222,6 @@ def platform_prompt_revision() -> str:
         compose_engine_prompt,
         join_first_words,
         said_as_taught,
-        sends_our_call_rules,
     )
     from calevate_shared.languages import built_language_tags, offered_language_tags
 
@@ -322,14 +321,8 @@ def platform_prompt_revision() -> str:
         )
         for tag in built_language_tags()
     ]
-    # Our call rules (D-850), and which agents send them with the console's switch off: a
-    # screen agent does (D-906), so a change to that rule republishes every live agent.
+    # Our call rules (D-850).
     parts += [CALL_INSTRUCTIONS, SCREEN_CALL_INSTRUCTIONS, COMPUTER_SCREEN_CALL_INSTRUCTIONS]
-    for screen in (False, True):
-        off = cfg.model_copy(
-            update={"engine_call_instructions": False, "caller_has_screen": screen}
-        )
-        parts.append(f"ours with the switch off, screen {screen}: {sends_our_call_rules(off)}")
     # A script with an opening that greets the caller by name and title: the reference
     # scripts above have neither, so the start-of-call rules an opening adds and how the
     # name field is marked for the model (`mark_caller_name`) would not move the revision,

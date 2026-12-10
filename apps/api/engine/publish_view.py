@@ -27,8 +27,9 @@ from calevate_shared.engine import (
     call_temperature,
     compose_engine_prompt,
     compose_first_utterance,
-    sends_our_call_rules,
 )
+
+from apps.api.engine.hosted_platform import runs_our_call_rules
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,8 +112,9 @@ def _own_key_payload(cfg: AgentConfig) -> dict[str, Any]:
     }
 
 
-def _config_view(cfg: AgentConfig) -> PublishView:
-    """What our config states."""
+def _config_view(cfg: AgentConfig, engine: VoiceEngine) -> PublishView:
+    """What our config states, with our call rules where `engine` runs them."""
+    ours = runs_our_call_rules(engine)
     instructions = compose_engine_prompt(cfg)
     greeting = compose_first_utterance(cfg)
     settings = (
@@ -128,7 +130,7 @@ def _config_view(cfg: AgentConfig) -> PublishView:
             "call_instructions",
             "Call rules",
             f"ours, {len(call_instructions(cfg)):,} characters"
-            if sends_our_call_rules(cfg)
+            if ours
             else "the engine's defaults",
         ),
     )
@@ -136,7 +138,7 @@ def _config_view(cfg: AgentConfig) -> PublishView:
         "instructions": instructions,
         "greeting": greeting,
         "settings": [(s.key, s.value) for s in settings],
-        "call_rules": call_instructions(cfg) if sends_our_call_rules(cfg) else "",
+        "call_rules": call_instructions(cfg) if ours else "",
         "filler": list(cfg.filler_lines),
         **_own_key_payload(cfg),
     }
@@ -153,7 +155,7 @@ def _config_view(cfg: AgentConfig) -> PublishView:
 def publish_view(engine: VoiceEngine, cfg: AgentConfig) -> PublishView:
     """What a publish of `cfg` on `engine` sends. Raises the adapter's own refusal
     (`ProblemError`) for a config it would refuse to send."""
-    return _config_view(cfg)
+    return _config_view(cfg, engine)
 
 
 def publish_digest(engine: VoiceEngine, cfg: AgentConfig) -> PublishDigest:

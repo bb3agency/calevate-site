@@ -34,7 +34,6 @@ from calevate_shared.engine import (
     call_instructions,
     compose_engine_prompt,
     screen_steps_bullet,
-    sends_our_call_rules,
 )
 from sqlalchemy import text
 from tests.campaign_engine_agents_test import _campaign
@@ -75,7 +74,6 @@ def test_the_holder_row_carries_the_scripts_frame_apart_from_the_preset() -> Non
 def _screen_frame(config: AgentConfig) -> None:
     assert config.caller_has_screen
     assert call_instructions(config) == SCREEN_CALL_INSTRUCTIONS
-    assert sends_our_call_rules(config)
     assert screen_steps_bullet(config.language_primary) in compose_engine_prompt(config)
 
 

@@ -158,7 +158,6 @@ async def test_the_settings_section_matches_the_published_agent(
         interrupt_words=3,
         max_call_duration_s=420,
         filler_lines=("One moment.", "Let me check."),
-        engine_call_instructions=True,
     )
     _vendor, engine, _ref, document = await published(cfg)
 

@@ -2914,8 +2914,8 @@ def platform_rules_preamble(cfg: AgentConfig) -> str:
 #: replies file, VENDOR-STATED) are "the rules the agent follows on calls, and only on calls"
 #: and leave chat replies untouched (`channels/voice.md:180-181`, 19 Oct 2026 snapshot), while
 #: the practice tests run in the engine's chat. So the rules a call is judged by live HERE, in
-#: the instructions both read, and `CALL_INSTRUCTIONS` (which replaces the defaults while
-#: `engine_call_instructions` is on, D-850) keeps only the call frame (D-856). Titles in full
+#: the instructions both read, and `CALL_INSTRUCTIONS` (D-850) keeps only the call frame
+#: (D-856). Titles in full
 #: stays the engine's always-added speaking rule.
 #:
 #: WHAT COUNTS AS THE CALLER SWITCHING LANGUAGE (D-849). Every agent follows the caller
@@ -3616,8 +3616,8 @@ ACTION_CLAIM_RULE: Final = (
     '- Never say "as I said" about what you did not say.'
 )
 
-#: Our call rules, sent as ThinnestAI's `voice.callInstructions` while
-#: `AgentConfig.engine_call_instructions` is on (D-850). That field REPLACES the engine's
+#: Our call rules (D-850), sent on every engine that runs them
+#: (`apps/api/engine/hosted_platform.runs_our_call_rules`). They replaced ThinnestAI's
 #: default call rules (about 1,675 characters on every turn, verbatim in
 #: `docs/vendor/thinnest-replies-2026-10-12.md` §23.0 item 3, the same text as
 #: `scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`);
@@ -3663,10 +3663,7 @@ CALL_INSTRUCTIONS: Final = (
 #: The call frame of an agent whose caller follows along on a screen (D-906): what the caller
 #: sees is their own screen, never what the agent writes, so naming the buttons on it is
 #: allowed and the agent's own lists, links and images still are not. The steps themselves
-#: are HOW TO SPEAK's (`screen_steps_bullet`), which the practice chat reads too. A screen
-#: agent always sends this (`sends_our_call_rules`): the engine's default call rules say
-#: "never refer to lists, links, buttons or images" (`docs/vendor/thinnest-speaking-rules-
-#: 2026-10-18.md`), and only replacing them removes that sentence.
+#: are HOW TO SPEAK's (`screen_steps_bullet`), which the practice chat reads too.
 #: `SCREEN_STEP_REMINDER` repeats, last, the walk-through faults of the same 29 Nov call: a
 #: reaction before each next action, "tell me when it is done" after most of them, and "I am
 #: setting the app to Telugu", which the agent cannot do. The speaker line is new: the caller
@@ -3719,19 +3716,12 @@ def _call_frame(cfg: AgentConfig) -> str:
 
 
 def call_instructions(cfg: AgentConfig) -> str:
-    """Our call frame for this agent, sent while `sends_our_call_rules` holds, then the
+    """Our call frame for this agent, sent on every engine that runs our call rules
+    (`apps/api/engine/hosted_platform.runs_our_call_rules`), then the
     agent's own speech-habit block (`AgentConfig.speech_habits`, D-1089) last, where the
     engine reads it after everything else on a call."""
     frame = _call_frame(cfg)
     return f"{frame} {cfg.speech_habits}" if cfg.speech_habits else frame
-
-
-def sends_our_call_rules(cfg: AgentConfig) -> bool:
-    """Whether this agent's call rules are ours rather than the engine's defaults: the
-    console's switch (`engine_call_instructions`, D-850, gate T-33), or a screen agent
-    whatever that switch says (founder, 27 Oct 2026, D-906), because the defaults forbid
-    naming buttons. The publish body, the drift sweep and the size report all read this."""
-    return cfg.engine_call_instructions or cfg.caller_has_screen
 
 
 #: The number a call is on is already the lead's (`leads.phone_e164` comes from the call), so
@@ -4705,10 +4695,6 @@ class AgentConfig(BaseModel):
     #: not promise one (founder decision 1, 10 Oct 2026). Read at publish, so an account that
     #: starts paying gets the call-back wording at its agents' next publish or settings sweep.
     callbacks_offered: bool = True
-    #: Calls run on our call rules (`CALL_INSTRUCTIONS`, D-850), in place of the engine's
-    #: defaults where it has any. Read at publish (`engine/hosted_platform.runs_our_call_rules`).
-    #: Excluded from every dump for `detect_machines`' reason.
-    engine_call_instructions: bool = Field(default=False, exclude=True)
     #: The client forwards a published number to its Calevate number (D-746): the agent
     #: carries `FORWARDED_LINE_RULE`, to ask for a call-back number when the network hides
     #: the caller's. Read at publish; adding or removing a forwarded number republishes.
@@ -4720,10 +4706,9 @@ class AgentConfig(BaseModel):
     caller_has_screen: bool = Field(default=False, exclude=True)
     #: The habits this agent's own real calls showed, as one block of rules (D-1089,
     #: `apps/api/agents/speech_heal`): the reply openers, endings, lines and words it kept
-    #: using. Composed after our call frame in `call_instructions`, so it reaches calls only
-    #: and only while `sends_our_call_rules` holds. Excluded from every dump for
-    #: `caller_has_screen`'s reason; the call rules it composes are what publish and drift
-    #: compare.
+    #: using. Composed after our call frame in `call_instructions`, so it reaches calls only.
+    #: Excluded from every dump for `caller_has_screen`'s reason; the call rules it composes
+    #: are what publish and drift compare.
     speech_habits: str = Field(default="", exclude=True)
     #: Hang up when an answering machine picks up an outbound call: the CLIENT's switch, off
     #: by default (founder decision 14, 10 Oct 2026; `lead_call_policies.detect_machines`).
@@ -7544,7 +7529,6 @@ __all__ = [
     "said_notices",
     "screen_on_phone",
     "screen_steps_bullet",
-    "sends_our_call_rules",
     "tenant_of_pipecat_ref",
     "today_value",
     "walks_callers_through",

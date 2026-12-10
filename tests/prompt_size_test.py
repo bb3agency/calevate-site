@@ -19,6 +19,7 @@ from apps.api.agents.engine_limits import (
     PromptTooLongError,
 )
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.fake import FakeEngine
 from calevate_shared.call_script import CallScript, ScriptStep
 from calevate_shared.engine import (
     CALL_INSTRUCTIONS,
@@ -112,12 +113,14 @@ def test_the_report_carries_counts_and_never_text() -> None:
     assert CONFIDENTIALITY_RULE.splitlines()[1] not in report
 
 
-def test_our_call_rules_are_added_to_the_per_turn_figure() -> None:
+@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+def test_our_call_rules_are_added_to_the_per_turn_figure(engine: str) -> None:
     """Bolna and our own loop read our call rules beside the prompt on every turn
-    (`engine/own_stack.with_call_frame`): the per-turn figure counts them, and the report
-    names them by count, never by text."""
-    cfg = _cfg(SCRIPT, engine_call_instructions=True)
-    size = prompt_size.measure_config(cfg, bolna_fake())
+    (`engine/own_stack.with_call_frame`), whatever the config says: the per-turn figure
+    counts them for any config measured on such an engine, and the report names them by
+    count, never by text."""
+    cfg = _cfg(SCRIPT)
+    size = prompt_size.measure_config(cfg, FakeEngine(name=engine))
     assert size.limit is None and size.fits
     assert size.call_rules == len(call_instructions(cfg))
     assert size.per_turn == size.total + size.call_rules
@@ -126,7 +129,7 @@ def test_our_call_rules_are_added_to_the_per_turn_figure() -> None:
     assert report[-1].endswith(f" {size.per_turn:>6,}")
     assert CALL_INSTRUCTIONS not in "\n".join(report)
     # Nothing of ours is counted where the engine does not run our call rules.
-    assert prompt_size.measure_config(_cfg(SCRIPT), bolna_fake()).call_rules == 0
+    assert prompt_size.measure_config(cfg, FakeEngine()).call_rules == 0
 
 
 # --- the refusal ----------------------------------------------------------------------
