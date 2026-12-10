@@ -1,15 +1,14 @@
 """The admin Voices panel and the catalogue sync on an engine that hosts its voices (D-687).
 
 Admin-only (`ops:manage`), audited; marking a person's clone is step-up confirmed. The sync
-reads every band the engine lists and, while our Cartesia key is on in the workspace, our own-
-key voices — never `list_voices`, which refuses on this engine — and an engine that runs our
-voices reads no hosted list on a refresh.
+reads the engine's Clear voices and, while our Cartesia key is installed, our own-key voices —
+never `list_voices` — and an engine that runs our voices reads no hosted list on a refresh.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID
 
@@ -28,8 +27,9 @@ from apps.api.agents.voice_sync import sync_voice_catalogue
 from apps.api.billing.payment_routes import voice_tier_not_offered
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine.catalogue import HostedVoice, HostedVoiceBand
+from apps.api.engine.catalogue import HostedVoice
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.own_stack import CLEAR_PROVIDER
 from apps.api.main import app
 from apps.api.ops import hosted_voice_routes as routes
 from apps.workers import storage
@@ -39,14 +39,19 @@ from tests.conftest import create_org_with_receptionist
 from tests.hosted_voice_fakes import (
     MP3,
     OFF_KEY,
-    READY_KEY,
-    STUDIO_WS,
     WAV,
     CatalogueRows,
     HostingEngine,
     selected,
-    use_studio_workspace,
 )
+
+#: The engine `HostingEngine` answers as; the sync files withdrawals under it.
+ENGINE = "bolna"
+
+
+def _clear_id() -> str:
+    """A vendor id of a Sarvam Clear voice, the only platform voice we sell."""
+    return f"sarvam-v3-{uuid.uuid4().hex[:8]}"
 
 
 def _client() -> AsyncClient:
@@ -116,41 +121,13 @@ async def _entry(voice_id: str) -> PlatformVoiceCatalogEntry:
 # --- the sync ------------------------------------------------------------------------
 
 
-@pytest.fixture
-def clear_on_studio(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A deployment that sells Clear on ThinnestAI's Studio band (needs Pro)."""
-    from apps.api.core.settings import get_settings
-
-    monkeypatch.setenv("THINNEST_CLEAR_VOICE_BAND", "studio")
-    get_settings.cache_clear()
-    yield
-    monkeypatch.delenv("THINNEST_CLEAR_VOICE_BAND", raising=False)
-    get_settings.cache_clear()
-
-
-@pytest.fixture
-def clear_on_premium(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A deployment that sells Clear on ThinnestAI's Premium band (any plan)."""
-    from apps.api.core.settings import get_settings
-
-    monkeypatch.setenv("THINNEST_CLEAR_VOICE_BAND", "premium")
-    get_settings.cache_clear()
-    yield
-    monkeypatch.delenv("THINNEST_CLEAR_VOICE_BAND", raising=False)
-    get_settings.cache_clear()
-
-
-async def test_a_thinnest_refresh_reads_the_hosted_lists_and_never_list_voices(
+async def test_a_refresh_reads_the_hosted_lists_and_never_list_voices(
     hosted_rows: CatalogueRows,
 ) -> None:
-    vendor_id = f"s{uuid.uuid4().hex[:8]}"
+    vendor_id = _clear_id()
     hosted_rows.track(f"engine:{vendor_id}")
     engine = HostingEngine(
-        hosted=[
-            HostedVoice(
-                voice_id=vendor_id, label="Priya", source="engine", language="hi", band="premium"
-            )
-        ],
+        hosted=[HostedVoice(voice_id=vendor_id, label="Priya", source="engine", language="hi")],
         key_state=OFF_KEY,
     )
 
@@ -170,35 +147,25 @@ async def test_a_thinnest_refresh_reads_the_hosted_lists_and_never_list_voices(
         entry.origin,
         entry.curation_state,
         entry.vendor_band,
-    ) == ("thinnest", "engine", "synced", "disabled", "premium")
+    ) == (CLEAR_PROVIDER, "engine", "synced", "disabled", None)
     assert entry.languages == list(BUILT_LANGUAGES)
 
 
 async def test_our_voice_key_on_adds_its_voices_and_prunes_what_left(
-    hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+    hosted_rows: CatalogueRows,
 ) -> None:
-    """Studio voices are listed in our developer workspace once it is on (D-727), else through
-    a Studio client workspace (D-717)."""
-    use_studio_workspace(monkeypatch)
     gone = await hosted_rows.add("byok", label="Old", origin="synced", state="disabled")
     kept = f"k{uuid.uuid4().hex[:8]}"
     hosted_rows.track(f"byok:{kept}")
     engine = HostingEngine(
         own_key=[HostedVoice(voice_id=kept, label="Meera", source="byok", language="te")]
     )
-    developer_off = HostingEngine(
-        own_key=[HostedVoice(voice_id=kept, label="Meera", source="byok", language="te")],
-        key_state=OFF_KEY,
-    )
-    developer_off.workspace_keys[STUDIO_WS] = READY_KEY
     async with admin_session() as session:
-        first = await sync_voice_catalogue(session, developer_off)
         result = await sync_voice_catalogue(session, engine)
-    assert developer_off.listed_in == [STUDIO_WS]
-    assert engine.own_keys_listed == 1 and engine.listed_in == [None]
-    assert result.note is None and first.pruned + result.pruned >= 1
+    assert engine.own_keys_listed == 1
+    assert result.note is None and result.pruned >= 1
     dropped = await _entry(gone)
-    assert (list(dropped.withdrawn_from), dropped.withdrawn_at) == (["thinnest"], None)
+    assert (list(dropped.withdrawn_from), dropped.withdrawn_at) == ([ENGINE], None)
     fresh = await _entry(f"byok:{kept}")
     assert (fresh.provider, fresh.languages, fresh.withdrawn_at) == ("cartesia", ["te-IN"], None)
 
@@ -206,9 +173,8 @@ async def test_our_voice_key_on_adds_its_voices_and_prunes_what_left(
 async def test_a_short_own_key_listing_refreshes_what_it_names_and_withdraws_nothing(
     hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ThinnestAI marks a listing `complete: false` when Cartesia was slow: the voices it
-    leaves out still exist, so none is withdrawn, and the sync alarms instead."""
-    use_studio_workspace(monkeypatch)
+    """A listing marked `complete: false` (the voice provider was slow) leaves out voices that
+    still exist, so none is withdrawn, and the sync alarms instead."""
     alerts: list[str] = []
     monkeypatch.setattr(hosted_voices, "alert", lambda stage, code, **kw: alerts.append(code))
     absent = await hosted_rows.add("byok", label="Chosen by a client", origin="operator")
@@ -226,13 +192,12 @@ async def test_a_short_own_key_listing_refreshes_what_it_names_and_withdraws_not
     assert hosted_voices.PARTIAL_LISTING_CODE in alerts
 
 
-async def test_no_studio_workspace_ready_keeps_the_studio_voices_last_listed(
-    hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+async def test_our_key_not_installed_keeps_the_studio_voices_last_listed(
+    hosted_rows: CatalogueRows,
 ) -> None:
-    """Not being able to read the list is not the list being empty (D-717): the rows stay,
-    and the developer workspace, whose switch is off, is never asked for them."""
+    """Not being able to read the list is not the list being empty: the rows stay, and the
+    own-key list is never asked for."""
     voice = await hosted_rows.add("byok")
-    use_studio_workspace(monkeypatch)
     engine = HostingEngine(key_state=OFF_KEY)
     async with admin_session() as session:
         result = await sync_voice_catalogue(session, engine)
@@ -243,9 +208,8 @@ async def test_no_studio_workspace_ready_keeps_the_studio_voices_last_listed(
 
 
 async def test_an_own_key_of_another_provider_is_not_synced(
-    hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    use_studio_workspace(monkeypatch)
     alerts: list[str] = []
     monkeypatch.setattr(hosted_voices, "alert", lambda stage, code, **kw: alerts.append(code))
     engine = HostingEngine(
@@ -263,32 +227,31 @@ async def test_empty_listings_are_refused_and_alarmed(monkeypatch: pytest.Monkey
     monkeypatch.setattr(
         hosted_voices, "alert", lambda stage, code, **kw: alerts.append(kw["source"])
     )
-    use_studio_workspace(monkeypatch)
     async with admin_session() as session:
         result = await sync_voice_catalogue(session, HostingEngine())
     assert result.written == 0 and alerts == ["engine", "byok"]
 
 
-@pytest.mark.parametrize("status", [409, 502])
-async def test_a_409_on_our_voices_is_a_stated_skip_and_an_outage_is_not(
-    status: int, monkeypatch: pytest.MonkeyPatch
+async def test_our_voice_provider_not_answering_keeps_the_clear_voices_it_read(
+    hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    use_studio_workspace(monkeypatch)
+    """The two rungs are two companies: Cartesia refusing its list must not take Sarvam's
+    voices, read first, with it."""
     from apps.api.engine.vendor_http import EngineRejectedError
 
-    engine = HostingEngine()
+    monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
+    vendor_id = _clear_id()
+    hosted_rows.track(f"engine:{vendor_id}")
+    engine = HostingEngine(hosted=[HostedVoice(voice_id=vendor_id, label="P", source="engine")])
 
     async def _refused() -> Any:
-        raise EngineRejectedError(status=status, vendor_error=None)
+        raise EngineRejectedError(status=502, vendor_error=None)
 
     engine.list_own_key_voices = _refused  # type: ignore[method-assign]
     async with admin_session() as session:
-        if status == 409:
-            result = await sync_voice_catalogue(session, engine)
-            assert result.note == hosted_voices.STUDIO_KEY_OFF_REASON
-        else:
-            with pytest.raises(EngineRejectedError):
-                await sync_voice_catalogue(session, engine)
+        result = await sync_voice_catalogue(session, engine)
+    assert result.note == hosted_voices.STUDIO_NOT_READ_REASON
+    assert result.written == 1
 
 
 async def test_an_engine_running_our_voices_reads_no_hosted_list(
@@ -309,48 +272,36 @@ async def test_an_engine_running_our_voices_reads_no_hosted_list(
 # --- small pieces of the hosted catalogue -------------------------------------------
 
 
-def test_the_rung_comes_from_the_billing_map_and_an_unsold_source_raises(
-    clear_on_premium: None,
-) -> None:
-    assert rung_of_source("thinnest", "engine") == "clear"
-    assert rung_of_source("thinnest", "byok") == "studio"
+def test_the_rung_comes_from_the_billing_map_and_an_unsold_source_raises() -> None:
+    from apps.api.billing.engine_minutes import client_rungs
+
+    assert rung_of_source(ENGINE, "engine") == "clear"
+    assert rung_of_source(ENGINE, "byok") == "studio"
     with pytest.raises(ValueError):
         rung_of_source("fake", "engine")
-    assert hosted_voices.source_rate_key("engine") == "premium"
-    assert hosted_voices.source_rate_key("byok") == "byok_voice"
-
-
-def test_the_band_sold_as_clear_follows_the_setting(clear_on_studio: None) -> None:
-    from apps.api.billing.engine_minutes import client_rungs, client_voice_tier
-
-    assert hosted_voices.sold_hosted_band() == "studio"
-    assert client_rungs("thinnest") == {"studio": "clear", "byok_voice": "studio"}
-    assert client_voice_tier("thinnest", "premium") is None
-    assert hosted_voices.band_is_sold("engine", "studio")
-    assert not hosted_voices.band_is_sold("engine", "premium")
-    assert "Pro plan" in hosted_voices.no_sold_band_sentence(3)
+    assert hosted_voices.source_rate_key("engine", ENGINE) == "studio"
+    assert hosted_voices.source_rate_key("byok", ENGINE) == "byok_llm_voice"
+    assert client_rungs(ENGINE) == {"studio": "clear", "byok_llm_voice": "studio"}
 
 
 def test_the_rate_card_holds_studio_back_until_our_voice_key_is_on() -> None:
-    assert rungs_awaiting_setup("thinnest", studio_ready=False) == frozenset({"studio"})
-    assert rungs_awaiting_setup("thinnest", studio_ready=True) == frozenset()
+    assert rungs_awaiting_setup(ENGINE, studio_ready=False) == frozenset({"studio"})
+    assert rungs_awaiting_setup(ENGINE, studio_ready=True) == frozenset()
     assert rungs_awaiting_setup("fake", studio_ready=False) == frozenset()
-    held = voice_tier_not_offered("thinnest", studio_ready=False)
+    held = voice_tier_not_offered(ENGINE, studio_ready=False)
     assert held is not None and held[0] == "studio"
-    assert voice_tier_not_offered("thinnest", studio_ready=True) is None
+    assert voice_tier_not_offered(ENGINE, studio_ready=True) is None
     ours = voice_tier_not_offered("fake", studio_ready=False)
     assert ours is not None and ours[0] == "clear"
 
 
-async def test_studio_is_on_sale_only_with_its_voices_listed_its_minute_attested_and_our_key_on(
+async def test_studio_is_on_sale_only_with_its_voices_listed_its_minute_attested_and_our_key_held(
     hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-727 sells Studio while our developer workspace is on our key, as last checked
-    (D-806)."""
     from datetime import UTC, datetime
 
     from apps.api.billing import payment_routes
-    from apps.api.tenancy.engine_workspace import record_developer_studio_check
+    from apps.api.core.settings import get_settings
 
     now = datetime.now(UTC)
     attested: set[str] = set()
@@ -358,18 +309,23 @@ async def test_studio_is_on_sale_only_with_its_voices_listed_its_minute_attested
     async def _attested(session: Any, *, engine: str, at: Any) -> frozenset[str]:
         return frozenset(attested)
 
+    async def _listed(session: Any) -> bool:
+        return listed
+
     monkeypatch.setattr(payment_routes, "attested_rate_keys", _attested)
+    monkeypatch.setattr("apps.api.agents.studio_voices.studio_voices_listed", _listed)
+    monkeypatch.setattr(get_settings(), "cartesia_api_key", None)
+    listed = False
     async with admin_session() as session:
         assert not await payment_routes._studio_on_sale(session, engine="fake", at=now)
-        assert not await payment_routes._studio_on_sale(session, engine="thinnest", at=now)
-        attested.add("byok_voice")
-        await hosted_rows.add("byok")
-        assert not await payment_routes._studio_on_sale(session, engine="thinnest", at=now)
-        await record_developer_studio_check(session, ready=True)
-        try:
-            assert await payment_routes._studio_on_sale(session, engine="thinnest", at=now)
-        finally:
-            await record_developer_studio_check(session, ready=False)
+        assert not await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        attested.add("byok_llm_voice")
+        listed = True
+        assert not await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        monkeypatch.setattr(get_settings(), "cartesia_api_key", "ck-test")
+        assert await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        listed = False
+        assert not await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
 
 
 @pytest.mark.parametrize(
@@ -428,7 +384,9 @@ async def test_a_client_cannot_reach_the_panel() -> None:
 async def test_add_then_enable_puts_a_voice_on_offer(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    voice = await hosted_rows.add("engine", origin="synced", state="disabled", label="Rakesh")
+    voice = await hosted_rows.add(
+        "engine", origin="synced", state="disabled", label="Rakesh", vendor_id=_clear_id()
+    )
     with selected(HostingEngine()):
         async with _client() as http:
             refused = await http.patch(
@@ -487,11 +445,11 @@ async def test_every_agent_on_a_voice_counts_and_an_archive_waits_for_none(
 ) -> None:
     """D-880, production 24 Oct 2026: a voice a READY agent used read "Not in use" and was
     archived from under it. Every non-deleted agent counts, by use, in every account."""
-    voice = await hosted_rows.add("engine", label="Anusha")
+    voice = await hosted_rows.add("engine", label="Anusha", vendor_id=_clear_id())
     await _agent_on(voice, status="live", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Ravi")
     await _agent_on(voice, status="paused", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Anjali")
     await _agent_on(voice, status="draft", ref=None, name="Meena")
-    unused = await hosted_rows.add("engine", label="Spare")
+    unused = await hosted_rows.add("engine", label="Spare", vendor_id=_clear_id())
     with selected(HostingEngine()):
         async with _client() as http:
             listed = await http.get("/v1/ops/voices/hosted", headers=admin)
@@ -535,7 +493,7 @@ async def test_every_agent_on_a_voice_counts_and_an_archive_waits_for_none(
 async def test_a_withdrawn_voice_cannot_be_added(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    voice = await hosted_rows.add("engine", origin="synced", withdrawn=True)
+    voice = await hosted_rows.add("engine", origin="synced", withdrawn=True, vendor_id=_clear_id())
     with selected(HostingEngine()):
         async with _client() as http:
             response = await http.post(
@@ -547,7 +505,9 @@ async def test_a_withdrawn_voice_cannot_be_added(
 async def test_an_added_voice_with_a_preview_says_enable_next(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    voice = await hosted_rows.add("engine", origin="synced", state="disabled", preview=True)
+    voice = await hosted_rows.add(
+        "engine", origin="synced", state="disabled", preview=True, vendor_id=_clear_id()
+    )
     with selected(HostingEngine()):
         async with _client() as http:
             added = await http.post(
@@ -656,62 +616,18 @@ async def test_the_operator_preview_refuses_a_client_and_nobody(
     assert response.status_code in {401, 403}
 
 
-# --- bands: every band cached, only the band sold as Clear offered (D-687, D-688) -----
+# --- the refresh note ------------------------------------------------------------------
 
 
-def _no_stranded_studio_agents(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Other suites leave Studio routes in the shared database; this test is about bands."""
-
-    async def _none(session: Any, *, engine: str) -> int:
-        return 0
-
-    monkeypatch.setattr(hosted_voices, "live_studio_agents", _none)
-
-
-def _voice(band: HostedVoiceBand | None, *, label: str = "V") -> HostedVoice:
-    vendor_id = f"b{uuid.uuid4().hex[:10]}"
-    return HostedVoice(voice_id=vendor_id, label=label, source="engine", band=band)
-
-
-async def test_a_listing_without_the_sold_band_is_cached_and_raises_the_plan_alarm(
-    clear_on_premium: None, hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _no_stranded_studio_agents(monkeypatch)
-    alerts: list[tuple[str, str | None]] = []
-    monkeypatch.setattr(
-        hosted_voices,
-        "alert",
-        lambda stage, code, **kw: alerts.append((code, kw.get("detail"))),
-    )
-    standard, studio = _voice("standard", label="Anjali"), _voice("studio", label="Rakesh")
-    for voice in (standard, studio):
-        hosted_rows.track(f"engine:{voice.voice_id}")
-    async with admin_session() as session:
-        result = await sync_voice_catalogue(
-            session, HostingEngine(hosted=[standard, studio], key_state=OFF_KEY)
-        )
-    assert result.hosted is not None and result.hosted.sold_band_missing
-    assert result.written == 2
-    assert dict(result.hosted.bands) == {"standard": 1, "studio": 1}
-    assert [code for code, _ in alerts] == [hosted_voices.NO_SOLD_BAND_CODE]
-    detail = alerts[0][1] or ""
-    assert "none in the ThinnestAI Premium band" in detail
-    assert "ThinnestAI voice band sold as Clear" in detail
-    assert "credential" not in detail
-    assert (await _entry(f"engine:{standard.voice_id}")).vendor_band == "standard"
-    assert (await _entry(f"engine:{studio.voice_id}")).vendor_band == "studio"
-
-
-async def test_a_listing_with_nothing_at_all_still_raises_the_empty_alarm(
+async def test_a_listing_with_nothing_at_all_raises_the_empty_alarm(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _no_stranded_studio_agents(monkeypatch)
     codes: list[str] = []
     monkeypatch.setattr(hosted_voices, "alert", lambda stage, code, **kw: codes.append(code))
     async with admin_session() as session:
         result = await sync_voice_catalogue(session, HostingEngine(key_state=OFF_KEY))
     assert codes == ["voice_catalogue_empty"]
-    assert result.hosted is not None and not result.hosted.sold_band_missing
+    assert result.hosted is not None and result.hosted.engine_listed == 0
 
 
 async def _refresh_on(engine: HostingEngine, admin: dict[str, str]) -> dict[str, Any]:
@@ -723,54 +639,27 @@ async def _refresh_on(engine: HostingEngine, admin: dict[str, str]) -> dict[str,
     return body
 
 
-async def test_a_thinnest_refresh_without_the_sold_band_names_the_setting_not_the_credential(
-    clear_on_premium: None,
-    admin: dict[str, str],
-    hosted_rows: CatalogueRows,
-    monkeypatch: pytest.MonkeyPatch,
+def _voice(*, label: str = "V") -> HostedVoice:
+    return HostedVoice(voice_id=_clear_id(), label=label, source="engine")
+
+
+async def test_a_refresh_counts_the_clear_voices_and_says_why_studio_was_not_read(
+    admin: dict[str, str], hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
-    voices = [_voice("standard"), _voice("standard"), _voice("studio")]
+    voices = [_voice(), _voice()]
     for voice in voices:
         hosted_rows.track(f"engine:{voice.voice_id}")
     body = await _refresh_on(HostingEngine(hosted=voices, key_state=OFF_KEY), admin)
-    note = body["note"]
-    assert note.startswith(
-        "ThinnestAI listed 3 voice(s) but none in the ThinnestAI Premium band, the band sold as "
-        "Clear ('ThinnestAI voice band sold as Clear' in the ops console)."
-    )
-    assert "ThinnestAI bands 2 Standard, 0 Premium, 1 Studio" in note
-    assert "credential" not in note and "previous catalogue" not in note
-    assert body["bands"] == {"standard": 2, "studio": 1}
-
-
-async def test_on_studio_a_refresh_with_no_studio_voices_names_the_pro_plan(
-    admin: dict[str, str],
-    hosted_rows: CatalogueRows,
-    monkeypatch: pytest.MonkeyPatch,
-    clear_on_studio: None,
-) -> None:
-    monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
-    voices = [_voice("standard"), _voice("premium"), _voice("premium")]
-    for voice in voices:
-        hosted_rows.track(f"engine:{voice.voice_id}")
-    body = await _refresh_on(HostingEngine(hosted=voices, key_state=OFF_KEY), admin)
-    assert body["note"].startswith(
-        "ThinnestAI listed 3 voice(s) but none in the ThinnestAI Studio band"
-    )
-    assert hosted_voices.STUDIO_NEEDS_PRO in body["note"]
-    # The free preview voice and the Cartesia switch are the two things an operator reaches
-    # for; the sentence rules out both.
-    assert "listening sample" in body["note"]
-    assert "Switching on Studio voices (our Cartesia key) does not change this" in body["note"]
-    assert "credential" not in body["note"]
+    assert body["note"].startswith("2 Clear voice(s) listed.")
+    assert f"Studio voices: {hosted_voices.STUDIO_KEY_OFF_REASON}." in body["note"]
 
 
 async def test_a_voice_in_a_tier_the_adapter_does_not_read_is_named_in_the_refresh(
     admin: dict[str, str], hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
-    voices = [_voice("premium")]
+    voices = [_voice()]
     for voice in voices:
         hosted_rows.track(f"engine:{voice.voice_id}")
     engine = HostingEngine(hosted=voices, key_state=OFF_KEY)
@@ -782,41 +671,17 @@ async def test_a_voice_in_a_tier_the_adapter_does_not_read_is_named_in_the_refre
     )
 
 
-@pytest.mark.parametrize(
-    ("bands", "band"),
-    [({}, "studio"), ({"premium": 2, "studio": 1}, "studio"), ({"premium": 2}, "premium")],
-)
-async def test_a_thinnest_refresh_with_the_sold_band_counts_each_band(
-    clear_on_premium: None,
-    admin: dict[str, str],
-    hosted_rows: CatalogueRows,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
-    voices = [_voice("standard"), _voice("premium")]
-    for voice in voices:
-        hosted_rows.track(f"engine:{voice.voice_id}")
-    body = await _refresh_on(HostingEngine(hosted=voices, key_state=OFF_KEY), admin)
-    assert body["note"].startswith(
-        "ThinnestAI listed 2 voice(s): ThinnestAI bands 1 Standard, 1 Premium, 0 Studio. Only "
-        "ThinnestAI Premium band voices can be offered as Clear."
-    )
-    assert f"Studio voices: {hosted_voices.STUDIO_KEY_OFF_REASON}." in body["note"]
-    assert body["bands"] == {"standard": 1, "premium": 1}
-
-
-async def test_a_thinnest_refresh_of_an_empty_listing_does_not_blame_the_credential(
+async def test_a_refresh_of_an_empty_listing_does_not_blame_the_credential(
     admin: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(hosted_voices, "alert", lambda *a, **k: None)
     body = await _refresh_on(HostingEngine(key_state=OFF_KEY), admin)
     assert "listed no voices at all" in body["note"]
     assert "credential" not in body["note"] and "previous catalogue" not in body["note"]
-    assert body["bands"] == {}
 
 
 def test_the_refresh_sentences_on_an_engine_running_our_voices() -> None:
-    """The other side: an engine with no hosted bands gets the plain catalogue note."""
+    """The other side: an engine with no hosted catalogue gets the plain catalogue note."""
     from apps.api.agents.voice_sync import VoiceSyncResult
     from apps.api.ops.routes import _voice_refresh_note
 
@@ -835,10 +700,9 @@ def test_the_refresh_sentences_on_an_engine_running_our_voices() -> None:
     assert empty.hosted is None
 
 
-async def test_a_refresh_on_an_engine_that_runs_our_voices_reports_no_bands(
+async def test_a_refresh_on_an_engine_that_runs_our_voices_gives_the_plain_note(
     admin: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An engine that does not host voices gets the plain catalogue note, with no bands."""
     from apps.api.agents.voice_sync import VoiceSyncResult
 
     async def _sync(session: Any, engine: Any, **kw: Any) -> VoiceSyncResult:
@@ -849,83 +713,32 @@ async def test_a_refresh_on_an_engine_that_runs_our_voices_reports_no_bands(
         async with _client() as http:
             response = await http.post("/v1/ops/voices/refresh", headers=admin)
     body = response.json()
-    assert body["bands"] is None
     assert body["note"].startswith("The voice platform returned no usable voices")
     assert "previous catalogue" in body["note"]
 
 
-async def test_a_voice_outside_the_sold_band_cannot_be_added_and_is_shown_why(
-    clear_on_premium: None, admin: dict[str, str], hosted_rows: CatalogueRows
+async def test_a_voice_no_engine_of_ours_speaks_cannot_be_added_or_enabled(
+    admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
-    standard = await hosted_rows.add(
-        "engine", origin="synced", state="disabled", label="Anjali", band="standard"
-    )
+    """A platform voice that is not a Sarvam Clear voice was listed by the engine before
+    Bolna: it is shown, and never sold."""
+    old = await hosted_rows.add("engine", origin="synced", state="disabled", label="Anjali")
+    added_old = await hosted_rows.add("engine", state="disabled", label="Kept")
     with selected(HostingEngine()):
         async with _client() as http:
             refused = await http.post(
-                "/v1/ops/voices/hosted", headers=admin, json={"voice_id": standard}
+                "/v1/ops/voices/hosted", headers=admin, json={"voice_id": old}
             )
-            listed = await http.get("/v1/ops/voices/hosted?scope=all", headers=admin)
-    problem = refused.json()
-    assert refused.status_code == 422
-    assert problem["type"].rsplit("/", 1)[-1] == "voice_band_not_sold"
-    assert "Only ThinnestAI Premium band voices are sold as Clear" in problem["detail"]
-    assert "Anjali is in the ThinnestAI Standard band" in problem["detail"]
-    assert "ThinnestAI voice band sold as Clear" in problem["remediation"]
-    assert (await _entry(standard)).origin == "synced"
-    body = listed.json()
-    row = {v["voice_id"]: v for v in body["voices"]}[standard]
-    assert (row["band"], row["sold"], row["rung"]) == ("standard", False, None)
-    assert "Only ThinnestAI Premium band voices" in row["not_sold_reason"]
-    assert body["bands"].get("standard", 0) >= 1 and body["clear_band"] == "premium"
-
-
-async def test_an_added_voice_the_platform_moved_out_of_the_band_cannot_be_enabled_or_offered(
-    clear_on_premium: None, admin: dict[str, str], hosted_rows: CatalogueRows
-) -> None:
-    moved = await hosted_rows.add("engine", state="enabled", band="standard")
-    unbanded = await hosted_rows.add("engine", state="enabled", band=None)
-    async with admin_session() as session:
-        rows = {r.voice_id for r in await hosted_voices.offered_hosted_voices(session)}
-        assert moved not in rows and unbanded not in rows
-        row = await read_hosted_voice(session, moved)
-        assert not row.sold and not row.offered and row.rate_key == "standard"
-        with pytest.raises(ProblemError) as caught:
-            await hosted_voices.set_hosted_curation(session, voice_id=unbanded, state="enabled")
-        assert (await read_hosted_voice(session, unbanded)).rate_key == "premium"
-    assert caught.value.code == "voice_band_not_sold"
-    assert caught.value.detail is not None and "no band we sell" in caught.value.detail
-    with selected(HostingEngine()):
-        async with _client() as http:
-            response = await http.patch(
+            enable = await http.patch(
                 "/v1/ops/voices/hosted",
                 headers=admin,
-                json={"voice_id": moved, "state": "enabled"},
+                json={"voice_id": added_old, "state": "enabled"},
             )
-    assert response.json()["type"].rsplit("/", 1)[-1] == "voice_band_not_sold"
-
-
-async def test_the_panel_explains_a_platform_with_none_of_the_sold_band(
-    clear_on_premium: None, admin: dict[str, str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    async def _bands(session: Any, **_kw: Any) -> dict[str, int]:
-        return {"standard": 4, "studio": 2}
-
-    monkeypatch.setattr(routes, "count_listed_bands", _bands)
-    with selected(HostingEngine()):
-        async with _client() as http:
-            body = (await http.get("/v1/ops/voices/hosted", headers=admin)).json()
-    assert body["bands"] == {"standard": 4, "studio": 2}
-    assert body["plan_note"].startswith(
-        "ThinnestAI listed 6 voice(s) but none in the ThinnestAI Premium band"
-    )
-
-
-async def test_the_panel_says_nothing_about_the_plan_when_the_sold_band_is_listed(
-    clear_on_premium: None, admin: dict[str, str], hosted_rows: CatalogueRows
-) -> None:
-    await hosted_rows.add("engine", origin="synced", state="disabled", band="premium")
-    with selected(HostingEngine()):
-        async with _client() as http:
-            body = (await http.get("/v1/ops/voices/hosted", headers=admin)).json()
-    assert body["bands"].get("premium", 0) >= 1 and body["plan_note"] is None
+            listed = await http.get("/v1/ops/voices/hosted?scope=all", headers=admin)
+    assert refused.status_code == 422
+    assert refused.json()["type"].rsplit("/", 1)[-1] == "voice_not_sold"
+    assert enable.json()["type"].rsplit("/", 1)[-1] == "voice_not_sold"
+    assert (await _entry(old)).origin == "synced"
+    row = {v["voice_id"]: v for v in listed.json()["voices"]}[old]
+    assert (row["sold"], row["rung"]) == (False, None)
+    assert "Anjali is not spoken on calls any more" in row["not_sold_reason"]

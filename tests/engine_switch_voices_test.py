@@ -1,7 +1,8 @@
 """Voices and typed rehearsals across engines, and the switch's own surface (D-1097).
 
 1. A Clear voice an engine cannot speak is replaced by the nearest one on offer there, the pair
-   is kept, and moving back gives the agent its own voice, unless somebody chose another.
+   is kept, and moving back gives the agent its own voice, unless somebody chose another. A
+   voice of the engine before Bolna is spoken nowhere, so an agent on one is always moved.
 2. One engine's voice listing never withdraws another's, and only voices the engine in use can
    speak are offered.
 3. An agent on our own keys is tried by typing: its own prompt, our own model, no action run.
@@ -11,7 +12,6 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -56,7 +56,7 @@ async def voices() -> AsyncIterator[CatalogueRows]:
 @pytest.fixture(autouse=True)
 def _priced(monkeypatch: pytest.MonkeyPatch) -> None:
     async def every_key(*_a: Any, **_kw: Any) -> frozenset[str]:
-        return frozenset({"studio", "premium", "standard", "byok_voice"})
+        return frozenset({"studio", "byok_llm_voice"})
 
     monkeypatch.setattr(engine_voices, "attested_rate_keys", every_key)
     # The billing map's own subject (`own_key_engine_money_test`).
@@ -123,11 +123,10 @@ async def test_the_nearest_voice_stands_in_and_the_agents_own_comes_back(
     assert moved == {**speaks, "engine_voice_id": warm}
     # Our own loop speaks the same voices, so nothing changes between the two new engines.
     assert await settle("pipecat", warm) == warm
-    # Back: its own voice again, and forward again: the same stand-in.
-    assert await settle("thinnest", warm) == own
+    # Settled again: the same stand-in.
     assert await settle("bolna", own) == warm
     # Somebody chose another voice meanwhile: the old pairing does not undo that choice.
-    assert await here("thinnest", plain) == plain
+    assert await here("bolna", plain) == plain
 
     # An agent whose language no voice on offer speaks is refused by name, and moves nowhere.
     with pytest.raises(ProblemError) as none_speaks_it, on_engine("bolna"):
@@ -183,12 +182,11 @@ async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
 async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_comes_back(
     voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ThinnestAI, our loop, Bolna, ThinnestAI. Bolna's list leaves out the stand-in our loop
-    gave: the move is not refused, the preview says so, and two stand-ins later the agent has
+    """Our loop, Bolna, our loop. Bolna's list leaves out the agent's own voice and our loop's
+    leaves out Bolna's stand-in: neither move is refused, and back on our loop the agent has
     the voice it began with."""
     tenant_id, agent_id, _ = await _tenant()
-    own = await _add(voices, f"t{uuid.uuid4().hex[:8]}", gender="female", accent="te")
-    on_loop = await _add(voices, _sarvam("loop"), gender="female", accent="te")
+    own = await _add(voices, _sarvam("own"), gender="female", accent="te")
     on_bolna = await _add(voices, _sarvam("bolna"), gender="female", accent="te")
     async with admin_session() as session:
         await session.execute(
@@ -196,12 +194,12 @@ async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_co
                 "UPDATE platform_voice_catalog SET withdrawn_from = "
                 "jsonb_build_object(CAST(:e AS text), now()) WHERE voice_id = :v"
             ),
-            [{"v": on_loop, "e": "bolna"}, {"v": on_bolna, "e": "pipecat"}],
+            [{"v": own, "e": "bolna"}, {"v": on_bolna, "e": "pipecat"}],
         )
 
     async def offered(session: Any) -> list[Any]:
         rows = await list_hosted_voices(session, scope="all")
-        return [r for r in rows if r.voice_id in {on_loop, on_bolna} and r.withdrawn_at is None]
+        return [r for r in rows if r.voice_id in {on_bolna} and r.withdrawn_at is None]
 
     monkeypatch.setattr(engine_voices, "offered_hosted_voices", offered)
 
@@ -217,28 +215,27 @@ async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_co
                     language="te-IN",
                 )
 
-    assert await move("pipecat", own) == on_loop
-    with on_engine("bolna"):
+    assert await move("pipecat", own) == own
+    assert await move("bolna", own) == on_bolna
+    with on_engine("pipecat"):
         async with tenant_session(tenant_id) as session:
-            assert not await engine_voices.keeps_voice(session, voice_id=on_loop)
+            assert not await engine_voices.keeps_voice(session, voice_id=on_bolna)
             # Not a move: a saved setting never changes a voice by itself.
-            assert on_loop == await engine_voices.settle_voice(
+            assert on_bolna == await engine_voices.settle_voice(
                 session,
                 tenant_id=tenant_id,
                 agent_id=agent_id,
-                voice_id=on_loop,
+                voice_id=on_bolna,
                 language="te-IN",
             )
-    assert await move("bolna", on_loop) == on_bolna
-    assert await move("thinnest", on_bolna) == own
+    assert await move("pipecat", on_bolna) == own
 
 
 async def test_the_client_is_shown_the_voice_its_callers_hear_after_a_move(
     voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Moved to Bolna, the agent speaks the stand-in while its own ThinnestAI voice stays on
-    file for the way back: its page and its voice panel name the stand-in, not the voice nobody
-    hears any more. An agent still on ThinnestAI is shown its own."""
+    """Moved to Bolna, the agent speaks the stand-in while its own voice stays on file: its page
+    and its voice panel name the stand-in, not the voice nobody hears any more."""
     from apps.api.agents import publishing, roster
 
     tenant_id, agent_id, _ = await _tenant()
@@ -270,15 +267,6 @@ async def test_the_client_is_shown_the_voice_its_callers_hear_after_a_move(
     page, panel, headline = await shown()
     assert (page, panel) == (stand_in, stand_in)
     assert str(labels[stand_in]) in headline
-
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = :ref WHERE id = :aid"),
-            {"ref": f"agent_{uuid.uuid4().hex[:12]}", "aid": agent_id},
-        )
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    page, panel, _ = await shown()
-    assert (page, panel) == (own, own)
 
 
 async def _catalogue_rows() -> list[Any]:
@@ -324,51 +312,15 @@ async def test_voice_moves_are_invisible_across_tenants(voices: CatalogueRows) -
 
 
 async def test_only_voices_this_engine_speaks_are_offered(voices: CatalogueRows) -> None:
-    thinnest = await _add(voices, f"t{uuid.uuid4().hex[:8]}", gender="female", accent="hi")
+    old = await _add(voices, f"t{uuid.uuid4().hex[:8]}", gender="female", accent="hi")
     sarvam = await _add(voices, _sarvam("on"), gender="female", accent="te")
     studio = await voices.add("byok")
-    for engine, expected in (("thinnest", {thinnest, studio}), ("bolna", {sarvam, studio})):
+    for engine in ("bolna", "pipecat"):
         with on_engine(engine):  # type: ignore[arg-type]
             async with untenanted_session() as session:
                 offered = {row.voice_id for row in await offered_hosted_voices(session)}
-        assert offered & {thinnest, sarvam, studio} == expected
-    assert speaks_here("pipecat", sarvam) and not speaks_here("pipecat", thinnest)
-
-
-async def test_one_engines_listing_does_not_withdraw_anothers_voices(
-    voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    thinnest = await _add(voices, f"t{uuid.uuid4().hex[:8]}", gender="female", accent="hi")
-    listed = _sarvam("listed")
-    voices.track(f"engine:{listed}")
-
-    class _Lists(FakeEngine):
-        async def list_hosted_voices(self) -> HostedVoiceListing:
-            return HostedVoiceListing(
-                voices=[
-                    HostedVoice(voice_id=listed, label="Listed", source="engine", band="studio")
-                ]
-            )
-
-        async def own_key_state(self) -> Any:
-            raise ProblemError.business_rule("off", "off")
-
-    async def none_ready(*_a: Any, **_kw: Any) -> None:
-        return None
-
-    from apps.api.agents import hosted_voices
-
-    monkeypatch.setattr(hosted_voices, "_studio_listing", none_ready)
-    # `sarvam` joins the catalogue's provider CHECK in the prices migration; any provider that
-    # is not ThinnestAI proves the same thing here.
-    monkeypatch.setattr(hosted_voices, "CLEAR_PROVIDER", "cartesia")
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    async with admin_session() as session:
-        await sync_hosted_voices(session, _Lists(name="bolna"), engine_name="bolna")  # type: ignore[arg-type]
-    async with untenanted_session() as session:
-        held = {r.voice_id: r for r in await list_hosted_voices(session, scope="all")}
-    assert held[thinnest].withdrawn_at is None
-    assert f"engine:{listed}" in held
+        assert offered & {old, sarvam, studio} == {sarvam, studio}
+    assert speaks_here("pipecat", sarvam) and not speaks_here("pipecat", old)
 
 
 async def test_a_shared_voice_is_withdrawn_only_for_the_engine_whose_list_dropped_it(
@@ -558,7 +510,7 @@ async def test_the_model_calls_answer_with_is_a_step_of_its_own(
 
     unpriced = await step()
     assert not unpriced.ok and "price" in (unpriced.missing or "")
-    assert unpriced.model == get_settings().thinnest_own_model_default
+    assert unpriced.model == get_settings().in_call_model_default
     said[0] = "this platform does not run it"
     assert "Choose another model" in ((await step()).missing or "")
     # A key only the server's own file holds is not read for the model, and the step says which.
@@ -582,14 +534,3 @@ async def test_the_engine_is_not_saved_on_the_settings_screen() -> None:
                 expected_revision=0,
             )
     assert refused.value.code == "engine_changed_on_its_own_screen"
-
-
-def test_the_per_call_deletion_reads_only_the_calls_of_the_engine_asked() -> None:
-    from apps.api.compliance.engine_content import DELETED_PER_CALL
-    from apps.api.engine.acting import handle_pattern
-
-    assert re.compile(DELETED_PER_CALL).pattern in {
-        handle_pattern("thinnest"),
-        handle_pattern("thinnest").replace("pipecat|bolna", "bolna|pipecat"),
-    }
-    assert not re.match(DELETED_PER_CALL, "bolna:x") and re.match(DELETED_PER_CALL, "conv_1@org_2")

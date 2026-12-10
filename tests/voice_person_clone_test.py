@@ -72,7 +72,7 @@ def consent_store(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
 
 @pytest.fixture
 def priced(monkeypatch: pytest.MonkeyPatch) -> None:
-    keys = frozenset({"platform", "premium", "studio", "byok_voice"})
+    keys = frozenset({"studio", "byok_llm_voice"})
 
     async def _keys(session: Any, *, engine: str, at: Any) -> frozenset[str]:
         return keys

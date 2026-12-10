@@ -41,13 +41,12 @@ from apps.api.core.redis import get_redis
 from apps.api.db.session import get_engine as get_db_engine
 from apps.api.db.session import untenanted_session
 from apps.api.engine import vendor_http
+from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.fake import (
     DEFAULT_FAKE_CAPABILITIES,
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
-from apps.api.engine.thinnest import BASE_URL as THINNEST_BASE_URL
-from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.reliability import service as reliability
 from apps.api.reliability.service import body_hash
 from calevate_shared.engine import (
@@ -66,6 +65,8 @@ from calevate_shared.events import CallEvent, TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app
 from sqlalchemy import event, text
+from tests.engine_subjects.bolna import completed_call
+from tests.engine_subjects.bolna import over as bolna_over
 
 # RELATIVE TO NOW, NOT A LITERAL DATE: a fixture pinned to a fixed past instant drifts
 # further from `now()` every day until the window it asks for is one an adapter refuses.
@@ -81,10 +82,10 @@ ATTACKER_IP = "203.0.113.9"
 EDGE_PROXY_IP = "127.0.0.1"
 
 HOOK = "/hooks/v1/engine/fake"
-#: A signing engine's hook. The receiver refuses an unsigned delivery to it, which makes it
-#: the refusal path these tests can drive now that no engine is authenticated by source
-#: address.
-SIGNED_HOOK = "/hooks/v1/engine/thinnest"
+#: A signing engine's hook (our own loop signs what it reports, and nothing arrives here for
+#: it). The receiver refuses an unsigned delivery to it, which makes it a refusal path these
+#: tests can drive without an intake key.
+SIGNED_HOOK = "/hooks/v1/engine/pipecat"
 
 
 # =============================================================================
@@ -682,7 +683,7 @@ async def test_the_conformance_suite_rejects_a_deliberately_broken_adapter(
 LADDER_PARAM = "ladder"
 
 
-class _DriftedLadder(ThinnestEngine):
+class _DriftedLadder(BolnaEngine):
     """A real HTTP adapter whose transport ladder has drifted back to the pre-D-240 shape:
     no 429 handling at all, and a 2xx whose body will not parse collapsed into `{}`.
 
@@ -691,18 +692,17 @@ class _DriftedLadder(ThinnestEngine):
     clause nothing can fail is not a clause.
     """
 
-    async def _request(
+    async def request(
         self,
         method: str,
         path: str,
         *,
         route: str,
-        workspace: str | None,
         absent_is_success: bool = False,
         extra_refused_statuses: frozenset[int] = frozenset(),
         **kwargs: Any,
     ) -> dict[str, Any]:
-        del route, workspace, extra_refused_statuses
+        del route, extra_refused_statuses
         try:
             response = await self._http().request(method, path, **kwargs)
         except httpx.HTTPError as exc:
@@ -728,11 +728,11 @@ class _DriftedLadder(ThinnestEngine):
         return payload if isinstance(payload, dict) else {"data": payload}
 
 
-def _drifted_ladder(handler: Callable[[httpx.Request], httpx.Response]) -> ThinnestEngine:
+def _drifted_ladder(handler: Callable[[httpx.Request], httpx.Response]) -> BolnaEngine:
     return _DriftedLadder(
         api_key="test-key",
         client=httpx.AsyncClient(
-            base_url="https://api.thinnest.test", transport=httpx.MockTransport(handler)
+            base_url="https://api.bolna.test", transport=httpx.MockTransport(handler)
         ),
     )
 
@@ -975,7 +975,7 @@ async def test_the_fake_engine_hook_is_closed_when_the_deployment_runs_a_real_en
 ) -> None:
     """`verify_source` accepts the `fake` engine from ANY source IP — correct for local
     work, catastrophic in production. The route is mounted in every environment, so on
-    a prod box running ENGINE=thinnest a stranger can still POST `/hooks/v1/engine/fake`
+    a prod box running ENGINE=bolna a stranger can still POST `/hooks/v1/engine/fake`
     and get an inbox claim, a forensic row and an ARQ job for free.
 
     An unauthenticated queue-write is exactly the thing hard rule 3's verification step
@@ -986,7 +986,7 @@ async def test_the_fake_engine_hook_is_closed_when_the_deployment_runs_a_real_en
     monkeypatch.setattr(
         engine_intake,
         "get_settings",
-        lambda: real_settings.model_copy(update={"engine": "thinnest"}),
+        lambda: real_settings.model_copy(update={"engine": "bolna"}),
     )
 
     execution_id, _status, body = _event()
@@ -1563,123 +1563,62 @@ async def test_a_long_retry_after_fails_fast_instead_of_holding_the_request_open
 #: are a vendor's nouns; `status` and `duration` are everybody's.
 _VENDOR_ONLY_KEYS = frozenset(
     {
-        # ThinnestAI's per-call override block on `POST /calls` (D-697's call cap). Nothing
-        # of ours is called this.
-        "overrides",
-        # ThinnestAI's per-call calling window on `POST /calls` (D-872); ours is
-        # `calling_window.DEFAULT_WINDOW`.
-        "callingHours",
-        # A transcript turn's wall-clock and the call's answer instant, which time key
-        # moments (D-725); ours are `start_ms` and `started_at`.
-        "answeredAt",
-        # ThinnestAI's `GET /models` call tier and its per-minute price in millionths of
-        # the currency; ours are `listed_call_tier` and `listed_price_per_minute`.
-        "callPricePerMinuteMicro",
-        "callTier",
-        # ThinnestAI's reply ceiling on an agent (D-769); ours is `max_reply_tokens`.
-        "maxReplyTokens",
-        # ThinnestAI's speed on a hosted voice (D-884); ours is `engine_speaking_speed`.
-        "speakingSpeed",
-        # ThinnestAI's own-key model of a workspace's key, read on `GET /agents/{id}/
-        # byok-model` (D-834); ours is `engine_own_model`.
-        "workspaceModel",
-        # ThinnestAI (D-678): camelCase instants and their list cursor. Ours are
-        # `started_at`/`ended_at` and no cursor crosses the adapter boundary. `createdAt` is a
-        # knowledge document's, read only to order a refused page's failures; ours is
-        # `created_at`.
-        "startedAt",
-        "endedAt",
-        "analysedAt",
-        "createdAt",
-        "nextCursor",
-        # ThinnestAI's call insights (`parse_insights`); ours are `CallInsights.no_reason`,
-        # `next_step` and `CallNextStep.followed_up_at`.
-        "noReason",
-        "nextStep",
-        "followedUpAt",
-        # Their per-call charge in integer micro-units (usage call log). Ours is
-        # `unit_cost_paid` in NUMERIC rupees; the vendor field never crosses the adapter.
-        "costMicro",
-        # The agent a ThinnestAI number is lent to for calling out (D-693).
-        "callingAgent",
-        # ThinnestAI voices, clones and own keys (D-687): camelCase
-        # nouns only they spell. Ours are `voice_id`, a stored preview, `engine_own_voice_key`.
-        "movedAgents",
-        "previewUrl",
-        "usableOnAgents",
-        "voiceId",
-        "voiceOnlyByok",
-        # D-690: the built-in tools' hand-over object; ours is `HandoffSpec`.
-        "handOver",
-        # D-743..D-749 camelCase nouns only ThinnestAI spells: the answering pause and its
-        # spoken message, a call's forwarding target and reference, the voice engine
-        # field, and the per-call quality report (latencies, silences, model errors).
-        # Ours are `CallQuality`, `HandoffSpec` and the agent snapshot's own fields.
-        "answersCalls",
-        "callRef",
-        "firstTokenMs",
-        "forwardedTo",
-        "longSilences",
-        "longestSilenceSeconds",
-        "modelErrors",
-        "responseMs",
-        "unavailableMessage",
-        "unavailableMessageNote",
-        "voiceEngine",
-        # D-764: the call's `usage` token counts and a BYOK credential's check instant; ours
-        # are `CallLlmUsage.input_tokens`/`output_tokens`/`cached_input_tokens`, `llm_usage`
-        # and `OwnVoiceKeyState.llm_verified`.
-        "cachedInputTokens",
-        "inputTokens",
-        "outputTokens",
-        "verifiedAt",
-        # D-796: the call's `billing` and the rest of its `usage`; ours are `CallBilling`,
-        # `CallLlmUsage.input_tokens_estimated` and `ExecutionSnapshot.tts_characters`.
-        "billedSeconds",
-        "inputTokensEstimated",
-        "ratePerMinuteMicro",
-        "ttsCharacters",
-        "voicePlan",
-        # D-797/D-798 camelCase nouns only ThinnestAI spells: a shared clone's marker, a
-        # call whose content was deleted, and the `contact.erased` / `byok.changed` event
-        # fields. Ours are `HostedVoice.shared_from_developer`, `calls.engine_content_
-        # deleted_at`, the erased contact's id and `OwnVoiceKeyState`.
-        "byokEnabled",
-        "contactId",
-        "contentDeleted",
-        "erasedAt",
-        "sharedFromDeveloper",
-        # D-902: the answer time and knowledge turns on `quality`, and Get Call Timeline's
-        # per-turn moments and split. Ours are `CallQuality.answer_ms_*`/`knowledge_turns`
-        # and `TurnTiming`.
-        "answerAudioEstimated",
-        "answerAudioMs",
-        "answerMs",
-        "callerStoppedAtMs",
-        "earCheckMs",
-        "firstAudioKind",
-        "firstAudioMs",
-        "knowledgeTurns",
-        "modelAskedMs",
-        "modelFirstSentenceMs",
-        "recogniserMs",
-        "voiceMs",
-        "waitBeforeDecisionMs",
-        # D-903: the drift sweep reads the opening wait and its switch back from Get Agent.
-        # Ours are `opening_waits_for_caller` and `opening_wait_ms`.
-        "openingWaitSeconds",
-        "openingWaitsForCaller",
-        # D-911: the tools answer's code verification and a call's billing basis. Ours are
-        # `VERIFY_BY_CODE` (stated, never read beyond the adapter) and `CallBilling`.
-        "verifyByCode",
-        "billedOn",
-        # D-911: Get Call Timeline's per-turn moments. Ours are `TurnTiming.pause_called_ms`,
-        # `final_words_ms`, `check_decided_ms`, `turn_decided_ms` and `answer_text_ms`.
-        "answerTextMs",
-        "earPausedMs",
-        "judgeDecidedMs",
-        "transcriptMs",
-        "turnDecidedMs",
+        # Bolna's agent document: its task tree, prompts, speech legs and their providers.
+        # Ours are `AgentConfig`, `ModelConfig` and `ActionToolSpec`.
+        "agent_config",
+        "agent_prompts",
+        "agent_welcome_message",
+        "api_tools",
+        "ingest_source_config",
+        "llm_agent",
+        "llm_config",
+        "llmModel",
+        "multilingual_config",
+        "pronunciation_dict_id",
+        "provider_config",
+        "provider_source",
+        "provider_value",
+        "synthesizer",
+        "synthesizer_provider",
+        "task_1",
+        "task_config",
+        "tools_config",
+        "tools_params",
+        "transcriber",
+        "version_name",
+        # Bolna's execution: its numbers, telephony block, hand-over leg and why it ended.
+        # Ours are `ExecutionSnapshot`, `from_e164`/`to_e164` and `transferred_to`.
+        "agent_number",
+        "answered_by_voice_mail",
+        "call_transfer_number",
+        "context_details",
+        "conversation_duration",
+        "hosted_telephony",
+        "provider_call_id",
+        "recipient_data",
+        "telephony_data",
+        "telephony_provider",
+        "termination_reason",
+        "transfer_call_data",
+        "user_number",
+        # Bolna's cost and usage breakdowns and per-turn latencies. Ours are `CostBreakdown`,
+        # `CallLlmUsage`, `ExecutionSnapshot.tts_characters` and `TurnTiming`.
+        "audio_s",
+        "cost_breakdown",
+        "interruption_stats",
+        "latency_data",
+        "llm_breakdown",
+        "llm_usage_breakdown",
+        "synthesizer_characters",
+        "time_to_first_token",
+        "total_interruptions",
+        "usage_breakdown",
+        # Bolna's own numbers and the papers they are bought on (D-1097). Ours are
+        # `ProvisionedNumber.engine_owned` and the number application rows.
+        "bolna_owned",
+        "compliance_application_id",
+        # Bolna's voice catalogue flag; ours is `HostedVoice.is_custom`.
+        "is_native",
     }
 )
 
@@ -1696,93 +1635,62 @@ _VENDOR_ONLY_KEYS = frozenset(
 #: vocabulary is a guard somebody switches off.
 _SHARED_PAYLOAD_KEYS = frozenset(
     {
-        # A call's `insights` (CallInsights, `engine/thinnest.parse_insights`): every noun is
-        # ours too (`CallInsights.objections`/`issues`, `CallNextStep.note`, `calls.insights`).
-        "insights",
-        "issues",
-        "note",
-        # A test-chat tool use's `input` (`engine/thinnest`, test-chat.md:616-635): what the
-        # agent sent a tool. A plain English word we use everywhere for a value typed in.
-        "input",
-        "objections",
-        # `contact.opted_out` `data.reason` (D-767), the caller's words; `reason` is also our
-        # own field across this tree (a live apply's reason, an offer's refusal reason).
-        "reason",
-        # D-764: a call's token `usage`, our own word for metered usage too.
-        "usage",
-        # D-834: an agent's earlier model choice the key no longer reaches (`GET /agents/{id}/
-        # byok-model`); `stale` is also a bind name in our own queries.
-        "stale",
-        # D-796: a call's `billing` and whose `keys` it ran on; both words are ours too
-        # (`CallBilling`, `CallBilling.keys`, the billing module).
-        "billing",
-        "keys",
-        # D-911: the tools answer's cross-channel `recall`; also the name of our own memory
-        # reader (`copilot.memory.recall`).
-        "recall",
-        # D-797/D-798 reads that are words of ours too: `own` (`OwnVoiceKeyState.using ==
-        # "own"`, our own-key vocabulary), `change` (the WhatsApp webhook reads it) and
-        # `workspaceId`, which the voice-runtime receiver reads to refuse a delivery about
-        # another workspace (`signed_intake.py`).
-        "change",
-        "own",
-        "workspaceId",
-        # A phone number's display name on ThinnestAI, and a word this product uses for
-        # its own form fields and connections (D-704 shows it in the trial-number picker).
-        "label",
-        # A transcript turn's time fields (D-725): generic words used across this tree.
-        "at",
-        "offset",
-        # D-690: `tools` (the built-in tools list), `mode` and `line` (the hand-over's) are
-        # everyday words in our own code too, so none proves where a payload came from.
-        "tools",
-        "mode",
-        "line",
-        # D-714..D-720 ThinnestAI reads, every one also our own word: `steps`, `branches`,
-        # `when` and `collect` are `calevate_shared.call_script`'s section vocabulary,
-        # `summary`, `detail`, `error` and `action` are fields across our own models,
-        # `reply`, `output` and `session` name the test-chat turn and our DB sessions,
-        # `gender` is a voice's catalogue attribute, and `surfaces` our own word for where
-        # an agent answers. None proves where a payload came from.
-        "action",
-        "branches",
-        "collect",
-        "detail",
-        "error",
-        "gender",
-        "output",
-        "reply",
-        "session",
-        "steps",
-        "summary",
-        "surfaces",
-        "when",
-        # The webhook envelope's ids and time, which the receiver in voice-runtime reads
-        # too (Lane 2, D-689), so they are not banned outside the adapter.
-        "agentId",
-        "callId",
-        "sentAt",
-        # `title` is a knowledge document's name on ThinnestAI and `KBSourceRef.title` in
-        # our own contract, so it proves nothing about where a payload came from.
-        "title",
-        # `using` is GET /byok's on/off flag, and an everyday English word our own code
-        # uses too, so it proves nothing about a payload's origin.
-        "using",
-        # An Agent's `byok` switch (D-688), and our own word for a hosted voice's source
-        # (`byok:<id>`), so it proves nothing about where a payload came from.
-        "byok",
-        # D-687's ThinnestAI reads that are everyday words in our own code too: `accent`,
-        # `description`, `language`, `sample` and `scope` are columns, fields or settings
-        # here, `complete` is `EngineVoiceListing.complete`, and `kind`/`credentials` name
-        # things across this tree. None proves where a payload came from.
+        # Bolna's words that are ours too: fields on our own models (`accent`, `description`,
+        # `gender`, `language`, `summary`, `input`, `output`, `tools`, `usage`), the copilot's
+        # tool schema (`parameters`, `properties`, `required`), our request plumbing
+        # (`headers`, `method`, `key`, `format`) and our own nouns for a number, an account and
+        # a campaign (`e164`, `slug`, `company_name`, `gst_number`, `wallet`, `concurrency`).
+        # None proves where a payload came from.
         "accent",
-        "complete",
-        "credentials",
+        "agent_name",
+        "cached_tokens",
+        "call_type",
+        "characters",
+        "company_name",
+        "component",
+        "concurrency",
+        "conversation",
         "description",
-        "kind",
+        "e164",
+        "fallbacks",
+        "format",
+        "gender",
+        "gst_number",
+        "has_more",
+        "headers",
+        "initiated_at",
+        "input",
+        "input_tokens",
+        "is_deleted",
+        "is_supported",
+        "key",
         "language",
-        "sample",
-        "scope",
+        "locality",
+        "max",
+        "method",
+        "model_id",
+        "output",
+        "output_tokens",
+        "param",
+        "parameters",
+        "preset",
+        "preview_url",
+        "properties",
+        "provider_name",
+        "rejection_reason",
+        "rented",
+        "required",
+        "slug",
+        "source_type",
+        "speed",
+        "summary",
+        "tasks",
+        "tools",
+        "usage",
+        "wallet",
+        # Our own reference, carried through Bolna's `user_data` and read back off the
+        # execution; the name is ours.
+        "calevate_call_id",
         # THE VOICE-CONFIG LISTING'S FOUR SHARED WORDS (D-585). `items` is Bolna's
         # pagination envelope, `providers` their top-level array and `models` the array on
         # each provider row — and every one is a word this product already uses in its own
@@ -1955,47 +1863,6 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         "tts",
         "updated_at",
         "webhook_url",
-        # ThinnestAI's ordinary English words (D-678). Each is a word this product also
-        # uses — `fields` on extraction, `metadata` and `reference` on our own models,
-        # `from`/`phone`/`number` on every telephony row, `recording`, `seconds`, `tier`
-        # on voice tiers, `variables` in the call script, `greeting`/`instructions` in
-        # prompts, `cursor` in our own paging, `hangup` in `carrier_events` — so none proves
-        # where a payload came from.
-        "available",
-        "cursor",
-        "fields",
-        "from",
-        # `to`, the number an inbound call came in on, pairs with `from` above and is a key
-        # our own WhatsApp and sign-in code senders write; `outcome` (D-850, `call.completed`) is
-        # our call and campaign result word (`campaigns/results.py`, `crm/service.py`).
-        "outcome",
-        "to",
-        "greeting",
-        "hangup",
-        "instructions",
-        "metadata",
-        "mine",
-        "number",
-        "phone",
-        "ready",
-        "recording",
-        "reference",
-        "seconds",
-        "tier",
-        "variables",
-        # D-743..D-749: plain words this product also uses (`agents` in every roster,
-        # `quality` on call reviews, percentile and count words in our own reports).
-        "agents",
-        "database",
-        "interruptions",
-        "max",
-        "median",
-        "p90",
-        "quality",
-        "rescues",
-        # D-902: a lead's and a call's `timeline` and a tier `split` are ours too.
-        "split",
-        "timeline",
     }
 )
 
@@ -2025,7 +1892,9 @@ _ADAPTER_PACKAGE = "apps/api/engine"
 
 _ADAPTER_SOURCES = (
     "apps/api/engine/fake.py",
-    "apps/api/engine/thinnest.py",
+    "apps/api/engine/bolna.py",
+    "apps/api/engine/bolna_actions.py",
+    "apps/api/engine/bolna_line.py",
 )
 
 
@@ -2203,24 +2072,16 @@ _PII_EXTRACTED_VALUE = "zzq-extracted-field-value"
 
 
 def _pii_execution(execution_id: str) -> dict[str, Any]:
-    """A finished call in ThinnestAI's `GET /calls/{id}` shape (the same shape the
-    conformance stub serves), carrying a caller's number and transcript text."""
-    started = datetime.now(UTC) - timedelta(minutes=5)
-    return {
-        "id": execution_id,
-        "status": "completed",
-        "direction": "inbound",
-        "phone": _PII_NUMBER.lstrip("+"),
-        "from": _PII_NUMBER.lstrip("+"),
-        "agent": {"id": "agent_pii", "name": "PII agent"},
-        "startedAt": started.isoformat().replace("+00:00", "Z"),
-        "endedAt": (started + timedelta(seconds=95)).isoformat().replace("+00:00", "Z"),
-        "seconds": 95,
-        "summary": f"caller {_PII_NUMBER} said {_PII_EXTRACTED_VALUE}",
-        "fields": {},
-        "transcript": [{"speaker": "customer", "text": _PII_TRANSCRIPT_TURN, "at": "x"}],
-        "recording": None,
-    }
+    """A finished call in Bolna's `GET /executions/{id}` shape (the same shape the conformance
+    double serves), carrying a caller's number, transcript text and a summary."""
+    return completed_call(
+        execution_id,
+        agent="agent_pii",
+        to=_PII_NUMBER,
+        frm=None,
+        transcript=f"assistant: Namaskaram.\nuser: {_PII_TRANSCRIPT_TURN}\n",
+        summary=f"caller {_PII_NUMBER} said {_PII_EXTRACTED_VALUE}",
+    )
 
 
 async def test_no_adapter_logs_a_phone_number_a_transcript_or_an_extraction(
@@ -2247,43 +2108,41 @@ async def test_no_adapter_logs_a_phone_number_a_transcript_or_an_extraction(
     look before the redactor runs. A leak the formatter happens to scrub is still an
     adapter bug: it is one redaction-pattern change away from being a live one.
     """
-    listings = 0
+    throttled = False
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal listings
-        path = request.url.path.removeprefix("/api/v1")
-        if path == "/calls" and request.method == "GET":
-            listings += 1
-            if listings > 1:
-                # The second listing: throttled forever from its very first request, so
-                # the ladder logs `engine_throttled` and then `engine_throttle_exhausted`
-                # — both with a vendor body full of PII.
-                return httpx.Response(429, json={"error": f"slow down, {_PII_NUMBER}"})
+        path = request.url.path
+        if path == "/v2/agent/all":
+            return httpx.Response(200, json={"agents": [{"id": "agent_pii"}]})
+        if path == "/v2/agent/agent_pii/executions":
+            if throttled:
+                # The second listing: throttled forever from its very first request, so the
+                # ladder logs `engine_throttled` and then `engine_throttle_exhausted` — both
+                # with a vendor body full of PII.
+                return httpx.Response(429, json={"message": f"slow down, {_PII_NUMBER}"})
             return httpx.Response(
-                200, json={"items": [_pii_execution("exec_pii_listed")], "nextCursor": None}
+                200,
+                json={"executions": [_pii_execution("exec_pii_listed")], "has_more": False},
             )
-        if path.startswith("/calls/") and request.method == "GET":
+        if path.startswith("/executions/"):
             return httpx.Response(200, json=_pii_execution("exec_pii_one"))
-        # Every other route refuses, so `engine_error` fires with a body that carries PII.
-        return httpx.Response(
-            400, json={"error": f"bad request for {_PII_NUMBER}: {_PII_TRANSCRIPT_TURN}"}
-        )
+        # Every other route refuses, so `engine_error` fires with a body that carries a
+        # caller's number. The vendor's message itself reaches the operator log, bounded and
+        # redacted (D-578, `vendor_http._vendor_error_message`), so the number is what a
+        # refusal body is checked for; the spoken words arrive in the successful reads.
+        return httpx.Response(400, json={"message": f"bad request for {_PII_NUMBER}"})
 
-    engine = ThinnestEngine(
-        api_key="test-key",
-        client=httpx.AsyncClient(
-            base_url=THINNEST_BASE_URL, transport=httpx.MockTransport(handler)
-        ),
-    )
+    engine = bolna_over(handler)
     monkeypatch.setattr(vendor_http, "throttle_delay_s", lambda *a, **k: 0.0)
 
     with caplog.at_level("DEBUG"):
-        snapshot = await engine.get_execution("exec_pii_one")
+        snapshot = await engine.get_execution("bolna:exec_pii_one")
         await engine.list_executions(since=_LISTING_SINCE)
+        throttled = True
         with pytest.raises(ProblemError):
             await engine.list_executions(since=_LISTING_SINCE)
         with pytest.raises(ProblemError):
-            await engine.end_call("exec_pii_one")
+            await engine.read_agent("agent_refused")
         engine.verify_webhook({}, b"{}", ATTACKER_IP)
 
     # The run really did reach the material: without this the test could pass on an

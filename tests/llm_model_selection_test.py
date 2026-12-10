@@ -1250,10 +1250,10 @@ async def test_a_patch_that_names_nothing_is_refused(monkeypatch: pytest.MonkeyP
     assert response.status_code == 422, response.text
 
 
-async def test_on_an_engine_that_runs_its_own_models_no_tier_is_chosen() -> None:
-    """D-750 (founder, 11 Oct 2026): on ThinnestAI the language model is included in the
-    per-minute price and only an operator chooses it, so the client read says there is no
-    choice and both tier writes refuse a tier; clearing a choice still works."""
+async def test_on_an_engine_where_an_operator_chooses_the_model_no_tier_is_chosen() -> None:
+    """D-750: where our keys run the call the language model is included in the per-minute
+    price and only an operator chooses it, so the client read says there is no choice and
+    both tier writes refuse a tier; clearing a choice still works."""
     from apps.api.agents.llm_tiers import TIER_INCLUDED_NOTE, TIER_NOT_CHOSEN_HERE
     from tests.hosted_voice_fakes import HostingEngine, selected
 
