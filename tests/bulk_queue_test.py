@@ -45,7 +45,7 @@ def test_a_bulk_job_is_routed_to_the_bulk_queue() -> None:
 
 
 def test_a_latency_critical_job_stays_on_the_default_queue() -> None:
-    for job in ("run_post_call_pipeline", "deliver_auth_email", "push_engine_dnc"):
+    for job in ("run_post_call_pipeline", "deliver_auth_email", "notify_hot_lead"):
         assert queue_for(job) == DEFAULT_QUEUE
 
 
