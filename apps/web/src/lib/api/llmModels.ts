@@ -251,12 +251,11 @@ export const PROVIDER_LABELS: Readonly<Record<string, string>> = {
   azure_openai: "Azure OpenAI",
   openai: "OpenAI",
   google: "Google Gemini",
-  // Voice vendors, keyed by the provider the wire names: `sarvam` and `gnani` rows are
-  // append-only history from before ThinnestAI hosted the call.
+  // Voice vendors, keyed by the provider the wire names. A retired vendor's append-only rows
+  // print their provider id unchanged.
   sarvam: "Sarvam",
   cartesia: "Cartesia",
   gnani: "Gnani",
-  thinnest: "ThinnestAI",
   bolna: "Bolna",
   pipecat: "Our own call loop",
 };

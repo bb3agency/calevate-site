@@ -1,17 +1,13 @@
 /**
- * OPERATOR-ATTESTED PER-MINUTE RATES for an engine that reports no call cost (D-678).
+ * OPERATOR-ATTESTED PER-MINUTE RATES (D-678).
  *
  *   GET  /v1/ops/engine-minute-prices                       `platform:config`
  *   POST /v1/ops/engine-minute-prices/{engine}/{rate_key}   step-up confirmed
  *
- * ThinnestAI returns no cost for a call, so a minute on it is metered only at a rate an
- * operator typed here (hard rule 7): the posted rate, before the wallet top-up fee, which the
- * meter adds (`topup_fee_percent`; `inr_per_min_with_fee` is the figure metered). `platform` is the base
- * minute; `standard` / `premium` / `studio` are the voice bands it bills separately. Until a
- * key is attested its minutes are not sold and its voices show as unavailable.
- *
- * An engine that runs on our own keys has no posted price for a whole minute, so its rows
- * carry the vendors' published parts (`published_parts`) to add up from the invoices.
+ * A minute is metered only at a rate an operator typed here (hard rule 7). Until a key is
+ * attested its minutes are not sold and its voices show as unavailable. An engine on our own
+ * keys has no posted price for a whole minute, so its rows carry the vendors' published parts
+ * (`published_parts`) to add up from the invoices.
  *
  * `inr_per_min` is an exact decimal STRING both ways and is never turned into a number.
  */

@@ -30,7 +30,7 @@ export const OPS_CONFIG_SECTIONS: ConfigSection[] = [
     "Voice engine",
     [
       ["engine", "Active engine"],
-      ["thinnest", "ThinnestAI"],
+      ["bolna", "Bolna"],
     ],
     { after: ["engine_minute_price"] },
   ),
