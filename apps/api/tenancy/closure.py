@@ -417,11 +417,9 @@ async def close_account(
     from apps.api.tenancy.engine_workspace import queue_workspace_offboarding
 
     await queue_workspace_offboarding(session, tenant_id=tenant_id)
-    # Its agents in OUR developer workspace too (a free-trial account's, D-697): they are not
-    # in its own workspace, so the offboarding above does not reach them.
-    from apps.api.agents.service import retire_developer_workspace_agents
+    from apps.api.agents.service import retire_closing_account_agents
 
-    await retire_developer_workspace_agents(session, tenant_id=tenant_id)
+    await retire_closing_account_agents(session, tenant_id=tenant_id)
     return _record(tenant_id, row)
 
 

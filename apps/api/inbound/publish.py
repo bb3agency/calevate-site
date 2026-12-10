@@ -27,8 +27,7 @@ from apps.api.inbound import lines
 
 #: A live line's numbers its engine agent answers right now, as `route_line_numbers` and the
 #: platform's attachment decide it: not while its voice is switched off, deleted or under the
-#: compliance silence, nor a number on hold. A test call rings from one of these unlent; any
-#: other number is lent to the line's engine agent for the call.
+#: compliance silence, nor a number on hold.
 _ANSWERED_NUMBERS_SQL: Final = (
     "SELECT n.id FROM phone_numbers n JOIN inbound_lines l ON l.id = n.inbound_line_id "
     "JOIN agents a ON a.id = l.agent_id WHERE l.id = :lid AND n.released_at IS NULL "
@@ -46,12 +45,22 @@ async def put_line_live(*, tenant_id: UUID, line_id: UUID) -> str:
     return ref
 
 
-async def line_test_dial(*, tenant_id: UUID, line_id: UUID) -> LineTestDial:
+#: A line's numbers, whether or not anything is routed to them yet.
+_LINE_NUMBERS_SQL: Final = (
+    "SELECT id FROM phone_numbers WHERE inbound_line_id = :lid AND released_at IS NULL"
+)
+
+
+async def line_test_dial(
+    *, tenant_id: UUID, line_id: UUID, from_own_number: bool = False
+) -> LineTestDial:
     """Get the line's engine agent ready for the owner's test call, in its own committed
     transaction before the dial (`paid_test_calls.refresh_test_copy`'s shape). A live line is
     put live again, so the call hears the script saved now; a draft is published as a test
-    holder (`publish_line(test=True)`), which leaves it a draft and its numbers unrouted, and
-    rings from the shared test line (D-1018)."""
+    holder (`publish_line(test=True)`), which leaves it a draft and its numbers unrouted. A
+    draft's test rings from the shared test line (D-1018), or with `from_own_number` (a paying
+    account with a number of its own, D-1020) from one of the line's numbers, else the
+    account's first."""
     async with tenant_session(tenant_id) as session:
         live = (await lines.read_line(session, line_id)).live
     if live:
@@ -67,7 +76,12 @@ async def line_test_dial(*, tenant_id: UUID, line_id: UUID) -> LineTestDial:
         ref = await agents_service.publish_line(
             session, tenant_id=tenant_id, line_id=line_id, test=True
         )
-    return LineTestDial(ref=ref, line_id=line_id, developer=True)
+    if not from_own_number:
+        return LineTestDial(ref=ref, line_id=line_id, shared_line=True)
+    async with tenant_session(tenant_id) as session:
+        numbers = await session.execute(text(_LINE_NUMBERS_SQL), {"lid": line_id})
+        own = frozenset(UUID(str(number_id)) for number_id in numbers.scalars())
+    return LineTestDial(ref=ref, line_id=line_id, line_number_ids=own)
 
 
 async def route_numbers(*, tenant_id: UUID, line_id: UUID) -> InboundRouting:

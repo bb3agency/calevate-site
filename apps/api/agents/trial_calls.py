@@ -1,35 +1,30 @@
 """Free-trial TEST CALLS: one outbound call to a number the client types (D-697).
 
 A trial account has no number of its own, so every test call rings from ONE shared Calevate
-number (`Settings.trial_caller_number`): held in our developer workspace on ThinnestAI, and in our
-one account on Bolna and our own loop, where any agent may call out on it and step 2's lending
-does nothing. The order:
+number (`Settings.trial_caller_number`), held in our one account on Bolna and our own loop,
+where any agent may call out on it. The order:
 
 1. the dial gate, `compliance.service.check_dispatch(trial_call=True)`, which asks the trial's
    own limits (ended, free minutes, today's cap) beside the ordinary rules: the halt, the
    account, the agent and its truthful answers (hard rule 5), the no-cold-calls pledge, the
    agreements, calling hours, India only, the do-not-call list and consent;
 2. `agents.service.dispatch_call(trial=...)`, which holds the platform's one trial line in
-   the intent transaction (`_hold_trial_line`), lends the shared number to this agent for
-   calling out while the number's own line stays the never-answering trial line agent, gives
-   the agent the phone surface (`campaigns.engine_numbers.lend_trial_line`), and places the
-   call naming the agent, with `from` = the shared number and the per-call
-   `maxCallSeconds` override. An agent that only answers calls opens with a "calling you"
-   line instead of its greeting (`service.trial_call_first_words`, founder 23 Oct 2026).
+   the intent transaction (`_hold_trial_line`) and places the call naming the agent, from the
+   shared number, with the per-call time limit. An agent that only answers calls opens with a
+   "calling you" line instead of its greeting (`service.trial_call_first_words`, founder
+   23 Oct 2026).
 
 The line is released by the call ending (its `calls` row leaving `queued`/`ringing`/
 `in_progress`), or by the row ageing out at `trial_access.trial_line_horizon()`.
 
 After the first payment the same route places the owner's PAID test call (D-859,
 `agents/paid_test_calls.py`), billed like any call. Once the account holds a number of its
-own in its workspace, EVERY test call rings from that number (D-1020, founder 18 Nov 2026):
-through the engine agent already there (a live line's, a running campaign's, the agent's
-own), or through a short-lived test holder made there for the call (a draft line's, a draft
-campaign's, the agent's test copy), kept an hour for a repeat and then given back by the
-hourly sweep (`workers/campaign_engine_agents`). When the workspace has no free engine agent
-for that holder, it is made in our developer workspace and the call rings from the shared
-number instead, and the answer says so (`shared_fallback`). Before the account has a number,
-paid tests that need a holder ring from the shared number (D-1018).
+own, EVERY test call rings from that number (D-1020, founder 18 Nov 2026): through the engine
+agent already there (a live line's, a running campaign's, the agent's own), or through a
+short-lived test holder made for the call (a draft line's, a draft campaign's, the agent's
+test copy), kept an hour for a repeat and then given back by the hourly sweep
+(`workers/campaign_engine_agents`). Before the account has a number, paid tests that need a
+holder ring from the shared number (D-1018).
 
 An agent holds no engine agent of its own once its lines and campaigns hold them (D-1019), so
 its plain test call is the "Just the business" call through its test copy.
@@ -51,11 +46,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.paid_test_calls import (
     own_number_call_seconds,
-    own_test_workspace,
     read_paid_test_access,
     refresh_test_copy,
+    tests_from_own_number,
 )
-from apps.api.agents.workspace_slots import SLOTS_FULL_CODES
 from apps.api.billing.first_payment import has_paid
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import check_dispatch
@@ -84,7 +78,7 @@ log = get_logger(__name__)
 TRIAL_CALL_ROUTE: Final = "/v1/trial/calls"
 
 #: The engines a test call can ring on: every one that places real calls.
-TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"}) | OWN_KEY_ENGINES
+TRIAL_CALL_ENGINES: Final = OWN_KEY_ENGINES
 
 NOT_READY_RULE: Final = "trial_calling_not_ready"
 #: Said when the shared test number is not set (`trial_calling_ready`). It names the cause and
@@ -110,9 +104,6 @@ class TrialCallResult:
     #: The number the call rings from when it is the shared trial number, E.164. None on a
     #: paid account's call from its own line, whose number the engine picks.
     caller_number: str | None = None
-    #: A paying account with its own number was rung from the shared test number because its
-    #: workspace had no free engine agent for this test's holder (D-1020).
-    shared_fallback: bool = False
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> TrialCallResult:
@@ -125,7 +116,6 @@ class TrialCallResult:
             blocked_rule=payload.get("blocked_rule"),
             call_id=UUID(call_id) if call_id else None,
             caller_number=payload.get("caller_number"),
-            shared_fallback=payload.get("shared_fallback") is True,
         )
 
 
@@ -309,11 +299,11 @@ async def place_trial_call(
 
     Where it rings from is the module's rule: the client's own number on a paying account
     holding one (a line's from one of its numbers, a campaign's from its calling number,
-    anything else from the account's first), with the shared test number when its workspace
-    has no room for the holder; the shared test number otherwise. A paying account's test
-    call is billed like any call (`OwnerTestDial`); from its own number it may run to the
-    agent's own longest-call setting (`own_number_call_seconds`), and on the shared number it
-    is cut at that line's per-call limit, since the one number serves every account in turn."""
+    anything else from the account's first); the shared test number otherwise. A paying
+    account's test call is billed like any call (`OwnerTestDial`); from its own number it may
+    run to the agent's own longest-call setting (`own_number_call_seconds`), and on the shared
+    number it is cut at that line's per-call limit, since the one number serves every account
+    in turn."""
     if sum((business, line_id is not None, campaign_id is not None)) > 1:
         raise ValueError("a test call rings the business copy, a line or a campaign, one of them")
     tenant_id = tenant_id or principal.tenant_id
@@ -332,7 +322,7 @@ async def place_trial_call(
     # every call on the shared trial line needs that number too.
     paid_account = await has_paid(session, tenant_id=tenant_id)
     # A paying account with a number of its own rings every test call from it (D-1020).
-    own = paid_account and await own_test_workspace(session, tenant_id=tenant_id) is not None
+    own = paid_account and await tests_from_own_number(session, tenant_id=tenant_id)
     # The request's own `business` stays what the idempotency key is checked against.
     through_copy = business or (
         line_id is None
@@ -430,34 +420,11 @@ async def place_trial_call(
         dispatch_call,
     )
 
-    # Whether a holder this test needs was made in our workspace because the client's had no
-    # free engine agent (D-1020): the call then rings from the shared test number, and the
-    # screen says why.
-    shared_fallback = False
-
-    async def slots_full(refused: ProblemError) -> TrialCallResult:
-        # The full workspace's own refusal, said instead of "not available yet" when there is
-        # no shared number to fall back to: the owner can free a setup, but cannot set ours.
-        reason = " ".join(part for part in (refused.detail, refused.remediation) if part)
-        return await blocked(refused.code, reason)
-
-    async def ready(make: Callable[[bool], Awaitable[_Held]]) -> _Held | ProblemError:
-        """The holder this test rings through: made in the client's workspace when the account
-        tests from its own number, else in ours. A full client workspace (our pre-check, or
-        the platform's own 409, `create-agent.md:654-668` in the 2026-10-19 mirror) falls back
-        to ours; the refusal itself when that needs the shared number and none is set."""
-        nonlocal shared_fallback
+    async def ready(make: Callable[[bool], Awaitable[_Held]]) -> _Held:
+        """The holder this test rings through, readied for a test from the account's own
+        number when it has one, else from the shared test line."""
         try:
-            try:
-                return await make(own)
-            except ProblemError as refused:
-                if not (own and refused.code in SLOTS_FULL_CODES):
-                    raise
-                if not trial_calling_ready():
-                    return refused
-            log.info("test_call_slots_full_fallback", extra={"tenant_id": str(tenant_id)})
-            shared_fallback = True
-            return await make(False)
+            return await make(own)
         except Exception as exc:
             await release()
             await note_publish_failure(exc)
@@ -467,19 +434,16 @@ async def place_trial_call(
     if line_id is not None:
         from apps.api.inbound.publish import line_test_dial
 
-        made_line = await ready(
-            lambda in_client: line_test_dial(
-                tenant_id=tenant_id, line_id=line_id, in_client=in_client
+        line_test = await ready(
+            lambda from_own: line_test_dial(
+                tenant_id=tenant_id, line_id=line_id, from_own_number=from_own
             )
         )
-        if isinstance(made_line, ProblemError):
-            return await slots_full(made_line)
-        line_test = made_line
         try:
             no_number = (
                 paid is not None
-                and not line_test.developer
-                and not await caller_lines(session, agent_id=agent_id, dial_ref=line_test.ref)
+                and not line_test.shared_line
+                and not await caller_lines(session, agent_id=agent_id)
             )
         except Exception:
             await release()
@@ -491,20 +455,17 @@ async def place_trial_call(
     if campaign_id is not None:
         from apps.api.campaigns.engine_agent import campaign_test_dial
 
-        made_campaign = await ready(
-            lambda in_client: campaign_test_dial(
-                tenant_id=tenant_id, campaign_id=campaign_id, in_client=in_client
+        campaign_test = await ready(
+            lambda from_own: campaign_test_dial(
+                tenant_id=tenant_id, campaign_id=campaign_id, from_own_number=from_own
             )
         )
-        if isinstance(made_campaign, ProblemError):
-            return await slots_full(made_campaign)
-        campaign_test = made_campaign
 
     # Which test copy of the agent the call rings through, if any: "Just the business" for a
     # plain test of an agent holding no engine agent of its own (D-1019); the agent's own
     # config for a paid account's agent that cannot ring itself (D-859, option A), always so
-    # once the account has a number (D-1020). A paid agent on its own number, or one not yet
-    # moved out of our workspace on an account with no number, rings through its own.
+    # once the account has a number (D-1020). A paid agent on its own number rings through
+    # its own.
     copy_business: bool | None = None
     if through_copy:
         copy_business = True
@@ -512,37 +473,26 @@ async def place_trial_call(
         paid is not None
         and campaign_test is None
         and line_test is None
-        and paid.line in ("trial_line_own", "trial_line_copy")
-        and (own or paid.line == "trial_line_copy")
+        and paid.line == "trial_line_copy"
     ):
         copy_business = False
     copy_ref: str | None = None
     if copy_business is not None:
         business_copy = copy_business
         # Republished first so it never lags the agent.
-        made_copy = await ready(
-            lambda in_client: refresh_test_copy(
-                tenant_id=tenant_id, agent_id=agent_id, business=business_copy, in_client=in_client
+        copy_ref = await ready(
+            lambda _from_own: refresh_test_copy(
+                tenant_id=tenant_id, agent_id=agent_id, business=business_copy
             )
         )
-        if isinstance(made_copy, ProblemError):
-            return await slots_full(made_copy)
-        copy_ref = made_copy
 
-    # The shared test line: every free-trial call, and a paid one rung through an engine agent
-    # in our developer workspace. Anything else rings from the client's own number through an
-    # engine agent in its workspace: a running or paused campaign's, a live line's, the
-    # agent's own, or a test holder made there for this call.
+    # The shared test line: every free-trial call, and a paid one through a holder readied for
+    # it. Anything else rings from the client's own number: a running or paused campaign's, a
+    # live line's, the agent's own, or a test holder readied for this call.
     on_shared = paid is None or (
-        (campaign_test is not None and campaign_test.developer)
-        or (line_test is not None and line_test.developer)
-        or (copy_ref is not None and (not own or shared_fallback))
-        or (
-            copy_ref is None
-            and campaign_test is None
-            and line_test is None
-            and paid.line == "trial_line_own"
-        )
+        (campaign_test is not None and campaign_test.shared_line)
+        or (line_test is not None and line_test.shared_line)
+        or (copy_ref is not None and not own)
     )
     if paid is None:
         assert access is not None  # refused above otherwise
@@ -637,7 +587,6 @@ async def place_trial_call(
         call_handle=handle,
         call_id=reserved[0],
         caller_number=trial.from_e164 if trial is not None else None,
-        shared_fallback=shared_fallback and trial is not None,
     )
     async with tenant_session(tenant_id) as record_session:
         await write_audit(
@@ -653,7 +602,6 @@ async def place_trial_call(
                 "max_call_seconds": str(call_seconds),
                 "paid": str(paid is not None),
                 "shared_line": str(trial is not None),
-                **({"shared_fallback": "True"} if result.shared_fallback else {}),
                 **({"line_id": str(line_id)} if line_id is not None else {}),
                 **({"campaign_id": str(campaign_id)} if campaign_id is not None else {}),
             },
@@ -670,8 +618,8 @@ async def place_trial_call(
 
 TRIAL_CALL_NOT_PLACED: Final = "trial_call_not_placed"
 
-#: A paid account's line test rings from one of its own numbers; with none in the line's
-#: workspace there is nothing it can ring from yet.
+#: A paid account's line test rings from one of its own numbers; with none there is nothing it
+#: can ring from yet.
 LINE_TEST_NO_NUMBER_RULE: Final = "line_test_no_number"
 LINE_TEST_NO_NUMBER_REASON: Final = "Get a number first. Test calls ring from your own number."
 
@@ -731,8 +679,8 @@ async def _tests_on_shared_line(
     session: AsyncSession, *, line_id: UUID | None, campaign_id: UUID | None
 ) -> bool:
     """Will this test call ring from the shared test line whatever the account (D-1018)? A
-    draft line's, and a campaign's that is not running or paused: their test holders are made
-    in our developer workspace. Asked before the gate, so a platform with no shared line set
+    draft line's, and a campaign's that is not running or paused, unless the account tests
+    from its own number. Asked before the gate, so a platform with no shared line set
     up refuses before anything is readied."""
     from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 
@@ -807,7 +755,6 @@ def _payload(result: TrialCallResult) -> dict[str, str | bool | None]:
         "blocked_rule": result.blocked_rule,
         "call_id": str(result.call_id) if result.call_id else None,
         "caller_number": result.caller_number,
-        "shared_fallback": result.shared_fallback,
     }
 
 

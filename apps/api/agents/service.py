@@ -95,15 +95,11 @@ from uuid import UUID
 from calevate_shared import spoken_lines
 from calevate_shared.call_script import (
     CallScript,
-    Capabilities,
-    NativeStep,
     call_backs_withheld,
     compile_call_script,
-    native_steps,
     opening_line_of,
     outbound_opening_of,
     substitute_variables,
-    without_outline,
     without_placed_opening,
 )
 from calevate_shared.calling_window import IST
@@ -136,16 +132,9 @@ from calevate_shared.engine import (
     spoken_ai_notice,
     truthful_answer_directive,
 )
-from calevate_shared.engine_scope import (
-    SCOPE_SEPARATOR,
-    UNNAMED_HANDLES,
-    engine_of_handle,
-    is_customer_workspace,
-    scope_of,
-)
+from calevate_shared.engine_scope import UNNAMED_HANDLES, engine_of_handle, is_retired_handle
 from calevate_shared.events import NotPlacedReason
 from calevate_shared.spoken_style import thinking_lines, trial_call_opening
-from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -172,12 +161,7 @@ from apps.api.agents.call_handling import (
     settings_from_row,
     turn_detection_of,
 )
-from apps.api.agents.engine_choice import (
-    byok_in_force,
-    engine_rate_key_for,
-    in_call_default_model,
-)
-from apps.api.agents.engine_facts import sync_business_facts
+from apps.api.agents.engine_choice import engine_rate_key_for
 from apps.api.agents.engine_limits import (
     OPENING_TOO_LONG,
     refuse_over_engine_limits,
@@ -203,18 +187,14 @@ from apps.api.agents.models import (
 )
 from apps.api.agents.opening_notices import queue_opening_notices
 from apps.api.agents.own_model import (
-    ensure_own_model_in,
     own_model_for,
-    own_model_of_choice,
     own_model_on,
-    own_model_rate_key,
     refuse_unofferable_own_model,
-    require_developer_own_model,
 )
 from apps.api.agents.paid_test_calls import DAILY_CAP_RULE as PAID_TEST_DAILY_CAP_RULE
 from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING, HolderKind
 from apps.api.agents.reply_length import resolve_max_reply_tokens
-from apps.api.agents.t0_block import block_of, with_knowledge_of, without_block
+from apps.api.agents.t0_block import with_knowledge_of
 from apps.api.agents.verification import verify_publish
 from apps.api.agents.voice_stamp import stamp_of
 from apps.api.agents.voice_tuning import TUNING_COLUMNS, config_speaking_speed, config_tuning
@@ -225,23 +205,10 @@ from apps.api.agents.where_it_works import (
     engine_of_agent,
     engine_of_holder,
 )
-from apps.api.agents.workspace_slots import (
-    CAMPAIGN_HOLDING_STATUSES,
-    ENGINE_AGENT_ALLOWANCE_FULL_RULE,
-    AllowanceContext,
-    EngineAgentAllowanceFull,
-    SlotHolder,
-    allowance_reason,
-    allowance_remediation,
-    slot_holders,
-    workspace_agent_allowance,
-)
 from apps.api.agents.write_guard import archived_refusal, assert_agent_writable
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
-    BYOK_VOICE_RATE_KEY,
     EngineRateKey,
-    attested_rate_keys,
     record_engine_rate_key,
 )
 from apps.api.compliance.autodialer import (
@@ -295,8 +262,6 @@ from apps.api.engine.dial_lines import (
     CARRIER_LINES_LOCK_KEY,
     ENGINE_LINE_HORIZON,
     LINES_BUSY_RULE,
-    TRIAL_LINE_KEY,
-    DialOrigin,
     dial_backoff_refusal,
     dial_backoff_remaining_s,
     engine_concurrency_cap,
@@ -315,15 +280,9 @@ from apps.api.engine.outage import (
     note_dial_success,
 )
 from apps.api.engine.publish_view import publish_digest
-from apps.api.engine.thinnest_workspace import (
-    trial_agent_in_developer_workspace,
-    workspace_not_provisioned,
-)
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
-    NUMBER_DAILY_LIMIT_CODE,
     RECIPIENT_OPTED_OUT_CODE,
-    EngineNumberDailyLimitError,
     EngineRateLimitedError,
     EngineRejectedError,
     request_never_sent,
@@ -340,15 +299,8 @@ from apps.api.reliability.engine_actions import (
     ensure_agent_actions,
     retire_agent_actions,
 )
-from apps.api.reliability.engine_lookups import ensure_call_start_quietly
-from apps.api.reliability.engine_webhooks import ensure_agent_webhook
 from apps.api.tenancy.business_profile import assert_ready_to_go_live
 from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE, hold_account_line
-from apps.api.tenancy.engine_workspace import (
-    WORKSPACE_ENGINES,
-    engine_has_workspaces,
-    resolve_workspace,
-)
 from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
@@ -357,11 +309,12 @@ log = get_logger(__name__)
 #: between the tick's `dispatch_blockers` and the dial (`resolve_caller_id`).
 CAMPAIGN_NUMBER_UNAVAILABLE_CODE: Final = "campaign_number_unavailable"
 
+#: A campaign in these states holds its own engine agent and dials through it.
+CAMPAIGN_HOLDING_STATUSES: Final = ("running", "paused")
+
 #: Another test call holds the shared trial number (`_hold_trial_line`).
 TRIAL_LINE_BUSY_RULE: Final = "trial_line_busy"
-#: The shared trial number could not be lent to the agent about to dial (`_lend_trial_line`).
-TRIAL_LINE_UNAVAILABLE_RULE: Final = "trial_line_unavailable"
-#: The client's number could not be lent to the agent about to dial (`_lend_client_number`).
+#: There is no number of the client's this call can ring from.
 CLIENT_NUMBER_UNAVAILABLE_RULE: Final = "client_number_unavailable"
 
 #: Engine failures that mean **no line was seized** — the dial can be retried, and the
@@ -382,9 +335,8 @@ CLIENT_NUMBER_UNAVAILABLE_RULE: Final = "client_number_unavailable"
 #: are separated from the ambiguous rest — by the exception, not by adding four codes here.
 #:
 #: The 5xx and read-timeout half stays "the phone may be ringing" at the moment it fails.
-#: It is settled afterwards, not guessed: ThinnestAI's dial carries our `calls.id` as its
-#: `reference` and `Idempotency-Key` (`engine/thinnest.start_outbound_call`), and the call is
-#: looked up by that reference once the engine answers again (`FindsPlacedCalls`).
+#: It is settled afterwards, not guessed: the dial carries our `calls.id`, and the call is
+#: looked up by it once the engine answers again (`FindsPlacedCalls`).
 DIAL_NOT_PLACED_CODES = frozenset(
     {
         # Refused by `dispatch_call` while the engine is held for not answering
@@ -421,9 +373,6 @@ DIAL_NOT_PLACED_CODES = frozenset(
         CALL_LINES_BUSY_RULE,
         # Another dial to this person is on (`pacing.hold_person`), raised there too.
         PERSON_ON_A_CALL_RULE,
-        # The calling number used its daily allowance at the voice platform (a 429 the
-        # vendor documents as nothing placed, `engine/vendor_http.number_daily_limit_error`).
-        NUMBER_DAILY_LIMIT_CODE,
         # The voice platform refused to call this person (opted out with it, or on its own
         # do-not-call list): refused before dialling, and person-level
         # (`compliance.service.PERSON_LEVEL_REFUSALS`), so the contact is settled.
@@ -431,11 +380,8 @@ DIAL_NOT_PLACED_CODES = frozenset(
         # The same refusal when only the voice platform's shared list blocks the person
         # (D-691, `compliance/platform_dnc.py`).
         PLATFORM_DNC_BLOCK_CODE,
-        # A borrowed number could not be pointed at the agent about to dial (a vendor
-        # throttle, 5xx or refusal on the re-point): the intent row is closed `failed` and no
-        # `POST /calls` is sent, so a retry in a few minutes is safe.
+        # No number of the client's this call can ring from, raised before the intent row.
         CLIENT_NUMBER_UNAVAILABLE_RULE,
-        TRIAL_LINE_UNAVAILABLE_RULE,
         # Test-call holds refused inside the intent transaction, which rolls back.
         TRIAL_LINE_BUSY_RULE,
         PAID_TEST_DAILY_CAP_RULE,
@@ -500,11 +446,10 @@ def unconfirmed_engine_call_id(call_id: UUID) -> str:
     return f"{UNCONFIRMED_ENGINE_CALL_PREFIX}{call_id}"
 
 
-def call_cap_default_s(engine: VoiceEngine | None = None) -> int:
+def call_cap_default_s() -> int:
     """The cap of an agent with none of its own: the console's
-    `agent_call_cap_default_seconds`, held to the engine's ceiling (`call_cap_max_s`) so a
-    console value above it can never make every unset agent's publish refused."""
-    return min(get_settings().agent_call_cap_default_seconds, call_cap_max_s(engine))
+    `agent_call_cap_default_seconds`, held to our ceiling (`call_cap_max_s`)."""
+    return min(get_settings().agent_call_cap_default_seconds, call_cap_max_s())
 
 
 def effective_call_cap(max_call_duration_s: int | None) -> int:
@@ -518,12 +463,9 @@ def effective_call_cap(max_call_duration_s: int | None) -> int:
     return call_cap_default_s() if max_call_duration_s is None else max_call_duration_s
 
 
-def call_cap_max_s(engine: VoiceEngine | None = None) -> int:
-    """The longest cap an agent may be given on the engine that will run it: our own
-    ceiling, lowered to the engine's where it has one (ThinnestAI runs at most 20 minutes,
-    so a longer cap could be saved and then refused at publish)."""
-    limit = hosted_agent_limits(engine or get_engine()).call_seconds_max
-    return CALL_CAP_MAX_S if limit is None else min(CALL_CAP_MAX_S, limit)
+def call_cap_max_s() -> int:
+    """The longest cap an agent may be given: our own ceiling."""
+    return CALL_CAP_MAX_S
 
 
 def refuse_call_cap_out_of_range(max_call_duration_s: int | None) -> None:
@@ -707,15 +649,8 @@ def holds_a_number(
     *, status: str, direction: str, engine_agent_ref: object, number_refs: list[object]
 ) -> bool:
     """Does the voice platform hold one of these numbers for this agent, as its answering
-    line or lent to it for calling out?
-
-    Exactly when our number sync makes it so (`campaigns/engine_numbers.wanted_attachment`):
-    a live agent with a number in its own workspace. Both count, because the platform takes
-    `phone` on an agent with "a number to answer or call from" and refuses it otherwise
-    (F1), and places calls only from an agent that has it (`calling_not_set_up`; docs.
-    thinnest.ai agents/update-agent `voice.surfaces` and calls/place-call, read 15 Oct 2026).
-    The shared trial number is lent per call without a row here, so it gets `phone` at the
-    dial instead (`engine_numbers.lend_platform_line`)."""
+    line or for calling out? Exactly when our number sync makes it so
+    (`campaigns/engine_numbers.wanted_attachment`): a live agent with a number of its own."""
     from apps.api.campaigns.engine_numbers import wanted_attachment
 
     if not isinstance(engine_agent_ref, str) or not engine_agent_ref:
@@ -727,10 +662,7 @@ def holds_a_number(
         engine_agent_ref=engine_agent_ref,
         archived=False,
     )
-    held = agent or calling
-    return held is not None and any(
-        scope_of(str(ref)) == scope_of(held) for ref in number_refs if ref
-    )
+    return (agent or calling) is not None and any(number_refs)
 
 
 async def _load_agent(
@@ -779,8 +711,7 @@ async def _load_agent(
                 # a published config whose two halves came from different moments.
                 # The reply languages after the main one are the AGENT's own (D-815).
                 "o.default_llm_model, a.languages_extra, a.engine_voice_id, a.engine_model_id, "
-                # The authored form of the applied version, for an engine that takes the
-                # script's stages as its own step list (`_steps_for`).
+                # The authored form of the applied version.
                 "pv.structured_script, "
                 # The call handling settings and the account defaults they inherit (D-751,
                 # F3, F9), in this statement for `default_llm_model`'s reason.
@@ -981,8 +912,8 @@ def _assert_has_a_script(agent: AgentRow) -> str:
 def _model_legs(agent: AgentRow, *, engine: VoiceEngine) -> dict[str, Any]:
     """The speech fields of `ModelConfig`, for the legs this engine lets us choose.
 
-    A leg the engine DICTATES (ThinnestAI's transcriber, model and voice, D-678) is sent as
-    the row holds it — `require_speech_leg` refuses any value there, and no writer fills
+    A leg the engine DICTATES (D-678) is sent as the row holds it — `require_speech_leg` refuses any
+    value there, and no writer fills
     those columns — and the voice is cleared. On an engine whose voice leg is ours the
     row's catalogue id is split into model and speaker by `speech_for_voice_id`, with the
     catalogue's display name beside them (`ModelConfig.tts_voice_label`).
@@ -1024,14 +955,9 @@ def filler_lines_for(own: Sequence[str], languages: Sequence[str]) -> tuple[str,
     languages none of theirs is written in, within `FILLER_LINES_MAX`; ours alone when they
     have none.
 
-    The engine says only the lines written in the caller's script (`voice.thinkingLines`,
-    thinnest-findings/mirror/snapshots/2026-11-26/pages/api-reference/agents/create-agent.md:
-    1473-1489; channels/voice.md:512-516), so a client's English "One moment" on a Telugu
-    agent gave a Telugu call no line of ours; what the engine says then is not documented
-    (only `[]` is: its built-in fillers). A Latin spelling of ours is not added: the engine
-    converts Indian-language words typed in Roman letters to that language's script when
-    saved (same lines), so it would arrive as the line we already send. Ours take the place
-    of the client's last lines when the cap is full, so every language keeps one."""
+    Lines are said in the caller's script only, so a client's English "One moment" on a
+    Telugu agent would give a Telugu call no line of ours. Ours take the place of the
+    client's last lines when the cap is full, so every language keeps one."""
     if not own:
         return platform_filler_lines(languages)
     missing = [
@@ -1123,9 +1049,7 @@ def _to_config(
     it overflows, for the training save's own measurement (`company_training.overflow_of`)."""
     settings = get_settings()
     hosted = _engine_voice_fields(agent, engine=engine)
-    steps, body = _steps_for(
-        engine, agent, _script_for(engine, _assert_has_a_script(agent)), handoff=handoff
-    )
+    body = _assert_has_a_script(agent)
     if agent["direction"] != "both" and not keep_placed_opening:
         # This agent's calls open with its [OPENING] (`compose_first_utterance`), so a
         # placed-call opening in its script (kept from a time it was "both", or a campaign's
@@ -1148,15 +1072,11 @@ def _to_config(
             str(agent["language_primary"]), agent["languages_extra"], tenant_id=tenant_id
         ),
         system_prompt=body,
-        script_steps=steps,
-        facts_in_knowledge=hosted_agent_limits(engine).facts_in_knowledge,
         knowledge_tool=hosted_agent_limits(engine).knowledge_tool,
         # The account must be able to keep a call back (a restricted trial cannot) and the
         # script must not withhold them. `.get`: test fixtures build partial rows.
         callbacks_offered=bool(agent.get("callbacks_offered", True))
         and not call_backs_withheld(agent.get("prompt")),
-        # The engine's own hand-over and lead sentences left out, ours in the prompt (D-847).
-        engine_own_rules=engine.name == "thinnest" and settings.thinnest_own_rules,
         # Our call rules in place of the engine's default call rules (D-850).
         engine_call_instructions=runs_our_call_rules(engine),
         detect_machines=bool(agent.get("detect_machines", False)),
@@ -1172,7 +1092,7 @@ def _to_config(
         ),
         max_reply_tokens=resolve_max_reply_tokens(agent.get("max_reply_tokens")),
         # An operator's per-agent trial (D-901) over the console's mode for every agent.
-        turn_detection=agent.get("turn_detection") or platform_turn_detection(engine.name),
+        turn_detection=agent.get("turn_detection") or platform_turn_detection(),
         acknowledgements=settings.call_acknowledgements,
         early_answers=settings.call_early_answers,
         interrupt_words=settings.call_interrupt_words,
@@ -1366,32 +1286,16 @@ async def _reclaim_orphan(engine: VoiceEngine, agent_id: UUID, ref: str, reason:
     log.warning("engine_agent_orphan_reclaimed", extra=ids)
 
 
-async def _ensure_results_webhook(
+async def _record_rate_key(
     engine: VoiceEngine,
+    session: AsyncSession,
     *,
     ref: str,
-    agent_id: UUID,
-    reclaim: bool,
-    session: AsyncSession,
     rate_key: EngineRateKey,
     own_model: str | None = None,
 ) -> None:
-    """Register (or confirm) the endpoint this vendor agent reports its calls to (D-678).
-
-    A no-op on an engine that does not sign deliveries per endpoint. Called after the
-    `engine_agent_routes` row is written, in the same transaction, because the endpoint's
-    sealed secret is stored on that row. A failure fails the publish rather than leaving an
-    agent live whose calls never report back; with `reclaim`, the vendor agent this publish
-    created is deleted first, for `_reclaim_orphan`'s reason. On an engine metered by the
-    minute it also stamps the rate key the agent's minutes are metered at
-    (`billing/engine_minutes`).
-    """
-    try:
-        await ensure_agent_webhook(session, engine=engine.name, engine_agent_ref=ref)
-    except Exception:
-        if reclaim:
-            await _reclaim_orphan(engine, agent_id, ref, "results_webhook_not_registered")
-        raise
+    """On an engine metered by the minute, stamp the rate key the vendor agent's minutes are
+    metered at (`billing/engine_minutes`), in the publish's transaction."""
     if engine.name in ATTESTED_MINUTE_ENGINES:
         # The chosen voice's band, or the base rate (`agents/engine_choice.py`).
         await record_engine_rate_key(
@@ -1421,49 +1325,6 @@ async def _ensure_in_call_actions(
     except Exception:
         if reclaim:
             await _reclaim_orphan(engine, agent_id, ref, "in_call_actions_not_registered")
-        raise
-    # The caller lookup (D-716). Never fails the publish: without it a call still goes
-    # ahead, only without the caller's name; the drift sweep converges it.
-    await ensure_call_start_quietly(
-        session, engine=engine.name, engine_agent_ref=ref, agent_id=agent_id
-    )
-
-
-async def _publish_business_facts(
-    engine: VoiceEngine,
-    session: AsyncSession,
-    *,
-    agent_id: UUID,
-    ref: str,
-    reclaim: bool,
-    script: str | None,
-    variant_id: UUID | None = None,
-    test_copy: bool = False,
-    inbound_line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> None:
-    """Push the script's [T0 FACTS] block as the vendor agent's facts document, on an engine
-    that keeps facts out of the prompt, and the client's published knowledge
-    (`agents/engine_facts.py`); `variant_id` names the experiment arm `ref` speaks, and
-    `test_copy` says `ref` is the agent's test copy, `inbound_line_id` the line whose engine
-    agent it is (D-997) and `campaign_id` the campaign's (D-1003). A failure fails the publish,
-    with `reclaim` deleting a vendor agent this publish created, for `_reclaim_orphan`'s
-    reason."""
-    try:
-        await sync_business_facts(
-            session,
-            engine,
-            agent_id=agent_id,
-            ref=ref,
-            facts=block_of(script),
-            variant_id=variant_id,
-            test_copy=test_copy,
-            inbound_line_id=inbound_line_id,
-            campaign_id=campaign_id,
-        )
-    except Exception:
-        if reclaim:
-            await _reclaim_orphan(engine, agent_id, ref, "business_facts_not_published")
         raise
 
 
@@ -1843,7 +1704,7 @@ async def route_line_numbers(session: AsyncSession, *, line_id: UUID) -> Inbound
 
     Both engine mechanisms are driven, as for an agent's numbers: the binding an engine with
     `inbound_binding` takes, and the attachment a platform with its own number API holds
-    (`engine_numbers.sync_number_attachment`, ThinnestAI), which reads the same rows."""
+    (`engine_numbers.sync_number_attachment`), which reads the same rows."""
     from apps.api.campaigns.engine_numbers import sync_number_attachment
 
     found = (
@@ -1870,8 +1731,7 @@ async def route_line_numbers(session: AsyncSession, *, line_id: UUID) -> Inbound
 
 async def route_number(session: AsyncSession, *, number_id: UUID) -> InboundRouting:
     """Tell the engine that holds ONE number who answers it now: the engine agent of its live
-    line, else its agent's own, or nobody (neither, a hold, a silence). Nothing where numbers
-    are attached by that engine's own API (`engine_numbers.sync_number_attachment`)."""
+    line, else its agent's own, or nobody (neither, a hold, a silence)."""
     nothing = InboundRouting(bound=0, released=0, failed=0, unsupported=0)
     row = (
         await session.execute(
@@ -1882,7 +1742,8 @@ async def route_number(session: AsyncSession, *, number_id: UUID) -> InboundRout
             {"id": number_id},
         )
     ).first()
-    if row is None or engine_holding(row[3]) in WORKSPACE_ENGINES:
+    if row is None or (row[4] and is_retired_handle(str(row[4]), selected=get_settings().engine)):
+        # A number of the retired engine reaches no vendor (`engine_scope.is_retired_handle`).
         return nothing
     target, answers, agent_id = "", False, row[6]
     if row[5] is not None:
@@ -1955,11 +1816,9 @@ async def retire_in_call_actions(*, agent_id: UUID, ref: str | None) -> int:
 # ours before it is answered: the engine picks up, and we hear about the call only by
 # webhook afterwards (`apps/voice-runtime/webhook_routes.py` — a hint, and the fetch is the
 # truth). There is no pre-answer hook to refuse from, so the enforcement is durable state
-# AT the engine, applied by `override_call_script`. On ThinnestAI that PAUSES the line
-# (`engine/thinnest.py::ThinnestEngine.override_call_script`: `answersCalls: false` with
-# `voice.unavailableMessage`): the phone provider reads one reasonless sentence and the
-# call ends, so no AI speaks, nothing records and no conversation is billed. Unbinding the
-# number instead would leave the caller whatever the carrier does with an unanswered
+# AT the engine, applied by `override_call_script`: the agent's opening and script become the
+# one reasonless sentence below (on Bolna `PATCH /v2/agent/{id}`, `engine/bolna.py`). Unbinding
+# the number instead would leave the caller whatever the carrier does with an unanswered
 # number, which the founder refused for the maintenance window ("play a message instead of
 # the call not connecting"). An engine without `script_override` reports `unsupported`
 # (`reconcile_inbound_answering`) rather than failing silently on a live call.
@@ -2444,10 +2303,9 @@ HealerHold = Literal["paused", "forwarded", "unsupported", "not_answering", "gon
 class ForwardsLine(Protocol):
     """An adapter that can put every caller of an agent through to another phone
     (`can_forward_line`). Our own loop has the phone company move each call as it opens.
-    ThinnestAI forwards the number instead (`apply_healer_silence`, D-743). Bolna tells the agent
-    to hand every caller over with its transfer tool, which a broken model may not do
-    (`line_forward_best_effort`), and its numbers on our own Plivo account are forwarded by the
-    phone company as well (`healer/carrier_forwards.py`)."""
+    Bolna tells the agent to hand every caller over with its transfer tool, which a broken
+    model may not do (`line_forward_best_effort`), and its numbers on our own Plivo account are
+    forwarded by the phone company as well (`healer/carrier_forwards.py`)."""
 
     async def forward_line(
         self,
@@ -2945,135 +2803,21 @@ async def _settle_inbound_silence(
     await _stamp_inbound_silence(session, agent_id=agent_id, reason=INBOUND_SILENCE_CREDITS)
 
 
-#: The job that deletes the vendor agent an agent was recreated FROM (D-693), after the
-#: publish that recreated it committed (`apps/workers/engine_workspaces.py`).
+#: The job that deletes a vendor agent nothing of ours answers through any more, after the
+#: transaction that let go of it committed.
 RETIRE_MOVED_AGENT_JOB = "retire_moved_engine_agent"
 
 
-async def _in_client_workspace(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    *,
-    tenant_id: UUID,
-    agent: AgentRow,
-    config: AgentConfig,
-    trial: bool = False,
-) -> AgentConfig:
-    """`config` with the client's own workspace, where a NEW vendor agent is made, and the
-    voice as that workspace names it (one of our clones is its shared clone, D-797).
-    Unchanged on an engine without customer
-    workspaces. A tenant whose workspace is not active is refused: nothing of a client's is
-    created in our developer workspace, except a FREE-TRIAL account's agent (D-697), which
-    has no workspace until the account pays and calls from the shared trial number there.
-    Its first publish after payment recreates it in the client's own workspace."""
-    if not engine_has_workspaces(engine.name) or trial:
-        return config
-    workspace = await resolve_workspace(session, tenant_id)
-    if workspace is None:
-        raise workspace_not_provisioned()
-    from apps.api.agents.shared_clones import voice_in_workspace
-
-    return await voice_in_workspace(
-        session,
-        engine,
-        catalogue_voice=agent.get("engine_voice_id"),
-        config=config.model_copy(update={"engine_workspace": workspace}),
-        workspace=workspace,
-    )
-
-
-async def _studio_in_client_workspace(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    *,
-    tenant_id: UUID,
-    rate_key: str,
-    config: AgentConfig,
-    trial: bool,
-) -> None:
-    """A Studio voice speaks on our Cartesia key, switched on in the workspace the agent lives
-    in. Checked before the vendor write, because `PUT /agents/{id}/byok-voice` answers `409`
-    in a workspace not on its own keys, and re-read live on every Studio publish. A paying
-    client's workspace is switched on here, idempotently (D-717). A free-trial agent lives in
-    our developer workspace (D-697), which the operator's Studio ready switches on (D-727); a
-    trial publish only verifies it."""
-    if rate_key != BYOK_VOICE_RATE_KEY or not isinstance(engine, HostsVoices):
-        return
-    if trial:
-        from apps.api.agents.studio_voices import require_developer_studio
-
-        await require_developer_studio(engine)
-        return
-    if config.engine_workspace is None:
-        raise workspace_not_provisioned()
-    from apps.api.agents.studio_voices import ensure_studio_in
-
-    await ensure_studio_in(session, engine, tenant_id=tenant_id, workspace=config.engine_workspace)
-
-
-def own_model_unpriced() -> ProblemError:
-    return ProblemError(
-        kind="business_rule",
-        code="own_model_minute_unpriced",
-        title="This voice has not been priced yet",
-        detail="Calls on this voice with this account's language model have no price yet, so "
-        "the agent was not published.",
-        remediation="Choose another voice, or contact us.",
-    )
-
-
-async def _own_model_in_workspace(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    *,
-    tenant_id: UUID,
-    rate_key: EngineRateKey,
-    config: AgentConfig,
-) -> tuple[AgentConfig, EngineRateKey]:
-    """An agent on OUR model (D-764) answers on our Google key in the workspace it lives in,
-    checked before the vendor write, because the agent's `byok` scope is refused with `409`
-    in a workspace without the key (bring-your-own-keys.md:92-97). A paying client's own
-    workspace is switched on here and read back; our developer workspace, where a free-trial
-    agent lives (D-697), is only verified (D-834), as a trial Studio publish verifies our
-    Cartesia key there (D-727). Its rate key moves to the own-voice-and-model minute on a
-    Studio voice, and must be attested (hard rule 7), a trial's minute too: the developer
-    workspace's calls are billed to our balance at the plan's rate (ThinnestAI email, 18 Oct
-    2026, item 3), so its cost is recorded like any other."""
+def _own_model_checked(engine: VoiceEngine, config: AgentConfig) -> AgentConfig:
+    """`config` with its model of our key checked before the vendor write: refused when our
+    key may not run it here (hard rule 7), dropped on an engine that speaks no voices of its
+    own and so runs no call on our model (the fake)."""
     if config.engine_own_model is None:
-        return config, rate_key
+        return config
     if not isinstance(engine, HostsVoices):
-        return config.model_copy(update={"engine_own_model": None}), rate_key
+        return config.model_copy(update={"engine_own_model": None})
     refuse_unofferable_own_model(config.engine_own_model)
-    own_rate = own_model_rate_key(rate_key)
-    if own_rate != rate_key and own_rate not in await attested_rate_keys(
-        session, engine=engine.name, at=datetime.now(UTC)
-    ):
-        raise own_model_unpriced()
-    if engine.name in OWN_KEY_ENGINES:
-        # Our keys travel with the call, so there is no workspace to switch on or read back.
-        return config, own_rate
-    if config.engine_workspace is None:
-        state = await require_developer_own_model(engine)
-    else:
-        state = await ensure_own_model_in(
-            session, engine, tenant_id=tenant_id, workspace=config.engine_workspace
-        )
-    if own_rate != rate_key:
-        # A Studio agent on our model names `llm_voice`, which the vendor refuses unless the
-        # workspace holds BOTH keys verified (bring-your-own-keys.md:92-97). The Cartesia key
-        # was switched on and read back just before (`_studio_in_client_workspace`); this
-        # last read must still show it beside the Google key, so the agent write never names
-        # a scope the workspace cannot run.
-        from apps.api.agents.hosted_voices import own_voice_key_ready
-        from apps.api.agents.studio_voices import studio_account_not_ready
-
-        if not own_voice_key_ready(state):
-            log.warning(
-                "own_model_studio_voice_key_not_ready",
-                extra={"tenant_id": str(tenant_id), "scope": state.scope},
-            )
-            raise studio_account_not_ready()
-    return config, own_rate
+    return config
 
 
 def _on_another_engine(ref: str | None) -> bool:
@@ -3083,67 +2827,11 @@ def _on_another_engine(ref: str | None) -> bool:
     return bool(ref) and engine_of_handle(str(ref), selected=selected) != acting_engine_name()
 
 
-def _moves_workspace(existing_ref: str | None, config: AgentConfig) -> bool:
-    """Does the vendor agent behind `existing_ref` live outside the workspace `config` is for?
-    An agent cannot move between workspaces, so it is recreated in the right one."""
-    return (
-        bool(existing_ref)
-        and config.engine_workspace is not None
-        and scope_of(existing_ref) != config.engine_workspace
-    )
-
-
-async def _after_workspace_move(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, old_ref: str
-) -> None:
-    """The agent now answers from its client's own workspace under a new vendor id. In the
-    publish's transaction, before its knowledge converges:
-
-    * the claims on the OLD agent's knowledge copies leave the agent, so the D-689 catch-up
-      this publish runs attaches every live source to the new one. Kept as the test copy
-      (below), the old agent keeps its copies and they become the copy's claims (D-964);
-      otherwise they go — those copies are deleted with the old agent (`DELETE /agents/{id}`
-      "takes the agent's knowledge with it", agents.md:82). An experiment arm's claims are
-      its own vendor agent's and go when that arm moves (`publish_variant`);
-    * the old agent's deletion is owed through the outbox, so it runs only after this
-      transaction commits. Its route stays active until then, so a late delivery for a call
-      it took before the move still verifies; the retire job switches it off.
-    """
-    log.warning("engine_agent_moved_to_client_workspace", extra={"agent_id": str(agent_id)})
-    params = {"aid": agent_id, "tid": tenant_id}
-    if scope_of(old_ref) is None and not await _has_any_number(session, agent_id=agent_id):
-        # FOUNDER OPTION A (D-859): the developer-workspace copy stays, so the owner's test
-        # calls can ring through the shared trial line until the client has its own number;
-        # its route stays active so those calls report back. The hourly sweep retires it
-        # once the client has a number or it sits unused (`workers/agent_moves`). Recorded
-        # first, so a copy it replaces has released its claims before these become the
-        # copy's. `updated_at` is left alone: it orders which digest is a source's newest.
-        await _record_test_copy(session, None, tenant_id=tenant_id, agent_id=agent_id, ref=old_ref)
-        await session.execute(
-            text(
-                "UPDATE engine_kb_routes SET test_copy = true WHERE agent_id = :aid "
-                "AND tenant_id = :tid AND variant_id IS NULL AND NOT test_copy "
-                "AND inbound_line_id IS NULL AND campaign_id IS NULL"
-            ),
-            params,
-        )
-        return
-    await session.execute(
-        text(
-            "DELETE FROM engine_kb_routes WHERE agent_id = :aid AND tenant_id = :tid "
-            "AND variant_id IS NULL AND NOT test_copy AND inbound_line_id IS NULL "
-            "AND campaign_id IS NULL"
-        ),
-        params,
-    )
-    await retire_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=old_ref)
-
-
 async def retire_engine_agent(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, ref: str
 ) -> None:
     """Owe the deletion of a vendor agent this agent no longer answers through, after the
-    caller's transaction commits (`workers/engine_workspaces.retire_moved_engine_agent`, which
+    caller's transaction commits (`RETIRE_MOVED_AGENT_JOB`, which
     waits out a live call). Keyed by the handle, so owing it twice queues it once."""
     from apps.api.reliability.service import enqueue_outbox_once
 
@@ -3201,15 +2889,11 @@ async def hand_over_engine_agent(
     )
 
 
-def _refuse_adoption(adopt_ref: str, *, held: str | None, config: AgentConfig) -> None:
+def _refuse_adoption(adopt_ref: str, *, held: str | None) -> None:
     """A holder may adopt the agent's engine agent only while it holds none of its own (or
-    already holds that one), and only in the workspace its config is for: an agent cannot
-    move between workspaces, and recreating it would unbind the numbers it answers."""
-    if (
-        held not in (None, adopt_ref)
-        or _moves_workspace(adopt_ref, config)
-        or _on_another_engine(adopt_ref)
-    ):
+    already holds that one), and only on the engine being acted on: recreating it would unbind
+    the numbers it answers."""
+    if held not in (None, adopt_ref) or _on_another_engine(adopt_ref):
         raise ProblemError.conflict(
             "engine_agent_not_adoptable",
             "This setup cannot take over its agent's calling setup.",
@@ -3217,23 +2901,8 @@ def _refuse_adoption(adopt_ref: str, *, held: str | None, config: AgentConfig) -
         )
 
 
-async def _has_any_number(session: AsyncSession, *, agent_id: UUID) -> bool:
-    """Is any number of the client's attached to this agent, in any workspace?"""
-    return bool(
-        (
-            await session.execute(
-                text(
-                    "SELECT EXISTS (SELECT 1 FROM phone_numbers WHERE agent_id = :aid "
-                    "AND released_at IS NULL)"
-                ),
-                {"aid": agent_id},
-            )
-        ).scalar()
-    )
-
-
 async def test_copy_ref(session: AsyncSession, agent_id: UUID) -> str | None:
-    """The agent's developer-workspace test copy (D-859, option A), if it has one."""
+    """The agent's test copy (D-859, option A), if it has one."""
     value = (
         await session.execute(
             text("SELECT engine_agent_ref FROM agent_test_copies WHERE agent_id = :aid"),
@@ -3270,8 +2939,7 @@ async def _record_published(
     """Stamp `ref`'s route with what this publish sent (`engine/publish_view.publish_digest`),
     in the publish's transaction, so a publish that rolls back leaves the last one standing.
 
-    `config` is the holder's config as composed, before the workspace placement swaps in that
-    workspace's id for the same voice: the admin screen digests `line_config` /
+    `config` is the holder's config as composed: the admin screen digests `line_config` /
     `campaign_config` and the rest the same way, and the two must be like for like. The
     vendor already holds this publish, so a config the view cannot render is logged and the
     previous record cleared rather than failing it; the screen then reads "not recorded"."""
@@ -3351,13 +3019,10 @@ async def _record_test_copy(
         await retire_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=previous)
 
 
-async def retire_developer_workspace_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """Owe the deletion of every agent this closing account still has in OUR account at an
-    engine, whichever engine made it: on ThinnestAI the developer workspace's (D-697), a
-    free-trial account's agents and any made before D-693. The
-    account's own workspace is offboarded whole (`queue_workspace_offboarding`); these are
-    not in it, so without this they would stay at the vendor. Through the same outbox job a
-    move uses, which waits while a call is connected. In the caller's transaction."""
+async def retire_closing_account_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
+    """Owe the deletion of every engine agent this closing account still has in OUR account at
+    an engine, whichever engine made it; without this they would stay at the vendor. Through
+    the outbox job that waits while a call is connected. In the caller's transaction."""
     from apps.api.reliability.service import enqueue_outbox
 
     routes = (
@@ -3371,9 +3036,9 @@ async def retire_developer_workspace_agents(session: AsyncSession, *, tenant_id:
     ).all()
     owed = 0
     for ref, agent_id, engine in routes:
-        # An engine with no workspaces keeps every client's agents in our one account, so a
-        # closing client's go one by one from there too; the fake has nothing to clean.
-        if engine == "fake" or scope_of(str(ref)) is not None:
+        # Every client's agents are in our one account, so a closing client's go one by one;
+        # the fake has nothing to clean, and the retired engine's reach no vendor.
+        if engine == "fake" or is_retired_handle(str(ref), selected=get_settings().engine):
             continue
         await enqueue_outbox(
             session,
@@ -3382,24 +3047,6 @@ async def retire_developer_workspace_agents(session: AsyncSession, *, tenant_id:
         )
         owed += 1
     return owed
-
-
-async def _resync_agent_numbers(session: AsyncSession, *, agent_id: UUID) -> None:
-    """Point every number bound to a recreated agent at its new vendor id. A number in the
-    agent's new workspace now answers it; a number left in the platform account cannot."""
-    from apps.api.campaigns.engine_numbers import sync_number_attachment
-
-    numbers = (
-        await session.execute(
-            text(
-                "SELECT id FROM phone_numbers WHERE agent_id = :aid AND released_at IS NULL "
-                "ORDER BY created_at, id"
-            ),
-            {"aid": agent_id},
-        )
-    ).scalars()
-    for number_id in list(numbers):
-        await sync_number_attachment(session, number_id=UUID(str(number_id)))
 
 
 #: The publish refusal while another transaction is changing the tenant's knowledge.
@@ -3547,7 +3194,6 @@ async def publish_agent(
     onto_test_copy: Literal[True],
     business_only: bool = ...,
     first_publish: bool = ...,
-    in_client: bool = ...,
     for_chat: bool = ...,
 ) -> str:
     """Typing only: a test copy is always made, so its handle is always returned."""
@@ -3563,7 +3209,6 @@ async def publish_agent(
     onto_test_copy: bool = ...,
     business_only: bool = ...,
     first_publish: bool = ...,
-    in_client: bool = ...,
     for_chat: bool = ...,
 ) -> str | None:
     """Typing only: None for an agent published without an engine agent of its own."""
@@ -3579,7 +3224,6 @@ async def publish_agent(
     onto_test_copy: bool = False,
     business_only: bool = False,
     first_publish: bool = False,
-    in_client: bool = False,
     for_chat: bool = False,
 ) -> str | None:
     """Create or update the agent on the engine, VERIFY it, then record the mapping.
@@ -3595,22 +3239,12 @@ async def publish_agent(
     republished as live whatever this says, so no caller can unbind a working line with it.
 
     `onto_test_copy=True` (D-859, founder option A) publishes the same config onto the
-    agent's TEST COPY in our developer workspace instead (`agent_test_copies`), made again if
-    it is gone: the engine agent a paying client's test call rings through on the shared trial
-    line before the client has a number. With `business_only` the copy is published as "Just
-    the business" (`agents/business_only`): the company training and knowledge and no job's
+    agent's TEST COPY instead (`agent_test_copies`), made again if it is gone: the engine agent
+    a paying client's test call rings through when the agent cannot ring itself. With
+    `business_only` the copy is published as "Just the business" (`agents/business_only`): the
+    company training and knowledge and no job's
     script, which the agent page's chat and test calls try. The agent's own row, numbers,
-    status and arms are not touched; the copy gets its route, results webhook, facts
-    document, in-call actions and the client's published knowledge as its own claimed copies
-    (D-964). A copy holding knowledge no claim names (kept by a move before D-964) is
-    replaced by a new one.
-
-    `in_client` (with `onto_test_copy`, D-1020) makes the copy in the client's own workspace
-    instead, for a paying account's test call from its own number: the platform places a call
-    only from a number in the calling agent's workspace. A new copy there takes one of the
-    workspace's few engine agents, so it is refused `engine_agent_allowance_full` when none is
-    free. A copy found in the other workspace than the one asked for is made again in the
-    right one and the old one retired, so one agent never has two.
+    status and arms are not touched; the copy gets its route, rate key and in-call actions.
 
     `for_chat` (with `onto_test_copy`) says the copy is refreshed for a typed chat, which
     places no call, so the agreements are not asked of it (D-1116). The next test call through
@@ -3768,11 +3402,6 @@ async def publish_agent(
     # A FREE-TRIAL ACCOUNT'S AGENT PLACES TEST CALLS AND ANSWERS NOTHING (D-697): it has no
     # number until it pays, so an answer-only agent is refused with the step that unlocks it.
     trial_account = await restricting_trial(session, tenant_id=tenant_id) is not None
-    # A trial's agent and a paying client's test copy are made in our developer workspace,
-    # except a copy for a test call from the client's own number (D-1020).
-    if in_client and (not onto_test_copy or trial_account):
-        raise ValueError("in_client is for a paying account's test copy only")
-    in_developer = trial_account or (onto_test_copy and not in_client)
     takes_calls = (take_calls or agent["status"] == "live") and not onto_test_copy
     if trial_account and takes_calls and agent["direction"] == "inbound":
         await refuse_on_trial(session, tenant_id=tenant_id, locked="inbound")
@@ -3830,8 +3459,8 @@ async def publish_agent(
         agent = await business_row(session, tenant_id=tenant_id, agent=agent)
     # An agent already ready (live or paused) with no engine agent of its own stays without
     # one (D-1019), whatever `agents_hold_engine_agent` says: a settings save on it republishes
-    # its lines and campaigns, and must not take one of the client's few workspace slots
-    # by creating an engine agent nobody asked for. While the setting is on, a first publish
+    # its lines and campaigns, and must not create an engine agent nobody asked for. While the
+    # setting is on, a first publish
     # of a draft (`first_publish`: a caller that moved the agent out of draft in this
     # transaction says so) still creates one; once it is off, nothing does.
     holds_none = (
@@ -3851,9 +3480,8 @@ async def publish_agent(
         agent = cast(AgentRow, {**dict(agent), "prompt": f"{agent['name']}."})
     config = _to_config(tenant_id, agent, engine=engine, handoff=handoff)
     if onto_test_copy:
-        # A test copy can sit in the same workspace as the agent's own engine agent (the
-        # client's, or ours for an agent made before D-693): its own find-by-name tag, or
-        # making the copy would find the agent's and write over it.
+        # A test copy sits in the same account as the agent's own engine agent: its own
+        # find-by-name tag, or making the copy would find the agent's and write over it.
         config = config.model_copy(update={"holder": "test_copy"})
     # The ACTIONS feature: attach this agent's during-call tools to the config the adapter
     # renders, so publish is where a tool change reaches live calls (the "Apply to live
@@ -3885,22 +3513,10 @@ async def publish_agent(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
 
-    config = await _in_client_workspace(
-        session, engine, tenant_id=tenant_id, agent=agent, config=config, trial=in_developer
-    )
-    await _studio_in_client_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config, trial=in_developer
-    )
-    config, rate_key = await _own_model_in_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config
-    )
+    config = _own_model_checked(engine, config)
     existing_ref = (
         await test_copy_ref(session, agent_id) if onto_test_copy else agent["engine_agent_ref"]
     )
-    # AN AGENT MADE IN OUR DEVELOPER WORKSPACE BEFORE D-693 is recreated in its client's own
-    # workspace on this publish, under a new vendor id. The old one keeps answering until
-    # this transaction commits, and is deleted only after (`_after_workspace_move`).
-    moved_from: str | None = None
     # AN AGENT MADE ON ANOTHER ENGINE (D-1097) is made again on this one, or put back on the
     # engine agent it left here before. The other engine's keeps answering until this
     # transaction commits, and after it while it has a call or a number.
@@ -3912,23 +3528,13 @@ async def publish_agent(
             if onto_test_copy
             else await kept_ref(session, engine=acting_engine_name(), like=existing_ref)
         )
-    if isinstance(existing_ref, str) and _moves_workspace(existing_ref, config):
-        moved_from, existing_ref = existing_ref, None
     if (
         onto_test_copy
         and existing_ref
-        and (
-            # A client-workspace copy cannot ring from the shared test line, which is ours.
-            (in_developer and scope_of(existing_ref) is not None)
-            or await _copy_needs_replacing(session, engine, agent_id=agent_id, ref=existing_ref)
-        )
+        and await _copy_needs_replacing(session, engine, agent_id=agent_id, ref=existing_ref)
     ):
         # Made afresh below; `_record_test_copy` retires the old one.
         existing_ref = None
-    if onto_test_copy and in_client and not existing_ref:
-        await _refuse_if_allowance_full(
-            session, tenant_id=tenant_id, workspace=config.engine_workspace, context="test_call"
-        )
     if holds_none:
         # An agent holding no engine agent of its own (D-1019). `live` is still only written
         # here: what callers reach is its lines' and campaigns' engine agents, each read back
@@ -3977,13 +3583,6 @@ async def publish_agent(
             if not ((onto_test_copy or left is not None) and _vendor_says_gone(gone)):
                 raise
             created = True
-            if in_developer:
-                with trial_agent_in_developer_workspace():
-                    ref = await engine.create_agent(config)
-            else:
-                ref = await engine.create_agent(config)
-    elif in_developer:
-        with trial_agent_in_developer_workspace():
             ref = await engine.create_agent(config)
     else:
         ref = await engine.create_agent(config)
@@ -4032,23 +3631,8 @@ async def publish_agent(
                 business_only=business_only,
             )
             await _record_published(session, engine, ref=ref, config=composed)
-            await _ensure_results_webhook(
-                engine,
-                ref=ref,
-                agent_id=agent_id,
-                reclaim=False,
-                session=session,
-                rate_key=rate_key,
-                own_model=config.engine_own_model,
-            )
-            await _publish_business_facts(
-                engine,
-                session,
-                agent_id=agent_id,
-                ref=ref,
-                reclaim=False,
-                script=agent["prompt"],
-                test_copy=True,
+            await _record_rate_key(
+                engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
             )
             await _ensure_in_call_actions(
                 engine, session, agent_id=agent_id, ref=ref, reclaim=False
@@ -4132,25 +3716,12 @@ async def publish_agent(
             {"engine": engine.name, "ref": ref, "tid": tenant_id, "aid": agent_id},
         )
         await _record_published(session, engine, ref=ref, config=composed)
-        if moved_from is not None:
-            await _after_workspace_move(
-                session, tenant_id=tenant_id, agent_id=agent_id, old_ref=moved_from
-            )
         if left is not None:
             await leave_engine_agent(
                 session, tenant_id=tenant_id, agent_id=agent_id, ref=left, now_on=engine
             )
-        await _ensure_results_webhook(
-            engine,
-            ref=ref,
-            agent_id=agent_id,
-            reclaim=False,
-            session=session,
-            rate_key=rate_key,
-            own_model=config.engine_own_model,
-        )
-        await _publish_business_facts(
-            engine, session, agent_id=agent_id, ref=ref, reclaim=False, script=agent["prompt"]
+        await _record_rate_key(
+            engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
         )
         await _ensure_in_call_actions(
             engine,
@@ -4159,8 +3730,6 @@ async def publish_agent(
             ref=ref,
             reclaim=False,
         )
-        if moved_from is not None:
-            await _resync_agent_numbers(session, agent_id=agent_id)
         # THE INBOUND HALF OF PUBLISHING (D-420). Publishing is "make the engine hold what our
         # database says", and until now that covered the agent and stopped short of the one
         # fact that decides whether a client's number rings anything at all. It runs AFTER the
@@ -4326,59 +3895,16 @@ _VARIANT_CONFIG_SQL = (
 )
 
 
-def _steps_for(
-    engine: VoiceEngine, agent: AgentRow, body: str, *, handoff: HandoffSpec | None
-) -> tuple[tuple[NativeStep, ...], str]:
-    """The script's stages as the engine's own steps, and the body without the same outline.
-
-    Only on an engine with a native step list (ThinnestAI, `HostedAgentLimits.native_steps`)
-    and only for a structured script whose stages fit it; anything else keeps its outline in
-    the instructions and sends no steps, so the model never reads the outline twice.
-    """
-    structured = agent.get("structured_script")
-    if not hosted_agent_limits(engine).native_steps or not structured:
-        return (), body
-    try:
-        script = CallScript.model_validate(structured)
-    except ValidationError:
-        log.warning("structured_script_unreadable", extra={"agent_id": str(agent["id"])})
-        return (), body
-    # A "hand over" or "call back" branch becomes what this account can do right now.
-    can = Capabilities(
-        call_backs=bool(agent.get("callbacks_offered", True)) and not call_backs_withheld(body),
-        hand_over=handoff is not None,
-    )
-    steps = native_steps(script, can=can, languages=_call_languages(agent))
-    return (steps, without_outline(body)) if steps else ((), body)
-
-
-def _script_for(engine: VoiceEngine, body: str) -> str:
-    """The script as `engine` holds it: without the [T0 FACTS] block where the engine keeps
-    the business facts in its knowledge base (`agents/engine_facts.py`), unchanged otherwise."""
-    return without_block(body) if hosted_agent_limits(engine).facts_in_knowledge else body
-
-
 def _engine_choice(agent: AgentRow, *, engine: VoiceEngine) -> tuple[str | None, str | None]:
     """The engine-catalogue voice and model, each only on a leg the engine dictates.
 
     On a leg that is ours the engine takes our catalogue's ids (`_model_legs`), so a stored
-    engine-catalogue id is not sent there: it would name a voice or model in the wrong
-    vocabulary. `.get` because test fixtures build partial rows.
+    engine-catalogue id is not sent there: it would name a voice in the wrong vocabulary. No
+    engine of ours runs a model of its own catalogue: every call answers on our Google model
+    (`own_model_for`), so no engine model is ever asked for; a choice stored on the row stays
+    there. `.get` because test fixtures build partial rows.
     """
-    if byok_in_force(engine):
-        # The workspace's own keys run every leg; a stored catalogue choice is kept on the
-        # row and not sent (`Settings.thinnest_byok_enabled`).
-        return None, None
-    caps = engine.capabilities
-    model = None if caps.is_ours("llm") else agent.get("engine_model_id")
-    # A choice of OUR model (`byok:<id>`, D-764) is not one of the engine's models.
-    if own_model_of_choice(model) is not None:
-        model = None
-    if engine.name in OWN_KEY_ENGINES:
-        # Every call there answers on our own model (`own_model_for`), so a model chosen from
-        # ThinnestAI's list is not asked for. It stays on the row: going back finds it.
-        model = None
-    return (None if caps.is_ours("tts") else agent.get("engine_voice_id"), model)
+    return (None if engine.capabilities.is_ours("tts") else agent.get("engine_voice_id"), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -4396,32 +3922,18 @@ def _engine_voice_fields(agent: AgentRow, *, engine: VoiceEngine) -> _EngineVoic
     The stored voice is OUR catalogue id (`agents/hosted_voices.py`); what the engine is
     sent is its own voice id, in the slot its source takes — an engine voice as the agent's
     voice, a voice of our own key through the own-key voice route — and whether the agent
-    speaks on our own voice key at all (D-688). That switch is stated for EVERY agent on an
-    engine whose voice leg it dictates, not only for Studio ones: with the workspace on
-    voice-only BYOK, an agent that left it unsaid would speak Cartesia at the Studio rate.
-    Not sent while the whole workspace runs on its own keys (`byok_in_force`), where no
-    per-agent voice applies. An id that is not a hosted one is sent as nothing; publish
-    refuses it first (`engine_choice.require_engine_choice`).
+    speaks on our own voice key at all (D-688), stated for every agent on an engine whose voice
+    leg it dictates. An id that is not a hosted one is sent as nothing; publish refuses it
+    first (`engine_choice.require_engine_choice`).
     """
     voice, model = _engine_choice(agent, engine=engine)
     ref = parse_hosted_voice_id(voice)
-    states_key = not (byok_in_force(engine) or engine.capabilities.is_ours("tts"))
+    states_key = not engine.capabilities.is_ours("tts")
     own_voice_key = (ref is not None and ref.source == "byok") if states_key else None
     # OUR model (D-764): the agent's own choice of a Google model, else the console default.
-    # A free-trial agent gets it too (D-834): its publish verifies our developer workspace.
     own_model = (
         own_model_for(agent.get("engine_model_id")) if states_key and own_model_on(engine) else None
     )
-    # An agent on our model is answered by our key's model on calls whatever its `model`
-    # says (`byok` `llm`/`llm_voice`, bring-your-own-keys.md:72-75 in the 2026-10-19 mirror),
-    # so it is not sent the console's in-call default: that default is a vendor model for
-    # agents on the vendor's, and one the vendor later drops would refuse every publish
-    # (`model` "is not one we offer") for a field no call reads. Without our model, an agent
-    # that chose none gets the default, so a change of it reaches each agent at its next
-    # publish and never mid-call; it is checked when the setting is written
-    # (`engine_choice.assert_in_call_default_usable`).
-    if own_model is None:
-        model = model or in_call_default_model(engine, voice_id=voice)
     if ref is None:
         return _EngineVoiceFields(own_voice_key=own_voice_key, model_id=model, own_model=own_model)
     return _EngineVoiceFields(
@@ -4434,9 +3946,9 @@ def _engine_voice_fields(agent: AgentRow, *, engine: VoiceEngine) -> _EngineVoic
 
 
 def in_call_model(agent: AgentRow, *, engine: VoiceEngine) -> str | None:
-    """The language model a publish puts this agent on: our own model (D-764), else the
-    engine model it chose or the console's in-call default; None is the engine's own
-    default. The test loop reads it to judge with a model of another family."""
+    """The language model a publish puts this agent on: our own model (D-764); None on an
+    engine that runs no call on it (the fake). The test loop reads it to judge with a model of
+    another family."""
     fields = _engine_voice_fields(agent, engine=engine)
     return fields.own_model or fields.model_id
 
@@ -4486,7 +3998,7 @@ def _variant_config(
             "agent_id": str(variant_id),
             "name": f"{agent['name']} [variant {label}]",
             "speaker_name": str(agent["name"]),
-            "system_prompt": _script_for(engine, _arm_script(agent, body)),
+            "system_prompt": _arm_script(agent, body),
             # The arm's body keeps its own outline; the agent's steps are not the arm's.
             "script_steps": (),
             # THE ARM'S OWN AI SENTENCE, THROUGH THE AGENT'S OWN TOGGLES (D-163). A
@@ -4576,21 +4088,11 @@ async def publish_variant(
     rate_key = await engine_rate_key_for(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
-    config = await _in_client_workspace(
-        session, engine, tenant_id=tenant_id, agent=agent, config=config
-    )
-    await _studio_in_client_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config, trial=False
-    )
-    config, rate_key = await _own_model_in_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config
-    )
-    # An arm made in our developer workspace is recreated in the client's own, as its agent
-    # is (D-693); the old arm is deleted after this transaction commits.
+    config = _own_model_checked(engine, config)
+    # An arm made on another engine (D-1097) is made again on this one; the old arm is
+    # deleted after this transaction commits.
     moved_from: str | None = None
-    if existing_ref and (
-        _on_another_engine(existing_ref) or _moves_workspace(existing_ref, config)
-    ):
+    if existing_ref and _on_another_engine(existing_ref):
         moved_from, existing_ref = existing_ref, None
     if existing_ref:
         await engine.update_agent(existing_ref, config)
@@ -4646,8 +4148,7 @@ async def publish_variant(
     if moved_from is not None:
         from apps.api.reliability.service import enqueue_outbox
 
-        # The old arm's knowledge copies go with it (`_after_workspace_move`), so the
-        # catch-up below attaches every live source to the new one.
+        # The old arm's knowledge copies go with it.
         await session.execute(
             text("DELETE FROM engine_kb_routes WHERE variant_id = :vid AND tenant_id = :tid"),
             {"vid": variant_id, "tid": tenant_id},
@@ -4661,25 +4162,8 @@ async def publish_variant(
                 "old_ref": moved_from,
             },
         )
-    # An arm is its own vendor agent and its calls report through their own endpoint.
-    await _ensure_results_webhook(
-        engine,
-        ref=ref,
-        agent_id=agent_id,
-        reclaim=not existing_ref,
-        session=session,
-        rate_key=rate_key,
-        own_model=config.engine_own_model,
-    )
-    # The arm's own vendor agent holds the client's facts and published knowledge.
-    await _publish_business_facts(
-        engine,
-        session,
-        agent_id=agent_id,
-        ref=ref,
-        reclaim=not existing_ref,
-        script=_arm_script(agent, body),
-        variant_id=variant_id,
+    await _record_rate_key(
+        engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
     )
     await _ensure_in_call_actions(
         engine,
@@ -4819,8 +4303,8 @@ async def line_config(
     script: CallScript | None = None,
     training_gives_way: bool = True,
 ) -> AgentConfig:
-    """An inbound line's engine agent as our tables say it should be (D-997), before any
-    workspace placement: the agent's config over the line's script, named for the line, with
+    """An inbound line's engine agent as our tables say it should be (D-997): the agent's
+    config over the line's script, named for the line, with
     the agent's actions the line switches off left out. What `publish_line` writes, and what a
     knowledge attach on the line's ref re-sends, because an attach replaces the whole agent
     on the platform (`kb/service._publish_config`, D-488), as it does for an arm.
@@ -4892,26 +4376,17 @@ async def publish_line(
     line_id: UUID,
     test: bool = False,
     adopt_ref: str | None = None,
-    in_client: bool = False,
 ) -> str:
     """Create or update an inbound line's own engine agent (D-997): its agent's config, voice,
     settings, notices and the company training, over the line's script, with the agent's
     actions the line switches off left out. Read back like every publish, routed for intake
-    (`engine_agent_routes.inbound_line_id`), given its results webhook, the client's
-    knowledge and the in-call actions. A vendor agent this publish created and could not
-    finish is reclaimed.
+    (`engine_agent_routes.inbound_line_id`), given its rate key and the in-call actions. A
+    vendor agent this publish created and could not finish is reclaimed.
 
     `test=True` publishes it as a TEST HOLDER, for the owner's test call of a draft line
     (Phase 3b): the same engine agent, but `published_at` is left as it was, so a draft line
     stays a draft and no number is routed to it (`route_line_numbers` routes live lines only).
-    It is made in our developer workspace, where the shared test line rings (D-697, D-1018),
-    unless `in_client`: a paying account with a number of its own tests from that number
-    (D-1020), so the holder is made in the client's workspace, where the platform places calls
-    from its numbers. There it takes one of the workspace's few engine agents while it exists,
-    so a new one is refused `engine_agent_allowance_full` when none is free, and the caller
-    falls back to the developer workspace. Its first live publish keeps a client-workspace
-    holder in place and recreates a developer one there (`_moves_workspace`); the hourly
-    sweep retires a draft's holder once idle, wherever it is.
+    The hourly sweep retires a draft's holder once idle.
 
     The line's numbers are not touched here: `inbound/publish.put_line_live` attaches them
     after this commits, so a number never points at an agent the transaction rolled away.
@@ -4919,8 +4394,7 @@ async def publish_line(
     `adopt_ref` is the agent's own engine agent, taken over in place by a line that holds
     none (D-1019, `agents/engine_retirement`): updated to the line's config and name tag and
     read back like any publish, so the numbers it answers stay bound to the same object and
-    callers hear no gap. Never reclaimed on a failure, since it was not made here. A live
-    publish only: a test holder is made in our developer workspace."""
+    callers hear no gap. Never reclaimed on a failure, since it was not made here."""
     if not test:
         # A test holder answers no caller, so the maintenance message has nothing to lose.
         await _refuse_during_maintenance(session)
@@ -4965,42 +4439,20 @@ async def publish_line(
     if test:
         # A test holder rings the owner, so the agreements are asked as for a test copy.
         await assert_agreements_accepted(session, tenant_id=tenant_id)
-    in_developer = test and not in_client
     voice_choice, model_choice = _engine_choice(agent, engine=engine)
     rate_key = await engine_rate_key_for(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
-    config = await _in_client_workspace(
-        session, engine, tenant_id=tenant_id, agent=agent, config=config, trial=in_developer
-    )
-    await _studio_in_client_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config, trial=in_developer
-    )
-    config, rate_key = await _own_model_in_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config
-    )
+    config = _own_model_checked(engine, config)
     existing_ref: str | None = line.engine_agent_ref
     if adopt_ref is not None:
-        _refuse_adoption(adopt_ref, held=existing_ref, config=config)
+        _refuse_adoption(adopt_ref, held=existing_ref)
         existing_ref = adopt_ref
-    moved_from: str | None = None
     left: str | None = None
     if existing_ref and _on_another_engine(existing_ref):
         # The line's engine agent on the engine it is leaving (D-1097), as `publish_agent`'s.
         left = existing_ref
         existing_ref = await kept_ref(session, engine=acting_engine_name(), like=existing_ref)
-    if existing_ref and (
-        _moves_workspace(existing_ref, config)
-        or (in_developer and scope_of(existing_ref) is not None)
-    ):
-        moved_from, existing_ref = existing_ref, None
-    if existing_ref is None and not in_developer:
-        await _refuse_if_allowance_full(
-            session,
-            tenant_id=tenant_id,
-            workspace=config.engine_workspace,
-            context="test_call" if test else "line_live",
-        )
     if existing_ref:
         try:
             await engine.update_agent(existing_ref, config)
@@ -5026,20 +4478,7 @@ async def publish_line(
                 {"lid": line_id, "tid": tenant_id},
             )
             existing_ref = None
-            if not in_developer:
-                await _refuse_if_allowance_full(
-                    session,
-                    tenant_id=tenant_id,
-                    workspace=config.engine_workspace,
-                    context="test_call",
-                )
-    if existing_ref:
-        ref = existing_ref
-    elif in_developer:
-        with trial_agent_in_developer_workspace():
-            ref = await engine.create_agent(config)
-    else:
-        ref = await engine.create_agent(config)
+    ref = existing_ref or await engine.create_agent(config)
     # A line answers real callers, so it gets the agent's read-back: the notices, the
     # truthful answers and the script must be what the platform holds.
     verdict = await verify_publish(engine, ref, config)
@@ -5078,18 +4517,6 @@ async def publish_line(
         {"engine": engine.name, "ref": ref, "tid": tenant_id, "aid": agent_id, "lid": line_id},
     )
     await _record_published(session, engine, ref=ref, config=composed)
-    if moved_from is not None:
-        from apps.api.reliability.service import enqueue_outbox
-
-        await session.execute(
-            text("DELETE FROM engine_kb_routes WHERE inbound_line_id = :lid AND tenant_id = :tid"),
-            {"lid": line_id, "tid": tenant_id},
-        )
-        await enqueue_outbox(
-            session,
-            job=RETIRE_MOVED_AGENT_JOB,
-            payload={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "old_ref": moved_from},
-        )
     if left is not None:
         await leave_engine_agent(
             session,
@@ -5099,26 +4526,8 @@ async def publish_line(
             now_on=engine,
             line_id=line_id,
         )
-    await _ensure_results_webhook(
-        engine,
-        ref=ref,
-        agent_id=agent_id,
-        reclaim=not existing_ref,
-        session=session,
-        rate_key=rate_key,
-        own_model=config.engine_own_model,
-    )
-    await _publish_business_facts(
-        engine,
-        session,
-        agent_id=agent_id,
-        ref=ref,
-        reclaim=not existing_ref,
-        # The agent's applied body, whose [T0 FACTS] the line carries (`_line_agent_row`):
-        # the config's prompt has that block taken out where the engine keeps the facts in
-        # its knowledge (`_script_for`), so it would push no facts document at all.
-        script=agent["prompt"],
-        inbound_line_id=line_id,
+    await _record_rate_key(
+        engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
     )
     await _ensure_in_call_actions(
         engine, session, agent_id=agent_id, ref=ref, reclaim=not existing_ref
@@ -5145,10 +4554,6 @@ async def refresh_left_agent(
         config = await line_config(session, tenant_id=tenant_id, line_id=line_id, agent=agent)
     else:
         config = await _own_config(session, tenant_id=tenant_id, agent=agent)
-    in_developer = scope_of(ref) is None
-    config = await _in_client_workspace(
-        session, engine, tenant_id=tenant_id, agent=agent, config=config, trial=in_developer
-    )
     await engine.update_agent(ref, config)
     verdict = await verify_publish(engine, ref, config)
     if verdict.state == "not_applied":
@@ -5159,15 +4564,6 @@ async def refresh_left_agent(
             detail=verdict.detail,
             remediation="Callers still hear what they heard before. Try again.",
         )
-    await _publish_business_facts(
-        engine,
-        session,
-        agent_id=agent_id,
-        ref=ref,
-        reclaim=False,
-        script=agent["prompt"],
-        inbound_line_id=line_id,
-    )
     await _hold_line_if_silenced(session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref)
 
 
@@ -5281,8 +4677,8 @@ async def _republish_holder(
     return True
 
 
-#: How long after its last publish a test holder in a client's workspace is left to the call
-#: it was made for, before a Start or a line put live may take its place. The publish commits
+#: How long after its last publish a test holder is left to the call it was made for, before a Start
+#: or a line put live may take its place. The publish commits
 #: before the dial writes its call row, so for these seconds no live call can be seen on it.
 _GRACE_SECONDS: Final = "120"
 TEST_HOLDER_GRACE: Final = timedelta(seconds=int(_GRACE_SECONDS))
@@ -5331,9 +4727,9 @@ class CampaignDial:
 
     ref: str
     campaign_id: UUID
-    #: Made in our developer workspace for a test call on the shared trial line (D-697,
-    #: D-859); False for one in the client's own workspace, rung from the client's number.
-    developer: bool = False
+    #: A test call that rings from the shared test line (D-697, D-859, D-1018); False for one
+    #: rung from the client's own number.
+    shared_line: bool = False
     #: The number the campaign chose to call from (`campaigns.number_id`), carried by
     #: `dial_through` so a call-back or a person's call through the campaign presents the same
     #: caller id as its own calls. None for a campaign that chose none, and where the caller
@@ -5436,7 +4832,7 @@ async def campaign_agent_row(
         ),
     )
     # A campaign only places calls, whatever its voice answers; it answers no number, so it
-    # holds none of its own and calls out on one lent to it for each call (`dispatch_call`).
+    # holds none of its own and each call names the number it rings from (`dispatch_call`).
     held["direction"] = "outbound"
     held["has_phone_number"] = False
     if held["language_primary"] != agent["language_primary"]:
@@ -5490,8 +4886,8 @@ async def campaign_config(
     script: CallScript | None = None,
     training_gives_way: bool = True,
 ) -> AgentConfig:
-    """A campaign's engine agent as our tables say it should be (D-1003), before any
-    workspace placement: the agent's `_to_config` over `campaign_agent_row`, so every
+    """A campaign's engine agent as our tables say it should be (D-1003): the agent's
+    `_to_config` over `campaign_agent_row`, so every
     platform layer (hard rule 5, the confidentiality rule, the speech rules, the notices with
     the opening) and the company training compose exactly as on the agent, with the agent's
     during-call actions. What `publish_campaign_agent` writes, what the drift sweep and the
@@ -5519,135 +4915,6 @@ async def campaign_config(
             "speaker_name": str(agent["name"]),
             "action_tools": tools,
         },
-    )
-
-
-async def engine_agents_in_workspace(
-    session: AsyncSession, *, tenant_id: UUID, workspace: str
-) -> int:
-    """How many engine agents this client holds in its own workspace, counted from our routes:
-    every live holder (the agents', arms', lines', campaigns') and every one owed a deletion
-    that has not run, which the platform still counts. Read under the tenant's own id."""
-    refs = (
-        await session.execute(
-            text(
-                "SELECT engine_agent_ref FROM engine_agent_routes "
-                "WHERE tenant_id = :tid AND engine = :engine AND active"
-            ),
-            {"tid": tenant_id, "engine": get_engine().name},
-        )
-    ).scalars()
-    return sum(1 for ref in refs if scope_of(str(ref)) == workspace)
-
-
-async def _allowance_full(
-    session: AsyncSession, *, tenant_id: UUID, workspace: str | None, spare: int = 0
-) -> int | None:
-    """The limit, when a NEW engine agent cannot be made in this client's own workspace
-    because it holds as many as its plan allows; None when there is room or no such
-    workspace. ThinnestAI counts agents per workspace, 2 on pay-as-you-go and raised per
-    workspace on request (VENDOR-STATED 23 Oct 2026,
-    `docs/vendor/thinnest-relationship-2026-10-23.md:136-142`), so the limit is this client's
-    `workspace_agent_allowance`, never a constant; the platform's own refusal still maps to
-    `engine_agent_allowance_used` if the two ever disagree. `spare`: held setups the
-    attempt would give back first (`idle_test_holders_in`)."""
-    if workspace is None or not is_customer_workspace(workspace):
-        return None
-    limit = await workspace_agent_allowance(session, tenant_id)
-    held = await engine_agents_in_workspace(session, tenant_id=tenant_id, workspace=workspace)
-    if held - spare < limit:
-        return None
-    log.info(
-        "campaign_engine_agent_allowance_full",
-        extra={"tenant_id": str(tenant_id), "held": held, "limit": limit},
-    )
-    return limit
-
-
-async def _refuse_if_allowance_full(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    workspace: str | None,
-    context: AllowanceContext,
-) -> None:
-    """Refuse a new engine agent in a full workspace, naming what holds every setup. Start
-    and putting a line live first give back the test holders in the workspace that no test
-    call is on (`give_back_idle_test_holders`) and count again; a test call does not, since
-    it falls back to our developer workspace instead."""
-    refusal = await allowance_refusal(
-        session, tenant_id=tenant_id, workspace=workspace, context=context
-    )
-    if (
-        refusal is not None
-        and context != "test_call"
-        and workspace is not None
-        and await give_back_idle_test_holders(session, tenant_id=tenant_id, workspace=workspace)
-    ):
-        refusal = await allowance_refusal(
-            session, tenant_id=tenant_id, workspace=workspace, context=context
-        )
-    if refusal is not None:
-        raise refusal
-
-
-async def allowance_refusal(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    workspace: str | None,
-    context: AllowanceContext,
-) -> ProblemError | None:
-    """The refusal a new engine agent in this workspace would get, naming what holds every
-    setup; None when there is room. Returned rather than raised so a screen can say it before
-    the owner presses anything."""
-    limit = await _allowance_full(session, tenant_id=tenant_id, workspace=workspace)
-    if limit is None:
-        return None
-    assert workspace is not None  # `_allowance_full` answers None without one
-    holders = await slot_holders(
-        session, tenant_id=tenant_id, engine=get_engine().name, workspace=workspace
-    )
-    return ProblemError.business_rule(
-        ENGINE_AGENT_ALLOWANCE_FULL_RULE,
-        allowance_reason(limit, holders, context),
-        remediation=allowance_remediation(holders),
-        extensions=EngineAgentAllowanceFull(context=context, limit=limit, holders=holders),
-    )
-
-
-async def engine_agent_allowance_blocker(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
-) -> tuple[str, str, tuple[SlotHolder, ...]] | None:
-    """The launch gate's form of the pre-flight (D-1003): `(rule, reason, holders)` when Start
-    would have to make this campaign a new engine agent and the client's workspace has no
-    room. Test holders Start would give back count as room (`idle_test_holders_in`)."""
-    if not engine_has_workspaces(get_engine().name):
-        return None
-    ref = (
-        await session.execute(
-            text("SELECT engine_agent_ref FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
-        )
-    ).scalar_one_or_none()
-    workspace = await resolve_workspace(session, tenant_id)
-    if ref and scope_of(str(ref)) == workspace:
-        return None
-    spare = (
-        await idle_test_holders_in(session, workspace=workspace)
-        if workspace is not None and is_customer_workspace(workspace)
-        else 0
-    )
-    limit = await _allowance_full(session, tenant_id=tenant_id, workspace=workspace, spare=spare)
-    if limit is None:
-        return None
-    assert workspace is not None  # `_allowance_full` answers None without one
-    holders = await slot_holders(
-        session, tenant_id=tenant_id, engine=get_engine().name, workspace=workspace
-    )
-    return (
-        ENGINE_AGENT_ALLOWANCE_FULL_RULE,
-        f"{allowance_reason(limit, holders, 'start')} {allowance_remediation(holders)}",
-        tuple(holders),
     )
 
 
@@ -5689,25 +4956,17 @@ async def check_campaign_publishable(
     await _campaign_publishable(session, tenant_id=tenant_id, holder=holder)
 
 
-def _campaign_test_in_developer(holder: _CampaignHolder) -> bool:
-    """Whether a campaign's test holder is made in our developer workspace (D-1018) when the
+def _campaign_test_on_shared_line(holder: _CampaignHolder) -> bool:
+    """Whether a campaign's test call rings from the shared test line (D-1018) when the
     account does not test from its own number: always, unless the campaign is dialling or
-    paused. The client's own workspace allows only a few engine agents (`_allowance_full`);
-    ours allows 100 (VENDOR-STATED 23 Oct 2026, replies §28), the call rings from our shared
-    test line, and the hourly sweep retires it once idle (`workers/campaign_engine_agents`).
-    A paying account with a number of its own asks for the client's workspace instead
-    (`publish_campaign_agent(in_client=True)`, D-1020).
-
-    A running or paused campaign keeps its engine agent in the client's workspace: it is the
-    one its calls ring through, and moving it to ours for a test would leave the next dial
-    ringing an agent that cannot use the client's numbers. Its test rings through that same
-    engine agent from the client's own number, as its dials do, and needs no new one."""
+    paused. A running or paused campaign's test rings through the engine agent its calls ring
+    through, from the client's own number, as its dials do."""
     return holder.status not in CAMPAIGN_HOLDING_STATUSES
 
 
-async def campaign_test_in_developer(session: AsyncSession, *, campaign_id: UUID) -> bool:
-    """`publish_campaign_agent(test=True)`'s workspace decision, for the caller that dials."""
-    return _campaign_test_in_developer(await _campaign_holder(session, campaign_id))
+async def campaign_test_on_shared_line(session: AsyncSession, *, campaign_id: UUID) -> bool:
+    """`_campaign_test_on_shared_line` for the caller that dials."""
+    return _campaign_test_on_shared_line(await _campaign_holder(session, campaign_id))
 
 
 @publishes_where_it_works
@@ -5718,24 +4977,18 @@ async def publish_campaign_agent(
     campaign_id: UUID,
     test: bool = False,
     adopt_ref: str | None = None,
-    in_client: bool = False,
     require_holding: bool = False,
 ) -> str | None:
     """Create or update a campaign's own engine agent (D-1003): `campaign_config` read back
-    like every publish, routed for intake (`engine_agent_routes.campaign_id`), given its
-    results webhook, the client's knowledge and the in-call actions. A vendor agent this
-    publish created and could not finish is reclaimed. Never bound to a number: each dial
-    lends it one (`dispatch_call`), so the number's own answering agent is never touched.
+    like every publish, routed for intake (`engine_agent_routes.campaign_id`), given its rate
+    key and the in-call actions. A vendor agent this publish created and could not finish is
+    reclaimed. Never bound to a number: each dial names the number it rings from
+    (`dispatch_call`), so the number's own answering agent is never touched.
 
     `test=True` is the campaign's test call (`campaigns/engine_agent.campaign_test_dial`): the
     same engine agent, published whatever the campaign's state and even during maintenance,
-    since it answers no caller. Unless the campaign is running or paused it is made in our
-    developer workspace, where the shared trial line rings (D-697, D-1018,
-    `_campaign_test_in_developer`), except with `in_client`: a paying account with a number of
-    its own tests from that number (D-1020), so the holder is made in the client's workspace,
-    refused `engine_agent_allowance_full` when no engine agent is free there, which the caller
-    answers by falling back to ours. A holder in the wrong workspace for this publish is
-    recreated in the right one (`_moves_workspace`), and the old one is retired.
+    since it answers no caller. Which number the test rings from is the dial's
+    (`_campaign_test_on_shared_line`).
 
     `adopt_ref` is the agent's own engine agent, taken over in place by a running campaign
     that dials through it and holds none of its own (D-1019, `agents/engine_retirement`), as
@@ -5747,9 +5000,7 @@ async def publish_campaign_agent(
     engine agent was given back in between is not handed a new one.
 
     The tenant's knowledge lock is taken first and then the campaign row, as `publish_line`
-    takes them: the row lock keeps two Starts of one campaign from making two engine agents,
-    and the tenant lock keeps a Start, another campaign's and a line put live from each
-    counting the same free setup in the workspace and all making one."""
+    takes them: the row lock keeps two Starts of one campaign from making two engine agents."""
     if not test:
         await _refuse_during_maintenance(session)
     # Imported here: `kb.service` imports `agents.t0`, which imports this module.
@@ -5769,40 +5020,20 @@ async def publish_campaign_agent(
     if test:
         # A test holder rings the owner, so the agreements are asked as for a test copy.
         await assert_agreements_accepted(session, tenant_id=tenant_id)
-    in_developer = test and not in_client and _campaign_test_in_developer(holder)
     voice_choice, model_choice = _engine_choice(agent, engine=engine)
     rate_key = await engine_rate_key_for(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
-    config = await _in_client_workspace(
-        session, engine, tenant_id=tenant_id, agent=agent, config=config, trial=in_developer
-    )
-    await _studio_in_client_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config, trial=in_developer
-    )
-    config, rate_key = await _own_model_in_workspace(
-        session, engine, tenant_id=tenant_id, rate_key=rate_key, config=config
-    )
+    config = _own_model_checked(engine, config)
     existing_ref = holder.engine_agent_ref
     if adopt_ref is not None:
-        _refuse_adoption(adopt_ref, held=existing_ref, config=config)
+        _refuse_adoption(adopt_ref, held=existing_ref)
         existing_ref = adopt_ref
     moved_from: str | None = None
-    if existing_ref and (
-        _on_another_engine(existing_ref)
-        or _moves_workspace(existing_ref, config)
-        or (in_developer and scope_of(existing_ref) is not None)
-    ):
-        # A campaign answers no number, so nothing has to stay behind on the engine or
-        # workspace it leaves once its last call has ended.
+    if existing_ref and _on_another_engine(existing_ref):
+        # A campaign answers no number, so nothing has to stay behind on the engine it leaves
+        # once its last call has ended.
         moved_from, existing_ref = existing_ref, None
-    if existing_ref is None:
-        await _refuse_if_allowance_full(
-            session,
-            tenant_id=tenant_id,
-            workspace=config.engine_workspace,
-            context="test_call" if test else "start",
-        )
     if existing_ref:
         try:
             await engine.update_agent(existing_ref, config)
@@ -5830,19 +5061,7 @@ async def publish_campaign_agent(
                 {"cid": campaign_id, "tid": tenant_id},
             )
             existing_ref = None
-            await _refuse_if_allowance_full(
-                session,
-                tenant_id=tenant_id,
-                workspace=config.engine_workspace,
-                context="test_call" if test else "start",
-            )
-    if existing_ref:
-        ref = existing_ref
-    elif in_developer:
-        with trial_agent_in_developer_workspace():
-            ref = await engine.create_agent(config)
-    else:
-        ref = await engine.create_agent(config)
+    ref = existing_ref or await engine.create_agent(config)
     created = existing_ref is None
     # It speaks to real people with its own script and opening, so it gets the agent's
     # read-back: the notices, the truthful answers and the script must be what is held.
@@ -5914,24 +5133,8 @@ async def publish_campaign_agent(
                 ref=moved_from,
                 campaign_id=campaign_id,
             )
-        await _ensure_results_webhook(
-            engine,
-            ref=ref,
-            agent_id=holder.agent_id,
-            reclaim=False,
-            session=session,
-            rate_key=rate_key,
-            own_model=config.engine_own_model,
-        )
-        await _publish_business_facts(
-            engine,
-            session,
-            agent_id=holder.agent_id,
-            ref=ref,
-            reclaim=False,
-            # The agent's applied body, for `publish_line`'s reason.
-            script=agent["prompt"],
-            campaign_id=campaign_id,
+        await _record_rate_key(
+            engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
         )
         await _ensure_in_call_actions(
             engine, session, agent_id=holder.agent_id, ref=ref, reclaim=False
@@ -5997,8 +5200,8 @@ async def _owe_holder_deletion(
     ref: str,
     campaign_id: UUID | None = None,
 ) -> None:
-    """Owe the deletion of a campaign's, a draft line's or a client-workspace test copy's
-    engine agent through the outbox, which waits out a call still on it. Not
+    """Owe the deletion of a campaign's, a draft line's or a test copy's engine agent through the
+    outbox, which waits out a call still on it. Not
     `retire_engine_agent`'s once-per-ref key: a holder made again finds the same vendor agent
     by its name tag, and giving it back a second time must queue a second deletion; the job
     leaves alone one that is held again by then."""
@@ -6054,7 +5257,7 @@ async def retire_campaign_agent(
     """A campaign that has ended gives its engine agent back (D-1003): the campaign forgets
     it in this transaction, its knowledge claims go (the copies are deleted with the vendor
     agent), and the deletion is owed through the outbox, which waits out a call still on it
-    (`workers/engine_workspaces.retire_moved_engine_agent`). Its route stays active until then,
+    (`RETIRE_MOVED_AGENT_JOB`). Its route stays active until then,
     so the results of its last calls still land. Returns the retired ref, or None.
 
     With `idle_seconds` (the sweeps, `campaigns/engine_agent.give_back_unneeded`) it is
@@ -6199,7 +5402,7 @@ async def _holder_call_live(session: AsyncSession, ref: str) -> bool:
 async def _delete_holder_now(
     session: AsyncSession, engine: VoiceEngine, *, tenant_id: UUID, agent_id: UUID, ref: str
 ) -> bool:
-    """What `workers/engine_workspaces.retire_moved_engine_agent` does, now rather than after
+    """What the `RETIRE_MOVED_AGENT_JOB` job does, now rather than after
     commit, so the platform stops counting the engine agent before a new one is made in its
     place. False when a call is connected on it, when deleting it would delete a call we have
     not charged or copied yet, or when the platform would not delete it; the caller then owes
@@ -6251,141 +5454,11 @@ async def _delete_holder_now(
     return True
 
 
-#: Rows of this account holding a test holder in one workspace, matched on the handle's
-#: scope suffix (`<raw>@<org_…>`) so rows in other workspaces are never locked. Locked by
-#: `give_back_idle_test_holders` with SKIP LOCKED: a row someone holds is in use, and
-#: waiting on it from there could wait on its own caller.
-_IDLE_LINE_HOLDERS_IN_SQL: Final = (
-    "SELECT id, agent_id, engine_agent_ref FROM inbound_lines "
-    f"WHERE {LINE_HOLDER_IDLE_WHERE} AND right(engine_agent_ref, :n) = :suffix ORDER BY id"
-)
-_IDLE_CAMPAIGN_HOLDERS_IN_SQL: Final = (
-    "SELECT id, agent_id, engine_agent_ref FROM campaigns "
-    f"WHERE {CAMPAIGN_AGENT_UNNEEDED_WHERE} AND right(engine_agent_ref, :n) = :suffix "
-    "ORDER BY id"
-)
-_IDLE_TEST_COPIES_IN_SQL: Final = (
-    "SELECT agent_id, engine_agent_ref FROM agent_test_copies "
-    "WHERE COALESCE(last_used_at, created_at) < now() - make_interval(secs => :idle) "
-    "AND right(engine_agent_ref, :n) = :suffix ORDER BY agent_id"
-)
-_SKIP_LOCKED: Final = " FOR UPDATE SKIP LOCKED"
-
-
-def _idle_holder_params(workspace: str) -> dict[str, Any]:
-    suffix = f"{SCOPE_SEPARATOR}{workspace}"
-    return {
-        "idle": TEST_HOLDER_GRACE.total_seconds(),
-        "holding": list(CAMPAIGN_HOLDING_STATUSES),
-        "suffix": suffix,
-        "n": len(suffix),
-    }
-
-
-async def idle_test_holders_in(session: AsyncSession, *, workspace: str) -> int:
-    """How many setups in `workspace` `give_back_idle_test_holders` would free now, read
-    without taking them: the launch check counts them as room, since Start frees them."""
-    from apps.api.agents.paid_test_calls import copy_call_live
-
-    params = _idle_holder_params(workspace)
-    count = 0
-    for sql in (_IDLE_LINE_HOLDERS_IN_SQL, _IDLE_CAMPAIGN_HOLDERS_IN_SQL):
-        for _id, _agent_id, ref in (await session.execute(text(sql), params)).all():
-            if scope_of(str(ref)) == workspace and not await _holder_call_live(session, str(ref)):
-                count += 1
-    for agent_id, ref in (await session.execute(text(_IDLE_TEST_COPIES_IN_SQL), params)).all():
-        if scope_of(str(ref)) == workspace and not await copy_call_live(
-            session, UUID(str(agent_id))
-        ):
-            count += 1
-    return count
-
-
-async def give_back_idle_test_holders(
-    session: AsyncSession, *, tenant_id: UUID, workspace: str
-) -> int:
-    """Free the calling setups a Start or a line put live needs (D-1020): every test holder
-    of a draft line or a campaign not started, and every agent test copy, held in this
-    client's `workspace`, not published for `TEST_HOLDER_GRACE` and with no call on it. Each
-    is detached and deleted at the platform at once, rather than the hour the sweep would
-    leave it: a test holder costs nothing to make again on the next test call, and a Start
-    refused for one is a campaign that does not dial.
-
-    In the caller's transaction, under the tenant knowledge lock and the row its publish
-    holds, so the recount that follows sees these gone and no other publish can count the
-    same freed setup. A transaction of its own would hold a third pooled connection under a
-    request's and the publish's (`scripts/check_session_nesting`). Rows another transaction
-    holds are skipped; the caller's own row never matches, since a publish asks for room only
-    when it holds no engine agent in this workspace.
-
-    The platform deletes are not undone if the caller's publish then fails and rolls the
-    detaches back: the rows name vendor agents that are gone, which every holder survives.
-    A draft line's or a campaign's test publish makes its holder again
-    (`_vendor_says_gone`), a test copy is replaced, and the next give-back or the hourly
-    sweep detaches them again (a delete of an absent agent succeeds). Returns how many."""
-    from apps.api.agents.paid_test_calls import copy_call_live
-    from apps.api.kb.service import release_test_copy_claims
-
-    engine = get_engine()
-    params = _idle_holder_params(workspace)
-    given = 0
-    for line_id, agent_id, ref in (
-        await session.execute(text(_IDLE_LINE_HOLDERS_IN_SQL + _SKIP_LOCKED), params)
-    ).all():
-        if scope_of(str(ref)) != workspace or await _holder_call_live(session, str(ref)):
-            continue
-        await _detach_line_holder(session, tenant_id=tenant_id, line_id=UUID(str(line_id)))
-        if not await _delete_holder_now(
-            session, engine, tenant_id=tenant_id, agent_id=UUID(str(agent_id)), ref=str(ref)
-        ):
-            await _owe_holder_deletion(
-                session, tenant_id=tenant_id, agent_id=UUID(str(agent_id)), ref=str(ref)
-            )
-        given += 1
-    for campaign_id, agent_id, ref in (
-        await session.execute(text(_IDLE_CAMPAIGN_HOLDERS_IN_SQL + _SKIP_LOCKED), params)
-    ).all():
-        if scope_of(str(ref)) != workspace or await _holder_call_live(session, str(ref)):
-            continue
-        await _detach_campaign_agent(
-            session, tenant_id=tenant_id, campaign_id=UUID(str(campaign_id)), ref=str(ref)
-        )
-        if not await _delete_holder_now(
-            session, engine, tenant_id=tenant_id, agent_id=UUID(str(agent_id)), ref=str(ref)
-        ):
-            await _owe_holder_deletion(
-                session,
-                tenant_id=tenant_id,
-                agent_id=UUID(str(agent_id)),
-                ref=str(ref),
-                campaign_id=UUID(str(campaign_id)),
-            )
-        given += 1
-    copies = await session.execute(text(_IDLE_TEST_COPIES_IN_SQL + _SKIP_LOCKED), params)
-    for agent_id, ref in copies.all():
-        agent = UUID(str(agent_id))
-        if scope_of(str(ref)) != workspace or await copy_call_live(session, agent):
-            continue
-        await session.execute(
-            text("DELETE FROM agent_test_copies WHERE agent_id = :aid AND engine_agent_ref = :ref"),
-            {"aid": agent, "ref": ref},
-        )
-        await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=agent)
-        if not await _delete_holder_now(
-            session, engine, tenant_id=tenant_id, agent_id=agent, ref=str(ref)
-        ):
-            await _owe_holder_deletion(session, tenant_id=tenant_id, agent_id=agent, ref=str(ref))
-        given += 1
-    if given:
-        log.info("idle_test_holders_given_back", extra={"tenant_id": str(tenant_id), "n": given})
-    return given
-
-
 async def retire_idle_client_test_copies(
     session: AsyncSession, *, tenant_id: UUID, idle_seconds: float
 ) -> int:
-    """Give back every test copy of this account's agents held in its own workspace and
-    unused for `idle_seconds` (D-1020), freeing the engine agent it holds there. The copy row
+    """Give back every test copy of this account's agents unused for `idle_seconds` (D-1020).
+    The copy row
     goes in this transaction, under its row lock with the idle test re-asked, so a test call
     that used it meanwhile keeps it and the next one makes a new copy rather than ringing one
     owed a deletion; the deletion itself is owed through the outbox, which waits out a call
@@ -6404,12 +5477,14 @@ async def retire_idle_client_test_copies(
     ).all()
     retired = 0
     for agent_id, ref in rows:
-        if scope_of(str(ref)) is None:
+        if is_retired_handle(str(ref), selected=get_settings().engine):
+            # The retired engine's copy reaches no vendor; `agent_test_copies` keeps it until
+            # the agent's next test makes a new one here.
             continue
         # `refresh_test_copy` republishes the copy under the agent row lock
         # (`publish_agent`) and stamps `last_used_at` only after the platform round trip, so
         # a copy whose agent row is held is being readied for a test call: skipped, never
-        # waited on, as `give_back_idle_test_holders` skips a row someone holds.
+        # waited on.
         in_use = (
             await session.execute(
                 text("SELECT 1 FROM agents WHERE id = :aid FOR UPDATE SKIP LOCKED"),
@@ -6440,8 +5515,8 @@ async def retire_idle_client_test_copies(
 #: The numbers an agent can place calls from: every number of its client (founder, 4 Nov
 #: 2026: a client's number serves all its agents), the agent's own first, and, when the
 #: engine presents only numbers it holds (`:carrier` set), held there and set up for
-#: outgoing calls. `agent_id` on a number is who ANSWERS it; another agent calls out on it
-#: by having it lent for the call (`_lend_client_number`). A caller id the dialling account
+#: outgoing calls. `agent_id` on a number is who ANSWERS it; any agent of the client may
+#: call out on it. A caller id the dialling account
 #: does not hold is one it cannot present, and a number bought for inbound only is not one
 #: to place calls from; `:carrier` is NULL on an engine with no such rule
 #: (`outbound_number_provider`). Read under the tenant's RLS, so only its own numbers.
@@ -6468,13 +5543,7 @@ NEEDS_A_NUMBER_RULES: Final = frozenset({NUMBER_NOT_ON_CARRIER_RULE, NUMBER_MISS
 
 #: How an operator may have typed a number provider's name into `phone_numbers.provider`,
 #: mapped to the name (`calevate_shared.carrier.NumberProvider`). Any other name records NULL.
-CARRIER_SPELLINGS: Final[dict[str, str]] = {
-    # A number rented and attached in ThinnestAI's console (migration a3d9e6f1c204).
-    "thinnest": "thinnest",
-    "thinnestai": "thinnest",
-    "thinnest.ai": "thinnest",
-    **{engine: engine for engine in OWN_KEY_ENGINES},
-}
+CARRIER_SPELLINGS: Final[dict[str, str]] = {engine: engine for engine in OWN_KEY_ENGINES}
 
 
 def carrier_of_provider(provider: str | None) -> str | None:
@@ -6501,8 +5570,8 @@ def outbound_number_provider() -> str | None:
     """The provider an outbound header must be recorded under, or None when unconstrained.
 
     The engine places the call on its own account, so only a number it holds can be
-    presented (`calevate_shared.carrier.ENGINE_NUMBER_PROVIDER`): on ThinnestAI, a ThinnestAI
-    number, and so on. None for an engine with no such rule (the fake).
+    presented (`calevate_shared.carrier.ENGINE_NUMBER_PROVIDER`). None for an engine with no
+    such rule (the fake).
     """
     return ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
 
@@ -6529,42 +5598,17 @@ class CallerLine:
 
     number_id: UUID
     e164: str
-    #: The agent answers it (or it was lent to it by its record): no lend is needed.
+    #: The dialling agent answers it.
     own: bool
     engine_number_ref: str | None
 
 
-async def caller_lines(
-    session: AsyncSession,
-    *,
-    agent_id: UUID,
-    dial_ref: str | None = None,
-    workspace: str | None = None,
-) -> list[CallerLine]:
-    """Every number this agent can place calls from, its own first, then oldest first.
-
-    On an engine that rings only from numbers it holds, a number in another workspace than
-    the agent's is left out: the platform cannot lend it across workspaces
-    (`engine_number_other_workspace`), so offering it only turns every dial into a refusal
-    (a Calevate-held number recorded for a client before it is moved into the client's own
-    workspace is exactly that). `dial_ref` is the engine agent the call rings through when
-    it is not the agent's own (an inbound line's test holder), whose workspace decides;
-    `workspace` names that workspace outright, for a holder not made yet (D-1020)."""
+async def caller_lines(session: AsyncSession, *, agent_id: UUID) -> list[CallerLine]:
+    """Every number this agent can place calls from, its own first, then oldest first."""
     carrier = outbound_number_provider()
     rows = (
         await session.execute(text(_AGENT_CALLER_ID_SQL), {"aid": agent_id, "carrier": carrier})
     ).all()
-    agent_scope: str | None = workspace
-    if carrier is not None and workspace is None:
-        agent_ref = (
-            dial_ref
-            or (
-                await session.execute(
-                    text("SELECT engine_agent_ref FROM agents WHERE id = :aid"), {"aid": agent_id}
-                )
-            ).scalar()
-        )
-        agent_scope = scope_of(str(agent_ref)) if agent_ref else None
     return [
         CallerLine(
             number_id=UUID(str(row[0])),
@@ -6573,7 +5617,6 @@ async def caller_lines(
             engine_number_ref=str(row[3]) if row[3] else None,
         )
         for row in rows
-        if carrier is None or not row[3] or scope_of(str(row[3])) == agent_scope
     ]
 
 
@@ -6642,12 +5685,12 @@ async def resolve_caller_id(
     * `number_id` (a campaign's chosen number) is presented when it is one of them
       (`_chosen_line`);
     * otherwise the agent's own number when it has exactly one;
-    * otherwise, with no number of its own, the client's oldest (lent for the call);
+    * otherwise, with no number of its own, the client's oldest;
     * otherwise, on an engine whose one account holds every client's numbers, the agent's
       oldest: naming none there rings from the account's default number, another client's;
-    * otherwise (several of its own and nothing chose) None: ThinnestAI then rings from the
-      agent's own line (`place-call.md:708-715,971-977`), which beats the old
-      `agent_caller_id_ambiguous` refusal — that guarded a 140/160 DLT class choice nobody
+    * otherwise (several of its own and nothing chose) None: the dial names no number, which
+      beats the old `agent_caller_id_ambiguous` refusal — that guarded a 140/160 DLT class choice
+      nobody
       makes since D-692, and refusing would stop every dial of a multi-number agent.
 
     Ids and counts in the log line, never a number (hard rule 6).
@@ -6660,7 +5703,7 @@ async def choose_caller_line(
     session: AsyncSession, *, agent_id: UUID, number_id: UUID | None = None
 ) -> CallerLine | None:
     """`resolve_caller_id`'s choice with what the dial needs to know about it. An agent with
-    no number of its own rings from its client's oldest one, lent to it for the call."""
+    no number of its own rings from its client's oldest one."""
     lines = await caller_lines(session, agent_id=agent_id)
     if number_id is not None:
         chosen = await _chosen_line(
@@ -6698,7 +5741,7 @@ async def presented_caller_ids(
     """The numbers a dial of this agent can present, for the calling-number declaration
     (D-941): the one `dispatch_call` would choose (`choose_caller_line`, `_campaign_caller`
     for a dial through a campaign's engine agent, `_holder_caller` for one through an inbound
-    line's), including a client number lent to an agent with none of its own; or, when it
+    line's), including a client number an agent with none of its own calls from; or, when it
     names none and the engine rings from the agent's own line, every number the agent holds.
     The agent's own numbers alone are the wrong set both ways: they refuse an agent that
     borrows a declared number, and pass a dial that presents an undeclared one. Empty when no
@@ -6751,7 +5794,7 @@ async def _refuse_undeclared_caller(
 ) -> None:
     """The declaration asked of the number this dial actually presents, at the one place it
     is known. `check_dispatch` asks it before the dial of the number its caller named (a
-    campaign's), so a number lent since the gate, or one chosen here when the caller named
+    campaign's), so a number chosen since the gate, or one chosen here when the caller named
     none, is caught here. Raised before the intent row, so nothing was seized."""
     if not enforcement_active():
         return
@@ -6778,10 +5821,9 @@ async def _holder_caller(
     line_number_ids: frozenset[UUID] = frozenset(),
 ) -> CallerLine | None:
     """The number a call through an inbound line's engine agent rings from, a test call or a
-    call-back alike: one the engine already routes to that holder needs no lend; otherwise
-    one of the line's own numbers (a draft line's, D-1020), else the client's first number in
-    the holder's workspace, lent to it for the call, as for an agent with no number."""
-    lines = await caller_lines(session, agent_id=agent_id, dial_ref=ref)
+    call-back alike: one the engine already routes to that holder; otherwise one of the line's
+    own numbers (a draft line's, D-1020), else the client's first number."""
+    lines = await caller_lines(session, agent_id=agent_id)
     routed = [line for line in lines if line.number_id in routed_number_ids]
     if routed:
         return replace(routed[0], own=True)
@@ -6791,10 +5833,9 @@ async def _holder_caller(
 
 
 async def _copy_caller(session: AsyncSession, *, agent_id: UUID, ref: str) -> CallerLine | None:
-    """The number a test call through the agent's client-workspace test copy rings from
-    (D-1020): the account's first number in the copy's workspace (`caller_lines`' order, the
-    agent's own first), always lent, since the copy answers no number."""
-    lines = await caller_lines(session, agent_id=agent_id, dial_ref=ref)
+    """The number a test call through the agent's test copy rings from (D-1020): the account's
+    first number (`caller_lines`' order, the agent's own first); the copy answers none."""
+    lines = await caller_lines(session, agent_id=agent_id)
     return replace(lines[0], own=False) if lines else None
 
 
@@ -6802,10 +5843,10 @@ async def _campaign_caller(
     session: AsyncSession, *, agent_id: UUID, number_id: UUID | None, ref: str
 ) -> CallerLine | None:
     """The number a campaign's call rings from (D-1003): the campaign's chosen one, else its
-    voice's own, else the client's oldest in the engine agent's workspace, and always as
-    borrowed (`own=False`), since the campaign's engine agent answers no number and holds none.
+    voice's own, else the client's oldest, and never as its own (`own=False`), since the
+    campaign's engine agent answers no number and holds none.
     A chosen number that is no longer one it can call from is refused, as for an agent."""
-    lines = await caller_lines(session, agent_id=agent_id, dial_ref=ref)
+    lines = await caller_lines(session, agent_id=agent_id)
     if number_id is not None:
         chosen = await _chosen_line(
             session,
@@ -6821,26 +5862,15 @@ async def _campaign_caller(
     return replace(first, own=False) if first is not None else None
 
 
-def _dial_origin(dial_ref: str, caller: CallerLine | None, *, trial: bool) -> DialOrigin:
-    """Where a dial through `dial_ref` from `caller` is placed, as the hold-offs scope it."""
-    return DialOrigin(
-        workspace=scope_of(dial_ref),
-        number_key=(
-            str(caller.number_id) if caller is not None else TRIAL_LINE_KEY if trial else None
-        ),
-    )
-
-
 async def campaign_dial_backoff_s(
     session: AsyncSession, *, agent_id: UUID, number_id: UUID | None, via: CampaignDial | None
 ) -> float:
     """Seconds left on the voice platform's hold-off that a campaign's next dial would be
-    refused under, for the origin `dispatch_call` derives (its workspace or its number, not
-    only the account); 0.0 when none holds it or the engine has no ceiling of its own.
+    refused under; 0.0 when none holds it, the engine has no ceiling of its own, or the
+    campaign's engine agent is a retired one no dial goes out on.
 
     `via` is the campaign's own engine agent, or None for a campaign dialling through its
-    agent's. A number the dial would refuse anyway (`CAMPAIGN_NUMBER_UNAVAILABLE_CODE`) reads
-    as no hold here: the dial refuses it under that rule, which says what to fix."""
+    agent's."""
     ref = (
         via.ref
         if via is not None
@@ -6850,24 +5880,18 @@ async def campaign_dial_backoff_s(
             )
         ).scalar_one_or_none()
     )
-    if not ref:
+    del number_id  # The hold-off is the engine account's, whichever number a dial uses.
+    issuer = engine_of_handle(str(ref), selected=get_settings().engine) if ref else None
+    if issuer is None:
         return 0.0
     # The engine the dial would go out on, which after a switch is the old one until the
     # campaign is moved (D-1097).
-    with on_engine(engine_of_handle(str(ref), selected=get_settings().engine)):
+    with on_engine(issuer):
         if engine_concurrency_cap() is None:
             return 0.0
         if await hold_is_on():
             return PROBE_INTERVAL_S
-        try:
-            caller = (
-                await _campaign_caller(session, agent_id=agent_id, number_id=number_id, ref=via.ref)
-                if via is not None
-                else await choose_caller_line(session, agent_id=agent_id, number_id=number_id)
-            )
-        except ProblemError:
-            return 0.0
-        return await dial_backoff_remaining_s(_dial_origin(str(ref), caller, trial=False))
+        return await dial_backoff_remaining_s()
 
 
 async def _assert_dialling_tenant_owns_the_session(
@@ -6926,21 +5950,20 @@ class LineTestDial:
 
     ref: str
     line_id: UUID
-    #: The line's numbers the engine already routes to `ref` (a live line's): a dial from one
-    #: needs no lend. Any other number of the client is lent to `ref` for the call.
+    #: The line's numbers the engine already routes to `ref` (a live line's).
     routed_number_ids: frozenset[UUID] = frozenset()
-    #: A draft line's test holder, made in our developer workspace (D-1018): the call rings
-    #: from the shared test line, never from the client's numbers.
-    developer: bool = False
-    #: A draft line's own numbers, none routed to it yet: its test from the client's
-    #: workspace (D-1020) rings from one of them, lent to the holder for the call.
+    #: A draft line's test that rings from the shared test line (D-1018), never from the
+    #: client's numbers.
+    shared_line: bool = False
+    #: A draft line's own numbers, none routed to it yet: a test from the client's own number
+    #: (D-1020) rings from one of them.
     line_number_ids: frozenset[UUID] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
 class CopyTestDial:
-    """A paying account's test call of an agent through its test copy in the CLIENT's
-    workspace (D-1020), rung from the client's own number lent to the copy for the call.
+    """A paying account's test call of an agent through its test copy (D-1020), rung from the
+    client's own number.
     Built only by `agents/trial_calls.place_trial_call`, always with an `OwnerTestDial`."""
 
     ref: str
@@ -6951,13 +5974,13 @@ class LineDial:
     """A call placed through a LIVE inbound line's engine agent (D-1019): a call-back, a call
     again or a lead call in the line's voice when no campaign holds the lead. The line's
     engine agent answers its numbers and may also place calls (D2), so the call rings from
-    one of those numbers unlent, or from another client number lent to it for the call. The
+    one of those numbers, or from another client number. The
     call row carries the line (`calls.inbound_line_id`), so a call-back of this call finds
     the same line. Built only by `agents/dial_through.dial_through`."""
 
     ref: str
     line_id: UUID
-    #: The line's numbers the engine already routes to `ref`: a dial from one needs no lend.
+    #: The line's numbers the engine already routes to `ref`.
     routed_number_ids: frozenset[UUID] = frozenset()
 
 
@@ -6968,8 +5991,8 @@ class TrialDial:
 
     from_e164: str
     max_call_seconds: int
-    #: The developer-workspace engine agent to ring through, when it is not the agent's own:
-    #: a paying client's test copy (D-859, option A).
+    #: The engine agent to ring through, when it is not the agent's own: a paying client's
+    #: test copy (D-859, option A).
     agent_ref: str | None = None
 
 
@@ -7098,9 +6121,8 @@ async def refuse_campaign_opening_over_limit(
 ) -> None:
     """Refuse a campaign opening whose first words, composed exactly as the dial composes them
     (`campaign_first_words` over `campaign_agent_row`), would not fit the engine's per-call
-    ceiling. Over it, the adapter speaks the agent's own greeting instead
-    (`ThinnestEngine.start_outbound_call`), so half a test would hear an opening it does not
-    record; refused at save time instead."""
+    ceiling, on an engine that declares one (`HostedAgentLimits.call_opening_chars`); refused at
+    save time rather than at the dial."""
     with await acting_where_it_works(session, campaign_id=campaign_id):
         engine = get_engine()
         limit = hosted_agent_limits(engine).call_opening_chars
@@ -7258,7 +6280,7 @@ async def holder_config(
     holder_id: UUID | None = None,
     business_only: bool = False,
 ) -> AgentConfig | None:
-    """The config one engine holder's publish composes, before workspace placement: what
+    """The config one engine holder's publish composes: what
     `publish_line`, `publish_campaign_agent`, `publish_variant` and `publish_agent` (the
     agent's own engine agent and its test copy) build, by the same builders. None for an arm
     whose script is gone. Raises what those builders raise (a holder with no script)."""
@@ -7390,21 +6412,17 @@ async def dispatch_call(
 ) -> str:
     """Place ONE outbound call. The caller has already passed the compliance gate.
 
-    `copy_test` rings through the agent's test copy in the client's workspace (D-1020), from
-    the client's first number there, lent to the copy for the call: a paying account's test
-    call of an agent from its own number. With `owner_test` only.
+    `copy_test` rings through the agent's test copy (D-1020), from the client's first number:
+    a paying account's test call of an agent from its own number. With `owner_test` only.
 
     `line` rings through a live inbound line's engine agent (D-1019): a direct call the
     resolver (`agents/dial_through`) sent through the line. The call row carries the line,
-    it rings from a number the line answers or one lent to its engine agent, and it takes
+    it rings from a number the line answers or another of the client's, and it takes
     part in no agent experiment. At most one of `campaign`, `line_test` and `line`.
 
     `campaign` rings through that campaign's own engine agent (D-1003): its script and
     settings in the agent's voice, its first words from its own opening, and no agent
-    experiment. It holds no number of its own, so the number it calls from is ALWAYS lent to
-    it for the call (`phone-numbers.md:748-753`, 2026-10-29 mirror: a number is lent to one
-    agent at a time and a call waiting to ring from a number lent away is not placed), and
-    held per engine agent while the call lasts (`_hold_client_number`).
+    experiment. It holds no number of its own, so the dial names the number it calls from.
 
     `line_test` rings through an inbound line's test holder rather than the agent's own
     engine agent (Phase 3b): the agent need not be published itself, the call row carries
@@ -7473,8 +6491,8 @@ async def dispatch_call(
     (`DIAL_NOT_PLACED_CODES`), so those callers keep their retry ladder.
 
     A `trial` dial (D-697) rings from the shared trial number, holds the one trial line from
-    the intent row until the call ends (`_hold_trial_line`), lends that number to the agent
-    before dialling, carries the per-call time limit, and takes part in no experiment.
+    the intent row until the call ends (`_hold_trial_line`), carries the per-call time limit,
+    and takes part in no experiment.
 
     `number_id` is the number a campaign chose to call from (`campaigns.number_id`); see
     `resolve_caller_id` for how the caller id is decided with and without it.
@@ -7483,7 +6501,7 @@ async def dispatch_call(
     holds the account's daily test-call cap in the intent transaction, carries the per-call
     time limit, and takes part in no experiment. Alone it rings from the agent's own number;
     with `trial` too it takes the shared trial line exactly as a trial call does (option A),
-    through `trial.agent_ref` when that is the agent's developer-workspace test copy.
+    through `trial.agent_ref` when that is the agent's test copy.
 
     `rings_at_any_hour` is the owner's own-number test call (D-866), the one dial the gate
     lets ring outside the window; every other dial carries the window to the engine (D-872).
@@ -7571,18 +6589,6 @@ async def dispatch_call(
             session, tenant_id=tenant_id, agent_id=agent_id, line=caller
         )
     from_e164 = trial.from_e164 if trial is not None else caller.e164 if caller else None
-    # Another agent's number on an engine that rings only from numbers lent to the caller:
-    # held for this call and lent to it just before the dial (`_lend_client_number`).
-    borrowed = (
-        caller
-        if caller is not None
-        and not caller.own
-        and caller.engine_number_ref
-        # Only ThinnestAI's numbers belong to one agent at a time; on the other engines any
-        # agent of the account may present any number it holds.
-        and engine_has_workspaces(acting_engine_name())
-        else None
-    )
 
     # The stable unit: the lead when there is one, the destination otherwise. See
     # `agents/assignment.py` for why it is not the call id. An agent's arms are variants of
@@ -7613,10 +6619,9 @@ async def dispatch_call(
         else ref
     )
 
-    # THE ENGINE ACCOUNT'S TWO LIMITS (ThinnestAI): the vendor's hold-off after a 429, then
-    # its call ceiling under the line lock. Both are refused before the intent row exists,
-    # so nothing is left `queued` for a dial that was never placed. The hold-off is scoped
-    # to what the 429 named, so one client's exhausted number holds no other dial.
+    # THE ENGINE ACCOUNT'S TWO LIMITS: the vendor's hold-off after a 429, then its call
+    # ceiling under the line lock. Both are refused before the intent row exists, so nothing
+    # is left `queued` for a dial that was never placed.
     # What the dialled engine agent says first when this dial brings no first words of its
     # own, composed from our rows before anything is written: a notice switch moved since
     # that engine agent was last published must not open a placed call on the old notices
@@ -7638,8 +6643,7 @@ async def dispatch_call(
     )
 
     engine_capped = engine_concurrency_cap() is not None
-    origin = _dial_origin(dial_ref, caller, trial=trial is not None)
-    if engine_capped and (held := await dial_backoff_refusal(origin)) is not None:
+    if engine_capped and (held := await dial_backoff_refusal()) is not None:
         raise held
     if (engine_down := await dial_hold_refusal()) is not None:
         raise engine_down
@@ -7657,8 +6661,7 @@ async def dispatch_call(
             )
             if studio_left is not None:
                 # A Studio test call stops where the trial's Studio minutes do, not at the
-                # general free minutes' limit; never under the platform's 60-second minimum
-                # (snapshots/2026-10-15/pages/api-reference/calls/place-call.md:1264-1268).
+                # general free minutes' limit; never under `TRIAL_MIN_CALL_SECONDS`.
                 trial = replace(
                     trial,
                     max_call_seconds=min(
@@ -7669,8 +6672,6 @@ async def dispatch_call(
             await _hold_engine_line(intent)
             if trial is None:
                 await hold_account_line(intent, tenant_id=tenant_id)
-        if borrowed is not None:
-            await _hold_client_number(intent, number=borrowed, engine_agent_ref=dial_ref)
         await intent.execute(
             text(
                 "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, from_e164, "
@@ -7704,10 +6705,6 @@ async def dispatch_call(
         if on_reserved is not None:
             await on_reserved(intent, call_id)
 
-    if trial is not None:
-        await _lend_trial_line(tenant_id, call_id=call_id, agent_ref=dial_ref)
-    if borrowed is not None:
-        await _lend_client_number(tenant_id, call_id=call_id, number=borrowed, agent_ref=dial_ref)
     from apps.api.actions.pre_dial import CallerPrefill, for_person, pre_dial_lookup
     from apps.api.campaigns.contact_details import known_name, lead_details
     from apps.api.crm.caller_lookup import earlier_calls
@@ -7838,8 +6835,8 @@ async def dispatch_call(
             )
             raise platform_block from exc
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
-        if engine_capped and isinstance(exc, EngineRateLimitedError | EngineNumberDailyLimitError):
-            await start_dial_backoff(exc.retry_after_s, scope=exc.scope, origin=origin)
+        if engine_capped and isinstance(exc, EngineRateLimitedError):
+            await start_dial_backoff(exc.retry_after_s)
         if counts_as_engine_down(exc):
             await note_dial_failure()
         if dial_was_not_placed(exc):
@@ -8029,11 +7026,11 @@ TRIAL_LINE_LOCK_KEY: Final = 0x5452_4941_4C4C_494E
 async def _hold_trial_line(session: AsyncSession) -> None:
     """Refuse a test call while another one is live anywhere on the platform (D-697).
 
-    Every test call rings from ONE shared number, lent to one agent at a time
-    (`update-phone-number.md:144-145`), and what re-pointing it does to a call in progress
-    is not documented. So the line is held for the WHOLE call: the lock serialises the
-    count with this intent row, and from commit the row's own status is the hold, exactly
-    as `_hold_engine_line` works. A call whose end is never reported ages out at
+    Every test call rings from ONE shared number, and they go one at a time: two calls at
+    once from it are not documented by Bolna, and the forwarding test shares it. The line is
+    held for the WHOLE call: the lock serialises the count with this intent row, and
+    from commit the row's own status is the hold, exactly as `_hold_engine_line` works. A call
+    whose end is never reported ages out at
     `trial_line_horizon()` (the call limit plus a margin), so a lost delivery cannot lock
     trials out for good.
     """
@@ -8057,80 +7054,6 @@ async def _hold_trial_line(session: AsyncSession) -> None:
             "Another test call is in progress.",
             remediation="Try again in a minute.",
         )
-
-
-async def _lend_trial_line(tenant_id: UUID, *, call_id: UUID, agent_ref: str) -> None:
-    """Lend the shared trial number to the agent about to dial, or close the dial unplaced."""
-    from apps.api.campaigns.engine_numbers import lend_trial_line
-
-    if await lend_trial_line(agent_ref):
-        return
-    await _close_unplaced_dial(tenant_id, call_id=call_id, code=TRIAL_LINE_UNAVAILABLE_RULE)
-    raise ProblemError.business_rule(
-        TRIAL_LINE_UNAVAILABLE_RULE,
-        "Test calls are not available right now.",
-        remediation="Try again in a few minutes.",
-    )
-
-
-#: Another engine agent's live dial from this number. Keyed on the engine agent the dial rang
-#: through (`calls.engine_agent_ref`, D-1003): two campaigns in one voice are two callers on
-#: the platform. A dial from before the column is read as its agent's own engine agent.
-_NUMBER_LENT_ELSEWHERE_SQL: Final = (
-    "SELECT count(*) FROM calls c JOIN agents a ON a.id = c.agent_id "
-    "WHERE c.from_e164 = :e164 "
-    "AND COALESCE(c.engine_agent_ref, a.engine_agent_ref) IS DISTINCT FROM :ref "
-    "AND c.direction = 'outbound' AND c.status = ANY(:statuses) "
-    "AND c.created_at > now() - make_interval(secs => :horizon)"
-)
-
-
-async def _hold_client_number(
-    session: AsyncSession, *, number: CallerLine, engine_agent_ref: str
-) -> None:
-    """Refuse the dial while another engine agent is calling out on this number.
-
-    A number is lent to one agent at a time (`update-phone-number.md:144-145`; a waiting call
-    told to ring from a number lent away is not placed, `phone-numbers.md:748-753`, 2026-10-29
-    mirror), so a borrowed number is held for the whole call, as the trial line is: the lock
-    serialises the count with the intent row, and from commit that row's status is the hold.
-    Calls through the same engine agent share it freely. Refused as `lines_busy`, which every
-    caller already treats as not placed and tries again."""
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"client-number-lend:{number.number_id}"},
-    )
-    others = (
-        await session.execute(
-            text(_NUMBER_LENT_ELSEWHERE_SQL),
-            {
-                "e164": number.e164,
-                "ref": engine_agent_ref,
-                "statuses": _ENGINE_LINE_STATUSES,
-                "horizon": ENGINE_LINE_HORIZON.total_seconds(),
-            },
-        )
-    ).scalar_one()
-    if others:
-        log.info("dial_refused_number_lent_elsewhere", extra={"number_id": str(number.number_id)})
-        raise lines_busy()
-
-
-async def _lend_client_number(
-    tenant_id: UUID, *, call_id: UUID, number: CallerLine, agent_ref: str
-) -> None:
-    """Lend the client's number to the agent about to dial, or close the dial unplaced."""
-    from apps.api.campaigns.engine_numbers import lend_client_number
-
-    assert number.engine_number_ref is not None
-    if await lend_client_number(number.engine_number_ref, agent_ref):
-        return
-    await _close_unplaced_dial(tenant_id, call_id=call_id, code=CLIENT_NUMBER_UNAVAILABLE_RULE)
-    raise ProblemError.business_rule(
-        CLIENT_NUMBER_UNAVAILABLE_RULE,
-        "The calling number could not be made ready for this agent just now.",
-        remediation="Try again in a few minutes.",
-    )
 
 
 async def _confirm_dial(tenant_id: UUID, *, call_id: UUID, handle: str) -> bool:
@@ -8768,7 +7691,6 @@ __all__ = [
     "InboundCutover",
     "InboundRouting",
     "agent_outbound_numbers",
-    "allowance_refusal",
     "apply_healer_silence",
     "attach_number_to_agent",
     "call_cap_default_s",
@@ -8780,7 +7702,6 @@ __all__ = [
     "dial_was_not_placed",
     "dispatch_call",
     "effective_call_cap",
-    "give_back_idle_test_holders",
     "healer_forward_greeting",
     "healer_forward_prompt",
     "in_call_model",
