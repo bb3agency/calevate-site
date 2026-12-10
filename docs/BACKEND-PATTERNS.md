@@ -354,7 +354,7 @@ cleanup (their seed/cleanup pattern), golden-transcript fixtures for extraction.
   payloads for success is already decided; the envelope adds nothing typed clients need.
 - **Their ops-config DB overlay for OUR bootstrap config** — first-party `authn` +
   secrets-manager references (SEC-COMP §5) cover it; the overlay pattern IS the reference
-  implementation for per-tenant engine/BYOK key storage (AES-256-GCM, versioned key,
+  implementation for per-tenant engine key storage (AES-256-GCM, versioned key,
   masked display, restart-to-apply).
 - **BullMQ specifics** (repeatable-job jobIds, pause/resume recovery) — ARQ
   equivalents exist; the DISCIPLINES transfer (DLQ keeps failures forever, dedicated

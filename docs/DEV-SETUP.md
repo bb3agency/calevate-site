@@ -5,11 +5,12 @@ Version 1.0. From zero to a running local stack. Target machine: Linux/macOS/WSL
 ## 1. Prerequisites
 
 Docker + Compose v2 · Python 3.12 + `uv` · Node 20 + `pnpm` · `terraform` (infra work
-only) · accounts/keys (none is needed for `ENGINE=fake`, the default): ThinnestAI for
-`ENGINE=thinnest` (D-678), Cartesia for the Studio rung (our key, sent to ThinnestAI as
-voice-only BYOK), Sarvam for the first post-call extraction pass, a Google key for Gemini
-(`GEMINI_API_KEY`: the dashboard assistant's first leg, D-899, and the in-call model when
-`thinnest_own_model` is on, D-764), and, only if the Azure leg is wanted, an **Azure
+only) · accounts/keys (none is needed for `ENGINE=fake`, the default): Bolna for
+`ENGINE=bolna`, Plivo or Exotel for our own loop (`ENGINE=pipecat`), a Sarvam voice key
+(`sarvam_voice_api_key`: hearing and the Clear voice on both engines), Cartesia for the
+Studio rung, Sarvam for the first post-call extraction pass, a Google key for Gemini
+(`GEMINI_API_KEY`: the dashboard assistant's first leg, D-899, and the in-call model on
+both engines), and, only if the Azure leg is wanted, an **Azure
 subscription with an Azure OpenAI resource created in East US 2 and a `gpt-4o-mini`
 deployment** (`AZURE_OPENAI_RESOURCE` + `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_DEPLOYMENT`
 — D-410, region per D-449; the assistant uses Azure only where it is configured), and
@@ -158,9 +159,9 @@ licence belongs to a dev instrument, never to a production box. If `make smoke` 
 `curl` at `/hooks/v1/engine/fake` starts answering 401, check `APP_ENV` before anything
 else: the refusal reason is "an engine that verifies nothing is admitted only under
 APP_ENV=local".
-Set `ENGINE=thinnest` only when testing against ThinnestAI itself (DEPLOYMENT §12 lists its
-variables); its webhooks and in-call actions need public `https` addresses, which a
-local stack does not expose by itself. Real PSTN test calls cost money — log them.
+Set `ENGINE=bolna` or `ENGINE=pipecat` only when testing against a real engine
+(`runbooks/bolna.md`, `runbooks/carriers.md`); its webhooks, carrier callbacks and in-call
+actions need public `https` addresses, which a local stack does not expose by itself. Real PSTN test calls cost money — log them.
 
 ## 4. Environment variables — eight, and everything else is a screen
 

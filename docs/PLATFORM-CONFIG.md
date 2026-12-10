@@ -169,81 +169,63 @@ in prose. This section names the settings whose behaviour needs more than the ca
 **Env-only by decision, beside the bootstrap set.** Some keys could technically live in the
 store and are kept out of it on purpose: `apps/api/core/settings.ENV_ONLY_REASONS` names
 each with its reason, the console shows them read-only and REFUSES to store them.
-Today that includes `RESEND_API_KEY`, the engine intake key
-`ENGINE_INTAKE_KEK` and its `_RETIRED` twin, and the ThinnestAI pair `THINNEST_API_KEY` /
-`THINNEST_API_BASE_URL` (D-678: the adapter captures the key at start-up, and the base URL
-decides which host the key is sent to) — read the dict, not this sentence, for
-the current list. The line SWITCHES are console-managed: ThinnestAI's call ceiling
-`thinnest_max_concurrent_calls` (default 5, applies live), `inbound_reserved_lines` and
-`inbound_reserve_ratio`; DEPLOYMENT §12 (`THINNEST_MAX_CONCURRENT_CALLS`) gives their effect.
-ThinnestAI's other console-managed settings are `thinnest_byok_enabled` (applies to live agents, with the typed
-step-up confirmation; the operator's statement that the developer workspace runs on all three
-of its own keys, which moves every minute to the ₹1 BYOK rate and locks per-agent voice and
-model choices; not Studio),
-`closed_engines` (live; the engines an operator has said are gone, by name, which nothing of ours asks again; written by This engine is gone, D-1097) and `engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
-and `thinnest_clear_voice_band` (added by D-688, 8 Oct 2026, applies to live agents, default
-`studio` since D-792: the ThinnestAI voice band sold as Clear, `studio` or `premium`; Studio voices and
-clones need ThinnestAI Pro). D-764 (13 Oct 2026) adds `thinnest_own_model` (applies to live
-agents, typed step-up, default off: agents answer on our Gemini model through our Google key,
-Clear on scope `llm` and Studio on `llm_voice`, refused until it is ready) and
-`thinnest_own_model_default` (applies to live agents, default `gemini-3.1-flash-lite` since D-817, must be
-offerable on the own-model leg: key, attested price, and no Google access limit, so a 2.5 value is refused). D-769 (14 Oct 2026) adds `thinnest_reply_length` (applies to live agents,
-default 800 (300 until 5 Nov 2026: a reply that reaches it is heard as the voice cutting out mid-word), bounds 100-800: the reply ceiling every agent without its own is published with
-as ThinnestAI `maxReplyTokens`; a reply that reaches it is cut off; an operator sets one
-agent's own on the admin agent page, which clients never see). D-847 (21 Oct 2026) adds `thinnest_own_rules` (applies to live agents, typed step-up, default off: every agent sends ThinnestAI `ownRules: true` and our prompt carries the hand-over rule it stops adding; OPERATIONS gate T-31) and `thinnest_test_chat_call_mode` (live, default off: practice tests ask Test Chat's call mode; gate T-32). D-850 (21 Oct 2026) adds `thinnest_call_instructions` (applies to live agents, typed step-up, default off: every agent sends our call rules, `calevate_shared.engine.CALL_INSTRUCTIONS`, as ThinnestAI `voice.callInstructions` in place of its default call rules, and `null` when off; gate T-33). D-852 (21 Oct 2026) adds `thinnest_early_answers` (applies to live agents, default on, the vendor default: every agent states ThinnestAI `voice.earlyAnswers`; on, a reply may start before the caller has finished and a discarded run is billed to our Google key but missing from `usage`; off, replies wait for the caller to finish; gate T-34). The call-handling settings below are
-stamped on every agent at publish, so each applies to live agents (`FIELD_APPLIES` in
-`apps/api/core/platform_config.py`): `thinnest_turn_detection` (D-849, `timer` default, `ear` or `smart`,
-sent as `voice.turnDetection`; the console calls them Silence and Ear); `thinnest_timer_turn_silence_ms`
-(D-901/D-903, default 400, 200..3000: the pause of an agent an operator put on the timer on its
-own, used only when neither the agent nor its account sets one, `agents/call_handling.
-platform_turn_silence_ms`). The pause is used under Ear as well as the timer (ThinnestAI's reply of
-28 Oct 2026, `docs/vendor/thinnest-replies-2026-10-12.md` §39, D-924), and the client's pause row
-is shown and editable in every mode; `thinnest_opening_wait_ms` (D-901, optional, 500..10000 on
-whole tenths, sent as `voice.openingWaitSeconds` to an agent that waits for hello and has no wait of
-its own; unset, nothing is sent and ThinnestAI's own 4 s applies); `thinnest_acknowledgements`
-(default on, the vendor default: under Ear the agent says a short "haan ji" while a caller explains,
-spoken in its voice and billed as voice characters on Studio, §25.0); `thinnest_interrupt_words`
-(D-862, default 2 against ThinnestAI's 3, 1..6: the words a caller must say to stop the agent);
-`thinnest_nudge_after_seconds` (founder, 6 Nov 2026: default 15, 10..180, sent as
-`voice.nudgeAfterSeconds` to every agent whose own and account values are unset; the engine adds
-two or three seconds of audio processing, and asks on its own timer, which a caller's "one
-minute" cannot lengthen).
-`thinnest_in_call_default_model` (optional; applies to live agents: saving it moves every live
-Clear agent with no model of its own onto it, and the settings sweep `agents/engine_settings.py`
-repairs one left behind) is the in-call model such an agent is published with; empty keeps
-ThinnestAI's own. `webhook_base_url` is the voice runtime's public origin ThinnestAI posts signed
-call events to; outside `APP_ENV=local` a non-public value fails readiness
-(`core/settings.is_public_callback_base`). D-770 (14 Oct 2026) added `reply_time_target_ms`; D-896 (27 Oct 2026) replaces it with `reply_time_typical_target_ms` and `reply_time_slow_target_ms` (live, defaults 1600 and 2200, bounds 100-10000; the migration retires a stored row of the old key): how long a caller should usually wait for a reply, and the longest a slow reply should take; the admin Voice response time screen counts a call over target when its p90 reply time exceeds the slow one. D-896 also adds `hot_facts_enabled` (applies to live agents, default on) and `hot_facts_max_chars` (applies to live agents, default 6000, bounds 0-12000): each agent carries the facts its callers ask most in its instructions, up to the smaller of the ceiling and the room its script leaves. D-687's `thinnest_studio_workspace_id` is removed; each agent
-says whether it speaks on our voice key (its `byok`). Since D-693 every client has its own
-ThinnestAI customer workspace, and two settings support that, both applying live:
-`thinnest_customer_plan` (`payg` default, `pro`, `scale` or `enterprise`) is the plan our
-ThinnestAI account is on as an operator states it, and sets the customer-workspace cap the
-ops dashboard's headroom and the `engine_workspace_plan_limit` alarm quote (3, 100, 1,000,
-10,000; a deleted customer counts until it is erased,
-`thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/customers.md:191-200`) —
-the vendor's own 402 is what actually refuses a workspace over the cap, so change it after
-the plan changes, never before; `thinnest_developer_workspace_id` (optional, `org_…`) is our
-own developer workspace's id, which is `org_…` like every customer's
-(`api-reference/workspace/get-workspace.md:327-351`) and is therefore never accepted as a
-client's own workspace (`tenancy/engine_workspace.is_own_workspace`). Provisioning also reads
-it from `GET /workspace`; the setting covers a process that has not (OPERATIONS §2 gate T-16).
-`thinnest_action_source_ips` (applies live, default `34.47.220.98`, comma-separated) is where
-ThinnestAI says its in-call action requests come from (email of 11 Oct 2026, VENDOR-STATED,
-not in the docs); a request from another address is still served when its per-agent secret
-is valid and alarms `engine_action_source_unexpected` once per episode (D-743).
+Today that includes `RESEND_API_KEY` and the engine intake key `ENGINE_INTAKE_KEK` and its
+`_RETIRED` twin — read the dict, not this sentence, for the current list. ThinnestAI's
+`THINNEST_*` keys are refused at boot (`calevate_shared.config.RETIRED_ENV_KEYS`, D-1124), and
+its console rows were deleted or renamed by migration d4e8b1c6a2f9.
+
+**The engines.** `engine` (`bolna`, `pipecat` or `fake`) is where new work goes (TRD §5.0);
+`closed_engines` (live) names the engines an operator has said are gone, which nothing of ours
+asks again (written by This engine is gone, D-1097). Bolna's: `bolna_api_key`,
+`bolna_webhook_source_ips` (the addresses Bolna publishes it sends webhooks and in-call
+requests from; with the secret in our address they are what prove a delivery),
+`bolna_telephony_provider` (`plivo`, `exotel` or `trunk`), `bolna_max_concurrent_calls`,
+`bolna_low_wallet_usd` and `bolna_trial_line_answers` (docs/ENGINE-PARITY.md). Our own loop's:
+`carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. Both run on our
+keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio) and our
+Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
+`own_stack_studio_tts_model`. The line SWITCHES `inbound_reserved_lines` and
+`inbound_reserve_ratio` are console-managed and combine with the engine's ceiling in
+`engine/dial_lines.outbound_line_pool`. `engine_actions_base_url` (applies to live agents) is
+the public API origin the engine's in-call actions call; `webhook_base_url` is the voice
+runtime's public origin the engine posts call events to; outside `APP_ENV=local` a non-public
+value fails readiness (`core/settings.is_public_callback_base`).
+
+**Call handling.** These are stamped on every agent at publish, so each applies to live agents
+(`FIELD_APPLIES` in `apps/api/core/platform_config.py`), and each is the platform level under an
+agent's and its account's own (`agents/call_handling.platform_settings`). Which of them a call
+on each engine ignores is `settings_not_followed` (docs/ENGINE-PARITY.md).
+`in_call_model_default` (default `IN_CALL_MODEL_DEFAULT`, D-817) is the model of our Google key
+an agent answers with when it names none; saving it is refused unless
+`agents/llm_models.own_model_offerable_models` offers it (key, attested price, no Google access
+limit). `call_reply_length` (D-769, default 800, 100-800) is the reply ceiling in tokens every
+agent without its own is published with; a reply that reaches it is cut off, and an operator
+sets one agent's own on the admin agent page. `call_turn_silence_ms` (D-751, default 250,
+200..3000) is the pause after the caller's last words; `call_opening_wait_ms` (D-901, optional,
+500..10000 on whole tenths) is how long an opening that waits for hello waits, unset leaving the
+engine's own; `call_nudge_after_seconds` (default 15, 10..180), `call_nudge_count` (1, 1..5) and
+`call_end_after_silence_seconds` (20, 5..180) are the silence nudge and hang-up;
+`call_reask_after_ms` (D-835, D-907, 5000) is when an unanswered question is asked again;
+`call_acknowledgements` (default off, founder 25 Nov 2026) is the short "haan ji" while a caller
+explains; `call_early_answers` (D-852, default on, our own loop) starts the model before the
+caller has finished, a discarded run billed to our Google key; `call_interrupt_words` (D-862,
+default 2, 1..6) is the words a caller must say to stop the agent; `call_temperature_tenths`
+(default 3, 0..20, D-1088); `call_thinking_delay_ms` (3500) and `call_thinking_repeat_ms` (2500)
+time the filler line. `own_loop_turn_detection` (`timer`, `ear` default, or `timer_v2`) is how
+an agent on our own loop knows the caller has finished.
+
+D-770 (14 Oct 2026) added `reply_time_target_ms`; D-896 (27 Oct 2026) replaces it with `reply_time_typical_target_ms` and `reply_time_slow_target_ms` (live, defaults 1600 and 2200, bounds 100-10000; the migration retires a stored row of the old key): how long a caller should usually wait for a reply, and the longest a slow reply should take; the admin Voice response time screen counts a call over target when its p90 reply time exceeds the slow one. D-896 also adds `hot_facts_enabled` (applies to live agents, default on) and `hot_facts_max_chars` (applies to live agents, default 6000, bounds 0-12000): each agent carries the facts its callers ask most in its instructions, up to the smaller of the ceiling and the room its script leaves.
 Free-trial test calls (D-697, 9 Oct 2026) add three console-managed settings, all applying
 live, under Calling limits, Free-trial test calls: `trial_caller_number` (optional, +91 form)
-is the shared number every test call rings from, held in our developer workspace and
-recorded against no client (OPERATIONS §2 gate T-22; unset, the client's Trial panel says
+is the shared number every test call rings from, held in our own account on the engine in use
+and recorded against no client (OPERATIONS §2 gate T-22; unset, the client's Trial panel says
 test calls are not available yet); `trial_daily_call_cap` (default 10) is how many test calls
 one trial account may place per IST day; `trial_call_max_seconds` (default 180, 60..1200) is
-the per-call `maxCallSeconds` each test call carries (THINNEST-INTEGRATION §3c).
+the longest a trial test call may run.
 D-727 adds `trial_studio_minutes` (default 15, 0..1000, live): the Studio minutes one trial
 account may use on test calls before a Studio test call is refused; Clear test calls go on.
-D-859 adds `paid_test_copy_idle_days` (default 14, 1..365, live): how long a paying client's
-developer-workspace test copy of an agent (used for its test calls on the shared trial line
-before it has a number, founder option A) may sit unused before the hourly sweep retires it;
-the next test call makes it again. A paying client's test calls are capped per IST day by
+D-859's `paid_test_copy_idle_days` sized ThinnestAI's developer-workspace test copies and has
+no reader on Bolna or our loop. A paying client's test calls are capped per IST day by
 `paid_test_daily_call_cap` (default 10, 1..100, live); one from its own number runs at most
 `own_number_test_max_seconds` (default 900, 60..1200, live, never below
 `trial_call_max_seconds`), and one on the shared trial line keeps `trial_call_max_seconds`.
@@ -284,16 +266,10 @@ value under 12 is refused (`credit_expiry_shorter_than_terms`), a longer one or 
 and applies only to credit bought afterwards. Credit bought before 27 Oct 2026 never expires. The wallet top-up fee, the payment
 gateway's fee and a console-rented number's rent are not settings: they are attested, dated rows
 (`platform_cost_attestations`) on the ops Per-minute rates panel.
-`ENGINE_INTAKE_KEK` is env-only, in `ENV_ONLY_REASONS`. No BYOK provider key is stored
-under a ThinnestAI setting: full (`scope: all`) BYOK is not on sale (D-681), and the Studio
-rung's voice-only BYOK sends our Cartesia key to ThinnestAI: switched on in our developer
-workspace for free-trial agents (on "Studio ready", D-727), and in the customer workspace of
-each paying client that uses Studio (at its first Studio publish, D-717), and again to every one of them
-through the outbox when `cartesia_api_key` is rotated, where it is stored encrypted (`thinnest-findings/mirror/snapshots/2026-10-07b/pages/
-api-reference/bring-your-own-keys.md:77-78`; `docs/THINNEST-INTEGRATION.md` §4a).
-The ThinnestAI keys appear in the console's Calling section with plain labels, and
-`/healthz/ready` names `THINNEST_API_KEY`, `ENGINE_INTAKE_KEK`, `WEBHOOK_BASE_URL` and
-`ENGINE_ACTIONS_BASE_URL` on `ENGINE=thinnest` when one is missing or unusable (D-682).
+`ENGINE_INTAKE_KEK` is env-only, in `ENV_ONLY_REASONS`. The provider keys a call runs on are
+console credentials, handed to the engine at publish: on Bolna each leg is set on the agent as a
+provider with our key, and our own loop is given them per call (`VoiceSession`, TRD §5.0).
+`/healthz/ready` names the selected engine's missing or unusable credential.
 The auto-healer (D-701, 9 Oct 2026) adds six console-managed settings, all applying live.
 Under Auto-healer: `healer_enabled` (default on) is the global kill switch, which stops every
 automatic repair, line hold and scheduled repair sweep except the agent settings check that
@@ -481,15 +457,12 @@ off the verified catalogue figure — which is why the panel shows Azure offerab
 row here. It is NOT tenant-scoped and carries no `tenant_id`, exempted in
 `check_rls_coverage` with a written reason like its siblings.
 
-**`platform_engine_minute_prices` holds the voice platform's POSTED rate per billed minute,
-before its wallet top-up fee** (D-678, D-723). It is the same append-only, effective-dated
-attestation as the model prices above, for an engine that reports no cost per call
-(ThinnestAI). The operator types the figure on the platform's price page or invoice, which
-is also what its per-call `costMicro` charges; the meter adds the wallet top-up fee, the payment
-gateway's 2.36% on every plan (`billing/engine_minutes.topup_fee`, ThinnestAI email of
-12 Oct 2026, VENDOR-STATED; D-754 replaced the 10% / 9% first read), so a figure attested
-with the fee already folded in would be charged twice. The ops console's
-per-minute panel shows the all-in figure (`inr_per_min_with_fee`) beside each posted rate.
+**`platform_engine_minute_prices` holds what one billed minute of a rung costs us** (D-678,
+D-723, D-1097). It is the same append-only, effective-dated attestation as the model prices
+above. On Bolna and our own loop nobody sells a whole minute, so the operator attests the
+rung's minute (Clear on key `studio`, Studio on `byok_llm_voice`) against the published parts
+the ops Per-minute rates panel lists beside it (`billing/own_stack_costs.py`, TRD §10.0a); our
+model's tokens and Cartesia's characters are metered apart at their own attested prices.
 
 **`platform_list_rates` is what stops a CLOSED month being re-priced by a later rate
 move** (D-492). `self_serve_inr_per_min` is what the platform charges a prepaid client for
@@ -610,7 +583,7 @@ this surface is the exception).
 The panels — beside the incident ones on `/ops`, which keep outbox replay, DLQ depth,
 spend-cap recompute and audit-chain verify:
 
-1. **Engine** — which adapter is live (`thinnest` / `fake`), its capability
+1. **Engine** — which adapter is live (`bolna` / `pipecat` / `fake`), its capability
    descriptor rendered from the API rather than hard-coded, and its credential status.
    This is the panel that makes the D-94 orchestrator switch a screen action.
 2. **Core config** — grouped, each row showing value, source, who, when. A value coming
@@ -638,11 +611,9 @@ spend-cap recompute and audit-chain verify:
    field and nothing else.
 
    Entity pickers read their choices live and never fall back to a text box when the read
-   fails: the shared trial number (`GET /v1/ops/trial-number`, ThinnestAI's numbers in
-   our developer workspace minus those recorded to clients, with each number's label and
-   the agent that answers it), our developer workspace (`GET
-   /v1/ops/config-sources/thinnest-workspace`, ThinnestAI's `GET /workspace`), the
-   clients in the shadow comparison (`GET /v1/admin/tenants`) and the pausable healer
+   fails: the shared trial number (`GET /v1/ops/trial-number`, the numbers our own account
+   holds on the engine in use minus those recorded to clients), the clients in the shadow
+   comparison (`GET /v1/admin/tenants`) and the pausable healer
    playbooks.
 
    The change drawer shows the value in force, the typed control, inline checks from the

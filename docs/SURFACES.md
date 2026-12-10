@@ -39,7 +39,7 @@ Tenant health board (the core admin screen — industry-standard for voice agenc
   ties into the regression harness and knowledge-gap reports).
 
 Engine & config management
-- Per-client engine refs (agents, numbers, KB attachments), BYOK key status,
+- Per-client engine refs (agents, numbers, KB attachments), our own vendor keys' status,
   staging→live promote (maps to engine draft/publish), prompt version history +
   rollback, extraction schema editor (editable by client owners AND admins, D-460
   superseding D-21's admin-only clause).
@@ -185,8 +185,8 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   `campaigns.provisioning.PROVISIONING_IMPLEMENTED = False` is the greppable constant and
   flipping it is adopting Model A, not writing an adapter. An operator RECORDS the number
   the client bought with `POST /v1/admin/tenants/{tenant_id}/numbers`. Binding a recorded
-  number to an agent happens on ThinnestAI, in the client's own workspace (D-693,
-  `THINNEST-INTEGRATION.md` §3a). **No identity
+  number to an agent happens on the engine (`campaigns/engine_numbers.py`,
+  `docs/ENGINE-PARITY.md`). **No identity
   document is stored anywhere**: `kyc_records` keeps a public business-registry
   identifier and a reference to where the pack is filed, and a CHECK constraint refuses
   a value shaped like an Aadhaar.
@@ -301,7 +301,7 @@ Client realm (`/c/<slug>/…`)
   agent's own value dropped in one transaction). The old account page
   `/settings/call-handling` is a permanent redirect to the agents list, which opens the only
   agent's Settings when there is one. The pause row is shown and editable whatever the turn
-  detection, because ThinnestAI uses the pause under Ear too (D-924). The Script tab's "How the
+  detection (D-924). The Script tab's "How the
   call opens" shows "When it answers" and "When it calls" for an agent that does both (D-920),
   and reviews Pip's script suggestions there, including one nobody asked for: a file added to
   the knowledge after onboarding gives every agent a suggestion that reads "From your new
@@ -333,9 +333,8 @@ Client realm (`/c/<slug>/…`)
   Add area (a fact, a file, a link) and each item's status in words an owner reads, never
   more than is true today. Word, Excel, CSV, text and photos are read and used by every
   agent; a PDF or a link is read into a copy the owner and Pip can open and search, and its row
-  says whether the agents use it (`reaches_agents`; `knowledge/uploadCopy.ts`: "Agents don't
-  use PDFs yet. It still shapes their scripts."), because sending that text waits on
-  ThinnestAI (D-868). A file is never refused for a symbol the rendering font lacks: arrows are
+  says whether the agents use it (`reaches_agents`, `kb.service.upload_reaches_agents`): a PDF
+  reaches them once its words are read (D-868). A file is never refused for a symbol the rendering font lacks: arrows are
   spelled out (`->`, `<-`, `<->`) and other uncovered symbols left out; only letters of a
   script the font lacks are still refused (D-925, `kb/pdf_render._drawable`),
   **`/usage`** (usage panel + the §2b client cap editor) ·
@@ -736,12 +735,12 @@ referrers and browser history (hard rule 6).
 
 ## 3. Integration Layer (our site ⇄ engine [Bolna, D-31]) — DECIDED doctrine
 
-> Bolna was deleted by D-639; the engine is ThinnestAI (D-678), whose signed webhooks
-> arrive at voice-runtime's `/engine/{engine}` route and whose in-call actions reach the api
-> at `/v1/worker/engine-actions/thinnest/<tool>`. The doctrine below — verify, inbox, ack
-> fast, process idempotently, reconcile — is what those deliveries follow; the Bolna
-> specifics are the record of the engine it was written for. Webhook authentication is
-> SECURITY-COMPLIANCE §5.
+> Bolna is the production engine (D-1097, D-1124). Its webhooks arrive at voice-runtime's
+> `/hooks/v1/engine/{engine}` route (`apps/voice-runtime/webhook_routes.py`), and its in-call
+> actions reach the api at `/v1/worker/engine-actions/bolna/<tool>`. Our own loop's carrier
+> callbacks arrive at voice-runtime too (`carrier_routes.py`). The doctrine below — verify,
+> inbox, ack fast, process idempotently, reconcile — is what those deliveries follow.
+> Webhook authentication is SECURITY-COMPLIANCE §5.
 
 The verified vendor surface lives in TRD §5 (events, HMAC, rate limits, Get Call).
 This section fixes HOW we consume it. No compromises means: no lost events, no
@@ -759,11 +758,10 @@ Queue-first, idempotent, replayable — the industry-standard shape, mapped to o
    is declined, not pending (SECURITY-COMPLIANCE §5); payloads are
    hints — truth comes from the authenticated Get Execution fetch. Unexpected
    source ⇒ 401 + alert (treat as attack until proven config drift — runbook).
-   **ThinnestAI (D-690)** signs every delivery: HMAC-SHA256 of the raw body under the
-   agent's own endpoint secret (`x-thinnest-signature`), verified in voice-runtime, with the
-   signed `sentAt` bounding replay to 5 minutes. Events then follow steps 2–4 below, deduped
-   on the signed event id, and the reconciliation sweep (`pipeline.reconcile_executions`,
-   step 6's role) re-reads any call a webhook missed.
+   Bolna's deliveries also carry a secret in the address we gave it
+   (`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`), and the worker reads the call back
+   by id; the reconciliation sweep (`pipeline.reconcile_executions`, step 6's role) re-reads
+   any call a webhook missed.
 2. **Dedupe**: replay-cache on the event key (Redis SETNX, 24h TTL; for Bolna:
    execution_id + status) AND idempotency keys on processing — dedupe at the door and
    at every side effect. **Bolna's delivery guarantee is UNSETTLED, not "at-most-once"**

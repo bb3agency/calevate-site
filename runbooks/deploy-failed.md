@@ -346,12 +346,12 @@ paragraph above states, made executable. If the checker cannot answer, the deplo
 rather than guessing, because guessing "rollback" on a forward deploy would swap new code
 onto an old schema.
 
-**If `voice-runtime` is the unhealthy one**, that is the urgent case: it receives
-ThinnestAI's signed `call.completed` and `call.analysed` webhooks, so while it is down no
-finished call is recorded. Calls themselves are unaffected (ThinnestAI runs them). A
-lost delivery is settled later by the reconciliation re-drive from `GET /calls/{id}`
-(alarm index, `engine_webhook_reenabled`), so expect transcripts, leads and costs to land
-late rather than go missing. Roll back rather than debug forward.
+**If `voice-runtime` is the unhealthy one**, that is the urgent case: it receives Bolna's
+call events and our own loop's carrier callbacks (answer, hand-over, status), so while it is
+down no finished Bolna call is recorded and our own loop's numbers cannot be answered. Calls
+on Bolna themselves are unaffected (Bolna runs them). A lost Bolna event is settled later by
+the reconciliation poller, which reads the call back by id, so expect transcripts, leads and
+costs to land late rather than go missing. Roll back rather than debug forward.
 
 ### 4a. What a rollback does to queued work
 
@@ -384,17 +384,12 @@ opposite**, so before you roll back make the line name the engine in use:
 
 ```
 grep ^ENGINE= /var/www/calevate/.env
-sudo -u calevate nano /var/www/calevate/.env      # ENGINE=pipecat, bolna or thinnest
+sudo -u calevate nano /var/www/calevate/.env      # ENGINE=bolna or pipecat
 ```
 
-A release before 0.10.0 knows ThinnestAI and nothing else:
-
-- The line must say `ENGINE=thinnest`. Without it every call is placed on the test double, which rings
-  nobody.
-- Agents already moved to Bolna or our own loop stop being answered, and so do the numbers those hold.
-  Switch back first (`engine-switch.md`, section 6), or go back only as far as 0.10.1.
-- It has no file for the call loop, so the deploy leaves the one that is running alone and says so.
-  Nothing has to be stopped.
+Never go back before 0.10.0. That release knows ThinnestAI and nothing else, and ThinnestAI is
+closed (D-1124). Every agent is on Bolna or our own loop, so every agent and every number would
+stop being answered. Go back no further than 0.10.1.
 
 ## 5. Failed at `deploy web` or the nginx steps
 

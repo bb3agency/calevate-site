@@ -31,11 +31,12 @@ same read-back silences an agent proven to have lost its truthful-answer rule.
 Most of an agent's recent real calls failed or ended inside ten seconds. The playbook
 `line_protection`:
 
-1. repairs the agent's own settings, call-event endpoint and in-call actions once;
+1. repairs the agent's own settings and in-call actions once;
 2. if calls still fail fifteen minutes later, holds the line: callers are handed to the
-   client's backup phone where the voice platform can do it (on ThinnestAI the agent is
-   paused and each of its numbers forwarded with `forwardTo`, cleared again on restore,
-   D-743; `healer_forward_refused` if the platform will not ring that phone),
+   client's backup phone where the line can do it (on Bolna a number of our own Plivo
+   account is pointed at that phone by Plivo and given back as it was on restore,
+   `healer_carrier_forward_refused` if Plivo will not; every other Bolna number reaches the
+   agent, told to hand each caller over; `docs/ENGINE-PARITY.md`),
    otherwise they hear the neutral can't-take-your-call sentence; the agent's running
    campaigns are paused under `campaigns.paused_by_heal_id`; the client is told by
    dashboard notice, email and (once H-1 is closed) WhatsApp;
@@ -84,26 +85,27 @@ fix is on `/admin/ops/call-mistakes` under "Script fixes". Pause it with the kil
 
 ### 2b. Callers cannot hear an agent (`voice_fallback`, D-987)
 
-Opened on the FIRST failure a caller heard on an agent: ThinnestAI's `voice_failed` on a
-live call (`agent_voice_failed`), or a silent answered call the scorer finds in the call's
+Opened on the FIRST failure a caller heard on an agent: a finished call showing its voice
+failed (`agent_voice_failed`, `apps/workers/engine_signals.py`), or a silent answered call the scorer finds in the call's
 own figures (`agent_silent_call`: no turn at all, or no voice report). The playbook:
 
 1. Studio agent (our Cartesia key): speaks one short probe line on our key (the first words
    of the agent's own greeting, at most `healer_voice_probe_max_chars`) and reads
-   status.cartesia.ai; a failed probe pages `voice_probe_failed`. Clear agent: there is no
-   preview of a catalogue voice on ThinnestAI's API, so the call is the evidence.
+   status.cartesia.ai; a failed probe pages `voice_probe_failed`. Clear agent: no probe
+   exists, so the call is the evidence.
 2. Moves the agent to its last working voice outside the failed voice's domain (a Studio
-   agent goes to Clear; a Clear agent to Studio or another Clear voice), else to a voice
+   agent goes to Clear; every Clear voice speaks on our one Sarvam key, so a Clear agent goes
+   to Studio), else to a voice
    you added and enabled for clients of the same gender and language. Always the same
    gender, so the agent's AI sentence stays word for word. Through the agent's normal voice
-   change: a verified publish that flips its `byok` with the rung. A publish refused or not
+   change: a verified publish. A publish refused or not
    read back applied is undone and the next voice tried. Owner told (dashboard and email).
 3. Limits: one switch per agent per `healer_voice_switch_window_minutes`; more than
    `healer_voice_breaker_agents` agents in `healer_voice_breaker_minutes` stops switching
    and pages `voice_switch_breaker`. Nothing to move to pages `voice_switch_no_fallback`.
 4. Every `healer_voice_probe_minutes` it checks the failed voice. Studio:
    `healer_voice_restore_probes` passing probes in a row, Cartesia not reporting a fault.
-   Clear: ThinnestAI reporting calls working, `healer_voice_clear_recovery_minutes` on the
+   Clear: the platform reporting calls working, `healer_voice_clear_recovery_minutes` on the
    backup, no failure on any agent of that voice since, and
    `healer_voice_clear_recovery_calls` clean calls on other agents of it (or, with no other
    agent on it, `healer_voice_clear_blind_restore_minutes`). Then the own voice goes back
@@ -156,8 +158,9 @@ block being watched or such a habit on `speech_heal_min_calls` calls. The step:
    `speech_heal_worse_per_100_calls` per 100 calls; otherwise takes it out (the block before is
    in force again, republished) and raises `speech_habit_fix_rolled_back`.
 
-It never edits a script, the opening, the notices or the truthful answers. It does nothing
-while `thinnest_call_instructions` is off, since the block rides only on our call rules. What
+It never edits a script, the opening, the notices or the truthful answers. It does nothing on
+an engine that does not run our call rules (`engine/hosted_platform.runs_our_call_rules`; Bolna
+and our own loop both do). What
 you do when a block is taken out: read the agent's calls, change the platform rule for the
 kind and mark it fixed on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
 block). Pause it with `healer_paused_playbooks=speech_habit_fix`; a paused playbook leaves
@@ -166,7 +169,7 @@ blocks already in force as they are.
 ## 3. Every line on one engine (`engine_platform_outage`)
 
 Several clients' lines on one engine broke together, that engine failed twice its spike
-threshold of requests in ten minutes, or (ThinnestAI only) its own status reports calls down.
+threshold of requests in ten minutes.
 Each engine is judged apart: the selected one, every engine an agent, line or campaign has not
 been moved off yet (D-1097), and any engine that failed a request in the window. Calls are
 never moved to another engine by themselves (`engine-switch.md` §8). The playbook
@@ -185,8 +188,7 @@ platform is still failing: the holds would be lifted onto a dead platform.
 
 ## 4. An incident needs a person (`healer_needs_person`)
 
-A playbook ran out of attempts (`outbox_replay`, `engine_webhooks`, `workspace_retry`,
-`agent_repair`) or met something it never acts on (`money_review`). Read the incident's
+A playbook ran out of attempts (`outbox_replay`, `agent_repair`) or met something it never acts on (`money_review`). Read the incident's
 ledger rows on `/admin/ops/healer`, fix the cause with the runbook for the alarm that woke
 it (`runbooks/alarm-index.md`), then press "Mark as handled". "Check again now" runs its next step
 on the next tick; it is refused (409 `heal_incident_not_retryable`) for a problem the healer

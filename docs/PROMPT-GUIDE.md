@@ -72,13 +72,10 @@ read 29 Nov 2026), and rules read before the script were lost on the call of 29 
 agent says is in the call's language. The v1 template below is kept for scripts saved before
 v2, which compile unchanged until they are saved again.
 
-**What the model receives on ThinnestAI, and the cache (D-814, 18 Oct 2026).** Evidence
-class VENDOR-STATED: ThinnestAI's email of 18 Oct 2026 (answers 11, 13 and 14), relayed by
-the founder; the 18 Oct docs snapshot does not describe the order. In this order: ThinnestAI's
-core rules, the AI disclosure, the hand-over and lead rules, the agent's name, the business
-description (fenced), OUR instructions (fenced, with the steps and the per-call variables
-filled in), the caller memory (fenced), the reply-language rule; then ThinnestAI's speaking
-rules, the date line and per-turn blocks such as a transfer instruction. Three things follow:
+**What the model receives, and the cache.** On Bolna and on our own loop the call runs on our
+keys and neither engine adds rules of its own (`engine/hosted_platform.runs_our_call_rules`):
+the model reads our composed prompt, then our call frame and the agent's speech habits
+(`calevate_shared.engine.call_instructions`). Three things follow:
 - **The cache runs from the start up to our first per-call variable.** So every value the
   engine fills per call (`{{name}}`) goes in THIS CALL, after every fixed line of ours
   (`calevate_shared.engine.THIS_CALL_HEADER`; `tests/prompt_call_details_order_test.py`). The
@@ -89,24 +86,18 @@ rules, the date line and per-turn blocks such as a transfer instruction. Three t
   writes into its own script stays where the client wrote it, so a script that uses one ends
   the cached prefix there; the script is matched verbatim on read-back, so the platform does
   not move the client's words.
-- **The call rules live in our instructions, once (D-856, 23 Oct 2026).** The engine's default
-  call rules (`scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`) are read on calls only, never
-  in the practice chat, and `voice.callInstructions` replaces them (D-850). So HOW TO SPEAK,
-  BUSINESS FACTS and WHAT YOU CAN DO say every rule a call is judged by, and
-  `engine.CALL_INSTRUCTIONS` keeps only the call frame (139 characters; never blank, which
-  would restore the engine's 1,675). `tests/call_instructions_test.py` maps each default
-  sentence to its place. Two are turned round on purpose: "never reply with only an
-  acknowledgement and a question" became "react in a few words, then ask the next thing", and
-  "say so rather than going quiet" became "never announce a search or a wait" (the engine's own
-  filler covers a wait). Titles in full stay the engine's always-added speaking rule.
-- **Silence is the engine's and the model never sees it.** `nudgeAfterSeconds` and
-  `endAfterSilenceSeconds` run outside the model; the nudge is spoken directly and recorded
-  as an agent turn, and the model sees no empty turn or event. So the prompt carries no
-  silence rule; none was found in our layers when this was checked.
-- **Caller memory is the engine's on ThinnestAI.** With memory on, the agent is published
-  with `voice.pastConversations: recap` and ThinnestAI fences the person's earlier
-  conversations after our instructions, so our own caller-memory section, whose slot nothing
-  fills there, is left out (`HostedAgentLimits.remembers_callers`).
+- **The call rules live in our instructions, once (D-856).** HOW TO SPEAK, BUSINESS FACTS and
+  WHAT YOU CAN DO say every rule a call is judged by, and the practice chat reads the same
+  ones. Two are turned round on purpose: "never reply with only an acknowledgement and a
+  question" became "react in a few words, then ask the next thing", and "say so rather than
+  going quiet" became "never announce a search or a wait".
+- **Silence is the engine's and the model never sees it.** The nudge and the hang-up after
+  silence run outside the model (`call_nudge_after_seconds`, `call_nudge_count`,
+  `call_end_after_silence_seconds`; on Bolna `hangup_after_silence`, `engine/bolna.py`), so the
+  prompt carries no silence rule.
+- **Caller memory is ours.** The caller lookup at call start gives the agent the last calls'
+  summaries from our records (`crm/caller_lookup.py`, `caller_memory_calls_recalled`), in its
+  own fenced section, so an erasure clears it (docs/ENGINE-PARITY.md).
 
 A composition change reaches every live agent on its own: at worker start
 `agents/live_apply.queue_platform_prompt_apply` compares `platform_prompt_revision` (a digest
@@ -116,12 +107,12 @@ The drift sweep does not raise an alarm in between: it reads back the client's s
 truthful-answer and confidentiality markers by containment, and none of those changed. No
 operator step is needed.
 
-**Turn shape and a voice's punctuation (D-739, 11 Oct 2026).** On ThinnestAI nothing filters
-between the model and the voice, so HOW TO SPEAK says: one point and then wait, only the
+**Turn shape and a voice's punctuation (D-739, 11 Oct 2026).** Nothing filters between the
+model and the voice, so HOW TO SPEAK says: one point and then wait, only the
 agent's own part, never the time, no pressing a reluctant caller, punctuation written for a
 voice ("?" on every question, no dashes, slashes or ellipses) and prices and quantities in
-words. The turn length, one question a turn and no brackets were the engine's call rules
-from D-814 to D-856 and are ours again, so the practice chat reads them. A step that
+words. The turn length, one question a turn and no brackets are ours, so the practice chat
+reads them. A step that
 collects several details carries "Ask for one of these details per turn." The test loop
 fails a reply that breaks any of these before the AI judge reads it
 (`apps/api/agents/turn_checks.py`), textbook words from `spoken_style.json` included. A deploy
@@ -132,13 +123,13 @@ that changes this platform text queues one live apply of every live agent at wor
 
 After the script, in WHAT YOU CAN DO, where a script cannot override them:
 - Nothing is "done" (an order noted, details saved, a message sent) unless a tool confirmed
-  it on this call; otherwise the agent says what happens next. A booking is ThinnestAI's own
-  rule (D-824). An action the client connected still confirms.
+  it on this call; otherwise the agent says what happens next. An action the client
+  connected still confirms.
 - The agent already has the number the call is on. It never asks for it, at most "this same
   number?". A forwarded line with a hidden number keeps its own rule.
 
 In HOW TO SPEAK:
-- Never write actions or notes (no brackets is ThinnestAI's rule, D-814).
+- Never write actions or notes (no brackets).
 - A mobile number has ten digits. Given fewer, the agent asks for the rest ("six more
   digits?") and never reads part of one back, asks to confirm it, acts on it or ends on it:
   "I'll send it to 9876" (27 Oct 2026) and "9876, is this number right?" (28 Oct 2026, D-910)
@@ -158,7 +149,7 @@ In HOW TO SPEAK:
 
 In BUSINESS FACTS:
 - Never add to a fact: what a product is or how it is made, stock, anything medical, legal
-  or financial (a price, duration, address or policy nobody gave it is ThinnestAI's rule).
+  or financial (a price, duration, address or policy nobody gave it).
 - Say names of products, places and people as the facts give them, never translated.
 
 A client gives a product's local name in the script builder, under "Names and how to say
@@ -178,15 +169,12 @@ layers stay within their 14 Oct size (the three-language cap below):
   assistant on a phone call".
 - After two tries at a clarification the agent offers what the account allows, the same
   follow-up as "no answer after searching" (WHAT YOU CAN DO, so a script cannot undo it, and
-  a trial agent still offers no call back). Not asking it the same way twice is ThinnestAI's
-  own rule since D-824.
+  a trial agent still offers no call back).
 - Titles are written in full, because a voice reads the short form badly (docs.cartesia.ai
-  sonic-3 prompting tips, read 14 Oct 2026). Since D-814 the line is ThinnestAI's own
-  speaking rule and not repeated in HOW TO SPEAK.
+  sonic-3 prompting tips, read 14 Oct 2026).
 - Silence is the engine's: it asks "are you still there?" and ends the call after the
-  configured seconds (`nudge_after_seconds`, `end_after_silence_seconds`, D-753). ThinnestAI
-  confirmed on 18 Oct 2026 that the model never sees the silence (D-814 above), so the prompt
-  has no silence rule.
+  configured seconds (`call_nudge_after_seconds`, `call_end_after_silence_seconds`, D-753),
+  so the prompt has no silence rule.
 - Example exchanges: SPOKEN REGISTER ends the primary language's line with "How a turn
   sounds, never words to copy:" and two short exchanges (`prompt_examples` in
   `spoken_style.json`, founder approved 14 Oct 2026; `spoken_style.prompt_example_line`).
@@ -239,8 +227,7 @@ who-is-calling rule was an answering agent's only; START OF THE CALL now says it
 agent, ending "then stop and wait" since D-945); "how many bedrooms, I
 mean two or three BHK?" (counts and amounts: "not even as examples"); "టీవీహెచ్కే", which names
 neither option, taken as three BHK ("Unclear? Ask again; never pick for them."); "I'll speak
-slowly from now on" (the speed is the agent's setting and ThinnestAI documents no way to change
-it mid-call, so "Sorry once, no promise, go on where you were, shorter"); and a close that read
+slowly from now on" (the speed is the agent's setting and cannot change mid-call, so "Sorry once, no promise, go on where you were, shorter"); and a close that read
 back four details ("Close: what happens next in one line, no recap"). Paid for by "then ask the
 next thing" and "each turn begun differently". New SOUND checks: `offered_numbers`,
 `picked_for_them`, `promised_pace`; `opened_again` also judges every reply against the
@@ -393,11 +380,9 @@ NOT re-author `[STYLE]`; the template shows it only so the order is legible.
 [WRAP] how to end: summarize, confirm number, thank, `end_call`.
 ```
 
-Size budget. The hard cap is ThinnestAI's instructions box, 20,000 characters
-(`engine/thinnest.INSTRUCTIONS_MAX_CHARS`; `agent/behaviour.md:40` and
-`api-reference/agents/update-agent.md:671` in the 2026-10-13 mirror); a publish over it is
-refused, never cut, and the script's stages go to the native steps, counted separately. The
-working target is far below it, because every character is read on every turn: ElevenLabs
+Size budget. Neither Bolna nor our own loop puts a ceiling of its own on our text
+(`engine/hosted_platform.OWN_KEYS_LIMITS`, `prompt_chars=None`). The working target is held
+low anyway, because every character is read on every turn: ElevenLabs
 says prompts over 2,000 tokens add latency and cost, and Deepgram calls its cap a ceiling,
 not a target (`docs/evidence/prompting-practices-2026-10.md` S3, S5). Retell puts a typical
 inbound support call's system prompt at 1,500 to 4,000 tokens
@@ -407,10 +392,10 @@ only with a named rule: 7,314 characters for a three-language agent and 6,439 fo
 (`PER_CALL_MAX`, `PER_CALL_ONE_LANGUAGE_MAX` in `tests/agent_prompt_budget_test.py`, whose
 comment lists what each rule since D-856 added or paid back). A starter must leave room for the
 owner's script and pinned facts, and the reference v2 prompt is held at 7,708 characters
-(`tests/agent_intelligence_test.py`; the whole-prompt target is 8,000). Prompt length is a cost and focus lever more than a latency one: ThinnestAI measures the
-model's first byte at about 0.9 s at 6k tokens and 1.2 s at 1k (VENDOR-STATED, 21 Oct 2026). The layers, in
+(`tests/agent_intelligence_test.py`; the whole-prompt target is 8,000). Prompt length is a
+cost and focus lever as well as a latency one. The layers, in
 order: opening rules (role and fence framing), LANGUAGES (extra languages only), the
-notices, caller memory (off on ThinnestAI), the client script, BUSINESS FACTS, HOW TO SPEAK,
+notices, caller memory, the client script, BUSINESS FACTS, HOW TO SPEAK,
 SPOKEN REGISTER, WHAT YOU CAN DO, CONFIDENTIALITY, the truthful answers, THIS CALL (per-call
 values only); `scripts/prompt_size.py --agent <uuid>` prints each one's length for a real
 agent. Telugu and Hindi text costs far more tokens per
@@ -459,8 +444,7 @@ invitation to trim guardrails.
 - **A greeting is not a language switch (D-849).** "Hello", "OK" or a word or two keeps the
   language the agent greeted in; it switches when the caller says a sentence in another
   language or asks. On 21 Oct 2026 a Telugu agent answered a pickup "Hello" in English until
-  the caller asked for Telugu. The rule is in HOW TO SPEAK (`engine._SWITCH_RULE`) and agrees
-  with ThinnestAI's own chat rule, which leaves a message too short to tell to the agent.
+  the caller asked for Telugu. The rule is in HOW TO SPEAK (`engine._SWITCH_RULE`).
 - **The rules a call is judged by are written once (D-849).** `apps/api/agents/call_rules`
   feeds the script writer, the practice-caller writer, the judge and the improver, and each
   rule names the words the in-call prompt carries for it; `tests/agent_call_rules_test.py`
@@ -474,15 +458,14 @@ invitation to trim guardrails.
   2026) 26 used one of eight list words, and about 25 of 34 agent-test failures on 19 Oct
   were `formal_words`. `scripts/register_eval.py` (`make register-eval`) plays 20 fixed caller
   lines per language (`scripts/fixtures/register_eval_callers.json`) three times each to the
-  real composed prompt of the retail starter (Telugu, Hindi, English) followed by ThinnestAI's
-  speaking rules, on the in-call model and our key, and scores every reply with
+  real composed prompt of the retail starter (Telugu, Hindi, English), on the in-call model
+  and our key, and scores every reply with
   `agents/turn_checks.turn_problems`; `--compare` gives each kind's change with a 95%
   interval. Candidates (`--variants`, features combined with `+`): `positive` (only the words to say;
   a forbidden word named in a prompt can come back more often, Mann et al., arXiv:2511.12381,
   Nov 2025; "say what to do", S17), `persona`, `examples` (the drafts in
   `candidate_prompt_examples`, `needs_founder_review`, measured but never quoted live) and
-  `late` (the section just before the confidentiality block; ThinnestAI's rules still follow
-  everything we send). Sizes (`--dry-run`), platform layers one language / three:
+  `late` (the section just before the confidentiality block). Sizes (`--dry-run`), platform layers one language / three:
   current 4,871 / 5,879 (both at the D-824 guard), positive 4,626 / 5,468, persona +163,
   examples +304, late +0. The baseline is not yet measured: no Google key was reachable
   where D-829 was built, so the shipped register is unchanged.
@@ -493,8 +476,7 @@ invitation to trim guardrails.
   to say (the English loanwords, in the language's own letters since D-861), the words not to say, eight example
   exchanges and "facts given in English keep their English nouns". The primary language
   gets the full pack, each extra language a compact one, and LANGUAGES one line for any
-  other language, since every agent follows the caller (founder, 19 Oct 2026; ThinnestAI is
-  sent `auto`, `agent/behaviour.md:89-103`). `register_eval --variants` measures the forms in
+  other language, since every agent follows the caller (founder, 19 Oct 2026). `register_eval --variants` measures the forms in
   one run: English instructions (`pack-en`) or instructions in the language itself
   (`pack-native`), with the avoided words as a list, as pairs (`-pairs`) or absent
   (`-noavoid`), plus Hindi-to-Telugu and Telugu-to-Hindi cross cases. Why these forms:
@@ -502,26 +484,25 @@ invitation to trim guardrails.
   examples can replace instructions (ai.google.dev/gemini-api/docs/prompting-strategies,
   read 19 Oct 2026); naming a forbidden word can make it more likely (Mann et al.,
   arXiv:2511.12381); English facts are translated as the agent answers when knowledge is
-  kept in English (ThinnestAI `guides/multilingual.md:15-30`, 18 Oct snapshot), which is
-  where written-register words come from, hence the keep-English-nouns rule; the words to
+  kept in English, which is where written-register words come from, hence the
+  keep-English-nouns rule; the words to
   say in English are the founder's (a native Telugu speaker: callers say "details" far more
   often than వివరాలు). Whether instructions in the target language steer better is not
   settled by a source read here (arXiv:2512.02841 does not compare them), so the eval
   decides. A pack ships by setting its `review` to `founder_approved` and `ship` to the
   winning form in `spoken_style.json`; nothing else changes.
 - **The agent names its own languages (D-984, founder 12 Nov 2026; was `auto`, D-830).** Every
-  agent is published with ThinnestAI `languages`, main language first (`engine/thinnest.
-  engine_languages`), and follows the caller among them;
-  the opening is composed in the main language, so a call starts in it. The recogniser then
-  listens only for the agent's languages, which is what ThinnestAI advised (D-924): under
-  `auto` a Telugu "yes" was heard as Marathi on the Varsha call of 12 Nov 2026.
-- **Names: how they are said (D-924), and why the recogniser is not told them (D-948).** A
-  client gives a name's spoken form in the script builder under "Names and how to say them";
-  it compiles as the pronunciation line ("Say these names exactly like this"). Those names are
-  NOT sent to the recogniser: `voice.vocabulary` is stated empty (`engine/thinnest.VOCABULARY`).
-  Under Ear it becomes saaras:v4 key terms (VENDOR-STATED, `docs/vendor/thinnest-replies-
-  2026-10-12.md` §39), and with the business name in it every unclear caller turn of the
-  30 Oct 2026 Sri Estates call was heard as "Sri Estates". A name can also go in a pinned fact.
+  agent is published with its languages, main language first, and follows the caller among
+  them (on Bolna the extra languages are its language switch, `engine/bolna.py`); the opening
+  is composed in the main language, so a call starts in it. The recogniser listens only for
+  the agent's languages: under `auto` a Telugu "yes" was heard as Marathi on the Varsha call
+  of 12 Nov 2026.
+- **Names: how they are said (D-924), and what the recogniser is told.** A client gives a
+  name's spoken form in the script builder under "Names and how to say them"; it compiles as
+  the pronunciation line ("Say these names exactly like this"). The recogniser is given only
+  the business's and the agent's own names, each also as the owner taught the voice to say
+  it (`engine/own_stack.hearing_terms`, capped at `HEARING_TERMS_MAX`; Bolna's `keywords`).
+  A name can also go in a pinned fact.
 - Numbers, times, addresses: read slowly, confirm back ("మీ నంబర్ 98… కరెక్టేనా?").
   Extraction accuracy depends on this confirm-back habit — it's in every task flow.
 

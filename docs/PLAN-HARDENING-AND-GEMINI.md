@@ -21,7 +21,9 @@ outcome stops being evidence of what was known beforehand.
 Part 17 (BYOK Gemini for the in-call LLM) is the only part not built, and deliberately —
 it needs the Bolna Engine Verification Session to answer whether the custom-LLM config
 accepts auth at all, what a proxy hop costs the latency budget, and where Bolna's own
-servers run. See §6 and Part 17.
+servers run. See §6 and Part 17. Its subject is now served another way: Bolna runs every call
+on our own keys, our Gemini answering (`apps/api/engine/bolna.py`, `install_own_keys`), with
+no proxy of ours in the call path.
 
 Everything here lands **before** external accounts and real keys are wired in — the Bolna
 account, the DLT registration, the DID vendor, the Razorpay secret, the GCP project. The
@@ -588,7 +590,8 @@ wrong thing.
 - **Extraction scoring** (Part 16) — egress and a Sarvam key.
 - **`create_agent` idempotency** — needs a Bolna account to establish whether their API
   honours an idempotency key.
-- **BYOK in-call LLM** (Part 17) — the same pilot session.
+- **BYOK in-call LLM** (Part 17) — no longer blocked: Bolna runs our Gemini on our key
+  (`apps/api/engine/bolna.py`).
 - **Number provisioning and the test-call gate** — the DID vendor account and TM
   registration.
 - **The TRAI recording-floor citation and the erasure notice's backup clause** — the

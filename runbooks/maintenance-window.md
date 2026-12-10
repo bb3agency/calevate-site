@@ -28,7 +28,7 @@ or when the drain deadline passes, whichever comes first.
 realms' sign-in routes are in `core/loadshed`'s exemption lists and are not shed in any
 mode. If you cannot reach the console during a window, the window is not the cause.
 
-**Calls are never cut off by the shed either.** ThinnestAI's in-call actions and caller
+**Calls are never cut off by the shed either.** The engine's in-call actions and caller
 lookups into the api (`/v1/worker/**`: the in-call opt-out, call-back and hand-over, and the
 pre-answer caller lookup) are exempt for the same reason `/hooks` is.
 

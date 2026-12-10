@@ -1,12 +1,12 @@
 # PLAN — Credit lots with per-lot rates, and a second voice tier (Cartesia)
 
-> **On `ENGINE=thinnest` (production since 7 Oct 2026) the two rungs keep their names and
-> prices but not their vendors (D-687):** Clear is ThinnestAI's studio band and our admin's
-> clones, Studio is our Cartesia key through ThinnestAI's voice-only BYOK. The credit-lot
-> mechanics below are unchanged; the voice vendors, costs and floors described here are
-> `ENGINE=pipecat`'s (removed by D-763). Today's card is Clear ₹4.50 and Studio ₹6.00 on every
-> pack (D-728), and what changed in the lot model since 20 Oct 2026 is §12.4. See
-> `docs/THINNEST-INTEGRATION.md` §4a and §5.
+> **The engine is Bolna, with our own loop as the second engine (D-1124).** Both run every call
+> on our keys: Sarvam hears, our Gemini answers, Clear speaks on Sarvam and Studio on Cartesia.
+> The credit-lot mechanics below are unchanged; the voice vendors, costs and floors described
+> here are those read in Sep 2026, and what a minute costs us today is
+> `apps/api/billing/own_stack_costs.py`. Today's card is Clear ₹4.50 and Studio ₹6.00 on every
+> pack (D-728, `apps/api/billing/credit_packs.py`), and what changed in the lot model since
+> 20 Oct 2026 is §12.4.
 
 **Status: LANDED, WITH THREE THINGS OPEN AND NAMED (read §12 before believing anything is
 finished).** Every phase A–F and every frontend lane F1–F4 is COMMITTED on branch
@@ -662,15 +662,14 @@ refuses every Gnani voice and `reference_tts_price("gnani")` stays `None` for th
 reason D-632 records. Gnani's PUBLISHED ₹27.00 / 10,000 characters does not close it and
 was never meant to — a catalogue price is not an invoice (hard rule 7).
 
-### 12.4 Changed since 20 Oct 2026 (ENGINE=thinnest)
+### 12.4 Changed since 20 Oct 2026
 
 | Change | Decision | Where |
 |---|---|---|
 | A pack lot carries `credit_lots.expires_at`, frozen at purchase; an hourly job (:11) lapses it with one `adjustment` row and closes the lot, after one email 30 days before. Only `source = topup` lots get a term, and only when the account has accepted Terms revision 19 when the money lands. | D-840, D-897, D-900 | `billing/credit_expiry.py` (`TERMS_REVISION_STATING_EXPIRY = "19"`), `workers/credit_expiry.expire_credit_lots` |
-| The Studio floor on ThinnestAI is struck from live inputs (fleet speaking rate, today's USD/INR, attested fees) instead of frozen constants; the wallet top-up fee, the gateway fee and the number rent are operator attestations, and an unattested fee leaves the minute unpriced. The card stays ₹4.50 / ₹6.00. | D-840 | `billing/floor_inputs.py`, `billing/cost_attestations.py`, `rates.cost_floor_inr_per_min` |
+| The Studio floor is struck from live inputs (fleet speaking rate, today's USD/INR, attested fees) instead of frozen constants; the gateway fee and the number rent are operator attestations, and an unattested fee leaves the minute unpriced. The card stays ₹4.50 / ₹6.00. | D-840 | `billing/floor_inputs.py`, `billing/cost_attestations.py`, `rates.cost_floor_inr_per_min` |
 | An inbound call on an empty wallet is debited into overdraft, replacing the 8 Sep no-further-debt rule in §12.2's inbound row. | D-840 | `workers/pipeline.py` |
 | Credit added with no payment (a grant) is a super-admin-only action, typed twice above ₹50,000, and told to the client and every super admin; a grant never lapses. | D-890 | `billing:comp` in `core/rbac.SUPERADMIN_ONLY_PERMISSIONS`, `billing/service.MAX_GRANT_INR` |
-| ThinnestAI's band rates fell to Studio ₹2.50 and Premium ₹2.00 a minute (VENDOR-PUBLISHED in its console, founder-relayed 24 Oct 2026); they reach money only as attestations. | D-878 | ops console, Per-minute rates |
 
 ---
 

@@ -284,8 +284,7 @@ form closed with the reason.
   and the amount again. Above ₹50,000 the server checks the second figure too. There is
   no business ceiling; the technical limit is ₹1,00,00,000 per grant.
 - **Make paid:** the Paid account panel → Make paid. A reason is required; credit is
-  optional and is typed twice. A running trial is converted, nothing is erased, the
-  customer workspace is queued, and the account is recorded as `complimentary`, never as
+  optional and is typed twice. A running trial is converted, nothing is erased, and the account is recorded as `complimentary`, never as
   a payment. It cannot be undone from the console.
 - **Ending a trial as converted** makes the account paid as well, so it is a super admin's
   choice too; an operator may only stop a trial.

@@ -31,28 +31,29 @@ Sections A and B are that split, and they are the whole point of the document.
 
 ## A. External blockers — nobody can code around these
 
-### A1. The voice engine: ThinnestAI (the H gates that still block)
+### A1. The voice engine: Bolna and our own loop (the H gates that still block)
 
-ThinnestAI hosts every call (D-678); the Bolna gates this section used to list went with the
-Bolna adapter (D-639) and are not repeated. OPERATIONS §2's T-series is the roster of
-record; this is the dependency view of the gates that still decide whether a client's call
-may go live. A gate present there and absent here is still open there.
+Bolna hosts production calls and our own loop (`ENGINE=pipecat`) is the second engine
+(D-1097, D-1124); both run the call on our own keys (`docs/ENGINE-PARITY.md`). OPERATIONS §2's
+E-series is the roster of record; this is the dependency view of the gates that still decide
+whether a client's call may go live. A gate present there and absent here is still open there.
 
 | Gate | What is open | Consequence of it staying open |
 |---|---|---|
-| T-5 H | The signed DPA and ThinnestAI's own sub-processor list. The training exclusion for our developer workspace and every customer workspace is in writing (VENDOR-STATED 23 Oct 2026, `docs/vendor/thinnest-replies-2026-10-12.md` §28); the DPA is "being worked on". | **Blocks every client call on this engine.** |
-| T-6 H | Telugu on a real phone line, heard and recorded against the first-live-call runbook. | The founder's production test calls in Telugu (24-28 Oct 2026) have shaped the prompt rules (D-877, D-887, D-894, D-910, D-912, D-921), but the gate's recorded pass is not filed. |
-| T-35 H | The first paying client's agents move into its own customer workspace (D-859). Built and tested against the fake engine only. | The client's agents keep running from our developer workspace (they work) and hold its agent slots. |
-| T-15 H · T-20 H · T-29 H | Per-agent own-key `byok` inside a client workspace; business details approved per workspace through the API; our own model answering a real call (`thinnest_own_model`, off). | Each is VENDOR-DOCS-STATED and untested live; each is proven by the first client that needs it. |
-| T-8 / T-36 (answered) | Our pay-as-you-go account holds 100 customer workspaces and 100 developer-workspace agents, 2 agents per customer workspace raised on request, 20 concurrent calls, the Studio band and up to 25 clones (VENDOR-STATED, §28). | Not blocking. `engine/thinnest_customers.py` still reads `payg` as 3 workspaces, so the ops headroom understates the raise; `thinnest_max_concurrent_calls` defaults to 5 and an operator sets the granted 20. |
+| E-2 H | A real call in and out on each engine in use, spoken in Telugu, with transcript, recording and bill landing in the console. | Nothing about a real call on Bolna or on our loop has been heard; every path is proved against documented shapes and stub servers. |
+| E-3 H | Opt-out, booking, knowledge and hand-over during a real call. | As above, for the in-call actions. |
+| E-4 H | How Bolna deletes one call: its API documents no per-call deletion, so the erasure job writes to its support and an operator records the answer. | An erasure on Bolna is complete only once Bolna answers in writing. |
+| E-5 H | Sarvam hears every caller on both engines, and its ToS v2.0 s.17.5 permits training unless a signed order form displaces it. | Blocks until the order form is signed or the founder decides in writing to go on without it. |
+| E-6 H | A data processing agreement with each company the chosen engine uses, and the engine-switch legal draft signed off. | **Blocks client calls on that engine.** |
+| E-7 H · E-8 H | Whose name the numbers are in; whether an Indian number may be carried on Bolna's United States servers. | Numbers cannot be rented in the client's name, and Bolna cannot carry Indian numbers, until each is answered. Our own loop in Mumbai does not raise E-8. |
 
-Numbers are ThinnestAI's own, rented in the client's business name in its own workspace once
-KYC is verified and its business details are approved (D-693); no carrier SIP trunk of ours
-is needed.
+Numbers on Bolna are bought into our account under the client's own compliance application, or
+are numbers of our own Plivo or Exotel account; on our own loop an operator adds one from the
+admin console (`docs/ENGINE-PARITY.md`).
 
 ### A2. The model accounts
 
-Our Gemini key carries the in-call model when `thinnest_own_model` is on (D-764, D-834) and is
+Our Gemini key answers every call on Bolna and on our own loop and is
 the dashboard assistant's first leg (D-899, 27 Oct 2026); Azure OpenAI in East US 2 is used
 only where it is configured, then the Sarvam standby. Nothing here runs against a vendor
 deadline: `ModelLifecycle.retirement_stance` and `scripts/check_model_lifecycle.py` hold any
@@ -60,7 +61,7 @@ announced retirement (BRD R-04). What is open:
 
 | Item | Status | Detail |
 |---|---|---|
-| Gemini paid tier (OPERATIONS §2 gate 41) | **BLOCKED** on the founder | Decides the Google data-use terms the own-model switch and the assistant rest on; the own-model switch is refused until the data-use attestation exists (`runbooks/thinnest-own-model.md`). |
+| Gemini paid tier (OPERATIONS §2 gate 41) | **BLOCKED** on the founder | Decides the Google data-use terms the in-call model and the assistant rest on; raw caller speech reaches our Google key on every turn of every call. |
 | Gate 20 — is the Azure resource actually in East US 2 (D-449) | **BLOCKED** on an Azure subscription | `<resource>.openai.azure.com` names no region; the resource's region is read once from the portal by a human and filed in `docs/evidence/`. Only matters once Azure is configured. |
 | Gate 20c — is the deployment **Regional Standard, not Global** | **BLOCKED**, same subscription | **Global is Azure's DEFAULT deployment type and processes worldwide**, and passes every automated check in this repository. |
 | Gate 20b — `gpt-4o-mini` quota in East US 2 on this subscription | **BLOCKED**, same subscription | Availability in a region and quota in a subscription are different facts. |
@@ -97,7 +98,7 @@ deployment-level retirement control are attached to.
 | Item | Status | Why it matters |
 |---|---|---|
 | `apps/api/core/transport.py` move | **DONE** (10 Sep 2026) | Was: the SMTP transport lived under `apps.workers`, which voice-runtime is forbidden to import, so the alert delivery thread held a recorded, measured exception (`RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`). It now lives at `apps/api/core/transport.py` — it only ever imported stdlib, `calevate_shared.config` and `apps.api.core`, so it was never worker code and there was no cycle to break. The exception dict and the consistency test that pinned it are DELETED, not emptied; the transport's entry moved to `INTENDED_RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`, because the measurement of what that thread acquires is still worth pinning even once nothing bans the module. `apps.workers` stays in `FORBIDDEN` with nothing excepting it. |
-| Per-call latency storage | **OURS, built (D-736, D-770)** | ThinnestAI reports each call's reply times (`quality.responseMs`/`firstTokenMs`, median/p90/max) and they are stored on `calls.engine_quality`; the admin Voice response time screen (`GET /v1/ops/reply-times`) aggregates them across clients against the `reply_time_typical_target_ms` and `reply_time_slow_target_ms` console targets (D-896), split by the voice settings each call ran on. `calls.latency` stays dropped, and `call_engine_latency` (the Pipecat per-turn table) has no writer and awaits its drop migration. The platform's clock is not the caller's ear, so gate 4's stopwatch remains the voice-to-voice measurement. |
+| Per-call latency storage | **OURS, built (D-736, D-770)** | Bolna reports each turn's time to first token (`latency_data`, read by `engine/bolna.parse_quality`) and the median, p90 and max are stored on `calls.engine_quality`; the admin Voice response time screen (`GET /v1/ops/reply-times`) aggregates them across clients against the `reply_time_typical_target_ms` and `reply_time_slow_target_ms` console targets (D-896), split by the voice settings each call ran on. `calls.latency` stays dropped, and `call_engine_latency` (the Pipecat per-turn table) has no writer and awaits its drop migration. The platform's clock is not the caller's ear, so gate 4's stopwatch remains the voice-to-voice measurement. |
 
 ---
 
@@ -119,28 +120,20 @@ This is the category that most resembles progress and is not.
 ## D. Unverified vendor premises baked into shipped code
 
 These are not defects. They are marked assumptions (D-31/D-32's doctrine: a vendor
-behaviour is a gate or a marked assumption, never a silent premise). The Bolna premises this
-section used to list went with the Bolna adapter (D-639). On ThinnestAI the adapter's wire
-shapes are read from the live `openapi.json` and the docs mirrored at
-`thinnest-findings/mirror/snapshots/2026-10-28/` (D-911), so the premises left are the ones
-the docs do not settle and a live account has not yet shown:
+behaviour is a gate or a marked assumption, never a silent premise). Bolna's wire shapes are
+read from the docs mirrored at `bolna-findings/snapshots/2026-12-02/`, and our own loop's
+carriers and speech vendors from `own-loop-findings/2026-12-02/`; the premises left are the ones
+the docs do not settle and a live account has not yet shown (`docs/ENGINE-PARITY.md` lists them
+feature by feature):
 
-- **VENDOR-STATED in email, not observed on our account** (`docs/vendor/thinnest-replies-2026-10-12.md`
-  §28): the raised pay-as-you-go limits (100 customer workspaces, 20 concurrent calls, the
-  Studio band and 25 clones), Scale's discounts reaching customer workspaces, and the
-  training exclusion. Each is proven by the observation §28.3 names.
-- **VENDOR-DOCS-STATED, untested live**: per-agent own-key `byok` in a client workspace
-  (OPERATIONS T-15), business details approved through the API (T-20), and our own model on
-  a real call, including whether an `llm_voice` minute is costed at ₹1.00 in `costMicro`
-  (T-29).
-- **Our cost per minute** reaches money only through an operator's attestation: the band
-  rates (D-878), the wallet top-up fee, the number rent (D-840,
-  `billing/cost_attestations.py`). An unattested fee leaves the minute unpriced and alarms
-  `engine_minute_rate_unattested`; the hourly charges sweep compares each call's `costMicro`
-  with the attested rate (BRD A-6).
-- **Knowledge files**: a PDF reaches ThinnestAI as the words we read (scans by our Gemini
-  reader, metered) and a link as its address, which ThinnestAI fetches (D-868, built 1 Nov 2026);
-  ThinnestAI takes no file over its API and reads no scan (snapshots/2026-10-29).
+- **Nothing has been heard on a real call** on either engine (E-2, E-3).
+- **Our cost per minute** reaches money only through an operator's attestation of each rung's
+  minute (`billing/engine_minutes.py`), plus Gemini tokens and, on Studio, Cartesia characters
+  (`billing/own_stack_costs.py`). Bolna's platform fee of $0.02 a minute with every leg on our
+  keys is VENDOR-PUBLISHED (read 2 Dec 2026); whether it is billed by the second or the minute is
+  gate E-9. An unattested rate leaves the minute unpriced and alarms
+  `engine_minute_rate_unattested`.
+- **Erasure on Bolna** is a written request to its support, answered by hand (E-4).
 
 ---
 
@@ -155,8 +148,9 @@ first wal-g push by hand, then the restore drill (`runbooks/backup-setup-vps.md`
 `runbooks/backup-restore-drill.md`). The first hand-run `backup-push` is a watched test:
 wal-g against R2 is the largest open premise in the backup chain (DEPLOYMENT §7).
 
-**Step 2 — the voice engine's paper.** ThinnestAI's signed DPA and sub-processor list (T-5)
-block every client call; then the Telugu ear test is recorded (T-6).
+**Step 2 — the voice engine's paper and first calls.** The data processing agreements and the
+engine-switch legal draft (E-6), Sarvam's training clause (E-5) and where Indian calls may be
+carried (E-8); then real calls in Telugu on each engine (E-2, E-3).
 
 **Step 3 — money in.** Razorpay live keys and the attended ₹100 payment and refund
 (gate 44, `runbooks/topup-payments.md`).
@@ -167,8 +161,7 @@ token (§C).
 **Step 5 — the legal path, in parallel and on someone else's clock.** Counsel on D-692 (K-3);
 a DLT Telemarketer registration only if promotional campaigns are wanted.
 
-**Step 6 — what only a live client produces.** The first paying client's workspace move
-(T-35), real reply times against the 1.6 s / 2.2 s targets (D-896), and Telugu extraction
+**Step 6 — what only a live client produces.** Real reply times against the 1.6 s / 2.2 s targets (D-896), and Telugu extraction
 quality on real transcripts (task #87).
 
 ---

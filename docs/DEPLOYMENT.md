@@ -9,8 +9,8 @@ with the failure modes already found and fixed there. Decisions D-25…D-27 in R
 ## 0. Hosting decision (D-25 for the scope, D-180 for the provider and region)
 
 The calevate.tech site is NOT in the live-call path — when this was decided the rented
-engine (Bolna, D-31) hosted the entire voice pipeline, and ThinnestAI hosts the whole call
-today (D-678), still off this host. Our own call loop is the exception: placed on a server it IS the
+engine (Bolna, D-31) hosted the entire voice pipeline, and Bolna hosts the call again today
+(D-1097, D-1124), still off this host. Our own call loop is the exception: placed on a server it IS the
 call path, and where it belongs is §4e (D-1097). So the site stack (web, api, workers, webhook
 receiver) needs only a **general-purpose VPS; India co-location is NOT REQUIRED for it.**
 
@@ -20,12 +20,12 @@ somebody quotes one of them: co-location is not a *requirement* of this stack, a
 founder bought it anyway. What that buys is one leg of the residency question and not the
 question — the R2 buckets are hinted `apac`, i.e. deliberately placed in Asia-Pacific and
 deliberately NOT in India, because R2 has no India jurisdiction to place them in (D-450;
-`AWS_REGION=auto` is the signature scope and says nothing about placement). ThinnestAI,
-which hosts the call, states processing and storage in India (VENDOR-STATED, its email of
-7 Oct 2026, OPERATIONS §2 gate T-5; no signed DPA yet), but the language legs do not: the
-dashboard model is our Gemini key (D-899), as is the in-call model once the own-model switch
-is on (D-834), Sarvam permits processing outside India, and Resend and Sentry are operated
-outside India. So **an Indian host does not make the data plane India-resident and nothing
+`AWS_REGION=auto` is the signature scope and says nothing about placement). Bolna, which
+hosts the call, runs it on servers in the United States once any key of ours is connected
+(`bolna-findings/snapshots/2026-12-02/pages/docs/enterprise/indian-server-configuration.md`;
+whether an Indian number may be carried that way is OPERATIONS §2 gate E-8), and the language
+legs are not India-resident either: the dashboard and in-call model is our Gemini key (D-899),
+Sarvam permits processing outside India, and Resend and Sentry are operated outside India. So **an Indian host does not make the data plane India-resident and nothing
 here may claim it does** (D-180, LEGAL-SURFACE F-1).
 
 Everything below that reasons from a EUROPEAN VPS — chiefly the ~150 ms worked example in
@@ -855,11 +855,14 @@ Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
    matters is what the process about to serve traffic can read. It also refuses a `.env`
    still carrying a key whose field a decision deleted (`retired_env_key`; the list is
    `calevate_shared.config.RETIRED_ENV_KEYS`: D-639's `BOLNA_*` keys, D-642's and D-763's,
-   and D-952's `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` — embeddings run on `GEMINI_API_KEY`), naming
-   each key and the decision — so no hand `grep` for leftovers is needed before a deploy.
-   Delete the named lines and re-run. `Settings()` itself refuses the same keys at boot,
-   from `.env` or the process environment, so a container started by hand fails with the
-   same sentence rather than a generic "Extra inputs are not permitted".
+   D-952's `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` — embeddings run on `GEMINI_API_KEY` — and
+   D-1124's four `THINNEST_*` keys), naming each key and the decision — so no hand `grep` for
+   leftovers is needed before a deploy. Delete the named lines and re-run. `Settings()` itself
+   refuses the same keys at boot, from `.env` or the process environment, so a container
+   started by hand fails with the same sentence rather than a generic "Extra inputs are not
+   permitted". `ENGINE=thinnest` is refused as `engine_retired`, and then
+   `scripts/check_engine_retired.py` reads the database for anything of ThinnestAI's not yet
+   moved, closed or settled (§12a).
 8. **Migrations** (`compose --profile migrate run --rm migrate`), before the swap — §4a —
    **then the seed** in the same profile. `scripts/seed.py` writes the reserved-slug list,
    the vertical templates and the retention defaults, and until this step existed it ran
@@ -1159,8 +1162,8 @@ Calevate adaptations:
    flagged it.)
 4. **Rate zones** (ours): `auth` 20r/m · `admin_api` 360r/m · `client_api` 300r/m (both burst 120, above the app's own limits so the app, which answers with CORS and Retry-After, is the one that refuses) ·
    `webhooks` 600r/m (engine events burst on campaign completion) · `worker` 1200r/m (the api
-   vhost's `/v1/worker/` location: ThinnestAI's in-call actions and caller lookups, which
-   arrive from a handful of shared egress addresses) · `health` 60r/m · `browser`
+   vhost's `/v1/worker/` location: Bolna's in-call actions and caller lookups, which
+   arrive from a handful of published sending addresses) · `health` 60r/m · `browser`
    600r/m. App-layer limits stay authoritative; nginx is edge defense.
 
    `browser` was `default` at 90r/m, and it was refusing honest traffic: the origin's
@@ -1373,8 +1376,8 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
    `REDIS_URL` at `redis` by service name. Every Python process — including migrations —
    now runs in a container, so there is no second form of the URL and nothing rewrites
    one at deploy time. `.dockerignore` excludes `.env` so it cannot reach an image layer.
-2. **DB-stored, encrypted** — per-tenant engine/BYOK keys already go through the
-   secrets-manager references per SEC-COMP §5. (Raghava's AES-256-GCM
+2. **DB-stored, encrypted** — console-managed vendor keys (the engine's and our speech,
+   model and voice keys) go through the secrets-manager references per SEC-COMP §5. (Raghava's AES-256-GCM
    `OpsConfigSecret` pattern is the reference implementation if we self-host this.)
 3. **GitHub repo Secrets/Variables** — only paths + flags for CD (no app secrets in
    GitHub; the runner reads `.env` locally).
@@ -1592,8 +1595,8 @@ working through §4d's six hand-first items →
 the hygiene timer (9.7a)**, **and only now set `VPS_DEPLOY_ENABLED=true`** → 8. one full CD cycle
 (push → CI → auto-deploy) verified green, **then the rollback drill of §4d step 7** → **9. backups (below — the longest step, and
 the one this order previously assumed away)** → 10. ~~configure Bolna per-agent webhook URLs and verify the source-IP
-allowlist~~ WITHDRAWN by D-639 (the Bolna adapter and the allowlist are deleted); the ThinnestAI engine's
-configuration is §12 and its first call is `runbooks/thinnest-first-live-call.md` → 11. pre-launch checklist (OPERATIONS §8).
+allowlist~~ WITHDRAWN by D-639 (that first Bolna adapter and its allowlist were deleted); the engine's
+configuration is §12 and setting it up is `runbooks/bolna.md` → 11. pre-launch checklist (OPERATIONS §8).
 
 ### 9.3a Step 3 in full — the two roles, and why the sequence is written out
 
@@ -1793,7 +1796,7 @@ land at step 7, §9.7a.)
 the other 55 keys are step 10a.** After the first deploy the platform is running and its
 integrations are unconfigured —
 each refusing by name, none pretending to work. Open `admin.calevate.tech/ops` and set
-them: engine (`thinnest` and the values §12 lists), the Sarvam extraction key, the four `AZURE_OPENAI_*` values
+them: engine (`bolna` and the values §12 lists), the Sarvam extraction key, the four `AZURE_OPENAI_*` values
 (resource, key, deployment, model — D-410), `EMAIL_PROVIDER`
 plus its credential (`RESEND_API_KEY` for `resend`, `SMTP_*` for `smtp`) and
 `ALERTS_EMAIL`, `USD_INR_RATE` (the FALLBACK rate, since D-475: vendor costs normally
@@ -1964,56 +1967,76 @@ Ours:
 **Nothing here has been installed.** Root on a VPS is external blocker 9 in the teardown's
 §9.1, and `visudo -c` has never been run against this policy on a host with sudo.
 
-## 12. The ThinnestAI engine (D-678): configuration
+## 12. The voice engine: configuration
 
-`ENGINE=thinnest` is the production engine until it switches off on 31 Dec 2026
-(`docs/THINNEST-INTEGRATION.md`). The two built to replace it are set up by `runbooks/bolna.md`,
-`runbooks/carriers.md` and `runbooks/voice-worker.md` (D-1097). ThinnestAI needs no deployable beyond the VPS stack and no carrier
-account of ours: ThinnestAI hosts the agent, the call, the number and the recording. Vendor
-facts cite `thinnest-findings/mirror/pages/` (VERIFIED-VENDOR-DOCS).
+`ENGINE=bolna` is the production engine; our own call loop (`ENGINE=pipecat`,
+`apps/voice-worker`, on Plivo or Exotel) is the second selectable engine, and `fake` is for tests
+(D-1097, D-1124). Bolna is set up by `runbooks/bolna.md`, our loop by `runbooks/carriers.md` and
+`runbooks/voice-worker.md`, and moving every agent from one to the other by
+`runbooks/engine-switch.md`. On both, the call runs on our own keys: Sarvam hears
+(`OWN_STACK_STT_MODEL`), our Gemini answers, Clear speaks on Sarvam
+(`OWN_STACK_CLEAR_TTS_MODEL`) and Studio on Cartesia (`OWN_STACK_STUDIO_TTS_MODEL`). Bolna vendor
+facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 
 | Variable | Read by | Where it comes from | What it is for |
 |---|---|---|---|
-| `ENGINE` | api, workers, voice-runtime | the VPS `.env` for where a server starts, then Switch engine in the console, whose choice wins (D-1121) | `thinnest` selects the adapter `apps/api/engine/thinnest.py`. The switch moves every agent (`runbooks/engine-switch.md`). |
-| `THINNEST_API_KEY` | api, workers | ThinnestAI **Settings → API keys**, a **full-access** key (`ta_live_…`; a Build key cannot place calls, `api-reference/authentication.md:29-37`), into the VPS `.env` only | `Authorization: Bearer` on every request. `ENV_ONLY` (`ENV_ONLY_REASONS`): the adapter captures it when the app starts, so a rotation is a new key into `.env`, then `scripts/vps-deploy.sh api workers`, then revoke the old key in ThinnestAI. Absent under `ENGINE=thinnest` ⇒ `/healthz/ready` names it and the deploy preflight refuses (`thinnest_api_key_missing`); a widget key (`pk_…`) in its place is refused in every environment (`thinnest_api_key_unusable`). |
-| `THINNEST_API_BASE_URL` | api, workers | leave unset; default `https://app.thinnest.ai/api/v1` (`api-reference/introduction.md:24-28`) | where the key is sent, so `ENV_ONLY`: a console edit could hand the key to another host. Only a test environment pointing at a double sets it; anything but `https://` is refused by the deploy preflight (`thinnest_api_base_url_unusable`). |
-| `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals each agent's ThinnestAI webhook signing secret and the verified delivery bodies queued for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. Losing it loses the stored signing secrets: every agent must be republished so `POST /webhooks` issues new ones. Under `ENGINE=thinnest` outside `local` an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). `/healthz/ready` on api, workers and voice-runtime names it in the same cases (D-682). |
+| `ENGINE` | api, workers, voice-runtime | the VPS `.env` for where a server starts, then Switch engine in the console, whose choice wins (D-1121) | `bolna` selects `apps/api/engine/bolna.py`, `pipecat` our own loop. `thinnest` is no longer an engine: the deploy refuses a `.env` that names it (`engine_retired`, §12a). |
+| `BOLNA_API_KEY` | api, workers | Bolna's console, Settings → Developers, saved in our ops console after **Test with the vendor** | Absent, the Bolna engine reports itself unconfigured and cannot be switched to. The speech, model and voice keys Bolna holds for us (`SARVAM_VOICE_API_KEY`, `GEMINI_API_KEY`, `CARTESIA_API_KEY`) are saved in our console too; we put them into Bolna and an hourly check puts back any that are missing (`apps/workers/bolna_keys.py`). |
+| `BOLNA_WEBHOOK_SOURCE_IPS` | voice-runtime | ops console, default Bolna's published sending addresses | Bolna does not sign a delivery, so these addresses and the secret in the webhook address are what prove one, as a hint; the worker reads the call back by id (`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`). |
+| `BOLNA_TELEPHONY_PROVIDER` | api, workers | ops console, default `plivo` | The carrier Bolna runs our agents' audio on: `plivo`, `exotel` or `trunk`. With Plivo, the same account's `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` end a connected call and forward a held line (`apps/api/engine/bolna_line.py`). |
+| `BOLNA_MAX_CONCURRENT_CALLS` / `PIPECAT_MAX_CONCURRENT_CALLS` | api, workers | ops console, default 10 each | Simultaneous calls on the engine, inbound and outbound together. `INBOUND_RESERVE_RATIO` of it is kept for callers; every dial counts our live outbound calls under one lock and is refused with `carrier_lines_busy` when the pool is full, and a vendor `429` holds off every dial for its `Retry-After`. |
+| `BOLNA_LOW_WALLET_USD` | workers | ops console, default 10 | Dollars left in our Bolna wallet under which an operator is told, read hourly; 0 never tells. |
+| `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals the verified delivery bodies voice-runtime queues for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. A delivery sealed under a lost key cannot be opened. Under `ENGINE=bolna` or `pipecat` outside `local` an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). |
 | `ENGINE_INTAKE_KEK_RETIRED` | api, workers, voice-runtime | the VPS `.env`, only during a rotation | the previous intake key, used only to open what it sealed. Equal to `ENGINE_INTAKE_KEK` is refused (`retired_key_equals_active`). |
-| `WEBHOOK_BASE_URL` | api, voice-runtime | ops console (needs republish) | ThinnestAI sends `call.completed` and `call.analysed` to `<WEBHOOK_BASE_URL>/hooks/v1/engine/thinnest` and refuses an address inside its own network (`api-reference/webhooks.md:59-62`). Under `ENGINE=thinnest`, `/healthz/ready` names it when it is not a public `https://` origin. |
-| `THINNEST_BYOK_ENABLED` | api | ops console (needs republish; step-up with the typed confirmation), default `false` | Set to `true` only AFTER all three legs (speech-to-text, language model, voice) are configured with a model each in the ThinnestAI console at **Settings → Your keys** (`/settings/byok`; workspace-wide; since the 7 Oct 2026 snapshot also documented as an API, `snapshots/2026-10-07/pages/api-reference/bring-your-own-keys.md:85-152`, which we do not drive because BYOK calls are not on sale, D-681). On, per-agent catalogue voices and models are locked and every minute is metered at the `platform` rate (the ₹1/min BYOK rate) instead of a voice tier. Republish every agent after changing it. This is full (`scope: all`) BYOK on the developer workspace, NOT Studio: the Studio rung's voice-only BYOK is our Cartesia key switched on in each Studio client's own workspace, with the developer workspace's switch off (D-717). |
-| `THINNEST_CLEAR_VOICE_BAND` | api, workers | ops console, added by D-688 (8 Oct 2026), default `studio` (D-792) | The ThinnestAI voice band sold as Clear: `studio` (Studio catalogue voices and our admin's clones; the docs list them on Pro and above, `snapshots/2026-10-07b/pages/api-reference/voices/list-voices.md:7`, and ThinnestAI switched the band and up to 25 clones on for our pay-as-you-go account, VENDOR-STATED 23 Oct 2026, `docs/vendor/thinnest-replies-2026-10-12.md` §28) or `premium` (any plan). Needs republish: an agent already published keeps billing at its band until republished. Attest the band's per-minute rate before offering it (Studio band ₹2.50/min, Premium ₹2.00/min, VENDOR-PUBLISHED in ThinnestAI's console, founder-relayed 24 Oct 2026, D-878). The Studio rung is separate: our Cartesia key, switched on in the developer workspace for trial agents and in each paying Studio client's own workspace (D-727, `docs/THINNEST-INTEGRATION.md` §4a). |
-| `THINNEST_OWN_MODEL` | api, workers | ops console (applies to live agents; typed step-up confirmation), added by D-764 (13 Oct 2026), default `false` | Agents answer on our Gemini model through our Google key: Clear on ThinnestAI scope `llm`, Studio on `llm_voice`. Saving it on is refused until `GEMINI_API_KEY` is installed, the default model is priced, the Google data-use attestation exists and the `byok_llm_voice` minute is attested; `runbooks/thinnest-own-model.md`. |
-| `THINNEST_OWN_MODEL_DEFAULT` | api, workers | ops console (applies to live agents), added by D-764, default `gemini-3.1-flash-lite` (D-817) | The Gemini model an agent with none of its own answers with while `THINNEST_OWN_MODEL` is on; must be offerable on the own-model leg (key installed, price attested, no Google access limit: a 2.5 model is refused). |
-| `THINNEST_REPLY_LENGTH` | api, workers | ops console (applies to live agents), added by D-769 (14 Oct 2026), default 800 (300 until 5 Nov 2026) | The reply ceiling, in tokens (100-800), every agent with none of its own is published with as ThinnestAI `maxReplyTokens`; a reply that reaches it is cut off there (`snapshots/2026-10-13/pages/api-reference/agents/update-agent.md:839-845`). 300 is the vendor's own default; ours is the top of the range because a reply that reaches it is heard as the voice cutting out mid-word. An operator sets one agent's own on the admin agent page (Call handling, "Reply length"). |
-| `THINNEST_OWN_RULES` | api, workers | ops console (applies to live agents, typed step-up), added by D-847 (21 Oct 2026), default off | Every agent is published with ThinnestAI `ownRules: true`, which leaves out its lead, hand-over and call-back sentences; our prompt carries the hand-over rule instead. In the live openapi.json since 21 Oct 2026: OPERATIONS gate T-31 is met. |
-| `THINNEST_TEST_CHAT_CALL_MODE` | api, workers | ops console (live), added by D-847 (21 Oct 2026), default off | Practice tests and the register eval ask Test Chat's call mode (`mode: "call"`). In the live openapi.json since 21 Oct 2026: OPERATIONS gate T-32 is met. |
-| `THINNEST_CALL_INSTRUCTIONS` | api, workers | ops console (applies to live agents, typed step-up), added by D-850 (21 Oct 2026), default off | Every agent is published with our call rules as ThinnestAI `voice.callInstructions`, replacing its default call rules (off: `null`, the defaults). Flip only per OPERATIONS gate T-33. |
-| `THINNEST_EARLY_ANSWERS` | api, workers | ops console (applies to live agents), added by D-852 (21 Oct 2026), default on (the vendor default) | Every agent is published with ThinnestAI `voice.earlyAnswers`. On, replies start before the caller has finished, and a run discarded because they kept talking is billed to our Google key but not counted in the call's `usage`, so metered own-model cost is a lower bound; off, a reply waits for the caller to finish. The founder decides per OPERATIONS gate T-34. |
-| `THINNEST_TURN_DETECTION` | api, workers | ops console (applies to live agents), added by D-849, default `timer` | How every agent decides the caller has finished (`voice.turnDetection`): `timer`, or `ear`, real-time recognition that waits through a pause mid-sentence. |
-| `THINNEST_TIMER_TURN_SILENCE_MS` | api, workers | ops console (applies to live agents), added by D-901, default 400 (200-3000) | The pause after the caller's last words before the agent answers, for an agent on the timer that sets none of its own. 400 is the top of ThinnestAI's 0.35-0.4 s starting point (VENDOR-STATED, email of 27 Oct 2026). Since ThinnestAI's 28 Oct reply the pause is also used under Ear (D-924). |
-| `THINNEST_OPENING_WAIT_MS` | api, workers | ops console (applies to live agents), added by D-901, default unset | How long an opening that waits for the person's hello waits through silence before it plays (`voice.openingWaitSeconds`, 0.5-10 s on whole tenths). Unset, the field is never sent and the vendor's 4 s applies. |
-| `THINNEST_ACKNOWLEDGEMENTS` | api, workers | ops console (applies to live agents), default on | Under `ear` only: the agent says a short acknowledgement while a caller explains, spoken on our Cartesia key on Studio (VENDOR-STATED, §25.0). |
-| `THINNEST_INTERRUPT_WORDS` | api, workers | ops console (applies to live agents), added by D-862, default 2 (1-6; vendor default 3) | Words a caller must say over the agent to stop it (`voice.interruptWords`). At 3 a one- or two-word Telugu answer never stopped the agent. |
-| `KB_SEND_EXTRACTED_FILES` | api, workers | ops console, added by D-893 L8, default off | Sends the words we read out of a client's PDFs and web pages to ThinnestAI as knowledge text. Off (the founder's choice while ThinnestAI's answer on knowledge files is awaited, D-868), a PDF goes as its file and a link sends nothing; saving it re-sends every live PDF and link. |
+| `WEBHOOK_BASE_URL` | api, voice-runtime | ops console (needs republish) | Bolna sends each call's result to `<WEBHOOK_BASE_URL>/hooks/v1/engine/bolna`; our own loop's carrier callbacks reach voice-runtime's carrier routes on the same host. Not a public `https://` origin is refused by the deploy preflight (`webhook_base_url_not_public`). |
+| `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.calevate.tech`). Each agent's in-call actions (opt-out, call-back, call-back cancel, hand-over, and the search of the business's knowledge) call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/<engine>/<tool>`, and Bolna's caller lookups `/v1/worker/engine-lookups/bolna`. Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` (`apps/workers/engine_reconciliation.py`). Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. |
+| `IN_CALL_MODEL_DEFAULT` | api, workers | ops console (applies to live agents), default `gemini-3.1-flash-lite` (D-817) | The Gemini model an agent with none of its own answers with; must be offerable (key installed, price attested, no Google access limit). |
+| `CALL_REPLY_LENGTH` | api, workers | ops console (applies to live agents), added by D-769, default 800 | The reply ceiling, in tokens, every agent with none of its own is published with (Bolna `max_tokens`). A reply that reaches it is cut off mid-word, so the default is the top of the range. An operator sets one agent's own on the admin agent page (Call handling, "Reply length"). |
+| `CALL_TURN_SILENCE_MS` | api, workers | ops console (applies to live agents), default 250 (200-3000) | The pause after the caller's last words before the agent answers, for an agent that sets none of its own (Bolna `endpointing`). |
+| `CALL_OPENING_WAIT_MS` | api, workers | ops console (applies to live agents), default unset | How long an opening that waits for the person's hello waits through silence before it plays (Bolna `welcome_message_delay`). Unset, the engine's own wait applies. |
+| `CALL_EARLY_ANSWERS` / `CALL_ACKNOWLEDGEMENTS` / `CALL_INTERRUPT_WORDS` | api, workers | ops console (applies to live agents); defaults on / off / 2 (1-6) | Whether replies start before the caller has finished, whether the agent says a short acknowledgement while a caller explains, and how many words a caller must say over the agent to stop it (Bolna `number_of_words_for_interruption`, one fewer). The settings a call on Bolna ignores are listed in `docs/ENGINE-PARITY.md`. |
 | `HOT_FACTS_ENABLED` / `HOT_FACTS_MAX_CHARS` | api, workers | ops console (applies to live agents), added by D-896, default on / 6000 | Puts the facts an agent's callers ask most into its instructions, chosen per agent from evidence (`agents/hot_facts.py`), so those answers need no knowledge search mid-call; the character bound caps what every reply re-reads. |
-| `REPLY_TIME_TYPICAL_TARGET_MS` / `REPLY_TIME_SLOW_TARGET_MS` | api | ops console (applies live), added by D-896, defaults 1600 / 2200 | How long a caller should wait from the end of their speech to the first word of the actual answer (D-902; a filler line does not end it): the typical wait (median) and the slow one (p90). The admin Voice response time screen judges calls against them. They replace D-770's single 500 ms target, which the model alone cannot meet (`docs/evidence/latency-research-2026-10-27.md`). |
-| `THINNEST_CUSTOMER_PLAN` | api, workers | ops console (applies live), added by D-693 (9 Oct 2026), default `payg` | The ThinnestAI plan our account is on: `payg`, `pro`, `scale` or `enterprise`. Every client gets its own customer workspace, and the plan caps how many we may hold — 3, 100, 1,000, 10,000 by the docs, a deleted one counting until it is erased (`snapshots/2026-10-08/pages/api-reference/customers.md:191-200`). Our pay-as-you-go account was raised to 100 (VENDOR-STATED 23 Oct 2026, replies §28; OPERATIONS T-8), while `engine/thinnest_customers.py` still reads `payg` as 3, so the ops headroom and the `engine_workspace_plan_limit` alarm understate it until that table follows the raise; the vendor's 402 is what enforces the cap. Each customer workspace holds 2 agents on pay as you go, raised per workspace on request (§28, T-36). |
-| `THINNEST_DEVELOPER_WORKSPACE_ID` | api, workers | ops console (applies live), added by D-693, optional | Our own ThinnestAI workspace's id, `org_…` (`GET /workspace`, `api-reference/workspace/get-workspace.md:327-351`). Never accepted as a client's workspace; provisioning also reads it from the API (gate T-16). |
-| `TRIAL_CALLER_NUMBER` | api | ops console (applies live), added by D-697 (9 Oct 2026), optional | The shared +91 number every free-trial test call rings from, held in our developer workspace and recorded against no client. Unset, trial calling is shown as not available yet (OPERATIONS §2 gate T-22). |
+| `REPLY_TIME_TYPICAL_TARGET_MS` / `REPLY_TIME_SLOW_TARGET_MS` | api | ops console (applies live), added by D-896, defaults 1600 / 2200 | How long a caller should wait from the end of their speech to the first word of the actual answer (D-902; a filler line does not end it): the typical wait (median) and the slow one (p90). The admin Voice response time screen judges calls against them (`docs/evidence/latency-research-2026-10-27.md`). |
+| `TRIAL_CALLER_NUMBER` | api | ops console (applies live), added by D-697 (9 Oct 2026), optional | The shared +91 number every free-trial test call rings from, held in our own engine account and recorded against no client. Unset, trial calling is shown as not available yet. On Bolna, while **Answer callers who ring our test numbers back** (`BOLNA_TRIAL_LINE_ANSWERS`, default off) is on, someone ringing it back hears that it only places test calls (`apps/api/campaigns/platform_line_answer.py`). |
 | `TRIAL_DAILY_CALL_CAP` | api | ops console (applies live), added by D-697, default 10 | Test calls one trial account may place per IST day. |
 | `TRIAL_STUDIO_MINUTES` | api | ops console (applies live), added by D-727, default 15 | Studio minutes one trial account may use on test calls before a Studio test call is refused (`trial_studio_minutes_used`); Clear test calls are unaffected. |
-| `TRIAL_CALL_MAX_SECONDS` | api | ops console (applies live), added by D-697, default 180 | The per-call `maxCallSeconds` sent on a test call, 60..1200 (`snapshots/2026-10-08/pages/api-reference/calls/place-call.md:1122-1126`). |
+| `TRIAL_CALL_MAX_SECONDS` | api | ops console (applies live), added by D-697, default 180 (60..1200) | The longest a trial test call may run. |
 | `PAID_TEST_DAILY_CALL_CAP` | api | ops console (applies live), default 10 | Test calls one paying account may place per IST day (D-859), apart from the trial's `TRIAL_DAILY_CALL_CAP`. |
 | `OWN_NUMBER_TEST_MAX_SECONDS` | api | ops console (applies live), default 900 (60..1200) | The longest a paying account's test call from its own number may run (D-904); the agent's own longest-call setting applies when shorter, and never below `TRIAL_CALL_MAX_SECONDS`. |
 | `SELF_SERVE_TRIAL_DAYS` | api | ops console (applies live), added by D-703, default 7 (D-853) | Days of free trial every new account starts with, signed up or invited. An operator's trial for a client replaces it. |
 | `SELF_SERVE_TRIAL_FREE_MINUTES` | api | ops console (applies live), added by D-703, default 15 (D-853) | Free test-call minutes every new account starts with. |
-| `THINNEST_MAX_CONCURRENT_CALLS` | api, workers | ops console (applies live), default `5` | The ThinnestAI workspace's simultaneous calls, inbound and outbound together (`snapshots/2026-10-07/pages/api-reference/calls/place-call.md:454-460`). 5 was the pay-as-you-go ceiling (FOUNDER-RELAYED, 7 Oct 2026); ThinnestAI raised our account to 20 (VENDOR-STATED 23 Oct 2026, replies §28, gate T-7), so this may be set to 20 and never above the granted figure. `INBOUND_RESERVE_RATIO` of it is kept for callers (3 outbound of 5 at the default 0.3), every dial counts our live outbound calls under one lock and is refused with `carrier_lines_busy` when the pool is full, and a `429` holds off the dials its limit covers for the vendor's `Retry-After` (at least 60 s, at most 15 min): a workspace's `rate_limit_resources` only that client's dials, one number's `number_daily_limit` only dials from that number (15 min), every other limit all dials. |
-| `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.calevate.tech`). Under `ENGINE=thinnest` each agent's in-call actions (opt-out, call-back, call-back cancel, handoff) are ThinnestAI custom actions calling `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/thinnest/<tool>`; the vendor accepts `https://` only (`snapshots/2026-10-07/pages/api-reference/actions/create-action.md:174-181`). Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` when the vendor's test call does not reach it. Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. `/healthz/ready` on api and workers names it under `ENGINE=thinnest` outside `local` while it is unset or not public (D-682). |
 
-Per-agent webhook signing secrets are not configuration: `POST /webhooks` returns each one
-once and it is stored sealed in the database at publish. The rate a ThinnestAI minute is
-priced at is an operator attestation, not an environment variable (hard rule 7,
-`docs/THINNEST-INTEGRATION.md` §5); without it no minute on this engine is sold.
+What a minute costs us is an operator attestation, not an environment variable (hard rule 7):
+`apps/api/billing/engine_minutes.py` reads the attested minute rates, and Gemini tokens and, on Studio,
+Cartesia characters are added (`apps/api/billing/own_stack_costs.py`). Without an attested rate no
+minute on an engine is sold (`runbooks/engine-switch.md`, Price per minute).
+
+### 12a. A server still on ThinnestAI is refused (D-1124)
+
+This release has no ThinnestAI adapter. A stored handle with no `bolna:` or `pipecat:` prefix is a
+retired ThinnestAI handle; it resolves to no adapter and nothing calls a vendor about it, while its
+calls, transcripts, copied recordings, bills and leads stay readable in our database. That is safe
+only once nothing of ours still runs on ThinnestAI, so the deploy stops before migrations and before
+any container is swapped:
+
+- **`.env` says `ENGINE=thinnest`.** `scripts/check_deploy_env.py` (`retired_engine()`, code
+  `engine_retired`) refuses it and names the line to change to `ENGINE=bolna`. A `.env` still
+  holding `THINNEST_API_KEY`, `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` or
+  `THINNEST_ACTION_SOURCE_IPS` is refused as `retired_env_key`; every process would refuse to boot
+  on them (`RETIRED_ENV_KEYS`).
+- **The database still uses it.** `scripts/check_engine_retired.py`, run in the new image by
+  `scripts/vps-deploy.sh` (`verify_bootstrap_env`, right after `check_deploy_env`), refuses when the
+  engine saved on Switch engine is `thinnest`; when ThinnestAI still has agents, published inbound
+  lines, running or paused campaigns, unreleased numbers or calls in our records and
+  `closed_engines` does not name `thinnest` (nobody pressed **This engine is gone**); or when a
+  ThinnestAI call is still queued, ringing or in progress. Answered ThinnestAI calls with no
+  recording in our store are counted and printed for the operator, never refused: our records
+  cannot tell an uncopied recording from a call that was not recorded.
+
+So this release reaches a server only after the switch to Bolna has finished there, **This engine
+is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied
+(`runbooks/engine-switch.md` §7). ThinnestAI-only columns and tables stay in the schema for this
+release and are dropped in the next (hard rule 8).
 
 
 ## 13. Time zone: IST everywhere (D-709)
@@ -2142,5 +2165,5 @@ sudo systemctl reload nginx
 The app image needs no rollback for the host's sake: it names every zone it depends on.
 
 Cross-references: TRD §1 (deployables) · OPERATIONS §5–6 (SLOs, drills) ·
-SECURITY-COMPLIANCE §5 (secrets, TLS) · ROADMAP D-25/D-26/D-27/D-678/D-763 · SURFACES §3 ·
-THINNEST-INTEGRATION for the engine configured in §12.
+SECURITY-COMPLIANCE §5 (secrets, TLS) · ROADMAP D-25/D-26/D-27/D-763/D-1097/D-1124 · SURFACES §3 ·
+`docs/ENGINE-PARITY.md` and `runbooks/bolna.md` for the engine configured in §12.

@@ -162,22 +162,8 @@ tenant_engine_workspaces(id, tenant_id → organizations RESTRICT UNIQUE, engine
   studio_enabled_at, studio_checked_at, studio_error_code (e9b2c7d4a1f3, D-717),
   own_model_enabled_at, own_model_checked_at, own_model_error_code (a4c8e1f6b2d9, D-764),
   created_at, updated_at)
-  -- studio_* / own_model_*: where our Cartesia key / our Google (LLM) key was confirmed on in
-  -- this workspace, the last matching `GET /byok`, and our code for the last failure
-  -- (each error code CHECK <= 64 chars).
-  -- D-693, migration d93b6f2a4c18. Each client's own ThinnestAI customer workspace
-  -- (`POST /customers`, reached with `Thinnest-Workspace: org_…`,
-  -- `thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/customers.md:18-91`).
-  -- `external_ref` = `calevate-<tenant uuid>`, sent as the customer's `externalId`, so
-  -- provisioning finds a workspace it already made from the tenant id alone.
-  -- `workspace_id` is the `org_…` id once it exists. `business_*` is our last reading of
-  -- the workspace's business-details application (`phone-numbers/get-business-details.md:7`).
-  -- Read through ONE resolver, `tenancy/engine_workspace.resolve_workspace`, which answers
-  -- the id only while `status = 'active'` and never falls back to our developer workspace.
-  -- FORCEd §1 RLS, plus the untenanted READ arm `tenant_engine_workspaces_directory_read`
-  -- (`<guc> IS NULL`, never `true`, as c3f7b21a94e8 introduced): the provisioning and
-  -- reconciliation sweeps list every tenant's workspace from the directory session, while
-  -- a session scoped to one tenant still sees nothing of another. Writes stay strict.
+  -- D-693, migration d93b6f2a4c18. Each client's ThinnestAI customer workspace. Kept until
+  -- the next release, written by nothing since D-1124; FORCEd §1 RLS stays on it.
 ```
 
 **The four AUTHENTICATION tables are NOT above, and they are not missing either** — they
@@ -234,25 +220,23 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
     -- never language_primary (migration e3b9d4a7c218, which copied each business's list in)
   stt_provider, stt_model, tts_provider, tts_voice, llm_model,     -- config strings
   engine_voice_id TEXT, engine_model_id TEXT,  -- b7e2d94f1a30, D-678. A voice and a model
-    -- from the ENGINE'S OWN catalogue (ThinnestAI `GET /voices`, `GET /models`), sent only
-    -- on a leg the engine dictates; NULL = the engine's default. Separate from `tts_voice` /
-    -- `llm_model`, which name OUR catalogue. CHECK `^[^[:space:]]{1,128}$` is a floor; the
-    -- offer (catalogue membership, call-capable, plan, attested band rate) is decided at
-    -- publish by `agents/engine_choice.py`. The chosen voice's band is stamped as
-    -- `engine_agent_routes.engine_rate_key`.
+    -- the agent speaks and answers with on the engine (`engine/own_stack.py` reads the
+    -- voice); NULL = the engine's default. CHECK `^[^[:space:]]{1,128}$` is a floor; the
+    -- offer is decided at publish by `agents/engine_choice.py`. The chosen voice's rung is
+    -- stamped as `engine_agent_routes.engine_rate_key`.
   studio_voice_speed NUMERIC(3,2), studio_voice_volume NUMERIC(3,2),  -- f3b8d1c6a7e2, D-767.
   studio_voice_emotion TEXT, studio_voice_model TEXT, studio_voice_dictionary_id TEXT,
     -- How a Studio voice (our own Cartesia key) sounds on this agent. The client sets speed,
     -- volume and emotion on its own agents (D-843, `voice_tuning_routes.router`); the model
     -- and dictionary stay with operators (`admin_router`). Speed also reaches a Clear voice
-    -- as ThinnestAI's `voice.speakingSpeed` (D-884, `agents/voice_tuning.py`).
+    -- (D-884, `agents/voice_tuning.py`).
     -- NULL is the provider's default. CHECKs: speed 0.6-1.5, volume 0.5-2.0, emotion one of
     -- eight, model one of five Sonic ids, dictionary id `^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$`,
-    -- and `sonic-2` with speed, volume and emotion NULL (ThinnestAI `byok-voice`). Sent only
+    -- and `sonic-2` with speed, volume and emotion NULL. Sent only
     -- while `engine_voice_id` is a Studio voice (`agents/voice_tuning.py`).
   max_reply_tokens INTEGER,  -- b9d4e2a7c6f1, D-769. The longest reply in tokens, set by
-    -- operators only; CHECK 100-800 (ThinnestAI `maxReplyTokens`). NULL inherits the console's
-    -- `thinnest_reply_length` (`agents/reply_length.py`); sent on every publish.
+    -- operators only; CHECK 100-800. NULL inherits the console's `call_reply_length`
+    -- (`agents/reply_length.py`); sent on every publish (Bolna's `max_tokens`).
   system_prompt_id → prompt_versions, extraction_schema_id → extraction_schemas,
   business_hours JSONB, escalation_config JSONB,   -- business_hours: unread since D-695 (the profile)
   business_outcomes JSONB,   -- c4e9a2f7b183, D-836. The agent's own call outcomes, at most 8
@@ -301,10 +285,10 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- f2b7c4e9d815 (D-865: the Telugu and Hindi AI sentence introduces the agent by name)
   -- rewrote a stored line ONLY where it was exactly the previous default, left every edited
   -- line alone, and queued one platform live-apply run so live agents were republished.
-  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest,bolna,pipecat]
+  status ENUM[draft,live,paused,archived], engine ENUM[fake,bolna,pipecat]
     -- `calevate_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
     -- `agents/models.ENGINES`). The database CHECK `ck_agents_engine_enum` also admits
-    -- 'cartesia', which nothing writes.
+    -- 'cartesia', which nothing writes, and 'thinnest', kept on old rows (D-1124).
   archived_at TIMESTAMPTZ,   -- e4b90d27c1f6. NOT a delete and not `deleted_at`: the row
     -- stays, its calls and leads stay readable, and the agent can be restored to `paused`.
     -- `ck_agents_archived_at_matches_status` is an EQUIVALENCE, not an implication —
@@ -322,21 +306,20 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
                                              -- sent, never "in sync" (no backfill: see D-74)
   knowledge_pack_sha256 TEXT, knowledge_pack_recorded_at TIMESTAMPTZ,
     -- b5d3a91e7c64, D-599. NO LONGER WRITTEN (D-763); dropped next release. The digest of
-    -- the in-call knowledge pack our own engine loaded, and when it was recorded. On
-    -- ThinnestAI the client's knowledge reaches every agent as vendor knowledge documents
-    -- (D-689, `engine_kb_routes`), so nothing derives a pack.
+    -- the in-call knowledge pack our first engine loaded, and when it was recorded. An
+    -- agent now asks our store in the call (`search_knowledge`), so nothing derives a pack.
   script_proposal JSONB,   -- D-820, retired by D-1005: nothing writes or reads it (an agent has no
     -- script of its own). Kept under hard rule 8; a later migration drops it.
-  -- CALL SETTINGS ADDED 24-27 OCT 2026. Each is sent to ThinnestAI on every publish and
-  -- read back as drift (D-911); a NULL inherits the account's default, then the console's.
-  opening_waits_for_caller BOOL NOT NULL DEFAULT false,  -- f4b8c1d6a273, D-871. Sent as
-    -- `voice.openingWaitsForCaller`; backfilled true on agents that only place calls, and
+  -- CALL SETTINGS ADDED 24-27 OCT 2026. A NULL inherits the account's default, then the
+  -- console's. Which of them a call on each engine ignores is `settings_not_followed`
+  -- (`engine/hosted_platform.py`, docs/ENGINE-PARITY.md).
+  opening_waits_for_caller BOOL NOT NULL DEFAULT false,  -- f4b8c1d6a273, D-871. Backfilled true on agents that only place calls, and
     -- by d958b4e1a2c7 (D-958) on "both" agents whose call settings nobody had saved.
-  opening_wait_ms INT NULL,   -- a9c4e1d7b352, D-901. `voice.openingWaitSeconds`; CHECK
-    -- 500..10000 on whole tenths. NULL -> organizations.default_opening_wait_ms -> console
-    -- `thinnest_opening_wait_ms`.
-  turn_detection TEXT NULL,   -- a9c4e1d7b352, D-901. An operator's timer | ear | smart for
-    -- one agent over the console's `thinnest_turn_detection`; never offered to clients.
+  opening_wait_ms INT NULL,   -- a9c4e1d7b352, D-901. CHECK 500..10000 on whole tenths.
+    -- NULL -> organizations.default_opening_wait_ms -> console `call_opening_wait_ms`.
+  turn_detection TEXT NULL,   -- a9c4e1d7b352, D-901. An operator's turn detection for one
+    -- agent over the console's `own_loop_turn_detection`; followed by our own loop only,
+    -- never offered to clients.
   caller_has_screen BOOL NOT NULL DEFAULT false,  -- e7c2a9b4d158, D-906. The owner's switch:
     -- the prompt lets the agent name on-screen labels, give one step a turn, spell a web
     -- address.
@@ -489,9 +472,10 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- `direction`, `activated_at` and `client_inr_per_month` land with migration
   -- c9d41f7b2e08, the client's own browse/buy/assign flow.
   -- `provider` names who supplies the number: `ck_phone_numbers_provider_carrier` allows
-  -- NULL, 'plivo' or 'thinnest' (migration b5e1d7c3a906, D-950, which set any 'vobiz' to
-  -- NULL and dropped `carrier_binding_id`). Every number on ThinnestAI is 'thinnest';
-  -- 'plivo' is not written (`provision_number` records it as NULL).
+  -- NULL or a `calevate_shared.carrier.NumberProvider` (migration b5e1d7c3a906, D-950, which
+  -- set any 'vobiz' to NULL and dropped `carrier_binding_id`): 'bolna' or 'pipecat' for a
+  -- number on that engine's account, 'plivo' for a client's own Plivo connection; 'thinnest'
+  -- stays on ThinnestAI's old rows.
   -- `rental_charged_from` (migration e8b14d6a2c57, D-665) is the first rental period the
   -- CLIENT is charged for. NULL = from the purchase (every new number); the migration
   -- stamped each existing client-priced number with its first renewal date after the deploy,
@@ -531,10 +515,9 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- vendor does not publish the price), and a state we cannot observe is a lie in a column.
   -- Interim control is procedural — nobody delists a number attached to a live agent —
   -- and gate 27 asks whether GET /phone-numbers/all exposes any verification status at all.
-  -- D-693: on `thinnest` a rented number's `engine_number_ref` carries its workspace,
-  -- `<number>@<org_…>` (`calevate_shared/engine_scope.py`) for a number in the client's own
-  -- customer workspace; an unscoped ref is a number held in our developer workspace
-  -- ("held in the platform account", testing only, `engine_numbers.is_platform_held`).
+  -- `engine_number_ref` carries its engine's prefix (`bolna:…`, `pipecat:…`,
+  -- `calevate_shared/engine_scope.py`); a ref with none is ThinnestAI's, kept as history and
+  -- never sent to a vendor (`engine_scope.is_retired_handle`).
 phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   reason IN (account_closed, wallet_negative), held_at DEFAULT now(), release_at NULL
   (>= held_at), remind_at NULL, anchor_source NULL IN (vendor, recorded), detached_at,
@@ -569,22 +552,19 @@ engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_ke
   status ENUM[renting,recorded,refused,failed] DEFAULT 'renting', number_id NULL,
   refusal_code NULL, requested_by ENUM[client,admin], created_at, updated_at,
   UNIQUE(tenant_id, idempotency_key))
-  -- D-693, migration d93b6f2a4c18. One number-purchase request in a client's own
-  -- ThinnestAI workspace (`campaigns/engine_number_purchase.py`). Committed as `renting`
-  -- BEFORE the vendor rents, because the rent charges our balance at once and documents no
-  -- idempotency key (`thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/
-  -- phone-numbers/rent-phone-number.md:7,343-344`): a retry with the same key finds this
+  -- D-693, migration d93b6f2a4c18. One number-purchase request by a client
+  -- (`campaigns/engine_number_purchase.py`; on Bolna `campaigns/bolna_own_numbers.py`, D-1097).
+  -- `workspace_id` named ThinnestAI's customer workspace and is NULL on Bolna; kept until the
+  -- next release. Committed as `renting` BEFORE the vendor rents, because the rent charges our
+  -- balance at once: a retry with the same key finds this
   -- row and answers its outcome, and an unfinished one is resolved by reading the number
   -- back, never by renting twice. The number itself is the `phone_numbers` row it points at.
   -- FORCEd §1 RLS.
 engine_voice_clone_copies(id, tenant_id → organizations RESTRICT, voice_id,
   workspace_id, vendor_voice_id, vendor_clone_id, created_at, updated_at,
   UNIQUE(tenant_id, voice_id, workspace_id))
-  -- D-693, migration d93b6f2a4c18. Maps our catalogue `voice_id` to the ids of a copy of
-  -- one of our clones made in a client's own workspace. FORCEd §1 RLS.
-  -- LEGACY since D-797: client agents speak our clones as shared clones, so nothing writes
-  -- it; rows are read only to delete those copies when the clone is deleted
-  -- (`agents/shared_clones.forget_clone`). Dropped in a later release (hard rule 8).
+  -- D-693, migration d93b6f2a4c18. Copies of our ThinnestAI clones in a client's workspace.
+  -- FORCEd §1 RLS. Kept until the next release, written by nothing (D-797, D-1124).
 platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6f2a4c18):
   -- the sealed recording an admin clone was made from (`voice-clone-samples/
   -- <sha256(voice_id)>`). LEGACY since D-797: no longer written; read only to delete the
@@ -632,7 +612,7 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
                                        -- ck_calls_carrier_recording_id_shape and INDEX
                                        -- ix_calls_recording_uncopied. Our former carrier's
                                        -- recording id (D-668); read by the erasures as
-                                       -- carrier_call_id is. A ThinnestAI recording is copied by
+                                       -- carrier_call_id is. An engine's recording is copied by
                                        -- `engine/recording_source.py` into `recording_url`.
                                        -- `carrier`, `recording_copied_at` and
                                        -- `carrier_recording_deleted_at` were dropped with their
@@ -684,7 +664,7 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 --   knowledge_state (migration e2a91c7f45b8; NO LONGER WRITTEN, D-763, dropped next
 --   release: our own engine reported whether its knowledge pack loaded) and crm_notified_at
 --   (migration e83b5d1a4c07: when the CRM fan-out was promised for this call).
--- The dial gate counts ThinnestAI's outbound lines with its own query under an advisory
+-- The dial gate counts the engine's outbound lines with its own query under an advisory
 --   lock (`agents.service._hold_engine_line`, `engine/dial_lines.py`); the call row's status
 --   IS the hold, so nothing has to release a line. (The owned carrier's
 --   `carrier_lines_in_use` was dropped by migration b5e1d7c3a906, D-950.)
@@ -981,8 +961,8 @@ kb_chunks(id, tenant_id, agent_id, source_id, document_id, tsv tsvector,
 --    was unusable" — kb_documents.gloss_state's argument, one table over.
 --  * `source_id` is denormalised beside `document_id`, because provenance on a result is
 --    the SOURCE's own name — what the client called the thing they uploaded.
--- WHAT IT SERVES: the dashboard copilot and CRM search, never a call — in-call knowledge is
---   ThinnestAI's own knowledge base (D-689). Whether a managed store (Supermemory) may ever
+-- WHAT IT SERVES: the dashboard copilot, CRM search and the in-call `search_knowledge`
+--   action (`worker/in_call_knowledge.py`, D-1097). Whether a managed store (Supermemory) may ever
 --   replace it, the four reasons `kb_documents` stays ours whatever the store is, and the
 --   three-release retirement it would take (stop reading, stop writing, drop) are TRD §6.3.
 caller_chunks(id, tenant_id, subject_kind ENUM[lead,call_turn,call_summary,caller_memory],
@@ -1104,13 +1084,13 @@ usage_events(id, tenant_id, call_id NULL, unit_type ENUM[telephony_s,stt_s,stt_m
 --   then carries only the rest. Written only when the provider reported a count AND a rung
 --   is attested; Gemini 3.1 Flash-Lite's $0.025/M is ₹0.0024 per thousand (1.05% off) but
 --   ₹0.0238 per ten thousand.
--- `llm_10ktok_cached_in` (D-817, migration c8a3f5e19b62) — the same split for a ThinnestAI
---   call on our own Google key: the call's `cachedInputTokens` at the attested cached rung,
---   `llm_ktok_in` the rest; written only when ThinnestAI reported a count AND a rung is
+-- `llm_10ktok_cached_in` (D-817, migration c8a3f5e19b62) — the same split for a call on our
+--   own Google key: the cached input tokens the engine reported at the attested cached rung,
+--   `llm_ktok_in` the rest; written only when the engine reported a count AND a rung is
 --   attested. `meta.llm_input_tokens` / `meta.llm_cached_input_tokens` keep both counts.
 -- `stt_min` (D-638, migration c5e8a1f47b92) — the STT leg per MINUTE of audio, written
---   only for an engine that reports a per-leg cost breakdown; a ThinnestAI call is metered
---   per attested minute (TRD §10.0) and writes none. Per second the Saaras rate (₹30/hour =
+--   only for an engine that reports a per-leg cost breakdown; a call on Bolna or our own
+--   loop is metered per attested minute (TRD §10.0) and writes none. Per second the Saaras rate (₹30/hour =
 --   ₹0.008333…/s) stores as 0.0083 in NUMERIC(12,4), 0.4% light; per minute it is ₹0.5000
 --   exactly. `stt_s` is written by nothing any more and stays in the CHECK for the rows
 --   already on the ledger; every reader costs a row as `qty * unit_cost_paid` in its own
@@ -1140,20 +1120,19 @@ call_metering_refusals(id, tenant_id, call_id, leg, code, detail, remediation,
 -- NO LONGER WRITTEN (D-763); dropped next release. A leg of one call on our own engine
 --   that could not be honestly priced (D-592, migration a3f1c6e82d47): a refused leg had no
 --   honest `usage_events` representation (`qty = 0` meters real spend as free), so the
---   refusal was recorded here instead. On ThinnestAI an unpriced minute is a `usage_events`
---   row with a NULL cost and an alarm (TRD §10.0). Append-only and FORCE-RLS'd until the
+--   refusal was recorded here instead. Now an unpriced minute is a `usage_events` row with
+--   a NULL cost and an alarm (TRD §10.0). Append-only and FORCE-RLS'd until the
 --   drop; every column is an id, a machine code or prose this repository authored.
 -- INDEX ix_call_metering_refusals_tenant_occurred (tenant_id, occurred_at DESC).
 -- `tts_chars` vs `tts_kchars` (D-547, migration f4b90c1d7e26) — TWO synthesizer units,
 --   because there are two ways to know what synthesis cost and they are not the same
 --   measurement. `tts_chars` carries the ENGINE's own reported leg charge at `qty = 1`
 --   (the engine buys the synthesis and bills us for it, reporting no character count).
---   `tts_kchars` carries OUR OWN count for a voice on our own key — on ThinnestAI the Studio
---   voice, Cartesia on our key, which Cartesia bills to us directly and ThinnestAI does not
---   — so the cost is the operator-attested Cartesia rate (`platform_tts_prices`) times the
+--   `tts_kchars` carries OUR OWN count for a voice on our own key — the Studio voice,
+--   Cartesia on our key, which Cartesia bills to us directly — so the cost is the operator-attested Cartesia rate (`platform_tts_prices`) times the
 --   characters the agent spoke, counted from
 --   `transcript_turns`. `pipeline._tts_cost_row` writes one or the other, decided by the
---   voice, never both — and writes NEITHER rather than a zero when a BYOK call has no
+--   voice, never both — and writes NEITHER rather than a zero when a Studio call has no
 --   attested price, because a fabricated ₹0 on an append-only ledger reads exactly like a
 --   working leg. The unit is a THOUSAND characters for `ai_assist_ktok_*`'s reason:
 --   `unit_cost_paid` is NUMERIC(12,4), and ₹3.4496 per 1,000 characters stores per
@@ -1193,8 +1172,8 @@ call_metering_refusals(id, tenant_id, call_id, leg, code, detail, remediation,
 platform_tts_prices(provider, effective_from, inr_per_1k_chars NUMERIC(12,6),
   attested_by FK admin_users, attested_at, source_note)   -- INSERT-only (hard rule 4)
 -- PK (provider, effective_from) (migration e1d75c2b8a43). The operator-attested TTS price,
---   and the TTS twin of `platform_model_prices`: hard rule 7 has no REPORTED tier, a BYOK
---   synthesizer leg costs ₹0 from the engine, and what the vendor bills is a MONTHLY PLAN
+--   and the TTS twin of `platform_model_prices`: hard rule 7 has no REPORTED tier, a
+--   synthesizer leg on our own key costs ₹0 from the engine, and what the vendor bills is a MONTHLY PLAN
 --   with a character allotment that no payload can report — so the only figure that may
 --   reach `unit_cost_paid` is one a human read off an invoice and typed in.
 -- RUPEES per THOUSAND CHARACTERS, not the LLM table's USD per million tokens. The figure is
@@ -1212,15 +1191,14 @@ platform_tts_prices(provider, effective_from, inr_per_1k_chars NUMERIC(12,6),
 --   characters were metered at. `ops/model_pricing.tts_price_is_billable` is the ONE door
 --   that decides whether a voice tier may be offered at all.
 platform_cost_attestations(subject IN (thinnest_topup_fee, razorpay_topup_fee,
-  thinnest_number_month), effective_from, value NUMERIC(14,6) >= 0 (< 1 for the two fees),
+  thinnest_number_month, bolna_number_month, carrier_number_month), effective_from,
+  value NUMERIC(14,6) >= 0 (< 1 for the two fees),
   attested_by NULL FK admin_users, source_note (>= 3 chars), expires_at NULL, created_at)
   -- PK (subject, effective_from); D-840, migration d8a4c2e7f150, `billing/cost_attestations.py`.
-  -- The cost inputs that are not a per-minute price but still reach money: the voice
-  -- platform's wallet top-up fee (a fraction on every minute it bills), the gateway's fee on
-  -- a client top-up (counted in the cost floor) and the monthly rent of a number rented in
-  -- the voice platform's console. The 2.36% top-up fee that used to be a code constant is the
-  -- carried-over first row (`attested_by` NULL, effective from the epoch, VENDOR-STATED in
-  -- ThinnestAI's email of 12 Oct 2026); the gateway fee and the number rent are NOT seeded.
+  -- The cost inputs that are not a per-minute price but still reach money: the gateway's fee
+  -- on a client top-up (counted in the cost floor) and the monthly rent of a number on Bolna
+  -- or on our carrier account. `thinnest_topup_fee` and `thinnest_number_month` priced
+  -- ThinnestAI's minutes and numbers; their rows stay as the ledger's history (D-1124).
   -- Platform-scoped (RLS_EXEMPT_TENANT_COLUMNS), APPEND-ONLY with the shared triggers,
   -- ENABLE ALWAYS: an editable figure would re-price minutes and rentals already metered.
 platform_in_call_data_use(provider, attested_at, attested_by FK admin_users,
@@ -1510,8 +1488,8 @@ engine_capacity(id PK=1, platform_lines_total INT, inbound_reserve INT,
   sarvam_concurrency INT, trunk_channels INT, updated_at)
   -- singleton config; effective outbound pool = MIN(all three) − inbound_reserve;
   -- values come from verification item 8, reviewed on any vendor plan change.
-  -- SHIPPED INSTEAD: the console setting THINNEST_MAX_CONCURRENT_CALLS (the workspace's
-  -- lines) with INBOUND_RESERVED_LINES / INBOUND_RESERVE_RATIO, combined by
+  -- SHIPPED INSTEAD: the console settings BOLNA_MAX_CONCURRENT_CALLS and
+  -- PIPECAT_MAX_CONCURRENT_CALLS (the selected engine's lines) with INBOUND_RESERVED_LINES / INBOUND_RESERVE_RATIO, combined by
   -- apps/api/engine/dial_lines.outbound_line_pool, which the dispatcher and the dial gate
   -- both read. The table lands when there is more than one number to store.
 invoices(id, tenant_id, period, lines JSONB, subtotal, gst, total,
@@ -1675,9 +1653,9 @@ carrier_compliance_applications(id, tenant_id → organizations ON DELETE RESTRI
   signed_application_ref TEXT NULL, rejection_reason TEXT NULL,
   recorded_by_admin_id → admin_users NULL, submitted_at, decided_at, + the four status CHECKs)
   -- NO LONGER WRITTEN OR GATED ON (D-763); dropped next release. A tenant's compliance
-  -- application with our own carrier (migration c7a4f9e15b03, D-662, D-666). On ThinnestAI
-  -- the equivalent is the client workspace's business-details application, read from the
-  -- vendor (`tenant_engine_workspaces`, THINNEST-INTEGRATION §3a). The retention sweep still
+  -- application with our own carrier (migration c7a4f9e15b03, D-662, D-666). Numbers in a
+  -- client's own name are now `campaigns/new_number_papers.py` (docs/ENGINE-PARITY.md).
+  -- The retention sweep still
   -- reads the table so any document bytes its two `*_ref` columns point at are erased with
   -- the tenant; the document bytes were never stored in the row.
 first_campaign_reviews(id, tenant_id UNIQUE → organizations ON DELETE RESTRICT,
@@ -1884,15 +1862,16 @@ at all, so they are not tenant tables and need no exemption entry.)
 ```
 engine_agent_routes(engine, engine_agent_ref, tenant_id, agent_id, active,
   created_at, updated_at, PRIMARY KEY(engine, engine_agent_ref))
-  -- D-678 adds webhook_id + sealed signing secret, engine_rate_key (f3a8c61d2e57) and
-  -- facts_kb_ref, facts_digest (b7e2d94f1a30): the knowledge document holding this vendor
-  -- agent's business facts on an engine that keeps them out of the prompt
-  -- (`agents/engine_facts.py`), with the sha256 of its text; both or neither (CHECK
-  -- `ck_engine_agent_routes_facts_whole`). Counted as ours by the KB reconciliation.
+  -- D-678 adds engine_rate_key (f3a8c61d2e57): the rung's attested-minute key, `studio`
+  -- for Clear and `byok_llm_voice` for Studio on Bolna and our own loop
+  -- (`billing/engine_minutes.py`); the CHECK also admits `platform, standard, premium,
+  -- byok_voice`, ThinnestAI's keys on old rows.
   -- engine_own_model TEXT NULL (a4c8e1f6b2d9, D-764, CHECK `^[^[:space:]]{1,128}$`): the
-  -- model of OUR language-model key the vendor agent was published on, NULL on the engine's
-  -- own model; the meter costs the call's tokens at its attested price. engine_rate_key
-  -- admits `platform, standard, premium, studio, byok_voice, byok_llm_voice`.
+  -- model of OUR language-model key the agent was published on; the meter costs the call's
+  -- tokens at its attested price.
+  -- Kept until the next release, written by nothing since D-1124: webhook_id and the sealed
+  -- signing secret, the five call_start_secret_* columns, and facts_kb_ref / facts_digest
+  -- (the knowledge document that held an agent's facts on ThinnestAI).
   -- rate_key_changed_at TIMESTAMPTZ NULL (d7e2a9c4f1b6): set only when engine_rate_key
   -- takes a new value; the meter bills a call on the voice that ran only when this is
   -- after the call began (D-987). NULL: not known to have changed, read as not moved.
@@ -1931,14 +1910,9 @@ platform_state(id PK CHECK (id = 1), load_shed_mode
   -- session — deliberately NOT through `core.loadshed`'s cache (a compliance fact
   -- checked once per launch must not be 15s stale) and fail-CLOSED on a missing row,
   -- the opposite of that cache's deliberate fail-open.
-  -- developer_retention_* = what our developer workspace last confirmed from
-  -- `GET /workspace` (`callRetentionDays`, `planRetentionDays`, when read), written by
-  -- the hourly retention sweep (migration c5f6e1202331, D-809) and read by the
-  -- missing-recording sweep for calls held there; NULL until first read.
-  -- own_model_developer_* = what our developer workspace last answered about our Google
-  -- key (D-834, migration e3a7c1d9b524): first pass, last pass, last failure's code.
-  -- Free-trial agents answer on that key there; the own-model switch-on readiness and
-  -- the hourly repair read it.
+  -- developer_retention_*, own_model_developer_* and studio_developer_ready recorded our
+  -- ThinnestAI developer workspace (D-809, D-834). Kept until the next release, written by
+  -- nothing since D-1124.
   -- BACKEND-PATTERNS §6 requires the load-shed mode to be DURABLE in Postgres (Redis is
   -- only its cache) so a Redis flush cannot silently re-open a service an operator shut.
   -- The outbound halt shares the row because it answers the same question — "is the
@@ -2072,15 +2046,16 @@ first_run_recordings(id, tenant_id, first_run_id FK first_runs, status DEFAULT q
 agent_workspace_moves(id, tenant_id, agent_id, workspace_id, status IN (waiting, moved, held,
   failed) DEFAULT waiting, reason_code, attempts >= 0, alarmed_code, last_attempt_at,
   moved_at, ..., UNIQUE(agent_id, workspace_id))
-  -- Migration b5d8f2a9c741 (D-859). The move of one agent from the developer workspace into
-  -- the paying client's own customer workspace, state kept; `alarmed_code` stops the hourly
-  -- retry paging twice for one cause. The go-live guide reads it as the move's progress.
+  -- Migration b5d8f2a9c741 (D-859). The move of one agent from ThinnestAI's developer
+  -- workspace into the client's own. Kept until the next release, written by nothing since
+  -- D-1124.
 go_live_guides(id, tenant_id UNIQUE, owed_at, finished_at, dismissed_at, ...)
   -- Written at the first payment; the sign-in junction and dashboard read it as the guide's
   -- marker.
 agent_test_copies(id, tenant_id, agent_id, engine_agent_ref, last_used_at, ...)
-  -- A moved agent's developer-workspace copy kept for test calls on the shared trial line
-  -- while the client has no number of its own; retired with the copy.
+  -- An agent's copy in ThinnestAI's developer workspace, for the owner's tests on the shared
+  -- trial line (D-859, `agents/business_only`). A ThinnestAI concept; whether it is dropped
+  -- with the other ThinnestAI tables is open (D-1124).
   -- All three FORCEd tenant_isolation (zero-rows proof `tests/go_live_test.py`); tenant
   -- erasure deletes them. The same migration adds `calls.paid_test_call` (§4) and
   -- `organizations.first_paid_via = operator_conversion` (§2).

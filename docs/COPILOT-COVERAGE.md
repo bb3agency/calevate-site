@@ -477,15 +477,12 @@ Admin tools are flat. With a client's account open, every client READ tool (e.g.
 | invoice | Print an invoice | open_screen (admin) | nav | NAV |
 | kyc | Approve / reject KYC | admin_kyc_review | confirm | COVERED |
 | kyc | Record KYC / set DigiLocker requirement | (none) | confirm | MISSING |
-| kyc | Refresh workspace business details | (none) | confirm | MISSING |
 | lead-details | Draft / replace / save lead details | (none) | confirm | MISSING |
 | lifecycle | Set tenant status | (none) | confirm | MISSING |
 | llm-model | Set client's default model | (none) | confirm | MISSING |
 | members | Invite / resend / revoke / role / remove | (none) | confirm | MISSING |
-| numbers | Provision a workspace | admin_workspace_provision | confirm | COVERED |
 | numbers | Release a number | admin_number_release | confirm | COVERED |
 | numbers | Buy / record / assign / move / forget numbers, call lines | (none) | confirm | MISSING |
-| numbers | Offboard workspace | (none) | confirm | MISSING |
 | profile | Edit tenant profile | (none) | confirm | MISSING |
 | readiness | "Is this client ready?" | admin_client_standing | read | COVERED |
 | spend | "Client spend / cache share" | billing_overview (flat) | read | COVERED |

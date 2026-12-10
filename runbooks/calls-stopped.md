@@ -14,7 +14,7 @@ and load-shedding does not touch `apps/voice-runtime` at all, which is the servi
 engine calls on an inbound ring. So *"nobody is answering our number"* is an engine or
 telephony problem and belongs in the engine-outage procedure (OPERATIONS §7), not here.
 *"our campaign has stopped"* or *"the call-back button does nothing"* is this runbook.
-For an inbound silence, ThinnestAI answers on its own numbers (D-678), so check first
+For an inbound silence on Bolna, Bolna answers the call itself, so check first
 whether the healer is holding the line (`runbooks/auto-healer.md`) and whether the account is
 closed or erased (its agents answer nothing, D-671).
 On the outbound side, one cause sits outside the gate: a dial refused before it left

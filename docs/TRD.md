@@ -9,23 +9,25 @@ All choices are final unless a decision-log entry (ROADMAP.md §6) supersedes th
 
 Style: **modular monolith API + isolated latency-critical runtime**, NOT microservices.
 Fault isolation and swappability come from bulkheads (queues, timeouts, circuit breakers)
-and code-level interfaces (Protocols + DI), not from network boundaries. Four deployables:
+and code-level interfaces (Protocols + DI), not from network boundaries. Four deployables on
+the site stack (our own call loop, `apps/voice-worker`, is a fifth, deployed apart; §5.0):
 
 | Service | Runtime | Responsibility | Scaling driver |
 |---|---|---|---|
 | `web` | Next.js 15 (App Router), TypeScript | Admin console (admin.calevate.tech) + client app (app.calevate.tech) | Traffic; CDN-cached |
 | `api` | FastAPI (Python 3.12) modular monolith | Auth/tenancy, agent config, CRM, analytics, billing, KB mgmt | Requests; deploy freely |
-| `voice-runtime` | FastAPI, separate deploy | The engine's signed webhooks (`/engine/{engine}`; ThinnestAI's are verified by `signed_intake.py`). No carrier routes and no in-call tool routes | **Concurrent calls; never redeployed casually; a dashboard deploy must not touch live calls** |
-| `workers` | ARQ on Redis | Post-call pipeline, execution reconciliation and the engine charges sweep, recording copies, embeddings, campaign dispatch, number rental, notifications, redaction, retention jobs | Queue depth; crashes delay work, never drop calls |
+| `voice-runtime` | FastAPI, separate deploy | The engine's webhooks (`/hooks/v1/engine/{engine}`, `webhook_routes.py`, `engine_intake.py`) and our own loop's carrier callbacks (`/hooks/v1/carrier/**`, `carrier_routes.py`). No in-call tool routes | **Concurrent calls; never redeployed casually; a dashboard deploy must not touch live calls** |
+| `workers` | ARQ on Redis | Post-call pipeline, execution reconciliation, recording copies, embeddings, campaign dispatch, number rental, notifications, redaction, retention jobs | Queue depth; crashes delay work, never drop calls |
 
 Shared infra: PostgreSQL 16 (+pgvector) on the host, Redis (Compose), Cloudflare R2
 object storage. Hosting (D-25 narrows D-13; D-180 chose a Hostinger India VPS): the site
-stack is NOT in the live-call path — ThinnestAI hosts the whole call (numbers, telephony,
-STT, LLM, TTS and recording; D-678..D-682, `docs/THINNEST-INTEGRATION.md`) — so it deploys
-on a general-purpose VPS; see DEPLOYMENT.md. What a caller waits on from the VPS is the
-caller lookup at call start and the in-call custom actions ThinnestAI sends to our API
-(`/v1/worker/**`, `worker/engine_actions.py` and `engine_lookups.py`), which is why D-13's
-co-location reasoning still binds any in-call-path service.
+stack is NOT in the live-call path. On Bolna the call runs in Bolna's pipeline on our keys;
+on our own loop (`ENGINE=pipecat`) it runs in `apps/voice-worker`, a deployable of its own
+(VOICE-WORKER.md); §5.0 compares them. So the site stack deploys on a general-purpose VPS; see
+DEPLOYMENT.md. What a caller waits on from the VPS is the caller lookup at call start and the
+in-call actions the engine sends to our API (`/v1/worker/engine-actions/**`,
+`/v1/worker/engine-lookups/**`; `worker/engine_actions.py` and `engine_lookups.py`), which is
+why D-13's co-location reasoning still binds any in-call-path service.
 
 Module boundaries inside `api` (each owns its tables; no cross-module SQL; communicate via
 service interfaces): tenancy, agents, engine, campaigns, ingest(webhooks-in), postcall,
@@ -39,9 +41,8 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   Tremor. Typed API client generated from FastAPI OpenAPI.
 - **DB:** Postgres 16 for all system-of-record data. Vector/RAG: `pgvector` inside that
   same Postgres (`kb_chunks`, D-502, which reversed D-28's managed service), serving the
-  dashboard copilot and the CRM paths. In-call retrieval is ThinnestAI's own knowledge base,
-  which every published source is attached to (D-689), never a network call to this store —
-  TRD §6.
+  dashboard copilot, the CRM paths and in-call knowledge: an agent on either engine asks it
+  through the `search_knowledge` action (`worker/in_call_knowledge.py`) — TRD §6.
 - **Queue:** Redis + ARQ. Promote only campaign orchestration to Temporal if/when retry
   semantics outgrow ARQ. Not before.
 - **Auth: OURS, end to end. There is no identity vendor.** This bullet named Clerk for most
@@ -117,12 +118,12 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   Dependabot + secret scanning + SAST.
 
 ## 3. Voice Stack (locked, with verification gates)
-> **The engine in production is ThinnestAI (D-678..D-682; since 7 Oct 2026), which its vendor
-> switches off on 31 Dec 2026.** D-1097 (2 Dec 2026) builds two engines to replace it, chosen by an
-> operator with `ENGINE`: Bolna, and our own call loop on a phone carrier. §5.0 is what they share
-> and how they differ. The stack on both: Sarvam `saaras:v4` hears, our Gemini answers, Clear speaks
-> on Sarvam `bulbul:v4-flash`, Studio on Cartesia `sonic-3.6`, all on our own keys.
-> `docs/THINNEST-INTEGRATION.md` is ThinnestAI's plan and build state.
+> **The engine in production is Bolna; the second, chosen by an operator with `ENGINE`, is our
+> own call loop on a phone carrier (D-1097).** ThinnestAI, the engine before them, is out of the
+> code (D-1124). §5.0 is what the two share and how they differ; `docs/ENGINE-PARITY.md` lists
+> what works on each. The stack on both: Sarvam `saaras:v4` hears, our Gemini answers, Clear
+> speaks on Sarvam `bulbul:v4-flash`, Studio on Cartesia `sonic-3.6`, all on our own keys
+> (`own_stack_stt_model`, `own_stack_clear_tts_model`, `own_stack_studio_tts_model`).
 >
 > Everything below that describes Bolna was written for the adapter D-639 deleted. The one that
 > exists now was written from the 2 Dec 2026 documentation
@@ -292,58 +293,48 @@ Models (per-agent config, BYOK):
   and Azure's TPM/RPM quota in `eastus2` is a fourth such input — size both at pilot
   gates 13 and 20b. LLM id is a config string on the agent, so changing it is a config
   edit plus a regression run.
-- Voices on ThinnestAI (D-687, D-688): **Clear** is ThinnestAI's own stack end to end, in
-  the band the console setting `thinnest_clear_voice_band` names (Studio by default, D-792, or Premium);
-  **Studio** is Cartesia on our key through ThinnestAI's voice-only BYOK (`scope: "voice"`),
-  with ThinnestAI's STT, LLM and telephony. Every agent names its `byok` scope outright
-  (`off` for Clear, `voice` for Studio; `llm` and `llm_voice` once our own model is switched
-  on, D-764/D-834), never the `workspace` default (`engine/thinnest._byok_value`). Detail:
-  THINNEST-INTEGRATION §4a-§4b; prices: §10.0 and BRD §6.
-- Telephony on ThinnestAI: its own numbers and carrier carry every call. A client buys
-  numbers in its own business name, in its own ThinnestAI customer workspace, once its KYC is
-  verified and its business details are approved (D-693). Outbound needs a verified KYC
-  record and an accepted no-cold-calls pledge, not DLT (D-692); inbound is never gated.
-  Dispatch is held to the console-managed `thinnest_max_concurrent_calls`
-  (`engine/dial_lines.py`). The recording is ThinnestAI's `recording.url`, copied into our
-  object store (`engine/recording_source.py`).
+- Voices on both engines (D-1097): **Clear** speaks on Sarvam (`own_stack_clear_tts_model`)
+  and **Studio** on Cartesia (`own_stack_studio_tts_model`), both on our own keys, with
+  Sarvam hearing and our Gemini answering. On Bolna each leg is set on the agent as a
+  provider with our key (`apps/api/engine/bolna.py`); Bolna's own backups are
+  `bolna_backup_stt_model` and `bolna_backup_llm_model`. Prices: §10.0a and BRD §6.
+- Telephony: on Bolna, a number Bolna rents or one of our own Plivo or Exotel account
+  (`bolna_telephony_provider`); on our own loop, Plivo or Exotel directly
+  (`runbooks/carriers.md`). Numbers in the client's own name and who may buy them are in
+  `docs/ENGINE-PARITY.md`. Outbound needs a verified KYC record and an accepted
+  no-cold-calls pledge, not DLT (D-692); inbound is never gated. Dispatch is held to the
+  console-managed `bolna_max_concurrent_calls` or `pipecat_max_concurrent_calls`
+  (`engine/dial_lines.py`). The recording is copied into our object store
+  (`engine/recording_source.py`).
 - Embeddings: `gemini-embedding-2` at 1,536 dimensions on our existing Google key (D-952, §6;
   `docs/evidence/gemini-embeddings-2026-11-01.md`), for the dashboard and CRM stores only. The model and width are recorded per chunk
   (`kb_chunks.embed_model` / `embed_dim`), so a model change is a re-embed sweep, never a
   crisis.
 
 No fallback engine is designated. Engine risk is carried by the VoiceEngine adapter contract
-itself: normalized schemas and the conformance suite (`thinnest` + `fake` adapters) keep a
-future second adapter cheap to add (BRD R-02).
+itself: normalized schemas and the conformance suite (`bolna`, `pipecat` and `fake`
+adapters) keep a further adapter cheap to add (BRD R-02).
 
 ## 4. Latency Budget (the governing constraint)
 
-> **WHAT IS MEASURED NOW (D-770, 14 Oct 2026; D-902, 27 Oct 2026).** ThinnestAI hosts the
-> whole call. The stage budget below is not checked against anything and its code is gone: `LatencyBudget`, the per-stage constants and `GET /v1/ops/engine-latency`
-> were removed with the Pipecat loop that fed them (D-763), and `call_engine_latency` has no
-> writer (it stays until its drop migration, hard rule 8). What the platform DOES report,
-> once per call, is `quality` on `call.completed`, `call.analysed` and Get Call:
-> `responseMs` (caller falls silent → the agent's first audio) and `firstTokenMs` (the turn
-> reaching the platform → the first speakable word, not from speech end; §25.0 of
-> `docs/vendor/thinnest-replies-2026-10-12.md`), each as median/p90/max, plus long silences, interruptions, model errors
-> and rescues; and a live `call.problem` of kind `slow_reply` when a reply takes more than
-> 5 s to start (VERIFIED-VENDOR-DOCS, `thinnest-findings/mirror/snapshots/2026-10-13/pages/
-> api-reference/calls/get-call.md:300-307,327-335,984-1080`). We store it on
-> `calls.engine_quality` (D-736) and `call_engine_signals`. Since 27 Oct 2026 `quality` also
-> carries `answerMs` (caller falls silent → the first word of the actual answer; a filler or
-> acknowledgement does not end it), which is THE reply time everywhere (D-902), and
-> `responseMs` is shown as the first sound. Per-turn stage timings now exist too: Get Call
-> Timeline (`VoiceEngine.get_call_timeline`, kept on `calls.engine_timeline` by
-> `workers/call_timeline`) splits each turn into the wait before the decision, the
-> recogniser, Ear's check, the model's first sentence and the voice (D-902, D-911); a call's
-> timeline is final once Get Call's `quality.turns` is set (D-924). THINNEST-INTEGRATION
-> Status (D-901, D-902, D-903, D-924) holds the vendor's reading of each stage.
+> **WHAT IS MEASURED NOW.** The stage budget below is not checked against anything and its
+> code is gone: `LatencyBudget`, the per-stage constants and `GET /v1/ops/engine-latency` were
+> removed with the earlier Pipecat loop (D-763), and `call_engine_latency` has no writer (it
+> stays until its drop migration, hard rule 8). What each engine reports, once per call, is a
+> `CallQuality` (`calevate_shared.events`), stored on `calls.engine_quality` (D-736), and a
+> per-turn timeline (`VoiceEngine.get_call_timeline`, kept on `calls.engine_timeline` by
+> `workers/call_timeline`). Our own loop times every turn itself, from the caller falling
+> silent to the first word of the answer (`answer_ms_*`, `engine/pipecat.py`). Bolna's
+> `latency_data` gives the model's first token and the voice starting on it, per turn, and
+> interruptions (`engine/bolna.py::parse_quality`); it does not say when the caller stopped
+> speaking, so on Bolna the wait before the model is unknown and `answer_ms_*` is empty.
 >
 > **The targets are `reply_time_typical_target_ms` and `reply_time_slow_target_ms`**
 > (console settings, defaults **1,600 ms** and **2,200 ms**, the founder's targets of 27 Oct
 > 2026, D-896, replacing the 500 ms goal of 27 Aug 2026 that the model's ~1 s first word alone
 > cannot meet). The typical figure is judged against the first; a call is over target when its
-> own p90 `answerMs` exceeds the second (more than one reply in ten waited longer); a call
-> with no `answerMs` is not measured, never zero. Every
+> own `answer_ms_p90` exceeds the second (more than one reply in ten waited longer); a call
+> with none is not measured, never zero. Every
 > figure is also split by the voice settings each call ran on (`calls.voice_settings`). The
 > admin **Voice response time** screen (`/admin/ops/reply-times`, `GET /v1/ops/reply-times`,
 > `apps/api/ops/reply_times.py`) reports it across every client: per window (1/7/30/90
@@ -352,7 +343,7 @@ future second adapter cheap to add (BRD R-02).
 > slow-reply problems, model errors, rescues, interruptions and long silences, broken down
 > by client, agent, Clear/Studio rung and IST day, with the slowest calls listed. The
 > healer counts a call as slow when its p90 reply passes 2.5 s or it raised `slow_reply`.
-> `answerMs` is measured inside the platform, not in the caller's ear, so it is still not
+> The answer time is measured by the engine, not in the caller's ear, so it is still not
 > the stopwatch figure gate 4 asks for.
 >
 > Everything from here to §5 is the **Bolna/Pipecat-era stage budget**, kept as the record
@@ -592,17 +583,23 @@ establish is what IS achievable, measured, and that number does not exist yet.
 
 ## 5. VoiceEngine Adapter (the portability contract)
 
-### 5.0 Three engines, one switch (D-1097)
+### 5.0 Two engines, one switch (D-1097)
 
-`ENGINE` names where NEW work goes: `thinnest`, `bolna`, `pipecat` (our own call loop) or `fake`
-(tests). It is an operator's console setting and may change at any moment.
+`ENGINE` names where NEW work goes: `bolna`, `pipecat` (our own call loop) or `fake` (tests).
+ThinnestAI, the engine before them, is out of the code (D-1124). `ENGINE` is an operator's
+console setting and may change at any moment.
 
 **What makes a switch safe.**
 
 - **A handle says who made it.** Bolna's and our loop's agents, calls, numbers and knowledge are
-  stored as `bolna:<id>` and `pipecat:<tenant>:<id>`; ThinnestAI's and `fake`'s carry no name
+  stored as `bolna:<id>` and `pipecat:<tenant>:<id>`; `fake`'s carry no name
   (`calevate_shared/engine_scope.py`). `engine_for(handle)` is how anything we already hold is
   reached, so a call in progress, its recording and its bill stay with the engine it started on.
+- **A handle with no name, outside the fake engine, is ThinnestAI's.** It resolves to no
+  adapter (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so nothing asks a
+  vendor about it; its calls, transcripts, copied recordings, bills and leads are read from our
+  own records as before. `scripts/check_engine_retired.py` refuses a deploy while ThinnestAI
+  is still selected, not closed in our records (`closed_engines`), or has a call unsettled.
 - **`get_engine()` is for new work**: a publish, a purchase, a listing. `engine_named(name)` and
   `known_engine(name)` are for a job or a row that carries a name, and
   `engines_holding_credentials()` for a sweep that must also cover an engine still finishing calls.
@@ -611,17 +608,16 @@ establish is what IS achievable, measured, and that number does not exist yet.
 
 **What differs.**
 
-| | `thinnest` | `bolna` | `pipecat` |
-|---|---|---|---|
-| Runs the conversation | ThinnestAI | Bolna | Our `apps/voice-worker` |
-| Hears, thinks, speaks | Theirs, or our Gemini and Cartesia | Our Sarvam, Gemini, and Sarvam or Cartesia | The same |
-| Phone line | Theirs | Theirs, or our Plivo or Exotel account | Our Plivo or Exotel account |
-| Knowledge in a call | Their knowledge base | Our store, by a lookup tool | Our store, by a lookup tool |
-| Proof an event is theirs | A signature | Source address and a secret in our address | A secret in our address, and a signed ticket for each call's audio |
-| Result of a call | Signed delivery | Read back by id | The loop's one report (`voice_session.CallReport`), else the carrier's facts |
-| Cost | Attested minute per voice band, plus wallet fee | Attested minute per rung, in whole minutes | Attested minute per rung, in 30-second steps |
-| Client workspaces, a trial line that has to be lent | Yes | No | No |
-| Forwarding tests | Yes | Yes | Yes |
+| | `bolna` | `pipecat` |
+|---|---|---|
+| Runs the conversation | Bolna | Our `apps/voice-worker` |
+| Hears, thinks, speaks | Our Sarvam, Gemini, and Sarvam or Cartesia | The same |
+| Phone line | Bolna's, or our Plivo or Exotel account | Our Plivo or Exotel account |
+| Knowledge in a call | Our store, by a lookup tool | Our store, by a lookup tool |
+| Proof an event is theirs | Source address and a secret in our address | A secret in our address, and a signed ticket for each call's audio |
+| Result of a call | Read back by id | The loop's one report (`voice_session.CallReport`), else the carrier's facts |
+| Cost | Attested minute per rung, in whole minutes | Attested minute per rung, in 30-second steps |
+| Forwarding tests | Yes | Yes |
 
 **Our own loop, end to end.** Carrier → `voice-runtime /hooks/v1/carrier/{plivo|exotel}/…` answers
 with the loop's address and a signed ticket → the loop opens `POST /v1/worker/voice/open` and is
@@ -629,7 +625,6 @@ given everything one call needs, keys included (`VoiceSession`) → the call →
 `POST /v1/worker/voice/{ref}/end`. The loop holds one standing secret, decides nothing about money
 or tenants, and is deployed apart from the rest (`docs/VOICE-WORKER.md`).
 
-`docs/THINNEST-INTEGRATION.md` §2 maps the protocol below onto ThinnestAI's API method by method.
 Everything below that describes Bolna was written for the adapter D-639 deleted: the current one is
 `apps/api/engine/bolna.py`, from `bolna-findings/snapshots/2026-12-02/`.
 
@@ -669,7 +664,7 @@ class VoiceEngine(Protocol):
         # field names, which is the leak an import contract cannot see (hard rule 2)
     async def get_call_timeline(self, call_id: str) -> CallTimeline | None   # per-turn
         # timings (D-902): None when the engine holds none for the call; the caller decides
-        # when None is final (on ThinnestAI, once Get Call's quality.turns is set, D-924)
+        # when None is final
     async def list_executions(self, *, since: datetime) -> ExecutionListing  # backs the
         # reconciliation poller (D-31: guarantee of record, not a safety net). Returns the
         # snapshots AND whether they are all of them: a bare list cannot distinguish "a
@@ -1004,37 +999,27 @@ scorecard — D-31]:
   `changelog/may-2026.md:105-109`). Gate 9 therefore tests a DECISION, not a measurement
   (D-415): the residency bullet above.
 
-The ThinnestAI surface in v1.0 of this section was retired by D-31 (vendor due diligence
-failed then); D-678 (6 Oct 2026) reversed that, and ThinnestAI is the engine in production.
-Its current mapping onto this protocol is THINNEST-INTEGRATION §2.
-
 ## 6. RAG Subsystem (per-client knowledge) — REVISED per D-28, **SETTLED BY D-502**
 
 **Knowledge belongs to the CLIENT, not to an agent (D-689, 8 Oct 2026).** A knowledge source
 (`kb_sources`, its chunks, uploads and links) is the tenant's, and every agent of the tenant
-answers from all of it: each agent's T0 block and knowledge documents are compiled from the
-tenant's live sources, retrieval is scoped by tenant, and on an engine whose knowledge base
-is per vendor agent (ThinnestAI) each source is pushed to every one of the client's agents
-and kept in step on every version, withdrawal, new agent and archived agent.
+answers from all of it: each agent's T0 block is compiled from the tenant's live sources and
+retrieval is scoped by tenant.
 
-**What a ThinnestAI call answers from.** The business facts leave the instructions and are one
-knowledge document per agent (`agents/engine_facts.py`, the 6 Oct 2026 cost decision); the
-facts callers ask most come back into the instructions as `[KNOWN FACTS]`, chosen per agent
-from caller demand, knowledge gaps and the script within `hot_facts_max_chars`
-(`agents/hot_facts.py`, D-896), which is the T0 tier below on this engine. Everything else is
-a knowledge search inside ThinnestAI's pipeline, stated on at every publish
-(`knowledgeOnCalls`, `engine/thinnest._knowledge_on_calls`, D-903). The engine takes text
-only, or a page address it fetches (`kb_fetches_url`): a PDF with no words we could read (D-868)
-is not attached, and a copy an agent holds of it is withdrawn
-(`kb/service._withheld_from_engine`, D-911). THINNEST-INTEGRATION §4 has the detail.
+**What a call answers from.** On both engines the business facts are in the instructions (the
+T0 tier below). Anything else the agent asks our own store in the middle of the call through
+the `search_knowledge` action (`apps/api/worker/in_call_knowledge.py`, D-1097): Bolna's
+knowledge base takes only files and web addresses and our own loop has none, so neither
+holds a copy of the client's knowledge.
 
 **THE BAKE-OFF HAS RUN AND THE STORE IS DECIDED, AND THE FINDING THAT MATTERS IS THAT THE
 TWO PATHS GET DIFFERENT ANSWERS** (`docs/evidence/kb-retrieval-bakeoff.md`, 31 Aug 2026;
 adopted as D-502 on 1 Sep 2026):
 
-* **In-call retrieval is UNCHANGED — T0 and the engine's own KB, and nothing else.** Not
-  because the store is slow (it is not, §2.3 of the evidence file) but because it was never
-  the binding constraint: the voice pipeline already misses its own target by 100ms with
+* **In-call retrieval was left as it was by D-502 — T0 and the engine's own KB.** Since
+  D-1097 the engine's KB is replaced by the `search_knowledge` action above, which reads this
+  store. D-502 kept the store out of the call not because it is slow (it is not, §2.3 of the
+  evidence file) but because it was never the binding constraint: the voice pipeline already misses its own target by 100ms with
   ZERO retrieval in it, the engine→endpoint hop is India↔us-east-1 and has never been
   measured, and both of those are identical for every candidate store.
   `tests/kb_tiers_test.py` pins voice-runtime's route inventory as an equality so this
@@ -1253,9 +1238,8 @@ entry with the scorecard committed to the repo.
 
 ### 6.3 The dashboard store: what stays in our Postgres, and the Supermemory option (D-502, D-604)
 
-Nothing in this subsection touches a call: in-call knowledge is ThinnestAI's own knowledge
-base, fed one document per published source on each of the client's agents (D-689). What
-follows is the store behind the dashboard copilot and the CRM paths, selected per request by
+What follows is the store behind the dashboard copilot, the CRM paths and the in-call
+`search_knowledge` action, selected per request by
 `Settings.retrieval_provider` (`compiled-facts`, `pgvector` or `supermemory`; `applies: live`)
 through `apps/api/retrieval/service.get_retriever`, behind
 `calevate_shared.retrieval.RetrievalProvider`.
@@ -1396,20 +1380,19 @@ default every pass has run on), so a vendor default change cannot move its cost.
 
 ## 8. Post-Call Pipeline (workers; idempotent; keyed by call_id)
 
-On ThinnestAI the engine's signed webhooks (`call.completed`, `call.analysed`; verified in
-voice-runtime by `signed_intake.py` and deduped on the event id, D-690) are HINTS, the
-authenticated Get Execution (`engine/thinnest.get_execution`, `GET /calls/{id}`) is the TRUTH,
-and `pipeline.reconcile_executions` walks the call list for anything a webhook missed.
-A delivery stands as the call's record only when it is final in content
-(`workers/engine_delivery.py`: `call.analysed`, with turns on an answered call); a
-`call.completed` is a hint and Get Call is read instead, and an answered call settled
-without its transcript is re-driven (D-848, D-850; THINNEST-INTEGRATION §3 step 3):
+On Bolna the engine's webhooks are unsigned: a delivery is admitted on Bolna's published
+sending addresses and the secret in the address we gave it
+(`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`, voice-runtime `engine_intake.py`), and
+is a HINT; the authenticated Get Execution (`engine/bolna.py::get_execution`,
+`GET /executions/{id}`) is the TRUTH, and `pipeline.reconcile_executions` walks the call list
+for anything a webhook missed. On our own loop the call's record is the loop's one report to
+`POST /v1/worker/voice/{ref}/end`, or the carrier's facts when no report came (§5.0):
 webhook(execution status) → **authenticate per §5** (HMAC where the engine signs; an unsigned
 engine gets source-IP allowlist + execution-id dedupe, payload treated as a HINT) →
 authenticated Get Execution is the TRUTH → persist CallEvent + turns → enqueue:
 1. fetch/persist recording to our storage (presigned; engine copy is not our system of record).
-   ThinnestAI's `recording.url` is a signed link that expires, so `engine/recording_source.py`
-   copies it within the vendor's documented retention. The per-turn timings are fetched
+   `engine/recording_source.py` states, per engine, the hosts, media types and "not ready"
+   answers `workers/storage.copy_recording` must obey. The per-turn timings are fetched
    by their own job a minute later (`workers/call_timeline`, D-902, D-924).
 2. PII redaction pass on transcript (Aadhaar/PAN/card/OTP patterns + LLM assist) →
    redacted transcript is the default view; raw restricted by role
@@ -1528,26 +1511,25 @@ Razorpay for collection (phase 1 can invoice manually; ledger from day 1 is non-
 
 ## 10. Cost Model (verified July 2026; re-verify quarterly)
 
-> **What a call costs us today is §10.0.** ThinnestAI hosts the whole call (D-678..D-682), so a
-> minute's cost is ThinnestAI's attested per-minute rate plus its wallet top-up fee, and on a
-> Studio call Cartesia's charge for the characters spoken on our key. The rate card is BRD §6.1
-> (D-728: Clear ₹4.50, Studio ₹6.00 on every pack) and the margins against these costs are BRD
-> §6.2. The floors a card is judged at are code-derived in
+> **What a call costs us today is §10.0 and §10.0a.** On Bolna and on our own loop every leg
+> runs on our keys (D-1097), so a minute's cost is the rung's operator-attested minute (line,
+> platform fee or hosting, Sarvam's hearing and, on Clear, Sarvam's voice) plus our Gemini's
+> tokens and, on Studio, Cartesia's charge for the characters spoken. The rate card is BRD
+> §6.1 (D-728: Clear ₹4.50, Studio ₹6.00 on every pack) and the margins against these costs
+> are BRD §6.2. The floors a card is judged at are code-derived in
 > `apps/api/billing/rates.py::cost_floor_inr_per_min` and pinned by `tests/cost_floor_test.py`.
 > Clients are billed in 30-second steps (D-681).
 >
-> Everything else in §10 before §10.0 and from §10.2 on is the cost model of the stacks that
-> preceded ThinnestAI — the rented Bolna engine with our own STT, TTS and LLM keys, and the
-> self-orchestration comparisons made against it. It is the record the July–September pricing
-> decisions were made on, not a description of what a ThinnestAI call pays. §10.1 keeps the
-> per-leg vendor rates that still price something on ThinnestAI (the Cartesia leg of a Studio
-> call; Sarvam's first post-call extraction pass) and the model rates the code still holds.
+> Everything else in §10 before §10.0 and from §10.2 on is the cost model the July–September
+> pricing decisions were made on — the rented Bolna engine of that time with our own STT, TTS
+> and LLM keys, and the self-orchestration comparisons made against it. §10.1 keeps the
+> per-leg vendor rates and the model rates the code still holds.
 
 Per-minute variable (₹), the own-stack summary: platform 1.5–2.0 (the Bolna BYOK fee, never
 verified) · STT 0.50 · **TTS 2.22–3.33 on the Studio voice (Cartesia Sonic 3.5 — a MONTHLY
 PLAN whose MARGINAL per-character rate past the included allotment is what this band is struck
-at, `billing/rates.py::CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS`; it is also the one synthesis
-leg a ThinnestAI call still buys from a vendor of ours, §10.0)**
+at, `billing/rates.py::CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS`; it is metered apart from the
+attested minute, §10.0)**
 · **LLM 0.10–0.24 (`gpt-4o-mini` on Azure OpenAI East US 2 — the band is the one- to
 ten-minute curve, not a rate; supersedes D-400's 0.23–0.51 Gemini band and D-36's ₹0.00.
 On the `gpt-4.1-mini` switch it is 0.27–0.64 — 2.67x, see §10.1)**
@@ -1592,8 +1574,6 @@ estimates of a stack we no longer run.
 > confirmed against a real invoice at OPERATIONS §2 gate 20c rather than guessed into a
 > constant. This is the same discipline retired gate 14c applied to the Vertex question.
 
-On ThinnestAI the per-call cost is §10.0's: the attested rate per billed minute, with
-ThinnestAI's own per-call charge (`costMicro`) reconciled against it and never metered.
 Fixed monthly: **priced against a DigitalOcean stack that is no longer the plan** —
 ~$75–125 (web/api droplet, worker droplet, managed PG, Redis, storage) ≈ ₹7–10k; plus
 platform/model minimums + numbers ≈ ₹3k. **D-25/D-26 moved hosting to a single
@@ -1650,22 +1630,17 @@ pay Line's ₹5.28/min has stacked two layers that never both apply. They buy Ca
 > real and survives without it: it does not need to know who Outpero pays, only that the
 > two layers are different.
 
-### 10.0 What a ThinnestAI call costs us: `unit_cost_paid`
+### 10.0 What a call costs us: `unit_cost_paid`
 
-Hard rule 7 requires a real cost on every `usage_events` row, in an append-only ledger. There
-is no vendor total to convert: ThinnestAI's call results carry a charge, but the meter is built
-from independently sourced legs, and the charge is the check on it.
+Hard rule 7 requires a real cost on every `usage_events` row, in an append-only ledger. No
+vendor sells us a whole minute or reports one total for a call, so the meter is built from
+independently priced legs.
 
 | Leg | Quantity | Price | Source and evidence |
 |---|---|---|---|
-| Engine minute (every call) | billed minutes = `ceil(seconds / 30) × 0.5` | the operator-attested ₹/min for the call's rate key (`engine_agent_routes.engine_rate_key`: the band sold as Clear, or `byok_voice` for Studio) × (1 + the attested wallet top-up fee, `billing/cost_attestations` subject `thinnest_topup_fee`, D-840) | `billing/engine_minutes.py` (D-678, D-723). Rates: Premium band ₹2.00, Studio band ₹2.50 (VENDOR-PUBLISHED, ThinnestAI console, founder-relayed 24 Oct 2026, D-878), voice-only BYOK ₹1.50 including the line (VENDOR-STATED); the 2.36% top-up fee is ThinnestAI's email of 12 Oct 2026 (D-754). An attested rate lives in `platform_engine_minute_prices` |
-| Cartesia synthesis (Studio calls only) | characters our transcript says the agent spoke, in thousands (`tts_kchars`) | the operator-attested Cartesia rate; no top-up fee, because it is billed to our own Cartesia key and never passes through the wallet | `apps/workers/pipeline.py`; the vendor's plan and overage rates are §10.1's Cartesia card |
-
-**Reconciliation, not metering.** ThinnestAI's `costMicro` (on `call.analysed` and
-`GET /calls/{id}`) is kept on `calls.engine_charged_inr` and compared hourly by
-`workers/engine_charges.py`: charge × (1 + top-up fee) against the attested minute, and a
-Studio call must carry its Cartesia row. A difference alarms; it is never written as a
-correction to the ledger (hard rule 4). Detail: THINNEST-INTEGRATION §5.
+| Engine minute (every call) | billed minutes in the engine's step: 60 s on Bolna, 30 s on our loop (`billing/engine_minutes.PULSE_SECONDS`) | the operator-attested ₹/min for the rung's rate key (`engine_agent_routes.engine_rate_key`: `studio` for Clear, `byok_llm_voice` for Studio), held in `platform_engine_minute_prices` | `billing/engine_minutes.py`; the published parts an operator attests against are §10.0a |
+| Our model's tokens | the call's input and output tokens | the attested price per thousand tokens (`billing/rates.py::llm_inr_per_ktok`) | `apps/workers/pipeline.py` |
+| Cartesia synthesis (Studio calls only) | characters our transcript says the agent spoke, in thousands (`tts_kchars`) | the operator-attested Cartesia rate, billed to our own Cartesia key | `apps/workers/pipeline.py`; the vendor's plan and overage rates are §10.1's Cartesia card |
 
 **The costing rule is the same on every leg.** Each figure passes through `billing/`, refuses
 an unattested price, and never takes a catalogue number as `unit_cost_paid`. A minute with no
@@ -1710,13 +1685,13 @@ overstate a short call's cost and never understate it.
 ### 10.1 Stack cost, computed from published rates (Aug 2026)
 
 Every figure below is derived from a first-party rate card; the derivation is shown so it can
-be re-checked when a rate moves. **What each card prices on ThinnestAI:** the Cartesia card
-prices the synthesis leg of a Studio call (§10.0); the Sarvam card prices the first post-call
-extraction pass (`sarvam-105b`) and Saaras speech-to-text where we transcribe outside a call.
-A ThinnestAI call's own STT, LLM and Clear voice are inside its per-minute rate, so the STT and
-in-call LLM rows of the per-call-minute table price no ThinnestAI call: they are the own-stack
-margin model `billing/rates.py::llm_cost_inr_per_minute` still computes, and
-`scripts/check_docs_drift.py` reconciles them against the code.
+be re-checked when a rate moves. **What each card prices now:** the Cartesia card prices the
+synthesis leg of a Studio call (§10.0); the Sarvam card prices the first post-call extraction
+pass (`sarvam-105b`) and Saaras speech-to-text. The current Sarvam hearing and Bulbul voice
+prices a call is floored at are §10.0a's (`billing/own_stack_costs.py`, read 2 Dec 2026); the
+in-call LLM rows of the per-call-minute table are the margin model
+`billing/rates.py::llm_cost_inr_per_minute` still computes, and `scripts/check_docs_drift.py`
+reconciles them against the code.
 
 **Assumption used throughout:** the agent speaks 40–60% of a call, at ~900 characters/minute
 of actual speech → **360–540 TTS characters per call-minute**. That ratio is the single biggest
@@ -1751,8 +1726,8 @@ Plans: pay-as-you-go with **no minimum**; ₹1,000 free credits; credits never e
 universal across APIs. **Rate limits are the real constraint, not price** — 60 rpm (Starter) /
 200 rpm (Pro ₹10k) / 1,000 rpm (Business ₹50k).
 
-**Cartesia rate card — the Studio voice (D-547, D-687).** On ThinnestAI a Studio agent speaks
-Cartesia on our key through voice-only BYOK, and Cartesia bills that key directly. Cartesia is
+**Cartesia rate card — the Studio voice (D-547, D-687).** A Studio agent speaks Cartesia on
+our key on both engines, and Cartesia bills that key directly. Cartesia is
 **not per-character billed**: it is a monthly subscription with a character allotment and no
 pay-as-you-go option, so the ₹/chars figure below is the plan's MARGINAL rate — the overage
 rate past the included allotment.
@@ -1789,9 +1764,7 @@ synthesis leg is **₹2.22–3.33** at the Pro overage rate. That is the worst M
 one more minute costs on the plan we are on — and only the refusal bound: below the allotment a
 minute costs more, because the fee is paid whether or not it is spoken, so the honest cost is a
 curve in the month's platform volume and the ops console prints it with the volume named
-(D-556). THINNEST-INTEGRATION §5 prices the Cartesia leg of a ThinnestAI Studio call at
-₹2.06–3.42 per call-minute at 571 characters a minute, by plan and volume (cartesia.ai/pricing
-read 11 Oct 2026). The refusal stays frozen at ₹95 (D-768) so a currency tick cannot make a live card
+(D-556). The refusal stays frozen at ₹95 (D-768) so a currency tick cannot make a live card
 un-recordable; the live-rate figure is published beside it as a warning.
 
 | Leg | Rate | Per call-minute |
@@ -1854,8 +1827,8 @@ for a model nobody has attested — an unpriced minute is unmetered spend, not a
 ### 10.3 Reconstructing Outpero's economics (why their ₹3/₹5/₹7 tiers work)
 
 > **SUPERSEDED where it proposes a voice-quality ladder.** Our own voices are two rungs chosen
-> per agent (D-547, D-687): **Clear** (ThinnestAI's own stack) and **Studio** (Cartesia on our
-> key through ThinnestAI), on the card in BRD §6.1 (D-728: ₹4.50 and ₹6.00 on every pack). The
+> per agent (D-547, D-687): **Clear** (Sarvam's voice on our key) and **Studio** (Cartesia on
+> our key), on the card in BRD §6.1 (D-728: ₹4.50 and ₹6.00 on every pack). The
 > v2 and v3 Sarvam figures below are the historical inputs this reconstruction was built on,
 > and Outpero's own `rates.sarvam_per_min` is THEIR bundle's symbol for THEIR tier and was
 > never ours. Whether Studio's Telugu beats Clear's is the ear test (OPERATIONS §2 gate T-6).
@@ -2361,16 +2334,18 @@ consumer without it.
 
 ### 10.7 Embedding cost is per document, not per minute
 
-No ThinnestAI call buys an embedding of ours: in-call knowledge is ThinnestAI's own knowledge
-base (D-689), and caller lookups at call start read our own tables. Our embedding traffic is:
+Caller lookups at call start read our own tables and buy no embedding. Our embedding traffic
+is:
 
 - **Knowledge projection**, once per document version at publish: `kb_chunks` is embedded by
   `workers/kb_embeddings.py` with `retrieval/embedding.EMBEDDING_MODEL`
   (`gemini-embedding-2` on our Google key, §6, D-952). A 50-page knowledge
   base is roughly 25,000 tokens (ESTIMATE).
-- **Dashboard and CRM search**, one query embedding per search that reaches the dense arm.
-- **Caller memory buys nothing of ours.** The voice engine keeps it (`voice.pastConversations`);
-  our own distiller was removed (D-973).
+- **Dashboard, CRM and in-call search**, one query embedding per search that reaches the
+  dense arm; an in-call `search_knowledge` question is one (`worker/in_call_knowledge.py`).
+- **Caller memory buys no embedding.** The agent is told the last calls' summaries from our
+  records (`crm/caller_lookup.py`, `caller_memory_calls_recalled`); our distiller was removed
+  (D-973).
 
 **Hard rule 7 gates every one of them.** An embedding is bought only once its model's price is
 attested (`retrieval/embedding.embedding_price_is_billable`); until then the leg is a no-op and

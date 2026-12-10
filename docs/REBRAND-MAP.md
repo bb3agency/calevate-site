@@ -55,8 +55,8 @@ the whole exercise twice.
 | Invoices | `apps/api/billing/gst.py`, `invoice.py` | supplier name, registration, the "sole proprietorship below the threshold" sentence (`gst.py:85`) |
 | Legal pages: Terms, Privacy, DPA, Acceptable use, Sub-processors, Refunds, Grievance, Cookies | `apps/web/src/lib/legal/*.ts` + `placeholders.ts` values | a **material** revision of every blocking document (§4) |
 | WhatsApp templates submitted into each client's own WhatsApp account | `apps/api/whatsapp/templates.py`: names `calevate_booking_confirmed`, `calevate_details_you_asked_for`, `calevate_payment_link`, `calevate_call_back_time` | new names mean Meta re-approves them in every connected account; the old ones keep working meanwhile |
-| Text we send to the voice platform that a person may read | `apps/api/engine/thinnest_customer_data.py:54` do-not-call reason "Calevate do-not-call list" | |
-| What agents SAY on calls | **two lines** | `TRIAL_LINE_MESSAGE` (`apps/api/campaigns/engine_numbers.py:710-713`) is spoken to anyone who rings the shared trial number back and names the brand: the trial-line agent must be republished after the change. The maintenance prompt (`apps/workers/maintenance.py:256`) names "the Calevate platform" to the model, which could repeat it. Nothing else: the prompt layers, notices, spoken style and call script carry the client's business name only (D-679) |
+| Text we send to the voice platform that a person may read | `apps/api/campaigns/platform_line_answer.py`: the Bolna agent's name `AGENT_NAME` "Calevate test number (automated reply)" and its `_SCRIPT` | |
+| What agents SAY on calls | **one line** | `platform_line.callback` in `packages/shared/src/calevate_shared/spoken_lines.json` is spoken to anyone who rings one of our test numbers back on Bolna while the console's **Answer callers who ring our test numbers back** is on, and names the brand: that agent must be rewritten after the change (`campaigns/platform_line_answer.py`). Nothing else: the prompt layers, notices, spoken style and call script carry the client's business name only (D-679) |
 
 ### B. The domain (must change, and I make it one setting first)
 
@@ -81,7 +81,7 @@ the new domain can both be served during the switch. nginx already takes `ROOT_D
 | Sign-in cookies `__Host-calevate_admin_session`, `_client_session`, `_google_signin` | 4 names | **renaming signs every user out once** |
 | Browser storage keys `calevate.*` / `calevate:*` | 9 keys | users lose small remembered choices once |
 | Redis keys and job names `calevate:*` | many | in-flight jobs and locks keyed by name |
-| Keys we put on every call at the voice platform: `calevate_call_id`, `calevate_lead_id`, `calevate_forwarding_leg`, idempotency prefixes `calevate-call-`, `calevate-customer-`, `calevate-fwd-` (`engine/thinnest.py:2761,2771,3395,3405`, `thinnest_customers.py:203`) | — | the three metadata keys are written and never read back (calls match on `reference`), so they rename freely; the **idempotency prefixes** can double-place a call or double-rent a number if a retry crosses the deploy, so drain retries first |
+| Names we put on Bolna: the call key `calevate_call_id` (`engine/bolna.py:1732`) and the placing version's name `calevate-placed` (`PLACED_VERSION`, `engine/bolna.py:180`) | — | `calevate_call_id` is read back to match a call (`engine/bolna.py:559`, `engine/bolna_actions.py:364`), so a call placed before the deploy and read after it would not match: drain live calls first. `PLACED_VERSION` is found by its name (`engine/bolna.py:1509-1523`), so a rename leaves the saves under the old name unfound until every agent is published again |
 | Cryptographic labels: password pepper, emailed-code key, OTP/email-token/session hash domains, caller-memory key (`authn/hashing.py:153`, `authn/codes.py:74`, `otp.py:76`, `tokens.py:79`, `sessions.py:151`, `compliance/caller_ref.py:102`) | — | **NEVER rename.** Every stored password, invite and session stops matching, and caller memory is orphaned beyond the reach of erasure. Details in `docs/rebrand/DATA-AND-INTEGRATIONS.md` |
 | R2 bucket names `calevate-call-recordings`, `calevate-db-backups` | settings + docs | a bucket cannot be renamed; it means a new bucket and copying every recording |
 | GitHub repository name | — | GitHub redirects the old URL; update the VPS `git remote` |
@@ -119,7 +119,7 @@ Two internal names reach people and must change regardless:
 | **Email (Resend)** | add and verify the new domain (SPF, DKIM, DMARC); the backup alert file `/etc/calevate/alerts.env` too |
 | **Mailboxes** | create support, security, alerts, ops on the new domain; forward the old addresses for a year |
 | **Our admin console settings** | `notifications_from`, `webhook_base_url` (→ `hooks.<new domain>`), the Google, Zoho and HubSpot redirect URIs |
-| **ThinnestAI** | the webhook address follows `webhook_base_url`; tell Ashutosh the new name and entity; their DPA and invoices in the new entity's name |
+| **Bolna** | the webhook address follows `webhook_base_url` (`engine/bolna.py:827`); tell Bolna the new name and entity; its account and invoices in the new entity's name |
 | **Razorpay** | business name, KYC under the new Udyam entity (a new legal entity usually means a new account or a formal entity change with them), checkout name and logo, webhook URL, settlement bank account in the new name |
 | **Bank** | current account in the new enterprise name (Udyam is usually one of the two proofs the bank asks for) |
 | **Google Cloud** | OAuth consent screen: app name, logo, authorised domains, redirect URIs for Calendar and Google sign-in; verify the new domain in Search Console; a changed app name can trigger Google's re-verification |

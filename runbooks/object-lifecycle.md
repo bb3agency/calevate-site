@@ -132,11 +132,10 @@ Say this out loud when you report the change, because the wording matters legall
   days. The store removes it on its own schedule after that. You have configured a
   policy, not observed a deletion. Never put a lifecycle expiry date into a DPDP proof
   certificate as a byte-level deletion timestamp.
-- **ThinnestAI's copy is not this rule's job.** ThinnestAI records the call and serves it at
-  `recording.url`, a signed link that expires in 30 or 75 days
-  (`docs/THINNEST-INTEGRATION.md` §1); we copy it to R2, and this rule governs only our
-  copy. How long ThinnestAI keeps its own copy after the link expires is not stated here
-  and has not been verified.
+- **The engine's copy is not this rule's job.** Bolna records the call and serves the
+  recording through a link that expires in 24 hours (`runbooks/bolna.md`, open question 10);
+  we copy it to R2, and this rule governs only our copy. How long Bolna keeps its own copy
+  is not established.
 - **This is not per-tenant retention.** It never became per-tenant retention; the
   per-tenant mechanism was built next to it instead (`apps/workers/retention.py`, migration
   `9c1d3e7a05f4`), so a tenant on a 180-day policy now has their audio deleted on day 181

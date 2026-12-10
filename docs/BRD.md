@@ -96,8 +96,8 @@ In scope v1:
    keeps what the owner wrote (D-923). A file is never refused for its symbols: arrows are
    spelled out and symbols the font lacks are left out (D-925).
 10. Account closure and erasure: erasing a client account also deletes its agents, its
-    callers' contact records that only its calls reached and its own workspace at the voice
-    platform, by code; it waits while a call inside the 90-day recording floor has no
+    callers' contact records that only its calls reached, and asks the voice platform to delete
+    its calls (Bolna by one written request to its support, D-1108); it waits while a call inside the 90-day recording floor has no
     recording copy in our own storage (D-922). A stopped account's rented number is held, not renewed,
     and released before the next monthly renewal unless the client tops up or reopens
     (D-860).
@@ -128,18 +128,18 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
   **whether they self-orchestrate or rent an orchestrator is NOT established** — do not assert
   it either way. Consequence for us: every model they use is available to us at published
   rates, so their tiering is a packaging choice, not a moat; whether Cartesia genuinely beats
-  ThinnestAI's own voices on Telugu is an ear test we should run (OPERATIONS §2 gate T-6). The
+  Sarvam's voices on Telugu is an ear test we should run (OPERATIONS §2 gate E-2). The
   product is mature and self-serve.
   **OUR ANSWER TO THE TIER LADDER IS A DIFFERENT SHAPE (D-547, D-687).** We ship **TWO** voice
-  rungs, not three — **Clear** (ThinnestAI's own stack) and **Studio** (**Cartesia**, the same
-  vendor their ₹7 "exclusive native Telugu" tier uses, on our key through ThinnestAI) — and the
+  rungs, not three — **Clear** (Sarvam's voices) and **Studio** (**Cartesia**, the same
+  vendor their ₹7 "exclusive native Telugu" tier uses), both on our own keys — and the
   rung is chosen **per agent**, not per account. The discount for buying more is NOT bonus
   credits and is NOT an "effective" rate the buyer has to compute: it is the per-minute rate
   itself, **frozen on the credit that purchase bought** and spent oldest-purchase-first (§6.1).
   So there is no gap between the headline and the effective number for us to be caught in,
   which is the trick §6 already refuses to play. Studio costs more per minute and is priced
-  accordingly. The Cartesia voices on offer are the ones our key reaches, listed through
-  ThinnestAI (`GET /byok/voices`, THINNEST-INTEGRATION §4a) and enabled by our admin.
+  accordingly. The Cartesia voices on offer are the ones our key reaches, listed from Cartesia
+  (`apps/api/engine/cartesia_voices.py`) and enabled by our admin.
   - **Pricing (the material change):** ₹0 setup · **₹1,899/employee/mo** (₹2,241 incl GST,
     includes ₹500 credits + a number) · talk-time **₹3/₹5/₹7 per min** by voice tier
     (value/standard/premium), 30-sec-block billing, ring/unanswered free; volume-bonus credit
@@ -200,8 +200,8 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
 - **Supplier pool / price anchors** (verified Aug 2026, D-31/D-32): **Bolna** 6.00¢→4.51¢
   bundled, BYOK platform fee unpublished — selected by D-31 and deleted by D-639; Trikon ₹5/min
   all-in (no public API, no BYOK); Bolti ₹6/min; Ringg ₹6/min (no BYOK); ThinnestAI ₹1.5/min —
-  retired on vendor risk by D-31 and adopted as the engine by D-678 (6 Oct 2026; production since
-  7 Oct 2026). Non-India platforms are not competitive for us:
+  retired on vendor risk by D-31, adopted as the engine by D-678 (6 Oct 2026), and taken out
+  when it closed (D-1124); Bolna is the production engine. Non-India platforms are not competitive for us:
   **Vapi** eliminated (₹4.40/min hosting fee survives BYOK + no India region),
   Retell ₹8–12, Bland unusable in India, ElevenLabs ₹7–10.5. Our own orchestration loop was
   built (D-592), removed (D-763) and built again beside Bolna when ThinnestAI announced its end (D-1097).
@@ -258,24 +258,27 @@ effective-₹/min rule in TRD §10.2 applies to our own copy as much as to a com
 
 ### 6.2 What a minute costs us
 
-ThinnestAI hosts the whole call (D-678..D-682). The per-minute rates below are VENDOR-STATED and
-reach money only through an operator's attestation in the ops console (hard rule 7); the plan
-and evidence are `docs/THINNEST-INTEGRATION.md` §4a and §5, and the `unit_cost_paid` arithmetic
-is TRD §10.0.
+On Bolna and on our own call loop the call runs on our own keys: Sarvam hears, our Gemini
+answers, Clear speaks with Sarvam's voices and Studio with Cartesia's. Nobody sells us a whole
+minute, so a minute is its parts (`apps/api/billing/own_stack_costs.py`, every figure
+VENDOR-PUBLISHED, read 2 Dec 2026):
 
-| Rung | What speaks | Vendor rate (VENDOR-STATED) | All-in at the 2.36% wallet top-up fee (D-754) | Gross margin at the card |
-|---|---|---|---|---|
-| **Clear** | ThinnestAI's own stack end to end, in the band the console setting `thinnest_clear_voice_band` names | Studio band ₹2.50/min (default, D-792) or Premium band ₹2.00/min; ThinnestAI console, founder-relayed 24 Oct 2026 (D-878) | ₹2.559 or ₹2.0472 | 43.1% or 54.5% at ₹4.50 |
-| **Studio** | Cartesia on our key through ThinnestAI's voice-only BYOK; ThinnestAI's STT, LLM and telephony | ₹1.50/min including the line, plus Cartesia's own charge to our key | ₹1.535 plus Cartesia's ₹2.06–3.42 per call-minute (at 571 characters a minute, by plan and volume; cartesia.ai/pricing read 11 Oct 2026), about ₹3.60–4.96 | 40% down to 17% at ₹6.00 |
+| Part | Published price | Source |
+|---|---|---|
+| Bolna's platform fee, with hearing, model and voice all on our keys | $0.02/min | bolna.ai/docs/frequently-asked-questions |
+| Our own loop's hosting | $0.01/min on Pipecat Cloud's smallest machine, or our server's bill over its minutes | daily.co/pricing/pipecat-cloud |
+| The phone line (Plivo, India) | ₹0.38/min, in 30-second steps | plivo.com/voice/pricing/in |
+| Sarvam's hearing | ₹0.49/min | sarvam.ai/api-pricing |
+| Clear's voice (Sarvam Bulbul) | ₹2.00 per 1,000 characters (`bulbul:v4-flash`) | sarvam.ai/api-pricing |
+| Studio's voice (Cartesia) | Cartesia's own charge to our key, about ₹2.06–3.42 per call-minute at 571 characters a minute, by plan and volume | cartesia.ai/pricing, read 11 Oct 2026 |
+| Our Gemini | per token | Google's price, attested |
 
-With our own model switched on (`thinnest_own_model`, D-764/D-834) the minutes change shape:
-Clear runs on BYOK scope `llm` at the band's own minute, and Studio on scope `llm_voice` at
-₹1.00/min flat (`snapshots/2026-10-19/pages/api-reference/bring-your-own-keys.md:28`), each
-plus our Gemini key's tokens; the switch is off today. Both margins are before GST. Our
-pay-as-you-go account has the Studio band, 100 customer workspaces and 20 concurrent calls
-without a monthly plan (VENDOR-STATED 23 Oct 2026, `docs/vendor/thinnest-replies-2026-10-12.md`
-§28); the plan to move to Scale at 10 active clients and Enterprise at 50 is the founder's,
-agreed with ThinnestAI in the same exchange. A Studio rung's cost is a curve
+These parts judge a rate card before it is sold (`rates.cost_floor_inr_per_min`) and are listed
+on the operator's price screen. None of them is metered: `unit_cost_paid` comes only from the
+minute rate an operator attests for each rung (`billing/engine_minutes.py`), plus Gemini's
+tokens and, on Studio, Cartesia's characters, each at its own attested price (hard rule 7); the
+first invoices settle those rates (OPERATIONS §2 gate E-9). The margin at the card is not
+established until they do. A Studio rung's cost is a curve
 in volume, not a number: Cartesia sells monthly plans, so a Studio minute is dearest just after
 each plan upgrade. Cartesia bills in dollars; the floor converts at the live USD→INR rate the
 platform already publishes, while the hard refusal stays frozen at the founder's planning rate,
@@ -284,8 +287,7 @@ platform already publishes, while the hard refusal stays frozen at the founder's
 ### 6.3 What a client calls the two voices
 
 **Clear** and **Studio**. No client-facing surface names a vendor as a product tier (founder,
-7 Sep 2026; D-679 for every client-facing text). Admin screens call ThinnestAI's own bands
-"ThinnestAI Premium band" / "ThinnestAI Studio band"; clients see only Clear and Studio. The
+7 Sep 2026; D-679 for every client-facing text). The
 names are defined once, at `billing/rates.py::VOICE_TIER_LABELS`, and travel to every screen
 over the wire. Every money column and wire field spells the RUNG, not a vendor:
 `credit_lots.clear_inr_per_min` / `studio_inr_per_min` (migration `f1c40d8b6e93`, which refuses
@@ -293,13 +295,13 @@ against a non-empty table because a lot's rates are frozen at purchase),
 `billing/rates.py::VoiceTier = Literal["clear", "studio"]`, the credit-lot and pack responses,
 and `usage_events.meta.voice_tier`. Two reasons: the vendor behind a rung must be able to change
 without a client-visible rename (a client who bought "Studio" was sold a voice, not a supplier),
-and `standard`/`premium` are Outpero's rung names (TRD §10.3) and ThinnestAI's band names, so
-using them would read as a copy and would collide with the vendor's vocabulary on admin screens.
+and `standard`/`premium` are Outpero's rung names (TRD §10.3), so using them would read as a
+copy.
 
 ### 6.4 Fixed costs and burn
 
-- Fixed: no ThinnestAI plan fee while we stay on pay as you go with raised limits (§6.2);
-  infra ₹7–10k/month (ESTIMATE); numbers and misc.
+- Fixed: whether Bolna charges our account a monthly fee is not established from its published
+  pages (gate E-9 settles it from the first invoices); infra ₹7–10k/month (ESTIMATE); numbers and misc.
 - Recommended burn ceiling despite "whatever it takes": **₹35k/month** pre-revenue
   (infra + platform minimums + DLT + one paid tool). Spending above this before client #1 buys
   nothing; the constraint is build time and sales, not money.
@@ -341,7 +343,7 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 | ID | Risk | Likelihood | Impact | Mitigation |
 |----|------|-----------|--------|------------|
 | R-01 | ~~**No legal entity decided**~~ **AMENDED (D-461): the entity is DECIDED and this row is now about the REGISTRATIONS.** `docs/legal/LEGAL-OPS-PLAYBOOK.md` §0/§3 (24 Aug 2026, the legal source of truth) fixes it: a **sole proprietor** trading under the product name Calevate — no company, no LLP, no CIN, and the playbook is explicit that incorporating would make it stale. What still blocks outbound is Calevate's own **DLT Telemarketer registration**, which follows **Udyam**. Note the correction the old text also carried: **PE registration is the CLIENT's**, in their own name (playbook §10.4) — we are the TM they bind, and we cannot file a PE for them. | Certain until the TM registration exists | Critical | Udyam (MSME) → DLT TM registration under the proprietor's PAN. Each client takes their own PE registration (₹5,900 first TSP) and binds our TM-ID; we accept the chain. Inbound-only launch is the fallback while pending. |
-| R-02 | Engine vendor risk — REALIZED three times: ThinnestAI retired by D-31, Bolna deleted by D-639, and ThinnestAI, which carries every call today, switching off on 31 Dec 2026 | Medium | High | The VoiceEngine adapter (TRD §5) and its conformance suite keep a replacement adapter cheap; we store only our normalized schemas and copy recordings to our own storage; one ThinnestAI customer workspace per client (D-693) keeps each client's data separable; the first-call checklist (`runbooks/thinnest-first-live-call.md`) and OPERATIONS §2 T-series gates before client traffic. Bolna and our own call loop are both built, and an operator switches with one setting (D-1097, `runbooks/engine-switch.md`). Neither has carried a real call yet. |
+| R-02 | Engine vendor risk — REALIZED three times: ThinnestAI retired by D-31, Bolna deleted by D-639, and ThinnestAI, the production engine from D-678, closing on 31 Dec 2026 and taken out (D-1124) | Medium | High | The VoiceEngine adapter (TRD §5) and its conformance suite keep a replacement adapter cheap; we store only our normalized schemas and copy recordings to our own storage, so a retired engine's calls stay readable in our records. Bolna and our own call loop are both built, and an operator switches with one setting (D-1097, `runbooks/engine-switch.md`); OPERATIONS §2 E-series gates come before client traffic. Neither has carried a real call yet. |
 | R-03 | Platform goes direct to SMBs / commoditization | Medium | Medium | Moat = service layer, Telugu GTM, schema-driven CRM, eval process, switchable engine. |
 | R-04 | ~~Gemini 2.5 family retirement 16 Oct 2026~~ **WITHDRAWN: the date belonged to preview snapshots, and the GA ids carry no announced shutdown** | n/a | None outstanding | Gemini is on offer again (D-456) and `gemini-2.5-flash-lite` is the platform's own default (`PLATFORM_DEFAULT_LLM_MODEL`); the 16 Oct 2026 date was propagated from our own `model_lifecycle.py` as if it were a vendor fact, which is what hard rule 11 now forbids. `ModelLifecycle.retirement_stance` separates "the vendor announced nothing" from "nobody looked", and `scripts/check_model_lifecycle.py` is the mechanism if a retirement is announced for any selectable model: the date held as data in one place and a test that fails the build before it, never a calendar reminder or a widened runway constant. The first extraction pass stays on Sarvam permanently (`GEMINI_EXTRACTION_DEFAULT is False`). |
 | R-05 | TRAI enforcement (5 complaints/10 days ⇒ TSP action; 15-day suspension first offense; blacklist on repeat) | Low if compliant | Critical | Correct 140/160 classification, template registration, DNC scrub, calling-hours discipline; compliance gate in campaign launcher (FLOWS.md §5). |
@@ -349,24 +351,23 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 | R-07 | Cold-start sales stall | Medium | High | §7 plan; demo-first; pilot pricing; weekly pipeline review. |
 | R-08 | Two-person team overbuild (platform before client) | Medium | High | ROADMAP gate: client #1 live on a partly-manual stack before multi-tenant polish. |
 | R-09 | Runaway usage cost (client campaign misfire) | Low | Medium | Per-tenant hard caps enforced pre-dispatch; prepaid credit; alerts. |
-| R-10 | Telugu voice quality below expectation — no rung has a recorded ear test on a real call yet | Medium | Medium | Two rungs, chosen **per agent** (D-547, D-687): **Clear** speaks ThinnestAI's own voices and **Studio** speaks Cartesia on our key through ThinnestAI, priced as two per-minute rates on every pack and frozen on the credit each purchase buys (§6.1, `billing/credit_packs.PACK_CATALOGUE`). So the mitigation if one rung's Telugu disappoints is the other, with a caveat that is part of the mitigation: Telugu–English code-mixing is **absent from Cartesia's docs** and must not be promised (Hinglish is documented; Telugu-English is not) — VENDOR-PUBLISHED, relayed research over `docs.cartesia.ai`, 7 Sep 2026, `docs/evidence/cartesia-tts-verification-2026-09-06.md` §A4, host egress-blocked here. The founder has placed Telugu test calls in production (24–28 Oct 2026), which shaped the call rules (D-877, D-887, D-894, D-910, D-912, D-921); the recorded ear test, OPERATIONS §2 gate T-6, is not filed. |
-| R-11 | **Self-serve motion creates telecom-compliance exposure** (D-34): anyone can sign up and dial, but TRAI/DLT liability lands on us as Telemarketer. A single abusive self-serve account can trigger TSP action against our Telemarketer registration — which is one registration for the whole platform — and damage every client on it | Medium once self-serve ships | **Critical** | Non-negotiable, ships WITH the self-serve flow, not after: platform-fixed calling hours (not user-editable); DNC scrub on **every** dispatch path incl. instant (Hard Rule 5 — this is precisely where Outpero fails, teardown §9c); an AI disclosure sentence on every agent, mandatory and non-blank, whose in-call delivery the client may switch off and is audited for doing (D-163) while the truthful ANSWER when asked stays unconditional; durable versioned consent-attestation ledger; per-account concurrency + spend caps; business KYC verified before any account dials or buys a number (numbers are bought in the client's own business name, in its own ThinnestAI workspace, D-693); AUP with enforcement teeth (throttle/suspend on abuse signals); the accepted no-cold-calls pledge (D-692); the complaint-spike campaign pause that resumes only after the client reviews it (D-773); and the big red switch. **There is no manual review of the first campaign** (D-783, founder, 15 Oct 2026, superseding D-51: "this [adds] friction between the client and us while they try Calevate in trial"). Residual: a self-serve or trial account can dial a campaign nobody at Calevate has read. |
+| R-10 | Telugu voice quality below expectation — no rung has a recorded ear test on a real call yet | Medium | Medium | Two rungs, chosen **per agent** (D-547, D-687): **Clear** speaks Sarvam's voices and **Studio** speaks Cartesia, both on our own keys, priced as two per-minute rates on every pack and frozen on the credit each purchase buys (§6.1, `billing/credit_packs.PACK_CATALOGUE`). So the mitigation if one rung's Telugu disappoints is the other, with a caveat that is part of the mitigation: Telugu–English code-mixing is **absent from Cartesia's docs** and must not be promised (Hinglish is documented; Telugu-English is not) — VENDOR-PUBLISHED, relayed research over `docs.cartesia.ai`, 7 Sep 2026, `docs/evidence/cartesia-tts-verification-2026-09-06.md` §A4, host egress-blocked here. The founder has placed Telugu test calls in production (24–28 Oct 2026), which shaped the call rules (D-877, D-887, D-894, D-910, D-912, D-921); the recorded ear test on Bolna or our own loop, OPERATIONS §2 gate E-2, is not filed. |
+| R-11 | **Self-serve motion creates telecom-compliance exposure** (D-34): anyone can sign up and dial, but TRAI/DLT liability lands on us as Telemarketer. A single abusive self-serve account can trigger TSP action against our Telemarketer registration — which is one registration for the whole platform — and damage every client on it | Medium once self-serve ships | **Critical** | Non-negotiable, ships WITH the self-serve flow, not after: platform-fixed calling hours (not user-editable); DNC scrub on **every** dispatch path incl. instant (Hard Rule 5 — this is precisely where Outpero fails, teardown §9c); an AI disclosure sentence on every agent, mandatory and non-blank, whose in-call delivery the client may switch off and is audited for doing (D-163) while the truthful ANSWER when asked stays unconditional; durable versioned consent-attestation ledger; per-account concurrency + spend caps; business KYC verified before any account dials or buys a number (numbers are taken in the client's own business name, `apps/api/campaigns/new_number_papers.py`); AUP with enforcement teeth (throttle/suspend on abuse signals); the accepted no-cold-calls pledge (D-692); the complaint-spike campaign pause that resumes only after the client reviews it (D-773); and the big red switch. **There is no manual review of the first campaign** (D-783, founder, 15 Oct 2026, superseding D-51: "this [adds] friction between the client and us while they try Calevate in trial"). Residual: a self-serve or trial account can dial a campaign nobody at Calevate has read. |
 
 ## 10. Assumptions Log (all remaining assumptions — everything else is decided/verified)
 
-A-1 WITHDRAWN with Bolna (D-639). The engine is ThinnestAI (D-678); its per-minute rates are
-    VENDOR-STATED and reach money only through an operator's attestation (§6.2).
+A-1 WITHDRAWN with Bolna (D-639). Bolna is the engine again (D-1097, D-1124); the published
+    parts of a minute reach money only through an operator's attestation (§6.2).
 A-2 WITHDRAWN with the rented engine (D-639): it was about that vendor's bundled voices.
 A-3 WITHDRAWN: the Telugu ear test is now OPERATIONS §2 gate T-6 (R-10).
-A-4 WITHDRAWN with Bolna (D-639). On ThinnestAI the call record comes from its signed
-    `call.completed` / `call.analysed` webhooks and the call list, and we copy the recording.
+A-4 WITHDRAWN with Bolna (D-639). On Bolna a webhook is a hint: the worker reads the call back
+    by its id, and we copy the recording to our own storage.
 A-5 Measured voice-to-voice latency ≤ ~1.1s p50 on a real PSTN call — measure.
-A-6 ThinnestAI's charge per call (`costMicro`) matches the attested rate per billed minute plus
-    the 2.36% wallet top-up fee — confirmed per call by the hourly charges sweep
-    (`workers/engine_charges.py`, D-690, D-754) once real calls are placed.
+A-6 The attested minute rates match what the vendors bill — checked against the first
+    invoices (OPERATIONS §2 gate E-9) once real calls are placed.
 A-7 Entity choice does not delay DLT beyond 4 weeks.
-A-8 Concurrency is ThinnestAI's account limit (OPERATIONS §2 gate T-7: raised to 20 for our
-    pay-as-you-go account, VENDOR-STATED 23 Oct 2026, replies §28; not observable without 6+
-    calls at once), divided per customer workspace; dispatch is held to the console-managed
-    `thinnest_max_concurrent_calls`, which is never set above the granted figure.
+A-8 Concurrency is Bolna's account limit (`bolna_max_concurrent_calls`, default 10, its
+    published starting figure, `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`)
+    or, on our own loop, `pipecat_max_concurrent_calls` and the carrier's; the console figures
+    are checked against each vendor in OPERATIONS §2 gate E-10.
 Each assumption has an owner (Sri) and is closed by the verification session (OPERATIONS.md §2) or week-1 admin tasks.

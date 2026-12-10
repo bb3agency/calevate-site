@@ -15,8 +15,7 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    "Create and invite", creates the account AND the owner's invitation and queues its email
    in one transaction (`POST /v1/admin/tenants` requires `owner`); a failure leaves nothing,
    so no account can exist that nobody was invited into. The owner's name and mobile ride on
-   the invitation and fill their account when they accept. No voice workspace is made at
-   creation. Nothing about the business itself is asked here.
+   the invitation and fill their account when they accept. Nothing about the business itself is asked here.
    - **A name we cannot build a URL from is ASKED about, never guessed.** `slugify` folds
      everything outside `[a-z0-9]` away, so every character of a Telugu or Devanagari
      business name disappears — which on a Telugu-first product (D-36) is the ordinary
@@ -51,7 +50,7 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    in Business profile's "All answers" mode, edited by the owner or by an operator in
    view-as. ONE
    profile per client: every agent's [T0 FACTS] is compiled from it and every save
-   re-syncs every agent (facts and, on ThinnestAI, the facts document) with no publishing
+   re-syncs every agent's facts with no publishing
    by anyone. An agent cannot go LIVE until the profile has hours, an address, a service
    and someone to take calls (`business_profile_incomplete`, with links to each step).
 3a. **"Meet your agent", the first run (D-855, evolving D-854)**: after sign-up (and at the
@@ -116,11 +115,12 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    `apps/workers/kb_embeddings.py` into the `kb_chunks` pgvector store (D-502, which
    reversed D-28) — a store that serves the dashboard copilot and the CRM paths and is
    never on the audio path.
-6. **Number & compliance** (see §10 for the full model): the client buys its numbers through
-   our purchase flow, in its own business name, in its own ThinnestAI customer workspace
-   (D-693; THINNEST-INTEGRATION §3a). Buying needs the account open, the workspace active, a
-   verified KYC record (document review or DigiLocker, D-692, D-696), the workspace's
-   business-details application `accepted`, and an attested client price; the vendor's
+6. **Number & compliance** (see §10 for the full model): on Bolna the client buys its numbers
+   through our purchase flow, in its own business name (`campaigns/bolna_own_numbers.py`).
+   Buying needs the account open, a verified KYC record (document review or DigiLocker,
+   D-692, D-696), the business's own number application `accepted` by Bolna, Bolna selling
+   numbers to us, and an attested client price; otherwise an operator adds the number from
+   the admin console. The vendor's
    monthly price is our cost and is never shown as the client's, and the client pays our
    price monthly from its wallet (D-665). An existing client number is handled by
    call-forwarding to the agent's number (porting only later, never in the onboarding
@@ -270,19 +270,19 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 
 ## 3. Inbound Call Lifecycle
 
-ThinnestAI hosts the agent and the call (D-678, D-682; `docs/THINNEST-INTEGRATION.md`), so no
-server of ours is on the audio path. The agent and the number live in the client's own
-ThinnestAI customer workspace (D-693); the number is ThinnestAI's own, bought from the
-client's Numbers page in the client's business name and pointed at the agent by us
-(THINNEST-INTEGRATION §3a-§3b). The number answers with the agent: the route is the agent the
-number is attached to.
+The call runs on the engine the agent is on: Bolna in production, or our own call loop
+(`ENGINE=pipecat`, `apps/voice-worker`, on Plivo or Exotel) (D-1097; what works on each is
+`docs/ENGINE-PARITY.md`). On both, the call runs on our own keys: Sarvam hears, our Gemini
+answers, and the voice is Sarvam's (Clear) or Cartesia's (Studio). The number is attached to
+the agent by us, and the number answers with the agent it is attached to.
 
-caller dials the client's number → ThinnestAI answers with the published agent →
-1. **Knowing the caller.** Before the agent answers, ThinnestAI calls the agent's
-   `voice.callStartUrl`, which is our caller lookup (`POST /v1/worker/engine-lookups/thinnest`,
-   `worker/engine_lookups.py`, D-716). It is verified with the v2 webhook signature and
-   answered within 0.8 s with up to 20 short variables from our CRM for that tenant, or none.
-2. **Opening.** The agent's `greeting` is its first words, verbatim: the script's opening
+caller dials the client's number → the engine answers with the published agent →
+1. **Knowing the caller.** Before the agent answers, the engine asks our caller lookup
+   (`worker/engine_lookups.py`, D-716): Bolna GETs `/v1/worker/engine-lookups/bolna` with the
+   bearer token every agent we publish there carries; our own loop asks in-process. The
+   answer, within `ANSWER_BUDGET_S`, is our CRM's variables for that tenant and today's IST
+   date, or no caller values, and the call goes ahead either way.
+2. **Opening.** The agent's first words are, verbatim: the script's opening
    line, then the notices switched on (`compose_first_utterance` through
    `join_first_words`, D-669, D-708, D-861). Where the AI sentence introduces the agent
    (Telugu and Hindi, D-865) and its switch is on, the order is the language's salutation,
@@ -292,48 +292,50 @@ caller dials the client's number → ThinnestAI answers with the published agent
    are said, never whether the opening line is said. A new agent volunteers neither notice (both toggles
    default OFF since D-669); a client switches either on per agent (D-163). With both
    notices off the greeting is the opening line alone; an outbound call's `purpose` is the
-   same words with the call's `{{variables}}` filled in. The instructions are
-   `compose_engine_prompt`'s, with the business facts moved into one knowledge document
-   (founder, 6 Oct 2026). Whatever the toggles say, the agent answers truthfully when a
+   same words with the call's `{{variables}}` filled in. The instructions, business facts
+   included, are `compose_engine_prompt`'s. Whatever the toggles say, the agent answers truthfully when a
    caller asks whether it is an AI or whether the call is recorded (hard rule 5): the
    truthful-answer floor and `CONFIDENTIALITY_RULE` are in the prompt and are read back at
-   publish and by the drift sweep. There is no output guard on this engine
-   (SECURITY-COMPLIANCE §6.1).
-3. **Conversation.** The agent answers from the client's knowledge, attached to every one of
-   its agents in ThinnestAI's knowledge base (D-689). Unknown or out-of-scope questions
-   (T4): the agent says it does not know, offers a call-back, and the call is tagged. Its
-   in-call actions (opt-out, call-back, call-back cancel, hand-over request) are ThinnestAI
-   custom actions calling the api at `ENGINE_ACTIONS_BASE_URL` with the agent's own secret
-   header (`worker/engine_actions.py`), each run once per call and arguments (D-736). There
-   is no live transfer: a hand-over is recorded for the client, not bridged.
-4. **After the hangup.** ThinnestAI posts signed `call.completed` and `call.analysed` to
-   voice-runtime `/hooks/v1/engine/thinnest`, which verifies the HMAC against the agent's
-   sealed secret, dedupes in the inbox, acks under 500 ms and queues the sealed body for
-   the worker (hard rule 3). A delivery is the call's record only when it is content-final
-   (`workers/engine_delivery.py`, D-848); otherwise the worker reads Get Call, and an
-   answered call with talk time but no turns waits on the retry ladder, then settles with
-   the alarm `engine_call_answered_without_transcript`. The worker writes the call row and
-   the transcript (redacted as
-   on every engine), runs our extraction, CRM and leads, meters the minutes at the
-   operator-attested rate in 30-second pulses (hard rule 7), debits the wallet at the
-   client rung the publish stamped, and fans out the client webhooks.
-5. **The recording.** ThinnestAI's `recording.url` is a signed link that expires (30 or 75
-   days, THINNEST-INTEGRATION §1), so the pipeline's first step copies the audio into our
-   `recordings/` (`engine/recording_source.py`), sets `calls.recording_url` and fans out
-   `call.recording_ready` to endpoints opted into recording links (WEBHOOKS §1). Our copy is
-   kept 90 days (`workers/retention.py`, seeded `recording` policy). ThinnestAI's own copy
-   follows its retention; a contact erasure in the client's own workspace removes it (§9).
-6. **Reconciliation.** ThinnestAI attempts each delivery once and switches an endpoint off
-   after five failures, so a sweep settles any call from their call list that we have not,
-   and another switches a disabled endpoint back on with an alarm.
+   publish and by the drift sweep.
+3. **Conversation.** The agent answers from the client's knowledge, which every one of its
+   agents asks through the `search_knowledge` tool against our own store
+   (`worker/in_call_knowledge.py`, D-689). Unknown or out-of-scope questions (T4): the agent
+   says it does not know, offers a call-back, and the call is tagged. Its in-call actions
+   (opt-out, call-back, call-back cancel, hand-over, knowledge search) reach the api at
+   `/v1/worker/engine-actions/{engine}/{tool}` with the agent's own secret header
+   (`worker/engine_actions.py`), each run once per call and arguments (D-736). A hand-over
+   on Bolna is its transfer tool; on our own loop the carrier moves the call
+   (`docs/ENGINE-PARITY.md`, "Hand-over to a person").
+4. **After the hangup.** Bolna's webhooks are unsigned: voice-runtime `/hooks/v1/engine/bolna`
+   accepts one only when the secret in the address we gave matches and it comes from Bolna's
+   published sending addresses (`engine_intake.py`), and treats its body as a hint. It
+   dedupes in the inbox, acks under 500 ms and queues the work (hard rule 3); the worker
+   reads the call back from Bolna by its id. Our own loop reports its calls itself, and its
+   carrier's callbacks land on `carrier_routes.py` with a `callback_key` in the address. A
+   delivery is the call's record only when it is content-final (`workers/engine_delivery.py`,
+   D-848); an answered call with talk time but no turns waits on the retry ladder, then
+   settles with the alarm `engine_call_answered_without_transcript`. The worker writes the
+   call row and the transcript (redacted as on every engine), runs our extraction, CRM and
+   leads, meters the minutes at the operator-attested rate in 30-second pulses (hard rule
+   7), debits the wallet at the client rung the publish stamped, and fans out the client
+   webhooks.
+5. **The recording.** The pipeline's first step copies the engine's recording into our
+   `recordings/` under the fetch rules of that engine (`engine/recording_source.py`), sets
+   `calls.recording_url` and fans out `call.recording_ready` to endpoints opted into
+   recording links (WEBHOOKS §1). Our copy is kept 90 days (`workers/retention.py`, seeded
+   `recording` policy). Bolna's own copy follows its retention; an erasure asks Bolna to
+   delete it (§9).
+6. **Reconciliation.** A webhook can be lost, so a sweep reads the engine's calls we have
+   not settled (`workers/pipeline.reconcile_executions`); on Bolna the execution list is what
+   finds a call whose deliveries were all lost.
 7. SLO: lead + summary visible in client dashboard < 2 min after hangup.
 
 After-hours: agent runs 24/7 by default; "after_hours" flag set from business_hours →
 dashboard "after-hours captured" metric; escalation rules can differ after hours.
 Closed account: closing an account detaches every number from its agent
-(`agents/lifecycle.release_account_numbers`) and the undo re-attaches them (D-671, §9). On
-ThinnestAI the numbers it rents are held (D-860, §9): detached, charged nothing, and
-released before their next renewal unless the account is reopened first.
+(`agents/lifecycle.release_account_numbers`) and the undo re-attaches them (D-671, §9). A
+rented number is held (D-860, §9): detached, charged nothing, and released before its next
+renewal unless the account is reopened first.
 Repeat callers: what the agent knows about a caller reaches it at call start through the
 lookup in step 1, never mid-call.
 
@@ -396,14 +398,16 @@ Three rules, all of them consequences of things stated elsewhere in this documen
   for, so a schedule shape a future build writes cannot be fired once and look finished.
   The gate runs at every occurrence, through the same `launch_campaign`.
 
-**Concurrency reservation (our dispatcher).** ThinnestAI's simultaneous-call ceiling covers
-inbound and outbound together across the whole account (OPERATIONS §2 gate T-7), so one
-client's campaign must never starve another's inbound receptionist, and the reserve is ours
-to hold (D-663). `apps/workers/campaign_dispatch.py` budgets, in order: (1) the account's
-lines, `Settings.thinnest_max_concurrent_calls` (`engine/dial_lines.engine_concurrency_cap`;
-the fake engine uses `carrier_concurrency`); (2) minus the inbound reserve,
+**Concurrency reservation (our dispatcher).** A phone carrier's account counts inbound and
+outbound together, so one client's campaign must never starve another's inbound
+receptionist, and the reserve is ours to hold (D-663). Bolna's own limit is on outbound calls
+only, but its calls can ride our Plivo or Exotel account, so the reserve is taken there too.
+`apps/workers/campaign_dispatch.py` budgets, in order: (1) the account's lines, the setting
+named after the acting engine, `bolna_max_concurrent_calls` or `pipecat_max_concurrent_calls`
+(`engine/dial_lines.engine_concurrency_cap`; the fake engine uses `carrier_concurrency`;
+checked against each vendor in OPERATIONS §2 gate E-10); (2) minus the inbound reserve,
 `inbound_reserved_lines` lines (unset: `max(1, ceil(lines × inbound_reserve_ratio))`), never
-zero — at ThinnestAI's 5, three outbound and two kept for callers
+zero — at 5 lines, three outbound and two kept for callers
 (`engine/dial_lines.outbound_line_pool`); (3) the tenant's plan `concurrency_ceiling`,
 clamped to that pool; (4) the campaign's slider, at most the tenant ceiling. That is the
 BUDGET. The ENFORCEMENT is inside every dial's intent transaction
@@ -412,7 +416,7 @@ line — inbound calls are invisible to us until they end, which is what the res
 and refuses with `carrier_lines_busy` before the INSERT. That covers the dials the tick does
 not make (the "call this lead" button, lead ingest, call-backs). The call row's status is the
 hold, so nothing has to release a line; a Redis counting semaphore was rejected because a
-lost release leaks a line until a TTL. A `429` from ThinnestAI holds every dial off for its
+lost release leaks a line until a TTL. A `429` from the engine holds every dial off for its
 `Retry-After` (`start_dial_backoff`, at most 15 minutes), account-wide, rather than being
 re-asked once per claimed contact.
 
@@ -469,7 +473,7 @@ picks ⇒ the owner (email, WhatsApp once opted in) and every confirmed team add
 2 min, once per person per channel per call) →
 resolve_campaign_contact → outbound_sync(call.completed via the outbox, D-23) →
 language_pass(its own job, D-931).
-The pipeline starts by copying ThinnestAI's expiring `recording.url` into our storage, beside the
+The pipeline starts by copying the engine's recording into our storage, beside the
 lead stages; resolve_campaign_contact and everything after it wait for the copy
 (`engine/recording_source.py`, §3 step 5).
 
@@ -704,17 +708,15 @@ ported per client wish.
 
 - **A stopped client's rented numbers are held, then released (D-860).** Stopped = the
   account closed, or the prepaid wallet below zero for `number_hold_after_negative_days`
-  (console, default 7, proposed and not confirmed by the founder). Each number we rent in
-  its own workspace is detached (nobody answers it, nobody calls out on it), charged no rent
+  (console, default 7, proposed and not confirmed by the founder). Each number we rent for
+  it is detached (nobody answers it, nobody calls out on it), charged no rent
   (`workers/number_rental._RENEWING` skips it), and released with `?confirm=release`
   24 hours before the earliest instant its next monthly rent could fall, never more than
   30 days after the hold began (`campaigns/number_holds.release_instant`). The owner is
   emailed at the hold, three days before the release when the hold is at least five days
   long, and at the release. A top-up back to zero or more, or the account reopened, ends
-  the hold and the number answers on the agent it was on. On a closure the workspace's
-  offboarding (`workers/engine_workspaces.offboard_engine_workspace`) waits while a number
-  there is held — agents and customer stay — and the last release queues it again; there
-  is no cool-off after the release. The hold job is `workers/number_holds.py` (outbox per
+  the hold and the number answers on the agent it was on. There is no cool-off after the
+  release. The hold job is `workers/number_holds.py` (outbox per
   tenant, hourly sweep); runbook `runbooks/number-holds.md`.
 
 - **The countdown really does keep running.** `apply_retention` is deliberately
@@ -748,43 +750,17 @@ ported per client wish.
   stated in the certificate rather than hidden: the append-only ledgers, DNC entries, the
   knowledge base, the client's own users and memberships, and engine-side copies
   (`compliance/tenant_erasure.TENANT_ERASURE_LIMITATIONS`).
-- **The voice platform's copy is deleted call by call** (D-798). Every erasure queues
-  `delete_engine_call_content` for its calls (a tenant erasure for all of the client's),
-  which deletes each call's recording, transcript, summary and collected fields at
-  ThinnestAI in whichever workspace holds it. Deleting a person's contact still acts on a
-  whole workspace (D-691), so a data principal's erasure also queues `erase_engine_contact`
-  only in the client's own workspace; the `voice_engine` task closes itself when ThinnestAI
-  has confirmed every call and, for a contact, sent `contact.erased`
-  (THINNEST-INTEGRATION §6). Both deletions take the person's recordings at ThinnestAI, so
-  both wait while a connected call inside the 90-day floor has no recording copy of ours:
-  a call is marked and re-asked by the nightly sweep (D-803), and the contact is recorded
-  as held on the task and queued again by the same sweep until the copy lands, the floor
-  passes or the call ends unconnected (D-810, SEC-COMP §4). A booked dial the platform
-  confirms it cancelled before ringing is closed as never connected at once, and a task
-  is not overdue while every outstanding call it names waits inside its floor, but is once any
-  one of them is ready and still outstanding (D-811, D-812). Our own copies are always
-  erased by us. A `telephony`
-  processor-erasure task is opened only for an erased call that carries a carrier call id,
-  which a ThinnestAI call never does: such rows come only from test calls placed on our own
-  runtime before D-763 (`runbooks/processor-erasure.md`).
-- **A tenant erasure also deletes the account at ThinnestAI, by code (D-922).** Before it
-  clears the call rows, the erasure reads the numbers its calls in our shared developer
-  workspace reached, then opens the `voice_engine` task and queues `erase_tenant_at_engine`
-  on the outbox in the same transaction (`compliance/engine_tenant_erasure.py`). The job
-  (`workers/engine_tenant_erasure.py`) records on the task the developer-workspace contacts
-  only this account's calls reached (a number another client's call there also reached is
-  left alone); waits, deleting nothing, while a call inside the 90-day floor has no
-  recording copy of ours (D-810's rule); deletes every agent of the account in whichever
-  workspace its handle names (its knowledge goes with it); erases the recorded contacts;
-  and deletes the account's own customer workspace (the platform erases its contents 30
-  days later). A 404 or 410 counts as done. A workspace still renting a number answers 409,
-  so the task stays owed until the number hold (D-860) releases it, and the nightly
-  retention sweep queues the job again (`retention._release_tenant_engine_erasures`). The
-  developer workspace itself is refused before any request. Once all three are done the
-  task is confirmed and the proof's engine status reads
-  `agents_contacts_and_workspace_deletion_requested`. Still manual: a contact lookup that
-  fails for good, and releasing numbers, which stays with the closure and its hold. On an
-  engine without deletion the written request stays.
+- **The voice platform's copy is deleted by request.** Bolna documents no per-call deletion
+  we may call (OPERATIONS §2 gate E-4), so an erasure opens a `voice_engine_manual` task for
+  its Bolna calls (a tenant erasure for all of the client's, with its agents), and the
+  erasure job writes once to Bolna's published support address with Bolna's own ids and
+  nothing else (D-1108, `workers/engine_erasure_requests.py`). The task is done only when an
+  operator records Bolna's written answer (`compliance/processor_erasure.record_answer`);
+  it is overdue after 30 days. Our own copies are always erased by us. On our own loop the
+  vendor holding the call is the carrier: a `telephony` processor-erasure task is opened for
+  an erased call that carries a carrier call id (`runbooks/processor-erasure.md`). Calls of
+  the retired ThinnestAI stay in our records and are erased there like any other; nothing is
+  sent to ThinnestAI about them (D-1124).
 - **A completed tenant erasure releases the account's web address (D-954).** In the same
   UPDATE that sets `deleted_at`, the slug becomes `erased-` plus all 32 hex characters
   of the org id, so the old `/c/<slug>` can be given to a new account (the admin wizard or
@@ -795,19 +771,22 @@ ported per client wish.
 
 ## 10. Number Provisioning & DLT Roles (reference)
 
-**No physical SIMs.** A client's numbers are ThinnestAI's own virtual numbers, rented in the
-client's own ThinnestAI customer workspace and so in the client's business name (D-693),
-carried by ThinnestAI's own telephony and recorded in `phone_numbers`. There is no carrier
-account of ours. The mechanics — the workspace's business-details application, buying,
-moving a number between workspaces, releasing, attaching a number to an agent and the daily
-sweep — are THINNEST-INTEGRATION §3a. Numbers rented in our developer workspace before
-D-693 are in Calevate's name and are for testing only (OPERATIONS §2 gate T-21).
+**No physical SIMs.** A client's numbers are virtual numbers recorded in `phone_numbers`. On
+Bolna a number is bought into our Bolna account under the client's own compliance application
+(business name, GST number, CIN and GST certificates, sent by our team and accepted by
+Bolna), so it is in the client's business name (`campaigns/bolna_own_numbers.py`). On our own
+loop a number is on our Plivo or Exotel account, each number staying on its own carrier
+(D-1112); Plivo takes the client's papers by request and Exotel's are recorded by hand
+(`campaigns/new_number_papers.py`). Where the client cannot buy on its own screen, an operator
+adds the number from the admin console (`admin/number_routes.py`). Buying, attaching a number
+to an agent, holding and releasing are `campaigns/engine_numbers.py` and
+`campaigns/number_accounts.py`.
 
-**What a client pays.** ThinnestAI's `monthlyPrice` is OUR cost and is never shown as the
-client's price (hard rule 7). The client pays our attested monthly price, its first period
-collected in the purchase transaction and renewals billed after (D-665; the price is
-OPERATIONS §2 gate 26). Releasing is permanent and the current period is not refunded, by
-ThinnestAI or by us; both screens say so before the button.
+**What a client pays.** The vendor's monthly price for a number is OUR cost and is never
+shown as the client's price (hard rule 7). The client pays our attested monthly price, its
+first period collected in the purchase transaction and renewals billed after (D-665; the
+price is OPERATIONS §2 gate 26). Releasing is permanent and the current period is not
+refunded by us; both screens say so before the button.
 
 **DLT (D-692, partly superseded by D-696 and D-762).** No client DLT and no Calevate
 telemarketer registration: outbound needs a verified KYC record (document review or
@@ -816,8 +795,8 @@ A document review is decided by an operator (`/admin/kyc-reviews`); the client's
 billing address are emailed the decision (rejected: the reason and a button back to Verify
 your business), and a review waiting more than 24 hours raises `kyc_review_overdue` (D-932).
 The DLT tables, columns and functions stay (hard rule 8). Who is the DLT telemarketer and the
-principal entity of record for a number on ThinnestAI is still asked of the vendor
-(OPERATIONS §2 gate T-9). `docs/evidence/dlt-roles-and-operating-model-2026-09-18.md` carries
+principal entity of record for a number on Bolna or on our own carrier account is not
+established (OPERATIONS §2 gate E-7). `docs/evidence/dlt-roles-and-operating-model-2026-09-18.md` carries
 the regulatory reading behind the earlier role model (the KYC-versus-DLT distinction, and
 the open question of where a Telemarketer ID attaches to a voice call). Two facts from TRAI's
 own text still bind whatever the vendor answers: **1600xx is restricted to
@@ -919,8 +898,8 @@ cheaper minute than a ₹50,000 purchase.
    `meta.lots`).
 
    ⚠ **NO CLIENT-FACING SURFACE NAMES A VENDOR AS A PRODUCT TIER** (founder, 7 Sep 2026;
-   D-679). The two voice qualities are **Clear** (ThinnestAI's own voices) and **Studio**
-   (Cartesia on our key through ThinnestAI), defined once in `billing/rates.VOICE_TIER_LABELS`
+   D-679). The two voice qualities are **Clear** (Sarvam's voices) and **Studio**
+   (Cartesia's), both on our own keys, defined once in `billing/rates.VOICE_TIER_LABELS`
    and SENT to the browser beside every per-tier figure — a second copy in TypeScript is how
    the two drift and a client meets both names. The fields named below spell the **rung**,
    not a vendor: `voice_tier`, `clear_inr_per_min`, `clear_minutes` are `clear`/`studio`
@@ -972,7 +951,7 @@ client is never quietly given ₹2,000 of cheap minutes to pay off a ₹300 hole
 - Rate card changed mid-month: closed months and open lots are both untouched by
   construction (D-492). Nothing re-prices.
 - **A voice is sold only on an attested price.** A Clear or Studio minute is offered only
-  once the ThinnestAI rate for its rate key is attested (`billing/engine_minutes.
+  once the engine's minute rate for its rate key is attested (`billing/engine_minutes.
   engine_minute_is_billable`), and a Studio voice also needs the Cartesia price attested and
   our key installed. Until then the picker marks the voice unavailable with its named
   reason — the rule `offerable_models()` already applies to an LLM.
@@ -1115,40 +1094,25 @@ again.
 Owner surfaces: client — Pip's panel, `/c/<slug>/knowledge`, `/c/<slug>/settings/lead-details`,
 `/c/<slug>/calls/<id>`.
 
-## 14. After the First Payment: the Agents Move and the Owner Goes Live (D-859)
+## 14. After the First Payment: the Owner Goes Live (D-859)
 
 1. **The first payment** (a top-up, a bank transfer credited or restated to at least
    `MIN_TOPUP_INR`, or an operator converting an invoiced account's trial) stamps
-   `organizations.first_paid_at`, ends the trial as `converted`, owes the account its own
-   ThinnestAI customer workspace and owes the owner the go-live guide (`go_live_guides`).
-   Nothing about the agents is queued while the workspace is still being made.
-2. **The workspace becomes active** (`workers/engine_workspaces._activate`, at provisioning or
-   a later retry) and owes ONE `move_agents_to_workspace` job, through the outbox, keyed by
-   tenant and workspace.
-3. **The move.** Each live or ready agent (and running script-test arm) still in our developer
-   workspace is republished with "not taking calls", one transaction each: recreated in the
-   client workspace, knowledge, webhook, in-call actions and numbers re-attached, the old copy
-   deleted after the commit (waiting out a live call), or kept as the agent's test copy while it
-   has no number (step 6). A ready agent stays ready, a live one
-   stays live; drafts are made there when first got ready. Each outcome is an
-   `agent_workspace_moves` row.
-4. **When one cannot move**, the others still do. A plan or voice limit, or a refusal the
-   client must lift, is `held`: the agent keeps working where it is, an operator is alarmed
-   once (`agent_move_held`) and the hourly sweep retries. Unexpected errors retry with backoff,
-   then `failed` (`agent_move_failed`). Runbook: `runbooks/agent-workspace-move.md`.
-5. **The guide** (`/c/<slug>/go-live`, `GET /v1/go-live`): Moving your agents (the real rows,
-   ticking), Verify your business (the KYC flow), Get your number (the number purchase flow),
-   Switch it on (each agent's own switch and its gate reasons). Shown to the owner from the `/c`
-   junction until finished or put aside; offered on the dashboard until then.
-6. **Test calls after payment** ring from the client's own number once the agent holds one.
-   Before that they ride the shared trial line exactly as a trial call, through the agent's
-   developer-workspace test copy (kept by the move, republished from the agent before each call,
-   made again if gone; founder option A), because the shared number cannot serve a
-   client-workspace agent. Billed like any call, capped per day (`trial_daily_call_cap`) and per
-   call (`trial_call_max_seconds`). The hourly sweep retires copies once the client owns a number
-   or after `paid_test_copy_idle_days` unused.
-7. **A refund or a dispute** on a paid account reverses nothing; an operator is alarmed
+   `organizations.first_paid_at`, ends the trial as `converted` and owes the owner the go-live
+   guide (`go_live_guides`, `billing/first_payment.py`). The agents stay where they are: every
+   client's agents run in our one account on the engine, so nothing moves.
+2. **The guide** (`/c/<slug>/go-live`, `GET /v1/go-live`, `go_live/guide.py`): Verify your
+   business (the KYC flow, the agreements and the no-cold-calls pledge), Get your number (the
+   number purchase flow, or where the client does not buy numbers itself, the new number's
+   journey, D-1117), Switch it on (each agent's or line's own switch and its gate reasons).
+   Shown to the owner from the `/c` junction until finished or put aside; offered on the
+   dashboard until then.
+3. **Test calls after payment** ring from the client's own number once the agent holds one
+   (D-1020). Before that they ring from the shared trial number (`trial_caller_number`), as a
+   trial call does (`agents/trial_calls.py`, `agents/paid_test_calls.py`). Billed like any
+   call, capped per day (`trial_daily_call_cap`) and per call (`trial_call_max_seconds`).
+4. **A refund or a dispute** on a paid account reverses nothing; an operator is alarmed
    (`paid_account_payment_reversed`) and decides.
 
 Owner surfaces: client — `/c/<slug>/go-live`, the dashboard's test-call card; admin — the
-`agent_move_*` alarms and `agent_workspace_moves`.
+`paid_account_payment_reversed` alarm.

@@ -469,16 +469,16 @@ to any client who bought on that sentence.
    processing outside India, so "Indian service" may not be written where a reader will take
    it for residency (see the correction in §4 above).
 
-**Speech is not ours at all while calls run on ThinnestAI (D-678).** On Bolna and on our own loop
-Sarvam hears every caller on our account, and what changes here on the day of that switch is
-`docs/legal/DRAFT-engine-switch.md` (D-1097). ThinnestAI hears and speaks every call, and a
-Studio voice is Cartesia on our key through ThinnestAI's voice-only BYOK. Sarvam runs only
-the first post-call extraction pass and the disclosed dashboard fallback, so read every
-"speech (Sarvam)" in this section as that extraction pass. The live marketing string,
+**Every call runs on our own keys (D-1124).** On Bolna and on our own loop Sarvam hears every
+caller on our account, our Gemini answers, and the voice is Sarvam (Clear) or Cartesia
+(Studio); what the published copy says about that is `docs/legal/DRAFT-engine-switch.md`
+(D-1097). Sarvam also runs the first post-call extraction pass and the disclosed dashboard
+fallback. The live marketing string,
 `apps/web/src/lib/marketing/compliance.ts::WHERE_IT_RUNS` (rendered by
 `components/marketing/home/trust.tsx` and `app/security/page.tsx`), says the call runs on a
 hosted voice platform that keeps data in India by its own account and may process the
-language-model step outside India.
+language-model step outside India. That sentence was written for the platform before Bolna,
+and whether it is true of Bolna is not established here.
 
 **⚠ AND THE NARROWED REPLACEMENT ON THE LANDING PAGE IS NOW WRONG TOO, IN TWO WAYS. Read
 this before quoting anything above as closed.** ⚠ **THE QUOTED TILE NO LONGER EXISTS**
@@ -1144,15 +1144,13 @@ Recorded so a later edit cannot quietly reinstate them, and each is asserted by
   SLA and says why, matching the landing page's own refusal to print a latency tile.
 - No GSTIN, CIN, PAN or PIN-coded address invented anywhere.
   (`invents no company identity anywhere in the prose`)
-- No claim that an engine-side copy is gone before the platform confirms it. On ThinnestAI
-  every erasure asks the platform to delete each call's content (D-798) and a tenant
-  erasure deletes the account's agents, its own workspace and the contacts its calls
-  created in our shared workspace (D-922); `/legal/privacy` and `/legal/dpa` clause 8
-  say "we ask it to delete" and that the erasure task records the copy as deleted only
-  once the platform confirms. On an engine with no deletion we can perform the
-  certificate still reports `unconfirmed_pending_vendor_api`. The published pages
-  describe the per-call and contact deletion; they do not yet describe the account-level
-  deletion of D-922 (FOLLOW-UP below, §11).
+- No claim that an engine-side copy is gone before the platform confirms it. Bolna has no
+  per-call deletion we may call, so an erasure emails Bolna's support the call ids, once
+  (`apps/workers/engine_erasure_requests.py`), and the task is done only when an operator
+  records Bolna's written answer (`apps/api/compliance/processor_erasure.py`); until then
+  the certificate reports `unconfirmed_pending_vendor_api`. `/legal/privacy` and
+  `/legal/dpa` clause 8 say "we ask it to delete" and that the erasure task records the
+  copy as deleted only once the platform confirms.
 - No always-on AI disclosure. The documents describe the toggle.
 - No claim that the voice platform runs the call in India — it runs it in the United
   States, and the documents say so (F-12). (`does not place the voice platform in
@@ -1392,7 +1390,7 @@ now traces to one of them.
 | FOLLOW-UP-12 | **F-16(a): give the DATA-PRINCIPAL erasure an arm over `copilot_memories`, or add the limitation to the certificate.** `/legal/privacy` §12.4 now discloses that an erasure does not search what the in-app assistant remembers, and marks it as the one limit **not yet on the certificate** — so `apps/api/compliance/deletion.py::ERASURE_LIMITATIONS` plus its index-aligned `ERASURE_EXCEPTIONS` entry must gain it (a WIDENING, which SEC-COMP §4 permits), or better, the erasure gains a lexical search arm over `copilot_memories.content` the way D-179 gave it one over the knowledge base and reports a count. Doing neither leaves a published document ahead of the certificate it cites. | `apps/api/compliance/` is the compliance lane's. **OURS, no external dependency.** |
 | FOLLOW-UP-13 | **F-16(b): tell the person typing into the assistant that it remembers.** `apps/web/src/components/copilot/CopilotPanel.tsx` was corrected for the write tools ("it asks you to confirm first"), but its empty-state copy still says nothing about the memory: that the question is stored per person for 180 days and read back to a model on an hourly job. That panel is the surface the data subject actually reads; a privacy notice they will not open does not discharge it. One paragraph. | The copilot UI lane owns `apps/web/src/components/copilot/`. **OURS, no external dependency.** |
 | FOLLOW-UP-11 | **Correct `apps/api/compliance/deletion.py:62`**, which quotes the withdrawn *"90-day minimum retention of call recordings on Indian infrastructure"* from `SECURITY-COMPLIANCE.md` §1. The duration is right and the location half has no citable source (§1, 22 Aug 2026). | `apps/api` is another lane's. One docstring line. |
-| FOLLOW-UP-14 | **Describe the account-level deletion at the voice platform (D-922) in the published documents.** Since 28 Oct 2026 a tenant erasure deletes the account's agents, its own customer workspace and the contacts its calls created in our shared workspace at ThinnestAI (`apps/workers/engine_tenant_erasure.py`), and the certificate's limitation text says so (`compliance/tenant_erasure.TENANT_ERASURE_LIMITATIONS`). `/legal/dpa` clause 8 and `/legal/privacy` describe only the per-call content deletion and the person's contact erasure (DPA revision 17, D-798). | Client-facing legal copy is the founder's to approve; a revision here is not material (the processor deletes more and nothing the client agreed to moves), the same reasoning DPA revision 17 recorded. |
+| ~~FOLLOW-UP-14~~ | ~~Describe the account-level deletion at the voice platform (D-922) in the published documents.~~ — **Does not apply after D-1124**: that deletion was ThinnestAI's, and Bolna's erasure is by written request (§6). | — |
 | ~~FOLLOW-UP-5~~ | ~~F-6: write the breach-notification runbook section.~~ — **DONE (D-179)**: `runbooks/data-breach-notification.md`, `apps/api/compliance/breach.py` and `scripts/breach_notice.py`. What remains is the Board's own reporting channel, which is a lookup and is recorded in that runbook's §7. | Was outside the audit session's ownership; closed in the next one. |
 
 ---
@@ -1441,7 +1439,7 @@ so in terms). The first feature to merge after client #1 signs pays it.
 |---|---|---|
 | K-1 | Amend the voice platform's register row: `receives` gains **the client's approved knowledge content, as a document**, and the row must not imply the content is transient. That vendor's row already says United States and its §3.1 caution already says why India residency is foreclosed by our BYOK posture — so this adds a NEW CATEGORY to an existing US flow rather than a new country. Say that plainly; a reader who knows the row already said "United States" will otherwise not notice the category changed. | The `receives` cell is what a client's counsel reads to decide what a vendor holds. F-12 exists because that cell was wrong about this exact vendor. |
 | K-2 | Update `/legal/privacy` §8's *"The voice platform"* item and `/legal/dpa` clause 9 in the same words. Today they cover the live audio, the transcript and the platform's copy of the recording; knowledge content is a fourth thing and is the client's own writing rather than a caller's speech. | The three documents must not disagree; cross-document drift is the defect the previous pass found repeatedly. |
-| K-3 | **The erasure and retention story is the hard one and it must be settled BEFORE the copy is written, not after.** `/legal/privacy` §9 and §12.4 and `/legal/dpa` clause 8 currently tell a client that an erasure SEARCHES knowledge content and reports a count but never edits it, *and* that the vendor's own copy is a manual step on both copies (F-3). A second engine-side copy makes that sentence load-bearing: state whether deleting our `kb_documents` row deletes the platform's document, and if the vendor's delete path is unverified, report it the way the engine-side call copy is reported — **`unconfirmed_pending_vendor_api`**, never as done. | §6 of this document records the standing rule: no claim that an engine-side copy is gone before the platform confirms it. A tenant erasure on ThinnestAI deletes the account's agents, and their knowledge with them (D-922, `agents/delete-agent.md:7`, snapshot 2026-10-28); a subject erasure deletes no knowledge document. A knowledge PDF sitting in a vendor account after an erasure is that claim's next victim. |
+| K-3 | **The erasure and retention story is the hard one and it must be settled BEFORE the copy is written, not after.** `/legal/privacy` §9 and §12.4 and `/legal/dpa` clause 8 currently tell a client that an erasure SEARCHES knowledge content and reports a count but never edits it, *and* that the vendor's own copy is a manual step on both copies (F-3). A second engine-side copy makes that sentence load-bearing: state whether deleting our `kb_documents` row deletes the platform's document, and if the vendor's delete path is unverified, report it the way the engine-side call copy is reported — **`unconfirmed_pending_vendor_api`**, never as done. | §6 of this document records the standing rule: no claim that an engine-side copy is gone before the platform confirms it. Knowledge in a call is read from our own store (`search_knowledge`), so no knowledge document sits in a vendor account to be erased. |
 | K-4 | Superseded versions expire at 365 days on the `kb` category and the sweep deliberately never deletes one **still carrying an engine handle**, because a handle against an archived source means an incomplete detach (F-3). Uploading PDFs creates exactly those handles at scale — so confirm what the sweep does with them before publishing a period, and if the answer is "they stop expiring", `/legal/privacy` §9's knowledge row is no longer true as written. | The published period must be the period that runs. F-5 is this repository's worked example of publishing a number a sweep does not honour. |
 | K-5 | If the PDF is RENDERED by us from the client's prose (the adapter comment names this as the thing it refused to invent), say who authored the document and that its content is the client's. Whether rendering a client's prose into a document format is processing "on documented instructions" within DPA clause 2 is **for counsel**, and clause 2's instruction list should probably name the upload explicitly either way. | Clause 2 is the operative instruction clause and it now enumerates configuration, model choice, the staff-curation switch and confirmed assistant proposals. An upload belongs in that enumeration or outside it, decided rather than assumed. |
 | K-6 | Check `/legal/subprocessors` §3.1's second paragraph before editing anything else: it tells a client that buying that vendor's India residency would not move our calls, *because* BYOK routes through their US servers. Using their knowledge base does not change that and must not be allowed to read as if it does. | It is the single most carefully-worded paragraph on the page and the one a prospect quotes back. |

@@ -80,11 +80,10 @@ docker compose -p calevate -f compose.prod.yml stop api workers workers-bulk voi
 pm2 stop calevate-web
 ```
 
-With api, both workers and voice-runtime stopped, ThinnestAI still runs calls but its webhooks to
+With api, both workers and voice-runtime stopped, Bolna still runs calls but its events to
 `hooks.calevate.tech` and its in-call actions to the api reach nothing: a caller asking to
 opt out or book a call-back gets a failed action, and a call that ends now is recorded only
-after the restore, from ThinnestAI's retried delivery or the reconciliation re-drive of
-`GET /calls/{id}` (alarm index, `engine_webhook_reenabled`). **Throw the big red switch
+after the restore, when the reconciliation poller reads it back from Bolna by id. **Throw the big red switch
 before running the stop above** (it is an api call), so no campaign dials into a system
 that cannot record the outcome (`runbooks/calls-stopped.md` §1).
 

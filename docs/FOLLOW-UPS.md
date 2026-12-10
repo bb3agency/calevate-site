@@ -4,22 +4,13 @@ A Follow-up takes one lead at a time through steps the client chose: call them, 
 call went, wait, send a WhatsApp, call again, hand them to a teammate, tell the team, push
 them to the CRM. Each lead goes through on its own, and the client can see where each one is.
 
-## Why our own engine, not ThinnestAI's Workflows
+## Why our own engine, not a voice platform's workflows
 
-ThinnestAI shipped Workflows on 28-29 Oct 2026
-(`thinnest-findings/mirror/snapshots/2026-10-29/pages/agent/workflows.md`). We use none of
-its engine, for four reasons:
-
-1. **Its builder is in ThinnestAI's console only.** The API can list, read, start a run and
-   send an event (`api-reference/workflows/*`); it cannot create or change a workflow. Our
-   clients never see ThinnestAI (D-679).
-2. **Its calls are placed by ThinnestAI, not by us**, so they would skip `check_dispatch`
-   (hard rule 5): KYC, the no-cold-calls pledge, the credit stop, the big red switch,
-   holidays, our concurrency pool and trial limits.
-3. **Its WhatsApp needs the client's WhatsApp connected inside ThinnestAI.** Ours is the
-   client's own number through our Meta Tech Provider set-up (D-784). Its SMS needs DLT, and
-   messaging is WhatsApp only (D-700).
-4. **Its CRM and calendar connections duplicate ours** (D-700).
+A call placed by a voice platform's own workflow would skip `check_dispatch` (hard rule 5):
+KYC, the no-cold-calls pledge, the credit stop, the big red switch, holidays, our concurrency
+pool and trial limits. Our clients never see a voice platform's console (D-679), messaging is
+the client's own WhatsApp through our Meta Tech Provider set-up (D-784, D-700), and CRM and
+calendar connections are ours (D-700). So Follow-ups run the same way on every engine.
 
 We build the same idea out of what we already run: the gate, `dispatch_call`, the call-back
 dial path, the post-call outcome, the client's WhatsApp, after-call actions and team alerts.
@@ -156,7 +147,7 @@ and `settings.max_days` (default 14, at most the console's `follow_up_max_days`,
   submissions, consent, uncertain dials, busy lines) is kept as it is. The run is created in the
   same transaction and `book_retry`'s job becomes the run's retry.
 * **`decide`**: reads `calls.outcome` / the business outcome the pipeline stored for that call
-  (and the ThinnestAI insight outcome when present). An outcome not named goes `other`.
+  (and the outcome in `calls.insights` when an older call has one). An outcome not named goes `other`.
 * **`whatsapp`**: `crm.lead_message.send_lead_whatsapp` (gate, consent, idempotency key
   `follow-up:<run_id>:<step_id>`), as the system actor `follow-up:<follow_up_id>`.
 * **`assign`**, **`set_status`**: `crm.service.set_lead_assignee` / `set_lead_status`, audited

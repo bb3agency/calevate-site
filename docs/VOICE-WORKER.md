@@ -75,7 +75,7 @@ before a release", says what it covers.
   Sarvam's last words for it come most of a second later, and the answer is held until they do: the
   same words, and it is spoken at once; other words, or a caller who goes on, and it is thrown away
   unsaid. A tool is never run early. What is thrown away is charged and is in the call's cost
-  (`thinnest_early_answers` turns it off).
+  (`call_early_answers` turns it off).
 - **Talking over the agent.** `interrupt_words` of them stop it; a sound with no words never does.
   Nor do a listener's words, however many ("haan ji, haan ji, okay"), or the agent's own voice
   coming back down the line. "Wait" and "ఆగండి" stop it at once. What did not stop it stays in the
