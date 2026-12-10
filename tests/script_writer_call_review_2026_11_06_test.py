@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents.call_rules import OPENING_LINE_RULE
 from apps.api.agents.script_lint import (
@@ -28,7 +27,7 @@ from apps.api.agents.script_lint import (
     script_problems,
     spoken_line_problems,
 )
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
+from apps.api.core.settings import get_settings
 from apps.workers.opening_line import PLACED_TASK
 from calevate_shared.call_script import (
     CallScript,
@@ -38,6 +37,9 @@ from calevate_shared.call_script import (
     fill_spoken_line,
 )
 from calevate_shared.engine import CallContext
+from calevate_shared.engine_scope import vendor_id
+from tests.bolna_adapter_test import _cfg as _bolna_cfg
+from tests.engine_subjects.bolna import BolnaDouble, over
 
 
 def _stage(
@@ -142,26 +144,24 @@ def test_an_unfilled_name_goes_with_its_title(case: dict[str, Any]) -> None:
     assert fill_spoken_line(case["text"], case["values"]) == case["spoken"]
 
 
-async def test_the_dial_with_no_name_leaves_no_title_alone() -> None:
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(202, json={"id": "out_1", "status": "ringing"})
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(
-            base_url=BASE_URL,
-            headers={"Authorization": "Bearer ta_live_test"},
-            transport=httpx.MockTransport(handler),
-        ),
-    )
+async def test_the_dial_with_no_name_leaves_no_title_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
+        monkeypatch.setattr(get_settings(), name, f"{name}-value")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_bolna_cfg())
     ctx = CallContext(
-        lead_name=None, opening="Hello {{lead_name}} sir, Asha from Acme. Can we talk now?"
+        from_e164="+918035739222",
+        lead_name=None,
+        opening="Hello {{lead_name}} sir, Asha from Acme. Can we talk now?",
     )
-    await engine.start_outbound_call("ag_1", "+919876543210", ctx)
-    assert json.loads(seen[-1].content)["purpose"] == "Hello, Asha from Acme. Can we talk now?"
+    await engine.start_outbound_call(ref, "+919876543210", ctx)
+    (body,) = vendor.sent("POST", "/call")
+    assert body["agent_id"] == vendor_id(ref)
+    assert body["user_data"]["first_words"] == "Hello, Asha from Acme. Can we talk now?"
 
 
 def test_a_placed_opening_must_read_without_the_name() -> None:
@@ -267,33 +267,3 @@ def test_the_published_script_shows_the_shape_problems() -> None:
     found = script_problems(script, LintContext())
     assert set(flow_problems(script)) <= set(found)
     assert any(p.startswith("stages.3.instruction: says only") for p in found)
-
-
-# --- 5. the opening's count ------------------------------------------------------------------
-
-
-def test_the_budget_carries_the_platforms_own_ceiling() -> None:
-    from apps.api.agents.call_rules import OPENING_LINE_MAX_CHARS, PLACED_OPENING_MAX_CHARS
-    from apps.api.agents.engine_limits import greeting_budget
-    from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
-    from calevate_shared.engine import DisclosurePosture
-
-    def advised(direction: str) -> int:
-        budget = greeting_budget(
-            FakeEngine(name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES),
-            posture=DisclosurePosture(
-                ai_disclosure_line="I am an AI.",
-                ai_disclosure_enabled=False,
-                recording_notice_line="This call is recorded.",
-                recording_notice_enabled=False,
-            ),
-            opening="Hello, can we talk now?",
-            direction=direction,
-            language="en-IN",
-        )
-        assert budget is not None
-        return budget.opening_advised
-
-    assert advised("inbound") == OPENING_LINE_MAX_CHARS
-    # A placed call's opening also carries the agent's name and the reason for the call.
-    assert advised("outbound") == PLACED_OPENING_MAX_CHARS

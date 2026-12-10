@@ -8,18 +8,13 @@ call it places with its own outbound opening, and the prompt quotes both first t
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
-import httpx
 import pytest
-from apps.api.agents.engine_limits import refuse_opening_over_limit
 from apps.api.agents.prompt_size import SCRIPT_SECTION_LABELS
 from apps.api.agents.service import dial_first_words
 from apps.api.agents.test_conversations import Turn
 from apps.api.agents.turn_checks import conversation_problems, turn_problems
-from apps.api.core.errors import ProblemError
-from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
 from calevate_shared.call_script import (
     OUTBOUND_OPENING_HEADER,
     CallScript,
@@ -32,8 +27,6 @@ from calevate_shared.engine import (
     START_OF_CALL_HEADER,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
-    CallContext,
-    DisclosurePosture,
     compose_engine_prompt,
     compose_first_utterance,
     compose_placed_call_first_words,
@@ -129,29 +122,6 @@ def test_every_offered_language_has_a_placed_call_line(language: str) -> None:
     assert "Rytu Khata" not in blank
 
 
-async def test_the_dial_sends_it_as_purpose_with_the_persons_name_filled() -> None:
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(202, json={"id": "out_1", "status": "ringing"})
-
-    engine = ThinnestEngine(
-        api_key="ta_live_test",
-        client=httpx.AsyncClient(
-            base_url=BASE_URL,
-            headers={"Authorization": "Bearer ta_live_test"},
-            transport=httpx.MockTransport(handler),
-        ),
-    )
-    ctx = CallContext(lead_name="రాము", opening="నమస్కారం {{lead_name}} గారు, మాట్లాడొచ్చా?")
-    await engine.start_outbound_call("ag_1", "+919876543210", ctx)
-    body = json.loads(seen[-1].content)
-    assert body["purpose"] == "నమస్కారం రాము గారు, మాట్లాడొచ్చా?"
-    # The agent's greeting is not read: the dial brings its own first words.
-    assert all(r.method == "POST" for r in seen)
-
-
 # --- what the model is told was said -------------------------------------------------------
 
 
@@ -198,36 +168,6 @@ def test_the_script_keeps_both_lines_apart() -> None:
     assert OUTBOUND_OPENING_HEADER not in _script()
     v1 = compile_call_script(CallScript(opening_line=ANSWERING, outbound_opening_line=OWN_PLACED))
     assert outbound_opening_of(v1) == OWN_PLACED
-
-
-def test_a_placed_opening_over_the_dial_ceiling_is_refused_before_it_is_saved() -> None:
-    posture = DisclosurePosture(
-        ai_disclosure_line=AI_NOTICE,
-        ai_disclosure_enabled=True,
-        recording_notice_line="",
-        recording_notice_enabled=False,
-    )
-    engine = ThinnestEngine(api_key="ta_live_test")
-    refuse_opening_over_limit(
-        engine,
-        agent_id="a",
-        direction="both",
-        posture=posture,
-        opening=OWN_PLACED,
-        language="te-IN",
-        placed=True,
-    )
-    with pytest.raises(ProblemError) as refused:
-        refuse_opening_over_limit(
-            engine,
-            agent_id="a",
-            direction="both",
-            posture=posture,
-            opening="ఇ" * 400,
-            language="te-IN",
-            placed=True,
-        )
-    assert refused.value.code == "engine_greeting_too_long"
 
 
 def test_a_twelve_word_run_without_a_mark_fails_the_breath_check() -> None:
