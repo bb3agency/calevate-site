@@ -177,11 +177,11 @@ PLATFORM_PROMPT_REASON: Final = "platform_prompt"
 #: Console settings every agent is published with whose code default goes into
 #: `platform_prompt_revision`.
 ENGINE_CONSOLE_DEFAULT_KEYS: Final = (
-    "thinnest_acknowledgements",
-    "thinnest_interrupt_words",
-    "thinnest_agent_temperature_tenths",
-    "thinnest_thinking_delay_ms",
-    "thinnest_thinking_repeat_ms",
+    "call_acknowledgements",
+    "call_interrupt_words",
+    "call_temperature_tenths",
+    "call_thinking_delay_ms",
+    "call_thinking_repeat_ms",
 )
 
 

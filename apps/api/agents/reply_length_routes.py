@@ -34,7 +34,7 @@ _DESCRIPTION = (
     "The longest reply this agent may give, in tokens "
     f"({reply_length.TOKENS_MIN}-{reply_length.TOKENS_MAX}). A reply that reaches it is cut "
     "off where it stands. `max_reply_tokens` null inherits the console's "
-    "`thinnest_reply_length`, which `default` reports."
+    "`call_reply_length`, which `default` reports."
 )
 
 

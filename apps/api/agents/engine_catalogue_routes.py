@@ -1,19 +1,16 @@
-"""The voices and models an agent may be put on, where the ENGINE hosts them (D-678, D-687).
+"""The voices and models an agent may be put on, where the ENGINE hosts its voices (D-687).
 
-For an engine that speaks voices it hosts and runs its own models (`engine/catalogue.
-HostsVoices` / `HoldsCatalogue`); on any other engine the answer says there is no such list
-and the voice picker at `/v1/agents/voices` is the one to read.
+For an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: Bolna and our own
+call loop); on any other engine the answer says there is no such list and the voice picker at
+`/v1/agents/voices` is the one to read.
 
 THE VOICES ARE THE OPERATOR'S LIST, NOT THE VENDOR'S. Only voices an operator added and
 enabled are returned (`agents/hosted_voices.py`), each with its rung, a language note and
 whether a preview can be played; the vendor's live catalogue is read by the sync, never by a
-picker render. The models are the engine's live list, operators only: a client chooses a
-tier and is sent no models at all (D-679). Only models the engine says can answer a call and
-our plan may pick, and that are not recorded as paid (D-750), are listed, each with the band
-an operator recorded (`agents/engine_model_bands.py`) and availability from
-`agents/engine_catalogue_offer.py`.
-Sentences are in the reader's own audience
-(an operator reads the ground they can fix; a client reads the one action they have).
+picker render. The models are the Google models of our key an operator may put an agent on
+(`agents/own_model.py`), operators only: a client chooses a tier and is sent no models at all
+(D-679). Sentences are in the reader's own audience (an operator reads the ground they can
+fix; a client reads the one action they have).
 
 Mounted BEFORE `agents.routes.router`: `/v1/agents/
 {agent_id}` would otherwise swallow the literal segment.
@@ -23,7 +20,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from decimal import Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
@@ -31,18 +27,6 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 
-from apps.api.agents.engine_catalogue_offer import offered_models
-from apps.api.agents.engine_choice import (
-    BYOK_CHOICE_NOTE,
-    byok_in_force,
-    in_call_default_model,
-)
-from apps.api.agents.engine_model_bands import (
-    band_disagrees,
-    pickable_models,
-    recorded_bands,
-    with_recorded_bands,
-)
 from apps.api.agents.engine_voices import spoken_voice_id
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
@@ -60,7 +44,6 @@ from apps.api.agents.own_model import (
     offerable_own_models,
     own_model_choice_id,
     own_model_label,
-    own_model_on,
 )
 from apps.api.agents.studio_voices import studio_open_to
 from apps.api.agents.voice_offer import tts_price_is_billable
@@ -73,7 +56,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
-from apps.api.engine.catalogue import EngineCatalogue, HoldsCatalogue, HostsVoices
+from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import engine_platform_label
 
 router = APIRouter(tags=["agents"])
@@ -94,8 +77,7 @@ _AGENT_VOICE_SQL: Final = (
 )
 
 #: How long a browser may keep a preview clip. The bytes for one voice id only change when
-#: an operator replaces them, and an hour is what the vendor itself allows for its own
-#: preview audio (preview-byok-voice.md:367-370).
+#: an operator replaces them.
 PREVIEW_CACHE_CONTROL = "private, max-age=3600"
 
 #: The OpenAPI description of a preview answer: audio bytes, never a JSON body.
@@ -149,28 +131,8 @@ class EngineCatalogueModelOut(BaseModel):
     #: `AgentOut.engine_model_id` carries and `PATCH /v1/agents/{agent_id}` accepts. An
     #: engine's model ids name the companies that make them (D-679).
     model_id: str
-    #: The engine's own name. Operators only: a client is sent no models (D-679).
+    #: The model's name. Operators only: a client is sent no models (D-679).
     label: str
-    call_capable: bool
-    plan_allows: bool
-    #: May an agent on a Studio voice use it? A Studio voice runs the call on the
-    #: platform's standard models only, and any other is refused at publish (D-687).
-    usable_with_studio_voice: bool
-    #: The per-minute band an operator recorded for the model, "none" or "premium", or
-    #: null when nobody has (then it is not offered).
-    price_band: Literal["none", "premium"] | None = None
-    #: The reply latency the platform's console shows, in milliseconds, when on record.
-    latency_ms: int | None = None
-    #: The tier the platform itself lists for a call on this model with a standard voice,
-    #: "standard" or "premium", or null when it does not say. Information: the recorded band
-    #: prices the model, never this.
-    platform_call_tier: Literal["standard", "premium"] | None = None
-    #: The platform's own price for one call minute at that tier, in `platform_currency`,
-    #: our plan's discount included; null when it could not say.
-    platform_price_per_minute: Decimal | None = None
-    platform_currency: str | None = None
-    #: The recorded band and the platform's tier disagree: re-check the record.
-    band_disagrees: bool = False
     offerable: bool
     reason: str | None
 
@@ -181,26 +143,19 @@ class EngineCatalogueOut(BaseModel):
     #: Does the selected voice platform host its own voices? False on every engine whose
     #: voices come from Calevate's catalogue (`/v1/agents/voices`).
     available: bool
-    #: False when the platform's model list was cut short; the entries shown are still real.
-    complete: bool
     note: str
-    #: May an agent choose one of these per agent? False when the platform runs on the
-    #: account's own keys (`Settings.thinnest_byok_enabled`), where `choice_note` says why.
-    choosable: bool = True
-    choice_note: str | None = None
     #: Can this reader put an agent on a Studio voice? False before Studio is ready on this
-    #: deployment. A free-trial account may (D-727).
+    #: deployment.
     studio_available: bool = False
     #: Why Studio cannot be chosen, in the reader's words; null when it can. Names no vendor.
     studio_note: str | None = None
-    #: What "Platform default" means for an agent on a Clear voice: the in-call model it is
-    #: sent when none is chosen (`Settings.thinnest_in_call_default_model`), by the name the
-    #: operator is shown. Always null to a client, who reads no model names (D-679), and null
-    #: when the platform's own default applies or the model is unlisted.
+    #: What "Platform default" means: the in-call model an agent that chose none answers with
+    #: (`Settings.in_call_model_default`), by the name the operator is shown. Always null to a
+    #: client, who reads no model names (D-679).
     default_model_label: str | None = None
     voices: list[EngineCatalogueVoiceOut]
-    #: The engine's models that can answer a call on our plan, to an operator. Always empty
-    #: to a client, who chooses a tier instead (`/v1/organization/llm-defaults`).
+    #: The models an operator may put an agent on. Always empty to a client, who chooses a
+    #: tier instead (`/v1/organization/llm-defaults`).
     models: list[EngineCatalogueModelOut]
 
 
@@ -246,8 +201,7 @@ def _shelf_facts(row: HostedVoiceRow) -> dict[str, Any]:
 
 
 def _studio_note(*, studio_ready: bool) -> str | None:
-    """Why a reader cannot choose a Studio voice, or None. A free-trial account may choose one
-    like any other while our developer workspace is on our key (D-727, D-806)."""
+    """Why a reader cannot choose a Studio voice, or None."""
     return None if studio_ready else STUDIO_NOT_READY_NOTE
 
 
@@ -255,15 +209,15 @@ def _studio_note(*, studio_ready: bool) -> str | None:
     "/v1/agents/engine-catalogue",
     response_model=EngineCatalogueOut,
     openapi_extra=permission_meta("agents:read"),
-    summary="The voices an agent may be put on, and the platform's models, with availability",
+    summary="The voices an agent may be put on, and our models, with availability",
     description=(
         "On a voice platform that hosts its own voices: the voices an operator added and "
         "enabled, each with its rung (Clear or Studio), a language note, whether a preview "
         "can be played, and whether it can be chosen right now. To an operator, the "
-        "platform's own models that can answer a call on our plan, with their recorded "
-        "band; a client is sent no models. With `agent_id`, that agent's own voice is listed "
-        "too when it is no longer on offer, with `standing` `kept` or `unavailable`, so the "
-        "picker can show it selected. On any other platform `available` is false and "
+        "Google models of our key an agent may answer with; a client is sent no models. "
+        "With `agent_id`, that agent's own voice is listed too when it is no longer on "
+        "offer, with `standing` `kept` or `unavailable`, so the picker can show it "
+        "selected. On any other platform `available` is false and "
         "the voice picker at `/v1/agents/voices` is the one to read."
     ),
 )
@@ -274,7 +228,6 @@ async def engine_catalogue(
     if not isinstance(engine, HostsVoices):
         return EngineCatalogueOut(
             available=False,
-            complete=True,
             note="Voices on this account come from Calevate's own catalogue.",
             voices=[],
             models=[],
@@ -287,30 +240,9 @@ async def engine_catalogue(
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
         rows = await offered_hosted_voices(session)
-        bands = await recorded_bands(session, engine=engine.name)
-        account = principal.tenant_id if audience == "client" else None
-        studio_ready = account is None and await studio_open_to(session, tenant_id=None)
-    if account is not None:
-        # Whether THIS account's Studio publish would go through: a trial's needs our
-        # developer workspace, a paying client's its own (D-806).
-        async with tenant_session(account) as session:
-            studio_ready = await studio_open_to(session, tenant_id=account)
+        studio_ready = await studio_open_to(session, tenant_id=None)
     studio_note = _studio_note(studio_ready=studio_ready)
     is_client = audience == "client"
-    # A client chooses a tier, never one of the engine's models, and never reads their
-    # names (D-679; the 10 Oct 2026 exception that showed them was revoked 11 Oct 2026), so
-    # the client realm does not read the engine's model list at all.
-    catalogue = (
-        EngineCatalogue(models=[], complete=True)
-        if is_client or not isinstance(engine, HoldsCatalogue)
-        else with_recorded_bands(await engine.read_catalogue(), bands)
-    )
-    models = offered_models(
-        catalogue.model_copy(update={"models": pickable_models(catalogue.models)}),
-        attested=attested,
-        platform=platform,
-        audience=audience,
-    )
     reasons = [
         STUDIO_NOT_READY_NOTE
         if row.source == "byok" and not studio_ready
@@ -356,68 +288,32 @@ async def engine_catalogue(
                 standing="kept" if held.keepable else "unavailable",
             )
         )
-    byok = byok_in_force(engine)
-    default_model = in_call_default_model(engine, voice_id=None)
-    default_label = (
-        None
-        if is_client
-        else next((m.label for m in catalogue.models if m.model_id == default_model), None)
-    )
-    own_model = own_model_on(engine)
-    if own_model and not is_client:
-        # OUR model is on (D-764): an agent runs a Google model of our key, chosen per agent
-        # by an operator, so the engine's own models are not the choice here.
-        default_label = own_model_label(get_settings().thinnest_own_model_default)
     return EngineCatalogueOut(
         available=True,
-        complete=catalogue.complete,
-        choosable=not byok,
-        choice_note=BYOK_CHOICE_NOTE if byok else None,
         studio_available=studio_ready,
         studio_note=studio_note,
-        default_model_label=default_label,
+        # A client chooses a tier, never a model, and never reads model names (D-679).
+        default_model_label=None
+        if is_client
+        else own_model_label(get_settings().in_call_model_default),
         note=(
             f"{offerable} of {len(rows)} voices can be chosen today."
             if rows
             else "No voices have been made available yet."
         ),
         voices=voices,
-        models=_own_model_rows()
-        if own_model and not is_client
-        else [
-            EngineCatalogueModelOut(
-                model_id=engine_model_token(m.model.model_id),
-                label=m.model.label,
-                call_capable=m.model.call_capable,
-                plan_allows=m.model.plan_allows,
-                usable_with_studio_voice=m.model.voice_only_byok,
-                price_band=m.model.surcharge,
-                latency_ms=m.model.console_latency_ms,
-                platform_call_tier=m.model.listed_call_tier,
-                platform_price_per_minute=m.model.listed_price_per_minute,
-                platform_currency=m.model.listed_currency,
-                band_disagrees=band_disagrees(m.model),
-                offerable=m.offerable,
-                reason=m.reason,
-            )
-            for m in models
-        ],
+        models=[] if is_client else _own_model_rows(),
     )
 
 
 def _own_model_rows() -> list[EngineCatalogueModelOut]:
     """The Google models of our key an operator may put an agent on (D-764, D-817): permitted
-    on our own-model leg with no Google access limit, our key installed and the price
-    attested. Their cost is ours; the client's minute price is
-    the voice's, so each is offered with no band."""
+    on the in-call leg with no Google access limit, our key installed and the price attested.
+    Their cost is ours; the client's minute price is the voice's."""
     return [
         EngineCatalogueModelOut(
             model_id=engine_model_token(own_model_choice_id(model)),
             label=own_model_label(model),
-            call_capable=True,
-            plan_allows=True,
-            usable_with_studio_voice=True,
-            price_band="none",
             offerable=True,
             reason=None,
         )

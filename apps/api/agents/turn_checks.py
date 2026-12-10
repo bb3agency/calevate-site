@@ -1,7 +1,7 @@
 """What is wrong with one agent reply as SPEECH, decided by rules rather than a model.
 
-On ThinnestAI nothing stands between the language model and the voice, so every character
-of a reply is spoken, and Cartesia reads punctuation and symbols literally (D-739). A
+Nothing stands between the language model and the voice, so every character of a reply is
+spoken, and Cartesia reads punctuation and symbols literally (D-739). A
 production call of 11 Oct 2026 showed what these rules catch: one turn asked the same
 question three times, spoke the caller's line ("whole chilli 1 kg please.") and read out
 "[It is 11:03 am now.]" and "(Waiting for your reply.)". The founder's rules (11 Oct 2026):
@@ -97,8 +97,8 @@ Kind = Literal[
     "asks_to_tell",
     # The founder's comparison of 23 Oct 2026 (D-861): a long stretch with no breath mark.
     "no_breath",
-    # 20 Nov 2026: a comma in the first sentence, so the voice speaks the words before it on
-    # their own (ThinnestAI starts speaking at the first comma once three words exist).
+    # 20 Nov 2026: a comma in the first sentence, so a streaming voice may speak the words
+    # before it on their own (`_CLAUSE_MARK`).
     "early_comma",
     # The Sri Estates call of 23 Oct 2026 (D-864): a second greeting, or "can you talk now?"
     # again, in the first reply after the opening; a salutation mid-reply later on (D-910).
@@ -322,9 +322,10 @@ MIN_COUNTED_WORDS: Final = 3
 BREATH_MAX_WORDS: Final = 10
 #: What counts as a place to breathe.
 _BREATH_MARK: Final = re.compile(r"[,.!?;:।]")
-#: Where ThinnestAI cuts the first piece it speaks: the first comma, dash or semicolon once
-#: three words exist (ThinnestAI email 27 Oct 2026, VENDOR-STATED). Cartesia says a piece
-#: generated on its own changes prosody at the seam and one without closing punctuation may
+#: Where a voice that starts speaking before the reply is whole may cut its first piece: the
+#: first comma, dash or semicolon once three words exist (the engine before Bolna stated this
+#: of itself; Bolna documents no cut). Cartesia says a piece generated on its own changes
+#: prosody at the seam and one without closing punctuation may
 #: end with odd or distorted sounds (docs.cartesia.ai capability-guides/
 #: stream-inputs-using-continuations, read 12 and 20 Nov 2026).
 _CLAUSE_MARK: Final = re.compile(rf"[,;{chr(0x2013)}{chr(0x2014)}]|\s-\s")

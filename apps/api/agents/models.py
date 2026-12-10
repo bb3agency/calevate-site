@@ -230,7 +230,7 @@ REASK_AFTER_MAX_MS = 10_000
 REASK_AFTER_STEP_MS = 100
 #: How long a slow reply waits before the agent says a short filler line (D-1064):
 #: ThinnestAI's `voice.thinkingDelayMs`, 200 to 5,000 ms (thinnest-findings/mirror/snapshots/
-#: 2026-11-12 update-agent.md:1424-1433). The console's `thinnest_thinking_delay_ms` carries
+#: 2026-11-12 update-agent.md:1424-1433). The console's `call_thinking_delay_ms` carries
 #: the same range.
 THINKING_DELAY_MIN_MS = 200
 THINKING_DELAY_MAX_MS = 5000
@@ -681,13 +681,13 @@ class Agent(PKMixin, TimestampMixin, Base):
     ambience: Mapped[str | None] = mapped_column(Text)
     ambience_volume_pct: Mapped[int | None] = mapped_column(Integer)
     # How long an opening that waits for the person's hello waits through silence (D-901).
-    # NULL inherits the account's, then the console's `thinnest_opening_wait_ms`.
+    # NULL inherits the account's, then the console's `call_opening_wait_ms`.
     opening_wait_ms: Mapped[int | None] = mapped_column(Integer)
     # How long the agent waits before asking an unanswered question again (D-907); 0 is
-    # never. NULL inherits the account's, then the console's `thinnest_reask_after_ms`.
+    # never. NULL inherits the account's, then the console's `call_reask_after_ms`.
     reask_after_ms: Mapped[int | None] = mapped_column(Integer)
     # How long a slow reply waits before a filler line (D-1064). NULL inherits the
-    # account's, then the console's `thinnest_thinking_delay_ms`.
+    # account's, then the console's `call_thinking_delay_ms`.
     thinking_delay_ms: Mapped[int | None] = mapped_column(Integer)
     # An operator's turn detection for this agent alone (D-901), over the console's
     # `thinnest_turn_detection`; NULL follows the console. Never offered to clients.
@@ -702,7 +702,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     studio_voice_model: Mapped[str | None] = mapped_column(Text)
     studio_voice_dictionary_id: Mapped[str | None] = mapped_column(Text)
     # The longest reply this agent may give, in tokens, set by an operator only (D-769).
-    # NULL inherits `Settings.thinnest_reply_length`.
+    # NULL inherits `Settings.call_reply_length`.
     max_reply_tokens: Mapped[int | None] = mapped_column(Integer)
     business_hours: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     escalation_config: Mapped[dict[str, object] | None] = mapped_column(JSONB)

@@ -548,7 +548,6 @@ async def _admin_voices(
     from apps.api.agents.hosted_voices import list_hosted_voices
     from apps.api.agents.own_model import own_model_readiness
     from apps.api.agents.voice_curation import NOT_IN_USE, count_agents_by_engine_voice
-    from apps.api.core.settings import get_settings
 
     rows = await list_hosted_voices(session, scope="added")
     usage = await count_agents_by_engine_voice()
@@ -568,11 +567,10 @@ async def _admin_voices(
     ]
     # The Voices screen's "Our own model" card (D-764), so a question about which model the
     # agents answer with is answered from the same readiness the card shows.
-    own = await own_model_readiness(session, engine=get_settings().engine)
+    own = await own_model_readiness(session)
     own_line = _clean(
-        f"Our own model (Gemini on our Google key): {'on' if own.switched_on else 'off'}, "
-        f"{'ready' if own.ready else 'not ready'}, default {own.default_model}, "
-        f"{len(own.workspaces)} client workspace(s) on our key."
+        f"Our own model (Gemini on our Google key): {'ready' if own.ready else 'not ready'}, "
+        f"default {own.default_model}."
         + (" Missing: " + " ".join(own.missing()) if not own.ready else "")
     )
     return (
