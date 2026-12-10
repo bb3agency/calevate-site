@@ -551,7 +551,7 @@ async def _admin_headers() -> dict[str, str]:
 async def test_the_console_runs_it_for_one_client_dry_run_first() -> None:
     _fresh_engine()
     tenant_id, agent_id = await _live_agent()
-    url = f"/v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement"
+    url = f"/v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement"
     headers = await _admin_headers()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
         dry = await http.post(url, json={}, headers=headers)
@@ -562,7 +562,7 @@ async def test_the_console_runs_it_for_one_client_dry_run_first() -> None:
             headers={**headers, "X-Confirm-Action": f"retire_agent_engine_agents:{tenant_id}"},
         )
         missing = await http.post(
-            f"/v1/admin/engine-workspaces/tenants/{uuid.uuid4()}/agent-engine-retirement",
+            f"/v1/admin/engine-agents/tenants/{uuid.uuid4()}/agent-engine-retirement",
             json={},
             headers=headers,
         )

@@ -957,7 +957,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "territories at most."
         )
     ),
-    "POST /v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement": (
+    "POST /v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement": (
         BoundedByConstruction(
             by=(
                 "one client's agents holding a ref, read with LIMIT "

@@ -1,6 +1,6 @@
 """Run the adoption job (D-1019) for one client, from its admin page.
 
-`POST /v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement` with
+`POST /v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement` with
 `{"dry_run": true}` reports, per agent still holding an engine agent of its own, what the job
 would do: which line or campaign adopts it, whether it is retired, or why it is held, and the
 running script tests it would conclude first. `{"dry_run": false}` does it, behind step-up
@@ -30,7 +30,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 
-router = APIRouter(prefix="/v1/admin/engine-workspaces", tags=["admin"])
+router = APIRouter(prefix="/v1/admin/engine-agents", tags=["admin"])
 
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 ConfirmAction = Annotated[str | None, Header(alias="X-Confirm-Action")]

@@ -868,91 +868,6 @@
         "title": "AdminArchiveOut",
         "type": "object"
       },
-      "AdminAvailableNumberOut": {
-        "additionalProperties": false,
-        "description": "A number this client could buy: what the CLIENT pays (the attested rate) and what it\ncosts US (the vendor's monthly rent), the second for the operator only.",
-        "properties": {
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "client_inr_per_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Inr Per Month"
-          },
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "number": {
-            "title": "Number",
-            "type": "string"
-          },
-          "vendor_inr_per_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vendor Inr Per Month"
-          }
-        },
-        "required": [
-          "number",
-          "e164",
-          "city",
-          "client_inr_per_month",
-          "vendor_inr_per_month"
-        ],
-        "title": "AdminAvailableNumberOut",
-        "type": "object"
-      },
-      "AdminAvailableNumbersOut": {
-        "additionalProperties": false,
-        "properties": {
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          },
-          "numbers": {
-            "items": {
-              "$ref": "#/components/schemas/AdminAvailableNumberOut"
-            },
-            "title": "Numbers",
-            "type": "array"
-          }
-        },
-        "required": [
-          "numbers",
-          "next_cursor"
-        ],
-        "title": "AdminAvailableNumbersOut",
-        "type": "object"
-      },
       "AdminBusinessCopyOut": {
         "additionalProperties": false,
         "properties": {
@@ -1373,25 +1288,6 @@
           "merge_notes"
         ],
         "title": "AdminBusinessProfileOut",
-        "type": "object"
-      },
-      "AdminCityOut": {
-        "additionalProperties": false,
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "available"
-        ],
-        "title": "AdminCityOut",
         "type": "object"
       },
       "AdminCopilotAskIn": {
@@ -1992,30 +1888,6 @@
         "title": "AdminMeOut",
         "type": "object"
       },
-      "AdminMovedOut": {
-        "additionalProperties": false,
-        "properties": {
-          "number_id": {
-            "format": "uuid",
-            "title": "Number Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "moved",
-              "queued"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number_id",
-          "status"
-        ],
-        "title": "AdminMovedOut",
-        "type": "object"
-      },
       "AdminPlatformFeeOut": {
         "additionalProperties": false,
         "properties": {
@@ -2099,167 +1971,6 @@
           "moved_to_credits_at"
         ],
         "title": "AdminPlatformFeeOut",
-        "type": "object"
-      },
-      "AdminPurchaseIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Id"
-          },
-          "direction": {
-            "default": "both",
-            "enum": [
-              "inbound",
-              "outbound",
-              "both"
-            ],
-            "title": "Direction",
-            "type": "string"
-          },
-          "inr_per_month": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Inr Per Month"
-          },
-          "number": {
-            "maxLength": 20,
-            "minLength": 8,
-            "pattern": "^\\+?[0-9]{8,15}$",
-            "title": "Number",
-            "type": "string"
-          },
-          "request_key": {
-            "maxLength": 100,
-            "minLength": 8,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Request Key",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number",
-          "request_key"
-        ],
-        "title": "AdminPurchaseIn",
-        "type": "object"
-      },
-      "AdminPurchasedOut": {
-        "additionalProperties": false,
-        "properties": {
-          "attachment": {
-            "title": "Attachment",
-            "type": "string"
-          },
-          "client_inr_per_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Inr Per Month"
-          },
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "first_period": {
-            "anyOf": [
-              {
-                "enum": [
-                  "charged",
-                  "invoiced",
-                  "replayed",
-                  "closed",
-                  "trial",
-                  "before_first_period",
-                  "covered"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Period"
-          },
-          "number_id": {
-            "format": "uuid",
-            "title": "Number Id",
-            "type": "string"
-          },
-          "replayed": {
-            "title": "Replayed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "number_id",
-          "e164",
-          "client_inr_per_month",
-          "attachment",
-          "replayed",
-          "first_period"
-        ],
-        "title": "AdminPurchasedOut",
-        "type": "object"
-      },
-      "AdminReleaseIn": {
-        "additionalProperties": false,
-        "properties": {
-          "confirm": {
-            "const": true,
-            "title": "Confirm",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "confirm"
-        ],
-        "title": "AdminReleaseIn",
-        "type": "object"
-      },
-      "AdminReleasedOut": {
-        "additionalProperties": false,
-        "properties": {
-          "number_id": {
-            "format": "uuid",
-            "title": "Number Id",
-            "type": "string"
-          },
-          "released": {
-            "title": "Released",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "number_id",
-          "released"
-        ],
-        "title": "AdminReleasedOut",
         "type": "object"
       },
       "AdminReplaceIn": {
@@ -2552,88 +2263,6 @@
           "clients"
         ],
         "title": "AdminWhatsAppOut",
-        "type": "object"
-      },
-      "AgentAllowanceIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_allowance": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Allowance"
-          }
-        },
-        "required": [
-          "agent_allowance"
-        ],
-        "title": "AgentAllowanceIn",
-        "type": "object"
-      },
-      "AgentAllowanceOut": {
-        "additionalProperties": false,
-        "description": "How many engine agents (\"calling setups\") this client's own workspace may hold.",
-        "properties": {
-          "agent_allowance": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Allowance"
-          },
-          "default": {
-            "title": "Default",
-            "type": "integer"
-          },
-          "in_use": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "In Use"
-          },
-          "limit": {
-            "title": "Limit",
-            "type": "integer"
-          },
-          "max_allowance": {
-            "title": "Max Allowance",
-            "type": "integer"
-          },
-          "min_allowance": {
-            "title": "Min Allowance",
-            "type": "integer"
-          },
-          "settable": {
-            "title": "Settable",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "limit",
-          "agent_allowance",
-          "default",
-          "in_use",
-          "settable",
-          "min_allowance",
-          "max_allowance"
-        ],
-        "title": "AgentAllowanceOut",
         "type": "object"
       },
       "AgentCallHandlingIn": {
@@ -4056,36 +3685,6 @@
         "title": "AgentMistakesOut",
         "type": "object"
       },
-      "AgentMoveOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "state": {
-            "enum": [
-              "moving",
-              "moved",
-              "finishing"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "agent_id",
-          "name",
-          "state"
-        ],
-        "title": "AgentMoveOut",
-        "type": "object"
-      },
       "AgentOut": {
         "additionalProperties": false,
         "properties": {
@@ -4130,11 +3729,6 @@
           "caller_memory_paused": {
             "default": false,
             "title": "Caller Memory Paused",
-            "type": "boolean"
-          },
-          "caller_memory_recaps": {
-            "default": false,
-            "title": "Caller Memory Recaps",
             "type": "boolean"
           },
           "caller_memory_statement": {
@@ -5259,10 +4853,6 @@
             ],
             "title": "Turn Silence Source",
             "type": "string"
-          },
-          "uses_pause": {
-            "title": "Uses Pause",
-            "type": "boolean"
           }
         },
         "required": [
@@ -5271,7 +4861,6 @@
           "turn_detection_effective",
           "console_turn_detection",
           "modes",
-          "uses_pause",
           "turn_silence_ms_effective",
           "turn_silence_source"
         ],
@@ -8006,17 +7595,6 @@
       "AvailableOwnNumbersOut": {
         "additionalProperties": false,
         "properties": {
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          },
           "numbers": {
             "items": {
               "$ref": "#/components/schemas/AvailableOwnNumberOut"
@@ -8026,8 +7604,7 @@
           }
         },
         "required": [
-          "numbers",
-          "next_cursor"
+          "numbers"
         ],
         "title": "AvailableOwnNumbersOut",
         "type": "object"
@@ -8165,20 +7742,6 @@
       "BlockerOut": {
         "additionalProperties": false,
         "properties": {
-          "holders": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SlotHolder"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holders"
-          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -8256,67 +7819,6 @@
           "files"
         ],
         "title": "Body_contest_v1_admin_payments_disputes__dispute_id__contest_post",
-        "type": "object"
-      },
-      "Body_create_clone_v1_ops_voices_clones_post": {
-        "properties": {
-          "consent_no_impersonation": {
-            "title": "Consent No Impersonation",
-            "type": "boolean"
-          },
-          "consent_own_voice": {
-            "title": "Consent Own Voice",
-            "type": "boolean"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "maxLength": 12,
-                "pattern": "^[A-Za-z]{2,3}([-_][A-Za-z]{2,4})?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
-          "name": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "remove_noise": {
-            "default": true,
-            "title": "Remove Noise",
-            "type": "boolean"
-          },
-          "sample": {
-            "contentMediaType": "application/octet-stream",
-            "title": "Sample",
-            "type": "string"
-          }
-        },
-        "required": [
-          "sample",
-          "name",
-          "consent_own_voice",
-          "consent_no_impersonation"
-        ],
-        "title": "Body_create_clone_v1_ops_voices_clones_post",
         "type": "object"
       },
       "Body_post_recording_v1_first_run_recordings_post": {
@@ -9116,182 +8618,6 @@
           "owner_name"
         ],
         "title": "BusinessDetailsIn",
-        "type": "object"
-      },
-      "BusinessDetailsOut": {
-        "additionalProperties": false,
-        "description": "The voice platform's business-details application, which India requires before it\nrents a number (D-691). `available` is False on a deployment whose numbers are not the\nplatform's; every other field is then empty.",
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "business_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Business Name"
-          },
-          "can_rent": {
-            "title": "Can Rent",
-            "type": "boolean"
-          },
-          "lapsed": {
-            "title": "Lapsed",
-            "type": "boolean"
-          },
-          "platform": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform"
-          },
-          "review_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Review Note"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          },
-          "submitted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Submitted At"
-          }
-        },
-        "required": [
-          "available",
-          "platform",
-          "status",
-          "business_name",
-          "can_rent",
-          "submitted_at",
-          "review_note",
-          "lapsed"
-        ],
-        "title": "BusinessDetailsOut",
-        "type": "object"
-      },
-      "BusinessDetailsSentOut": {
-        "additionalProperties": false,
-        "properties": {
-          "business_review_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Business Review Note"
-          },
-          "business_status": {
-            "title": "Business Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "business_status",
-          "business_review_note"
-        ],
-        "title": "BusinessDetailsSentOut",
-        "type": "object"
-      },
-      "BusinessDetailsStateOut": {
-        "additionalProperties": false,
-        "properties": {
-          "can_rent": {
-            "title": "Can Rent",
-            "type": "boolean"
-          },
-          "checked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Checked At"
-          },
-          "review_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Review Note"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          },
-          "submitted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Submitted At"
-          }
-        },
-        "required": [
-          "status",
-          "can_rent",
-          "review_note",
-          "submitted_at",
-          "checked_at"
-        ],
-        "title": "BusinessDetailsStateOut",
         "type": "object"
       },
       "BusinessFact": {
@@ -12184,29 +11510,6 @@
             ],
             "title": "Account Ceiling"
           },
-          "applied_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Applied At"
-          },
-          "applied_lines": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Applied Lines"
-          },
           "call_lines": {
             "title": "Call Lines",
             "type": "integer"
@@ -12221,15 +11524,6 @@
               }
             ],
             "title": "Call Lines Chosen"
-          },
-          "engine_state": {
-            "enum": [
-              "ours",
-              "applied",
-              "applying"
-            ],
-            "title": "Engine State",
-            "type": "string"
           },
           "lines_elsewhere_at_most": {
             "title": "Lines Elsewhere At Most",
@@ -12283,9 +11577,6 @@
           "max_lines",
           "paid_default",
           "trial_default",
-          "engine_state",
-          "applied_lines",
-          "applied_at",
           "account_ceiling",
           "lines_elsewhere_at_most"
         ],
@@ -12403,7 +11694,7 @@
       },
       "CallMomentOut": {
         "additionalProperties": false,
-        "description": "One jump-to point in a call's recording.\n\n`label` follows the SAME redaction switch as the transcript on the model it hangs\noff: `get_call(raw=False)` fills it from the redacted text and `raw=True` from the\nraw, so a marker can never be the one field on this screen that leaks (hard rule 5).\nThere is no second `label_raw` on the wire \u2014 one field whose contents depend on the\nendpoint you called is the shape the transcript already established, and a second\nfield would be a second thing to forget to gate.\n\n`source` says how much to trust the TURN: a `derived` marker was found by matching a\ncaptured value or the opt-out detector, a `model` one is a suggestion from an unscored\nmodel (D-36). The screen does not show it: `label` is the owner's sentence for the\nmoment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).\n`precision` says how much to trust the\nTIME: `approximate` when the turn's time is the voice platform's rough position\n(ENGINE=thinnest), shown as \"~0:21\" and played from a couple of seconds earlier.",
+        "description": "One jump-to point in a call's recording.\n\n`label` follows the SAME redaction switch as the transcript on the model it hangs\noff: `get_call(raw=False)` fills it from the redacted text and `raw=True` from the\nraw, so a marker can never be the one field on this screen that leaks (hard rule 5).\nThere is no second `label_raw` on the wire \u2014 one field whose contents depend on the\nendpoint you called is the shape the transcript already established, and a second\nfield would be a second thing to forget to gate.\n\n`source` says how much to trust the TURN: a `derived` marker was found by matching a\ncaptured value or the opt-out detector, a `model` one is a suggestion from an unscored\nmodel (D-36). The screen does not show it: `label` is the owner's sentence for the\nmoment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).\n`precision` says how much to trust the\nTIME: `approximate` when the turn's time is the voice platform's rough position (a call\non the engine before Bolna), shown as \"~0:21\" and played from a couple of seconds earlier.",
         "properties": {
           "at_ms": {
             "anyOf": [
@@ -12983,65 +12274,6 @@
           }
         },
         "title": "CallQualityOut",
-        "type": "object"
-      },
-      "CallRetentionOut": {
-        "additionalProperties": false,
-        "description": "The call retention last confirmed on a workspace: a client's (D-798) or our developer\nworkspace (D-809, which has no `error_code`).",
-        "properties": {
-          "checked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Checked At"
-          },
-          "days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days"
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "plan_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Plan Days"
-          }
-        },
-        "required": [
-          "days",
-          "plan_days",
-          "checked_at",
-          "error_code"
-        ],
-        "title": "CallRetentionOut",
         "type": "object"
       },
       "CallSavedViewIn": {
@@ -13917,64 +13149,6 @@
           "translation_state"
         ],
         "title": "CallTranslationOut",
-        "type": "object"
-      },
-      "CallVarianceOut": {
-        "additionalProperties": false,
-        "description": "One settled call: the voice platform's figure (its charge with the wallet top-up fee)\nagainst what we metered. `variance_inr` is metered minus theirs.",
-        "properties": {
-          "agent_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Name"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "call_id": {
-            "title": "Call Id",
-            "type": "string"
-          },
-          "duration_s": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration S"
-          },
-          "metered_inr": {
-            "title": "Metered Inr",
-            "type": "string"
-          },
-          "variance_inr": {
-            "title": "Variance Inr",
-            "type": "string"
-          },
-          "vendor_inr": {
-            "title": "Vendor Inr",
-            "type": "string"
-          }
-        },
-        "required": [
-          "call_id",
-          "at",
-          "vendor_inr",
-          "metered_inr",
-          "variance_inr"
-        ],
-        "title": "CallVarianceOut",
         "type": "object"
       },
       "CallViewFilters": {
@@ -16380,11 +15554,6 @@
             ],
             "title": "Call Id"
           },
-          "shared_fallback": {
-            "default": false,
-            "title": "Shared Fallback",
-            "type": "boolean"
-          },
           "status": {
             "enum": [
               "queued",
@@ -17519,44 +16688,6 @@
         "title": "ChargeOut",
         "type": "object"
       },
-      "ChargeVarianceOut": {
-        "additionalProperties": false,
-        "description": "The month's settled calls, compared (`billing/charge_variance.py`, D-840). Shown and\nnever corrected: a rate variance writes no compensating row.",
-        "properties": {
-          "calls": {
-            "title": "Calls",
-            "type": "integer"
-          },
-          "largest": {
-            "items": {
-              "$ref": "#/components/schemas/CallVarianceOut"
-            },
-            "title": "Largest",
-            "type": "array"
-          },
-          "metered_inr": {
-            "title": "Metered Inr",
-            "type": "string"
-          },
-          "variance_inr": {
-            "title": "Variance Inr",
-            "type": "string"
-          },
-          "vendor_inr": {
-            "title": "Vendor Inr",
-            "type": "string"
-          }
-        },
-        "required": [
-          "calls",
-          "vendor_inr",
-          "metered_inr",
-          "variance_inr",
-          "largest"
-        ],
-        "title": "ChargeVarianceOut",
-        "type": "object"
-      },
       "ChartArgs": {
         "additionalProperties": false,
         "description": "What a chart was asked for. The same shape in a pin, so a pin replays exactly.",
@@ -18087,10 +17218,6 @@
         "additionalProperties": false,
         "description": "What the client sees of its own lines: the number in force, how many are busy now,\nand its request for more. Choosing the number stays the operator's (a commercial\ndecision), so the client asks rather than sets.",
         "properties": {
-          "being_applied": {
-            "title": "Being Applied",
-            "type": "boolean"
-          },
           "call_lines": {
             "title": "Call Lines",
             "type": "integer"
@@ -18134,8 +17261,7 @@
                 "enum": [
                   "on_trial",
                   "above_self_serve",
-                  "pool_busy",
-                  "being_applied"
+                  "pool_busy"
                 ],
                 "type": "string"
               },
@@ -18155,8 +17281,7 @@
           "call_lines",
           "in_progress",
           "on_trial",
-          "max_lines",
-          "being_applied"
+          "max_lines"
         ],
         "title": "ClientCallLinesOut",
         "type": "object"
@@ -18670,33 +17795,6 @@
         "title": "ClientMaintenanceOut",
         "type": "object"
       },
-      "ClientOptionOut": {
-        "additionalProperties": false,
-        "description": "A client with an active voice workspace of its own, for the operator's picker: our keys\nare installed per client workspace, so these are the clients an install can name.",
-        "properties": {
-          "tenant_id": {
-            "title": "Tenant Id",
-            "type": "string"
-          },
-          "tenant_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tenant Name"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "tenant_name"
-        ],
-        "title": "ClientOptionOut",
-        "type": "object"
-      },
       "ClientReplyTimes": {
         "properties": {
           "answer_slow_ms": {
@@ -19154,29 +18252,6 @@
           "has_document"
         ],
         "title": "CloneConsentOut",
-        "type": "object"
-      },
-      "CloneOut": {
-        "additionalProperties": false,
-        "properties": {
-          "next_step": {
-            "title": "Next Step",
-            "type": "string"
-          },
-          "usable_on_agents": {
-            "title": "Usable On Agents",
-            "type": "boolean"
-          },
-          "voice": {
-            "$ref": "#/components/schemas/HostedVoiceOut"
-          }
-        },
-        "required": [
-          "voice",
-          "usable_on_agents",
-          "next_step"
-        ],
-        "title": "CloneOut",
         "type": "object"
       },
       "CloseIn": {
@@ -21109,7 +20184,7 @@
       },
       "ConversationStage": {
         "additionalProperties": false,
-        "description": "One section of the call, a node of the script's section graph.\n\nThe list order is the call order. `mode` \"say\" asks for a line to be said as written\n(best effort: only the opening line is guaranteed verbatim): a scenario's script line\n(`says_scenario_line`), or the instruction of a section drawn before scenarios\n(`says_instruction`). `examples` show how the step sounds, per language; `sounds_like`\nis the single line scripts held before examples existed. `branches` are the ways out\non a condition, `otherwise` where to go when none holds (empty: the next section), and\n`collect` what must be in hand first. `position` is the canvas layout and is never\ncompiled. Instruction and sounds-like share ThinnestAI's 600-character step detail.\n`procedure` is an ordered list of small steps compiled into the instructions text under\nthe section's name (D-908); the step detail only points at it.",
+        "description": "One section of the call, a node of the script's section graph.\n\nThe list order is the call order. `mode` \"say\" asks for a line to be said as written\n(best effort: only the opening line is guaranteed verbatim): a scenario's script line\n(`says_scenario_line`), or the instruction of a section drawn before scenarios\n(`says_instruction`). `examples` show how the step sounds, per language; `sounds_like`\nis the single line scripts held before examples existed. `branches` are the ways out\non a condition, `otherwise` where to go when none holds (empty: the next section), and\n`collect` what must be in hand first. `position` is the canvas layout and is never\ncompiled. Instruction and sounds-like share the 600-character step detail.\n`procedure` is an ordered list of small steps compiled into the instructions text under\nthe section's name (D-908); the step detail only points at it.",
         "properties": {
           "branches": {
             "items": {
@@ -26292,30 +25367,6 @@
         "title": "DeleteCampaignOut",
         "type": "object"
       },
-      "DeleteCloneOut": {
-        "additionalProperties": false,
-        "properties": {
-          "moved_agents": {
-            "title": "Moved Agents",
-            "type": "integer"
-          },
-          "next_step": {
-            "title": "Next Step",
-            "type": "string"
-          },
-          "voice_id": {
-            "title": "Voice Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "voice_id",
-          "moved_agents",
-          "next_step"
-        ],
-        "title": "DeleteCloneOut",
-        "type": "object"
-      },
       "DeletionRequestAcceptedOut": {
         "additionalProperties": false,
         "properties": {
@@ -28195,102 +27246,12 @@
         "title": "EndpointTestOut",
         "type": "object"
       },
-      "EngineAgentAllowanceFull": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ProblemBody"
-          },
-          {
-            "properties": {
-              "context": {
-                "enum": [
-                  "test_call",
-                  "start",
-                  "line_live"
-                ],
-                "title": "Context",
-                "type": "string"
-              },
-              "holders": {
-                "items": {
-                  "$ref": "#/components/schemas/SlotHolder"
-                },
-                "title": "Holders",
-                "type": "array"
-              },
-              "limit": {
-                "title": "Limit",
-                "type": "integer"
-              }
-            },
-            "required": [
-              "context",
-              "limit",
-              "holders"
-            ],
-            "type": "object"
-          }
-        ],
-        "description": "No free calling setup: the cap, what was attempted and every setup held.",
-        "title": "EngineAgentAllowanceFull"
-      },
-      "EngineAgentOut": {
-        "additionalProperties": false,
-        "description": "One of this client's published agents, with the id the platform's console shows.",
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "answers_a_number": {
-            "title": "Answers A Number",
-            "type": "boolean"
-          },
-          "engine_agent_ref": {
-            "title": "Engine Agent Ref",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "agent_id",
-          "name",
-          "engine_agent_ref",
-          "answers_a_number"
-        ],
-        "title": "EngineAgentOut",
-        "type": "object"
-      },
       "EngineCatalogueModelOut": {
         "additionalProperties": false,
         "properties": {
-          "band_disagrees": {
-            "default": false,
-            "title": "Band Disagrees",
-            "type": "boolean"
-          },
-          "call_capable": {
-            "title": "Call Capable",
-            "type": "boolean"
-          },
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "latency_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Latency Ms"
           },
           "model_id": {
             "title": "Model Id",
@@ -28299,63 +27260,6 @@
           "offerable": {
             "title": "Offerable",
             "type": "boolean"
-          },
-          "plan_allows": {
-            "title": "Plan Allows",
-            "type": "boolean"
-          },
-          "platform_call_tier": {
-            "anyOf": [
-              {
-                "enum": [
-                  "standard",
-                  "premium"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform Call Tier"
-          },
-          "platform_currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform Currency"
-          },
-          "platform_price_per_minute": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform Price Per Minute"
-          },
-          "price_band": {
-            "anyOf": [
-              {
-                "enum": [
-                  "none",
-                  "premium"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Band"
           },
           "reason": {
             "anyOf": [
@@ -28367,18 +27271,11 @@
               }
             ],
             "title": "Reason"
-          },
-          "usable_with_studio_voice": {
-            "title": "Usable With Studio Voice",
-            "type": "boolean"
           }
         },
         "required": [
           "model_id",
           "label",
-          "call_capable",
-          "plan_allows",
-          "usable_with_studio_voice",
           "offerable",
           "reason"
         ],
@@ -28390,26 +27287,6 @@
         "properties": {
           "available": {
             "title": "Available",
-            "type": "boolean"
-          },
-          "choice_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Choice Note"
-          },
-          "choosable": {
-            "default": true,
-            "title": "Choosable",
-            "type": "boolean"
-          },
-          "complete": {
-            "title": "Complete",
             "type": "boolean"
           },
           "default_model_label": {
@@ -28460,7 +27337,6 @@
         },
         "required": [
           "available",
-          "complete",
           "note",
           "voices",
           "models"
@@ -28954,17 +27830,6 @@
             ],
             "title": "Inr Per Min"
           },
-          "inr_per_min_with_fee": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Inr Per Min With Fee"
-          },
           "published_parts": {
             "items": {
               "$ref": "#/components/schemas/MinutePartOut"
@@ -29008,25 +27873,12 @@
               }
             ],
             "title": "Source Note"
-          },
-          "topup_fee_percent": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Topup Fee Percent"
           }
         },
         "required": [
           "engine",
           "rate_key",
           "inr_per_min",
-          "topup_fee_percent",
-          "inr_per_min_with_fee",
           "effective_from",
           "attested_at",
           "source_note",
@@ -29077,333 +27929,6 @@
           "as_of"
         ],
         "title": "EngineMinutePricesOut",
-        "type": "object"
-      },
-      "EngineModelBandIn": {
-        "additionalProperties": false,
-        "properties": {
-          "band": {
-            "enum": [
-              "none",
-              "premium"
-            ],
-            "title": "Band",
-            "type": "string"
-          },
-          "source_note": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Note"
-          }
-        },
-        "required": [
-          "band"
-        ],
-        "title": "EngineModelBandIn",
-        "type": "object"
-      },
-      "EngineModelBandOut": {
-        "additionalProperties": false,
-        "properties": {
-          "band": {
-            "anyOf": [
-              {
-                "enum": [
-                  "none",
-                  "premium"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Band"
-          },
-          "catalogue_id": {
-            "title": "Catalogue Id",
-            "type": "string"
-          },
-          "engine": {
-            "title": "Engine",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "latency_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Latency Ms"
-          },
-          "model_id": {
-            "title": "Model Id",
-            "type": "string"
-          },
-          "recorded_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recorded At"
-          },
-          "recorded_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recorded By"
-          },
-          "source_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Note"
-          },
-          "usable_with_studio_voice": {
-            "title": "Usable With Studio Voice",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "engine",
-          "model_id",
-          "catalogue_id",
-          "label",
-          "band",
-          "recorded_at",
-          "recorded_by",
-          "source_note",
-          "latency_ms",
-          "usable_with_studio_voice"
-        ],
-        "title": "EngineModelBandOut",
-        "type": "object"
-      },
-      "EngineModelBandsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "as_of": {
-            "title": "As Of",
-            "type": "string"
-          },
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "complete": {
-            "title": "Complete",
-            "type": "boolean"
-          },
-          "engine": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Engine"
-          },
-          "models": {
-            "items": {
-              "$ref": "#/components/schemas/EngineModelBandOut"
-            },
-            "title": "Models",
-            "type": "array"
-          }
-        },
-        "required": [
-          "engine",
-          "available",
-          "complete",
-          "models",
-          "as_of"
-        ],
-        "title": "EngineModelBandsOut",
-        "type": "object"
-      },
-      "EngineNumberOut": {
-        "additionalProperties": false,
-        "description": "One number the voice platform holds, from its own list.",
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Id"
-          },
-          "agent_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Name"
-          },
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "engine_owned": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Engine Owned"
-          },
-          "number_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Number Id"
-          },
-          "platform_held": {
-            "default": false,
-            "title": "Platform Held",
-            "type": "boolean"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
-          "test_line": {
-            "default": false,
-            "title": "Test Line",
-            "type": "boolean"
-          },
-          "unassigned": {
-            "title": "Unassigned",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "e164",
-          "provider",
-          "engine_owned",
-          "agent_id",
-          "agent_name",
-          "unassigned"
-        ],
-        "title": "EngineNumberOut",
-        "type": "object"
-      },
-      "EngineNumbersOut": {
-        "additionalProperties": false,
-        "description": "The numbers held at a voice platform that rents and attaches them in its OWN console.\n\n`managed_in_engine_console` is False on every engine whose numbers this console records\nand routes itself; the lists are then empty and nothing was read from the engine.",
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/EngineAgentOut"
-            },
-            "title": "Agents",
-            "type": "array"
-          },
-          "managed_in_engine_console": {
-            "title": "Managed In Engine Console",
-            "type": "boolean"
-          },
-          "notes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Notes",
-            "type": "array"
-          },
-          "numbers": {
-            "items": {
-              "$ref": "#/components/schemas/EngineNumberOut"
-            },
-            "title": "Numbers",
-            "type": "array"
-          },
-          "other_numbers": {
-            "title": "Other Numbers",
-            "type": "integer"
-          },
-          "platform": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform"
-          },
-          "steps": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Steps",
-            "type": "array"
-          }
-        },
-        "required": [
-          "managed_in_engine_console",
-          "platform",
-          "steps",
-          "notes",
-          "numbers",
-          "other_numbers",
-          "agents"
-        ],
-        "title": "EngineNumbersOut",
         "type": "object"
       },
       "EngineRefIn": {
@@ -29466,20 +27991,6 @@
             "format": "uuid",
             "title": "Agent Id",
             "type": "string"
-          },
-          "answers_also_on": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answers Also On"
           },
           "checked": {
             "title": "Checked",
@@ -29621,7 +28132,6 @@
           "to": {
             "enum": [
               "fake",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -29659,7 +28169,6 @@
           "selected": {
             "enum": [
               "fake",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -32747,17 +31256,6 @@
             "title": "Calls",
             "type": "integer"
           },
-          "charge_variance_inr": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Charge Variance Inr"
-          },
           "cost_inr": {
             "title": "Cost Inr",
             "type": "string"
@@ -32894,7 +31392,7 @@
       },
       "FloorInputsOut": {
         "additionalProperties": false,
-        "description": "What the cells' cost floors are struck at on an engine priced by attested minute\n(D-840): the speaking rate, the dollar, and the two attested fees. A fee that is null is\nunattested and the floors leave it out, which `unattested` names.",
+        "description": "What the cells' cost floors are struck at on an engine priced by attested minute\n(D-840): the speaking rate, the dollar, and the attested gateway fee. A fee that is null\nis unattested and the floors leave it out, which `unattested` names.",
         "properties": {
           "chars_per_call_minute": {
             "title": "Chars Per Call Minute",
@@ -32929,17 +31427,6 @@
           "usd_inr_source": {
             "title": "Usd Inr Source",
             "type": "string"
-          },
-          "wallet_fee_percent": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Wallet Fee Percent"
           }
         },
         "required": [
@@ -32947,7 +31434,6 @@
           "chars_per_call_minute",
           "usd_inr",
           "usd_inr_source",
-          "wallet_fee_percent",
           "gateway_fee_percent",
           "unattested"
         ],
@@ -34034,10 +32520,6 @@
             "title": "Already Open",
             "type": "boolean"
           },
-          "engine_memory_cleared": {
-            "title": "Engine Memory Cleared",
-            "type": "boolean"
-          },
           "request_id": {
             "format": "uuid",
             "title": "Request Id",
@@ -34051,8 +32533,7 @@
         "required": [
           "request_id",
           "status",
-          "already_open",
-          "engine_memory_cleared"
+          "already_open"
         ],
         "title": "ForgetCallerOut",
         "type": "object"
@@ -34630,20 +33111,8 @@
             "title": "Agreements",
             "type": "string"
           },
-          "business_review_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Business Review Note"
-          },
           "current": {
             "enum": [
-              "move",
               "verify",
               "number",
               "switch_on",
@@ -34688,22 +33157,13 @@
             "title": "Live Lines",
             "type": "integer"
           },
-          "move": {
-            "$ref": "#/components/schemas/MoveOut"
-          },
           "number": {
             "enum": [
               "locked",
               "add_credit",
-              "setting_up",
-              "send_details",
-              "waiting_approval",
-              "needs_attention",
-              "not_on_sale",
               "ask",
               "send_certificate",
               "being_got",
-              "todo",
               "done"
             ],
             "title": "Number",
@@ -34758,12 +33218,10 @@
           "finished_at",
           "dismissed_at",
           "current",
-          "move",
           "verify",
           "agreements",
           "pledge",
           "number",
-          "business_review_note",
           "numbers",
           "switch_on",
           "live_agents",
@@ -35377,17 +33835,6 @@
               }
             ],
             "title": "On Duty Member Id"
-          },
-          "platform_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform Note"
           },
           "published": {
             "title": "Published",
@@ -36210,7 +34657,6 @@
           "caller_memory": {
             "enum": [
               "off",
-              "kept_by_engine",
               "from_our_calls"
             ],
             "title": "Caller Memory",
@@ -36260,17 +34706,6 @@
               }
             ],
             "title": "Drift State"
-          },
-          "engine_added_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Engine Added Chars"
           },
           "has_script": {
             "title": "Has Script",
@@ -36383,7 +34818,6 @@
           "total_chars",
           "limit_chars",
           "over_chars",
-          "engine_added_chars",
           "caller_memory",
           "drift_state",
           "drift_checked_at",
@@ -36661,10 +35095,6 @@
             ],
             "title": "Curated At"
           },
-          "deletable_clone": {
-            "title": "Deletable Clone",
-            "type": "boolean"
-          },
           "description": {
             "anyOf": [
               {
@@ -36871,7 +35301,6 @@
           "withdrawn_at",
           "preview_available",
           "preview_source",
-          "deletable_clone",
           "used_by",
           "vendor_id",
           "vendor_label",
@@ -36913,32 +35342,9 @@
             "title": "Available",
             "type": "boolean"
           },
-          "bands": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Bands",
-            "type": "object"
-          },
           "cached": {
             "title": "Cached",
             "type": "integer"
-          },
-          "clear_band": {
-            "anyOf": [
-              {
-                "enum": [
-                  "standard",
-                  "premium",
-                  "studio"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clear Band"
           },
           "note": {
             "title": "Note",
@@ -36947,21 +35353,6 @@
           "offered": {
             "title": "Offered",
             "type": "integer"
-          },
-          "own_keys": {
-            "title": "Own Keys",
-            "type": "boolean"
-          },
-          "plan_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Plan Note"
           },
           "platform": {
             "title": "Platform",
@@ -36990,16 +35381,12 @@
         "required": [
           "available",
           "platform",
-          "own_keys",
           "scope",
           "voices",
           "cached",
           "offered",
           "studio_ready",
-          "clear_band",
-          "note",
-          "bands",
-          "plan_note"
+          "note"
         ],
         "title": "HostedVoicesOut",
         "type": "object"
@@ -40128,93 +38515,6 @@
           "last_seen_at"
         ],
         "title": "KnowledgeGapOut",
-        "type": "object"
-      },
-      "KnownFactOut": {
-        "additionalProperties": false,
-        "properties": {
-          "asks": {
-            "title": "Asks",
-            "type": "integer"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "asks"
-        ],
-        "title": "KnownFactOut",
-        "type": "object"
-      },
-      "KnownFactsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "applies": {
-            "title": "Applies",
-            "type": "boolean"
-          },
-          "budget_chars": {
-            "title": "Budget Chars",
-            "type": "integer"
-          },
-          "by_heart": {
-            "items": {
-              "$ref": "#/components/schemas/KnownFactOut"
-            },
-            "title": "By Heart",
-            "type": "array"
-          },
-          "calls_read": {
-            "title": "Calls Read",
-            "type": "integer"
-          },
-          "computed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Computed At"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "looked_up": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Looked Up",
-            "type": "array"
-          },
-          "looked_up_total": {
-            "title": "Looked Up Total",
-            "type": "integer"
-          },
-          "used_chars": {
-            "title": "Used Chars",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "enabled",
-          "applies",
-          "by_heart",
-          "looked_up",
-          "looked_up_total",
-          "used_chars",
-          "budget_chars",
-          "calls_read",
-          "computed_at"
-        ],
-        "title": "KnownFactsOut",
         "type": "object"
       },
       "KnownItemOut": {
@@ -45036,7 +43336,6 @@
           "chosen_on": {
             "enum": [
               "engine",
-              "agent",
               "account"
             ],
             "title": "Chosen On",
@@ -45689,16 +43988,11 @@
           "trial_converted": {
             "title": "Trial Converted",
             "type": "boolean"
-          },
-          "workspace_queued": {
-            "title": "Workspace Queued",
-            "type": "boolean"
           }
         },
         "required": [
           "status",
           "trial_converted",
-          "workspace_queued",
           "grant"
         ],
         "title": "MakePaidOut",
@@ -46938,39 +45232,6 @@
         "title": "MoveOneOut",
         "type": "object"
       },
-      "MoveOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/AgentMoveOut"
-            },
-            "title": "Agents",
-            "type": "array"
-          },
-          "state": {
-            "enum": [
-              "waiting_for_account",
-              "moving",
-              "finishing",
-              "done"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "state",
-          "agents",
-          "total"
-        ],
-        "title": "MoveOut",
-        "type": "object"
-      },
       "NameIn": {
         "additionalProperties": false,
         "properties": {
@@ -47716,19 +45977,6 @@
           "number_id": {
             "format": "uuid",
             "title": "Number Id",
-            "type": "string"
-          },
-          "platform_attachment": {
-            "default": "not_applicable",
-            "enum": [
-              "not_applicable",
-              "unchanged",
-              "applied",
-              "partial",
-              "refused",
-              "other_workspace"
-            ],
-            "title": "Platform Attachment",
             "type": "string"
           },
           "released": {
@@ -49888,31 +48136,9 @@
         "title": "OwedCallerOut",
         "type": "object"
       },
-      "OwnModelEnableIn": {
-        "additionalProperties": false,
-        "properties": {
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenant_id"
-        ],
-        "title": "OwnModelEnableIn",
-        "type": "object"
-      },
       "OwnModelOut": {
         "additionalProperties": false,
         "properties": {
-          "clients": {
-            "items": {
-              "$ref": "#/components/schemas/ClientOptionOut"
-            },
-            "title": "Clients",
-            "type": "array"
-          },
           "data_use_attested": {
             "title": "Data Use Attested",
             "type": "boolean"
@@ -49952,33 +48178,6 @@
               }
             ],
             "title": "Default Reason"
-          },
-          "developer_checked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Developer Checked At"
-          },
-          "developer_error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Developer Error Code"
-          },
-          "developer_ready": {
-            "title": "Developer Ready",
-            "type": "boolean"
           },
           "explanation": {
             "title": "Explanation",
@@ -50043,10 +48242,6 @@
             "title": "Google Key Configured",
             "type": "boolean"
           },
-          "llm_voice_minute_attested": {
-            "title": "Llm Voice Minute Attested",
-            "type": "boolean"
-          },
           "missing": {
             "items": {
               "type": "string"
@@ -50065,31 +48260,12 @@
             "title": "Offerable Models",
             "type": "array"
           },
-          "pending_workspaces": {
-            "items": {
-              "$ref": "#/components/schemas/PendingWorkspaceOut"
-            },
-            "title": "Pending Workspaces",
-            "type": "array"
-          },
           "ready": {
             "title": "Ready",
             "type": "boolean"
-          },
-          "switched_on": {
-            "title": "Switched On",
-            "type": "boolean"
-          },
-          "workspaces": {
-            "items": {
-              "$ref": "#/components/schemas/StudioWorkspaceOut"
-            },
-            "title": "Workspaces",
-            "type": "array"
           }
         },
         "required": [
-          "switched_on",
           "ready",
           "default_model",
           "google_key_configured",
@@ -50097,15 +48273,8 @@
           "default_reason",
           "default_fix",
           "data_use_attested",
-          "llm_voice_minute_attested",
-          "developer_ready",
-          "developer_checked_at",
-          "developer_error_code",
           "offerable_models",
           "missing",
-          "workspaces",
-          "pending_workspaces",
-          "clients",
           "floor_prompt_tokens",
           "floor_prompt_source",
           "floor_prompt_basis",
@@ -50153,17 +48322,6 @@
         "additionalProperties": false,
         "description": "Where this account stands on the way to buying a number, in the screen's order.",
         "properties": {
-          "account_setup": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Setup"
-          },
           "available": {
             "title": "Available",
             "type": "boolean"
@@ -50178,15 +48336,6 @@
               }
             ],
             "title": "Blocker"
-          },
-          "business_details_by": {
-            "default": "client",
-            "enum": [
-              "client",
-              "our_team"
-            ],
-            "title": "Business Details By",
-            "type": "string"
           },
           "business_review_note": {
             "anyOf": [
@@ -50222,10 +48371,6 @@
             ],
             "title": "Business Submitted At"
           },
-          "can_send_business_details": {
-            "title": "Can Send Business Details",
-            "type": "boolean"
-          },
           "inr_per_month": {
             "anyOf": [
               {
@@ -50257,7 +48402,6 @@
               {
                 "enum": [
                   "add_credit",
-                  "workspace",
                   "verify_business",
                   "business_details",
                   "price",
@@ -50293,12 +48437,10 @@
           "trial",
           "step",
           "blocker",
-          "account_setup",
           "kyc_status",
           "business_status",
           "business_review_note",
           "business_submitted_at",
-          "can_send_business_details",
           "inr_per_month"
         ],
         "title": "OwnNumbersStatusOut",
@@ -51352,38 +49494,6 @@
           "precedence_rule"
         ],
         "title": "PendingOut",
-        "type": "object"
-      },
-      "PendingWorkspaceOut": {
-        "additionalProperties": false,
-        "description": "A client workspace where switching our Google key on failed and never succeeded.",
-        "properties": {
-          "error_code": {
-            "title": "Error Code",
-            "type": "string"
-          },
-          "tenant_id": {
-            "title": "Tenant Id",
-            "type": "string"
-          },
-          "tenant_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tenant Name"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "tenant_name",
-          "error_code"
-        ],
-        "title": "PendingWorkspaceOut",
         "type": "object"
       },
       "PerformanceFunnelOut": {
@@ -54793,7 +52903,6 @@
           "provider": {
             "enum": [
               "plivo",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -59266,58 +57375,6 @@
         "title": "RecordConsentIn",
         "type": "object"
       },
-      "RecordEngineNumberIn": {
-        "additionalProperties": false,
-        "description": "A number from the platform's own list, recorded for this client (D-691).\n\nOnly the number is taken from the screen: the vendor's handle, whether it is rented and\nwhich series it is are read from the platform's list and its own digits, never typed.",
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Id"
-          },
-          "direction": {
-            "default": "both",
-            "enum": [
-              "inbound",
-              "outbound",
-              "both"
-            ],
-            "title": "Direction",
-            "type": "string"
-          },
-          "e164": {
-            "maxLength": 20,
-            "minLength": 8,
-            "pattern": "^\\+[1-9][0-9]{7,18}$",
-            "title": "E164",
-            "type": "string"
-          },
-          "purpose": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purpose"
-          }
-        },
-        "required": [
-          "e164"
-        ],
-        "title": "RecordEngineNumberIn",
-        "type": "object"
-      },
       "RecordOperatorOptInIn": {
         "additionalProperties": false,
         "description": "An operator recording that the owner already agreed. Carries the document.",
@@ -59392,98 +57449,6 @@
           "margin"
         ],
         "title": "RecordTermsOut",
-        "type": "object"
-      },
-      "RecordedEngineNumberOut": {
-        "additionalProperties": false,
-        "properties": {
-          "awaiting_price": {
-            "default": false,
-            "title": "Awaiting Price",
-            "type": "boolean"
-          },
-          "client_inr_per_month": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Inr Per Month"
-          },
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "first_period": {
-            "anyOf": [
-              {
-                "enum": [
-                  "charged",
-                  "invoiced",
-                  "replayed",
-                  "closed",
-                  "trial",
-                  "before_first_period",
-                  "covered"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Period"
-          },
-          "move_refusal": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Move Refusal"
-          },
-          "number_id": {
-            "format": "uuid",
-            "title": "Number Id",
-            "type": "string"
-          },
-          "platform_attachment": {
-            "enum": [
-              "not_applicable",
-              "unchanged",
-              "applied",
-              "partial",
-              "refused",
-              "other_workspace"
-            ],
-            "title": "Platform Attachment",
-            "type": "string"
-          },
-          "platform_held": {
-            "default": false,
-            "title": "Platform Held",
-            "type": "boolean"
-          },
-          "series": {
-            "title": "Series",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number_id",
-          "e164",
-          "series",
-          "client_inr_per_month",
-          "platform_attachment"
-        ],
-        "title": "RecordedEngineNumberOut",
         "type": "object"
       },
       "RecordingDownloadOut": {
@@ -59615,7 +57580,8 @@
                   "content_deleted",
                   "already_copied",
                   "not_connected",
-                  "own_runtime"
+                  "own_runtime",
+                  "engine_retired"
                 ],
                 "type": "string"
               }
@@ -60249,10 +58215,6 @@
             "title": "Callers",
             "type": "array"
           },
-          "engine_memory_clearable": {
-            "title": "Engine Memory Clearable",
-            "type": "boolean"
-          },
           "limit": {
             "title": "Limit",
             "type": "integer"
@@ -60270,8 +58232,7 @@
           "memory_on",
           "callers",
           "more",
-          "limit",
-          "engine_memory_clearable"
+          "limit"
         ],
         "title": "RememberedCallersOut",
         "type": "object"
@@ -61707,11 +59668,6 @@
               }
             ],
             "title": "Own Number"
-          },
-          "setups_busy": {
-            "default": false,
-            "title": "Setups Busy",
-            "type": "boolean"
           },
           "unavailable": {
             "anyOf": [
@@ -63157,10 +61113,6 @@
             "title": "Max Sections",
             "type": "integer"
           },
-          "native_steps": {
-            "title": "Native Steps",
-            "type": "boolean"
-          },
           "procedure_step_max": {
             "title": "Procedure Step Max",
             "type": "integer"
@@ -63205,7 +61157,6 @@
           "procedure_wait_max",
           "instructions_limit",
           "script_target_chars",
-          "native_steps",
           "special_targets"
         ],
         "title": "ScriptLimitsOut",
@@ -63832,10 +61783,6 @@
       "SelfServeLinesOut": {
         "additionalProperties": false,
         "properties": {
-          "being_applied": {
-            "title": "Being Applied",
-            "type": "boolean"
-          },
           "call_lines": {
             "title": "Call Lines",
             "type": "integer"
@@ -63873,7 +61820,6 @@
         "required": [
           "outcome",
           "call_lines",
-          "being_applied",
           "reason",
           "request"
         ],
@@ -65401,49 +63347,6 @@
           "chars"
         ],
         "title": "SizeOut",
-        "type": "object"
-      },
-      "SlotHolder": {
-        "additionalProperties": false,
-        "description": "One calling setup in the workspace. `id` is the agent's for an agent or a script\ntrial of it, the line's for a line, the campaign's for a campaign. `removing`: its\nholder has let go of it and the deletion has not run yet; nothing to do but wait.\n`test_only`: a draft line's or a not-started campaign's, held only for its test calls;\na Start or a line put live takes its place once no test call is on it, so archiving the\nline or stopping the campaign is not what frees it.",
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "agent",
-              "inbound_line",
-              "campaign",
-              "script_trial",
-              "test_call"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "removing": {
-            "title": "Removing",
-            "type": "boolean"
-          },
-          "test_only": {
-            "default": false,
-            "title": "Test Only",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kind",
-          "id",
-          "name",
-          "removing"
-        ],
-        "title": "SlotHolder",
         "type": "object"
       },
       "SlowCall": {
@@ -67403,57 +65306,11 @@
         "title": "StepUpVerifyIn",
         "type": "object"
       },
-      "StudioEnableIn": {
-        "additionalProperties": false,
-        "properties": {
-          "model": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "tenant_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tenant Id"
-          }
-        },
-        "title": "StudioEnableIn",
-        "type": "object"
-      },
       "StudioVoicesOut": {
         "additionalProperties": false,
         "properties": {
           "cartesia_key_configured": {
             "title": "Cartesia Key Configured",
-            "type": "boolean"
-          },
-          "clients": {
-            "items": {
-              "$ref": "#/components/schemas/ClientOptionOut"
-            },
-            "title": "Clients",
-            "type": "array"
-          },
-          "developer_holds_key": {
-            "title": "Developer Holds Key",
-            "type": "boolean"
-          },
-          "developer_switch_on": {
-            "title": "Developer Switch On",
             "type": "boolean"
           },
           "explanation": {
@@ -67493,90 +65350,21 @@
           "voices_listed": {
             "title": "Voices Listed",
             "type": "boolean"
-          },
-          "workspaces": {
-            "items": {
-              "$ref": "#/components/schemas/StudioWorkspaceOut"
-            },
-            "title": "Workspaces",
-            "type": "array"
           }
         },
         "required": [
           "key",
           "ready",
           "cartesia_key_configured",
-          "developer_holds_key",
-          "developer_switch_on",
           "minute_attested",
           "synthesis_priced",
           "voices_listed",
           "missing",
-          "workspaces",
           "live_studio_agents",
-          "clients",
           "explanation",
           "note"
         ],
         "title": "StudioVoicesOut",
-        "type": "object"
-      },
-      "StudioWorkspaceOut": {
-        "additionalProperties": false,
-        "description": "A client workspace where our Cartesia key was confirmed on (D-717).",
-        "properties": {
-          "checked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Checked At"
-          },
-          "enabled_at": {
-            "format": "date-time",
-            "title": "Enabled At",
-            "type": "string"
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "tenant_id": {
-            "title": "Tenant Id",
-            "type": "string"
-          },
-          "tenant_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tenant Name"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "tenant_name",
-          "enabled_at",
-          "checked_at",
-          "error_code"
-        ],
-        "title": "StudioWorkspaceOut",
         "type": "object"
       },
       "SubjectExportCallOut": {
@@ -68975,7 +66763,6 @@
           "engine": {
             "enum": [
               "fake",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -69137,7 +66924,6 @@
           "to": {
             "enum": [
               "fake",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -69238,7 +67024,6 @@
           "from_engine": {
             "enum": [
               "fake",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -69271,7 +67056,6 @@
           "to_engine": {
             "enum": [
               "fake",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -70922,16 +68706,6 @@
             ],
             "title": "Monthly Rental Usd"
           },
-          "on_engine": {
-            "default": false,
-            "title": "On Engine",
-            "type": "boolean"
-          },
-          "platform_held": {
-            "default": false,
-            "title": "Platform Held",
-            "type": "boolean"
-          },
           "provider": {
             "anyOf": [
               {
@@ -70982,25 +68756,6 @@
           "released"
         ],
         "title": "TenantNumberCostOut",
-        "type": "object"
-      },
-      "TenantNumbersCountOut": {
-        "additionalProperties": false,
-        "properties": {
-          "own_workspace": {
-            "title": "Own Workspace",
-            "type": "integer"
-          },
-          "platform_held": {
-            "title": "Platform Held",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "own_workspace",
-          "platform_held"
-        ],
-        "title": "TenantNumbersCountOut",
         "type": "object"
       },
       "TenantProfileOut": {
@@ -71178,16 +68933,6 @@
             ],
             "title": "Charge Basis",
             "type": "string"
-          },
-          "charge_variance": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChargeVarianceOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "cost_all_in": {
             "anyOf": [
@@ -71520,151 +69265,6 @@
           "holds"
         ],
         "title": "TenantSummary",
-        "type": "object"
-      },
-      "TenantWorkspaceOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agents_in_platform_account": {
-            "title": "Agents In Platform Account",
-            "type": "integer"
-          },
-          "attempts": {
-            "title": "Attempts",
-            "type": "integer"
-          },
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "business_details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BusinessDetailsStateOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "call_retention": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CallRetentionOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "client_inr_per_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Inr Per Month"
-          },
-          "last_error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error Code"
-          },
-          "numbers": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TenantNumbersCountOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "provisioned_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provisioned At"
-          },
-          "purchase_blockers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Purchase Blockers",
-            "type": "array"
-          },
-          "purchase_step": {
-            "anyOf": [
-              {
-                "enum": [
-                  "add_credit",
-                  "workspace",
-                  "verify_business",
-                  "business_details",
-                  "price",
-                  "ready"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purchase Step"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          },
-          "workspace_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Workspace Id"
-          }
-        },
-        "required": [
-          "available",
-          "status",
-          "workspace_id",
-          "last_error_code",
-          "attempts",
-          "provisioned_at",
-          "business_details",
-          "purchase_step",
-          "purchase_blockers",
-          "client_inr_per_month",
-          "numbers",
-          "agents_in_platform_account"
-        ],
-        "title": "TenantWorkspaceOut",
         "type": "object"
       },
       "TestActionIn": {
@@ -73068,37 +70668,6 @@
         "title": "TextSectionOut",
         "type": "object"
       },
-      "ThinnestWorkspaceOut": {
-        "additionalProperties": false,
-        "properties": {
-          "matches_setting": {
-            "title": "Matches Setting",
-            "type": "boolean"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "workspace_id": {
-            "title": "Workspace Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspace_id",
-          "name",
-          "matches_setting"
-        ],
-        "title": "ThinnestWorkspaceOut",
-        "type": "object"
-      },
       "TierMinutesOut": {
         "additionalProperties": false,
         "description": "One voice quality's runway, as the client's own screen reads it.\n\nTHE CLIENT READS `label` AND NEVER `voice_tier`. \"Clear\" and \"Studio\" are the product\nnames; `voice_tier` is the token the ledger, the lot splits and a support conversation\nabout a row are conducted in, and it crosses the wire because the browser keys and\norders by it \u2014 never because a screen should print it. Since 19 Sep 2026 the two\ndiffer only in case, which is deliberate: the token stopped being a vendor's name.",
@@ -74430,11 +71999,6 @@
             ],
             "title": "Caller Number"
           },
-          "shared_fallback": {
-            "default": false,
-            "title": "Shared Fallback",
-            "type": "boolean"
-          },
           "status": {
             "enum": [
               "queued",
@@ -74470,58 +72034,6 @@
           "reason"
         ],
         "title": "TrialEndIn",
-        "type": "object"
-      },
-      "TrialLineOut": {
-        "additionalProperties": false,
-        "description": "The shared number's own line: a never-answering agent that speaks our message.",
-        "properties": {
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "message_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message Note"
-          },
-          "state": {
-            "enum": [
-              "ready",
-              "no_number",
-              "no_agent",
-              "not_attached",
-              "drifted",
-              "unavailable"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "wanted_message": {
-            "title": "Wanted Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "message",
-          "message_note",
-          "wanted_message"
-        ],
-        "title": "TrialLineOut",
         "type": "object"
       },
       "TrialNumberCandidateOut": {
@@ -74620,16 +72132,6 @@
             "title": "Engine Uses It",
             "type": "boolean"
           },
-          "line": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrialLineOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "platform": {
             "title": "Platform",
             "type": "string"
@@ -74640,8 +72142,7 @@
           "current_held",
           "engine_uses_it",
           "platform",
-          "candidates",
-          "line"
+          "candidates"
         ],
         "title": "TrialNumberOut",
         "type": "object"
@@ -77731,20 +75232,6 @@
         "additionalProperties": false,
         "description": "What one operator-triggered voice sync did.\n\n`pruned is None` is not zero: the engine's listing was INCOMPLETE and pruning was\ndeliberately skipped, so a voice the platform has withdrawn is still in the cache. That\nis a different fact from \"nothing needed removing\" and the console must be able to say\nwhich \u2014 see `agents/voice_sync.VoiceSyncResult`.",
         "properties": {
-          "bands": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bands"
-          },
           "complete": {
             "title": "Complete",
             "type": "boolean"
@@ -78232,10 +75719,6 @@
             "title": "Cartesia Ready",
             "type": "boolean"
           },
-          "sarvam_key_stored": {
-            "title": "Sarvam Key Stored",
-            "type": "boolean"
-          },
           "sarvam_ready": {
             "title": "Sarvam Ready",
             "type": "boolean"
@@ -78246,28 +75729,10 @@
             },
             "title": "Steps",
             "type": "array"
-          },
-          "voice_provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voice Provider"
-          },
-          "workspace_made": {
-            "title": "Workspace Made",
-            "type": "boolean"
           }
         },
         "required": [
-          "sarvam_key_stored",
-          "workspace_made",
           "sarvam_ready",
-          "voice_provider",
           "cartesia_ready",
           "steps"
         ],
@@ -78402,28 +75867,11 @@
             },
             "title": "Sarvam",
             "type": "array"
-          },
-          "sarvam_complete": {
-            "title": "Sarvam Complete",
-            "type": "boolean"
-          },
-          "sarvam_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sarvam Note"
           }
         },
         "required": [
           "cartesia",
-          "sarvam",
-          "sarvam_complete",
-          "sarvam_note"
+          "sarvam"
         ],
         "title": "VoiceComparisonVoicesOut",
         "type": "object"
@@ -81407,43 +78855,6 @@
         "title": "WorkedMonthVoiceOut",
         "type": "object"
       },
-      "WorkspaceFailureOut": {
-        "additionalProperties": false,
-        "properties": {
-          "last_error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error Code"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          },
-          "tenant_name": {
-            "title": "Tenant Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "tenant_name",
-          "status",
-          "last_error_code"
-        ],
-        "title": "WorkspaceFailureOut",
-        "type": "object"
-      },
       "WorkspaceOut": {
         "additionalProperties": false,
         "properties": {
@@ -81539,104 +78950,6 @@
           "script_digest"
         ],
         "title": "WorkspaceOut",
-        "type": "object"
-      },
-      "WorkspacesSummaryOut": {
-        "additionalProperties": false,
-        "description": "Every client's workspace against the plan, for the ops dashboard.",
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "by_status": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "By Status",
-            "type": "object"
-          },
-          "counted": {
-            "title": "Counted",
-            "type": "integer"
-          },
-          "developer_call_retention": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CallRetentionOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "failures": {
-            "items": {
-              "$ref": "#/components/schemas/WorkspaceFailureOut"
-            },
-            "title": "Failures",
-            "type": "array"
-          },
-          "headroom": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Headroom"
-          },
-          "not_provisioned": {
-            "title": "Not Provisioned",
-            "type": "integer"
-          },
-          "plan": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Plan"
-          },
-          "plan_cap": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Plan Cap"
-          },
-          "provisioned": {
-            "title": "Provisioned",
-            "type": "integer"
-          },
-          "tenants": {
-            "title": "Tenants",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "available",
-          "plan",
-          "plan_cap",
-          "counted",
-          "headroom",
-          "tenants",
-          "provisioned",
-          "by_status",
-          "failures",
-          "not_provisioned",
-          "developer_call_retention"
-        ],
-        "title": "WorkspacesSummaryOut",
         "type": "object"
       },
       "WritePromptIn": {
@@ -85353,184 +82666,10 @@
         "x-calevate-permission": "copilot:admin"
       }
     },
-    "/v1/admin/engine-workspaces/summary": {
-      "get": {
-        "operationId": "workspaces_summary_v1_admin_engine_workspaces_summary_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkspacesSummaryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Client voice workspaces provisioned against clients, failures and plan headroom",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}": {
-      "get": {
-        "operationId": "tenant_workspace_v1_admin_engine_workspaces_tenants__tenant_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantWorkspaceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "This client's own voice workspace, business details, purchase gates, numbers",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/agent-allowance": {
-      "get": {
-        "description": "How many engine agents (agents, inbound lines, campaigns, script trials and test calls) this client's own ThinnestAI workspace may hold. ThinnestAI allows 2 per workspace on pay-as-you-go and raises it per workspace on request; record a raise here once they confirm it. `null` is the console's `thinnest_agents_per_workspace`. Refused `engine_workspace_not_provisioned` until the workspace exists.",
-        "operationId": "admin_agent_allowance_v1_admin_engine_workspaces_tenants__tenant_id__agent_allowance_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentAllowanceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "How many calling setups this client's workspace may hold",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "org:read"
-      },
-      "put": {
-        "description": "How many engine agents (agents, inbound lines, campaigns, script trials and test calls) this client's own ThinnestAI workspace may hold. ThinnestAI allows 2 per workspace on pay-as-you-go and raises it per workspace on request; record a raise here once they confirm it. `null` is the console's `thinnest_agents_per_workspace`. Refused `engine_workspace_not_provisioned` until the workspace exists.",
-        "operationId": "admin_set_agent_allowance_v1_admin_engine_workspaces_tenants__tenant_id__agent_allowance_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentAllowanceIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentAllowanceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Record the calling setups ThinnestAI allows this client's workspace",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/agent-engine-retirement": {
+    "/v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement": {
       "post": {
         "description": "Per agent still holding an engine agent: the one draft line with numbers, or the one running campaign, that uses it adopts it in place (read back like any publish); one nothing uses is retired; anything else is held with a reason. `dry_run` (the default) changes nothing. A real run needs step-up and is refused while `agents_hold_engine_agent` is on.",
-        "operationId": "run_retirement_v1_admin_engine_workspaces_tenants__tenant_id__agent_engine_retirement_post",
+        "operationId": "run_retirement_v1_admin_engine_agents_tenants__tenant_id__agent_engine_retirement_post",
         "parameters": [
           {
             "in": "path",
@@ -85588,622 +82727,6 @@
           }
         },
         "summary": "Give this client's agents' own engine agents to their lines and campaigns",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/business-details": {
-      "post": {
-        "operationId": "send_business_details_v1_admin_engine_workspaces_tenants__tenant_id__business_details_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BusinessDetailsStateOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Send this client's verified business details to its workspace (again)",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/business-details/refresh": {
-      "post": {
-        "operationId": "refresh_details_v1_admin_engine_workspaces_tenants__tenant_id__business_details_refresh_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BusinessDetailsStateOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Read this client's business-details status from its workspace now",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/available": {
-      "get": {
-        "operationId": "admin_available_v1_admin_engine_workspaces_tenants__tenant_id__numbers_available_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "city",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 60,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "City"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pattern",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^[0-9]{1,10}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Pattern"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^[0-9]{1,9}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminAvailableNumbersOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Numbers this client could buy in its own workspace, a page at a time",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/cities": {
-      "get": {
-        "operationId": "admin_cities_v1_admin_engine_workspaces_tenants__tenant_id__numbers_cities_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AdminCityOut"
-                  },
-                  "title": "Response Admin Cities V1 Admin Engine Workspaces Tenants  Tenant Id  Numbers Cities Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Cities numbers can be searched in, in this client's workspace",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/purchase": {
-      "post": {
-        "description": "The client's own purchase, run by an operator: same gates (verified business, approved business details, attested price, enough credit), same charge (the client's first month now). Repeating `request_key` never buys a second number.",
-        "operationId": "admin_purchase_v1_admin_engine_workspaces_tenants__tenant_id__numbers_purchase_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminPurchaseIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminPurchasedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Buy a number in this client's own workspace, in its name \u2014 charges it a month",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/forget": {
-      "post": {
-        "description": "Stops our record and the client's monthly charge without releasing anything at the voice platform: for a number the platform no longer holds (the `engine_number_missing_at_vendor` alarm), a number held in the platform account that was recorded for this client (detached from the client's agents, stays ours), or a number the client's own workspace holds, which is moved back into ours first with the same digits. Requires `confirm: true`.",
-        "operationId": "admin_forget_v1_admin_engine_workspaces_tenants__tenant_id__numbers__number_id__forget_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Number Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminReleaseIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminReleasedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Take a number back from a client: our record ends and the number stays ours",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/move": {
-      "post": {
-        "description": "For a number held in the platform account, or in a workspace the client no longer uses: it moves into the client's own workspace with the same digits, instead of releasing it and buying new ones, and is pointed at the client's agent again. A rented number is charged to the client from its next renewal. Refused until the client's business details are approved (an Indian number is held in the name of the business using it). A number on a call is moved once the call ends.",
-        "operationId": "admin_move_v1_admin_engine_workspaces_tenants__tenant_id__numbers__number_id__move_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Number Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminMovedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Move a number into the client's own voice workspace, keeping its digits",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/numbers/{number_id}/release": {
-      "post": {
-        "description": "Permanent: the number goes back to the pool and anybody may take it next; the current month is not refunded by the platform or to the client. The client's monthly charge stops. A number held in the platform account (testing) is released only here. Requires `confirm: true`.",
-        "operationId": "admin_release_v1_admin_engine_workspaces_tenants__tenant_id__numbers__number_id__release_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Number Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminReleaseIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminReleasedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Release a voice-platform number for good \u2014 no refund of the month",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/offboard": {
-      "post": {
-        "description": "Releases the workspace's numbers (permanent, no refund of the month), deletes its agents and deletes the customer. Refused unless the account is closed. While a rented number there is still held (D-860) nothing is done; the hold's release queues the offboarding again.",
-        "operationId": "offboard_again_v1_admin_engine_workspaces_tenants__tenant_id__offboard_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantWorkspaceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Run this closed client's workspace offboarding again",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/engine-workspaces/tenants/{tenant_id}/provision": {
-      "post": {
-        "operationId": "provision_again_v1_admin_engine_workspaces_tenants__tenant_id__provision_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantWorkspaceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Provision this client's own voice workspace again (after a plan upgrade or a fix)",
         "tags": [
           "admin"
         ],
@@ -86981,7 +83504,7 @@
     },
     "/v1/admin/numbers/accounts": {
       "get": {
-        "description": "Every voice platform this deployment holds a key for that keeps all clients' numbers in one account, the one in use first: a client is given its number on the next platform before a switch to it. Reads nothing from any platform. Empty where numbers are rented in each client's own workspace.",
+        "description": "Every voice platform this deployment holds a key for, the one in use first: a client is given its number on the next platform before a switch to it. Reads nothing from any platform.",
         "operationId": "read_number_accounts_v1_admin_numbers_accounts_get",
         "responses": {
           "200": {
@@ -87194,35 +83717,6 @@
         "x-calevate-permission": "admin:tenants"
       }
     },
-    "/v1/admin/numbers/engine/business-details": {
-      "get": {
-        "description": "Read live from the voice platform on every request. Read-only: the details are sent in the platform's own console.",
-        "operationId": "engine_business_details_v1_admin_numbers_engine_business_details_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BusinessDetailsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "The voice platform's business-details application status",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
     "/v1/admin/numbers/tenants/{tenant_id}": {
       "get": {
         "description": "Read under the tenant's own RLS, so one client's numbers is exactly what comes back.\n\nTHE LIMIT IS IN THE QUERY, not applied to a full result in Python: a client with a\nthousand numbers is not a realistic account, but \"not realistic\" is not a bound, and a\ntrim after the fact still pays for the read (`check_list_bounds`'s whole subject).\nReleased numbers are INCLUDED \u2014 a closed month's cost still refers to them, and an\noperator asking \"what have we paid for this client\" needs the ones we gave back.\n\n**AND IT RECORDS THE READ** (SEC-COMP \u00a75, D-482 L-1). This is an admin-realm GET of one\nclient's tenant-scoped rows OUTSIDE impersonation, which is exactly the shape that has\nto leave a trail: a client's telephone numbers are their business data, and \"who looked\nat this account and when\" is not answerable afterwards unless the read says so itself.\nWritten LATE, in the same transaction, so the row and the read commit together.",
@@ -87347,114 +83841,6 @@
         "x-calevate-permission": "admin:tenants"
       }
     },
-    "/v1/admin/numbers/tenants/{tenant_id}/engine": {
-      "get": {
-        "description": "On a voice platform where numbers are rented and pointed at agents only in its own console, lists what the platform holds that this client's agents answer or that nobody answers yet, this client's published agents with the id the console shows, and the console steps. Read-only. On any other platform it says so and reads nothing.",
-        "operationId": "tenant_engine_numbers_v1_admin_numbers_tenants__tenant_id__engine_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineNumbersOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Numbers held at the voice platform's own console, and how to attach one",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/numbers/tenants/{tenant_id}/engine/record": {
-      "post": {
-        "description": "For a number rented in the voice platform's own console. Refused with `engine_number_not_held` when the platform does not hold it, `engine_number_answered_by_other_client` when another client's agent answers it, `number_taken` when it is already recorded. A rented number recorded while no monthly price is attested comes back `awaiting_price` and is charged from its next renewal once one is. A rented number's first month is collected now and it renews monthly from today. A number Calevate's own test calls ring from (the shared free-trial number, the forwarding test's second number) is taken off that use first, so free trials place no test call until another is set; refused with `trial_call_on_number` while a test call is on it.",
-        "operationId": "record_tenant_engine_number_v1_admin_numbers_tenants__tenant_id__engine_record_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordEngineNumberIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordedEngineNumberOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Record a number the voice platform holds for this client, price it, attach it",
-        "tags": [
-          "admin"
-        ],
-        "x-calevate-permission": "admin:tenants"
-      }
-    },
     "/v1/admin/numbers/tenants/{tenant_id}/{number_id}/engine-ref": {
       "post": {
         "description": "Records the identifier the voice platform uses for a number the client brought on their own operator account, which is the one fact that lets an agent be set to answer it. Without it every publish of the agent answering this number reports success and the phone does not ring. If the number is attached to a live agent, the routing happens in this request rather than waiting for the next publish; the counts say what the voice platform was told. Needs `X-Confirm-Action: set_engine_ref:<tenant_id>:<number_id>` and a fresh second factor.",
@@ -87534,7 +83920,7 @@
     },
     "/v1/admin/numbers/tenants/{tenant_id}/{number_id}/release": {
       "post": {
-        "description": "Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name \u2014 they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it. Refused with `number_is_the_last_that_answers` unless the confirmation is `give_up_last_number:<tenant_id>:<number_id>`.",
+        "description": "Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name \u2014 they cancel that with their own operator. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it. Refused with `number_is_the_last_that_answers` unless the confirmation is `give_up_last_number:<tenant_id>:<number_id>`.",
         "operationId": "release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post",
         "parameters": [
           {
@@ -88089,7 +84475,7 @@
     },
     "/v1/admin/organizations/{org_id}/call-lines": {
       "get": {
-        "description": "How many calls this client may have at once. `null` is Calevate's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. A paying client's own voice workspace is capped at it; a free trial's calls are counted by our dial gate, which refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it, at once when the cap is ours and once the client's own workspace reads it back otherwise (`engine_state`).",
+        "description": "How many calls this client may have at once. `null` is Calevate's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.",
         "operationId": "admin_get_call_lines_v1_admin_organizations__org_id__call_lines_get",
         "parameters": [
           {
@@ -88128,7 +84514,7 @@
         "x-calevate-permission": "admin:tenants"
       },
       "put": {
-        "description": "How many calls this client may have at once. `null` is Calevate's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. A paying client's own voice workspace is capped at it; a free trial's calls are counted by our dial gate, which refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it, at once when the cap is ours and once the client's own workspace reads it back otherwise (`engine_state`).",
+        "description": "How many calls this client may have at once. `null` is Calevate's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.",
         "operationId": "admin_set_call_lines_v1_admin_organizations__org_id__call_lines_put",
         "parameters": [
           {
@@ -90097,7 +86483,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/reply-length": {
       "get": {
-        "description": "The longest reply this agent may give, in tokens (100-800). A reply that reaches it is cut off where it stands. `max_reply_tokens` null inherits the console's `thinnest_reply_length`, which `default` reports.",
+        "description": "The longest reply this agent may give, in tokens (100-800). A reply that reaches it is cut off where it stands. `max_reply_tokens` null inherits the console's `call_reply_length`, which `default` reports.",
         "operationId": "admin_get_reply_length_v1_admin_tenants__tenant_id__agents__agent_id__reply_length_get",
         "parameters": [
           {
@@ -90146,7 +86532,7 @@
         "x-calevate-permission": "admin:tenants"
       },
       "patch": {
-        "description": "The longest reply this agent may give, in tokens (100-800). A reply that reaches it is cut off where it stands. `max_reply_tokens` null inherits the console's `thinnest_reply_length`, which `default` reports.",
+        "description": "The longest reply this agent may give, in tokens (100-800). A reply that reaches it is cut off where it stands. `max_reply_tokens` null inherits the console's `call_reply_length`, which `default` reports.",
         "operationId": "admin_set_reply_length_v1_admin_tenants__tenant_id__agents__agent_id__reply_length_patch",
         "parameters": [
           {
@@ -90479,7 +86865,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/voice-tuning/preview": {
       "post": {
-        "description": "Speaks one short line in the agent's Studio voice with the settings sent (the saved ones are not read), on our voice key, which the provider charges per character. Refused while the agent's voice is not a Studio one, or while no workspace runs Studio.",
+        "description": "Speaks one short line in the agent's Studio voice with the settings sent (the saved ones are not read), on our voice key, which the provider charges per character. Refused while the agent's voice is not a Studio one, or while our Studio key is not installed.",
         "operationId": "admin_preview_voice_tuning_v1_admin_tenants__tenant_id__agents__agent_id__voice_tuning_preview_post",
         "parameters": [
           {
@@ -94260,7 +90646,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/numbers": {
       "post": {
-        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held on the voice platform (`provider: thinnest`) must be on the platform's own list (`engine_number_not_held`), may not be another client's line (`engine_number_answered_by_other_client`), and a rented one is priced from the attested monthly rate with its first month collected.",
+        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected.",
         "operationId": "provision_number_v1_admin_tenants__tenant_id__numbers_post",
         "parameters": [
           {
@@ -95599,7 +91985,7 @@
     },
     "/v1/agents/engine-catalogue": {
       "get": {
-        "description": "On a voice platform that hosts its own voices: the voices an operator added and enabled, each with its rung (Clear or Studio), a language note, whether a preview can be played, and whether it can be chosen right now. To an operator, the platform's own models that can answer a call on our plan, with their recorded band; a client is sent no models. With `agent_id`, that agent's own voice is listed too when it is no longer on offer, with `standing` `kept` or `unavailable`, so the picker can show it selected. On any other platform `available` is false and the voice picker at `/v1/agents/voices` is the one to read.",
+        "description": "On a voice platform that hosts its own voices: the voices an operator added and enabled, each with its rung (Clear or Studio), a language note, whether a preview can be played, and whether it can be chosen right now. To an operator, the Google models of our key an agent may answer with; a client is sent no models. With `agent_id`, that agent's own voice is listed too when it is no longer on offer, with `standing` `kept` or `unavailable`, so the picker can show it selected. On any other platform `available` is false and the voice picker at `/v1/agents/voices` is the one to read.",
         "operationId": "engine_catalogue_v1_agents_engine_catalogue_get",
         "parameters": [
           {
@@ -95638,7 +92024,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The voices an agent may be put on, and the platform's models, with availability",
+        "summary": "The voices an agent may be put on, and our models, with availability",
         "tags": [
           "agents"
         ],
@@ -97410,46 +93796,6 @@
         "summary": "The inbound lines and open campaigns that speak in this agent's voice",
         "tags": [
           "agents"
-        ],
-        "x-calevate-permission": "agents:read"
-      }
-    },
-    "/v1/agents/{agent_id}/known-facts": {
-      "get": {
-        "operationId": "known_facts_v1_agents__agent_id__known_facts_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KnownFactsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "What this agent knows by heart and what it looks up when asked",
-        "tags": [
-          "teach"
         ],
         "x-calevate-permission": "agents:read"
       }
@@ -103147,7 +99493,7 @@
     },
     "/v1/call-lines/self-serve": {
       "post": {
-        "description": "Applied at once when it is within four and the platform's shared ceiling has room; otherwise it becomes a request our team answers (`outcome: queued`). Refused on a free trial (`call_lines_self_serve_on_trial`) and while a change is still being applied (`call_lines_self_serve_being_applied`).",
+        "description": "Applied at once when it is within four and the platform's shared ceiling has room; otherwise it becomes a request our team answers (`outcome: queued`). Refused on a free trial (`call_lines_self_serve_on_trial`).",
         "operationId": "add_call_lines_self_serve_v1_call_lines_self_serve_post",
         "requestBody": {
           "content": {
@@ -105996,20 +102342,6 @@
             },
             "description": "Successful Response"
           },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
-          },
           "default": {
             "content": {
               "application/problem+json": {}
@@ -107203,7 +103535,7 @@
         "x-calevate-permission": "leads:dispatch"
       },
       "post": {
-        "description": "Record a one-time start.\n\n`leads:dispatch`, the same permission as `POST /launch`, because this IS a launch \u2014\none with a delay on it. Anything weaker would be a way to cause dialling without the\nauthority to dial.\n\n**No compliance gate here, and that is the design, not an omission.** The gate runs\ninside `launch_campaign` when the dispatch tick fires this schedule (hard rule 5,\n`campaigns/scheduling.py` decision 2): a campaign scheduled on Friday and started on\nMonday may have crossed a DNC addition, a spend cap, a KYC expiry or the platform\nhalt in between, so a gate at THIS moment would prove nothing about the moment that\nmatters. `GET /launch-check` remains available and answers \"would it launch right\nnow\" for a scheduled campaign exactly as for a draft.\n\n**No engine agent here either** (D-1010): it takes one of the workspace's few slots, so\nit is made when the start fires (`scheduling.claim_slot_at_start`). What can be refused\nwithout making it is refused now (`engine_agent.check_before_schedule`).\n\nAudited: \"who told this campaign to start dialling, and when for\" is the same\nquestion `campaign.launched` exists to answer.",
+        "description": "Record a one-time start.\n\n`leads:dispatch`, the same permission as `POST /launch`, because this IS a launch \u2014\none with a delay on it. Anything weaker would be a way to cause dialling without the\nauthority to dial.\n\n**No compliance gate here, and that is the design, not an omission.** The gate runs\ninside `launch_campaign` when the dispatch tick fires this schedule (hard rule 5,\n`campaigns/scheduling.py` decision 2): a campaign scheduled on Friday and started on\nMonday may have crossed a DNC addition, a spend cap, a KYC expiry or the platform\nhalt in between, so a gate at THIS moment would prove nothing about the moment that\nmatters. `GET /launch-check` remains available and answers \"would it launch right\nnow\" for a scheduled campaign exactly as for a draft.\n\n**No engine agent here either** (D-1010): it is made when the start fires\n(`scheduling.claim_slot_at_start`). What can be refused\nwithout making it is refused now (`engine_agent.check_before_schedule`).\n\nAudited: \"who told this campaign to start dialling, and when for\" is the same\nquestion `campaign.launched` exists to answer.",
         "operationId": "schedule_v1_campaigns__campaign_id__schedule_post",
         "parameters": [
           {
@@ -108433,20 +104765,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
           },
           "default": {
             "content": {
@@ -109975,7 +106293,7 @@
     },
     "/v1/compliance/remembered-callers/{call_id}/forget": {
       "post": {
-        "description": "Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false where the platform keeps a memory of past conversations we cannot clear.",
+        "description": "Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person, which is everything an agent is told of them.",
         "operationId": "forget_caller_v1_compliance_remembered_callers__call_id__forget_post",
         "parameters": [
           {
@@ -114196,7 +110514,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The go-live guide after the first payment: the agents' move and the next steps",
+        "summary": "The go-live guide after the first payment: the next steps",
         "tags": [
           "go-live"
         ],
@@ -115559,20 +111877,6 @@
             },
             "description": "Successful Response"
           },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
-          },
           "default": {
             "content": {
               "application/problem+json": {}
@@ -115763,20 +112067,6 @@
             },
             "description": "Successful Response"
           },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
-          },
           "default": {
             "content": {
               "application/problem+json": {}
@@ -115879,20 +112169,6 @@
           },
           "409": {
             "description": "The script changed since the editor opened it"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
           },
           "default": {
             "content": {
@@ -116053,20 +112329,6 @@
           "409": {
             "description": "The draft is not the one ready now"
           },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
-          },
           "default": {
             "content": {
               "application/problem+json": {}
@@ -116159,20 +112421,6 @@
           },
           "409": {
             "description": "Nothing to put back, or the script changed since"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
           },
           "default": {
             "content": {
@@ -116316,20 +112564,6 @@
           },
           "409": {
             "description": "That version is the script now, or it changed since"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
           },
           "default": {
             "content": {
@@ -116519,20 +112753,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/EngineAgentAllowanceFull"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "RFC 9457 problem+json"
           },
           "default": {
             "content": {
@@ -122327,23 +118547,6 @@
               ],
               "title": "Pattern"
             }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^[0-9]{1,9}$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
           }
         ],
         "responses": {
@@ -122364,40 +118567,11 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Numbers this account could buy, a page at a time, at its monthly price",
+        "summary": "Numbers this account could buy, at its monthly price",
         "tags": [
           "campaigns"
         ],
         "x-calevate-permission": "org:read"
-      }
-    },
-    "/v1/numbers/own/business-details": {
-      "post": {
-        "description": "Sends the business's verified legal name, GST status and certificate, as recorded under Verify your business, for approval for phone numbers. Refused with `business_details_kyc_not_verified` until the business is verified. Approval usually takes a few minutes; read it from the status.",
-        "operationId": "send_business_details_v1_numbers_own_business_details_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BusinessDetailsSentOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Send the verified business details for phone numbers (again, after a rejection)",
-        "tags": [
-          "campaigns"
-        ],
-        "x-calevate-permission": "org:manage"
       }
     },
     "/v1/numbers/own/cities": {
@@ -123078,35 +119252,6 @@
         "x-calevate-permission": "platform:config"
       }
     },
-    "/v1/ops/config-sources/thinnest-workspace": {
-      "get": {
-        "description": "Calls ThinnestAI's `GET /workspace` without a workspace header, which answers with the workspace the API key belongs to. Refused with the vendor's problem when no ThinnestAI key is installed or ThinnestAI cannot be reached.",
-        "operationId": "read_thinnest_workspace_v1_ops_config_sources_thinnest_workspace_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ThinnestWorkspaceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Our own ThinnestAI workspace, read live from ThinnestAI",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "platform:config"
-      }
-    },
     "/v1/ops/config/{key}": {
       "delete": {
         "description": "Deletes the stored row so the value falls back to the environment, or to the code default when the environment does not set it. Requires `X-Confirm-Action: revert_config:<key>` \u2014 a DIFFERENT string from setting it, because reverting puts a value nobody has looked at recently back into force.",
@@ -123326,7 +119471,7 @@
     },
     "/v1/ops/cost-attestations/{subject}": {
       "post": {
-        "description": "Records one cost input as a NEW effective-dated row: the voice platform's wallet top-up fee or the payment gateway's fee on a client's top-up, in PERCENT, or the monthly rent of a number rented in the voice platform's console, in rupees. Requires `X-Confirm-Action: attest_cost:<subject>`. Rows already metered are not re-priced.",
+        "description": "Records one cost input as a NEW effective-dated row: the payment gateway's fee on a client's top-up, in PERCENT, or the monthly rent of a number rented at an engine or its carrier, in rupees. Requires `X-Confirm-Action: attest_cost:<subject>`. Rows already metered are not re-priced.",
         "operationId": "attest_cost_input_v1_ops_cost_attestations__subject__post",
         "parameters": [
           {
@@ -123805,7 +119950,7 @@
     },
     "/v1/ops/engine-minute-prices/{engine}/{rate_key}": {
       "post": {
-        "description": "Records the voice platform's posted rate per billed minute, before its wallet top-up fee, as a NEW effective-dated row. On an engine that runs on our own keys the figure is what a minute of that rung costs us across its vendors, which `published_parts` lists. We add the attested fee when metering (each row's `topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. Until a rate exists, minutes on it are not offered and any that run are metered with no cost and alarmed.",
+        "description": "Records what a billed minute of that rung costs us across its vendors, which `published_parts` lists, as a NEW effective-dated row. It is the figure metered. Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. Until a rate exists, minutes on it are not offered and any that run are metered with no cost and alarmed.",
         "operationId": "attest_engine_minute_v1_ops_engine_minute_prices__engine___rate_key__post",
         "parameters": [
           {
@@ -123882,113 +120027,6 @@
         "x-calevate-permission": "platform:config"
       }
     },
-    "/v1/ops/engine-model-bands": {
-      "get": {
-        "operationId": "list_engine_model_bands_v1_ops_engine_model_bands_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineModelBandsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Every engine model that can answer a call, with its recorded per-minute band",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
-    "/v1/ops/engine-model-bands/{engine}/{model_id}": {
-      "post": {
-        "description": "Records the band the voice platform's console shows for one of its models as a NEW row; the newest row is in force. `none`: the model is included in the per-minute price and may be offered. `premium`: the model lifts a call to a dearer band, so it is a paid model and is never offered (Calevate offers only models included in the per-minute price). Requires `X-Confirm-Action: record_engine_model_band:<engine>:<model_id>`. Only a model the platform lists as able to answer a call on our plan can be recorded.",
-        "operationId": "record_engine_model_band_route_v1_ops_engine_model_bands__engine___model_id__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "engine",
-            "required": true,
-            "schema": {
-              "maxLength": 32,
-              "pattern": "^[a-z][a-z0-9_-]*$",
-              "title": "Engine",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "model_id",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-              "title": "Model Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EngineModelBandIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineModelBandOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Record one engine model's per-minute band (step-up confirmed, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
     "/v1/ops/engine-setup/{engine}/agents": {
       "get": {
         "operationId": "agents_on_engine_v1_ops_engine_setup__engine__agents_get",
@@ -124000,7 +120038,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124044,7 +120081,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124116,7 +120152,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124178,7 +120213,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124224,7 +120258,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124285,7 +120318,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124330,7 +120362,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124374,7 +120405,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124429,7 +120459,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124474,7 +120503,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -124698,7 +120726,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -126926,53 +122953,6 @@
         "x-calevate-permission": "platform:config"
       }
     },
-    "/v1/ops/trial-number/line": {
-      "post": {
-        "description": "Makes (or repairs) the one agent in our developer workspace that never answers and speaks the trial line's message, and makes it the shared number's line. Idempotent; the daily number sweep does the same.",
-        "operationId": "set_up_trial_line_v1_ops_trial_number_line_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrialLineOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Set up what a caller ringing the shared trial number back hears",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "platform:config"
-      }
-    },
     "/v1/ops/tts-prices/plan-fees": {
       "get": {
         "description": "For one IST billing month (`month=YYYY-MM`, default the current month), lists every voice vendor billed as a monthly plan with the attestation live now for that month, or null when none is recorded, and this tree's own reference figure for the form's pre-fill. It resolves exactly as the spend board does: the month selects the subject and the attestation live now is the one shown.",
@@ -127605,51 +123585,6 @@
           "ops"
         ],
         "x-calevate-permission": "ops:manage"
-      },
-      "post": {
-        "description": "Makes our comparison workspace on the voice platform if it does not exist, installs `sarvam_voice_api_key` there and switches it on for the voice only, then reads it back. It holds no agents. Our main workspace and every client workspace are left as they are. Idempotent. Requires `X-Confirm-Action: set_up_sarvam_voices`.",
-        "operationId": "post_setup_v1_ops_voice_comparison_setup_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VoiceComparisonSetupOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Set up Sarvam voices for the comparison (step-up, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
       }
     },
     "/v1/ops/voice-comparison/trials/{trial_id}": {
@@ -127765,7 +123700,7 @@
     },
     "/v1/ops/voice-comparison/voices": {
       "get": {
-        "description": "Cartesia: the Studio voices added under Voices. Sarvam: the voices our Sarvam key reaches, as the voice platform lists them in the comparison workspace.",
+        "description": "Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.",
         "operationId": "get_voices_v1_ops_voice_comparison_voices_get",
         "responses": {
           "200": {
@@ -127916,132 +123851,9 @@
         "x-calevate-permission": "ops:manage"
       }
     },
-    "/v1/ops/voices/clones": {
-      "delete": {
-        "description": "Deletes the clone on the voice platform, which forgets it everywhere and moves every agent on it, in our workspace and in every client's, to a standard voice; it cannot be undone. Refused with `voice_clone_in_use` while any agent of any client, published or not, is on it, unless `confirm=true`. Requires `X-Confirm-Action: delete_voice_clone:<voice_id>`.",
-        "operationId": "delete_clone_v1_ops_voices_clones_delete",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "voice_id",
-            "required": true,
-            "schema": {
-              "maxLength": 255,
-              "minLength": 1,
-              "title": "Voice Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "confirm",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Confirm",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteCloneOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Delete one of our cloned voices (step-up confirmed, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      },
-      "post": {
-        "description": "Sends a 5-30 second recording (WAV, MP3, M4A or WebM, at most 2 MB, the API's request limit) to the voice platform to clone. Both consents are the operator's own attestations and are recorded with who gave them and when. The clone is saved ADDED and DISABLED, with the platform's preview stored here. Requires `X-Confirm-Action: clone_voice`.",
-        "operationId": "create_clone_v1_ops_voices_clones_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_create_clone_v1_ops_voices_clones_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CloneOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Clone a voice from a recording (step-up confirmed, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
     "/v1/ops/voices/hosted": {
       "get": {
-        "description": "On a voice platform that hosts its own voices: by default the voices an operator added; `?scope=all` adds every voice the last sync read, in every band the platform lists, with `band` and `sold`. Only ADDED and ENABLED voices in a sold band are offered to clients; `plan_note` says why when the platform lists none in the band we sell. `available` is false on a platform whose voices come from Calevate's own catalogue.",
+        "description": "On a voice platform that hosts its own voices: by default the voices an operator added; `?scope=all` adds every voice the last sync read, in every band the platform lists, with `band` and `sold`. Only ADDED and ENABLED voices in a sold band are offered to clients. `available` is false on a platform whose voices come from Calevate's own catalogue.",
         "operationId": "list_hosted_v1_ops_voices_hosted_get",
         "parameters": [
           {
@@ -128121,7 +123933,7 @@
         "x-calevate-permission": "ops:manage"
       },
       "post": {
-        "description": "Marks a voice the last sync read as ADDED. It arrives disabled, so a client cannot choose it until it is enabled; give it a preview first. Only a voice in a band we sell (the platform's band sold as Clear, or a Studio voice of our own key) can be added: any other is refused with `voice_band_not_sold`. Idempotent.",
+        "description": "Marks a voice the last sync read as ADDED. It arrives disabled, so a client cannot choose it until it is enabled; give it a preview first. Only a voice in a band we sell (the platform's band sold as Clear, or a Studio voice of our own key) can be added: any other is refused with `voice_not_sold`. Idempotent.",
         "operationId": "add_hosted_v1_ops_voices_hosted_post",
         "requestBody": {
           "content": {
@@ -128507,7 +124319,7 @@
     },
     "/v1/ops/voices/hosted/preview/fetch": {
       "post": {
-        "description": "For a Studio voice, the platform speaks one line on our voice key (charged per character by the provider; `text` at most 200 characters). For one of our clones, the platform's preview is fetched. A platform voice with no sample is refused: upload one instead.",
+        "description": "The voice's provider speaks one line on our own key (charged per character by the provider; `text` at most 200 characters), and the clip is stored as its preview.",
         "operationId": "fetch_preview_v1_ops_voices_hosted_preview_fetch_post",
         "requestBody": {
           "content": {
@@ -128537,7 +124349,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Store the voice platform's own preview of one hosted voice (audited)",
+        "summary": "Speak and store a preview of one hosted voice (audited)",
         "tags": [
           "ops"
         ],
@@ -128604,7 +124416,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Whether agents can answer on our own model, and which client workspaces do",
+        "summary": "Whether agents can answer on our own model",
         "tags": [
           "ops"
         ],
@@ -128666,113 +124478,9 @@
         "x-calevate-permission": "ops:manage"
       }
     },
-    "/v1/ops/voices/own-model/developer": {
-      "post": {
-        "description": "Installs our Google key in our developer workspace, where free-trial agents live (D-834), unless a checked one of its own is there; when its own keys are off, every agent that would follow them is confirmed off first and they are switched on with `llm`; a default scope already set is kept. Then reads it back and records the answer, which the switch-on of our own model requires. Idempotent. Requires `X-Confirm-Action: enable_own_model_developer`.",
-        "operationId": "enable_own_model_developer_v1_ops_voices_own_model_developer_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OwnModelOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Install our Google key in our developer workspace (step-up)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
-    "/v1/ops/voices/own-model/enable": {
-      "post": {
-        "description": "Installs our Google key in the named paying client's own workspace and switches its own keys on there when they are off, every agent that would follow them confirmed off first, then reads it back; the same idempotent steps a publish on our model runs. Requires `X-Confirm-Action: enable_own_model_workspace`.",
-        "operationId": "enable_own_model_workspace_v1_ops_voices_own_model_enable_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OwnModelEnableIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OwnModelOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Install our Google key in one client's own workspace (step-up)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
     "/v1/ops/voices/refresh": {
       "post": {
-        "description": "Reads the voice platform account's own TTS voice list into the cache the admin console's Voices page is built from. Use it after importing or cloning a voice with your TTS vendor, or after adding one with Add Voice \u2014 the hourly job would otherwise take up to an hour to notice. Where the voice platform keeps no catalogue of its own there is nothing to re-read, and the returned note says so. A NEWLY SEEN VOICE ARRIVES DISABLED and has to be enabled on that page before anybody can be put on it (D-588), so this alone changes what nobody may choose. It changes no agent and no call either: an agent already speaking a voice keeps speaking it whatever this returns. A sync that reads nothing is refused rather than applied, so a bad credential cannot empty the catalogue. On a platform that hosts its own voices every band it lists is cached, `bands` counts them, and the note says so plainly when none is in the band sold as Clear.",
+        "description": "Reads the voice platform account's own TTS voice list into the cache the admin console's Voices page is built from. Use it after importing or cloning a voice with your TTS vendor, or after adding one with Add Voice \u2014 the hourly job would otherwise take up to an hour to notice. Where the voice platform keeps no catalogue of its own there is nothing to re-read, and the returned note says so. A NEWLY SEEN VOICE ARRIVES DISABLED and has to be enabled on that page before anybody can be put on it (D-588), so this alone changes what nobody may choose. It changes no agent and no call either: an agent already speaking a voice keeps speaking it whatever this returns. A sync that reads nothing is refused rather than applied, so a bad credential cannot empty the catalogue.",
         "operationId": "refresh_voice_catalogue_route_v1_ops_voices_refresh_post",
         "responses": {
           "200": {
@@ -128820,64 +124528,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Whether Studio voices are ready, and which client workspaces run them",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
-    "/v1/ops/voices/studio-voices/enable": {
-      "post": {
-        "description": "Switches our Cartesia key on, for the voice only, in the developer workspace, where free-trial agents publish Studio voices: every published agent not on a Studio voice that would follow the switch is set to stay off and read back first, then the key, the switch and a read-back. With `tenant_id`, also switches Studio on in that paying client's own workspace the same way. Then re-reads the voices. Idempotent. Requires `X-Confirm-Action: enable_studio_voices`.",
-        "operationId": "enable_studio_v1_ops_voices_studio_voices_enable_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StudioEnableIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StudioVoicesOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Studio ready: switch our Cartesia key on in our developer workspace (step-up)",
+        "summary": "Whether Studio voices can be sold",
         "tags": [
           "ops"
         ],
