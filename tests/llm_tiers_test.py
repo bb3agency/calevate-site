@@ -9,7 +9,7 @@ What is pinned here, without a database:
 3. The surcharge follows the RESOLVED model, through the same predicate billing uses.
 4. A stored model reads as the tier pointed at it, else as its price class; re-choosing the
    tier an account already reads as keeps its model.
-5. The engine catalogue's opaque ids round-trip, and models show their own names.
+5. A model's client token is opaque and maps back to our model choice.
 """
 
 from __future__ import annotations
@@ -25,18 +25,18 @@ from apps.api.agents.llm_tiers import (
     client_model_label,
     client_model_labels,
     cost_tier,
-    engine_model_for_token,
+    engine_model_from_client,
     engine_model_token,
     resolve_tier_choice,
     tier_model,
     tier_of_model,
 )
+from apps.api.agents.own_model import own_model_choice_id
 from apps.api.billing.rates import BASE_RATE_LLM_MODEL, is_surchargeable_llm_model
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
-from apps.api.engine.catalogue import CatalogueModel, EngineCatalogue
 from calevate_shared.config import Settings
-from calevate_shared.engine import LLM_MODELS, PLATFORM_DEFAULT_LLM_MODEL
+from calevate_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, PLATFORM_DEFAULT_LLM_MODEL
 
 
 def _offer(monkeypatch: pytest.MonkeyPatch, *models: str) -> None:
@@ -195,35 +195,23 @@ def test_client_labels_name_tiers_once_each(monkeypatch: pytest.MonkeyPatch) -> 
     assert client_model_label("sarvam-m", unclassified="Calevate") == "Calevate"
 
 
-# --- 5. the engine catalogue -----------------------------------------------------------------
+# --- 5. client tokens -------------------------------------------------------------------------
 
 
-def test_engine_tokens_are_opaque_stable_and_round_trip() -> None:
-    models = [
-        CatalogueModel(model_id="prana-voice", label="P", call_capable=True, plan_allows=True),
-        CatalogueModel(model_id="gpt-5-mini", label="G", call_capable=True, plan_allows=True),
-    ]
-    catalogue = EngineCatalogue(models=models, complete=True)
+def test_engine_tokens_are_opaque_stable_and_name_nothing() -> None:
     token = engine_model_token("gpt-5-mini")
     assert token == engine_model_token("gpt-5-mini")
     assert token.startswith("m_") and "gpt" not in token
-    assert engine_model_for_token(catalogue, token) == "gpt-5-mini"
-    assert engine_model_for_token(catalogue, engine_model_token("gone")) is None
 
 
-def test_no_tier_is_chosen_on_an_engine_that_runs_its_own_models() -> None:
-    """D-750 (founder, 11 Oct 2026): on ThinnestAI the model is included in the per-minute
-    price, so a tier choice would change nothing and is refused; clearing one still works."""
-    from tests.hosted_voice_fakes import HostingEngine, selected
-
-    assert llm_tiers.tiers_choosable()
-    with selected(HostingEngine()):
-        assert not llm_tiers.tiers_choosable()
-        with pytest.raises(ProblemError) as refused:
-            llm_tiers.resolve_tier_choice("plus", current_model=None, field="llm_tier")
-        assert llm_tiers.resolve_tier_choice(None, current_model="gpt-4o-mini", field="x") is None
-    assert refused.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
-    assert refused.value.detail == llm_tiers.TIER_INCLUDED_NOTE
+async def test_a_token_maps_back_to_our_model_choice_and_anything_else_passes_through() -> None:
+    model = sorted(GOOGLE_DIRECT_MODELS)[0]
+    choice = own_model_choice_id(model)
+    assert await engine_model_from_client(engine_model_token(choice)) == choice
+    unknown = engine_model_token("gone")
+    assert await engine_model_from_client(unknown) == unknown
+    assert await engine_model_from_client(choice) == choice
+    assert await engine_model_from_client(None) is None
 
 
 def test_no_tier_is_chosen_where_our_keys_run_the_call() -> None:
@@ -232,10 +220,19 @@ def test_no_tier_is_chosen_where_our_keys_run_the_call() -> None:
     from apps.api.engine.fake import FakeEngine
     from tests.hosted_voice_fakes import selected
 
+    assert llm_tiers.tiers_choosable()
     for name in ("bolna", "pipecat"):
         with selected(FakeEngine(name=name)):
             assert not llm_tiers.tiers_choosable()
             assert llm_tiers.model_chosen_on() == "engine"
+            with pytest.raises(ProblemError) as refused_tier:
+                llm_tiers.resolve_tier_choice("plus", current_model=None, field="llm_tier")
+            assert refused_tier.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
+            assert refused_tier.value.detail == llm_tiers.TIER_INCLUDED_NOTE
+            # Clearing an old choice stays allowed.
+            assert (
+                llm_tiers.resolve_tier_choice(None, current_model="gpt-4o-mini", field="x") is None
+            )
             # An operator's choice for a client changed no call either, and said it would.
             with pytest.raises(ProblemError) as refused:
                 llm_tiers.refuse_unused_account_model("gpt-4o-mini")

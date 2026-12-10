@@ -1,11 +1,11 @@
-"""`/healthz/ready` on `ENGINE=thinnest`: every key the engine cannot serve without.
+"""`/healthz/ready` on `ENGINE=bolna`: every key the engine cannot serve without.
 
-The engine's own credential (`THINNEST_API_KEY`) comes from the adapter through
+The engine's own credential (`BOLNA_API_KEY`) comes from the adapter through
 `missing_engine_credential_keys`; the public `WEBHOOK_BASE_URL`, the public
 `ENGINE_ACTIONS_BASE_URL` its in-call actions call, and `ENGINE_INTAKE_KEK` are deployment
-keys this engine adds. The intake key seals and opens each agent's webhook signing
-secret, so all three services report it: the api (seals at publish), the workers (open sealed
-deliveries) and voice-runtime (verifies every delivery).
+keys this engine adds. The intake key derives the secret in the address Bolna delivers to and
+opens sealed deliveries, so all three services report it: the api (derives it at publish), the
+workers (open sealed deliveries) and voice-runtime (verifies every delivery).
 """
 
 from __future__ import annotations
@@ -34,12 +34,14 @@ def _object_store_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
 def _settings(**overrides: Any) -> Settings:
     base: dict[str, Any] = {
         "app_env": "prod",
-        "engine": "thinnest",
+        "engine": "bolna",
         "database_url": "postgresql+psycopg://calevate_app:x@db.internal:5432/calevate",
         "redis_url": "redis://redis.internal:6379/0",
         "object_store_endpoint": "https://example.invalid",
         "object_store_bucket": "calevate-prod",
         "sarvam_api_key": "sk-sarvam",
+        "sarvam_voice_api_key": "sk-sarvam-voice",
+        "gemini_api_key": "g-key",
         "impersonation_grant_secret": "i" * 32,
         "audit_chain_secret": "a" * 32,
         "idempotency_scope_secret": "d" * 32,
@@ -47,7 +49,7 @@ def _settings(**overrides: Any) -> Settings:
         "email_provider": "resend",
         "resend_api_key": "re_test",
         "alerts_email": "ops@example.invalid",
-        "thinnest_api_key": "ta_live_test",
+        "bolna_api_key": "bn-test",
         "webhook_base_url": "https://hooks.example.com",
         "engine_intake_kek": _GOOD_KEK,
         "engine_actions_base_url": "https://api.example.com",
@@ -56,14 +58,14 @@ def _settings(**overrides: Any) -> Settings:
     return Settings(_env_file=None, **base)  # type: ignore[arg-type]
 
 
-def test_a_fully_configured_thinnest_deployment_is_ready() -> None:
+def test_a_fully_configured_bolna_deployment_is_ready() -> None:
     cfg = _settings()
     assert runtime_config_missing_keys(cfg) == []
     assert webhook_receiver_missing_keys(cfg) == []
 
 
 def test_the_api_key_is_reported_when_absent() -> None:
-    assert "THINNEST_API_KEY" in runtime_config_missing_keys(_settings(thinnest_api_key=None))
+    assert "BOLNA_API_KEY" in runtime_config_missing_keys(_settings(bolna_api_key=None))
 
 
 def test_a_private_callback_base_is_reported() -> None:

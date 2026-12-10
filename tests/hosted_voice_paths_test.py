@@ -1,6 +1,6 @@
-"""The edges of D-687/D-688 that are not the voice panel: a delivery keyed by the vendor's own
-call id at the receiver and read as it is by the worker, the drift sweep noticing a deleted
-clone and repairing an agent's own-voice-key switch, and the preview store.
+"""The edges of D-687/D-688 that are not the voice panel: a delivered document read as it is
+by the worker, the drift sweep noticing a deleted clone and repairing an agent's own-voice-key
+switch, and the preview store.
 """
 
 from __future__ import annotations
@@ -16,34 +16,16 @@ from apps.api.agents.reconciliation import DriftCandidate
 from apps.api.db.session import tenant_session
 from apps.workers import engine_delivery, engine_reconciliation, storage
 from calevate_shared.engine import ExecutionSnapshot
-from signed_intake import SIGNED_INTAKES, keyed_event
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
-
-INTAKE = SIGNED_INTAKES["thinnest"]
-
-
-# --- the receiver ------------------------------------------------------------------------
-
-
-def test_a_delivery_is_keyed_by_its_call_id_and_matched_on_the_agent() -> None:
-    payload = {
-        "id": "evt_1",
-        "event": "call.analysed",
-        "data": {"id": "out_1", "agent": {"id": "ag_9"}, "analysedAt": "T"},
-    }
-    keyed = keyed_event(INTAKE, payload, engine_agent_ref="ag_9")
-    assert not isinstance(keyed, str) and keyed.execution_id == "out_1"
-    assert keyed_event(INTAKE, payload, engine_agent_ref="ag_1") == "agent mismatch"
-
 
 # --- the worker reads a delivered document as it is --------------------------------------
 
 
 def test_the_worker_reads_a_delivered_document() -> None:
     class _Reads:
-        name = "thinnest"
+        name = "bolna"
 
         def snapshot_from_delivery(self, payload: dict[str, Any]) -> ExecutionSnapshot:
             return ExecutionSnapshot(
@@ -53,7 +35,7 @@ def test_the_worker_reads_a_delivered_document() -> None:
                 raw_status="completed",
                 terminal=True,
                 billable_ready=True,
-                engine="thinnest",
+                engine="bolna",
             )
 
     document = json.dumps({"data": {"id": "out_1"}}).encode()
@@ -135,7 +117,7 @@ async def test_the_drift_sweep_alarms_on_a_withdrawn_voice(
         engine_agent_ref="ag_1",
         drift_checked_at=None,
     )
-    await engine_reconciliation._reconcile_one("thinnest", candidate)
+    await engine_reconciliation._reconcile_one("bolna", candidate)
     assert ("engine_agent_voice_withdrawn" in raised) is withdrawn
 
 
@@ -189,7 +171,7 @@ async def test_the_drift_sweep_puts_an_agents_own_voice_key_switch_back(
     engine = HostingEngine()
     engine.own_voice_key["ag_1"] = not expected
     with selected(engine):
-        await engine_reconciliation._reconcile_one("thinnest", _candidate())
+        await engine_reconciliation._reconcile_one("bolna", _candidate())
     assert engine.own_voice_key["ag_1"] is expected
     assert raised == ["engine_agent_voice_key_repaired"]
 
@@ -210,7 +192,7 @@ async def test_a_switch_repair_the_platform_refuses_is_left_to_the_next_tick(
     engine.own_voice_key["ag_1"] = True
     engine.refuse_switch.add("ag_1")
     with selected(engine):
-        await engine_reconciliation._reconcile_one("thinnest", _candidate())
+        await engine_reconciliation._reconcile_one("bolna", _candidate())
     assert engine.own_voice_key["ag_1"] is True and raised == []
 
 
@@ -228,7 +210,7 @@ async def test_a_judged_switch_mismatch_is_not_applied_and_names_the_expectation
         engine_own_voice_key=False,
     )
     engine = HostingEngine()
-    held = AgentSnapshot(engine_agent_ref="ag_1", engine_own_voice_key=True, engine="thinnest")
+    held = AgentSnapshot(engine_agent_ref="ag_1", engine_own_voice_key=True, engine="bolna")
     unread = held.model_copy(update={"engine_own_voice_key": None})
     assert judge(engine, cfg, held).own_voice_key_applied is False
     assert judge(engine, cfg, unread).own_voice_key_applied is None

@@ -21,11 +21,13 @@ from __future__ import annotations
 
 import pytest
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.engine import (
     engine_capabilities,
     engine_lacks,
     require_capability,
 )
+from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.capabilities import (
     ENGINE_CAPABILITY_ABSENT,
     ENGINE_COMPLIANCE_FLOOR_ABSENT,
@@ -38,7 +40,6 @@ from apps.api.engine.fake import (
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
-from apps.api.engine.thinnest import ThinnestEngine
 from calevate_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     TRUTHFUL_ANSWER_MARKER,
@@ -74,7 +75,7 @@ def test_an_absent_capability_refuses_with_an_authored_code_and_names_itself() -
     And no vendor name reaches the client. Which engine we rent is our deployment detail;
     a client cannot act on it, and naming it in a problem body leaks an internal.
     """
-    error = engine_lacks("tts", engine="thinnest")
+    error = engine_lacks("tts", engine="bolna")
 
     assert isinstance(error, EngineCapabilityAbsentError)
     assert error.code == ENGINE_CAPABILITY_ABSENT
@@ -82,28 +83,23 @@ def test_an_absent_capability_refuses_with_an_authored_code_and_names_itself() -
     problem = error.as_problem()
     assert problem["type"].rsplit("/", 1)[-1] == ENGINE_CAPABILITY_ABSENT
     assert problem["remediation"], "a refusal with no remediation is a dead end"
-    assert "thinnest" not in str(problem).lower(), "the vendor name must not reach a client"
+    assert "bolna" not in str(problem).lower(), "the vendor name must not reach a client"
 
 
 async def test_an_engine_without_credentials_refuses_through_the_one_shared_builder(
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The deployment-level answer, derived from the adapter rather than from settings.
 
-    This is the state of a deployment that selected the engine and installed no key.
-
-    WHAT THIS TEST USED TO ASSERT, AND WHY IT MOVED (P2.6). It called
-    `engine_availability()` — a second deployment-level "can we reach the engine" answer
-    that **nothing in production ever called**, beside the one that is wired
-    (`missing_engine_credential_keys`, which readiness uses because it NAMES the
-    environment key an operator must set). Two answers to one question is a defect even
-    when both are correct, so the uncalled one is gone and this asserts the two facts that
-    are actually reachable: readiness names the key, and the vendor boundary refuses
-    through the ONE shared builder rather than a third hand-rolled ProblemError.
+    This is the state of a deployment that selected the engine and installed no key:
+    readiness names the environment key an operator must set
+    (`missing_engine_credential_keys`), and the vendor boundary refuses through the ONE
+    shared builder rather than a hand-rolled ProblemError.
     """
     from apps.api.core.errors import ProblemError
 
-    unconfigured = ThinnestEngine(api_key=None)
+    monkeypatch.setattr(get_settings(), "bolna_api_key", None)
+    unconfigured = BolnaEngine(api_key=None)
     assert unconfigured.holds_credentials() is False
     assert unconfigured.credential_env_keys, "readiness needs a key to name, not a verdict"
 
@@ -117,19 +113,19 @@ async def test_an_engine_without_credentials_refuses_through_the_one_shared_buil
     assert raised is not None, "an adapter with no credential must refuse at the boundary"
     problem = raised.as_problem()
     assert problem["type"].rsplit("/", 1)[-1] == "engine_not_configured"
-    assert "thinnest" not in str(problem).lower(), (
+    assert "bolna" not in str(problem).lower(), (
         "the vendor name reached a client — it belongs in the operator log, which is "
         "exactly what `engine_not_configured` takes its `reason` for"
     )
     # And it DID reach the operator log, naming which engine. The refusal a client sees
     # is deliberately identical across engines; the line an operator acts on is not.
     reasons = [getattr(r, "reason", None) for r in caplog.records]
-    assert f"{NO_CREDENTIALS_REASON}:thinnest" in reasons, reasons
+    assert f"{NO_CREDENTIALS_REASON}:bolna" in reasons, reasons
 
     # The capability answer survives the credential answer, and that is deliberate: an
-    # engine with a knowledge base and no API key still HAS a knowledge base. Collapsing
-    # the two would make "unconfigured" and "incapable" the same fact.
-    assert unconfigured.capabilities.knowledge_base is True
+    # engine that records audio and has no API key still records audio. Collapsing the two
+    # would make "unconfigured" and "incapable" the same fact.
+    assert unconfigured.capabilities.records_audio is True
 
 
 def test_the_capability_selector_answers_about_the_adapter_it_is_given() -> None:
@@ -139,7 +135,7 @@ def test_the_capability_selector_answers_about_the_adapter_it_is_given() -> None
     pass it, so the capability they check belongs to the adapter they are about to call.
     A selector that fetched its own would eventually check a different instance.
     """
-    assert engine_capabilities(ThinnestEngine(api_key=None)) == ThinnestEngine.capabilities
+    assert engine_capabilities(BolnaEngine(api_key=None)) == BolnaEngine.capabilities
     assert engine_capabilities(FakeEngine()).tts == "ours"
     assert (
         engine_capabilities(FakeEngine(capabilities=DICTATED_SPEECH_CAPABILITIES)).tts == "engine"
@@ -161,14 +157,11 @@ def test_every_engine_in_the_webhook_auth_table_is_an_engine_we_ship() -> None:
         "fake",
         "fake-restricted",
         "fake-deployed",
-        # D-678: the ThinnestAI control-plane adapter, which signs its deliveries.
-        "thinnest",
         # D-1097: neither vendor signs, so the secret in our own address proves a delivery.
         "bolna",
         "pipecat",
     }
     assert set(WEBHOOK_AUTH_BY_ENGINE) == shipped
-    assert WEBHOOK_AUTH_BY_ENGINE["thinnest"] == "hmac"
 
 
 # --- 3. agent hosting: the two homes hard rule 5 has (D-280..D-282) -------------

@@ -1,16 +1,15 @@
-"""An agent whose voice was chosen from the engine's own catalogue reads as having a voice.
+"""An agent whose voice was chosen from the hosted catalogue reads as having a voice.
 
-On ThinnestAI the voice picker saves `agents.engine_voice_id`, not `tts_voice`. The pending
-read used only `tts_voice`, so a chosen voice showed "None chosen" and the agent's checklist
-kept asking for one.
+The hosted-voice picker saves `agents.engine_voice_id`, not `tts_voice`, so the voice state
+must read that column, or a chosen voice shows "None chosen" and the agent's checklist keeps
+asking for one.
 """
 
 from __future__ import annotations
 
 import pytest
-from apps.api.agents.hosted_voices import sold_hosted_band
 from apps.api.agents.publishing import _AgentRow, _voice_state
-from apps.api.billing.engine_minutes import BYOK_VOICE_RATE_KEY
+from apps.api.billing.engine_minutes import BYOK_LLM_VOICE_RATE_KEY, CLEAR_RATE_KEY
 from apps.api.core.settings import get_settings
 
 
@@ -61,14 +60,14 @@ def test_a_published_engine_voice_carries_the_rung_its_route_is_metered_at(
 ) -> None:
     """The client panel prices the LIVE voice's rung, so the rung must come from the rate key
     the calls are metered at, not from the voice's provider (which an engine voice has none of)."""
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    published = {"status": "live", "engine_agent_ref": "ag_1"}
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    published = {"status": "live", "engine_agent_ref": "bolna:ag_1"}
 
     clear = _voice_state(
-        _row(**published, engine_voice_id="engine:anika", engine_rate_key=sold_hosted_band())
+        _row(**published, engine_voice_id="engine:sarvam-v3-anika", engine_rate_key=CLEAR_RATE_KEY)
     )
     studio = _voice_state(
-        _row(**published, engine_voice_id="byok:priya", engine_rate_key=BYOK_VOICE_RATE_KEY)
+        _row(**published, engine_voice_id="byok:priya", engine_rate_key=BYOK_LLM_VOICE_RATE_KEY)
     )
 
     assert clear.live is not None and clear.live.tier == "clear"
@@ -78,9 +77,9 @@ def test_a_published_engine_voice_carries_the_rung_its_route_is_metered_at(
 def test_an_unpublished_engine_voice_carries_the_rung_publish_would_stamp(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
 
-    clear = _voice_state(_row(engine_voice_id="engine:anika"))
+    clear = _voice_state(_row(engine_voice_id="engine:sarvam-v3-anika"))
     studio = _voice_state(_row(engine_voice_id="byok:priya"))
 
     assert clear.configured is not None and clear.configured.tier == "clear"
