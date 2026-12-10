@@ -16,7 +16,6 @@
  * It has no sources of its own: what Pip reads is added with the page's Add area, once.
  */
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -31,7 +30,6 @@ import {
   Skeleton,
   formatIST,
 } from "@/components/ui";
-import { problemOf } from "@/lib/api/client";
 import {
   useClearTrainingProposal,
   useCompanyTraining,

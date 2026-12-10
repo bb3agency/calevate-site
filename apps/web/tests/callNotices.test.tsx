@@ -1,9 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import CallNoticesPage from "@/app/c/[slug]/settings/call-notices/page";
 import type { Agent } from "@/lib/api/agents";
-import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
 
 import { problem, renderClientPage, type ApiCall } from "./harness";
 
