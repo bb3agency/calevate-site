@@ -756,22 +756,6 @@ async def count_hosted_voices(session: AsyncSession) -> int:
     )
 
 
-async def count_listed_bands(session: AsyncSession, *, engine: str) -> dict[HostedVoiceBand, int]:
-    """How many Clear voices `engine` still lists, per band: Sarvam's, which the engines on our
-    keys share."""
-    rows = await session.execute(
-        select(PlatformVoiceCatalogEntry.vendor_band, func.count())
-        .where(
-            PlatformVoiceCatalogEntry.tts_model == "engine",
-            PlatformVoiceCatalogEntry.provider == CLEAR_PROVIDER,
-            _listed_by(engine),
-            PlatformVoiceCatalogEntry.vendor_band.is_not(None),
-        )
-        .group_by(PlatformVoiceCatalogEntry.vendor_band)
-    )
-    return {cast(HostedVoiceBand, band): int(count) for band, count in rows.all()}
-
-
 async def read_hosted_voice(
     session: AsyncSession, voice_id: str, *, for_update: bool = False
 ) -> HostedVoiceRow:
@@ -1217,7 +1201,6 @@ __all__ = [
     "clone_offer_refusal",
     "consent_document_key",
     "count_hosted_voices",
-    "count_listed_bands",
     "dropped_voices",
     "hosted_refresh_note",
     "hosted_voice_id",

@@ -899,20 +899,6 @@ def thinking_lines(tags: Sequence[str]) -> tuple[str, ...]:
     return tuple(lines)
 
 
-#: How a filler's `use` marks it as a word that shows the agent is listening. The `use` text is
-#: what the founder reviews on Ops > Spoken style, so the mark is his; a dedicated flag in
-#: `spoken_style.json` would be the cleaner form and is his data change to make.
-LISTENING_USE: Final = "showing you are listening"
-
-
-def listening_lines(tag: str) -> tuple[str, ...]:
-    """The language's fillers whose `use` says they show the agent is listening: the words the
-    engine may say while a caller pauses mid-explanation (`voice.acknowledgementWords`)."""
-    style = style_for(tag)
-    fillers = style.fillers if style is not None else ()
-    return tuple(f.text for f in fillers if LISTENING_USE in f.use.lower())
-
-
 def trial_call_opening(
     tag: str | None, *, name: str, business: str, introduced: bool = False
 ) -> str | None:
@@ -1079,7 +1065,6 @@ __all__ = [
     "DEFAULT_EXAMPLES",
     "ENTRY_KINDS",
     "FILLERS_LEAD",
-    "LISTENING_USE",
     "NAME_CHECK_KEY",
     "OPENING_KEYS",
     "PACK_APPROVED",
@@ -1118,7 +1103,6 @@ __all__ = [
     "install_published",
     "language_pack",
     "languages",
-    "listening_lines",
     "merged_entries",
     "name_check_in",
     "native_reviewed",

@@ -170,6 +170,7 @@ UNWIRED_BASELINE: dict[str, str] = {
     "EngineAgentRoute.call_start_secret_kek_version": _D1124_REASON,
     "EngineAgentRoute.call_start_secret_nonce": _D1124_REASON,
     "EngineAgentRoute.facts_digest": _D1124_REASON,
+    "EngineAgentRoute.facts_kb_ref": _D1124_REASON,
     "EngineAgentRoute.kb_drift_checked_at": _D1124_REASON,
     "EngineAgentRoute.kb_drift_detected_at": _D1124_REASON,
     "EngineAgentRoute.kb_drift_state": _D1124_REASON,
