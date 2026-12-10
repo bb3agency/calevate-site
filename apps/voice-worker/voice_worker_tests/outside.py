@@ -17,7 +17,11 @@ Run alone: `python -m voice_worker_tests.outside 9000`.
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
+import os
 import sys
 import time
 import uuid
@@ -27,7 +31,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
-from urllib.parse import parse_qsl, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, unquote, urlsplit, urlunsplit
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -50,6 +54,25 @@ _EXOTEL_PARAMETERS_MAX = 256
 
 #: Where a call's audio goes: the address, and the parameters given back in the first message.
 Stream = tuple[str, dict[str, str]]
+
+
+def plivo_signed(url: str) -> dict[str, str]:
+    """Plivo's signature over a stream address it opens: HMAC-SHA256 under the account token of
+    the URL with its query sorted by name, a dot and the nonce, in Base64 (plivo-python
+    `plivo/utils/signature_v3.py`, read 10 Dec 2026). The token is the walk's own
+    (`scripts/walk_own_loop.py`)."""
+    token = os.environ.get("PLIVO_AUTH_TOKEN", "")
+    parts = urlsplit(url)
+    query = parse_qs(parts.query, keep_blank_values=True)
+    signed = urlunsplit((parts.scheme, parts.netloc, unquote(parts.path), "", ""))
+    if query:
+        signed += "?" + "&".join(f"{name}={query[name][0]}" for name in sorted(query))
+    nonce = uuid.uuid4().hex
+    made = hmac.new(token.encode(), f"{signed}.{nonce}".encode(), hashlib.sha256).digest()
+    return {
+        "X-Plivo-Signature-V3": base64.b64encode(made).decode(),
+        "X-Plivo-Signature-V3-Nonce": nonce,
+    }
 
 
 class OneAtATime(World):
@@ -221,6 +244,7 @@ class PhoneCompany:
             parameters=stream[1],
             caller=line.person if inbound else line.ours,
             called=line.ours if inbound else line.person,
+            headers=plivo_signed(stream[0]) if line.carrier == "plivo" else None,
         )
         try:
             await phone.connect()

@@ -73,6 +73,7 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, carrier, plus
 from apps.api.engine.own_stack import call_variables
+from apps.api.engine.plivo_signature import signed_by
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRejectedError,
@@ -125,6 +126,7 @@ LINE_BROKE_SAY: Final = (
 
 
 Refusal = Literal[
+    "carrier_unsigned",
     "claim_not_ours",
     "claim_expired",
     "call_unknown",
@@ -143,6 +145,10 @@ Refusal = Literal[
 ]
 #: Refusals that mean something of ours is wrong, with what to do about it.
 _ALARMED: Final[dict[Refusal, str]] = {
+    "carrier_unsigned": "a call's audio reached our own call server without Plivo's signature "
+    "over its address, or with one our Plivo Auth Token does not make. If nobody is probing the "
+    "call service, check that PLIVO_AUTH_TOKEN is a current token of the account and that "
+    "VOICE_WORKER_STREAM_URL is exactly the address Plivo is given",
     "claim_not_ours": "a call's audio arrived with an address we did not write. If nobody is "
     "probing the call service, ENGINE_INTAKE_KEK differs between voice-runtime and the api",
     "number_unknown": "a number reached our call service that no account holds. Point it away "
@@ -221,7 +227,36 @@ async def _note_refusal(refused: _RefusedError) -> None:
         )
 
 
+def _carrier_signed(request: OpenSession) -> bool:
+    """Did Plivo open this stream? Asked only where the loop could see Plivo's own request
+    (`OpenSession.carrier_signature`), and there it is required: our claim says which call the
+    address is for, this says the phone company is the one who used it. The address Plivo signs is
+    the one `call_claims.stream_address` wrote, so it is rebuilt from the same setting."""
+    signed = request.carrier_signature
+    if signed is None or request.carrier != "plivo":
+        return True
+    cfg = get_settings()
+    if not cfg.plivo_auth_token or not cfg.voice_worker_stream_url:
+        return False
+    url = f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/plivo"
+    url += f"?{signed.query}" if signed.query else ""
+    # V3 is made with the token of the account the call belongs to, Ma-V3 with the main
+    # account's; ours is the main account, which holds every number.
+    return any(
+        signed_by(
+            cfg.plivo_auth_token,
+            method="GET",
+            url=url,
+            nonce=signed.nonce,
+            presented=presented,
+        )
+        for presented in (signed.signature, signed.main_signature)
+    )
+
+
 async def _open(request: OpenSession) -> VoiceSession:
+    if not _carrier_signed(request):
+        raise _RefusedError("carrier_unsigned")
     claim = await _claim(request)
     if claim.engine_call_id:
         try:

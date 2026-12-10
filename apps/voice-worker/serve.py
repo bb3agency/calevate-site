@@ -213,6 +213,7 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
                 client,
                 on_arrived=arrived,
                 on_connected=connected,
+                sees_the_carrier=True,
             )
         finally:
             board.sockets -= 1

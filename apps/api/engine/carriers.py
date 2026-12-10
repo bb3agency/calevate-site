@@ -143,6 +143,25 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
     "no answer": "no_answer",
     "ring timeout reached": "no_answer",
     "destination out of service": "no_answer",
+    # Never rang anybody, for a reason of ours or of the number: not a person who did not pick
+    # up, so not one to ring again later as if they had (the same page).
+    "canceled (out of credits)": "failed",
+    "canceled (simultaneous dial limit reached)": "failed",
+    "concurrency limit breached": "failed",
+    "invalid destination address": "failed",
+    "unallocated number": "failed",
+    "user does not exist anywhere": "failed",
+    "destination country barred": "failed",
+    "destination number barred": "failed",
+    "destination prefix barred": "failed",
+    "violates media anchoring": "failed",
+    "unknown caller id": "failed",
+    "dno caller id": "failed",
+    "network error": "failed",
+    "internal error": "failed",
+    "routing error": "failed",
+    "error reaching answer url": "failed",
+    "invalid answer xml": "failed",
 }
 
 

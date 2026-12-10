@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 import pytest
+from calevate_shared.voice_session import VoiceSession
 from voice_worker.lines import line_for
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
@@ -336,4 +337,5 @@ async def test_a_tool_that_answers_after_the_last_line_is_not_spoken_over_it(
     await asyncio.wait_for(phone.closed.wait(), 20)
     report = await report_of(call)
     assert report["end_reason"] == "shut_down"
-    assert said_by(report, "agent") == [OPENING, line_for("trouble", "te-IN")]
+    sent = VoiceSession.model_validate(call.session)
+    assert said_by(report, "agent") == [OPENING, line_for("trouble", sent)]

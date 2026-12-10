@@ -252,7 +252,9 @@ def up(api_venv: str, loop_venv: str) -> None:
 
     loop_code = "/app/apps/voice-worker"
     loop = _python(loop_venv, _loop_env(), where=loop_code)
-    start("outside", *loop, UV, "python", "-m", "voice_worker_tests.outside", "9000")
+    # Its Plivo signs the stream connections it opens with the account's token, as Plivo does.
+    signs = ["-e", f"PLIVO_AUTH_TOKEN={_stack_env()['PLIVO_AUTH_TOKEN']}"]
+    start("outside", *loop, *signs, UV, "python", "-m", "voice_worker_tests.outside", "9000")
     for name in ("loop-a", "loop-b"):
         start(name, "--stop-timeout", "120", *loop, UV, "python", "serve.py")
     start(

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import parse_qsl
 
-from calevate_shared.voice_session import CarrierName, OpenSession
+from calevate_shared.voice_session import CarrierName, CarrierSignature, OpenSession
 from fastapi import WebSocket, WebSocketDisconnect
 from pipecat.frames.frames import Frame
 from pipecat.serializers.base_serializer import FrameSerializer
@@ -117,7 +117,30 @@ async def shake_hands(websocket: WebSocket) -> CarrierStream:
     raise NotACallError
 
 
-def open_request(stream: CarrierStream, body: Any, query: Mapping[str, Any]) -> OpenSession:
+def carrier_signature(websocket: WebSocket) -> CarrierSignature:
+    """Plivo's signature over the address it opened this socket at, for our API to check with the
+    account key this loop does not hold. Plivo signs stream connections like its HTTP requests
+    (plivo-python `plivo/utils/signature_v3.py`, "your audio stream ws:// / wss:// URL", read
+    10 Dec 2026)."""
+    headers = websocket.headers
+    try:
+        return CarrierSignature(
+            query=websocket.url.query,
+            nonce=headers.get("x-plivo-signature-v3-nonce", ""),
+            signature=headers.get("x-plivo-signature-v3", ""),
+            main_signature=headers.get("x-plivo-signature-ma-v3", ""),
+        )
+    except ValidationError as exc:
+        raise NotACallError from exc
+
+
+def open_request(
+    stream: CarrierStream,
+    body: Any,
+    query: Mapping[str, Any],
+    *,
+    signed: CarrierSignature | None = None,
+) -> OpenSession:
     """Where the claim is looked for, in order: what Exotel gave back, the address itself, and
     the `body` a Plivo address or Pipecat Cloud's gateway carries. Exotel may take parameters
     off the address it opens (`pipecat/pipecat_telephony_exotel-websockets.md`)."""
@@ -135,6 +158,7 @@ def open_request(stream: CarrierStream, body: Any, query: Mapping[str, Any]) -> 
             from_number=stream.from_number,
             to_number=stream.to_number,
             announces=True,
+            carrier_signature=signed if stream.carrier == "plivo" else None,
         )
     except ValidationError as exc:
         raise NotACallError from exc
@@ -177,6 +201,7 @@ def framing(stream: CarrierStream, on_stop: OnStop) -> FrameSerializer:
 __all__ = [
     "CarrierStream",
     "NotACallError",
+    "carrier_signature",
     "framing",
     "open_request",
     "read_claim",
