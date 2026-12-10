@@ -35,8 +35,8 @@ from arq import Retry
 from arq.worker import Function
 from calevate_shared.engine import ExecutionListing, ExecutionSnapshot
 from sqlalchemy import text
+from tests.call_fixtures import routed_tenant as _routed_tenant
 from tests.engine_workspace_test import _two_client_workspaces
-from tests.thinnest_call_lifecycle_test import _routed_tenant
 
 RUN = uuid.uuid4().hex[:10]
 

@@ -36,11 +36,12 @@ from calevate_shared.engine import AgentConfig, ExecutionSnapshot, HandoffLeg
 from calevate_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
+from tests.call_fixtures import operator as _operator
+from tests.call_fixtures import usage_rows as _usage
 from tests.cost_floor_test import _inputs
 from tests.llm_model_surcharge_test import OVERAGE_RATE, UPGRADED_MODEL, _plan, _summary
 from tests.model_pricing_test import _purge_table
 from tests.smoke_pipeline_test import _seed_tenant
-from tests.thinnest_post_call_test import _operator, _usage
 
 _NOTE = "own-key-engine-money-test fixture"
 OWN_KEY = ("bolna", "pipecat")
@@ -146,27 +147,13 @@ async def test_an_agent_on_our_own_keys_bills_the_own_voice_and_model_minute_onc
     assert await placed() == (MODEL, "byok_llm_voice")
 
 
-def test_an_engine_that_is_not_on_our_keys_has_no_phone_company_of_ours() -> None:
-    with pytest.raises(ValueError, match="own keys"):
-        own_stack_costs.carrier_parts("thinnest")
-
-
 @pytest.mark.parametrize("engine", OWN_KEY)
 def test_both_rungs_are_sold_and_the_platform_minute_is_not(engine: str) -> None:
     assert client_rungs(engine) == {"studio": "clear", "byok_llm_voice": "studio"}
     assert client_voice_tier(engine, "platform") is None
 
 
-def test_changing_thinnests_band_does_not_move_the_new_engines(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(get_settings(), "thinnest_clear_voice_band", "premium")
-    assert client_voice_tier("thinnest", "premium") == "clear"
-    assert client_voice_tier("bolna", "studio") == "clear"
-
-
 def test_the_new_engines_always_answer_on_our_model() -> None:
-    assert get_settings().thinnest_own_model is False
     assert own_model_on(BolnaEngine(api_key="x"))
 
 
@@ -417,12 +404,6 @@ def test_the_price_screen_lists_the_parts_of_each_minute(engine: str) -> None:
     assert clear.billed_in_seconds == billed_step_seconds(engine, "studio")
 
 
-def test_thinnests_rates_list_no_parts() -> None:
-    row = _row("thinnest", "studio", None, Decimal(0), _inputs())
-    assert row.published_parts == []
-    assert row.published_total_inr is None
-
-
 # --- the floors a rate card is judged at ----------------------------------------------------
 
 
@@ -467,7 +448,7 @@ def test_the_rate_card_is_scored_on_the_new_engines() -> None:
 # --- an earlier choice of model -------------------------------------------------------------
 
 
-@pytest.mark.parametrize("engine", ["thinnest", *OWN_KEY])
+@pytest.mark.parametrize("engine", OWN_KEY)
 async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_the_price(
     clean_prices: None, engine: str
 ) -> None:
