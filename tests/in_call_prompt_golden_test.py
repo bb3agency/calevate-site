@@ -1,9 +1,9 @@
 """Offline golden checks over the in-call prompt of several neutral businesses.
 
 Each case in `tests/fixtures/in_call_golden_businesses.json` is a business type, a job, its
-languages and its facts. The agent is built the way a publish builds it: the starter's
-script compiled with the type's fields, the owner's quick facts spliced in, the known facts
-spliced by `hot_facts.with_known_facts` for ThinnestAI, then composed. No model is called.
+languages and its facts. The agent is built the way a Bolna publish builds it: the starter's
+script compiled with the type's fields and its outline kept in the text, the owner's quick
+facts spliced in, then composed. No model is called.
 
 What is checked is what a model must never get wrong and the prompt alone decides:
 
@@ -11,8 +11,7 @@ What is checked is what a model must never get wrong and the prompt alone decide
 * the facts are read before the rules that govern them, and the rules last (D-1061);
 * our own text names no trade, whatever the business is;
 * the language rules are the agent's: its languages named, its registers only, no letters
-  of a script it does not speak, the written-form rule only where a script needs it;
-* the instructions box keeps the owner's room.
+  of a script it does not speak, the written-form rule only where a script needs it.
 
 The checkers return problems rather than assert, so `test_the_checks_catch_*` can break a
 prompt on purpose and see each one fail.
@@ -29,18 +28,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apps.api.agents import hot_facts
-from apps.api.agents.prompt_size import measure
 from apps.api.agents.starters import captured_fields, starter_for
-from apps.api.engine.thinnest import INSTRUCTIONS_MAX_CHARS, ThinnestEngine
 from calevate_shared.call_script import (
-    KNOWN_FACTS_LEAD,
     QUICK_FACTS_LEAD,
     CollectField,
     compile_call_script,
-    native_steps,
     splice_quick_facts,
-    without_outline,
 )
 from calevate_shared.engine import (
     ADDRESS_RULE,
@@ -56,7 +49,6 @@ from calevate_shared.engine import (
 )
 from calevate_shared.languages import built_languages, find_language
 from calevate_shared.spoken_guard import WRITTEN_FORM_RULE
-from tests.agent_prompt_budget_test import OWNER_RESERVE
 from tests.platform_prompt_trade_words_test import _found
 
 FIXTURE = Path(__file__).parent / "fixtures" / "in_call_golden_businesses.json"
@@ -110,7 +102,7 @@ def _one_line(value: str) -> str:
     return " ".join(value.split())
 
 
-def _agent(case: dict[str, Any], *, facts: bool = True) -> AgentConfig:
+def _agent(case: dict[str, Any]) -> AgentConfig:
     starter = starter_for(case["vertical"], case["job"])
     script = starter.call_script(business=case["business"], language=case["language"])
     collect = [
@@ -118,9 +110,8 @@ def _agent(case: dict[str, Any], *, facts: bool = True) -> AgentConfig:
         for field in captured_fields(case["vertical"])
     ]
     body = compile_call_script(script, collect=collect)
-    if facts:
-        body = splice_quick_facts(body, [tuple(pair) for pair in case["quick_facts"]])
-    cfg = AgentConfig(
+    body = splice_quick_facts(body, [tuple(pair) for pair in case["quick_facts"]])
+    return AgentConfig(
         tenant_id="t",
         agent_id="a",
         name=f"{case['business']} agent",
@@ -128,19 +119,12 @@ def _agent(case: dict[str, Any], *, facts: bool = True) -> AgentConfig:
         direction="inbound" if case["job"] == "answer_calls" else "outbound",
         language_primary=case["language"],
         languages_extra=list(case["extra_languages"]),
-        system_prompt=without_outline(body),
+        system_prompt=body,
         opening_line=script.opening_line,
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
-        script_steps=native_steps(script),
         engine_call_instructions=True,
         caller_has_screen=bool(case.get("caller_has_screen", False)),
-    )
-    if not facts:
-        return cfg
-    return hot_facts.with_known_facts(
-        cfg, case["known_facts"], ThinnestEngine(api_key="ta_live_test")
     )
 
 
@@ -153,7 +137,7 @@ def _composed(case: dict[str, Any]) -> Composed:
 
 
 def fact_problems(case: dict[str, Any], composed: Composed) -> list[str]:
-    """Each quick fact and known fact inside the client fence, whole and once."""
+    """Each quick fact inside the client fence, whole."""
     script = composed.layer("client_script")
     fenced = script.removeprefix(CLIENT_SCRIPT_OPEN).removesuffix(CLIENT_SCRIPT_CLOSE)
     flat = _one_line(fenced)
@@ -163,14 +147,8 @@ def fact_problems(case: dict[str, Any], composed: Composed) -> list[str]:
         for part in pair
         if _one_line(part) not in flat
     ]
-    lines = fenced.splitlines()
-    for fact in case["known_facts"]:
-        if lines.count(f"- {_one_line(fact)}") != 1:
-            problems.append(f"known fact missing, cut or repeated: {fact[:40]}")
     if case["quick_facts"] and QUICK_FACTS_LEAD not in fenced:
         problems.append("no quick facts section")
-    if case["known_facts"] and KNOWN_FACTS_LEAD not in fenced:
-        problems.append("no known facts section")
     return problems
 
 
@@ -240,7 +218,7 @@ def test_the_facts_are_read_before_the_rules_that_govern_them(case_id: str) -> N
     composed = _composed(_case(case_id))
     assert order_problems(composed) == []
     prompt = composed.prompt
-    assert prompt.index(KNOWN_FACTS_LEAD) < prompt.index("--- BUSINESS FACTS ---")
+    assert prompt.index(QUICK_FACTS_LEAD) < prompt.index("--- BUSINESS FACTS ---")
     assert prompt.index("--- BUSINESS FACTS ---") < prompt.index("--- HOW TO SPEAK ---")
 
 
@@ -258,7 +236,7 @@ def test_the_language_rules_are_the_agents(case_id: str) -> None:
 def test_the_grounding_and_turn_rules_reach_every_call(case_id: str) -> None:
     composed = _composed(_case(case_id))
     facts = composed.layer("business_facts")
-    assert "never a guess" in facts and "before saying you do not know" in facts
+    assert "never a guess" in facts and "your knowledge search" in facts
     assert "one question a turn" in composed.layer("how_to_speak").casefold()
     assert "No answer after searching" in composed.layer("what_you_can_do")
     assert TURN_START_REMINDER in call_instructions(composed.cfg)
@@ -270,17 +248,6 @@ def test_the_grounding_and_turn_rules_reach_every_call(case_id: str) -> None:
     assert (WALK_THROUGH_REMINDER in frame) == walks_callers_through(composed.cfg)
     if composed.cfg.caller_has_screen:
         assert ADDRESS_RULE in composed.layer("how_to_speak")
-
-
-@pytest.mark.parametrize("case_id", IDS)
-def test_the_instructions_box_keeps_the_owners_room(case_id: str) -> None:
-    """The bare starter leaves `OWNER_RESERVE` for every business type and language, and
-    the agent with its facts fits the box."""
-    case = _case(case_id)
-    bare = measure(_agent(case, facts=False), INSTRUCTIONS_MAX_CHARS)
-    print(f"{case_id}: starter {bare.total} chars, {bare.headroom} free")
-    assert bare.total <= INSTRUCTIONS_MAX_CHARS - OWNER_RESERVE, (case_id, bare.total)
-    assert measure(_composed(case).cfg, INSTRUCTIONS_MAX_CHARS).fits
 
 
 # --- the checks catch what they guard ----------------------------------------------------
@@ -297,10 +264,9 @@ def test_the_checks_catch_a_cut_or_missing_fact() -> None:
     case = _case("restaurant_hindi_and_english_answers")
     composed = _composed(case)
     script = composed.layer("client_script")
-    known = _one_line(case["known_facts"][0])
-    cut = _with_layer(composed, "client_script", script.replace(known, known[:30]))
-    assert fact_problems(case, cut)
     answer = case["quick_facts"][0][1]
+    cut = _with_layer(composed, "client_script", script.replace(answer, answer[:12]))
+    assert fact_problems(case, cut)
     dropped = _with_layer(composed, "client_script", script.replace(answer, ""))
     assert fact_problems(case, dropped)
 

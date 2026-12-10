@@ -25,15 +25,12 @@ from apps.api.worker import in_call_tools
 from calevate_shared.call_script import (
     CallScript,
     compile_call_script,
-    native_steps,
-    render_steps,
-    without_outline,
 )
 from calevate_shared.calling_window import IST, Slot, offer_on_day
 from calevate_shared.engine import (
     ADDRESS_RULE,
     CALL_BACK_TIME_RULE,
-    THINNEST_OWN_MODEL_DEFAULT,
+    IN_CALL_MODEL_DEFAULT,
     TURN_START_REMINDER,
     WALK_THROUGH_REMINDER,
     AgentConfig,
@@ -153,23 +150,21 @@ def _varsha(*, screen: bool = False) -> AgentConfig:
         business="Rytu Khata",
         direction="outbound",
         language_primary=LANGUAGE,
-        system_prompt=without_outline(body),
+        system_prompt=body,
         opening_line=script.outbound_opening_line,
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
-        script_steps=native_steps(script, languages=[LANGUAGE]),
         engine_call_instructions=True,
         caller_has_screen=screen,
         temperature=0.3,
-        engine_own_model=THINNEST_OWN_MODEL_DEFAULT,
+        engine_own_model=IN_CALL_MODEL_DEFAULT,
     )
 
 
 @pytest.mark.parametrize("screen", [False, True])
 def test_nothing_varsha_is_shown_holds_a_gloss(screen: bool) -> None:
     cfg = _varsha(screen=screen)
-    shown = f"{compose_engine_prompt(cfg)}\n{render_steps(cfg.script_steps)}"
+    shown = compose_engine_prompt(cfg)
     for gloss in CALL["glossed"]["never_shown"]:
         assert gloss not in shown, gloss
     # The stored script is the owner's and keeps its words.
@@ -233,6 +228,6 @@ def test_the_tool_offers_a_time_for_a_day_and_asks_for_no_other() -> None:
     assert "Never ask for a time again" in answer.say
     assert "once" in engine_actions._CALLBACK_DESCRIPTION
     name = engine_actions.ACTION_NAMES[engine_actions.CALLBACK]
-    callback = next(d for d in engine_actions.definitions("thinnest", "agent") if d.name == name)
+    callback = next(d for d in engine_actions.definitions("bolna", "agent") if d.name == name)
     time_param = next(p for p in callback.parameters if p.name == "callback_time")
     assert time_param.required is False

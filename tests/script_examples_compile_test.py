@@ -1,7 +1,6 @@
 """Example-led compile (docs/evidence/script-rebuild-2026-11-26/DESIGN.md §3.5): each step's
 examples under its actions, rotated per script, in the call's languages; the legacy
-`sounds_like` path; what the call prompt no longer quotes; and the size of a guided,
-Rytu-shaped campaign with examples against ThinnestAI's limits.
+`sounds_like` path; and what the call prompt no longer quotes.
 
 Every caller-facing line here is an English placeholder: Telugu is written by the step
 writer and reviewed by the owner, never typed into a test.
@@ -10,7 +9,6 @@ writer and reviewed by the owner, never typed into a test.
 from __future__ import annotations
 
 import pytest
-from apps.api.engine.thinnest import INSTRUCTIONS_MAX_CHARS
 from calevate_shared.call_script import (
     ACTIONS_LEAD,
     EXAMPLE_HEADER,
@@ -22,13 +20,10 @@ from calevate_shared.call_script import (
     STAGE_DETAIL_MAX,
     STEP_EXAMPLES_LEAD,
     CallScript,
-    CollectField,
     ConversationStage,
     ExampleLine,
     ProcedureStep,
-    StageBranch,
     StepExamples,
-    StepOutcome,
     compile_call_script,
     examples_pointer,
     is_example_led,
@@ -116,7 +111,6 @@ def _cfg(body: str, *, screen: bool = True) -> AgentConfig:
         system_prompt=without_outline(body),
         opening_line=ph("I am Varsha, an AI assistant."),
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
         caller_has_screen=screen,
     )
@@ -287,88 +281,6 @@ def test_without_opening_sections_keeps_everything_else() -> None:
     body = "[BUSINESS]\nA shop.\n\n[OPENING]\nHello.\n\n[ENDING]\nBye."
     assert without_opening_sections(body) == "[BUSINESS]\nA shop.\n\n[ENDING]\nBye."
     assert without_opening_sections("[BUSINESS]\nA shop.") == "[BUSINESS]\nA shop."
-
-
-# --- budget: a guided campaign with examples, Rytu-shaped -----------------------------------
-
-
-def _rytu_with_examples() -> CallScript:
-    """The 02-render Rytu Khata campaign shape (9 stages, six with step-by-step lists), each
-    step with four turns, a confused and a stuck turn, and a busy turn on the first. Turns are
-    80-character placeholders, about a ten-word Telugu turn."""
-    names = [
-        "Introduction",
-        "App on home screen",
-        "Login",
-        "Language",
-        "My Farms",
-        "First expense",
-        "First sale",
-        "Dashboard",
-    ]
-
-    def turn(name: str, n: int) -> str:
-        return ph(f"{name} turn {n} with one action").ljust(80, ".")
-
-    stages = []
-    for i, name in enumerate(names, 1):
-        stages.append(
-            ConversationStage(
-                id=f"s{i}",
-                step=i,
-                name=name,
-                instruction=f"Help them with {name.lower()} on their phone, one action a turn.",
-                procedure=INSTALL if i > 1 and i < 8 else [],
-                examples={
-                    TE: StepExamples(
-                        turns=[turn(name, n) for n in range(1, 5)],
-                        confused=turn(name, 5),
-                        stuck=turn(name, 6),
-                        busy=turn(name, 7) if i == 1 else "",
-                    )
-                },
-                branches=[StageBranch(when="Still stuck after every way", target="call_back")],
-                otherwise=f"s{i + 1}" if i < len(names) else "s9",
-            )
-        )
-    stages.append(
-        ConversationStage(
-            id="s9",
-            step=9,
-            name="Close",
-            mode="say",
-            instruction="Thank them and close.",
-            scripts={TE: ph("Thank you, call us with any doubt.")},
-            otherwise="end",
-        )
-    )
-    return CallScript(
-        schema_version=2,
-        business_line="Rytu Khata is a farm accounts app for farmers in Telangana and Andhra.",
-        identity="You are Varsha from Rytu Khata.",
-        goal="Help registered farmers install the app and enter their first farm and sale.",
-        outbound_purpose="to help them start using the Rytu Khata app",
-        opening_line=ph("Hello {{lead_name}} garu, calling from Rytu Khata, a good time?"),
-        stages=stages,
-        step_outcomes=[
-            StepOutcome(step=n, outcome=f"The person says step {n} is done") for n in range(1, 10)
-        ],
-        ending="Thank them warmly and end the call.",
-    )
-
-
-def test_a_guided_campaign_with_examples_fits_the_engine() -> None:
-    script = _rytu_with_examples()
-    collect = (CollectField(label="Number of farms"), CollectField(label="Main crop"))
-    body = compile_call_script(script, collect=collect, languages=(TE,))
-    cfg = _cfg(body).model_copy(update={"script_steps": native_steps(script)})
-    prompt = compose_engine_prompt(cfg)
-    details = [len(step.detail) for step in native_steps(script)]
-    print(f"guided campaign with examples: {len(prompt)} chars, step details {details}")
-    # ThinnestAI: instructions up to 20,000 characters through the API, each step's detail
-    # up to 600 (thinnest-findings/mirror/snapshots/2026-11-26/pages/agent/behaviour.md:44-46).
-    assert len(prompt) <= INSTRUCTIONS_MAX_CHARS - 3_000
-    assert max(details) <= STAGE_DETAIL_MAX
 
 
 # --- a deploy that changes these republishes every live agent -------------------------------

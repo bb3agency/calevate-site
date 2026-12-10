@@ -1,9 +1,8 @@
 """Everything fixed in an agent's prompt comes before its first per-call value (D-835).
 
-ThinnestAI fills a `{{variable}}` per call, and the model-side cache a new call can reuse runs
-from the start of the prompt to the first value it filled (ThinnestAI email of 19 Oct 2026,
-VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md` §18.0). D-814 put our own
-per-call values in the last layer; these pin the client script's half: a section holding a
+The engine fills a `{{variable}}` per call, so the text before the first one is a prefix every
+call shares, which is what a prefix prompt cache can reuse. D-814 put our own per-call values
+in the last layer; these pin the client script's half: a section holding a
 variable is compiled after the quick facts and the example call, pinned facts are spliced
 before it, and nothing before it depends on the caller or the day.
 """
@@ -39,8 +38,7 @@ def test_the_outbound_starter_keeps_its_facts_and_steps_before_the_lead_name() -
 
 def test_the_prefix_is_the_same_for_two_callers() -> None:
     """One agent's prompt is one text, whoever is called; the engine's two fillings differ
-    only from the first variable on. The day is the engine's own date line, after all of
-    ours (§18.0)."""
+    only from the first variable on. The day is a per-call value too, after all of ours."""
     prompt = _outbound_prompt()
     assert prompt == _outbound_prompt()
     first = prompt.index("{{")

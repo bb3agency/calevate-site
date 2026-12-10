@@ -1,15 +1,13 @@
 """D-979 (founder, 10 Nov 2026): two in-call rule sentences reworded so an earlier call's
-outcome, which the engine hands the model as part of the call's own history (ThinnestAI,
-28 Oct 2026, VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md` §39 item 7), is not
-treated as true now (deep audit D3-01, the Varsha call of 10 Nov 2026)."""
+outcome, which reaches the model as part of what our own calls with this person said
+(`EARLIER_CALLS_LINE`, D-1098), is not treated as true now (deep audit D3-01, the Varsha call
+of 10 Nov 2026)."""
 
 from __future__ import annotations
 
 import calevate_shared.engine as engine
 import pytest
 from apps.api.agents.live_apply import platform_prompt_revision
-from apps.api.agents.prompt_size import measure
-from apps.api.engine.thinnest import INSTRUCTIONS_MAX_CHARS
 from calevate_shared.engine import (
     CALL_REASON_RULE,
     ENGINE_MEMORY_RULE,
@@ -30,7 +28,7 @@ def _placed_with_memory() -> AgentConfig:
         opening_line="Hello, is now a good time?",
         call_is_recorded=True,
         caller_memory_enabled=True,
-        caller_memory_in_engine=True,
+        caller_memory_from_our_calls=True,
     )
 
 
@@ -47,11 +45,10 @@ def test_an_earlier_call_is_what_was_talked_about_not_what_is_true_now() -> None
     )
 
 
-def test_a_placed_call_with_memory_carries_both_sentences_and_fits_the_box() -> None:
+def test_a_placed_call_with_memory_carries_both_sentences() -> None:
     cfg = _placed_with_memory()
     prompt = compose_engine_prompt(cfg)
     assert CALL_REASON_RULE in prompt and ENGINE_MEMORY_RULE in prompt
-    assert measure(cfg, INSTRUCTIONS_MAX_CHARS).total <= INSTRUCTIONS_MAX_CHARS
 
 
 @pytest.mark.parametrize("name", ["CALL_REASON_RULE", "ENGINE_MEMORY_RULE"])

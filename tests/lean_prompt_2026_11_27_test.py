@@ -9,7 +9,6 @@ Caller-facing lines are placeholders: Telugu is written by the step writer, neve
 from __future__ import annotations
 
 import pytest
-from apps.api.engine.thinnest import INSTRUCTIONS_MAX_CHARS
 from calevate_shared.call_script import (
     CALLER_NAME_SLOT,
     ENDING_HEADER,
@@ -207,7 +206,6 @@ def _cfg(body: str) -> AgentConfig:
         system_prompt=without_outline(body),
         opening_line="<te: I am Varsha, an AI assistant.>",
         call_is_recorded=True,
-        facts_in_knowledge=True,
         knowledge_tool="search_knowledge",
     )
 
@@ -239,20 +237,6 @@ def test_a_custom_field_still_moves_its_section_after_the_fixed_ones() -> None:
     script = _rytu().model_copy(update={"goal": "Ask about {{crop}}."})
     body = compile_call_script(script, languages=(TE,))
     assert body.index("[GOAL]") > body.index("[STEP BY STEP]")
-
-
-def test_the_rytu_shaped_script_fits_and_is_measured() -> None:
-    script = _rytu()
-    body = compile_call_script(script, languages=(TE, EN))
-    cfg = _cfg(body).model_copy(update={"script_steps": native_steps(script)})
-    prompt = compose_engine_prompt(cfg)
-    steps = sum(len(s.detail) + len(s.title) for s in native_steps(script))
-    print(
-        f"rytu-shaped, 11 steps: body {len(without_outline(body))}, steps {steps}, "
-        f"prompt {len(prompt)} chars"
-    )
-    assert len(prompt) <= INSTRUCTIONS_MAX_CHARS
-    assert max(len(s.detail) for s in native_steps(script)) <= STAGE_DETAIL_MAX
 
 
 def _side_step_script(otherwise: str) -> CallScript:
