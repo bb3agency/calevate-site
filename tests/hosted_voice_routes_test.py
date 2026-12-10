@@ -714,8 +714,16 @@ async def test_a_voice_no_engine_of_ours_speaks_cannot_be_added_or_enabled(
 ) -> None:
     """A platform voice that is not a Sarvam Clear voice was listed by the engine before
     Bolna: it is shown, and never sold."""
-    old = await hosted_rows.add("engine", origin="synced", state="disabled", label="Anjali")
-    added_old = await hosted_rows.add("engine", state="disabled", label="Kept")
+    old = await hosted_rows.add(
+        "engine",
+        origin="synced",
+        state="disabled",
+        label="Anjali",
+        vendor_id=f"old-{uuid.uuid4().hex[:8]}",
+    )
+    added_old = await hosted_rows.add(
+        "engine", state="disabled", label="Kept", vendor_id=f"old-{uuid.uuid4().hex[:8]}"
+    )
     with selected(HostingEngine()):
         async with _client() as http:
             refused = await http.post(
