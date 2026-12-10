@@ -1178,7 +1178,6 @@ class TestRedactionExposure:
             # The business's own words, never a caller's: facts taught in the teach box
             # (D-719) and an agent script's sample dialogue (D-714).
             "FactOut.text",
-            "KnownFactOut.text",
             "TeachItemIO.text",
             "ExampleLine.text",
             # W1.3: what a caller hears first on a work, the business's opening and our

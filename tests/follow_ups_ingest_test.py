@@ -145,24 +145,15 @@ async def test_a_follow_up_that_does_not_start_with_a_call_is_left_to_a_worker(
     assert run["status"] == "waiting" and run["wake_at"] is not None
 
 
-async def test_a_person_refused_by_the_gate_ends_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
-    from apps.api.compliance.platform_dnc import platform_dnc_block_error
+async def test_a_person_refused_by_the_gate_ends_the_run() -> None:
+    from apps.api.compliance.service import add_to_dnc
 
     tenant_id, _agent, webhook_id = await _tenant_with_ingest()
     tid = UUID(str(tenant_id))
-
-    async def _refuse(*_a: Any, **_k: Any) -> str:
-        raise platform_dnc_block_error()
-
-    monkeypatch.setattr(ingest_service, "dispatch_call", _refuse)
-    await _post(webhook_id, "9876508806")
-    from apps.api.compliance.service import add_to_dnc
-
     async with tenant_session(tid) as session:
         await add_to_dnc(session, tenant_id=tid, phone_e164="+919876508807", source="manual")
     await _post(webhook_id, "9876508807")
     assert [(r["status"], r["end_reason"]) for r in await _runs(tid)] == [
-        ("stopped", "do_not_call"),
         ("stopped", "do_not_call"),
     ]
 

@@ -743,7 +743,6 @@ async def test_an_archived_agent_is_left_alone_and_moves_to_the_back_of_the_queu
         repaired.append(str(kw.get("engine_agent_ref")))
 
     monkeypatch.setattr(engine_reconciliation, "check_agent_actions", no_repair)
-    monkeypatch.setattr(engine_reconciliation, "check_call_start", no_repair)
     monkeypatch.setattr(engine_reconciliation, "check_agent_settings", no_repair)
     engine.calls.clear()
 

@@ -27,7 +27,7 @@ from apps.api.ops.engine_switch import switchable_engines
 @pytest_asyncio.fixture(autouse=True)
 async def _production(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setenv("ENGINE", "thinnest")
+    monkeypatch.setenv("ENGINE", "pipecat")
     pc.reset_for_test()
     reset_engine_cache()
     yield
@@ -53,7 +53,7 @@ def test_a_saved_engine_this_release_does_not_know_leaves_the_servers_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _saved("an-engine-of-a-later-release")
-    assert get_settings().engine == "thinnest"
+    assert get_settings().engine == "pipecat"
     monkeypatch.delenv("ENGINE")
     _saved("an-engine-of-a-later-release")
     _refused()
@@ -67,7 +67,7 @@ async def test_a_database_that_does_not_answer_at_start_leaves_the_servers_own(
 
     monkeypatch.setattr(pc, "_read_rows", down)
     assert (await pc.refresh(force=True)).loaded_at is None
-    assert get_settings().engine == "thinnest"
+    assert get_settings().engine == "pipecat"
     monkeypatch.delenv("ENGINE")
     apply_platform_overrides({})
     _refused()
@@ -81,7 +81,7 @@ def test_the_test_double_is_refused_by_name_and_the_screen_offers_the_real_ones(
     monkeypatch.setenv("ENGINE", "fake")
     apply_platform_overrides({})
     _refused()
-    assert set(switchable_engines()) == {"thinnest", "bolna", "pipecat"}
+    assert set(switchable_engines()) == {"bolna", "pipecat"}
 
 
 def test_a_staging_server_may_run_on_it(monkeypatch: pytest.MonkeyPatch) -> None:

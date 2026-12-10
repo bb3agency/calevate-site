@@ -61,13 +61,13 @@ async def test_readiness_reads_the_in_call_attestation_and_not_the_dashboard_one
     callers' speech, or the in-call attestation does not."""
     await _attest("dashboard")
     async with untenanted_session() as session:
-        before = await own_model_readiness(session, engine="thinnest")
+        before = await own_model_readiness(session)
     assert before.data_use_attested is False
     assert any("caller speech" in step for step in before.missing())
 
     await _attest("in_call")
     async with untenanted_session() as session:
-        after = await own_model_readiness(session, engine="thinnest")
+        after = await own_model_readiness(session)
         permitted = await in_call_permitted_providers(session)
     assert after.data_use_attested is True
     assert OWN_MODEL_PROVIDER in permitted

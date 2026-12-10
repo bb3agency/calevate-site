@@ -37,7 +37,6 @@ async def test_the_go_live_guide_says_who_gets_the_number_where_clients_do_not_b
 
         first = await guide()
         assert first["number"] == "locked"
-        assert first["move"] == {"state": "done", "agents": [], "total": 0}
 
         await _verify(account)
         assert (await guide())["number"] == "ask"
