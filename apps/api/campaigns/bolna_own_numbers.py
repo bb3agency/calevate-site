@@ -1,8 +1,8 @@
-"""A client buying its own number on Bolna (D-1097): the Bolna half of the one purchase flow.
+"""A client buying its own number on Bolna (D-1097): the vendor half of the purchase flow.
 
-The flow, its gates and its money order are `engine_number_purchase`'s, the same as in a
-client's ThinnestAI workspace (D-693); this module is what differs on Bolna. Vendor facts are
-from `bolna-findings/snapshots/2026-12-02/pages/docs/`, read 2 Dec 2026.
+The flow, its gates and its money order are `engine_number_purchase`'s; this module is what
+talks to Bolna. Vendor facts are from `bolna-findings/snapshots/2026-12-02/pages/docs/`, read
+2 Dec 2026.
 
 IN THE BUSINESS'S OWN NAME. Bolna sells an Indian number only under an accepted compliance
 application: the business's legal name, its GST number and its CIN and GST certificates, PDFs
@@ -53,7 +53,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_engine_name, acting_on, engine_named
 from apps.api.engine.hosted_platform import number_buying_place
-from apps.api.engine.thinnest_numbers import (
+from apps.api.engine.number_shapes import (
     AvailableCity,
     AvailableEngineNumber,
     AvailablePage,
@@ -390,9 +390,12 @@ async def bought_by_client(session: AsyncSession) -> frozenset[UUID]:
     return frozenset(UUID(str(r)) for r in rows)
 
 
-async def release_for_client(session: AsyncSession, *, number_id: UUID) -> bool:
+async def release_for_client(
+    session: AsyncSession, *, number_id: UUID, knowingly: bool = False
+) -> bool:
     """Give a number the client bought on Bolna back to Bolna and stop its rent. True when
-    released now, False when it already was. In the tenant's session."""
+    released now, False when it already was. In the tenant's session. `knowingly` goes past
+    the last-number rule (`last_number.refuse_last_number`) only for a caller allowed to."""
     if number_id not in await bought_by_client(session):
         raise ProblemError.not_found("Number")
     released_at = (
@@ -404,7 +407,9 @@ async def release_for_client(session: AsyncSession, *, number_id: UUID) -> bool:
     if released_at is not None:
         return False
     with acting_on(BOLNA):
-        await number_supply.release_number(session, _engine(), number_id=number_id)
+        await number_supply.release_number(
+            session, _engine(), number_id=number_id, knowingly=knowingly
+        )
     return True
 
 

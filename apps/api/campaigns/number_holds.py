@@ -16,16 +16,11 @@ another month for it:
 * **Undo**: a top-up back to zero or more, or the account reopened, ends the hold. The number
   answers again on the agent it was on (`phone_numbers.agent_id` is never touched by a hold)
   and the renewal job collects the next period as usual.
-* **Then released** at once, for good (`?confirm=release`; "it goes back to the pool, anybody
-  may rent it next, and this month's rent is not refunded",
-  thinnest-findings/mirror/snapshots/2026-10-19/pages/api-reference/phone-numbers/
-  release-phone-number.md:7, :461-464). There is no cool-off in our own workspace: the founder
-  declined paying a renewal to keep one.
+* **Then released** at once, for good: it goes back to the platform's pool and the month is not
+  refunded. There is no cool-off: the founder declined paying a renewal to keep one.
 
-Which numbers: every one we rent for the client, on whichever platform holds it, the one in use
-or not (D-1097). Where a platform gives each client a workspace, only those in the client's OWN
-one (a vendor handle naming it): a number held in our developer workspace and lent to a client
-for testing is not the client's to lose; it stays an operator's to release (`releasable_by`).
+Which numbers: every one we rent for the client, on whichever engine we run holds it, the one in
+use or not (D-1097).
 
 This module writes rows only. The vendor calls (reading the rent day, detaching, releasing)
 and the emails are the hold job's, `apps/workers/number_holds.py`, which every writer here
@@ -42,7 +37,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,13 +46,11 @@ from apps.api.billing.number_rental import add_months, is_prepaid
 from apps.api.billing.plans import IST
 from apps.api.billing.service import get_balance
 from apps.api.billing.trials import trial_billing_active
-from apps.api.campaigns.engine_numbers import releasable_by
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.closure import read_closure
-from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
 
 log = get_logger(__name__)
 
@@ -200,7 +193,7 @@ async def stopped_reason(
 # --- the rows ---------------------------------------------------------------------------
 
 _HOLDABLE: Final = (
-    "SELECT n.id, n.engine_number_ref, n.provider FROM phone_numbers n WHERE n.engine_owned "
+    "SELECT n.id FROM phone_numbers n WHERE n.engine_owned "
     "AND n.released_at IS NULL AND n.engine_number_ref IS NOT NULL "
     f"AND n.provider = ANY(:providers) AND NOT {number_on_hold_sql('n')} "
     "ORDER BY n.created_at, n.id"
@@ -220,16 +213,17 @@ async def place_holds(
     """Hold every number this tenant rents through us that is not held already. In the caller's
     transaction; the vendor work follows from `queue_hold_settlement`. Returns the numbers
     newly held."""
-    own = (await read_workspace_state(session, tenant_id)).workspace_id
     rows = (
-        await session.execute(text(_HOLDABLE), {"providers": list(ENGINE_NUMBER_PROVIDER.values())})
-    ).all()
+        (
+            await session.execute(
+                text(_HOLDABLE), {"providers": list(ENGINE_NUMBER_PROVIDER.values())}
+            )
+        )
+        .scalars()
+        .all()
+    )
     placed: list[UUID] = []
-    for number_id, ref, provider in rows:
-        if engine_holding(provider) in WORKSPACE_ENGINES and not releasable_by(
-            str(ref), own_workspace=own, by_admin=False
-        ):
-            continue
+    for number_id in rows:
         inserted = (
             await session.execute(
                 text(_PLACE),

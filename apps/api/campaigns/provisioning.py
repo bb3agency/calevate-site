@@ -17,8 +17,7 @@ not two code paths.
 
 THE TWO GATES, AND WHY THEY ARE DIFFERENT KINDS OF FACT
 -------------------------------------------------------
-1. **CAN the engine sell us one?** `EngineCapabilities.number_series`. ThinnestAI answers
-   "none" (numbers are rented in its own console). This is a
+1. **CAN the engine sell us one?** `EngineCapabilities.number_series`. This is a
    VENDOR capability, read from the descriptor, never from a settings key.
 2. **MAY WE?** `Settings.number_resale_authorization`. The playbook's condition on this
    decision is not waived, it is SEQUENCED: *"A future 'we provision the number for
@@ -48,9 +47,10 @@ three to the advocate, in those words. None of them is answered by this file.
 
 THE CLIENT-REALM ROUTES
 ----------------------
-Clients buy numbers in their own workspace (D-693), so `campaigns/provisioning_routes.py`
-only reads the holder and assigns a number to an agent; the browse and buy routes are
-retired. The gates below still guard the service those routes called.
+Clients buy their own numbers on New numbers and `/v1/numbers/own` (D-1097), so
+`campaigns/provisioning_routes.py` only reads the holder and assigns a number to an agent;
+the browse and buy routes are retired. The gates below still guard the service those routes
+called.
 
 WHY THE HOLDER'S KYC GATES ACTIVATION RATHER THAN THE SALE
 -----------------------------------------------------------
@@ -91,8 +91,7 @@ log = get_logger(__name__)
 # `provider_not_implemented` rather than looking configured: `NUMBER_PROVIDER=twilio` must
 # fail loudly, not quietly behave like Exotel.
 #
-# `plivo` is a carrier whose numbers ThinnestAI transfers on live (thinnest-findings/mirror/
-# snapshots/2026-10-08/pages/channels/voice.md:483-492). `exotel` is the Indian carrier a
+# `plivo` is a carrier a client may hold its own connection with. `exotel` is the Indian carrier a
 # client brings its own account from (`docs/legal/LEGAL-OPS-PLAYBOOK.md` §9).
 # `twilio` is absent on purpose: it is the non-India provider
 # (`bolna-findings/mirror/pages/supported-telephony-providers.md:34` lists its countries

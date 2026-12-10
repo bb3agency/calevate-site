@@ -9,7 +9,7 @@ engine agent of its own, built from its agent's config over its own script and s
 * Start publishes it (`put_campaign_live`), and so does a scheduled start when it fires, never
   when it is set (D-1010, `campaigns/scheduling.claim_slot_at_start`); Pause keeps it so Resume
   dials at once, and Stop, completion, a repeat's run ending, Unschedule and Archive retire it
-  (`end_campaign_agent`), freeing the workspace's agent allowance;
+  (`end_campaign_agent`), freeing its place in the agent allowance;
 * every dial of the campaign rings through it (`dial_for`), on a number lent to it for the
   call, so the agent's own engine agent and the numbers it answers are never touched;
 * the campaign's Test call rings it too (`campaign_test_dial`), published as a test holder;
@@ -17,12 +17,10 @@ engine agent of its own, built from its agent's config over its own script and s
   again, a follow-up's call), holds one again for that call (`hold_for_direct_call`), given
   back once the call is over (`give_back_unneeded`).
 
-Why an engine agent per campaign rather than the script sent with each call: a per-call
-override holds 4,000 characters and replaces the built-in call rules
-(`thinnest-findings/mirror/snapshots/2026-10-07/pages/api-reference/calls/place-call.md:
-1283-1289`), while one agent's instructions hold 20,000 (`agents/update-agent.md:426-431`).
-The cost is the per-workspace agent allowance, counted before each new one is made
-(`agents/service._refuse_if_allowance_full`).
+Why an engine agent per campaign rather than the script sent with each call: the agent is
+published and read back once, with the campaign's whole script and the composed call rules
+(hard rule 5), instead of being rebuilt on every dial. The cost is the agent allowance,
+counted before each new one is made (`agents/service._refuse_if_allowance_full`).
 """
 
 from __future__ import annotations
@@ -59,7 +57,7 @@ log = get_logger(__name__)
 #: A campaign with something of its own to say: its own script (D-992) or its own settings
 #: (D-994). One with neither (made before D-992, or a Pip dialling plan) says exactly what
 #: its agent says, so it dials through the agent's own engine agent, as it always did, and
-#: takes none of the workspace's allowance — but only while that agent still holds one: an
+#: takes none of the allowance — but only while that agent still holds one: an
 #: agent holds no engine agent of its own since D-1019, so its campaign publishes one.
 _SPEAKS_ITS_OWN_SQL = (
     "SELECT script IS NOT NULL OR COALESCE(settings_overrides, '{}'::jsonb) <> '{}'::jsonb "
@@ -141,7 +139,7 @@ async def check_before_schedule(
     """What Schedule refuses without making anything (D-1010): a free-trial account, and for a
     campaign that will need an engine agent of its own, every refusal its publish makes before
     the platform (`agents/service.check_campaign_publishable`). The engine agent, and the
-    workspace slot it takes, are claimed when the start fires."""
+    allowance slot it takes, are claimed when the start fires."""
     await refuse_on_trial(session, tenant_id=tenant_id, locked="campaigns")
     if await needs_its_own(session, campaign_id):
         await agents_service.check_campaign_publishable(
@@ -154,12 +152,11 @@ async def campaign_test_dial(
 ) -> CampaignDial:
     """Get the campaign's engine agent ready for the owner's test call, in its own committed
     transaction before the dial (`inbound/publish.line_test_dial`'s shape). Published as a
-    test holder (`publish_campaign_agent(test=True)`), whatever the campaign's state: in our
-    developer workspace, where the shared test line rings, unless the campaign is running or
-    paused, when it is tested on its own engine agent in the client's workspace (D-1018,
-    `campaign_test_in_developer`), or `in_client` (a paying account with a number of its own,
-    D-1020), when it is made there and rings from the campaign's number. The dial reads
-    `CampaignDial.developer` for its line."""
+    test holder (`publish_campaign_agent(test=True)`), whatever the campaign's state: ringing
+    from the shared test line, unless the campaign is running or paused, when it is tested on
+    its own engine agent (D-1018, `campaign_test_in_developer`), or `in_client` (a paying
+    account with a number of its own, D-1020), when it rings from the campaign's number. The
+    dial reads `CampaignDial.developer` for its line."""
     async with tenant_session(tenant_id) as session:
         ref = await agents_service.publish_campaign_agent(
             session, tenant_id=tenant_id, campaign_id=campaign_id, test=True, in_client=in_client
@@ -179,7 +176,7 @@ async def dial_for(*, tenant_id: UUID, campaign_id: UUID) -> CampaignDial | None
     Start could not finish) has it published now, in its own transaction. None for a campaign
     that dials through its agent's own engine agent (`needs_its_own`), and for one that put
     its script on its agent before D-1003 (`campaigns.agent_held_at`) whose own engine agent
-    cannot be made yet (the workspace's allowance is full, the platform refused) while that
+    cannot be made yet (the allowance is full, the platform refused) while that
     agent still holds one: it still speaks the campaign's script, so the campaign keeps
     dialling through it exactly as before rather than dropping a call, and the hourly sweep
     gives that agent its own script back only once the campaign has its own. Any other
@@ -221,16 +218,15 @@ async def dial_for(*, tenant_id: UUID, campaign_id: UUID) -> CampaignDial | None
 
 async def hold_for_direct_call(*, tenant_id: UUID, campaign_id: UUID) -> str:
     """Give a campaign that holds no engine agent one for a single call to a person it
-    produced (`agents/dial_through` step e): a call-back it promised, Call again, a
-    follow-up's call. Published as at Start, in the client's workspace and counted against
-    its allowance, in its own committed transaction before the dial; given back once the call
-    is over (`give_back_unneeded`). Returns the engine agent's ref.
+    produced (`agents/dial_through` step e): a call-back it promised, Call again, a follow-up's
+    call. Published as at Start and counted against the allowance, in its own committed
+    transaction before the dial; given back once the call is over (`give_back_unneeded`).
+    Returns the engine agent's ref.
 
     Why for the call rather than keeping the engine agent while the campaign still owes
-    call-backs: one can be booked days ahead, and holding one of the workspace's setups (2 on
-    pay-as-you-go) all that time would refuse the owner's next Start or line for a call that
-    lasts minutes; it would also do nothing for a call-back whose campaign had already ended.
-    The cost is a publish per call.
+    call-backs: one can be booked days ahead, and holding one of the few setups all that time
+    would refuse the owner's next Start or line for a call that lasts minutes; it would also do
+    nothing for a call-back whose campaign had already ended. The cost is a publish per call.
 
     The campaign is read again under its row lock, taken after the tenant knowledge lock as
     `publish_campaign_agent` takes them: one archived or stopped since the resolver read it
@@ -269,7 +265,7 @@ async def hold_for_direct_call(*, tenant_id: UUID, campaign_id: UUID) -> str:
 
 
 def _no_free_setup(refused: ProblemError) -> ProblemError:
-    """A full workspace's refusal, said for a call to one person. Our own count carries who
+    """A full allowance's refusal, said for a call to one person. Our own count carries who
     holds the setups; the platform's refusal (`ENGINE_AGENT_ALLOWANCE_USED_CODE`) does not."""
     full = refused.extensions
     if isinstance(full, EngineAgentAllowanceFull):

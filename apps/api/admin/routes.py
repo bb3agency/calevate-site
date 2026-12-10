@@ -59,9 +59,8 @@ from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_model_prompt import PromptBasis, floor_prompt_basis, tokens_of
 from apps.api.billing.plans import IST, ist_billing_month, ist_month_window, parse_billing_month
 from apps.api.billing.trials import start_new_account_trial, trial_overlaps
-from apps.api.campaigns import engine_numbers, number_accounts
+from apps.api.campaigns import number_accounts
 from apps.api.campaigns import service as campaigns_service
-from apps.api.campaigns.engine_numbers import SyncOutcome
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc import record_kyc
@@ -82,10 +81,9 @@ from apps.api.core.schemas import MAX_OFFSET, Instant
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.db.transition import transition_status
-from apps.api.engine import acting_on, reachable_among
+from apps.api.engine import reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
-from apps.api.tenancy.engine_workspace import engine_has_workspaces
 from apps.api.tenancy.signup import clean_business_name
 from apps.workers.account_closure import NOTICE_JOB, enqueue_notice_address_changed
 
@@ -2023,11 +2021,11 @@ class ProvisionNumberIn(BaseModel):
     # The series decides what the number may lawfully dial (DATA-MODEL §6).
     series: Literal["140", "160", "standard"]
     agent_id: UUID | None = None
-    # Who holds this number. Required. `thinnest` is a number rented in ThinnestAI's
-    # console, accepted only on that engine (`provision_number` below); `plivo` is a
-    # client's own connection, which is never the caller id on an engine that dials only
-    # its own numbers (`agents.service.agent_outbound_numbers`; the campaign gate refuses
-    # it as `number_not_on_carrier`).
+    # Who holds this number. Required. An engine's name is a number held in that engine's
+    # account (`provision_number` below); `plivo` is a client's own connection, which is never
+    # the caller id on an engine that dials only its own numbers
+    # (`agents.service.agent_outbound_numbers`; the campaign gate refuses it as
+    # `number_not_on_carrier`).
     provider: RecordableNumberProvider
     # Which legs the number was bought for. `inbound` (the column's own default) cannot
     # place outbound calls; the dial gate refuses it by name (`number_inbound_only`).
@@ -2092,10 +2090,6 @@ class NumberAgentOut(BaseModel):
     released: int
     failed: int
     unsupported: int
-    #: On a voice platform whose numbers are attached through its own number API
-    #: (ThinnestAI, D-691): whether it now agrees with this attachment. `partial` and
-    #: `refused` have alarmed `engine_number_attachment_failed`.
-    platform_attachment: SyncOutcome = "not_applicable"
 
 
 class DltStatusIn(BaseModel):
@@ -2240,10 +2234,9 @@ class DltRegistrationOut(BaseModel):
         "so the campaign launch gate can match its series against a "
         "campaign's classification. The client opens no operator account and issues no "
         "credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A "
-        "number held on the voice platform (`provider: thinnest`) must be on the platform's "
-        "own list (`engine_number_not_held`), may not be another client's line "
-        "(`engine_number_answered_by_other_client`), and a rented one is priced from the "
-        "attested monthly rate with its first month collected."
+        "number held in an engine's account must be one that account holds and no other "
+        "client has, and a rented one is priced from the attested monthly rate with its "
+        "first month collected."
     ),
 )
 async def provision_number(
@@ -2292,24 +2285,7 @@ async def provision_number(
     async with tenant_session(tenant_id) as scoped:
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
-        if holder is not None and engine_has_workspaces(holder):
-            # Checked against the voice platform's own list, priced and attached (D-691):
-            # a hand-typed number on that platform is recorded exactly as one picked from
-            # its list on the engine numbers screen.
-            with acting_on(holder):
-                number_id = (
-                    await engine_numbers.record_engine_number(
-                        scoped,
-                        tenant_id=tenant_id,
-                        e164=payload.e164,
-                        series=payload.series,
-                        direction=payload.direction,
-                        agent_id=payload.agent_id,
-                        purpose=payload.purpose,
-                        engine_number_ref=payload.engine_number_ref,
-                    )
-                ).number_id
-        elif holder is not None:
+        if holder is not None:
             number_id = (
                 await number_accounts.record_held_number(
                     scoped,
@@ -2352,7 +2328,7 @@ async def provision_number(
             engine=holder,
             direction=payload.direction,
         )
-        if holder is not None and not engine_has_workspaces(holder) and payload.agent_id is None
+        if holder is not None and payload.agent_id is None
         else None
     )
     return NumberCreatedOut(
@@ -2445,7 +2421,6 @@ async def set_number_agent(
         routing = await agents_service.attach_number_to_agent(
             scoped, number_id=number_id, agent_id=payload.agent_id
         )
-        attachment = await engine_numbers.sync_number_attachment(scoped, number_id=number_id)
         await write_audit(
             scoped,
             action="number.agent_set",
@@ -2459,7 +2434,6 @@ async def set_number_agent(
                 "bound": routing.bound,
                 "released": routing.released,
                 "failed": routing.failed,
-                "platform_attachment": attachment,
             },
         )
     return NumberAgentOut(
@@ -2469,7 +2443,6 @@ async def set_number_agent(
         released=routing.released,
         failed=routing.failed,
         unsupported=routing.unsupported,
-        platform_attachment=attachment,
     )
 
 

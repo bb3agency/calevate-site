@@ -1,8 +1,8 @@
 """The phone-number accounts an operator gives a client a number from (D-1097).
 
-ThinnestAI rents numbers in each client's own workspace (`engine_numbers`). Bolna and our own
-call loop keep every client's numbers in ONE account of ours, so giving a client a number there
-is either recording one that account already holds and nobody uses, or buying a new one.
+Bolna and our own call loop keep every client's numbers in ONE account of ours, so giving a
+client a number is either recording one that account already holds and nobody uses, or
+buying a new one.
 
 Every account this deployment can reach is offered, not only the selected engine's: a client is
 given its number on the next engine BEFORE the switch to it.
@@ -37,9 +37,8 @@ from apps.api.engine.hosted_platform import (
     incoming_calls_blocked,
     number_buying_place,
 )
-from apps.api.engine.thinnest_numbers import digits
+from apps.api.engine.number_shapes import digits
 from apps.api.ops.trial_number import recorded_number_digits
-from apps.api.tenancy.engine_workspace import engine_has_workspaces
 
 log = get_logger(__name__)
 
@@ -86,7 +85,7 @@ def number_accounts() -> list[NumberAccount]:
             answering_blocked=incoming_calls_blocked(engine.name),
         )
         for engine in engines_holding_credentials()
-        if engine.name in ENGINE_NUMBER_PROVIDER and not engine_has_workspaces(engine.name)
+        if engine.name in ENGINE_NUMBER_PROVIDER
     ]
 
 
