@@ -59,6 +59,7 @@ from apps.api.engine.own_stack import hearing_terms, nudge_line
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.kb import service as kb_service
 from apps.api.main import app
 from apps.api.reliability import call_claims, loop_reading
 from apps.api.reliability.call_claims import (
@@ -2257,6 +2258,48 @@ async def test_an_agent_that_looks_things_up_can_be_put_on_the_loop(
     await client.update(place.ref, made.action_id, definition=asked, enabled=True)
     (tool,) = (await rings(loop, place.e164))["tools"]
     assert tool["name"] == KNOWLEDGE_ACTION_NAME
+
+
+async def _teach(tenant: UUID, name: str, body: str) -> None:
+    async with tenant_session(tenant) as session:
+        made = await kb_service.submit_source(
+            session, tenant_id=tenant, name=name, body=body, auto_approve=True
+        )
+    async with tenant_session(tenant) as session:
+        await kb_service.publish_source(session, tenant_id=tenant, source_id=UUID(str(made["id"])))
+
+
+async def test_one_business_never_hears_anothers_knowledge(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hard rule 1 on the production engine: the lookup a call on our loop makes answers from
+    the business whose agent the per-agent secret names, never a neighbour's."""
+
+    async def _no_republish(*_args: object, **_kwargs: object) -> int:
+        # Republishing the agents themselves is the publish path's own test; these fixture
+        # agents have no written script to be republished with.
+        return 0
+
+    monkeypatch.setattr(kb_service, "_refresh_agents", _no_republish)
+    neighbour = await make_place()
+    await _teach(neighbour.tenant, "Prices", "The zebrawood table costs 91000 rupees.")
+    await _teach(place.tenant, "Prices", "The teak bench costs 42000 rupees.")
+    opened = await rings(loop, place.e164)
+
+    async def ask(question: str) -> dict[str, Any]:
+        answer = await loop.post(
+            "/v1/worker/engine-actions/pipecat/knowledge",
+            params={"agent": place.ref},
+            json={"question": question},
+            headers={SECRET_HEADER: SECRET, CALL_ID_HEADER: opened["engine_call_id"]},
+        )
+        assert answer.status_code == 200, answer.text
+        return dict(answer.json())
+
+    own = await ask("teak bench cost")
+    assert own["status"] == "found" and "42000 rupees" in own["facts"]
+    theirs = await ask("zebrawood table cost")
+    assert "zebrawood" not in str(theirs).lower() and "91000" not in str(theirs)
 
 
 async def test_a_business_action_named_like_the_loops_own_is_not_sent_twice(
