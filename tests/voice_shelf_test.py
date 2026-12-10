@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.call_handling_test import _tenant
+from tests.engine_choice_test import _clear
 from tests.first_words_audio_test import OPENING, _line
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
 from tests.studio_voice_tuning_test import _speaking
@@ -76,7 +77,7 @@ def studio_open(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_an_operator_tags_tone_and_gender_audited_and_clients_read_them(
     operator: dict[str, str], hosted_rows: CatalogueRows, priced: None
 ) -> None:
-    voice = await hosted_rows.add("engine", label="Anjali", accent="te-IN")
+    voice = await _clear(hosted_rows, label="Anjali", accent="te-IN")
     with selected(HostingEngine()):
         async with _http() as http:
             tagged = await http.patch(
@@ -159,7 +160,7 @@ async def test_an_offered_studio_voice_says_the_agents_own_opening_and_nothing_i
     monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows, studio_open: None
 ) -> None:
     tenant_id, agent_id, headers = await _tenant()
-    clear = await hosted_rows.add("engine", label="Anjali")
+    clear = await _clear(hosted_rows, label="Anjali")
     await _set_voice(tenant_id, agent_id, clear)
     studio = await hosted_rows.add("byok", label="Meera", accent="te")
     monkeypatch.setattr(first_words_audio, "_CACHE_PREFIX", f"test:{uuid.uuid4().hex}:")
@@ -188,7 +189,7 @@ async def test_a_clear_voice_says_plainly_it_cannot_say_the_opening(
     monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows, studio_open: None
 ) -> None:
     tenant_id, agent_id, headers = await _tenant()
-    clear = await hosted_rows.add("engine", label="Kiran")
+    clear = await _clear(hosted_rows, label="Kiran")
     await _line(tenant_id, agent_id, CallScript(opening_line=OPENING))
     engine = HostingEngine()
     _speaking(monkeypatch, engine)

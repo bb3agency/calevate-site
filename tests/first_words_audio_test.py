@@ -152,7 +152,7 @@ async def test_a_clear_voice_gets_the_words_and_why_it_cannot_be_heard_here(
     assert body["text"] == await _composed(tenant_id, agent_id, line_id)
     assert body["parts"] == [] and engine.preview_lines == []
     # Client-facing words name no provider (D-679).
-    assert not any(name in body["unavailable_reason"].lower() for name in ("cartesia", "thinnest"))
+    assert not any(name in body["unavailable_reason"].lower() for name in ("cartesia", "bolna"))
 
 
 async def test_a_line_with_no_script_has_nothing_to_play(monkeypatch: pytest.MonkeyPatch) -> None:

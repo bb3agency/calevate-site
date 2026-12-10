@@ -1,16 +1,9 @@
-"""How a Studio voice sounds on one agent: the operator's door and the client's (D-843).
-
-Vendor shapes are the 13 Oct snapshot's (`thinnest-findings/mirror/snapshots/2026-10-13/pages/
-api-reference/bring-your-own-keys.md:362-419`, `agents/set-agent-byok-voice.md:587-627`): a
-partial `PUT /agents/{id}/byok-voice` whose answer carries the saved settings (`agentModel` for
-the agent's own model), a `GET` with each setting null while unset, `400 validation_failed`
-naming the refused `field`, and `POST /byok/voices/preview` taking the same fields.
-"""
+"""How a Studio voice sounds on one agent: the operator's door and the client's (D-843)."""
 
 from __future__ import annotations
 
-import json
 import uuid
+from collections.abc import Iterator
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -18,7 +11,6 @@ from typing import Any
 import httpx
 import pytest
 from apps.api.agents import lifecycle, prompts, voice_tuning, voice_tuning_routes
-from apps.api.agents.hosted_voices import StudioListingWorkspace
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.agents.voice_tuning_routes import admin_router
 from apps.api.agents.voice_tuning_routes import router as client_router
@@ -26,15 +18,20 @@ from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import ByokVoiceTuning
+from apps.api.engine.bolna import BolnaEngine, _AgentVoice, _spoken
+from apps.api.engine.vendor_http import EngineRejectedError, vendor_audio_request
+from calevate_shared.engine import AgentConfig, ByokVoiceTuning
+from calevate_shared.engine_scope import vendor_id
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _operator, _runs, _tenant
+from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.hosted_voice_fakes import HostingEngine
-from tests.thinnest_engine_test import WS, _cfg, _engine, _recorder
 
 VOICE = "cv-1"
 TUNED = ByokVoiceTuning(
@@ -42,154 +39,72 @@ TUNED = ByokVoiceTuning(
 )
 
 
-def _studio(**update: Any) -> Any:
-    return _cfg(engine_byok_voice_id=VOICE, engine_own_voice_key=True, **update)
+# --- what Bolna is sent ----------------------------------------------------------------
 
 
-def _puts(seen: list[httpx.Request]) -> list[dict[str, Any]]:
-    return [
-        json.loads(r.content)
-        for r in seen
-        if r.method == "PUT" and r.url.path.endswith("/byok-voice")
+@pytest.fixture
+def bolna_keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
+        monkeypatch.setattr(get_settings(), name, f"{name}-value")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    yield
+
+
+def _bolna_studio(tuning: ByokVoiceTuning | None) -> AgentConfig:
+    # `cv-female` is a Cartesia voice `BolnaDouble` lists.
+    return _cfg(
+        engine_byok_voice_id="cv-female",
+        engine_own_voice_key=True,
+        engine_byok_voice_tuning=tuning,
+        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+    )
+
+
+def _voice_configs(document: dict[str, Any]) -> list[dict[str, Any]]:
+    tools = document["tasks"][0]["tools_config"]
+    legs = [tools["synthesizer"]] + [
+        entry["synthesizer"]
+        for entry in tools.get("multilingual_config", {}).get("languages", {}).values()
     ]
+    return [leg["provider_config"] for leg in legs]
 
 
-def _saved(**held: Any) -> httpx.Response:
-    base: dict[str, Any] = {
-        "voice": VOICE,
-        "provider": "cartesia",
-        "speed": None,
-        "volume": None,
-        "emotion": None,
-        "agentModel": None,
-        "pronunciationDictId": None,
-    }
-    return httpx.Response(200, json={**base, **held})
+@pytest.mark.usefixtures("bolna_keys")
+async def test_a_studio_publish_carries_speed_and_dictionary_on_every_version() -> None:
+    vendor = BolnaDouble()
+    tuning = TUNED.model_copy(update={"dictionary_id": "pdict_1"})
+    ref = await over(vendor).create_agent(_bolna_studio(tuning))
+    raw = vendor_id(ref)
+    for document in (vendor.agents[raw], vendor.placed(raw)["body"]["agent_config"]):
+        for config in _voice_configs(document):
+            assert (config["speed"], config["pronunciation_dict_id"]) == (0.95, "pdict_1")
 
 
-# --- the adapter ---------------------------------------------------------------------
+def test_the_model_an_operator_picked_is_the_one_spoken() -> None:
+    cfg = _bolna_studio(ByokVoiceTuning(model="sonic-3.5"))
+    voice = _AgentVoice(spoken=_spoken(cfg), name="Asha")
+    assert BolnaEngine._synthesizer(cfg, voice, "te")["provider_config"]["model"] == "sonic-3.5"
 
 
-async def test_a_publish_sends_the_voice_with_every_setting_held() -> None:
-    handler, seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1"}),
-            ("PUT", "/agents/ag_1/byok-voice"): _saved(
-                speed=0.95, volume=1.4, emotion="calm", agentModel="sonic-3.6"
-            ),
-        }
+@pytest.mark.usefixtures("bolna_keys")
+async def test_a_speed_moved_on_bolna_is_voice_drift_and_is_put_back() -> None:
+    vendor = BolnaDouble()
+    engine, cfg = over(vendor), _bolna_studio(TUNED)
+    ref = await engine.create_agent(cfg)
+    raw = vendor_id(ref)
+    vendor.agents[raw]["tasks"][0]["tools_config"]["synthesizer"]["provider_config"]["speed"] = 1.2
+    assert await engine.settings_drift(ref, cfg) == ["voice"]
+    await engine.repair_settings(ref, cfg, ["voice"])
+    assert await engine.settings_drift(ref, cfg) == []
+
+
+async def test_a_samples_audio_request_refuses_a_vendor_error_like_any_other() -> None:
+    client = httpx.AsyncClient(
+        base_url="https://api.cartesia.ai",
+        transport=httpx.MockTransport(lambda r: httpx.Response(502, json={"error": "x"})),
     )
-    await _engine(handler).update_agent(f"ag_1@{WS}", _studio(engine_byok_voice_tuning=TUNED))
-    assert _puts(seen) == [
-        {"voice": VOICE, "speed": 0.95, "volume": 1.4, "emotion": "calm", "model": "sonic-3.6"}
-    ]
-
-
-async def test_a_cleared_setting_the_platform_still_holds_is_reset_with_null() -> None:
-    answers = iter([_saved(volume=1.4, pronunciationDictId="pdict_1"), _saved()])
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if request.url.path.endswith("/byok-voice"):
-            return next(answers)
-        base, _ = _recorder({("PATCH", "/agents/ag_1"): httpx.Response(200, json={})})
-        return base(request)
-
-    await _engine(handler).update_agent(f"ag_1@{WS}", _studio())
-    assert _puts(seen) == [{"voice": VOICE}, {"volume": None, "pronunciationDictId": None}]
-
-
-async def test_settings_read_back_different_refuse_the_publish() -> None:
-    handler, _seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1"}),
-            ("PUT", "/agents/ag_1/byok-voice"): _saved(speed=1.0, volume=1.4, emotion="calm"),
-        }
-    )
-    with pytest.raises(ProblemError) as caught:
-        await _engine(handler).update_agent(f"ag_1@{WS}", _studio(engine_byok_voice_tuning=TUNED))
-    assert caught.value.code == "engine_voice_tuning_not_saved"
-
-
-@pytest.mark.parametrize(
-    ("field", "code"),
-    [
-        ("speed", "voice_speed_not_for_this_voice"),
-        ("emotion", "voice_tuning_not_for_this_model"),
-        ("pronunciationDictId", "voice_tuning_refused"),
-    ],
-)
-async def test_a_setting_the_platform_refuses_is_said_in_our_words(field: str, code: str) -> None:
-    refusal = httpx.Response(
-        400, json={"error": "Not allowed.", "code": "validation_failed", "field": field}
-    )
-    handler, _seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1"}),
-            ("PUT", "/agents/ag_1/byok-voice"): refusal,
-        }
-    )
-    with pytest.raises(ProblemError) as caught:
-        await _engine(handler).update_agent(f"ag_1@{WS}", _studio(engine_byok_voice_tuning=TUNED))
-    assert caught.value.code == code
-    # Client-facing words name no provider and no vendor model (D-679).
-    words = f"{caught.value.title} {caught.value.detail} {caught.value.remediation}".lower()
-    assert "cartesia" not in words and "sonic" not in words and "thinnest" not in words
-
-
-async def test_the_sweep_reads_the_settings_back_and_repairs_them() -> None:
-    cfg = _studio(engine_byok_voice_tuning=TUNED)
-    body = _engine(lambda r: httpx.Response(500))._agent_body(cfg)
-    handler, seen = _recorder(
-        {
-            ("GET", "/agents/ag_1"): httpx.Response(200, json={**body, "id": "ag_1"}),
-            ("GET", "/agents/ag_1/byok-voice"): _saved(speed=0.95, volume=1.0, emotion="calm"),
-            ("PUT", "/agents/ag_1/byok-voice"): _saved(
-                speed=0.95, volume=1.4, emotion="calm", agentModel="sonic-3.6"
-            ),
-        }
-    )
-    engine = _engine(handler)
-    drifted = await engine.settings_drift(f"ag_1@{WS}", cfg)
-    assert drifted == ["voice_tuning"]
-    await engine.repair_settings(f"ag_1@{WS}", cfg, drifted)
-    assert _puts(seen)[-1]["volume"] == 1.4
-    # Nothing else was rewritten.
-    assert not any(r.method == "PATCH" for r in seen)
-
-
-async def test_an_agent_on_a_platform_voice_reads_no_settings() -> None:
-    cfg = _cfg()
-    body = _engine(lambda r: httpx.Response(500))._agent_body(cfg)
-    handler, seen = _recorder(
-        {("GET", "/agents/ag_1"): httpx.Response(200, json={**body, "id": "ag_1"})}
-    )
-    assert await _engine(handler).settings_drift(f"ag_1@{WS}", cfg) == []
-    assert not any(r.url.path.endswith("/byok-voice") for r in seen)
-
-
-async def test_a_preview_speaks_the_settings_sent() -> None:
-    seen: list[dict[str, Any]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(json.loads(request.content))
-        return httpx.Response(200, content=b"ID3audio", headers={"content-type": "audio/mpeg"})
-
-    audio = await _engine(handler).preview_own_key_voice(
-        voice_id=VOICE, text=None, language="te-IN", tuning=TUNED
-    )
-    assert audio.content_type == "audio/mpeg"
-    assert seen == [
-        {
-            "voice": VOICE,
-            "language": "te-IN",
-            "speed": 0.95,
-            "volume": 1.4,
-            "emotion": "calm",
-            "model": "sonic-3.6",
-        }
-    ]
+    with pytest.raises(EngineRejectedError):
+        await vendor_audio_request(client, "POST", "/x", engine="cartesia", route="/x")
 
 
 # --- what may be chosen --------------------------------------------------------------
@@ -375,11 +290,6 @@ async def test_the_preview_speaks_the_agents_studio_voice_with_the_settings_sent
     tenant_id, agent_id = await _studio_agent()
     engine = HostingEngine()
     monkeypatch.setattr(voice_tuning_routes, "get_engine", lambda: engine)
-
-    async def _ready(_engine: object) -> StudioListingWorkspace:
-        return StudioListingWorkspace(workspace="org_studio")
-
-    monkeypatch.setattr(voice_tuning_routes, "studio_listing_workspace", _ready)
     operator = await _operator()
     async with _client() as client:
         heard = await client.post(
@@ -423,13 +333,8 @@ async def _studio_client_agent() -> tuple[uuid.UUID, uuid.UUID, dict[str, str]]:
 def _speaking(monkeypatch: pytest.MonkeyPatch, engine: HostingEngine) -> None:
     monkeypatch.setattr(voice_tuning_routes, "get_engine", lambda: engine)
 
-    async def _ready(_engine: object) -> StudioListingWorkspace:
-        return StudioListingWorkspace(workspace="org_studio")
 
-    monkeypatch.setattr(voice_tuning_routes, "studio_listing_workspace", _ready)
-
-
-_VENDOR = ("cartesia", "sonic", "thinnest")
+_VENDOR = ("cartesia", "sonic", "bolna")
 
 
 async def test_a_client_sets_speed_loudness_and_emotion_audited_and_applied_live() -> None:

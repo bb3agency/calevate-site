@@ -12,18 +12,17 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents.engine_limits import (
     OPENING_REQUIRED,
-    OPENING_TOO_LONG,
     refuse_over_engine_limits,
 )
 from apps.api.agents.roster import agent_out
 from apps.api.agents.verification import judge
 from apps.api.compliance.disclosure import AI_DISCLOSURE_TEMPLATES
 from apps.api.core.errors import ProblemError
-from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
+from apps.api.engine.bolna import wire_text
+from apps.api.engine.fake import FakeEngine
 from apps.api.engine.hosted_platform import engine_greeting
 from calevate_shared.call_script import CallScript, compile_call_script, opening_line_of
 from calevate_shared.engine import (
@@ -35,8 +34,12 @@ from calevate_shared.engine import (
     compose_first_utterance,
     join_first_words,
 )
+from calevate_shared.engine_scope import vendor_id
 from calevate_shared.spoken_guard import opens_with_greeting
-from tests.thinnest_engine_test import _agent_write, _body, _cfg, _engine, _recorder
+from tests.agent_config_fixtures import _cfg
+from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.publish_fixtures import bolna_fake
+from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
 
 NOTICES = "Idi Sunrise Clinic AI assistant. Ee call record avutundi."
 GREETING = "Namaskaram! Sunrise Clinic, meeku ela sahayam cheyagalanu?"
@@ -56,10 +59,6 @@ def _config(*, notices: str = NOTICES, opening: str = GREETING, **kw: Any) -> Ag
         "opening_line": notices,
     }
     return AgentConfig(**{**base, **kw})
-
-
-def _thinnest() -> FakeEngine:
-    return FakeEngine(name="thinnest", capabilities=DICTATED_SPEECH_CAPABILITIES)
 
 
 # --- reading the opening line out of a script -----------------------------------------
@@ -112,42 +111,55 @@ def test_the_notice_templates_carry_no_greeting_word() -> None:
         assert any(ai in template for ai in ("AI assistant", "ఏఐ అసిస్టెంట్", "एआई असिस्टेंट")), template
 
 
-# --- ThinnestAI: one greeting field holds the whole first words -----------------------
+# --- Bolna: one greeting field holds the whole first words ---------------------------
+
+
+def _bolna_cfg(**kw: Any) -> AgentConfig:
+    return _cfg(
+        engine_voice_id="sarvam-v3-priya",
+        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        **kw,
+    )
 
 
 async def _created_greeting(cfg: AgentConfig) -> str:
-    handler, seen = _recorder(
-        {
-            ("GET", "/agents"): httpx.Response(200, json={"items": [], "nextCursor": None}),
-            ("POST", "/agents"): httpx.Response(201, json={"id": "ag_1"}),
-        }
-    )
-    await _engine(handler).create_agent(cfg)
-    return str(_body(_agent_write(seen))["greeting"])
+    vendor = BolnaDouble()
+    ref = await over(vendor).create_agent(cfg)
+    return wire_text(str(vendor.agents[vendor_id(ref)]["agent_welcome_message"]))
 
 
+@pytest.mark.usefixtures("bolna_keys")
 async def test_the_engine_greeting_is_the_opening_line_then_the_notices() -> None:
-    cfg = _cfg(system_prompt=_script(), opening_line=NOTICES)
+    cfg = _bolna_cfg(system_prompt=_script(), opening_line=NOTICES)
     assert await _created_greeting(cfg) == f"{GREETING} {NOTICES}"
 
 
+@pytest.mark.usefixtures("bolna_keys")
 async def test_with_both_notices_off_the_engine_still_greets_with_the_opening_line() -> None:
-    cfg = _cfg(system_prompt=_script(), opening_line="")
+    cfg = _bolna_cfg(system_prompt=_script(), opening_line="")
     assert await _created_greeting(cfg) == GREETING
 
 
-async def test_an_outbound_purpose_fills_the_opening_lines_variables() -> None:
+@pytest.mark.usefixtures("bolna_keys")
+async def test_an_outbound_call_fills_the_opening_lines_variables() -> None:
     held = "Namaskaram {{lead_name}}, Sunrise Clinic nundi call chestunnanu."
 
     async def dial(ctx: CallContext) -> str:
-        handler, seen = _recorder(
-            {
-                ("GET", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1", "greeting": held}),
-                ("POST", "/calls"): httpx.Response(202, json={"id": "out_1", "status": "ringing"}),
-            }
+        vendor = BolnaDouble()
+        engine = over(vendor)
+        ref = await engine.create_agent(_bolna_cfg(system_prompt=_script(held), opening_line=""))
+        await engine.start_outbound_call(
+            ref,
+            "+919876543210",
+            ctx.model_copy(
+                update={
+                    "call_id": "0199a0b0-0000-7000-8000-0000000000aa",
+                    "from_e164": "+918035739222",
+                }
+            ),
         )
-        await _engine(handler).start_outbound_call("ag_1", "+919876543210", ctx)
-        return str(_body(seen[-1])["purpose"])
+        (body,) = vendor.sent("POST", "/call")
+        return str(body["user_data"]["first_words"])
 
     assert await dial(CallContext(lead_name="Asha")) == (
         "Namaskaram Asha, Sunrise Clinic nundi call chestunnanu."
@@ -160,13 +172,13 @@ async def test_an_outbound_purpose_fills_the_opening_lines_variables() -> None:
 
 
 def test_an_outbound_agent_with_notices_off_but_an_opening_line_publishes() -> None:
-    refuse_over_engine_limits(_thinnest(), _config(notices="", direction="outbound"))
+    refuse_over_engine_limits(bolna_fake(), _config(notices="", direction="outbound"))
 
 
 def test_the_refusal_asks_for_an_opening_line_not_for_a_notice() -> None:
     with pytest.raises(ProblemError) as caught:
         refuse_over_engine_limits(
-            _thinnest(), _config(notices="", opening="", direction="outbound")
+            bolna_fake(), _config(notices="", opening="", direction="outbound")
         )
     problem = caught.value
     assert problem.code == OPENING_REQUIRED
@@ -175,21 +187,12 @@ def test_the_refusal_asks_for_an_opening_line_not_for_a_notice() -> None:
     assert "Switch on" not in text and "switched off" not in text
 
 
-def test_the_length_ceiling_counts_the_notices_and_the_opening_line_together() -> None:
-    opening = "a" * (199 - len(NOTICES)) + "?"  # with the joining space, one over
-    with pytest.raises(ProblemError) as caught:
-        refuse_over_engine_limits(_thinnest(), _config(opening=opening, direction="inbound"))
-    assert caught.value.code == OPENING_TOO_LONG
-    assert "script" in (caught.value.remediation or "")
-    refuse_over_engine_limits(_thinnest(), _config(opening=opening[1:], direction="inbound"))
-
-
 def test_an_engine_whose_model_greets_holds_the_notices_alone() -> None:
     """The owned runtime speaks the notices and the model then greets from [OPENING]."""
     cfg = _config()
     words = {"notices": cfg.opening_line, "first_words": compose_first_utterance(cfg)}
     assert engine_greeting(FakeEngine(), **words) == NOTICES
-    assert engine_greeting(_thinnest(), **words) == f"{GREETING} {NOTICES}"
+    assert engine_greeting(bolna_fake(), **words) == f"{GREETING} {NOTICES}"
 
 
 # --- the read-back compares against the same first words ------------------------------
@@ -207,14 +210,14 @@ def _snapshot(cfg: AgentConfig, greeting: str) -> AgentSnapshot:
 
 def test_an_engine_still_holding_only_the_notices_is_not_applied() -> None:
     cfg = _config()
-    engine = _thinnest()
+    engine = bolna_fake()
     assert judge(engine, cfg, _snapshot(cfg, f"{GREETING} {NOTICES}")).disclosure_applied is True
     assert judge(engine, cfg, _snapshot(cfg, NOTICES)).disclosure_applied is False
 
 
 def test_with_both_notices_off_the_engine_must_hold_the_opening_line() -> None:
     cfg = _config(notices="")
-    engine = _thinnest()
+    engine = bolna_fake()
     assert judge(engine, cfg, _snapshot(cfg, GREETING)).disclosure_applied is True
     assert judge(engine, cfg, _snapshot(cfg, "")).disclosure_applied is False
 

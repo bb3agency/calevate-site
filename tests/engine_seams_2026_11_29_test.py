@@ -1,14 +1,11 @@
-"""What the engine adapter sends that the sweeps and the step list must keep.
+"""What the sweeps and the step list must keep.
 
-1. The script's [BUSINESS] line is sent as the agent's `businessDescription`, outside the
-   instructions, so the script's read-back never saw it: a console edit of it is drift now,
-   repaired like every other setting.
-2. A running experiment arm's settings are compared with the arm's own config: compared with
+1. A running experiment arm's settings are compared with the arm's own config: compared with
    its agent's, the arm's empty step list and its own business line read as drift, and the
    repair wrote the agent's steps onto the arm under test.
-3. The close bullet a script with its own [ENDING] gets moves the platform revision, so a
+2. The close bullet a script with its own [ENDING] gets moves the platform revision, so a
    change to it reaches live agents at the next worker start.
-4. A stage whose examples are all in other languages than the call's still fits the engine's
+3. A stage whose examples are all in other languages than the call's still fits the
    600-character step, ending with the pointer to its step-by-step list.
 
 The arm test runs on the shared database: every organisation is minted here.
@@ -17,7 +14,6 @@ The arm test runs on the shared database: every organisation is minted here.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
 
 import pytest
 from apps.api.agents import engine_settings
@@ -36,33 +32,8 @@ from calevate_shared.call_script import (
 )
 from calevate_shared.engine import AgentConfig, EngineAgentRef
 from tests.prompt_experiment_test import CHALLENGER, _arm_ref, _running
-from tests.thinnest_engine_test import _cfg
-from tests.thinnest_voice_settings_test import AGENT, _held, _settings_engine
 
-# --- 1. the business line --------------------------------------------------------------------
-
-BUSINESS = "Sunrise Traders, open every day from nine."
-
-
-def _with_business() -> AgentConfig:
-    return _cfg(system_prompt=f"[BUSINESS]\n{BUSINESS}\n[GOAL]\nHelp the caller.")
-
-
-async def test_a_console_edit_of_the_business_line_is_drift_and_is_repaired() -> None:
-    cfg = _with_business()
-    held = _held(cfg)
-    assert held["businessDescription"] == BUSINESS
-    assert await _settings_engine(cfg, held, []).settings_drift(AGENT, cfg) == []
-
-    held["businessDescription"] = "Edited in the voice platform's console."
-    sent: list[dict[str, Any]] = []
-    engine = _settings_engine(cfg, held, sent)
-    assert await engine.settings_drift(AGENT, cfg) == ["business_line"]
-    await engine.repair_settings(AGENT, cfg, ["business_line"])
-    assert sent == [{"businessDescription": BUSINESS}]
-
-
-# --- 2. an experiment arm --------------------------------------------------------------------
+# --- 1. an experiment arm --------------------------------------------------------------------
 
 
 class _Probe(FakeEngine):
@@ -100,7 +71,7 @@ async def test_an_arms_settings_are_checked_against_the_arms_own_config(
     assert compared.script_steps == ()
 
 
-# --- 3. the platform revision ----------------------------------------------------------------
+# --- 2. the platform revision ----------------------------------------------------------------
 
 
 def test_the_ending_close_bullet_moves_the_platform_revision(
@@ -113,7 +84,7 @@ def test_the_ending_close_bullet_moves_the_platform_revision(
     assert platform_prompt_revision() != before
 
 
-# --- 4. a step whose examples the call does not show -------------------------------------------
+# --- 3. a step whose examples the call does not show -------------------------------------------
 
 
 def test_a_step_without_its_examples_still_fits_and_points_at_its_steps() -> None:

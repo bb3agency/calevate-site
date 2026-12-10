@@ -14,7 +14,6 @@ import uuid
 from pathlib import Path
 from types import ModuleType
 
-import httpx
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -28,10 +27,17 @@ from apps.api.agents.service import _load_agent
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from calevate_shared.engine import ByokVoiceTuning
+from calevate_shared.engine_scope import vendor_id
 from sqlalchemy import Connection, create_engine, text
 from tests.call_handling_test import _make_live, _tenant
-from tests.studio_voice_tuning_test import VOICE, _choose_voice, _puts, _saved, _studio
-from tests.thinnest_engine_test import WS, _engine, _recorder
+from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.studio_voice_tuning_test import (
+    VOICE,
+    _bolna_studio,
+    _choose_voice,
+    _voice_configs,
+    bolna_keys,  # noqa: F401  (fixture)
+)
 
 PINNED = "sonic-3.6-2026-08-27"
 DEFAULT = "sonic-3.6"
@@ -107,6 +113,7 @@ async def test_a_null_model_is_still_an_operators_choice(monkeypatch: pytest.Mon
     assert await _model(tenant_id, agent_id) is None
 
 
+@pytest.mark.usefixtures("bolna_keys")
 async def test_the_publish_sends_the_default_model(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, agent_id, _ = await _tenant()
     await _choose_voice(monkeypatch, tenant_id, agent_id, f"byok:{VOICE}")
@@ -114,14 +121,9 @@ async def test_the_publish_sends_the_default_model(monkeypatch: pytest.MonkeyPat
         row = await _load_agent(session, tenant_id, agent_id)
     tuning = voice_tuning.config_tuning(row["voice_tuning"], byok_voice_id=VOICE)
     assert tuning == ByokVoiceTuning(model=DEFAULT)
-    handler, seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(200, json={"id": "ag_1"}),
-            ("PUT", "/agents/ag_1/byok-voice"): _saved(agentModel=DEFAULT),
-        }
-    )
-    await _engine(handler).update_agent(f"ag_1@{WS}", _studio(engine_byok_voice_tuning=tuning))
-    assert _puts(seen) == [{"voice": VOICE, "model": DEFAULT}]
+    vendor = BolnaDouble()
+    raw = vendor_id(await over(vendor).create_agent(_bolna_studio(tuning)))
+    assert {c["model"] for c in _voice_configs(vendor.agents[raw])} == {DEFAULT}
 
 
 async def test_the_record_is_invisible_to_another_tenant() -> None:

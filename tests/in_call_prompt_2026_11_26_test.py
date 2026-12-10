@@ -1,17 +1,14 @@
 """What an agent is told and given to say, from the Varsha call of 26 Nov 2026 (16:03, Telugu,
 a guided app setup): a stock reaction opening every reply, every step ending "tell me when it
 is done", a confused "after what should I tell you?" taken as done, the opening's "is now a
-good time / shall we help" asked again, and an English "Hmm... I see" on a Telugu call.
+good time / shall we help" asked again, and English filler lines on a Telugu call.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from apps.api.agents.call_handling import CallSettings
 from apps.api.agents.service import _call_settings_fields, filler_lines_for
-from apps.api.engine.thinnest import ThinnestEngine, acknowledgements_on
 from calevate_shared.call_script import (
     DONE_WHEN_LEAD,
     PROCEDURE_LEAD,
@@ -29,13 +26,11 @@ from calevate_shared.engine import (
 )
 from calevate_shared.spoken_style import (
     FILLERS_LEAD,
-    LISTENING_USE,
-    listening_lines,
     register_guidance,
     style_for,
     thinking_lines,
 )
-from tests.thinnest_engine_test import _cfg
+from tests.agent_config_fixtures import _cfg
 
 # --- the step-by-step list -------------------------------------------------------------------
 
@@ -154,12 +149,6 @@ def test_a_telugu_prompt_carries_no_filler_list() -> None:
 # --- what the engine is given to say ---------------------------------------------------------
 
 
-def _voice(**update: Any) -> dict[str, Any]:
-    body = ThinnestEngine(api_key="ta_live_test")._agent_body(_cfg(**update))
-    voice: dict[str, Any] = body["voice"]
-    return voice
-
-
 def _fields(own: tuple[str, ...] | None, languages: tuple[str, ...]) -> tuple[str, ...]:
     row = {"call_settings": CallSettings(filler_lines=own)}
     lines: tuple[str, ...] = _call_settings_fields(row, languages=languages)["filler_lines"]  # type: ignore[arg-type]
@@ -192,61 +181,3 @@ def test_a_full_list_of_client_lines_makes_room_for_ours() -> None:
     assert len(lines) == FILLER_LINES_MAX
     assert set(thinking_lines(("te-IN", "hi-IN"))) <= set(lines)
     assert lines[:2] == own[:2]
-
-
-@pytest.mark.parametrize(
-    ("primary", "extra"), [("te-IN", ()), ("hi-IN", ()), ("te-IN", ("en-IN",))]
-)
-def test_under_ear_a_non_english_agent_names_its_own_listening_words(
-    primary: str, extra: tuple[str, ...]
-) -> None:
-    """Empty, the engine picks "a short word in the caller's own language", and on the Varsha
-    call (Ear, list empty) a Telugu caller written in Latin letters heard English."""
-    ours = listening_lines(primary)
-    assert ours, primary
-    voice = _voice(
-        language_primary=primary,
-        languages_extra=list(extra),
-        acknowledgements=True,
-        turn_detection="ear",
-    )
-    assert voice["acknowledgements"] is True
-    assert voice["acknowledgementWords"] == list(ours)
-    assert all(LISTENING_USE in f.use.lower() for f in _fillers(primary) if f.text in ours)
-
-
-def _fillers(tag: str) -> tuple[Any, ...]:
-    style = style_for(tag)
-    assert style is not None
-    return tuple(style.fillers)
-
-
-def test_an_english_agent_keeps_the_engines_own_word() -> None:
-    voice = _voice(language_primary="en-IN", acknowledgements=True, turn_detection="ear")
-    assert (voice["acknowledgements"], voice["acknowledgementWords"]) == (True, [])
-
-
-def test_a_language_with_no_listening_word_waits_silently(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from apps.api.engine import thinnest
-
-    monkeypatch.setattr(thinnest, "listening_lines", lambda tag: ())
-    cfg = _cfg(language_primary="te-IN", acknowledgements=True, turn_detection="ear")
-    assert acknowledgements_on(cfg) is False
-    assert acknowledgements_on(cfg.model_copy(update={"language_primary": "en-IN"})) is True
-
-
-def test_the_console_switch_off_is_off_for_every_agent() -> None:
-    voice = _voice(language_primary="te-IN", acknowledgements=False, turn_detection="ear")
-    assert voice["acknowledgements"] is False
-    assert acknowledgements_on(_cfg(language_primary="en-IN", acknowledgements=False)) is False
-
-
-@pytest.mark.parametrize("tag", ["te-IN", "hi-IN", "en-IN"])
-def test_the_thinking_payload_per_language(tag: str) -> None:
-    ours = list(thinking_lines((tag,)))
-    voice = _voice(language_primary=tag, filler_lines=tuple(ours))
-    assert voice["thinking"] is True
-    assert voice["thinkingLines"] == ours
-    assert voice["thinkingAtTurnEnd"] is False

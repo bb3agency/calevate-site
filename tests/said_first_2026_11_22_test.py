@@ -7,7 +7,7 @@ first words as THIS CALL's "Said first", and START OF THE CALL says those replac
 
 from __future__ import annotations
 
-import httpx
+import pytest
 from calevate_shared.engine import (
     SAID_FIRST_LINE,
     SAID_FIRST_RULE,
@@ -18,36 +18,48 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     said_first_values,
 )
-from tests.thinnest_engine_test import _agent_with_greeting, _body, _engine, _recorder
+from tests.agent_config_fixtures import _cfg as _base_cfg
+from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
 
 SECOND = "Namaskaram Asha garu, a quick call about the offer you asked for. Is now a good time?"
 
 
-def _dial_handler() -> tuple[object, list[httpx.Request]]:
-    return _recorder(
-        {
-            ("GET", "/agents/ag_1"): _agent_with_greeting("Namaskaram, Sunrise nunchi."),
-            ("POST", "/calls"): httpx.Response(202, json={"id": "out_1", "status": "ringing"}),
-        }
+async def _dial(ctx: CallContext) -> dict[str, str]:
+    """The values one Bolna dial filled, from an agent greeting with its own words."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(
+        _base_cfg(
+            opening_line="Namaskaram, Sunrise nunchi.",
+            engine_voice_id="sarvam-v3-priya",
+            webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        )
     )
+    await engine.start_outbound_call(
+        ref,
+        "+919876543210",
+        ctx.model_copy(
+            update={"call_id": "0199a0b0-0000-7000-8000-0000000000aa", "from_e164": "+918035739222"}
+        ),
+    )
+    (body,) = vendor.sent("POST", "/call")
+    values: dict[str, str] = body["user_data"]
+    return values
 
 
+@pytest.mark.usefixtures("bolna_keys")
 async def test_a_dial_with_its_own_first_words_sends_them_as_said_first() -> None:
-    handler, seen = _dial_handler()
-    await _engine(handler).start_outbound_call(
-        "ag_1", "+919876543210", CallContext(lead_name="Asha", opening=SECOND)
-    )
-    body = _body(seen[-1])
-    assert body["purpose"] == SECOND
-    assert body["variables"]["said"] == SECOND
-    assert "said_2" not in body["variables"]
+    values = await _dial(CallContext(lead_name="Asha", opening=SECOND))
+    assert values["first_words"] == SECOND
+    assert values["said"] == SECOND
+    assert not values.get("said_2")
 
 
+@pytest.mark.usefixtures("bolna_keys")
 async def test_a_dial_on_the_agents_own_greeting_sends_no_said_first() -> None:
-    handler, seen = _dial_handler()
-    await _engine(handler).start_outbound_call("ag_1", "+919876543210", CallContext())
-    variables = _body(seen[-1])["variables"]
-    assert "said" not in variables and "said_2" not in variables
+    values = await _dial(CallContext())
+    assert not values.get("said") and not values.get("said_2")
 
 
 def test_a_long_opening_is_split_on_a_word_across_the_two_values() -> None:
@@ -56,19 +68,6 @@ def test_a_long_opening_is_split_on_a_word_across_the_two_values() -> None:
     assert all(len(v) <= 150 for v in values.values())
     assert opening.startswith(f"{values['said']} {values['said_2']}")
     assert opening[len(values["said"])] == " ", "cut mid-word"
-
-
-async def test_said_first_takes_room_from_list_columns_not_from_the_lookup() -> None:
-    handler, seen = _dial_handler()
-    lookup = {f"lookup_{i}": "x" for i in range(14)}
-    columns = {f"col {i}": str(i) for i in range(10)}
-    ctx = CallContext(lead_name="Asha", fields=lookup, contact_details=columns, opening=SECOND)
-    await _engine(handler).start_outbound_call("ag_1", "+919876543210", ctx)
-    variables = _body(seen[-1])["variables"]
-    assert len(variables) == 20
-    assert all(key in variables for key in lookup)
-    assert variables["said"] == SECOND
-    assert [k for k in variables if k.startswith("col_")] == ["col_0"]
 
 
 def _cfg(**kw: object) -> AgentConfig:

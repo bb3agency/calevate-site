@@ -9,8 +9,8 @@ from apps.api.agents import voice_notes
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
+from tests.agent_config_fixtures import _cfg
 from tests.lead_columns_test import _tenant
-from tests.thinnest_engine_test import _cfg
 
 
 async def test_notes_are_kept_once_retired_not_deleted_and_private_to_the_client() -> None:

@@ -1,34 +1,35 @@
-"""The agent's speed on a Clear voice (D-884): ThinnestAI's `voice.speakingSpeed`.
+"""The agent's speed on a Clear voice (D-884).
 
 The one speed column serves both rungs: 0.7-1.3 in steps of 0.05 on a Clear voice, sent on
-every write, read back at publish, reported and repaired as drift; null on a Studio voice,
-whose speed goes with the byok-voice settings. A voice change fits the speed to the new rung.
+every write; null on a Studio voice, whose speed goes with the Studio voice settings. A voice
+change fits the speed to the new rung.
 """
 
 from __future__ import annotations
 
-import json
 from decimal import Decimal
-from typing import Any
 
-import httpx
 import pytest
 from apps.api.agents import lifecycle, prompts, voice_tuning
-from apps.api.agents.engine_settings import AGENT_SETTING_LABELS
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from apps.api.engine import thinnest
 from calevate_shared.engine import ByokVoiceTuning
+from calevate_shared.engine_scope import vendor_id
 from sqlalchemy import text
+from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _runs, _tenant
+from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.hosted_voice_fakes import HostingEngine
-from tests.studio_voice_tuning_test import VOICE, _client_app, _studio, _studio_client_agent
-from tests.thinnest_engine_test import WS, _cfg, _engine, _recorder, tools_state
+from tests.studio_voice_tuning_test import (
+    VOICE,
+    _client_app,
+    _studio_client_agent,
+    _voice_configs,
+    bolna_keys,  # noqa: F401  (fixture)
+)
 
 pytestmark = [pytest.mark.rls]
-
-AGENT = f"ag_1@{WS}"
 
 
 # --- the ranges ---------------------------------------------------------------------------
@@ -60,73 +61,32 @@ def test_a_clear_voice_refuses_a_speed_off_its_range_or_step(speed: str) -> None
     voice_tuning.refuse_invalid_tuning(tuning, studio=True)
 
 
-# --- the adapter --------------------------------------------------------------------------
+# --- what Bolna is sent ----------------------------------------------------------------------
 
 
-def test_every_write_states_the_speed_on_a_clear_voice_and_null_on_a_studio_one() -> None:
-    engine = _engine(lambda r: httpx.Response(500))
-    assert engine._agent_body(_cfg())["voice"]["speakingSpeed"] is None
-    clear = _cfg(engine_speaking_speed=Decimal("1.15"))
-    assert engine._agent_body(clear)["voice"]["speakingSpeed"] == 1.15
+@pytest.mark.usefixtures("bolna_keys")
+async def test_a_clear_voice_is_sent_its_speed_and_none_when_unset() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    base = _cfg(
+        engine_voice_id="sarvam-v3-priya",
+        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+    )
+    plain = vendor_id(await engine.create_agent(base))
+    fast = vendor_id(
+        await engine.create_agent(
+            base.model_copy(
+                update={
+                    "agent_id": "0199a0b0-0000-7000-8000-000000000003",
+                    "engine_speaking_speed": Decimal("1.15"),
+                }
+            )
+        )
+    )
+    assert all("speed" not in c for c in _voice_configs(vendor.agents[plain]))
+    assert {c["speed"] for c in _voice_configs(vendor.agents[fast])} == {1.15}
     # Excluded from dumps, so stored configs and their digests do not move.
-    assert "engine_speaking_speed" not in clear.model_dump()
-    studio = _studio(
-        engine_speaking_speed=Decimal("1.15"),
-        engine_byok_voice_tuning=ByokVoiceTuning(speed=Decimal("1.15")),
-    )
-    assert engine._agent_body(studio)["voice"]["speakingSpeed"] is None
-
-
-async def test_a_speed_read_back_different_refuses_the_publish() -> None:
-    cfg = _cfg(engine_speaking_speed=Decimal("1.2"))
-    handler, _seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(
-                200, json={"id": "ag_1", "voice": {"speakingSpeed": 1}}
-            )
-        }
-    )
-    with pytest.raises(ProblemError) as refused:
-        await _engine(handler).update_agent(AGENT, cfg)
-    assert refused.value.code == "engine_speaking_speed_not_saved"
-
-
-@pytest.mark.parametrize("held", [None, 1, 1.0])
-async def test_the_voices_own_pace_reads_back_as_null_or_1(held: object) -> None:
-    handler, _seen = _recorder(
-        {
-            ("PATCH", "/agents/ag_1"): httpx.Response(
-                200, json={"id": "ag_1", "voice": {"speakingSpeed": held}}
-            )
-        }
-    )
-    await _engine(handler).update_agent(AGENT, _cfg())
-
-
-async def test_the_drift_sweep_reports_and_repairs_the_speed() -> None:
-    assert "speaking_speed" in AGENT_SETTING_LABELS
-    cfg = _cfg(engine_speaking_speed=Decimal("1.2"))
-    engine = _engine(lambda r: httpx.Response(500))
-    wanted = engine._agent_body(cfg)
-    # Changed in the vendor's console.
-    held = {**wanted, "voice": {**wanted["voice"], "speakingSpeed": 0.9}}
-    sent: list[dict[str, Any]] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/tools"):
-            return httpx.Response(200, json=tools_state(engine.built_in_tools_body(cfg)))
-        if request.method == "GET":
-            return httpx.Response(200, json=held)
-        sent.append(json.loads(request.content or b"{}"))
-        return httpx.Response(200, json={})
-
-    engine = _engine(handler)
-    drifted = await engine.settings_drift(AGENT, cfg)
-    assert drifted == ["speaking_speed"]
-    await engine.repair_settings(AGENT, cfg, drifted)
-    assert sent == [{"voice": {"speakingSpeed": 1.2}}]
-    same = {**wanted, "voice": {**wanted["voice"], "speakingSpeed": 1.20}}
-    assert thinnest._settings_drift(wanted, same) == []
+    assert "engine_speaking_speed" not in base.model_dump()
 
 
 # --- storage, routes, publish ---------------------------------------------------------------
