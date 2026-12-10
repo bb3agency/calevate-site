@@ -13,9 +13,8 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON
-from apps.api.compliance import engine_dnc, registration
+from apps.api.compliance import registration
 from apps.api.compliance.kyc import (
-    numbering_submission_bundle,
     read_kyc,
     record_kyc,
     save_business_details,
@@ -49,7 +48,6 @@ from tests.kyc_two_paths_test import (
     confirmed,
 )
 from tests.outbound_registration_gate_test import _gate, _tenant_agent
-from tests.workspace_support import give_own_workspace
 
 pytestmark = [pytest.mark.rls]
 
@@ -394,37 +392,6 @@ async def test_a_review_after_the_owner_id_was_already_purged_queues_no_delete(
     assert deletes == [], "nothing is held, so nothing is queued for deletion"
 
 
-# --- the numbering bundle ---------------------------------------------------------------
-
-
-async def test_no_bundle_without_a_gst_status_or_a_certificate() -> None:
-    org = await _tenant()
-    tenant_id = UUID(str(org["id"]))
-    async with tenant_session(tenant_id) as session:
-        await save_business_details(
-            session,
-            tenant_id=tenant_id,
-            entity_type="private_limited",
-            legal_business_name="Edge Traders Private Limited",
-            gst_registered=False,
-            gstin=None,
-            owner_name="Ravi Kumar",
-        )
-    await _verify_kyc_only(tenant_id)
-    async with tenant_session(tenant_id) as session:
-        assert (await read_kyc(session, tenant_id=tenant_id)).is_verified
-        assert await numbering_submission_bundle(session, tenant_id=tenant_id) is None, (
-            "no certificate on file"
-        )
-        await session.execute(
-            text("UPDATE kyc_records SET gst_registered = NULL WHERE tenant_id = :t"),
-            {"t": tenant_id},
-        )
-        assert await numbering_submission_bundle(session, tenant_id=tenant_id) is None, (
-            "no GST status on file"
-        )
-
-
 # --- DigiLocker -----------------------------------------------------------------------
 
 
@@ -535,27 +502,3 @@ class _Down:
 
 async def _always_down(_session: Any) -> _Down:
     return _Down()
-
-
-async def test_nothing_is_pushed_when_no_number_given_is_on_the_list(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    org = await _tenant()
-    tenant_id = UUID(str(org["id"]))
-    await give_own_workspace(tenant_id)
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    async with tenant_session(tenant_id) as session:
-        queued = await engine_dnc.queue_engine_dnc_push(
-            session, tenant_id=tenant_id, phones=["+919876500123"]
-        )
-        jobs = (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM outbox_messages WHERE job = :j "
-                    "AND payload->>'tenant_id' = :t"
-                ),
-                {"j": engine_dnc.ENGINE_DNC_PUSH_JOB, "t": str(tenant_id)},
-            )
-        ).scalar()
-    assert queued is False
-    assert jobs == 0

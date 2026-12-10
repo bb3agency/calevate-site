@@ -38,7 +38,6 @@ import pytest
 from apps.api.compliance import outbound_pledge, tenant_erasure
 from apps.api.compliance.kyc import (
     names_match,
-    numbering_submission_bundle,
     read_kyc,
     record_digilocker_completion,
     record_kyc,
@@ -837,15 +836,11 @@ async def test_the_manual_path_submits_reviews_and_deletes_the_owner_id(s3: Fake
     assert len(held) == 1, "the owner's ID file is deleted; the business certificate stays"
     async with tenant_session(tenant_id) as session:
         record = await read_kyc(session, tenant_id=tenant_id)
-        bundle = await numbering_submission_bundle(session, tenant_id=tenant_id)
     assert (record.document_kind, record.document_ref) == ("gstin", "36AABCT1234C1Z5")
-    assert bundle is not None
-    assert (bundle.legal_business_name, bundle.gst_registered, bundle.document_kind) == (
+    assert (record.legal_business_name, record.gst_registered) == (
         "Two Paths Traders Private Limited",
         True,
-        "gst",
     )
-    assert bundle.object_key in s3.objects
 
 
 async def test_a_rejection_needs_a_reason_and_also_deletes_the_owner_id(s3: FakeS3) -> None:

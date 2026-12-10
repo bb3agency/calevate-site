@@ -102,7 +102,6 @@ from apps.api.compliance.autodialer import a2p_dial_blocker
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.compliance.dnc_recall import enqueue_dnc_recall
-from apps.api.compliance.engine_dnc import queue_engine_dnc_push
 from apps.api.compliance.kyc import (
     DIGILOCKER_REQUIRED_REASON,
     KYC_MISSING_REASON,
@@ -1206,9 +1205,9 @@ async def check_dispatch(
     refused `NO_ASSIGNMENT_RULE`, after the checks on the platform, the account and the
     agent's own state, so the more serious refusal is the one read.
 
-    `through_test_copy` is a test call rung through the agent's developer-workspace test
-    copy (D-1019): a ready agent holding no engine agent of its own is not refused as not
-    ready, because the engine agent dialled is the copy, published before the dial.
+    `through_test_copy` is a test call rung through the agent's test copy (D-1019): a ready
+    agent holding no engine agent of its own is not refused as not ready, because the engine
+    agent dialled is the copy, published before the dial.
 
     The big red switch is read FRESH, past the process memo and the Redis copy, unless
     `halt_read_by_caller`: a click-to-dial is one read per click, and a halt set in another
@@ -1365,10 +1364,9 @@ async def check_dispatch(
         rule, reason = account_refusals[0]
         return DispatchDecision(allowed=False, rule=rule, reason=reason)
 
-    # A FREE TRIAL'S CALLS AT ONCE (F7). Its agents live in our developer workspace, whose
-    # vendor-side cap cannot be split per client, so the cap is counted here; a paying
-    # client's is held by its own workspace (`tenancy/call_lines`). Only a trial account
-    # places a test call, so only a test call asks.
+    # A FREE TRIAL'S CALLS AT ONCE (F7), counted here; a paying client's is held at the dial
+    # (`tenancy/call_lines.hold_account_line`). Only a trial account places a test call, so
+    # only a test call asks.
     if trial_call:
         from apps.api.tenancy.call_lines import call_lines_blocker
 
@@ -1538,8 +1536,6 @@ async def add_to_dnc(
     # since. Skipping the case where the suppression is not new would skip exactly the
     # case where a second dial had time to appear.
     await enqueue_dnc_recall(session, tenant_id=tenant_id, phones=[phone_e164])
-    # D-691: and onto the client's own voice platform workspace list, where it has one.
-    await queue_engine_dnc_push(session, tenant_id=tenant_id, phones=[phone_e164])
     # D-514's SECOND door, which this writer never had. The gate at fire time is the
     # enforcement and it covers this number already (`dnc` is in `PERSON_LEVEL_REFUSALS`,
     # read uncached per number, so the promise settles `refused` on the very next tick).

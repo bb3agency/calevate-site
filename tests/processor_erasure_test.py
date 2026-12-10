@@ -34,7 +34,6 @@ from apps.api.compliance.processor_erasure import (
     overdue_tasks,
     record_answer,
     record_request_sent,
-    settle_voice_engine_task,
 )
 from apps.api.db.session import tenant_session
 from calevate_shared.engine import PIPECAT_REF_PREFIX
@@ -119,20 +118,17 @@ def test_the_vocabulary_names_the_carrier_and_the_register_says_something_true()
     assert "in both directions" in prose
 
 
-def test_the_engine_entry_describes_the_platform_we_run_and_not_the_one_d639_deleted() -> None:
-    """D-639 removed Bolna, and this entry used to describe Bolna's agent-wide `DELETE`
-    ("ALL agent data including all batches, all executions") to a data principal as the
-    platform that carried their calls. The entry must describe the voice platform the calls
-    run on now — our record erased, theirs held on their terms — and must not borrow the
-    old vendor's answer."""
+def test_the_engine_entry_describes_the_platform_we_run() -> None:
+    """The calls run on a platform with no per-call deletion (D-1124), so the entry says our
+    record is erased, theirs is asked of them in writing, and nobody may call it gone before
+    the platform confirms. It quotes no vendor wording to a data principal."""
     entry = next(e for e in deletion.ERASURE_EXCEPTIONS if e.outcome == deletion.ENGINE_OUTCOME)
     said = f"{entry.what} {entry.why} {entry.authority}"
-    assert deletion.ENGINE_OUTCOME != "no_subject_granular_api"
     assert "ALL agent data" not in said
     assert "Calevate's database and was erased" in entry.why
-    # The platform still has a record of its own, and the entry says it is asked to delete it.
     assert "third-party voice platform" in entry.why
-    assert "call by call" in entry.why
+    assert "written request" in entry.why
+    assert "confirmation" in entry.why
     # The REMEDY, not the gate number: `authority` reaches a data principal through the
     # client's data-rights screen, so it names the contractual fix and no internal file.
     assert "contract" in entry.authority.lower()
@@ -149,15 +145,12 @@ def test_own_runtime_refs_never_reach_a_vendor_task() -> None:
     it into a `voice_engine` task would raise inside the erasure's transaction and roll
     back every erasure of a caller who had ever spoken to such an agent.
     """
-    from apps.api.compliance.processor_erasure import (
-        OWN_RUNTIME_ENGINES,
-        engine_held_call_refs,
-    )
+    from apps.api.compliance.processor_erasure import OWN_RUNTIME_ENGINES, manual_erasure_refs
 
     ours = _own_runtime_ref(uuid.uuid4(), uuid.uuid4())
     with pytest.raises(VendorRefRejectedError):
         assert_vendor_refs_are_id_shaped([ours])
-    assert engine_held_call_refs([ours, _REAL_EXECUTION_ID]) == [_REAL_EXECUTION_ID]
+    assert manual_erasure_refs([ours]) == []
     # The route-table filter keys on the engine NAME that runtime wrote there.
     assert PIPECAT_REF_PREFIX in OWN_RUNTIME_ENGINES
 
@@ -775,16 +768,16 @@ async def test_an_outcome_that_is_neither_confirmed_nor_refused_is_rejected() ->
 
 
 async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_task() -> None:
-    """After an engine switch one person's calls may be on two platforms (D-1097). The one that
-    can only be asked in writing gets its own task, quoting its own id, and the proof never
-    says its copy is gone, whatever the other platform did."""
+    """A platform that can only be asked in writing gets its own task, quoting its own id, a
+    letter owed in the erasure's own transaction, and a proof that never says its copy is
+    gone."""
     from apps.workers.retention import execute_deletion_request
 
     tenant_id = await _tenant()
     phone = f"+9197{uuid.uuid4().int % 100000000:08d}"
-    deletable, by_hand = str(uuid.uuid4()), str(uuid.uuid4())
+    by_hand = str(uuid.uuid4())
     async with tenant_session(tenant_id) as session:
-        for handle in (deletable, f"bolna:{by_hand}"):
+        for handle in (f"bolna:{by_hand}",):
             await session.execute(
                 text(
                     "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
@@ -819,11 +812,6 @@ async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_tas
                 text("SELECT proof FROM deletion_requests WHERE id = :r"), {"r": request_id}
             )
         ).scalar_one()
-        held = await session.execute(
-            text("SELECT id FROM processor_erasure_tasks WHERE processor = 'voice_engine_manual'")
-        )
-        # Code that settles the other platform's half can never close this one.
-        assert not await settle_voice_engine_task(session, task_id=held.scalar_one())
         # The letter to that platform is owed in the erasure's own transaction.
         letters = await session.execute(
             text(
@@ -833,9 +821,6 @@ async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_tas
             {"r": str(request_id)},
         )
         assert letters.scalars().all() == ["bolna"]
-    assert [tuple(row) for row in tasks.all()] == [
-        ("voice_engine", "open", [deletable]),
-        ("voice_engine_manual", "open", [by_hand]),
-    ]
+    assert ("voice_engine_manual", "open", [by_hand]) in [tuple(row) for row in tasks.all()]
     assert proof["engine_deletion"] == "unconfirmed_pending_vendor_api"
     assert "not deleted yet" in proof["actions"]["voice_platform_by_hand"]

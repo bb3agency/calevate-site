@@ -63,12 +63,12 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine import names_vendor_execution
-from calevate_shared.engine_scope import engine_of_handle, raw_of, vendor_id
+from calevate_shared.engine_scope import engine_of_handle, vendor_id
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 
 __all__ = [
@@ -76,8 +76,6 @@ __all__ = [
     "CALL_COPY_SAFE_SQL",
     "CALL_OUTSTANDING_SQL",
     "CALL_READY_SQL",
-    "CONTACT_HELD",
-    "CONTACT_NOT_ASKED",
     "ENGINE_ERASURE_REQUEST_JOB",
     "HELD_PAST_FLOOR_SQL",
     "HELD_UNTIL_SQL",
@@ -91,36 +89,19 @@ __all__ = [
     "OWN_RUNTIME_ENGINES",
     "PROCESSORS",
     "STATUSES",
-    "VOICE_PLATFORM_CONTENT_AND_CONTACT_DELETION",
-    "VOICE_PLATFORM_CONTENT_AND_CONTACT_SENTENCE",
-    "VOICE_PLATFORM_CONTENT_DELETION",
-    "VOICE_PLATFORM_CONTENT_DELETION_SENTENCE",
-    "VOICE_PLATFORM_DELETING_ENGINES",
-    "VOICE_PLATFORM_ERASURE_REQUESTED",
-    "VOICE_PLATFORM_ERASURE_SENTENCE",
-    "VOICE_PLATFORM_RETAINED",
-    "VOICE_PLATFORM_RETAINED_SENTENCE",
-    "VOICE_PLATFORM_TENANT_CONTENT_SENTENCE",
     "EmailClaim",
     "ProcessorErasureTask",
     "VendorRefRejectedError",
     "assert_vendor_refs_are_id_shaped",
     "claim_request_email",
-    "engine_held_call_refs",
     "erased_by_hand",
-    "held_contact_erasures",
-    "held_contacts",
     "manual_erasure_refs",
-    "mark_task_requested",
     "open_tasks_for_request",
     "overdue_tasks",
     "quotable_ref",
     "record_answer",
-    "record_contact_erased",
-    "record_engine_contact_progress",
     "record_request_emailed",
     "record_request_sent",
-    "settle_voice_engine_task",
     "settled_tasks",
 ]
 
@@ -141,9 +122,11 @@ __all__ = [
 #: and both erasures quote them in a `telephony` task; the "telephone carrier" entry in
 #: `deletion.ERASURE_EXCEPTIONS` is the certificate's side of the same obligation.
 #:
-#: `voice_engine` is a third-party platform that ran the call and holds its own execution
-#: record. Calls our former owned runtime ran (`OWN_RUNTIME_ENGINES`) have no such record to
-#: ask for: the call row, the turns and the outcome are ours and the erasure reaches them.
+#: `voice_engine` was the retired platform that deleted one call's content on our request
+#: (D-798, D-1124). Nothing opens one now; the ones still open are read below until an
+#: operator records the answer. Calls our own runtime ran (`OWN_RUNTIME_ENGINES`) have no
+#: vendor record to ask for: the call row, the turns and the outcome are ours and the erasure
+#: reaches them.
 #:
 #: `voice_engine_manual` is a voice platform with no way to delete one call (`MANUAL_ERASURE_
 #: ENGINES`): a person writes to it, quoting its call ids, and records its answer. No code ever
@@ -200,11 +183,15 @@ STATUSES: Final = ("open", "requested", "confirmed", "refused")
 #: request. An alarm that fires later than the obligation it guards is decoration.
 OVERDUE_AFTER_DAYS: Final = 30
 
+# How an open `voice_engine` task is judged (D-803, D-810, D-812). Each reads only our own
+# rows, so a task opened before the platform closed stays readable and is paged once nothing
+# holds it back.
+
 #: A call (alias `c`) whose recording the voice platform cannot hold the only copy of: we
 #: hold the AI leg's audio ourselves (its pointer, or an erasure's hold on it, since an
 #: erasure clears the pointer first), or the call never connected. A call outside this
 #: waits for `deletion.RECORDING_FLOOR_DAYS` past `CALL_CLOCK_SQL` before the platform's
-#: copy may go (D-803's `engine_content._READY_SQL`, D-810's contact hold).
+#: copy may go.
 CALL_COPY_SAFE_SQL: Final = (
     "(c.recording_url IS NOT NULL "
     "OR c.status IN ('failed', 'no_answer', 'busy') "
@@ -218,9 +205,8 @@ CALL_CLOCK_SQL: Final = (
 )
 
 #: Whether the platform's copy of a call (alias `c`) may go now without taking the only
-#: copy of a recording inside the floor: it is copy-safe, or its floor has passed. The one
-#: rule for D-803's per-call content deletion (`engine_content._READY_SQL`), D-810's
-#: contact DELETE and the overdue alarm below. Takes `:floor`.
+#: copy of a recording inside the floor: it is copy-safe, or its floor has passed. Takes
+#: `:floor`.
 CALL_READY_SQL: Final = (
     f"({CALL_COPY_SAFE_SQL} OR {CALL_CLOCK_SQL} <= now() - make_interval(days => :floor))"
 )
@@ -261,8 +247,7 @@ NOT_HELD_SQL: Final = (
 )
 
 #: Whether a counted task (alias `t`) has an outstanding call that waited for our copy and
-#: whose floor has now passed: the nightly retention sweep should already have sent it.
-#: Takes `:floor`.
+#: whose floor has now passed. Takes `:floor`.
 HELD_PAST_FLOOR_SQL: Final = (
     f"EXISTS (SELECT 1 {_TASK_OUTSTANDING_CALLS} AND NOT {CALL_COPY_SAFE_SQL} "
     f"AND {CALL_CLOCK_SQL} <= now() - make_interval(days => :floor))"
@@ -321,89 +306,9 @@ def assert_vendor_refs_are_id_shaped(refs: list[str]) -> None:
             )
 
 
-#: Engines that delete one call's content at our request (D-798). ThinnestAI's
-#: `DELETE /calls/{id}/content` removes a call's recording (its own, the carrier's and any
-#: training copy), its transcript turns, summary and collected fields, and keeps only the
-#: billing record (`thinnest-findings/mirror/snapshots/2026-10-15/pages/api-reference/
-#: post-call/delete-call-content.md:443-533`). A call row belongs to one tenant, so it is
-#: asked in whichever workspace holds the call, our developer workspace included
-#: (`workers/engine_customer_data.delete_engine_call_content`). Its contact erasure,
-#: `DELETE /contacts/{id}`, still acts on a whole workspace and is asked only in the
-#: client's own (D-691).
-VOICE_PLATFORM_DELETING_ENGINES: Final = frozenset({"thinnest"})
-
-#: The proof's `engine_deletion` for an erasure whose calls' content was asked deleted at
-#: the voice platform, in a workspace shared with other businesses where the person's
-#: contact entry is not erased. Durable wire tokens (hard rule 4): never renamed once
-#: written.
-VOICE_PLATFORM_CONTENT_DELETION: Final = "call_content_deletion_requested"
-VOICE_PLATFORM_CONTENT_DELETION_SENTENCE: Final = (
-    "deletion of each call's recording, transcript, summary and collected details requested "
-    "at the voice platform; the platform's contact entry for this number is shared with "
-    "other businesses there and is not deleted; the outcome is recorded on the erasure task"
-)
-#: The same in the client's own workspace, where the contact is erased too.
-VOICE_PLATFORM_CONTENT_AND_CONTACT_DELETION: Final = "call_content_and_contact_erasure_requested"
-VOICE_PLATFORM_CONTENT_AND_CONTACT_SENTENCE: Final = (
-    "deletion of each call's recording, transcript, summary and collected details, and "
-    "erasure of this person's contact in the voice platform workspace held for this "
-    "business, requested; the outcome is recorded on the erasure task"
-)
-
-#: A tenant erasure's sentence for the calls the platform holds for the client.
-VOICE_PLATFORM_TENANT_CONTENT_SENTENCE: Final = (
-    "deletion of each call's recording, transcript, summary and collected details requested "
-    "at the voice platform"
-)
-
-#: Tokens and sentences proofs issued before D-798 carry: before the platform deleted one
-#: call, an erasure either left its copy to expire with the plan's retention or erased the
-#: contact in the client's own workspace. Read by the certificate renderers for those
-#: proofs; nothing new writes them.
-VOICE_PLATFORM_RETAINED: Final = "not_deleted_expires_with_plan_retention"
-VOICE_PLATFORM_RETAINED_SENTENCE: Final = (
-    "not deleted at the voice platform; expires with its plan retention"
-)
-VOICE_PLATFORM_ERASURE_REQUESTED: Final = "contact_erasure_requested_in_client_workspace"
-VOICE_PLATFORM_ERASURE_SENTENCE: Final = (
-    "erasure of this person's contact requested in the voice platform workspace held for "
-    "this business, recordings included; the outcome is recorded on the erasure task"
-)
-
-#: A `voice_engine` task's contact half when no contact erasure was asked (the tenant had
-#: no workspace of its own), written where the per-contact progress otherwise goes.
-CONTACT_NOT_ASKED: Final = "contact-not-asked"
-#: What `record_engine_contact_progress` writes when the workspace held no contact.
-_NO_CONTACT: Final = "no-contact"
-#: A contact found and not yet asked deleted, written `<contact id>=held`: its DELETE waits
-#: until we hold our own copy of every recording it would take (D-810,
-#: `engine_content.calls_awaiting_our_copy`).
-CONTACT_HELD: Final = "held"
-
-
-def engine_held_call_refs(engine_call_ids: Iterable[str]) -> list[str]:
-    """The vendor's own ids of the `calls.engine_call_id` values that name an execution at a
-    third-party engine that deletes on request (`manual_erasure_refs` gives the others).
-
-    `calls` carries no engine column, so the ref's own shape is the discriminator
-    (`calevate_shared.engine.names_vendor_execution`): an id our former runtime minted, and
-    the placeholder a refused or unconfirmed dial keeps, name nothing at a vendor and are
-    dropped. The placeholder is not id-shaped either, so quoting it made
-    `assert_vendor_refs_are_id_shaped` roll back the whole erasure. A client workspace's
-    handle is `<raw>@<org_…>` (D-693); the task quotes the raw id the vendor knows, which
-    is also the only form `vendor_refs` accepts. Order is preserved so the task lists calls
-    the way the erasure read them.
-    """
-    return [
-        raw_of(ref)
-        for ref in engine_call_ids
-        if names_vendor_execution(ref) and not erased_by_hand(ref)
-    ]
-
-
 def erased_by_hand(handle: str) -> bool:
     """Does this call or agent live on a platform that must be asked in writing?"""
-    return engine_of_handle(handle, selected="thinnest") in MANUAL_ERASURE_ENGINES
+    return engine_of_handle(handle, selected=get_settings().engine) in MANUAL_ERASURE_ENGINES
 
 
 def manual_erasure_refs(handles: Iterable[str]) -> list[str]:
@@ -445,7 +350,7 @@ async def open_tasks_for_request(
     """Open one task per processor that holds a copy this erasure could not reach.
 
     `vendor_reference` starts the task's progress record where the opener already knows
-    part of it (`CONTACT_NOT_ASKED`).
+    part of it.
 
     Called from INSIDE the erasure's own transaction, so the tasks and the certificate
     commit together or not at all. That is the same argument `deletion.py` makes for
@@ -574,76 +479,6 @@ async def record_request_sent(
     return result.first() is not None
 
 
-def _progress_of(reference: str | None) -> dict[str, int]:
-    """`ct_a=2,ct_b=0` as `{contact id: recordings still pending}`; anything else, empty."""
-    progress: dict[str, int] = {}
-    for part in (reference or "").split(","):
-        contact, sep, pending = part.partition("=")
-        if sep and _ID_SHAPED.match(contact) and pending.isdigit():
-            progress[contact] = int(pending)
-    return progress
-
-
-def held_contacts(reference: str | None) -> list[str]:
-    """The contacts a task records as found and held back (`CONTACT_HELD`), sorted."""
-    held: list[str] = []
-    for part in (reference or "").split(","):
-        contact, sep, mark = part.partition("=")
-        if sep and _ID_SHAPED.match(contact) and mark == CONTACT_HELD:
-            held.append(contact)
-    return sorted(held)
-
-
-async def record_engine_contact_progress(
-    session: AsyncSession,
-    *,
-    task_id: UUID,
-    progress: dict[str, int],
-    held: Iterable[str] = (),
-) -> dict[str, int]:
-    """Merge one attempt's contact erasures into the task, and return everything known.
-
-    A voice-platform contact erasure answers `recordingsPending` once, on the DELETE that
-    removed the contact; a retry finds the contact gone and learns nothing (`thinnest-
-    findings/mirror/snapshots/2026-10-08/pages/api-reference/contacts/delete-contact.md:7`).
-    So each contact's count is kept on the task as `<contact id>=<pending>` the moment it is
-    known, and an attempt's view is always this merged record, never its own. Contact ids
-    only (hard rule 6).
-
-    `held` records contacts found but not yet asked deleted; a count for one later replaces
-    its mark. A write that asks something of the platform moves an open task to
-    `requested`; a write of held contacts only does not, because nothing was asked."""
-    held = list(held)
-    assert_vendor_refs_are_id_shaped([*progress, *held])
-    current = (
-        await session.execute(
-            text("SELECT vendor_reference FROM processor_erasure_tasks WHERE id = :tid FOR UPDATE"),
-            {"tid": str(task_id)},
-        )
-    ).scalar()
-    merged = {**_progress_of(current), **progress}
-    entries: dict[str, str] = dict.fromkeys(set(held_contacts(current)) | set(held), CONTACT_HELD)
-    entries.update({contact: str(n) for contact, n in merged.items()})
-    await session.execute(
-        text(
-            "UPDATE processor_erasure_tasks SET vendor_reference = :vref, "
-            "requested_at = CASE WHEN CAST(:asked AS boolean) "
-            "THEN COALESCE(requested_at, now()) ELSE requested_at END, "
-            "status = CASE WHEN CAST(:asked AS boolean) AND status = 'open' "
-            "THEN 'requested' ELSE status END, "
-            "updated_at = now() WHERE id = :tid"
-        ),
-        {
-            "tid": str(task_id),
-            "asked": not held,
-            # "no-contact" when nothing was ever found: the vendor reference an operator reads.
-            "vref": ",".join(f"{contact}={mark}" for contact, mark in sorted(entries.items()))
-            or "no-contact",
-        },
-    )
-    return merged
-
-
 async def record_answer(
     session: AsyncSession, *, task_id: UUID, outcome: str, note: str | None
 ) -> bool:
@@ -665,118 +500,6 @@ async def record_answer(
         {"tid": str(task_id), "outcome": outcome, "note": note},
     )
     return result.first() is not None
-
-
-async def mark_task_requested(session: AsyncSession, *, task_id: UUID) -> None:
-    """Move an open task to `requested`: the voice platform has been asked by code."""
-    await session.execute(
-        text(
-            "UPDATE processor_erasure_tasks SET status = 'requested', "
-            "requested_at = COALESCE(requested_at, now()), updated_at = now() "
-            "WHERE id = :tid AND status = 'open'"
-        ),
-        {"tid": str(task_id)},
-    )
-
-
-#: The calls a `voice_engine` task names whose content the platform has not yet confirmed
-#: gone (`CALL_OUTSTANDING_SQL`). Matched on the vendor's raw id, the form the task quotes
-#: (`engine_held_call_refs`); RLS keeps it to the tenant.
-_CALLS_OWED_SQL: Final = (
-    "SELECT count(*) FROM calls c WHERE split_part(c.engine_call_id, '@', 1) = ANY(:refs) "
-    f"AND {CALL_OUTSTANDING_SQL}"
-)
-
-
-def _contacts_settled(reference: str | None) -> bool:
-    """The contact half of a `voice_engine` task is done: none was asked, the workspace held
-    none, or every contact it erased reported its last recording gone. A contact still held
-    back is not done."""
-    if reference in (CONTACT_NOT_ASKED, _NO_CONTACT):
-        return True
-    if held_contacts(reference):
-        return False
-    progress = _progress_of(reference)
-    return bool(progress) and all(pending == 0 for pending in progress.values())
-
-
-async def settle_voice_engine_task(session: AsyncSession, *, task_id: UUID) -> bool:
-    """Confirm a `voice_engine` task once both halves of the platform's erasure are done:
-    every call it names has its content deleted with no recording left queued, and the
-    contact half is settled (`_contacts_settled`). True when this call confirmed it.
-
-    Asked by each job that moves either half (the call content deletion, the contact
-    erasure, a `contact.erased` delivery), so whichever finishes last closes the task, and
-    the task row is locked so two finishing together confirm it once."""
-    row = (
-        await session.execute(
-            text(
-                "SELECT status, vendor_refs, vendor_reference FROM processor_erasure_tasks "
-                "WHERE id = :tid AND processor = 'voice_engine' FOR UPDATE"
-            ),
-            {"tid": str(task_id)},
-        )
-    ).first()
-    if row is None or row.status != "requested" or not _contacts_settled(row.vendor_reference):
-        return False
-    refs = [str(ref) for ref in (row.vendor_refs or [])]
-    owed = (await session.execute(text(_CALLS_OWED_SQL), {"refs": refs})).scalar_one()
-    if owed:
-        return False
-    contacts = _progress_of(row.vendor_reference)
-    note = f"content of {len(refs)} call(s) deleted at the voice platform" + (
-        f"; {len(contacts)} contact(s) erased in the client's workspace, recordings included"
-        if contacts
-        else ""
-    )
-    return await record_answer(session, task_id=task_id, outcome="confirmed", note=note)
-
-
-async def record_contact_erased(session: AsyncSession, *, contact_id: str) -> list[UUID]:
-    """The voice platform says this contact's last recording is gone (`contact.erased`):
-    mark it so on every awaiting `voice_engine` task of the session's tenant that erased it,
-    and confirm each one that is now complete. Returns the tasks it touched; none when no
-    erasure of ours is waiting on that contact (a contact someone else deleted).
-
-    Called in the tenant's own session: RLS keeps a delivery for one client's workspace
-    from reaching another client's tasks. A contact still held back (`CONTACT_HELD`) that
-    someone else erased is gone all the same, so it is settled too."""
-    assert_vendor_refs_are_id_shaped([contact_id])
-    rows = (
-        await session.execute(
-            text(
-                "SELECT id, vendor_reference FROM processor_erasure_tasks "
-                "WHERE processor = 'voice_engine' AND status IN ('open', 'requested') "
-                "ORDER BY id"
-            )
-        )
-    ).all()
-    touched: list[UUID] = []
-    for task_id, reference in rows:
-        if contact_id not in _progress_of(reference) and contact_id not in held_contacts(reference):
-            continue
-        await record_engine_contact_progress(session, task_id=task_id, progress={contact_id: 0})
-        await settle_voice_engine_task(session, task_id=task_id)
-        touched.append(UUID(str(task_id)))
-    return touched
-
-
-async def held_contact_erasures(session: AsyncSession) -> list[UUID]:
-    """The erasure requests of the session's tenant whose contact erasure is held back, for
-    the nightly backstop that asks each one again (`retention._release_held_contacts`)."""
-    rows = (
-        await session.execute(
-            text(
-                "SELECT request_ref, vendor_reference FROM processor_erasure_tasks "
-                "WHERE processor = 'voice_engine' AND status IN ('open', 'requested') "
-                # A tenant erasure's held contacts are released by its own job (D-922).
-                "AND request_kind = 'subject' "
-                "AND vendor_reference LIKE :held ORDER BY opened_at"
-            ),
-            {"held": f"%={CONTACT_HELD}%"},
-        )
-    ).all()
-    return [UUID(str(ref)) for ref, reference in rows if held_contacts(reference)]
 
 
 async def overdue_tasks(

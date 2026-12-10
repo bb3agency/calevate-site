@@ -30,7 +30,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
-from apps.api.compliance.engine_content import deletes_call_content
 from apps.api.compliance.processor_erasure import (
     MANUAL_ERASURE_ASK_AGENTS,
     MANUAL_ERASURE_ASK_CALLS,
@@ -72,7 +71,9 @@ _ALL: Final = (
 )
 _ASKS: Final[dict[str, _Ask]] = {
     "voice_engine": _Ask(
-        holder="ThinnestAI", one_person=_CALLS, everything=MANUAL_ERASURE_ASK_AGENTS
+        holder="The retired voice platform (closed 31 Dec 2026)",
+        one_person=_CALLS,
+        everything=MANUAL_ERASURE_ASK_AGENTS,
     ),
     "voice_engine_manual": _Ask(
         holder="Bolna", one_person=_CALLS, everything=MANUAL_ERASURE_ASK_AGENTS
@@ -96,9 +97,8 @@ _ASKS: Final[dict[str, _Ask]] = {
 
 
 def _by_hand() -> list[str]:
-    """The roles a person writes to now."""
-    ours = {"voice_engine"} if deletes_call_content() else set()
-    return [processor for processor in _ASKS if processor not in ours]
+    """The roles a person writes to: every one, since no platform deletes on our request."""
+    return list(_ASKS)
 
 
 class VendorDeletionOut(BaseModel):

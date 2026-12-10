@@ -2,14 +2,11 @@
 
 THE BUSINESS CERTIFICATE — required on both paths, kept while the account is active.
 DigiLocker verifies the OWNER; it does not yield the business's own certificate, and the
-numbering application a client's numbers are rented under needs exactly one: the GST
-certificate when the business is registered for GST, otherwise its Certificate of
-Incorporation or Udyam certificate — PDF, JPEG or PNG, at most 5 MB, a filename of at most
-99 characters (thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/
-phone-numbers/send-business-details.md:496-528, VERIFIED-VENDOR-DOCS). `kind` is that
-page's `documentKind`, so `kyc.numbering_submission_bundle` hands the next caller a value
-it can send unchanged. It is kept so it can be submitted and resubmitted, and is deleted
-when the account is erased (`workers/retention.execute_tenant_erasure`).
+numbering application a client's numbers are rented under needs one: the GST certificate
+when the business is registered for GST, otherwise its Certificate of Incorporation or Udyam
+certificate — PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. It is kept
+so it can be submitted and resubmitted, and is deleted when the account is erased
+(`workers/retention.execute_tenant_erasure`).
 
 THE OWNER'S ID — manual path only, the owner's PAN card, kept only until a reviewer
 decides. The founder's rule (8 Oct 2026): the file is deleted once an admin approves or

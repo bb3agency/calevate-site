@@ -1,12 +1,8 @@
 """Client-realm endpoints for "What your agents remember" on Data rights (W7.3).
 
 The list is read from OUR calls (`caller_memory.remembered_callers`). "Forget this caller"
-files the ordinary DPDP erasure for that person (`deletion.request_erasure`). On our own keys
-that is the whole memory, because an agent is told only what our calls hold (D-1098).
-ThinnestAI holds its own (D-973) with no documented per-contact list or delete (Q6): the
-erasure asks it to delete the contact in the client's own workspace, and whether that clears
-its memory of past conversations is not known, so `engine_memory_cleared` is false there
-rather than letting the screen imply it.
+files the ordinary DPDP erasure for that person (`deletion.request_erasure`). That is the
+whole memory, because an agent is told only what our calls hold (D-1098).
 
 Forget is keyed by a call id, never a number: the caller's number never leaves the server
 on this surface, in a URL, a body or a log (hard rule 6).
@@ -35,8 +31,6 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.core.settings import get_settings
-from apps.api.engine.hosted_platform import hosted_agent_limits
 
 router = APIRouter(prefix="/v1/compliance/remembered-callers", tags=["compliance"])
 
@@ -65,21 +59,12 @@ class RememberedCallersOut(Strict):
     #: More than `limit` callers: the newest are listed.
     more: bool
     limit: int
-    #: Does Forget clear everything an agent remembers of the person? False where the voice
-    #: platform keeps a memory we cannot clear.
-    engine_memory_clearable: bool
 
 
 class ForgetCallerOut(Strict):
     request_id: UUID
     status: str
     already_open: bool
-    #: As `RememberedCallersOut.engine_memory_clearable`, once the erasure has run.
-    engine_memory_cleared: bool
-
-
-def _memory_is_our_calls() -> bool:
-    return hosted_agent_limits(get_settings().engine).recalls_our_calls
 
 
 @router.get(
@@ -110,7 +95,6 @@ async def list_remembered_callers(session: Session, principal: Reader) -> Rememb
         ],
         more=found.more,
         limit=REMEMBERED_CALLERS_LIMIT,
-        engine_memory_clearable=_memory_is_our_calls(),
     )
 
 
@@ -122,9 +106,8 @@ async def list_remembered_callers(session: Session, principal: Reader) -> Rememb
     summary="Forget one caller: file a DPDP erasure for the person on this call",
     description=(
         "Files the same erasure as Data rights for the other party of this call, by the "
-        "call's id so no number is sent. It erases this account's records of the person "
-        "and asks the voice platform to delete the contact; `engine_memory_cleared` is "
-        "false where the platform keeps a memory of past conversations we cannot clear."
+        "call's id so no number is sent. It erases this account's records of the person, "
+        "which is everything an agent is told of them."
     ),
 )
 async def forget_caller(
@@ -172,5 +155,4 @@ async def forget_caller(
         request_id=record.id,
         status=record.status,
         already_open=record.already_open,
-        engine_memory_cleared=_memory_is_our_calls(),
     )

@@ -377,15 +377,6 @@ async def record_kyc(
         ),
         params,
     )
-    if verified:
-        # A verified business may now have its details sent to its own voice workspace
-        # for numbers (D-693); the job sends nothing until that workspace is active.
-        # Imported here: the sender imports this module.
-        from apps.api.campaigns.engine_business_details import (
-            queue_business_details_submission,
-        )
-
-        await queue_business_details_submission(session, tenant_id=tenant_id)
 
 
 #: The admin's "deeper verification" override (D-692), in the client's words.
@@ -596,65 +587,15 @@ async def set_digilocker_requirement(
     )
 
 
-@dataclass(frozen=True, slots=True)
-class NumberingSubmission:
-    """What a numbering application in the client's name needs, ready to send.
-
-    `document_kind` is the application's own vocabulary (`gst`/`incorporation`/`udyam`,
-    send-business-details.md:513-522); the file is read from `object_key`. Built only from
-    a VERIFIED record, so nothing is submitted in a client's name on unchecked paperwork.
-    """
-
-    tenant_id: UUID
-    legal_business_name: str
-    gst_registered: bool
-    document_kind: str
-    document_id: UUID
-    object_key: str
-    filename: str
-    content_type: str
-    size_bytes: int
-
-
-async def numbering_submission_bundle(
-    session: AsyncSession, *, tenant_id: UUID
-) -> NumberingSubmission | None:
-    """The submission-ready bundle for renting numbers in the client's own name, or None
-    when the record is not verified or a field or the business document is missing."""
-    from apps.api.compliance.kyc_documents import current_documents
-
-    record = await read_kyc(session, tenant_id=tenant_id)
-    if not record.is_verified or not record.legal_business_name:
-        return None
-    if record.gst_registered is None:
-        return None
-    business = (await current_documents(session, tenant_id=tenant_id)).get("business")
-    if business is None or business.purged_at is not None:
-        return None
-    return NumberingSubmission(
-        tenant_id=tenant_id,
-        legal_business_name=record.legal_business_name,
-        gst_registered=record.gst_registered,
-        document_kind=business.kind,
-        document_id=business.id,
-        object_key=business.object_key,
-        filename=business.filename,
-        content_type=business.content_type,
-        size_bytes=business.size_bytes,
-    )
-
-
 __all__ = [
     "DIGILOCKER_REQUIRED_REASON",
     "KYC_MISSING_REASON",
     "NOT_RECORDED",
     "KycRecord",
-    "NumberingSubmission",
     "kyc_not_verified_reason",
     "lock_kyc",
     "mark_digilocker_path",
     "names_match",
-    "numbering_submission_bundle",
     "read_kyc",
     "record_digilocker_completion",
     "record_kyc",

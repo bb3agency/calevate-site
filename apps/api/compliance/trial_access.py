@@ -41,10 +41,8 @@ from apps.api.compliance.kyc_providers.registry import available_provider
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 
-#: The shortest limit a call can be placed with (`maxCallSeconds` minimum 60,
-#: thinnest-findings/mirror/snapshots/2026-10-15/pages/api-reference/calls/
-#: place-call.md:1264-1268), so a test call's last limit may overrun an allowance by under
-#: a minute.
+#: The shortest limit a test call is placed with, so a test call's last limit may overrun an
+#: allowance by under a minute.
 TRIAL_MIN_CALL_SECONDS: Final = 60
 
 #: What a trial account is refused, by the gate that refuses it.
@@ -160,10 +158,8 @@ def kyc_open_on_trial() -> bool:
     Yes once a self-serve verification provider is live (`kyc_providers.available_provider`,
     operator step OPERATIONS K-2): the owner can then verify during the trial and the review
     carries over, so paying no longer has to come before verifying. Without one, the only
-    path is our manual review, which waits for the first payment as before. What stays
-    behind the payment either way is what needs the client's own workspace: buying a number
-    (`numbers`) and sending the business details, which the workspace's activation queues
-    (`workers/engine_workspaces._activate`). The client screen reads the same selector
+    path is our manual review, which waits for the first payment as before. Buying a number
+    (`numbers`) stays behind the payment either way. The client screen reads the same selector
     through `KycRecordOut.self_verification_available`, so it cannot offer a form this
     refuses."""
     return available_provider().available
