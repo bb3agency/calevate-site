@@ -1,13 +1,13 @@
 """What a text-only knowledge base that fetches pages is handed for a PDF and a link (D-868).
 
-ThinnestAI's knowledge base takes pasted text or a web page address, and no file
+Such a knowledge base takes pasted text or a web page address, and no file
 (`EngineCapabilities.kb_text_only`, `kb_fetches_url`). So a PDF goes as the words we read out
 of it, and one with no words is never attached (no blank document named after the client's
 file) until a reading finds some; a link goes as its address; and a page the platform refuses
 is recorded on the client's item without keeping the agent's other knowledge off it.
 
-Driven through the real paths on the fake engine with the production adapter's
-capabilities (`tests/thinnest_facts_in_knowledge_test._KbEngine`).
+Driven through the real paths on the fake engine with that knowledge base
+(`tests/kb_publish_fixtures._KbEngine`).
 """
 
 from __future__ import annotations
@@ -22,16 +22,9 @@ from apps.api.kb import uploads
 from apps.workers import kb_ingest
 from sqlalchemy import text
 from tests.conftest import FakeS3
+from tests.kb_publish_fixtures import SCRIPT, _agent, _KbEngine, _publish, _selected
 from tests.kb_read_copy_test import PRICE_PAGE, _ingest, _pdf, _pdf_upload
 from tests.kb_tenant_sharing_test import _more_agents, _routes, _titled
-from tests.thinnest_facts_in_knowledge_test import (
-    SCRIPT,
-    _agent,
-    _KbEngine,
-    _priced_and_no_webhook,  # noqa: F401 - the autouse fixture the publish path needs
-    _publish,
-    _selected,
-)
 
 PAGE = b"<html><body><p>Free delivery above 500 rupees.</p></body></html>"
 

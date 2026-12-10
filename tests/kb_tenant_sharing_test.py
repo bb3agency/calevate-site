@@ -1,13 +1,14 @@
 """A client's knowledge is shared by every one of its agents (D-689).
 
 The founder's decision of 8 Oct 2026: uploaded documents and web pages belong to the CLIENT.
-On an engine whose knowledge is per vendor agent (ThinnestAI) that means one copy per agent,
-fanned out at publish, kept in step on every new version and withdrawal, caught up for an
-agent published later and taken away with an archived one. Every agent's T0 block carries
-the tenant's sources too.
+On an engine whose knowledge is per engine agent that means one copy per agent, fanned out at
+publish, kept in step on every new version and withdrawal, caught up for an agent published
+later and taken away with an archived one. Every agent's T0 block carries the tenant's
+sources too.
 
-The thinnest-shaped engine here is the fake with ThinnestAI's capabilities, driven through
-the real publish paths (`agents.service.publish_agent`, `kb.service.publish_source`).
+The engine here is the fake with a per-agent, text-only knowledge base
+(`tests/kb_publish_fixtures.py`), driven through the real publish paths
+(`agents.service.publish_agent`, `kb.service.publish_source`).
 """
 
 from __future__ import annotations
@@ -21,11 +22,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents import lifecycle
-from apps.api.agents.t0_block import (
-    T0_HEADER,
-    T0_KNOWLEDGE_MARKER,
-    facts_without_knowledge,
-)
+from apps.api.agents.t0_block import T0_KNOWLEDGE_MARKER
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
@@ -41,23 +38,15 @@ from calevate_shared.engine import (
 )
 from sqlalchemy import text
 from tests.conftest import FakeS3
+from tests.kb_publish_fixtures import SCRIPT, _agent, _KbEngine, _publish, _selected, _write
 from tests.kb_workflow_test import _tenant_with_published_agent
-from tests.thinnest_facts_in_knowledge_test import (
-    SCRIPT,
-    _agent,
-    _KbEngine,
-    _priced_and_no_webhook,  # noqa: F401 - the autouse fixture the publish path needs
-    _publish,
-    _selected,
-    _write,
-)
 
 PRICES = "A consultation costs 500 rupees, payable at reception before the appointment."
 PRICES_V2 = "A consultation costs 600 rupees, payable at reception before the appointment."
 
 
 class _FailingEngine(_KbEngine):
-    """ThinnestAI-shaped, with per-ref refusals switched on by the test."""
+    """With per-ref refusals switched on by the test."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -71,8 +60,7 @@ class _FailingEngine(_KbEngine):
     async def attach_kb(
         self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
     ) -> EngineKBRef:
-        refused = ref in self.refuse_attach and source.title != "Business facts"
-        if refused or source.title == self.refuse_title:
+        if ref in self.refuse_attach or source.title == self.refuse_title:
             raise ProblemError(
                 kind="dependency", code="engine_rejected", title="no", detail="refused"
             )
@@ -92,7 +80,7 @@ class _FailingEngine(_KbEngine):
 
 
 class _MintingEngine(_FailingEngine):
-    """Mints a NEW handle on every attach, as ThinnestAI does (an attach is a create), so a
+    """Mints a NEW handle on every attach, as an engine whose attach is a create does, so a
     re-publish of one source leaves two handles to reconcile. The base fake reuses one handle
     per (agent, source) and so cannot show a copy left behind on its old content."""
 
@@ -150,7 +138,7 @@ async def _more_agents(tenant_id: uuid.UUID, count: int) -> list[uuid.UUID]:
 
 
 async def _client_with_agents(engine: _KbEngine, extra: int = 2) -> tuple[uuid.UUID, list[Any]]:
-    """A client with `1 + extra` agents, each published to the thinnest-shaped engine."""
+    """A client with `1 + extra` agents, each published to `engine`."""
     tenant_id, first = await _agent(SCRIPT)
     agents = [first, *await _more_agents(tenant_id, extra)]
     refs = [await _publish(tenant_id, agent_id, engine) for agent_id in agents]
@@ -321,22 +309,6 @@ async def test_a_withdrawal_refused_everywhere_refuses_the_publish() -> None:
 # --- an agent that arrives later, and one that leaves ---------------------------------
 
 
-async def test_an_agent_published_later_receives_every_live_source() -> None:
-    engine = _FailingEngine()
-    tenant_id, agents = await _client_with_agents(engine, extra=0)
-    source_id = await _publish_text(tenant_id, engine, "Prices", PRICES)
-
-    (late,) = await _more_agents(tenant_id, 1)
-    late_ref = await _publish(tenant_id, late, engine)
-
-    assert "Prices" in _titled(engine, late_ref)
-    assert set(await _routes(tenant_id, source_id)) == {agents[0][0], late}
-    async with tenant_session(tenant_id) as session:
-        assert await kb_service.recorded_handles_of_agent(session, late) == set(
-            await engine.list_kb(late_ref)
-        )
-
-
 async def test_the_sweep_catches_up_an_agent_nobody_republished(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -451,9 +423,7 @@ async def test_a_catch_up_that_fails_is_recorded_and_the_tick_goes_on(
     with _selected(engine):
         assert await kb_ingest._catch_up_agents(failures) == 0
     assert [f.split(":")[0] for f in failures] == ["catch_up"]
-    assert [s.title for s in engine._kb.get(ref, []) if s.title != "Business facts"] == [], (
-        "a catch-up that failed part-way left a copy behind"
-    )
+    assert _titled(engine, ref) == [], "a catch-up that failed part-way left a copy behind"
 
 
 async def test_the_catch_up_leaves_an_agent_holding_unaccounted_knowledge_alone() -> None:
@@ -653,16 +623,7 @@ async def test_a_withdrawal_forgets_a_copy_whose_agent_has_no_vendor_agent() -> 
 # --- the double push --------------------------------------------------------------------
 
 
-def test_the_facts_document_carries_the_intake_half_only() -> None:
-    block = "\n".join(
-        [T0_HEADER, "Hours: mon 09:30-18:00", T0_KNOWLEDGE_MARKER, "- Prices: 500 rupees"]
-    )
-    assert facts_without_knowledge(block) == f"{T0_HEADER}\nHours: mon 09:30-18:00"
-    assert facts_without_knowledge(f"{T0_HEADER}\n{T0_KNOWLEDGE_MARKER}\n- Prices: x") is None
-    assert facts_without_knowledge(None) is None
-
-
-async def test_published_knowledge_reaches_thinnest_once_not_twice() -> None:
+async def test_published_knowledge_reaches_the_engine_once_not_twice() -> None:
     engine = _FailingEngine()
     tenant_id, agents = await _client_with_agents(engine, extra=0)
     await _publish_text(tenant_id, engine, "Prices", PRICES)
@@ -679,9 +640,6 @@ async def test_published_knowledge_reaches_thinnest_once_not_twice() -> None:
         ).scalar()
     assert T0_KNOWLEDGE_MARKER in str(body), "our own T0 record keeps the knowledge half"
 
-    texts = [s.text for s in engine._kb.get(ref, []) if s.title == "Business facts"]
-    assert texts, "the agent holds its facts document"
-    assert all(T0_KNOWLEDGE_MARKER not in t and "500 rupees" not in t for t in texts)
     holding = [s for s in engine._kb.get(ref, []) if "500 rupees" in s.text]
     assert [s.title for s in holding] == ["Prices"], "the source reached the engine twice"
 
@@ -815,10 +773,10 @@ async def test_a_claim_cannot_name_another_tenants_agent() -> None:
         assert agent_b not in {route.agent_id for route in routes}
 
 
-# --- the orphan sweep counts facts documents as ours --------------------------------------
+# --- the orphan sweep counts our copies as ours --------------------------------------------
 
 
-async def test_a_facts_document_is_accounted_for_by_the_orphan_sweep() -> None:
+async def test_a_published_copy_is_accounted_for_by_the_orphan_sweep() -> None:
     engine = _FailingEngine()
     tenant_id, agents = await _client_with_agents(engine, extra=0)
     source_id = await _publish_text(tenant_id, engine, "Prices", PRICES)
@@ -830,7 +788,7 @@ async def test_a_facts_document_is_accounted_for_by_the_orphan_sweep() -> None:
     async with untenanted_session() as session:
         report = await orphans.reconcile_account_kb(session, listing, engine=engine.name)
     assert report.unclaimed == 0 and report.unrecorded == 0
-    assert report.accounted == len(handles) == 2
+    assert report.accounted == len(handles) == 1
     del source_id
 
 

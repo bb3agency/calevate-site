@@ -10,15 +10,13 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 
-from apps.api.agents.hot_facts import candidates_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.first_run.documents import INSTRUCTIONS_LEAD, document_words
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads
-from apps.api.kb.service import MAX_CHUNK_CHARS, LiveChunk, chunk_groups
+from apps.api.kb.service import MAX_CHUNK_CHARS, chunk_groups
 from apps.api.kb.structured_text import (
     PARSER_VERSION,
     Group,
@@ -144,16 +142,6 @@ def test_a_long_section_is_cut_under_the_cap_and_every_piece_keeps_its_title() -
     assert all(p.content.startswith("Price list:\n") for p in pieces)
     body = "\n".join(p.content.removeprefix("Price list:\n") for p in pieces)
     assert body == "\n".join(lines), "nothing is lost or reordered"
-
-
-def test_a_section_is_one_known_fact_whose_lines_read_as_separate_statements() -> None:
-    chunk = chunk_groups(read_markdown(GUIDE).facts)[0]
-    live = LiveChunk(source="g", content=chunk.content, gloss=None, written_at=datetime.now(UTC))
-    found = candidates_of([], [live])
-    assert [c.text for c in found] == [
-        "Key details: App address: www.example-ledger.in. Support (WhatsApp): +91 90000 00000. "
-        "Price: The app is free. There is no charge for the first year."
-    ]
 
 
 # ------------------------------------------------------------------ storage and re-reading

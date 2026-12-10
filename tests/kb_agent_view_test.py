@@ -1,5 +1,5 @@
 """The operator's per-agent knowledge list (D-868, `kb/agent_view.py`), on the fake engine
-with the production adapter's capabilities: every copy is accounted for per engine agent
+with a per-agent, text-only knowledge base: every copy is accounted for per engine agent
 carrying the agent (D-1019), a document we did not send is the only one an operator may
 remove, and another client's agent is invisible."""
 
@@ -13,10 +13,12 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.kb import agent_view
+from apps.api.kb import service as kb_service
 from calevate_shared.engine import KBSourceRef
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.kb_inbound_line_holder_test import FEES, _publish, _published_line
+from tests.kb_publish_fixtures import _KbEngine, _selected
 from tests.kb_read_copy_test import PRICE_PAGE, _pdf
 from tests.kb_text_only_engine_test import (
     _added_pdf,
@@ -25,11 +27,6 @@ from tests.kb_text_only_engine_test import (
     _page_served,  # noqa: F401 - serves the page a link reads
 )
 from tests.kb_workflow_test import _tenant_with_published_agent
-from tests.thinnest_facts_in_knowledge_test import (
-    _KbEngine,
-    _priced_and_no_webhook,  # noqa: F401 - the autouse fixture the publish path needs
-    _selected,
-)
 
 
 async def _view(
@@ -124,6 +121,10 @@ async def test_an_agent_with_no_engine_agent_shows_what_its_line_holds() -> None
     assert isinstance(engine, FakeEngine)
     source_id = await _publish(tenant_id, "Fees", FEES)
     _line_id, line_ref = await _published_line(tenant_id, agent_id)
+    # The knowledge sweep puts the client's knowledge on the line's engine agent.
+    async with tenant_session(tenant_id) as session:
+        done = await kb_service.catch_up_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    assert done is not None
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE agents SET engine_agent_ref = NULL WHERE id = :a"), {"a": agent_id}
