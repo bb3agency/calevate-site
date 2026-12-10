@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 from xml.etree import ElementTree
 
+import carrier_routes
 import httpx
 import pytest
 import webhook_routes
@@ -105,7 +106,14 @@ from tests.conftest import (
     create_org_with_receptionist,
     fund_wallet,
 )
-from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, a_report, loop_says
+from tests.own_loop_fakes import (
+    LOOP_SETTINGS,
+    FakeCarrier,
+    a_report,
+    loop_says,
+    plivo_holds_the_test_token,
+    sign_as_plivo,
+)
 
 CALLER = "+919876500011"
 STAFF = "+919876500099"
@@ -876,10 +884,13 @@ async def test_a_call_we_placed_through_a_flow_is_never_answered_as_a_callers(
 
 
 @pytest.fixture
-async def hooks() -> AsyncIterator[httpx.AsyncClient]:
+async def hooks(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+    monkeypatch.setattr(carrier_routes, "plivo_tokens", plivo_holds_the_test_token)
     await get_redis().delete(loop_reading.KEY)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=voice_app), base_url="http://hooks"
+        transport=httpx.ASGITransport(app=voice_app),
+        base_url="http://hooks",
+        event_hooks={"request": [sign_as_plivo]},
     ) as client:
         yield client
     await get_redis().delete(loop_reading.KEY)

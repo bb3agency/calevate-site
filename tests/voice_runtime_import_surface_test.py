@@ -264,6 +264,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # D-1097. Signs and seals what a stream address says about its call. Stdlib, the
         # AES-GCM primitive the envelope already loads, and the intake keys beside it.
         "apps.api.reliability.call_claims",
+        # Plivo's signing token, kept by the workers sealed under the intake key: one Redis read
+        # per process every fifteen seconds, and the HMAC check in `calevate_shared`.
+        "apps.api.reliability.carrier_signing",
         # D-1120. How our own loop stands, and who takes a caller it did not: one Redis read on
         # every ringing phone, and three short queries on none of those our loop takes.
         "apps.api.reliability.loop_reading",

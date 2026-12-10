@@ -15,10 +15,11 @@ Two kinds of request, and the rule for each:
   (`workers/voice_calls`).
 
 AUTHENTICITY. The addresses are ones we wrote, and each carries `callback_key`, which only we
-and the phone company hold. Plivo signs its requests too, under its account token; this service
-holds no vendor credential (`tests/voice_runtime_kek_isolation_test.py`), so the key derived
-from the intake key is what is checked, as for the other engine that signs nothing. What a
-stream address says about a call is signed on top (`reliability/call_claims`).
+and the phone company hold, derived from the intake key. Plivo also signs every request under its
+account token, and a Plivo request must carry that signature as well (`_signed_by_plivo`); the
+token is the one vendor credential this service holds, kept for it by the workers
+(`reliability/carrier_signing`). Exotel signs nothing, so for it the key is the whole check. What
+a stream address says about a call is signed on top (`reliability/call_claims`).
 
 VERIFIED-VENDOR-DOCS, `own-loop-findings/2026-12-02/`: `plivo/voice_api_calls.md` (answer and
 hangup parameters), `plivo/voice-agents_audio-streaming_xml_stream.md`, `plivo/
@@ -36,8 +37,8 @@ import json
 import re
 import time
 from collections.abc import AsyncGenerator
-from typing import Annotated, Any, Final
-from urllib.parse import parse_qsl
+from typing import Annotated, Any, Final, NoReturn
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 from xml.sax.saxutils import escape, quoteattr
 
 from apps.api.core.alerting import alert
@@ -60,6 +61,7 @@ from apps.api.reliability.call_claims import (
     unnamed_claim,
     waiting_transfer_key,
 )
+from apps.api.reliability.carrier_signing import plivo_signed, plivo_tokens
 from apps.api.reliability.engine_intake_keys import (
     callback_secret_matches,
     intake_ring,
@@ -219,23 +221,83 @@ def plivo_forward_document(*, to: str) -> str:
 # --- what both kinds share --------------------------------------------------------------------
 
 
-def _admit(request: Request, carrier: CarrierName) -> None:
-    """THE credential of this surface (`scripts/check_public_routes`)."""
+async def _admit(request: Request, carrier: CarrierName) -> None:
+    """THE credentials of this surface (`scripts/check_public_routes`): our key in the address,
+    and for Plivo, which signs, its signature over the request as well."""
     try:
         ring = intake_ring()
     except ProblemError as exc:
         alert("ROUTE_HANDLER", "webhook_intake_unavailable", detail=exc.code, engine=ENGINE)
         raise
     presented = request.query_params.get(CALLBACK_SECRET_PARAM)
-    if callback_secret_matches(ENGINE, presented, ring=ring):
-        return
+    if not callback_secret_matches(ENGINE, presented, ring=ring):
+        _reject(carrier, "did not carry our callback key")
+    if carrier == "plivo" and not await _signed_by_plivo(request):
+        _reject(carrier, "did not carry Plivo's signature over it")
+
+
+def _reject(carrier: CarrierName, why: str) -> NoReturn:
     alert(
         "ROUTE_HANDLER",
         "webhook_source_rejected",
-        detail=f"a {carrier} request did not carry our callback key",
+        detail=f"a {carrier} request {why}",
         engine=ENGINE,
     )
     raise ProblemError.unauthorized("This caller is not permitted to post events.")
+
+
+async def _signed_by_plivo(request: Request) -> bool:
+    """Plivo signs "the final request URL (the full URL with the scheme, port, and query
+    string)" and, on a POST, every form field after it (plivo.com/docs/voice/concepts/
+    signature-validation and plivo-python `plivo/utils/signature_v3.py`, read 10 Dec 2026).
+    The URL is the one we wrote, `webhook_base_url` plus the path, never the Host header,
+    which behind our proxy names whatever the client said."""
+    try:
+        tokens = await plivo_tokens()
+    except ProblemError as exc:
+        alert("ROUTE_HANDLER", "webhook_intake_unavailable", detail=exc.code, engine=ENGINE)
+        raise
+    if not tokens:
+        # Alarmed by its code on the way out, as every refusal of ours over 500 is.
+        raise ProblemError(
+            kind="dependency",
+            code="carrier_signing_unavailable",
+            title="Requests cannot be checked",
+            detail="This request cannot be checked right now.",
+            status=503,
+        )
+    base = urlsplit(get_settings().webhook_base_url)
+    url = urlunsplit(
+        (base.scheme, base.netloc, base.path.rstrip("/") + request.url.path, request.url.query, "")
+    )
+    params: dict[str, str] | None = None
+    if request.method != "GET":
+        params = {}
+        for name, value in parse_qsl(
+            (await _body(request)).decode("utf-8", "replace"), keep_blank_values=True
+        ):
+            params.setdefault(name, value)
+    return plivo_signed(
+        tokens, method=request.method, url=url, headers=request.headers, params=params
+    )
+
+
+async def _body(request: Request) -> bytes:
+    """The body, read once: the signature check and the fields both need it."""
+    held: bytes | None = getattr(request.state, "carrier_body", None)
+    if held is not None:
+        return held
+    raw = await read_bounded(request, engine=ENGINE, meter=WEBHOOK_ACK)
+    if raw is None:
+        raise ProblemError(
+            kind="validation",
+            code="payload_too_large",
+            title="Event too large",
+            detail="The event body exceeds the accepted size.",
+            status=413,
+        )
+    request.state.carrier_body = raw
+    return raw
 
 
 def _named(fields: dict[str, Any]) -> dict[str, Any]:
@@ -259,15 +321,7 @@ async def carrier_fields(request: Request) -> dict[str, Any]:
         for key, value in request.query_params.items()
         if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature", "transfer")
     }
-    raw = await read_bounded(request, engine=ENGINE, meter=WEBHOOK_ACK)
-    if raw is None:
-        raise ProblemError(
-            kind="validation",
-            code="payload_too_large",
-            title="Event too large",
-            detail="The event body exceeds the accepted size.",
-            status=413,
-        )
+    raw = await _body(request)
     kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
     body: dict[str, Any] = {}
     if kind == "application/json":
@@ -402,7 +456,7 @@ _WHY: Final[dict[LoopStanding, Untaken]] = {"down": "loop_down", "full": "loop_f
 @router.api_route("/plivo/answer", methods=["GET", "POST"], include_in_schema=False)
 async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
     started = time.perf_counter()
-    _admit(request, "plivo")
+    await _admit(request, "plivo")
     fields = await carrier_fields(request)
     call_id = _word(fields, "CallUUID")
     ours = _known_ref(ref)
@@ -441,7 +495,7 @@ async def plivo_stream_over(
     call is finished. It lost them: they are connected again, once. It never had them: it was gone,
     had no room, or our API would not open the call."""
     started = time.perf_counter()
-    _admit(request, "plivo")
+    await _admit(request, "plivo")
     fields = await carrier_fields(request)
     call_id = _word(fields, "CallUUID")
     document = _OVER
@@ -515,7 +569,7 @@ async def plivo_hand_over(
     transfer: _TransferParam = "1",
 ) -> Response:
     started = time.perf_counter()
-    _admit(request, "plivo")
+    await _admit(request, "plivo")
     who = read_claim(claim, signature)
     if (
         who is None
@@ -547,7 +601,7 @@ async def plivo_forward(
     """A call to a number held while its agent is broken (`engine/carrier_hold.py`): put through
     to the phone the claim names."""
     started = time.perf_counter()
-    _admit(request, "plivo")
+    await _admit(request, "plivo")
     who = read_claim(claim, signature)
     if who is None or not who.forwards or not who.to_number:
         log.warning("carrier_forward_unsigned")
@@ -570,7 +624,7 @@ async def plivo_hand_over_after(
     hears nothing until Plivo has the document, and the inbox claim may wait up to its
     durable deadline on Postgres and the queue."""
     started = time.perf_counter()
-    _admit(request, "plivo")
+    await _admit(request, "plivo")
     fields = await carrier_fields(request)
     call_id = _word(fields, "DialALegUUID", "CallUUID")
     status = _word(fields, "DialStatus").lower()
@@ -642,7 +696,7 @@ async def plivo_hand_over_result(
 async def exotel_answer(request: Request) -> Response:
     """The Voicebot step asks where this call's audio goes."""
     started = time.perf_counter()
-    _admit(request, "exotel")
+    await _admit(request, "exotel")
     fields = await carrier_fields(request)
     call_id = _word(fields, "CallSid")
     if not call_id:
@@ -675,7 +729,7 @@ async def exotel_hand_over(request: Request, tasks: BackgroundTasks) -> Response
     dials nobody and ends the call
     (`own-loop-findings/2026-12-03/exotel/connect-applet-for-agent-handover.md`)."""
     started = time.perf_counter()
-    _admit(request, "exotel")
+    await _admit(request, "exotel")
     fields = await carrier_fields(request)
     call_id = _word(fields, "CallSid")
     to, shown, ref = "", "", ""
@@ -745,7 +799,7 @@ async def exotel_hand_over_result(
 ) -> dict[str, str]:
     """The person's leg began or ended. Only its end says what became of it."""
     started = time.perf_counter()
-    _admit(request, "exotel")
+    await _admit(request, "exotel")
     fields = await carrier_fields(request)
     if not _known_ref(ref):
         return acknowledge_ignored(
@@ -794,7 +848,7 @@ async def _callback(
     started = time.perf_counter()
 
     async def receive() -> dict[str, str]:
-        _admit(request, carrier)
+        await _admit(request, carrier)
         fields = await carrier_fields(request)
         if transfer is not None:
             fields["transfer"] = transfer

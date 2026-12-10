@@ -692,6 +692,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The engine intake key (D-678) is absent or malformed: no signed engine delivery can be
     # verified. A credential that is unusable pages.
     "engine_intake_kek_unusable": "page",
+    # voice-runtime holds no Plivo token to check Plivo's signature with, so every Plivo request,
+    # every call on it included, is refused until the workers keep one.
+    "carrier_signing_unavailable": "page",
     "webhook_body_timeout": "record",
     "webhook_ack_slow": "attention",
     "webhook_claim_timeout": "attention",

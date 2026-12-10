@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qsl
 from uuid import UUID
 
 from apps.api.core import settings as settings_module
@@ -17,6 +18,8 @@ from apps.api.engine import carriers, pipecat
 from apps.api.engine import voice_records as records
 from apps.api.reliability.loop_reading import LoopReading, LoopStanding
 from calevate_shared.engine import AvailableNumber, NumberSearch, NumberSpec, ProvisionedNumber
+from calevate_shared.plivo_signature import MAIN_SIGNATURE_HEADER, NONCE_HEADER, SIGNATURE_HEADER
+from calevate_shared.plivo_signature import signature as plivo_signature
 from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn, TurnTiming
 from sqlalchemy import text
 
@@ -31,6 +34,43 @@ LOOP_SETTINGS: dict[str, Any] = {
     "voice_worker_stream_url": "wss://loop.example.test",
     "webhook_base_url": "https://hooks.example.test",
 }
+
+
+async def plivo_holds_the_test_token() -> tuple[str, ...]:
+    """What `carrier_routes.plivo_tokens` is replaced by where a test is not about how the token
+    reaches voice-runtime (`tests/plivo_callback_signature_test.py` is)."""
+    return (LOOP_SETTINGS["plivo_auth_token"],)
+
+
+def plivo_headers(
+    url: str,
+    *,
+    method: str = "POST",
+    params: dict[str, str] | None = None,
+    token: str | None = None,
+    nonce: str | None = None,
+) -> dict[str, str]:
+    """Plivo's headers on a request to `url`, the address as we wrote it."""
+    nonce = nonce or uuid.uuid4().hex
+    made = plivo_signature(
+        token or LOOP_SETTINGS["plivo_auth_token"], method, url, nonce, params or None
+    )
+    return {SIGNATURE_HEADER: made, MAIN_SIGNATURE_HEADER: made, NONCE_HEADER: nonce}
+
+
+async def sign_as_plivo(request: Any) -> None:
+    """An `httpx` request hook: sign every request to a Plivo route as Plivo does, over the address
+    `webhook_base_url` names rather than the test client's own."""
+    path = request.url.raw_path.decode()
+    if "/plivo/" not in request.url.path or NONCE_HEADER in request.headers:
+        return
+    url = get_settings().webhook_base_url.rstrip("/") + path
+    params = None
+    if request.method != "GET":
+        params = {}
+        for name, value in parse_qsl(request.content.decode(), keep_blank_values=True):
+            params.setdefault(name, value)
+    request.headers.update(plivo_headers(url, method=request.method, params=params))
 
 
 def loop_says(

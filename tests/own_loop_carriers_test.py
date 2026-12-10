@@ -37,7 +37,12 @@ from calevate_shared.events import CallStatus
 from engine_intake import verify_source
 from main import app as voice_app
 from redis.exceptions import ConnectionError as RedisConnectionError
-from tests.own_loop_fakes import LOOP_SETTINGS
+from tests.own_loop_fakes import (
+    LOOP_SETTINGS,
+    plivo_headers,
+    plivo_holds_the_test_token,
+    sign_as_plivo,
+)
 
 OURS, CALLER, STAFF = "+918040000001", "+919876500011", "+919876500099"
 REF = f"pipecat:{uuid.uuid4()}:{uuid.uuid4()}"
@@ -54,6 +59,7 @@ EXOTEL = {
 def _deployment(monkeypatch: pytest.MonkeyPatch) -> None:
     for name, value in {**LOOP_SETTINGS, **EXOTEL}.items():
         monkeypatch.setattr(get_settings(), name, value)
+    monkeypatch.setattr(carrier_routes, "plivo_tokens", plivo_holds_the_test_token)
 
 
 Answer = Callable[[httpx.Request], httpx.Response]
@@ -324,7 +330,9 @@ def test_a_callback_naming_no_call_or_no_status_we_know_is_not_an_event() -> Non
 @pytest.fixture
 async def hooks() -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=voice_app), base_url="http://hooks"
+        transport=httpx.ASGITransport(app=voice_app),
+        base_url="http://hooks",
+        event_hooks={"request": [sign_as_plivo]},
     ) as client:
         yield client
 
@@ -518,6 +526,9 @@ async def _asgi_post(path: str, body: bytes, events: list[str]) -> bytes:
     """Drive the app at the ASGI layer, so `events` shows when the response left beside
     whatever the test's fakes append: an HTTP client returns only once the app has finished."""
     target, _, query = path.partition("?")
+    signed = plivo_headers(
+        get_settings().webhook_base_url + path, params=dict(parse_qsl(body.decode()))
+    )
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -532,6 +543,7 @@ async def _asgi_post(path: str, body: bytes, events: list[str]) -> bytes:
             (b"host", b"hooks"),
             (b"content-type", b"application/x-www-form-urlencoded"),
             (b"content-length", str(len(body)).encode()),
+            *((name.lower().encode(), value.encode()) for name, value in signed.items()),
         ],
         "client": ("127.0.0.1", 1),
         "server": ("hooks", 80),

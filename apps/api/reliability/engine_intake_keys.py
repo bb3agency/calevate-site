@@ -3,16 +3,19 @@
 voice-runtime deliberately holds no `PLATFORM_KEK` (`compose.prod.yml`: "THE KEK STAYS OUT OF
 THE INTERNET-FACING SERVICE"), yet it must prove every delivery before it acks and must not
 put a caller's words on the queue in the clear. So a second, narrower key,
-`ENGINE_INTAKE_KEK`, is used for exactly three things:
+`ENGINE_INTAKE_KEK`, is used for exactly four things:
 
 * the secret in the address an engine that signs nothing is given (Bolna, the phone carriers),
   derived rather than stored (`engine_callback_secret`);
 * the signature on each call's claim our own loop presents (`sign_call_claim`);
 * a verified delivery's body, sealed by the receiver for the queue and opened by the worker,
-  so it crosses Redis as ciphertext rather than as a caller's words (hard rule 6).
+  so it crosses Redis as ciphertext rather than as a caller's words (hard rule 6);
+* the token a carrier that signs (Plivo) signs its requests with, sealed by the workers for
+  voice-runtime (`reliability/carrier_signing`).
 
-Holding it gives voice-runtime nothing it does not already see. It does not open any vendor
-credential, which stays under `PLATFORM_KEK`. Envelope encryption is `core/envelope.py`'s,
+Holding it opens one vendor credential and no other: the carrier's signing token, which checking
+the carrier's signature needs (HMAC is symmetric). Every other credential stays under
+`PLATFORM_KEK`. Envelope encryption is `core/envelope.py`'s,
 reused with a ring built here, so there is still one implementation of AES-GCM in the tree.
 
 `Settings.engine_intake_kek` / `engine_intake_kek_retired` are env-only and are NOT blanked
@@ -180,12 +183,26 @@ def seal_delivery(
         context=delivery_context(engine, execution_id, event_name),
         ring=ring or intake_ring(),
     )
+    return {**_as_json(envelope), "event_name": event_name}
+
+
+def _as_json(envelope: Envelope) -> dict[str, Any]:
     sealed: dict[str, Any] = {
         name: base64.b64encode(getattr(envelope, name)).decode() for name in _DELIVERY_FIELDS
     }
     sealed["kek_id"] = envelope.kek_id
-    sealed["event_name"] = event_name
     return sealed
+
+
+def _from_json(sealed: Mapping[str, Any]) -> Envelope:
+    """Raises KeyError, TypeError, ValueError or binascii.Error for a malformed one."""
+    return Envelope(
+        ciphertext=base64.b64decode(sealed["ciphertext"], validate=True),
+        nonce=base64.b64decode(sealed["nonce"], validate=True),
+        dek_wrapped=base64.b64decode(sealed["dek_wrapped"], validate=True),
+        dek_nonce=base64.b64decode(sealed["dek_nonce"], validate=True),
+        kek_id=int(sealed["kek_id"]),
+    )
 
 
 def open_delivery(
@@ -194,13 +211,7 @@ def open_delivery(
     """The delivery body, or a permanent `validation` refusal for a malformed envelope."""
     try:
         event_name = str(sealed["event_name"])
-        envelope = Envelope(
-            ciphertext=base64.b64decode(sealed["ciphertext"], validate=True),
-            nonce=base64.b64decode(sealed["nonce"], validate=True),
-            dek_wrapped=base64.b64decode(sealed["dek_wrapped"], validate=True),
-            dek_nonce=base64.b64decode(sealed["dek_nonce"], validate=True),
-            kek_id=int(sealed["kek_id"]),
-        )
+        envelope = _from_json(sealed)
     except (KeyError, TypeError, ValueError, binascii.Error) as exc:
         raise ProblemError(
             kind="validation",
@@ -215,7 +226,34 @@ def open_delivery(
     ).encode()
 
 
+# --- a carrier's signing tokens ---------------------------------------------------------
+
+#: Binds the sealed tokens to what they are, so no other sealed value can be passed off as them.
+CARRIER_TOKENS_CONTEXT: Final = "carrier_signing_tokens"
+
+
+def seal_carrier_tokens(tokens: str, *, ring: KekRing | None = None) -> dict[str, Any]:
+    """The tokens a carrier signs its requests with, sealed for voice-runtime
+    (`reliability/carrier_signing`)."""
+    return _as_json(seal(tokens, context=CARRIER_TOKENS_CONTEXT, ring=ring or intake_ring()))
+
+
+def open_carrier_tokens(sealed: Mapping[str, Any], *, ring: KekRing | None = None) -> str | None:
+    """None for an envelope that is malformed or was not sealed under a key of ours."""
+    try:
+        envelope = _from_json(sealed)
+    except (KeyError, TypeError, ValueError, binascii.Error):
+        return None
+    try:
+        return unseal(envelope, context=CARRIER_TOKENS_CONTEXT, ring=ring or intake_ring())
+    except ProblemError as exc:
+        if exc.code == "engine_intake_kek_unusable":
+            raise
+        return None
+
+
 __all__ = [
+    "CARRIER_TOKENS_CONTEXT",
     "INTAKE_KEK_ENV",
     "INTAKE_KEK_RETIRED_ENV",
     "build_intake_ring",
@@ -224,7 +262,9 @@ __all__ = [
     "delivery_context",
     "engine_callback_secret",
     "intake_ring",
+    "open_carrier_tokens",
     "open_delivery",
+    "seal_carrier_tokens",
     "seal_delivery",
     "sign_call_claim",
 ]

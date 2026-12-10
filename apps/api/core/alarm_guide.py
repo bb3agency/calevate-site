@@ -552,6 +552,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Call events from the voice platform cannot be verified",
         "Every client: call events are refused and webhook secrets cannot be stored.",
     ),
+    "carrier_signing_unavailable": _s(
+        "Plivo's calls cannot be verified",
+        "Every client on Plivo: no call is answered until the workers keep the token again.",
+    ),
     "platform_secret_corrupt": _s("A stored secret is corrupt", _SECRET_AFFECTS),
     "platform_secret_unwrappable": _s("A stored secret cannot be unlocked", _SECRET_AFFECTS),
     "engine_compliance_floor_absent": _s(

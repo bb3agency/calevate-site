@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+import carrier_routes
 import httpx
 import pytest
 from apps.api.agents import service as agents_service
@@ -34,7 +35,7 @@ from calevate_shared.engine_scope import vendor_id
 from main import app as voice_app
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
-from tests.own_loop_fakes import LOOP_SETTINGS
+from tests.own_loop_fakes import LOOP_SETTINGS, plivo_holds_the_test_token, sign_as_plivo
 from tests.smoke_pipeline_test import _seed_tenant
 
 OWNER = "+919876500099"
@@ -393,9 +394,12 @@ async def test_a_held_numbers_record_lost_in_the_console_is_said_and_not_guessed
 
 
 @pytest.fixture
-async def hooks() -> AsyncIterator[httpx.AsyncClient]:
+async def hooks(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+    monkeypatch.setattr(carrier_routes, "plivo_tokens", plivo_holds_the_test_token)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=voice_app), base_url="http://hooks"
+        transport=httpx.ASGITransport(app=voice_app),
+        base_url="http://hooks",
+        event_hooks={"request": [sign_as_plivo]},
     ) as client:
         yield client
 

@@ -162,6 +162,8 @@ from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
 from apps.workers.campaign_improve import campaign_improve
 from apps.workers.campaign_script import draft_campaign_script, draft_line_script
 from apps.workers.campaign_whatsapp_follow_up import write_campaign_whatsapp_follow_up
+from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
+from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
 from apps.workers.client_health import refresh_client_health
 from apps.workers.comp_notices import notify_comp
@@ -987,6 +989,14 @@ CRON_JOBS = [
         traced_job(read_voice_loop),
         walk=bounded("one existence check and one HTTP reading, taken twice when it is down"),
         second=VOICE_LOOP_READ_SECONDS,
+    ),
+    # Plivo's signing token for voice-runtime, which checks every Plivo request with it.
+    _cron(
+        traced_job(keep_carrier_signing),
+        walk=bounded("one Redis read and one Redis write"),
+        second=CARRIER_SIGNING_SECONDS,
+        run_at_startup=True,
+        max_tries=WORKER_MAX_TRIES,
     ),
     _cron(
         traced_job(prune_voice_calls),
