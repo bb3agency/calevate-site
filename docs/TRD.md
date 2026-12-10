@@ -118,8 +118,8 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   Dependabot + secret scanning + SAST.
 
 ## 3. Voice Stack (locked, with verification gates)
-> **The engine in production is Bolna; the second, chosen by an operator with `ENGINE`, is our
-> own call loop on a phone carrier (D-1097).** ThinnestAI, the engine before them, is out of the
+> **The engine in production is our own call loop with Plivo as the carrier (D-1125); the
+> backup, chosen by an operator with `ENGINE`, is Bolna (D-1097).** ThinnestAI, the engine before them, is out of the
 > code (D-1124). §5.0 is what the two share and how they differ; `docs/ENGINE-PARITY.md` lists
 > what works on each. The stack on both: Sarvam `saaras:v4` hears, our Gemini answers, Clear
 > speaks on Sarvam `bulbul:v4-flash`, Studio on Cartesia `sonic-3.6`, all on our own keys

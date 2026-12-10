@@ -10,9 +10,10 @@ Version 1.0
   developer points it at Bolna (`ENGINE=bolna`) or our own loop (`ENGINE=pipecat`).
 - **staging**: `APP_ENV=staging` is a valid value, but DEPLOYMENT.md describes no staging
   host. The first live calls on each engine run on the production host (E-series below,
-  `runbooks/bolna.md`, `runbooks/engine-switch.md`).
+  `runbooks/new-engine-go-live.md`, `runbooks/engine-switch.md`).
 - **prod**: one Hostinger India VPS (D-180) for web, api, voice-runtime and workers;
-  Bolna runs the calls (`ENGINE=bolna`) on our own keys, or our own loop does; `DEPLOYMENT.md` and
+  our own call loop runs the calls (`ENGINE=pipecat`, Plivo as the carrier) on our own keys, with
+  Bolna as the backup engine (D-1125); `DEPLOYMENT.md` and
   `runbooks/first-deploy.md`. Config moves through the ops console (PLATFORM-CONFIG.md).
 
 ## 2. Engine Verification Session — now executed as the BOLNA PILOT (D-31) [do FIRST]
@@ -203,7 +204,9 @@ most of this is real PSTN call spend). 5–7 working days alongside other work.
 | V-10 H | **~~Has the carrier consented in writing to carrying our clients' traffic?~~ RETIRED BY D-763.** [NEW, 2 Oct 2026, D-662; closed 13 Oct 2026] | No client traffic runs on a carrier account of ours. |
 | V-11 H | **~~Does the carrier recording capture the whole call and land in our storage?~~ RETIRED BY D-763.** [NEW, 3 Oct 2026, D-668; closed 13 Oct 2026] | The engine's recording is copied to our storage after each call. |
 
-**The E-series: Bolna and our own call loop (D-1097, D-1124).** Bolna and our own call loop are
+**The E-series: our own call loop and Bolna (D-1097, D-1124, D-1125).** Our own loop runs production
+and Bolna is the backup: E-1 to E-3 pass on our loop before the first client call and on Bolna before
+it carries one, and E-4 and E-8 are Bolna's alone. Bolna and our own call loop are
 built from published documentation and tested against doubles of every vendor. Nothing below has been
 done on a real account, and none of it can be proved without one. Run them in this order: the first
 three on one test agent, before any client's agent moves (`runbooks/engine-switch.md`).

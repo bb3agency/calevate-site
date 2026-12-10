@@ -50,8 +50,11 @@ Nothing below can be improvised, and each is somebody else's to provide:
       you happened to be on. In the dashboard it is "Create bucket" → **Location** →
       choose a region instead of leaving *None*. The full argument, both buckets, and why
       a hint is placement and NOT residency: `infra/README.md` §5 item 2.
+- [ ] **A Plivo account in the India data region, with money and its checks done**
+      (`runbooks/carriers.md`, Plivo): the carrier of our own call loop, which runs production
+      (D-1125). Its keys are saved in the ops console, never in `.env`.
 - [ ] **A Bolna account with money in its wallet and an API key** (`runbooks/bolna.md`, Set it
-      up). The key is saved in the ops console at §9a, never in `.env`.
+      up), for the backup engine. The key is saved in the ops console at §9a, never in `.env`.
 - [ ] ~~A non-Cloudflare offsite target for the nightly dump~~ — not used: production keeps
       one backup chain on R2 (D-927).
 - [ ] A secrets manager holding, generated there and never typed from memory:
@@ -248,8 +251,8 @@ IDEMPOTENCY_SCOPE_SECRET=<32 random bytes>
 IMPERSONATION_GRANT_SECRET=<32 random bytes>
 # The engine (DEPLOYMENT §12). ENGINE is where this server starts; one chosen in the console
 # wins over it, and the pre-swap check cannot read the console, so .env declares it too.
-# The intake key is env-only; Bolna's key is saved in the console (§9a).
-ENGINE=bolna
+# The intake key is env-only; the carrier's and Bolna's keys are saved in the console (§9a).
+ENGINE=pipecat
 ENGINE_INTAKE_KEK=<32 random bytes, base64; back it up with PLATFORM_KEK>
 ```
 
@@ -280,7 +283,7 @@ file was copied from an older host and carries a key a decision deleted (the mes
 names the decision): delete those lines. Every process refuses to boot while they remain.
 If it says `engine_intake_kek_missing` or `engine_intake_kek_unusable`, the intake key line
 above is missing or holds a value that cannot work (DEPLOYMENT §12 says which). If it says
-`engine_retired`, `ENGINE` names an engine this release no longer has: set `ENGINE=bolna`. If it says
+`engine_retired`, `ENGINE` names an engine this release no longer has: set `ENGINE=pipecat`. If it says
 `webhook_base_url_not_public`, this file holds a value for that console-managed key that
 cannot work: remove the line and set the value in the console at §9a.
 
@@ -471,8 +474,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/healthz/ready   #
 ```
 
 A 503 writes `health_not_ready` to the service's log with `missing_config_keys`, which is
-where the names are. Then set up Bolna itself (keys, phone line, rates) with
-`runbooks/bolna.md`, Set it up, and place the first calls with `runbooks/new-engine-go-live.md`.
+where the names are. Then set up our own call loop, the production engine (D-1125), with
+`runbooks/carriers.md` and `runbooks/voice-worker.md`, place the first calls with
+`runbooks/new-engine-go-live.md`, and keep Bolna ready as the backup with `runbooks/bolna.md`.
 
 ---
 
@@ -548,7 +552,7 @@ The same deploy a push to `production` runs, by hand, for when that cannot.
    sudo /usr/local/sbin/calevate-predeploy-backup
    ```
 
-2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=bolna` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
+2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=pipecat` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
 
 3. **Switch to the service account, export the four nginx variables** (§4, never in `.env`), and update the checkout:
 

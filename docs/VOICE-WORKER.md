@@ -1,6 +1,7 @@
 # The call loop (`apps/voice-worker`)
 
-What answers and places our calls when `ENGINE=pipecat` (D-1097). One process takes a phone
+What answers and places our calls when `ENGINE=pipecat` (D-1097), the production engine, with
+Plivo as the carrier and Bolna as the backup (D-1125). One process takes a phone
 carrier's audio stream, hears through Sarvam, answers with our Gemini, speaks through Sarvam
 (Clear) or Cartesia (Studio), and tells our API what happened. Running it, deploying it and what its
 log lines mean: `runbooks/voice-worker.md`.

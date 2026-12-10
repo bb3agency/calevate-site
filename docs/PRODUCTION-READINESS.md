@@ -31,10 +31,10 @@ Sections A and B are that split, and they are the whole point of the document.
 
 ## A. External blockers — nobody can code around these
 
-### A1. The voice engine: Bolna and our own loop (the H gates that still block)
+### A1. The voice engine: our own loop and Bolna (the H gates that still block)
 
-Bolna hosts production calls and our own loop (`ENGINE=pipecat`) is the second engine
-(D-1097, D-1124); both run the call on our own keys (`docs/ENGINE-PARITY.md`). OPERATIONS §2's
+Our own call loop (`ENGINE=pipecat`) with Plivo carries production calls and Bolna is the
+backup engine (D-1097, D-1125); both run the call on our own keys (`docs/ENGINE-PARITY.md`). OPERATIONS §2's
 E-series is the roster of record; this is the dependency view of the gates that still decide
 whether a client's call may go live. A gate present there and absent here is still open there.
 

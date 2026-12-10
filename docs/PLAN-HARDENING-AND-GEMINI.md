@@ -21,8 +21,8 @@ outcome stops being evidence of what was known beforehand.
 Part 17 (BYOK Gemini for the in-call LLM) is the only part not built, and deliberately —
 it needs the Bolna Engine Verification Session to answer whether the custom-LLM config
 accepts auth at all, what a proxy hop costs the latency budget, and where Bolna's own
-servers run. See §6 and Part 17. Its subject is now served another way: Bolna runs every call
-on our own keys, our Gemini answering (`apps/api/engine/bolna.py`, `install_own_keys`), with
+servers run. See §6 and Part 17. Its subject is now served another way: both engines, our own call loop in production and
+Bolna as the backup (D-1125), run every call on our own keys, our Gemini answering on Bolna (`apps/api/engine/bolna.py`, `install_own_keys`), with
 no proxy of ours in the call path.
 
 Everything here lands **before** external accounts and real keys are wired in — the Bolna

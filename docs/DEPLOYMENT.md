@@ -9,10 +9,12 @@ with the failure modes already found and fixed there. Decisions D-25…D-27 in R
 ## 0. Hosting decision (D-25 for the scope, D-180 for the provider and region)
 
 The calevate.tech site is NOT in the live-call path — when this was decided the rented
-engine (Bolna, D-31) hosted the entire voice pipeline, and Bolna hosts the call again today
-(D-1097, D-1124), still off this host. Our own call loop is the exception: placed on a server it IS the
-call path, and where it belongs is §4e (D-1097). So the site stack (web, api, workers, webhook
-receiver) needs only a **general-purpose VPS; India co-location is NOT REQUIRED for it.**
+engine (Bolna, D-31) hosted the entire voice pipeline. Production calls now run on our own call
+loop with Plivo (D-1125), and placed on a server that loop IS the call path: where it belongs is §4e
+(D-1097), on this host or on Pipecat Cloud, and either way in India, because Plivo refuses a call whose
+audio ends elsewhere (`runbooks/carriers.md`). Bolna, the backup engine, hosts its calls off this host.
+So the site stack (web, api, workers, webhook receiver) needs only a **general-purpose VPS; India
+co-location is NOT REQUIRED for it.**
 
 **The host is nevertheless an Indian one: a Hostinger India VPS (D-180).** Read the two
 sentences together, because they are not in tension and the difference matters when
@@ -20,8 +22,8 @@ somebody quotes one of them: co-location is not a *requirement* of this stack, a
 founder bought it anyway. What that buys is one leg of the residency question and not the
 question — the R2 buckets are hinted `apac`, i.e. deliberately placed in Asia-Pacific and
 deliberately NOT in India, because R2 has no India jurisdiction to place them in (D-450;
-`AWS_REGION=auto` is the signature scope and says nothing about placement). Bolna, which
-hosts the call, runs it on servers in the United States once any key of ours is connected
+`AWS_REGION=auto` is the signature scope and says nothing about placement). Bolna, when it
+hosts a call as the backup engine, runs it on servers in the United States once any key of ours is connected
 (`bolna-findings/snapshots/2026-12-02/pages/docs/enterprise/indian-server-configuration.md`;
 whether an Indian number may be carried that way is OPERATIONS §2 gate E-8), and the language
 legs are not India-resident either: the dashboard and in-call model is our Gemini key (D-899),
@@ -1107,7 +1109,8 @@ one.
 
 ### 4e. Our own call loop (`voice-worker`)
 
-Used when `ENGINE=pipecat` and the loop runs on our server. The other place for it is Pipecat Cloud.
+Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on our server. The
+other place for it is Pipecat Cloud; which of the two production uses is not decided yet.
 The steps for both are in `runbooks/voice-worker.md`.
 
 - **A server runs it when `.env.voice` is in the checkout.** Only a human places that file; it holds
@@ -1796,7 +1799,7 @@ land at step 7, §9.7a.)
 the other 55 keys are step 10a.** After the first deploy the platform is running and its
 integrations are unconfigured —
 each refusing by name, none pretending to work. Open `admin.calevate.tech/ops` and set
-them: engine (`bolna` and the values §12 lists), the Sarvam extraction key, the four `AZURE_OPENAI_*` values
+them: engine (`pipecat` and the values §12 lists), the Sarvam extraction key, the four `AZURE_OPENAI_*` values
 (resource, key, deployment, model — D-410), `EMAIL_PROVIDER`
 plus its credential (`RESEND_API_KEY` for `resend`, `SMTP_*` for `smtp`) and
 `ALERTS_EMAIL`, `USD_INR_RATE` (the FALLBACK rate, since D-475: vendor costs normally
@@ -1969,11 +1972,11 @@ Ours:
 
 ## 12. The voice engine: configuration
 
-`ENGINE=bolna` is the production engine; our own call loop (`ENGINE=pipecat`,
-`apps/voice-worker`, on Plivo or Exotel) is the second selectable engine, and `fake` is for tests
-(D-1097, D-1124). Bolna is set up by `runbooks/bolna.md`, our loop by `runbooks/carriers.md` and
-`runbooks/voice-worker.md`, and moving every agent from one to the other by
-`runbooks/engine-switch.md`. On both, the call runs on our own keys: Sarvam hears
+`ENGINE=pipecat`, our own call loop (`apps/voice-worker`) with Plivo as the carrier, is the
+production engine (D-1125); Bolna (`ENGINE=bolna`) is the backup engine, kept ready and selectable,
+and `fake` is for tests (D-1097, D-1124). Our loop is set up by `runbooks/carriers.md` and
+`runbooks/voice-worker.md`, Bolna by `runbooks/bolna.md`, and moving every agent from one to the
+other by `runbooks/engine-switch.md`. On both, the call runs on our own keys: Sarvam hears
 (`OWN_STACK_STT_MODEL`), our Gemini answers, Clear speaks on Sarvam
 (`OWN_STACK_CLEAR_TTS_MODEL`) and Studio on Cartesia (`OWN_STACK_STUDIO_TTS_MODEL`). Bolna vendor
 facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
@@ -1981,6 +1984,10 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 | Variable | Read by | Where it comes from | What it is for |
 |---|---|---|---|
 | `ENGINE` | api, workers, voice-runtime | the VPS `.env` for where a server starts, then Switch engine in the console, whose choice wins (D-1121) | `bolna` selects `apps/api/engine/bolna.py`, `pipecat` our own loop. `thinnest` is no longer an engine: the deploy refuses a `.env` that names it (`engine_retired`, §12a). |
+| `CARRIER` | api, workers | ops console (**Phone carrier for new numbers**), default `plivo` | The carrier our own loop searches and rents NEW numbers on: `plivo` (production, D-1125) or `exotel`. A number held stays on the carrier its handle names (`pipecat:plivo:…`, D-1112). |
+| `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` | api, workers | Plivo's console home page; the ID in Platform configuration, the token in Credentials and keys after **Test with the vendor** (`runbooks/carriers.md`, Plivo) | Our loop's numbers, dials and hand-overs on Plivo; with Bolna connected to the same account, also what ends a connected Bolna call and forwards a held line. |
+| `VOICE_WORKER_STREAM_URL` / `VOICE_WORKER_SERVICE_HOST` | api, workers | ops console (**Address of our call loop**, **Pipecat Cloud name**) | Where a call's audio is streamed: `wss://voice.<ROOT_DOMAIN>` on our own server (§4e), or Pipecat Cloud's `wss://ap-south.api.pipecat.daily.co` with our deployment's name. Read when a call is answered, so a change moves the next call. |
+| `VOICE_WORKER_API_TOKEN` | api, workers | ops console (**Make one**), and the same value as the loop's `WORKER_API_TOKEN` (`runbooks/voice-worker.md`) | The secret the loop presents to our API and the key its one-call tokens are signed with. |
 | `BOLNA_API_KEY` | api, workers | Bolna's console, Settings → Developers, saved in our ops console after **Test with the vendor** | Absent, the Bolna engine reports itself unconfigured and cannot be switched to. The speech, model and voice keys Bolna holds for us (`SARVAM_VOICE_API_KEY`, `GEMINI_API_KEY`, `CARTESIA_API_KEY`) are saved in our console too; we put them into Bolna and an hourly check puts back any that are missing (`apps/workers/bolna_keys.py`). |
 | `BOLNA_WEBHOOK_SOURCE_IPS` | voice-runtime | ops console, default Bolna's published sending addresses | Bolna does not sign a delivery, so these addresses and the secret in the webhook address are what prove one, as a hint; the worker reads the call back by id (`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`). |
 | `BOLNA_TELEPHONY_PROVIDER` | api, workers | ops console, default `plivo` | The carrier Bolna runs our agents' audio on: `plivo`, `exotel` or `trunk`. With Plivo, the same account's `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` end a connected call and forward a held line (`apps/api/engine/bolna_line.py`). |
@@ -2020,7 +2027,8 @@ only once nothing of ours still runs on ThinnestAI, so the deploy stops before m
 any container is swapped:
 
 - **`.env` says `ENGINE=thinnest`.** `scripts/check_deploy_env.py` (`retired_engine()`, code
-  `engine_retired`) refuses it and names the line to change to `ENGINE=bolna`. A `.env` still
+  `engine_retired`) refuses it and names the line to change: `ENGINE=pipecat`, the production engine
+(D-1125). A `.env` still
   holding `THINNEST_API_KEY`, `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` or
   `THINNEST_ACTION_SOURCE_IPS` is refused as `retired_env_key`; every process would refuse to boot
   on them (`RETIRED_ENV_KEYS`).
@@ -2033,7 +2041,7 @@ any container is swapped:
   recording in our store are counted and printed for the operator, never refused: our records
   cannot tell an uncopied recording from a call that was not recorded.
 
-So this release reaches a server only after the switch to Bolna has finished there, **This engine
+So this release reaches a server only after the switch to our own call loop has finished there (D-1125), **This engine
 is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied
 (`runbooks/engine-switch.md` §7). ThinnestAI-only columns and tables stay in the schema for this
 release and are dropped in the next (hard rule 8).
@@ -2165,5 +2173,6 @@ sudo systemctl reload nginx
 The app image needs no rollback for the host's sake: it names every zone it depends on.
 
 Cross-references: TRD §1 (deployables) · OPERATIONS §5–6 (SLOs, drills) ·
-SECURITY-COMPLIANCE §5 (secrets, TLS) · ROADMAP D-25/D-26/D-27/D-763/D-1097/D-1124 · SURFACES §3 ·
-`docs/ENGINE-PARITY.md` and `runbooks/bolna.md` for the engine configured in §12.
+SECURITY-COMPLIANCE §5 (secrets, TLS) · ROADMAP D-25/D-26/D-27/D-763/D-1097/D-1124/D-1125 · SURFACES §3 ·
+`docs/ENGINE-PARITY.md`, `runbooks/voice-worker.md`, `runbooks/carriers.md` and `runbooks/bolna.md` for
+the engines configured in §12.

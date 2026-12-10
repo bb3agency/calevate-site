@@ -1,6 +1,6 @@
 # PLAN — Credit lots with per-lot rates, and a second voice tier (Cartesia)
 
-> **The engine is Bolna, with our own loop as the second engine (D-1124).** Both run every call
+> **The engine is our own call loop on Plivo, with Bolna as the backup (D-1125).** Both run every call
 > on our keys: Sarvam hears, our Gemini answers, Clear speaks on Sarvam and Studio on Cartesia.
 > The credit-lot mechanics below are unchanged; the voice vendors, costs and floors described
 > here are those read in Sep 2026, and what a minute costs us today is

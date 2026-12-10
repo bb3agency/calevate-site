@@ -10,19 +10,20 @@ mirrors this manual for other coding agents.
 
 Clients get AI phone agents (inbound receptionist + outbound campaigns). What carries their calls is
 the **engine**, and `ENGINE` is an operator's console setting: `bolna`, `pipecat` or `fake` (tests
-only). **Production runs on Bolna** (D-1124, founder, 10 Dec 2026); our own call loop is the second
-engine, and the operator's switch between the two must break nothing (D-1097). ThinnestAI, the
-engine before them, was removed end to end by D-1124: its old calls, transcripts, copied recordings,
-bills and leads stay readable from our own database, and nothing calls it any more. What only a real
-account can prove is OPERATIONS §2's E-series.
+only). **Production runs on our own call loop** (`pipecat`, `apps/voice-worker` on Pipecat) **with
+Plivo as the carrier** (D-1125, founder, 10 Dec 2026). **Bolna is the backup engine**: built, tested
+and kept ready, so an operator can switch to it (Ops, Switch engine), and the switch either way must
+break nothing (D-1097). ThinnestAI, the engine before them, was removed end to end by D-1124: its old
+calls, transcripts, copied recordings, bills and leads stay readable from our own database, and nothing
+calls it any more. What only a real account can prove is OPERATIONS §2's E-series.
 
-| | `bolna` | `pipecat` |
+| | `pipecat` (production) | `bolna` (backup) |
 |---|---|---|
-| Runs the call | Bolna, on its numbers or our carrier account | `apps/voice-worker`, on our Plivo or Exotel account, on our server or Pipecat Cloud |
+| Runs the call | `apps/voice-worker`, on our Plivo account (`Settings.carrier`, Exotel where Plivo cannot serve a client), on our server or Pipecat Cloud | Bolna, on its numbers or our carrier account |
 | **Clear** | Sarvam hears and speaks, our Gemini answers | The same |
 | **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks | The same |
 | Knowledge in a call | Our own store, by a lookup tool | The same |
-| Set up by | `runbooks/bolna.md` | `runbooks/voice-worker.md`, `runbooks/carriers.md` |
+| Set up by | `runbooks/carriers.md`, `runbooks/voice-worker.md` | `runbooks/bolna.md` |
 
 `docs/ENGINE-PARITY.md` lists, feature by feature, what works on each engine and what is absent.
 
@@ -529,7 +530,7 @@ passes its own test.
 ## Domain vocabulary (use these exact terms)
 
 tenant/organization (client business) · agent (a configured voice AI) · engine (the voice
-runtime `ENGINE` selects for new work; Bolna in production) · Clear/Studio (the two voice rungs clients see) · extraction
+runtime `ENGINE` selects for new work; our own call loop in production, Bolna the backup) · Clear/Studio (the two voice rungs clients see) · extraction
 schema (per-agent field list driving CRM columns) · T0–T4 (RAG tiers, TRD §6) · PE/TM (DLT
 Principal Entity = client, Telemarketer = Calevate) · 140/160-series (promotional vs service
 number classes) · compliance gate (campaign launch blocker) · big red switch (global
