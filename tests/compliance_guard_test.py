@@ -120,7 +120,7 @@ class TestWiring:
         function. A discovery walk that found none would pass by matching nothing —
         which is the failure mode this whole file is written against."""
         adapters = {path.name for path in guard._adapter_files()}
-        assert {"fake.py", "thinnest.py"} <= adapters, adapters
+        assert {"fake.py", "bolna.py", "pipecat.py"} <= adapters, adapters
 
     def test_it_reads_the_real_catalog(self, engine: Engine) -> None:
         facts = guard.fetch_schema(engine)
@@ -464,7 +464,7 @@ class TestTruthfulAnswerIsNotSwitchable:
     ) -> None:
         """The check is a CALL check, not a substring one — and the mirror proves the
         difference matters: the doctored adapter above still imports the name."""
-        root = _mirror(tmp_path, "apps/api/engine/thinnest.py", "apps/api/engine/fake.py")
+        root = _mirror(tmp_path, "apps/api/engine/bolna.py", "apps/api/engine/fake.py")
         assert guard.truthful_answer_unfalsifiable(roots=(root,)) == []
 
     def test_it_does_not_cry_wolf_on_the_module_that_owns_the_constant(self) -> None:

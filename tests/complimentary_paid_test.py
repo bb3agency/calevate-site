@@ -421,9 +421,11 @@ async def test_an_operator_conversion_leaves_an_account_already_made_paid_as_it_
 
     tenant_id = await _tenant()
     async with tenant_session(tenant_id) as session:
-        assert await on_complimentary_conversion(
+        # None is "already paid"; False is "paid, and there was no running trial to convert".
+        made_paid = await on_complimentary_conversion(
             session, tenant_id=tenant_id, reason="pilot partner"
         )
+        assert made_paid is not None
         assert await on_operator_conversion(session, tenant_id=tenant_id) is False
 
     via = await _scalar(

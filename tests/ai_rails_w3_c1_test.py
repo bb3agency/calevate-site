@@ -501,7 +501,7 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
     monkeypatch.setattr(
         gate,
         "get_settings",
-        lambda: SimpleNamespace(gemini_api_key="k", thinnest_own_model_default="gemini-test"),
+        lambda: SimpleNamespace(gemini_api_key="k", in_call_model_default="gemini-test"),
     )
     import apps.workers.call_sim.simulate as simulate
 

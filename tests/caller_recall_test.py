@@ -129,7 +129,6 @@ async def test_only_an_engine_without_its_own_memory_is_told() -> None:
             call_id=None,
         )
 
-    assert EARLIER_CALLS_VARIABLE not in await asked("thinnest")
     body = json.loads(bytes(_bolna_body(await asked("bolna")).body))
     assert "cotton" in body[EARLIER_CALLS_VARIABLE]
     assert json.loads(bytes(_bolna_body({}).body))[EARLIER_CALLS_VARIABLE] == ""
@@ -159,7 +158,7 @@ def test_the_prompt_reads_the_earlier_calls_and_the_rule_for_using_them() -> Non
     forgetful = _config(caller_memory_from_our_calls=True, caller_memory_enabled=False)
     assert EARLIER_CALLS_LINE not in compose_engine_prompt(forgetful)
     assert caller_memory_of(forgetful) == "off"
-    assert EARLIER_CALLS_LINE not in compose_engine_prompt(_config(caller_memory_in_engine=True))
+    assert EARLIER_CALLS_LINE not in compose_engine_prompt(_config())
 
 
 def test_a_dial_fills_the_line_whole_and_blank_when_they_never_spoke() -> None:
@@ -169,10 +168,9 @@ def test_a_dial_fills_the_line_whole_and_blank_when_they_never_spoke() -> None:
     assert call_variables("+919876543210", CallContext(), opening="")[EARLIER_CALLS_VARIABLE] == ""
 
 
-def test_every_engine_that_takes_calls_remembers_callers_one_way() -> None:
-    for engine in ("thinnest", "bolna", "pipecat"):
-        limits = hosted_agent_limits(engine)
-        assert limits.remembers_callers is not limits.recalls_our_calls
+def test_every_engine_that_takes_calls_is_told_our_earlier_calls() -> None:
+    for engine in ("bolna", "pipecat"):
+        assert hosted_agent_limits(engine).recalls_our_calls
         assert remembers_callers(engine)
     assert remembers_callers("fake")
 

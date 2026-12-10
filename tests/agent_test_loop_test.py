@@ -528,6 +528,9 @@ async def test_a_run_tries_every_test_three_times_and_test_again_asks_the_same_t
     fake = _FakeChat()
     monkeypatch.setattr(test_conversations, "get_engine", lambda: fake)
     monkeypatch.setattr(worker, "get_engine", lambda: fake)
+    # The fake answers typed turns itself, in place of our own model.
+    monkeypatch.setattr(test_conversations, "chat_engine", lambda _engine=None: fake)
+    monkeypatch.setattr(worker, "chat_engine", lambda _engine=None: fake)
     monkeypatch.setattr(
         worker,
         "hosted_agent_limits",
@@ -703,7 +706,7 @@ async def test_test_again_never_takes_practice_callers_and_a_dead_run_is_replace
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, agent_id = await _agent()
-    monkeypatch.setattr(test_conversations, "get_engine", _FakeChat)
+    monkeypatch.setattr(test_conversations, "chat_engine", lambda _engine=None: _FakeChat())
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as mixed:
             await test_conversations.request_run(
