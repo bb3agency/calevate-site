@@ -1,10 +1,10 @@
-"""`engine/plivo_signature` against the vectors Plivo publishes for its own validator
+"""`calevate_shared.plivo_signature` against the vectors Plivo publishes for its own validator
 (plivo-python `tests/resources/test_signature.py` at 963885bb8f1109eef91fc0bd0b80810d949367b6)."""
 
 from __future__ import annotations
 
 import pytest
-from apps.api.engine.plivo_signature import signed_by, signed_string
+from calevate_shared.plivo_signature import signed_by, signed_string
 
 NONCE = "12345678901234567890"
 TOKEN = "test-auth-token"

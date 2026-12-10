@@ -37,7 +37,7 @@ _Phone = Annotated[str, Field(max_length=32)]
 class CarrierSignature(BaseModel):
     """What the carrier sent with its request to open the stream, for the API to check against the
     carrier's own key, which the loop does not hold. The headers are Plivo's
-    (`apps/api/engine/plivo_signature.py`)."""
+    (`packages/shared/src/calevate_shared/plivo_signature.py`)."""
 
     model_config = _STRICT
 

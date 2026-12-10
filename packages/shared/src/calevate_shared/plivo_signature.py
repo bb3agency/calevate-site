@@ -9,8 +9,11 @@ the same way, over the stream URL. The page's prose leaves the separators unstat
 signed is built exactly as that validator builds it, and its published vectors are the tests
 (`tests/resources/test_signature.py` at 963885bb8f1109eef91fc0bd0b80810d949367b6).
 
-Written here rather than imported: the SDK would bring the whole Plivo client into the api for
-forty lines, and its validator raises on input it does not like where this must only say no.
+Written here rather than imported: the SDK would bring the whole Plivo client in for forty lines,
+and its validator raises on input it does not like where this must only say no. It lives in the
+shared package because two deployables check it: the api a stream's opening
+(`worker/voice_service`), and voice-runtime every HTTP request (`reliability/carrier_signing`),
+which may not import `apps.api.engine`.
 """
 
 from __future__ import annotations

@@ -34,6 +34,7 @@ from calevate_shared.engine import (
 from calevate_shared.engine_scope import engine_of_handle
 from calevate_shared.events import CallStatus
 from calevate_shared.extraction import ascii_digits
+from calevate_shared.plivo_signature import signed_by
 from calevate_shared.voice_session import (
     CallReport,
     CameBack,
@@ -73,7 +74,6 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, carrier, plus
 from apps.api.engine.own_stack import call_variables
-from apps.api.engine.plivo_signature import signed_by
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRejectedError,

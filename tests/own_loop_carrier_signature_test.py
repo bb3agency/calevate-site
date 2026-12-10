@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from apps.api.core.alerting import alert_scope
 from apps.api.core.settings import get_settings
-from apps.api.engine.plivo_signature import signature
 from apps.api.reliability.call_claims import placed_claim, stream_address
 from apps.api.worker import voice_service as service
+from calevate_shared.plivo_signature import signature
 from calevate_shared.voice_session import CarrierSignature, OpenSession, RefusedSession
 from tests.own_loop_fakes import LOOP_SETTINGS
 
