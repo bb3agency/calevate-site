@@ -1,5 +1,7 @@
 # DRAFT — legal text for the engine switch (D-1097)
 
+**Version chosen: L** (our own call program, carrier Plivo), by the founder on 10 Dec 2026 (D-1125), so the decisions below apply to version L. Where it runs, Pipecat Cloud or our own server, is not decided.
+
 **Not published and not in force.** The public pages in `apps/web/src/lib/legal/` and their
 versions are untouched: they still describe ThinnestAI, which still carries every call. The founder
 signs this text off, then it is put in with the engine switch, in one change.
