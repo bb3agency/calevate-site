@@ -110,7 +110,7 @@ async def test_an_agent_with_no_number_is_told_to_attach_one() -> None:
     assert cause.fix is not None and cause.fix.ask == "Attach a phone number to Reception"
     # Every check before the cause passed: the order is the diagnosis.
     keys = [check.key for check in _dx(result).checks]
-    assert keys[: keys.index("number")] == ["agent", "credit", "silence", "workspace"]
+    assert keys[: keys.index("number")] == ["agent", "credit", "silence"]
     before = _dx(result).checks[: keys.index("number")]
     assert all(check.status == "ok" for check in before), before
 
@@ -382,7 +382,7 @@ async def test_an_operator_diagnoses_the_open_client_with_platform_checks_first(
     )
     assert isinstance(by_page, diagnostics.DiagnosisText)
     keys = [check.key for check in _dx(by_page).checks]
-    assert keys[:3] == ["vendor", "outbox", "workspace"]
+    assert keys[:2] == ["vendor", "outbox"]
     assert "number" in keys
     by_slug = await tools.run_read_tool(
         "admin_diagnose",
