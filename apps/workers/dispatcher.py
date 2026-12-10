@@ -669,8 +669,7 @@ async def report_overdue_erasures(ctx: dict[str, Any]) -> str:
                     "call recording (D-803, D-810) and are past their "
                     f"{RECORDING_FLOOR_DAYS}-day "
                     "floor, so the nightly retention sweep should already have sent them: "
-                    "check that sweep and the delete_engine_call_content and "
-                    "erase_engine_contact jobs."
+                    "check that sweep."
                     if held_past_floor
                     else ""
                 )

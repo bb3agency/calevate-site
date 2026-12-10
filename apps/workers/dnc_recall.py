@@ -208,42 +208,6 @@ _ERASED_DIALS_SQL = (
     "ORDER BY created_at, id LIMIT :limit"
 )
 
-#: Of the dials called off, those an erasure owes the platform's copy of
-#: (`compliance/engine_content`) and that copy is not yet deleted.
-_CONTENT_OWED_SQL = (
-    "SELECT id FROM calls WHERE id = ANY(CAST(:ids AS uuid[])) "
-    "AND engine_content_delete_requested_at IS NOT NULL AND engine_content_deleted_at IS NULL "
-    "ORDER BY id"
-)
-
-
-async def _ask_content_deleted(tenant_id: UUID, call_ids: list[UUID]) -> int:
-    """Owe the platform's copy of dials it cancelled before they rang, now.
-
-    `queue_engine_content_deletion` marked these at the erasure and held them back: our row
-    still read `queued`, and the platform answers 409 for a call booked and not rung
-    (delete-call-content.md:506-509). A dial the platform says it cancelled before ringing
-    recorded nothing, and `_stamp` has closed its row as never connected, which
-    `engine_content._READY_SQL` lets through, so it need not wait for the daily backstop.
-    """
-    if not call_ids:
-        return 0
-    async with tenant_session(tenant_id) as session:
-        owed = (
-            (await session.execute(text(_CONTENT_OWED_SQL), {"ids": [str(c) for c in call_ids]}))
-            .scalars()
-            .all()
-        )
-        if owed:
-            # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
-            await enqueue_outbox(
-                session,
-                job="delete_engine_call_content",
-                payload={"tenant_id": str(tenant_id), "call_ids": [str(c) for c in owed]},
-            )
-    return len(owed)
-
-
 async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> str:
     """An erasure's recall: call off the erased dials the vendor booked and has not rung."""
     engine = get_engine()
@@ -265,7 +229,6 @@ async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> st
     undetermined = (
         verdicts[RecallOutcome.ALREADY_RUNNING] + verdicts[RecallOutcome.UNKNOWN] + refused
     )
-    content_owed = await _ask_content_deleted(tenant_id, prevented)
     # A tenant erasure can name more dials than one run asks about. The rest go to a run of
     # their own rather than an alarm: the list only shrinks, so the chain ends.
     reached = {str(dial.call_id) for dial in dials}
@@ -289,7 +252,6 @@ async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> st
             # such a call produces re-file the erasure (`deletion.refile_erasure_for_late_records`).
             "rung": len(rung),
             "undetermined": len(undetermined),
-            "content_deletion_queued": content_owed,
             "continued": len(rest),
         },
     )
