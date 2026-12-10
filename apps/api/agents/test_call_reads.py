@@ -6,13 +6,13 @@ Two reads, one shape (`TestCallOut`):
   card lists them so they are still there after a reload or a trip to another page.
 * `read_test_call` — one test call by our id, for the card's live status while it runs.
 
-WHY THE ENGINE IS ASKED WHILE A CALL RUNS. ThinnestAI reports nothing between the dial and
-the end (`call.completed` is its first event, `engine/dial_lines.ENGINE_LINE_HORIZON`), so
-our row says `queued` until the call is over and cannot tell ringing from talking. While the
-row is live and young enough to still be a call, the one read asks the engine for its own
-status (`crm/live_calls.engine_live_status`, which the call log shares) and answers with
-that. Once the row is terminal the engine is not asked again, and a row past the live
-horizon is reported as stored rather than polled at the vendor forever.
+WHY THE ENGINE IS ASKED WHILE A CALL RUNS. The call's results arrive when it ends
+(`engine/dial_lines.ENGINE_LINE_HORIZON`), so our row says `queued` until the call is over
+and cannot tell ringing from talking. While the row is live and young enough to still be a
+call, the one read asks the engine for its own status (`crm/live_calls.engine_live_status`,
+which the call log shares) and answers with that. Once the row is terminal the engine is not
+asked again, and a row past the live horizon is reported as stored rather than polled at the
+vendor forever.
 
 A failed engine read is not an error for the screen: the row's own status still answers,
 and the failure is logged by id for an operator.

@@ -91,8 +91,7 @@ def google_assist_leg() -> TenantModelLeg:
     """The Google arm of the dashboard assists, on the assistant's fast model (D-786), or
     on the other Pip model when the fast one is not priced (`google_leg_for`).
 
-    NOT the account's own Gemini id. Under ThinnestAI an account's model is only an id
-    (the engine runs its own), so what this leg sends to Google on OUR key is a platform
+    NOT the account's own Gemini id: what this leg sends to Google on OUR key is a platform
     choice, and the account default, `gemini-2.5-flash-lite`, 404s on a Google project that
     never used 2.5 (ai.google.dev/gemini-api/docs/models, updated 2026-10-13)."""
     return google_leg_for(get_settings().copilot_fast_model)

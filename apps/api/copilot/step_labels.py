@@ -54,7 +54,6 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "team_members": _l("Checking your team", "Checked your team"),
     "voices_offered": _l("Checking the voices", "Checked the voices"),
     "agent_settings": _l("Reading the agent's set-up", "Read the agent's set-up"),
-    "agent_known_facts": _l("Checking what it knows by heart", "Checked what it knows by heart"),
     "script_promo_check": _l("Checking the script for offers", "Checked the script for offers"),
     # D-935: troubleshoot mode.
     "agent_diagnose": _l("Checking why the agent did not answer", "Checked the agent"),

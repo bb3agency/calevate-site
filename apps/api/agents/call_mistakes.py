@@ -45,7 +45,7 @@ from calevate_shared.cut_off import likely_cut_off_rows
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import call_rules, hot_facts, mistake_fixes, speech_heal, turn_checks
+from apps.api.agents import call_rules, mistake_fixes, speech_heal, turn_checks
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -272,7 +272,7 @@ LESSONS["missed_lookup"] = Lesson(
     "Did not look up your information when it was needed",
     "Search the business's information before answering about it, or when the caller is "
     "stuck on a step.",
-    "_knowledge_section: STUCK_SEARCH and FACTS_IN_KNOWLEDGE_GUIDANCE",
+    "_knowledge_section: STUCK_SEARCH",
 )
 
 
@@ -302,12 +302,10 @@ def needs_lookup(said: str, reply: str, *, covered: Collection[str] = ()) -> boo
 class LookupFigures:
     """The replies that needed a lookup and how many of them had one.
 
-    The voice platform reports only how many replies looked something up (`CallQuality.
-    knowledge_turns`), never which ones: its transcript turn is a speaker, the words and a
-    time (`CallTurn`, https://app.thinnest.ai/openapi.json, snapshot of 29 Oct 2026). So the
-    count among the needed replies is known exactly only when the bounds meet; otherwise it
-    lies between `looked_up_min` and `looked_up_max`. Both are None when the call has no
-    lookup count."""
+    The call record holds only how many replies looked something up (`CallQuality.
+    knowledge_turns`), never which ones. So the count among the needed replies is known
+    exactly only when the bounds meet; otherwise it lies between `looked_up_min` and
+    `looked_up_max`. Both are None when the call has no lookup count."""
 
     needed: int
     looked_up_min: int | None
@@ -353,9 +351,9 @@ def lookup_mistakes(figures: LookupFigures) -> dict[str, int]:
 async def lookup_covered_topics(
     session: AsyncSession, *, call_id: UUID, agent_id: UUID
 ) -> frozenset[str]:
-    """The business topics the call's script and the agent's known facts already answer: the
-    agent's live script (its quick facts spliced in), the script of the campaign or inbound
-    line the call was on, and the known facts (`hot_facts`). Matched with the gap detector's
+    """The business topics the call's script already answers: the agent's live script (its
+    quick facts spliced in) and the script of the campaign or inbound line the call was on.
+    Matched with the gap detector's
     own topic words, so the two never disagree about what a topic is."""
     context = await call_context(session, call_id=call_id, agent_id=agent_id)
     return detection.topics_in(context.known)
@@ -482,8 +480,7 @@ async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) 
         )
     ).scalar()
     holder = await holder_script(session, call_id)
-    known = await hot_facts.load_texts(session, agent_id=agent_id)
-    texts = [str(body or ""), script_text(holder) if holder is not None else "", *known]
+    texts = [str(body or ""), script_text(holder) if holder is not None else ""]
     return CallContext(
         known=" ".join(t for t in texts if t), waits=turn_checks.procedure_waits(holder)
     )

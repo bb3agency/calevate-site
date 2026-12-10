@@ -179,8 +179,7 @@ def give_way(
     never refused because the training beside it is long. Line by line from the end, since
     the training leads with the business and ends with detail. Where the script is over even
     with no training, the training is left out entirely and the publish still refuses, naming
-    the script's own parts. Binary search, because each `compose` cuts the known facts to fit
-    again (`hot_facts.with_known_facts`), and fitting is monotone in the lines kept.
+    the script's own parts. Binary search, because fitting is monotone in the lines kept.
 
     The cut is recorded on the route at publish (`published_training_cut_chars`) and shown to
     the owner on the training screen (`shortened_for`).

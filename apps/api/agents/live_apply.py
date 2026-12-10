@@ -16,10 +16,8 @@ There is no second publish path here. `publish_agent` reads the APPLIED prompt
 (`live_prompt_id`), so a client's script draft waiting behind "Put it live" is never
 published by a settings change; the change rides on the script that is already live.
 
-A CALL IN PROGRESS FINISHES ON WHAT IT STARTED WITH. On ThinnestAI a connected call keeps
-the configuration it started with, for every agent field (ThinnestAI email of 12 Oct 2026,
-VENDOR-STATED; OPERATIONS T-28).
-The next call, including the next dial of a running campaign, starts on the new
+A CALL IN PROGRESS FINISHES ON WHAT IT STARTED WITH: the engine reads the agent when the call
+starts. The next call, including the next dial of a running campaign, starts on the new
 settings.
 
 SCOPES. `platform` walks every live agent on the active engine, `tenant` one client's, and
@@ -285,12 +283,12 @@ def platform_prompt_revision() -> str:
     parts += [example_body, render_steps(native_steps(example_led))]
     # Every direction, with and without a business name, so a change to any wording of the
     # role sentence moves it too.
-    references: tuple[tuple[bool, bool, Literal["inbound", "outbound", "both"], str], ...] = (
-        (True, True, "inbound", "B"),
-        (False, False, "outbound", ""),
-        (True, False, "both", "B"),
+    references: tuple[tuple[bool, Literal["inbound", "outbound", "both"], str], ...] = (
+        (True, "inbound", "B"),
+        (False, "outbound", ""),
+        (True, "both", "B"),
     )
-    for callbacks, in_knowledge, direction, business in references:
+    for callbacks, direction, business in references:
         cfg = AgentConfig(
             tenant_id="t",
             agent_id="a",
@@ -303,17 +301,12 @@ def platform_prompt_revision() -> str:
             system_prompt=f"S\n{COLLECT_HEADER}\n- a",
             opening_line="O",
             call_is_recorded=True,
-            facts_in_knowledge=in_knowledge,
-            knowledge_tool="search_knowledge" if in_knowledge else None,
+            knowledge_tool="search_knowledge",
             callbacks_offered=callbacks,
             forwarded_line=not callbacks,
-            # Memory on with the engine's (the first agent) and from our own calls (the third),
-            # so a change to either rendering moves the revision.
+            # Memory on, from our own calls, so a change to its rendering moves the revision.
             caller_memory_enabled=callbacks,
-            caller_memory_in_engine=in_knowledge,
-            caller_memory_from_our_calls=not in_knowledge,
-            # Our hand-over rule (D-847) is composed only under `ownRules`.
-            engine_own_rules=callbacks,
+            caller_memory_from_our_calls=callbacks,
             # A screen agent's steps and spelling (D-906) on the first and third.
             caller_has_screen=callbacks,
         )

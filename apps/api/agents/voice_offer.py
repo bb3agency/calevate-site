@@ -9,8 +9,8 @@ Two grounds every Studio voice is asked before it can be sold:
    30-second poll the LLM price readers use, so attesting a Cartesia price in the ops
    console makes the tier offerable within one poll. `default_tts_price_is_billable` is
    what answers before that has happened.
-2. **An installed key** — `cartesia_credential_installed`, the key ThinnestAI's own-key
-   voice scope is given (`agents/studio_voices.py`).
+2. **An installed key** — `cartesia_credential_installed`, the key Studio calls speak on
+   (`agents/studio_voices.py`).
 """
 
 from __future__ import annotations

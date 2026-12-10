@@ -17,7 +17,6 @@ together with the `{{key}}` that uses it.
 
 `earlier_calls`, on an engine that keeps no caller memory and for an agent whose owner switched
 memory on and accepted its statement (D-1098): what our own calls with this person said.
-ThinnestAI tells its model the same thing from its own record.
 
 NEVER SENT: the number, email, address, amounts, notes, transcript text or any other field
 of the lead. The lookup is answered on the number the call CLAIMS to come from (the vendor's

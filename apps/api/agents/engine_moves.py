@@ -5,7 +5,7 @@ the handle and the route in one transaction; a failure leaves the old one in for
 happens to the old one after that is here:
 
 * a call still running on it ends there, with its tools, its recording and its bill, because
-  nothing is deleted while one is live (`workers/engine_workspaces.retire_moved_engine_agent`);
+  nothing is deleted while one is live (`service.retire_engine_agent`);
 * a phone number its engine holds does not move with it. While the holder has one, the old
   engine agent stays, active, and goes on answering it (`engine_agent_routes.left_at`). It is
   kept on the holder's current script (`owe_left_refresh`) and every silence reaches it

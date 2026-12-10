@@ -1155,7 +1155,7 @@ def hosted_voice_unofferable_reason(
     `voice_offer.tts_price_is_billable`).
     Whether this account's Studio publish would go through is not here: it is per account,
     not per voice, and the picker asks `studio_voices.studio_open_to`. A publish asks the
-    vendor live (`agents/service._studio_in_client_workspace`)."""
+    engine live (`studio_voices.require_studio_key`)."""
     if row.rate_key not in attested:
         if audience == "client":
             return "Not available yet: this voice has not been priced."

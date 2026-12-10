@@ -925,7 +925,8 @@ async def set_agent_turn_detection(
     """Put one agent on its own turn detection, or back on the console's (None), so a mode
     can be tried on one agent without moving every client's (D-901). An operator's setting,
     never a client's: the console's mode is a platform decision. Answers the agent's call
-    settings as they now resolve and whether it moved; a move on a published agent queues its live apply."""
+    settings as they now resolve and whether it moved; a move on a published agent queues its
+    live apply."""
     row = (
         await session.execute(text(_AGENT_TURN_DETECTION + " FOR UPDATE"), {"aid": agent_id})
     ).first()

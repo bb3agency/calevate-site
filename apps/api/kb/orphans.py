@@ -150,10 +150,9 @@ async def _claims(session: AsyncSession, *, engine: str) -> dict[str, tuple[UUID
 
     TWO KINDS OF CLAIM. A published source holds one vendor object PER AGENT since D-689
     (`engine_kb_routes`, one row per source and agent), so a source fanned out to three
-    agents is three accounted objects here. And on an engine that keeps business facts out
-    of the prompt each vendor agent holds a facts document (`agents/engine_facts.py`),
-    claimed on `engine_agent_routes.facts_kb_ref` with no source behind it — without it every
-    facts document on such an account read as `unclaimed`.
+    agents is three accounted objects here. A facts document an older engine held for a
+    vendor agent is claimed on `engine_agent_routes.facts_kb_ref` with no source behind it,
+    so it never reads as `unclaimed`.
 
     A GLOBAL read, and the only place in this repository that takes one of these. It is
     what `engine_kb_routes`' RLS exemption was granted for (migration `f1c9e0a73b46`): the

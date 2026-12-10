@@ -125,8 +125,7 @@ def india_handoff_number(value: str) -> str:
     this function.
 
     A 140-series number (`agents.models.series_for_e164`) is refused too: promotional
-    calling is dropped (founder decision, 18 Oct 2026) and ThinnestAI blocks 140 numbers as
-    a forwarding destination (its email of 18 Oct 2026, item 18).
+    calling is dropped (founder decision, 18 Oct 2026), so no caller is handed to one.
 
     Imported inside the function because `compliance.service` imports `agents.service`,
     which imports this module.

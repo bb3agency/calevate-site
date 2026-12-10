@@ -203,8 +203,8 @@ def check_template(
             "Shorten the message.",
         )
     # `{1}`, `{{1}` or `{1}}` is not a blank and is not counted as one, so it would pass
-    # every check below and come back from review as INVALID_FORMAT ("Malformed braces",
-    # thinnest-findings/mirror/snapshots/2026-10-19/pages/meta/template-review.md:57).
+    # every check below and come back from Meta's review as INVALID_FORMAT ("Malformed
+    # braces").
     if _HALF_BLANK_RE.search(_BLANK_RE.sub("", stripped)):
         raise template_refusal(
             "whatsapp_template_blank_shape",

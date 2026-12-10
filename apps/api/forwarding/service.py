@@ -6,8 +6,8 @@ records the number, shows the codes, verifies the forward with a short test call
 
 THE LOOP GUARD. A number that forwards to Calevate must never be where the agent hands a
 caller to a person, nor the phone a held line forwards to: the call would come straight back
-to the agent. ThinnestAI refuses loops it can see inside its own system (`forward_loop`); a
-loop through the client's carrier is outside its view. So the guard is ours, on every write:
+to the agent. A loop through the client's carrier is outside any engine's view, so the guard
+is ours, on every write:
 a published number may not equal a business contact (whose numbers are every agent's
 hand-off list), a hand-off rung, or the fallback phone, and none of those may equal a
 published number. `assert_not_forwarded` is called by each of those writers.
