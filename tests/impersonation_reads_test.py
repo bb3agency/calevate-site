@@ -91,11 +91,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the words the platform's call checks listen for (G-C2), edited by the founder "
         "on Ops > Call words: platform-wide, never a client screen",
     ),
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/knowledge": (
-        "what one agent holds on the voice platform, including documents we did not send "
-        "(D-868): the operator's door for an account they are not impersonating. The client's "
-        "own knowledge is GET /v1/kb/sources, which is org:read"
-    ),
     # The blind voice comparison (D-946): platform tables of our own and our own keys,
     # admin console only. No client screen shows any of it.
     "/v1/ops/call-mistakes": (
