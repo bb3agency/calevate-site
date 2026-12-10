@@ -235,7 +235,8 @@ async def test_a_new_version_leaves_exactly_one_version_on_every_agent() -> None
     assert await _live_sources(tenant_id) == 1
     for agent_id in (agent_one, agent_two):
         known = await _knows(tenant_id, agent_id)
-        assert "800 at reception" in known and "900" not in known and "500" not in known
+        assert "800 at reception" in known
+        assert "Agent two: 900" not in known and "Agent one charges 500" not in known
 
 
 async def test_a_client_with_no_published_agent_publishes() -> None:

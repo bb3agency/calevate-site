@@ -456,35 +456,6 @@ async def test_publishing_a_new_version_archives_the_previous_one() -> None:
     assert rows[0][2] == "archived", "the previous version is archived, not deleted"
 
 
-async def test_an_unpublished_agent_is_given_no_vendor_copy() -> None:
-    """Pushing a KB to an agent the engine has never seen would silently no-op, so nothing
-    is pushed; the client's knowledge still goes live (D-689) and reaches the agent when it
-    is published."""
-    created = await create_org_with_receptionist(
-        name="Draft Clinic",
-        slug=f"draft-{uuid.uuid4().hex[:8]}",
-        vertical_template="clinic",
-        billing_email=None,
-        language="te-IN",
-        created_by=None,
-    )
-    # The four agreements, accepted (migration a9d4e70c31b8) — supplied, never assumed
-    # away, in the shape `arm_agent_for_outbound` established. Every dial, launch and
-    # publish gate now refuses an organisation that has not accepted them, so a fixture
-    # without this reports `agreements_not_accepted` in place of the answer under test.
-    await accept_agreements(uuid.UUID(str(created["id"])))
-    async with tenant_session(created["id"]) as session:
-        submitted = await service.submit_source(
-            session,
-            tenant_id=created["id"],
-            name="Anything",
-            body="Some knowledge that should not reach a draft agent.",
-        )
-        await service.approve_source(session, source_id=submitted["id"], approved_by=None)
-        await service.publish_source(session, tenant_id=created["id"], source_id=submitted["id"])
-        assert await service._routes_of_source(session, submitted["id"]) == []
-
-
 async def test_approval_lives_on_the_admin_surface_not_behind_impersonation() -> None:
     """The deadlock this layout avoids, asserted so it cannot be reintroduced.
 

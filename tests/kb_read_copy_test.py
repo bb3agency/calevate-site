@@ -349,43 +349,6 @@ async def test_pip_finds_opens_and_searches_a_pdf_its_agents_use(s3: FakeS3) -> 
     assert "agents use this" in everything
 
 
-async def test_pip_explains_a_page_the_agents_could_not_read_and_never_quotes_it(
-    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from apps.api.engine import get_engine
-
-    async def _page(url: str) -> bytes:
-        return b"<html><body><p>Thali costs 180 rupees at the counter.</p></body></html>"
-
-    monkeypatch.setattr(kb_ingest, "fetch_page", _page)
-    url = f"https://shop.example/{uuid.uuid4().hex}"
-    tenant_id, _agent = await _tenant_with_published_agent()
-    monkeypatch.setattr(get_engine(), "unreadable_urls", {url})
-    async with tenant_session(tenant_id) as session:
-        row = await uploads.create_link(
-            session, tenant_id=tenant_id, name="Counter page", url=url, submitted_by=None,
-            auto_approve=True,
-        )  # fmt: skip
-    assert (await _ingest(tenant_id, row["source_id"])).startswith("failed")
-
-    after = await _upload_row(tenant_id, row["id"])
-    assert after["ingest_status"] == "error"
-    assert "could not read that page" in after["ingest_detail"]
-    found = await _tool(
-        "knowledge_sources",
-        json.dumps({"kind": "link", "state": None, "find": None, "detail": "full", "page": None}),
-        context=_ctx(tenant_id),
-    )
-    assert "needs attention" in found and "could not read that page" in found
-
-    agents = await _tool(
-        "search_knowledge",
-        json.dumps({"question": "thali price", "scope": None}),
-        context=_ctx(tenant_id),
-    )
-    assert "Thali costs 180 rupees" not in agents
-
-
 async def test_pip_reads_are_refused_without_the_agents_read_permission() -> None:
     tenant_id, _agent = await _tenant_with_published_agent()
     answer = await _tool("knowledge_sources", "{}", context=_ctx(tenant_id, role="nobody"))

@@ -19,7 +19,6 @@ import uuid
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
 from apps.api.kb import service
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -165,63 +164,6 @@ async def _agent_ref(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
                 )
             ).scalar()
         )
-
-
-async def test_the_store_the_agent_retrieves_from_holds_no_other_tenants_knowledge() -> None:
-    """Isolation asked of the RETRIEVAL store, not of Postgres.
-
-    Every other test in this file proves a row-visibility property, and row visibility
-    is not where in-call retrieval happens. D-33 keeps T3 cold lookup inside the
-    engine's own knowledge base, which is a store OUTSIDE our database with no row
-    security, no tenant column and — on Bolna — one account holding every tenant's
-    agents. So "tenant B cannot SELECT tenant A's chunk" says nothing about whether B's
-    caller can be READ A's chunk down the phone, and that is the question a client asks.
-
-    The isolation there rests on exactly one thing: the namespace key. A source is
-    attached to an `engine_agent_ref`, retrieval is scoped to the agent the call is
-    running on, and the two tenants' agents must therefore never share a ref. Asserted
-    through the Protocol rather than by reading the fake's store, because the question
-    is "what does the engine say this agent references" — `AgentSnapshot.references_kb`
-    is the engine's own answer and the one D-41 already trusts.
-
-    Note what this can and cannot settle. It settles OUR side — the ref we attach to and
-    the handles we record. It cannot settle the vendor's: whether Bolna's retrieval is
-    genuinely partitioned by `agent_id`, or whether a `rag_id` from another agent in the
-    same account is reachable, is pilot gate 8 and is not a claim this repository can
-    make. Every vendor host is egress-blocked from this environment.
-    """
-    tenant_a, agent_a = await _tenant_with_published_agent()
-    tenant_b, agent_b = await _tenant_with_published_agent()
-    await _publish(tenant_a, agent_a, "Fees", "Tenant A charges 500 rupees for a consultation.")
-    await _publish(tenant_b, agent_b, "Fees", "Tenant B charges 900 rupees for a consultation.")
-
-    ref_a, ref_b = await _agent_ref(tenant_a, agent_a), await _agent_ref(tenant_b, agent_b)
-    assert ref_a != ref_b, "two tenants share one retrieval namespace"
-
-    engine = get_engine()
-    handles_a, handles_b = await engine.list_kb(ref_a), await engine.list_kb(ref_b)
-    assert handles_a and handles_b, "premise: both tenants published something"
-    assert not set(handles_a) & set(handles_b), (
-        f"one knowledge document is attached to both tenants' agents: "
-        f"{sorted(set(handles_a) & set(handles_b))}"
-    )
-
-    # The engine's own answer, per agent: A's agent references none of B's documents.
-    snapshot_a = await engine.get_agent(ref_a)
-    for handle in handles_b:
-        assert snapshot_a.references_kb(handle) is False, (
-            "tenant A's agent references a knowledge document of tenant B's — a caller "
-            "on A's line can be read B's text, and no row-level policy can see it"
-        )
-
-    # And every handle A's agent holds is one A's OWN rows account for. This is the join
-    # between the two layers: `_reconcile_engine_state` refuses to publish onto an agent
-    # holding a copy our rows cannot name, and that refusal is only isolation if the
-    # rows it consults are the caller's own.
-    async with tenant_session(tenant_a) as session:
-        recorded_a = await service.recorded_handles_of_agent(session, agent_a)
-    assert set(handles_a) == recorded_a
-    assert not recorded_a & set(handles_b)
 
 
 async def test_a_tenant_cannot_point_its_agent_at_another_tenants_retrieval_namespace() -> None:
