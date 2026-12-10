@@ -75,9 +75,10 @@ export const COMPLIANCE_INVARIANTS: readonly {
  * WHERE EACH PART OF A CALL RUNS. VERBATIM, AND PINNED IN BOTH DIRECTIONS.
  *
  * This text renders on the public homepage and on /security, so it is a representation
- * under the Consumer Protection Act 2019, the same class as a price. It describes the live
- * deployment, `ENGINE=thinnest` since 7 Oct 2026 (D-678, D-687), and names no provider
- * (D-679):
+ * under the Consumer Protection Act 2019, the same class as a price, and names no provider
+ * (D-679). The first bullet was read from the hosted platform in use before Bolna (D-678)
+ * and has NOT been re-verified against Bolna (D-1124): it is the founder's to re-read and
+ * re-word, together with the sub-processor register.
  *
  * - The hosted voice platform hears, answers, speaks and records. Its policy says India
  *   storage with the language-model step possibly abroad (VENDOR-PUBLISHED, read 6 Oct

@@ -1,10 +1,9 @@
 /**
- * The voice platform's OWN voices and models, each with whether it may be chosen today.
+ * The voices an agent may be put on, each with whether it may be chosen today.
  *
  *   GET /v1/agents/engine-catalogue    `agents:read`, realm ANY
  *
- * Only an engine that speaks its own voices publishes one (ThinnestAI, D-678); on any other
- * engine (the fake one in tests) the answer is `available: false`. The refusal sentences
+ * On the fake engine in tests the answer is `available: false`. The refusal sentences
  * arrive in the reader's audience — an operator's on the
  * console's view-as session, a client's on their own — so this module composes none.
  */

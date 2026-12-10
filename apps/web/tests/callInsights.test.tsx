@@ -32,7 +32,7 @@ describe("InsightsCard", () => {
     expect(screen.getByText("Payment link does not open")).toBeTruthy();
     expect(screen.getByText(/Call back, /)).toBeTruthy();
     expect(screen.getByText("After salary day")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/thinnest/i);
+    expect(document.body.textContent).not.toMatch(/bolna/i);
   });
 
   it("leaves out what the call did not settle", () => {

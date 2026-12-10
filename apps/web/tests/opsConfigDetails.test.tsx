@@ -13,8 +13,8 @@ import { renderAdminPage } from "./harness";
  */
 
 const FIELD: ConfigField = {
-  key: "thinnest_max_concurrent_calls",
-  env_var: "THINNEST_MAX_CONCURRENT_CALLS",
+  key: "bolna_max_concurrent_calls",
+  env_var: "BOLNA_MAX_CONCURRENT_CALLS",
   value: 5,
   source: "default",
   default: 5,
@@ -29,9 +29,9 @@ const FIELD: ConfigField = {
   updated_at: null,
   note: null,
   ...SELF_SERVE_PRICE_META,
-  label: "Simultaneous calls on the ThinnestAI workspace",
-  description: "Calls at once across every client, inbound and outbound. Set what ThinnestAI granted.",
-  details: "ThinnestAI set 20 on our pay-as-you-go account on 23 Oct 2026 (VENDOR-STATED).",
+  label: "Simultaneous calls on our Bolna account",
+  description: "Calls at once across every client, inbound and outbound. Set what Bolna granted.",
+  details: "The figure Bolna confirmed for our account, with its date (VENDOR-STATED).",
 };
 
 describe("a console setting", () => {

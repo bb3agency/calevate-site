@@ -436,9 +436,9 @@ function ttsRow(over: Partial<TtsPrice> = {}): TtsPrice {
 }
 
 const CLEAR_ROW = ttsRow({
-  provider: "thinnest",
+  provider: "sarvam",
   tier_label: "Clear",
-  tts_model: "thinnest-premium",
+  tts_model: "bulbul:v3",
   price_attested: false,
   price_billable: true,
   offerable: true,
@@ -1248,7 +1248,7 @@ describe("the volume every Studio cost figure is struck at", () => {
   });
 });
 
-describe("a flat card on ThinnestAI (founder, 9 Nov 2026)", () => {
+describe("a flat card (founder, 9 Nov 2026)", () => {
   beforeEach(() => openSection("billing"));
 
   // Five packs at the same two rates: the same two results, so one Clear and one Studio row.
@@ -1262,7 +1262,7 @@ describe("a flat card on ThinnestAI (founder, 9 Nov 2026)", () => {
 
   it("shows packs with the same results once, and says why", async () => {
     const { container } = renderOps(
-      routes({ [OPS_RATE_CARD_PATH]: card(flat, { engine: "thinnest" }) }),
+      routes({ [OPS_RATE_CARD_PATH]: card(flat, { engine: "bolna" }) }),
     );
     await screen.findByText("17.60%");
     expect(container.textContent).toContain("₹2,000.00–₹25,000.00");
@@ -1273,13 +1273,13 @@ describe("a flat card on ThinnestAI (founder, 9 Nov 2026)", () => {
     expect(container.textContent).toContain("2 of 2 rungs earn less than 20%");
   });
 
-  it("does not call Clear per-character on ThinnestAI", async () => {
+  it("says the speaking rate prices both voices on an engine on our own keys", async () => {
     const { container } = renderOps(
-      routes({ [OPS_RATE_CARD_PATH]: card(undefined, { engine: "thinnest" }) }),
+      routes({ [OPS_RATE_CARD_PATH]: card(undefined, { engine: "bolna" }) }),
     );
     await screen.findByText("17.60%");
     expect(container.textContent).toContain(
-      "How much an agent talks sets what Studio's voice costs a minute",
+      "How much an agent talks sets what both voices cost a minute",
     );
     expect(container.textContent).not.toContain("Clear is priced per character");
   });

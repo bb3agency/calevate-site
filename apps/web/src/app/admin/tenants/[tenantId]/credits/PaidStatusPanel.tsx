@@ -238,8 +238,8 @@ function MakePaidForm({
           </p>
           <p className="mt-1 text-ink-muted">
             {trial === "none"
-              ? "Paid-only features open and their workspace is set up."
-              : "Their trial is converted, nothing of theirs is erased, and their workspace is set up."}{" "}
+              ? "Paid-only features open."
+              : "Their trial is converted and nothing of theirs is erased."}{" "}
             It is recorded as complimentary, never as money received, and cannot be undone
             here. {clientName} and every super admin are emailed.
           </p>
@@ -267,7 +267,6 @@ function MadePaid({ result, clientName }: { result: MakePaidResult; clientName: 
     <NoticeBox tone="ok" title={`${clientName} is now a paid account`}>
       <p className="mt-1">
         {result.trial_converted ? "Their trial is converted. " : ""}
-        {result.workspace_queued ? "Their workspace is being set up. " : ""}
         {result.grant ? `${formatINRExact(result.grant.amount_inr)} given; balance ${formatINRExact(result.grant.balance_inr)}.` : ""}
       </p>
     </NoticeBox>

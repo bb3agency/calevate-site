@@ -125,7 +125,7 @@ describe("the trial in the shell on a test-calls-only trial", () => {
 
   it("names no internals in the locked-screen copy", () => {
     for (const copy of Object.values(TRIAL_LOCK_COPY)) {
-      expect(copy.body).not.toMatch(/tenant|workspace|thinnest|D-\d/i);
+      expect(copy.body).not.toMatch(/tenant|workspace|bolna|D-\d/i);
     }
   });
 });

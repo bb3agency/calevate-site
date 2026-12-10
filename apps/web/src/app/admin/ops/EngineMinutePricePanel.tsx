@@ -12,7 +12,6 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
   Skeleton,
   formatIST,
@@ -24,7 +23,6 @@ import {
   useEngineMinutePrices,
   type CostAttestation,
   type EngineMinutePrice,
-  type EngineMinutePrices,
 } from "@/lib/api/engineMinutePricing";
 import { providerLabel } from "@/lib/api/llmModels";
 import { stepPhrase } from "@/lib/billingStep";
@@ -36,26 +34,15 @@ type Access = { allowed: boolean; reason: string | null };
 /** Rupees per minute: positive, at most six decimals. The server re-checks. */
 const RUPEES_PER_MIN = "^(?:0*[1-9]\\d{0,5}(?:\\.\\d{1,6})?|0*\\.\\d{0,5}[1-9]\\d{0,5})$";
 
+/** Each rate key as one rung's minute: every engine runs on our own keys. */
 const KEY_LABELS: Record<string, string> = {
-  platform: "Platform minute (telephony included)",
-  standard: "Voice band: standard",
-  premium: "Voice band: premium",
-  studio: "Voice band: studio",
-  carrier: "Carrier fee only (a call that ended before the agent spoke)",
-  byok_voice: "Our voice, their model (Studio)",
-  byok_llm_voice: "Our voice and our model (Studio on our model)",
-};
-
-/** The same keys on an engine that runs on our own keys, where each is one rung's minute. */
-const OWN_KEY_LABELS: Record<string, string> = {
   studio: "Clear minute, Sarvam's voice included",
   byok_llm_voice: "Studio minute, without Cartesia's characters",
   carrier: "Phone line only (while a person has taken the call over)",
 };
 
 function rateLabel(row: EngineMinutePrice): string {
-  const own = row.published_parts.length > 0 ? lookup(OWN_KEY_LABELS, row.rate_key) : undefined;
-  return own ?? lookup(KEY_LABELS, row.rate_key) ?? row.rate_key;
+  return lookup(KEY_LABELS, row.rate_key) ?? row.rate_key;
 }
 
 /** The rows of each engine, the one in use first. */
@@ -69,23 +56,10 @@ export function byEngine(
   return engines.map((engine) => ({ engine, rows: rows.filter((row) => row.engine === engine) }));
 }
 
-/**
- * What a client is sold on this rate, from the server's `sold_as` (D-681). The platform
- * minute is never sold on its own, but it has to be recorded: it opens the platform at all.
- */
+/** What a client is sold on this rate, from the server's `sold_as` (D-681). */
 export function saleNote(row: EngineMinutePrice): string {
   if (row.sold_as) return `Sold to clients as ${row.sold_as}.`;
-  if (row.rate_key === "platform") return "Not sold on its own — needed before any voice is offered.";
   return "Not sold to clients — recorded for cost only.";
-}
-
-/**
- * The wallet top-up fee the meter adds, from the server's attested figure (D-840), or the
- * plain statement that none is attested — never a number typed here.
- */
-export function feeSentence(costs: EngineMinutePrices["costs"]): string {
-  const fee = costs.find((cost) => cost.subject === "thinnest_topup_fee");
-  return fee?.value ? `${fee.value}%` : "no fee recorded, so every minute is metered unpriced";
 }
 
 /**
@@ -118,12 +92,11 @@ function rowId(row: EngineMinutePrice): string {
 }
 
 /**
- * The per-minute rates for a voice platform that reports no cost for a call (D-678).
+ * The per-minute rates of each engine (D-678).
  *
- * A minute on such a platform is metered only at a rate an operator read off their own
- * invoice (hard rule 7). The `platform` rate opens the platform at all; each voice band's
- * rate opens that band's voices. Each recording is a new dated row — a correction is a new
- * recording, never an edit.
+ * A minute is metered only at a rate an operator read off their own invoice (hard rule 7);
+ * each rung's rate opens that rung's voices. Each recording is a new dated row — a correction
+ * is a new recording, never an edit.
  */
 export function EngineMinutePricePanel({
   access,
@@ -159,12 +132,8 @@ export function EngineMinutePricePanel({
   const rows = prices.data
     ? prices.data.prices.filter((row) => engine === undefined || row.engine === engine)
     : null;
-  const fees = prices.data ? feeSentence(prices.data.costs) : null;
   const inUse = prices.data?.engine_in_use ?? "";
   const groups = rows ? byEngine(rows, inUse) : [];
-  const platformUnpriced = Boolean(
-    rows?.some((row) => row.rate_key === "platform" && row.engine === inUse && !row.billable),
-  );
 
   // Opened under the rate it is for.
   const form = editing && (
@@ -205,11 +174,7 @@ export function EngineMinutePricePanel({
                 <span className={FIELD_HINT}>
                   {editing.published_total_inr
                     ? `The published parts add up to ${formatRupeeRateExact(withoutPadding(editing.published_total_inr))}. Type what your invoices say.`
-                    : `The posted rate, before the top-up fee${
-                        editing.topup_fee_percent && editing.topup_fee_percent !== "0"
-                          ? `; we add ${editing.topup_fee_percent}%`
-                          : ""
-                      }.`}
+                    : "What your invoices say one minute costs."}
                 </span>
               </label>
               <label className="block sm:col-span-2">
@@ -257,10 +222,8 @@ export function EngineMinutePricePanel({
     <PanelFrame title={engine === undefined ? "Per-minute rates" : null}>
         {engine === undefined && (
         <p className="text-body text-ink-muted">
-          What a minute costs us on each engine. Type the figure from a price page or your
-          invoice. On ThinnestAI that is its posted rate per billed minute, before its wallet
-          top-up fee — we add the fee{fees ? ` (${fees})` : ""}. On the others, add up the parts
-          listed under each rate. Record an engine&apos;s rates before you switch to it.
+          What a minute costs us on each engine. Add up the parts listed under each rate, or type
+          the figure from your invoice. Record an engine&apos;s rates before you switch to it.
         </p>
         )}
 
@@ -273,17 +236,6 @@ export function EngineMinutePricePanel({
           />
         ) : null}
 
-        {platformUnpriced && (
-          <NoticeBox
-            tone="warn"
-            title="No platform rate recorded. No minute on it can be sold"
-          >
-            <p className="mt-1">
-              Until the platform minute is recorded, no agent on that platform is offered and
-              any call that runs is metered with no cost and raises an alarm.
-            </p>
-          </NoticeBox>
-        )}
 
         {groups.map((group) => (
           <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
@@ -385,9 +337,8 @@ function PublishedParts({ row, readOn }: { row: EngineMinutePrice; readOn: strin
 const PERCENT = "^(?:\\d{1,2}(?:\\.\\d{1,4})?)$";
 
 /**
- * The fees and the number rent beside the minute (D-840). The wallet top-up fee is added to
- * every metered minute and rented number; the gateway fee on a client's top-up is counted in
- * the rate card's cost floor; the rent prices each number rented in the platform's console.
+ * The fees and the number rent beside the minute (D-840): the gateway fee on a client's
+ * top-up is counted in the rate card's cost floor; the rent prices each number rented.
  * Until one is recorded, what depends on it is metered unpriced or left out of the floor.
  */
 function CostInputs({ costs, access }: { costs: CostAttestation[]; access: Access }) {

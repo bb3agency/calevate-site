@@ -684,7 +684,7 @@ const TTS_SPEAKING_RATE = {
   // on `TtsSpeakingRateOut` since D-547.
   by_provider: [
     {
-      provider: "thinnest",
+      provider: "sarvam",
       tier_label: "Clear",
       price_attested: true,
       inr_per_1k_chars: "2.7000",
@@ -1690,9 +1690,9 @@ const OPS_MODEL_PRICES = {
   // this file.
   tts_prices: [
     {
-      provider: "thinnest",
+      provider: "sarvam",
       tier_label: "Clear",
-      tts_model: "thinnest-premium",
+      tts_model: "bulbul:v3",
       credential_installed: true,
       price_attested: true,
       price_billable: true,
@@ -1703,7 +1703,7 @@ const OPS_MODEL_PRICES = {
       effective_from: "2026-09-20T00:00:00Z",
       attested_at: "2026-09-20T05:30:00Z",
       attested_by: "ops@calevate.tech",
-      source_note: "ThinnestAI pricing page, 8 Oct 2026",
+      source_note: "Sarvam pricing page, 8 Oct 2026",
     },
     {
       provider: "cartesia",
@@ -4534,7 +4534,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     tones: [],
     source: "engine",
     rung: "clear",
-    band: "premium",
+    band: "studio",
     sold: true,
     not_sold_reason: null,
     is_custom: false,
@@ -5123,18 +5123,6 @@ const ADMIN_SCREENS: Screen[] = [
         answered: [],
         answered_shown_days: 90,
       },
-      // The voice platform's business details (D-691), in the state that renders the most:
-      // a rejected application with its review note.
-      "/v1/admin/numbers/engine/business-details": {
-        available: true,
-        platform: "ThinnestAI",
-        status: "rejected",
-        business_name: "Sunrise Clinic Private Limited",
-        can_rent: false,
-        submitted_at: "2026-10-08T09:41:12Z",
-        review_note: "The name on the certificate does not match.",
-        lapsed: true,
-      },
     },
   },
   {
@@ -5177,11 +5165,10 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/engine-minute-prices": {
         as_of: "2026-10-02T06:30:00Z",
         prices: [
-          { engine: "thinnest", rate_key: "platform", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
-          { engine: "thinnest", rate_key: "standard", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "plan page, 1 Oct 2026", billable: true, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: "2.0472", published_parts: [], published_total_inr: null },
+          { engine: "bolna", rate_key: "byok_llm_voice", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: "Studio", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
+          { engine: "bolna", rate_key: "studio", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "Bolna and Plivo invoices, Oct 2026", billable: true, billed_in_seconds: 30, sold_as: "Clear", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
         ],
         costs: [
-          { subject: "thinnest_topup_fee", label: "ThinnestAI wallet top-up fee", unit: "percent", value: "2.36", effective_from: "1970-01-01T00:00:00Z", attested_at: "2026-10-20T00:00:00Z", source_note: "ThinnestAI email, 12 Oct 2026" },
           { subject: "razorpay_topup_fee", label: "Razorpay fee on a client's top-up", unit: "percent", value: null, effective_from: null, attested_at: null, source_note: null },
         ],
       },
@@ -5477,7 +5464,7 @@ const ADMIN_SCREENS: Screen[] = [
             offered: false,
             preview_available: false,
             preview_source: null,
-            deletable_clone: true,
+            deletable_clone: false,
             used_by: { live: 2, ready: 0, not_published: 0, total: 2 },
           }),
           hostedVoice({
@@ -5495,31 +5482,10 @@ const ADMIN_SCREENS: Screen[] = [
         cached: 37,
         offered: 2,
         studio_ready: false,
-        clear_band: "premium",
+        clear_band: null,
         note: "2 voices are offered to clients.",
-        bands: { standard: 3, premium: 1, studio: 2 },
+        bands: { studio: 3 },
         plan_note: null,
-      },
-      "/v1/ops/voices/own-model": {
-        switched_on: false,
-        ready: false,
-        default_model: "gemini-2.5-flash-lite",
-        google_key_configured: true,
-        default_offerable: false,
-        default_reason: "nobody has recorded what this model costs",
-        default_fix: "price",
-        data_use_attested: false,
-        llm_voice_minute_attested: false,
-        offerable_models: [],
-        missing: ["Attest the own-voice-and-model (byok_llm_voice) per-minute rate."],
-        workspaces: [],
-        pending_workspaces: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic", error_code: "engine_unreachable" }],
-        clients: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic" }],
-        fleet_cache_share: "0.6200",
-        fleet_cache_calls: 20,
-        fleet_cache_measured_at: "2026-10-20T10:00:00Z",
-        explanation: "Agents answer on our Google key.",
-        note: "Not ready: Attest the own-voice-and-model (byok_llm_voice) per-minute rate.",
       },
       "/v1/ops/voices/studio-voices": {
         ready: false,
@@ -5529,12 +5495,12 @@ const ADMIN_SCREENS: Screen[] = [
         minute_attested: true,
         synthesis_priced: true,
         voices_listed: false,
-        missing: ["Run Studio ready to switch our key on in the developer workspace."],
+        missing: ["Refresh the voices to list the Studio voices."],
         workspaces: [],
         live_studio_agents: 0,
-        clients: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic" }],
-        explanation: "Studio voices are our voice key, switched on for the voice only.",
-        note: "Not ready: Run Studio ready to switch our key on in the developer workspace.",
+        clients: [],
+        explanation: "Studio voices are our voice key.",
+        note: "Not ready: Refresh the voices to list the Studio voices.",
         key: {
           enabled: false,
           scope: null,
@@ -5676,62 +5642,14 @@ const ADMIN_SCREENS: Screen[] = [
       // One number we bought and one the client brought that has NO vendor handle: the
       // second is what renders the "link and route" input, which is the only form on the
       // page and therefore the only thing with a label for axe to judge.
-      // A voice platform that rents numbers in its own console (D-678), so the panel that
-      // lists them and its steps is part of what axe judges.
       "/v1/admin/numbers/accounts": [],
-      "/v1/admin/numbers/tenants/t1/engine": {
-        managed_in_engine_console: true,
-        platform: "ThinnestAI",
-        steps: ["Open Phone Numbers.", "Set Inbound to the agent."],
-        notes: ["Releasing a rented number is permanent."],
-        numbers: [
-          // Held in the platform account, so the testing-only flag is swept (D-693).
-          { e164: "+918012345678", provider: "ThinnestAI", engine_owned: true, agent_id: "a1", agent_name: "Front desk", unassigned: false, number_id: "num-1", platform_held: true },
-          // Not recorded yet: renders "Record this number" (D-691).
-          { e164: "+918012345679", provider: "ThinnestAI", engine_owned: true, agent_id: null, agent_name: null, unassigned: true, number_id: null },
-        ],
-        other_numbers: 1,
-        agents: [{ agent_id: "a1", name: "Front desk", engine_agent_ref: "ag_123", answers_a_number: true }],
-      },
-      // The client's own workspace (D-693) at the plan's cap with a rejected application,
-      // the state that renders the most notices and every operator control.
-      "/v1/admin/engine-workspaces/tenants/t1": {
-        available: true,
-        status: "plan_limit",
-        workspace_id: null,
-        last_error_code: "engine_plan_customer_limit",
-        attempts: 2,
-        provisioned_at: null,
-        business_details: {
-          status: "rejected",
-          can_rent: false,
-          review_note: "The name on the certificate does not match.",
-          submitted_at: "2026-10-08T09:41:12Z",
-          checked_at: "2026-10-08T10:00:00Z",
-        },
-        purchase_step: "workspace",
-        purchase_blockers: ["engine_workspace_not_provisioned", "business_details_not_approved"],
-        client_inr_per_month: "499.00",
-        numbers: { own_workspace: 0, platform_held: 1 },
-        agents_in_platform_account: 1,
-      },
-      // Raised for this client, so the limit row says so and offers Change.
-      "/v1/admin/engine-workspaces/tenants/t1/agent-allowance": {
-        limit: 3,
-        agent_allowance: 3,
-        default: 2,
-        in_use: 2,
-        settable: true,
-        min_allowance: 1,
-        max_allowance: 1000,
-      },
       "/v1/admin/numbers/tenants/t1": [
         {
           id: "num-1",
           e164: "+918041234567",
           series: "standard",
           dlt_status: "pending",
-          provider: "thinnest",
+          provider: "plivo",
           engine_owned: true,
           engine_linked: true,
           monthly_rental_usd: "5.0000",

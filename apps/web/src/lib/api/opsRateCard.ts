@@ -124,9 +124,9 @@ export type SpeakingRate = Schemas["SpeakingRateOut"];
 /**
  * A rung's name, for sentences about a cell.
  *
- * Named by RUNG and not by vendor: which company speaks a rung is configuration (D-688:
- * ThinnestAI's Premium or Studio band behind Clear, Cartesia on our key behind Studio), and
- * this card prices the rung whichever it is. The vendors' own invoice lines are on the
+ * Named by RUNG and not by vendor: which company speaks a rung is configuration (Sarvam on our
+ * key behind Clear, Cartesia on our key behind Studio), and this card prices the rung
+ * whichever it is. The vendors' own invoice lines are on the
  * model-pricing panel, which reads them from the server.
  */
 export function rungLabel(tier: string): string {

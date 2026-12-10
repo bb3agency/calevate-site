@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { AudioLines, Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 
-import { SavedNote, sentenceCase } from "@/components/admin/kit";
+import { sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
 import { SearchField } from "@/components/arc/search-field";
@@ -14,17 +14,13 @@ import {
   PRIMARY_BUTTON,
   PRIMARY_BUTTON_SM,
   ProblemNotice,
-  SECONDARY_BUTTON,
   formatCount,
 } from "@/components/ui";
-import { BAND_LABEL, type HostedVoices } from "@/lib/api/opsHostedVoices";
+import type { HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useRefreshVoiceCatalogue } from "@/lib/api/opsVoices";
-import { lookup } from "@/lib/lookup";
 
 import { AddVoicesDrawer } from "./AddVoicesDrawer";
-import { CloneVoiceDrawer } from "./CloneVoiceDrawer";
 import { FILTER_SELECT, HostedVoiceList, TierChips } from "./HostedVoiceList";
-import { OwnModelCard } from "./OwnModelCard";
 import { StudioVoicesCard } from "./StudioVoicesCard";
 import { VoiceDrawer } from "./VoiceDrawer";
 import {
@@ -54,8 +50,8 @@ const PREVIEW_OPTIONS: { value: PreviewFilter; label: string }[] = [
 ];
 
 /**
- * The Voices page on an engine that HOSTS its voices (D-687) or speaks them on our own keys
- * (D-1097): the same list, with no cloning and no workspace switches.
+ * The Voices page: the Clear voices of our Sarvam key and the Studio voices of our Cartesia
+ * key (D-1097), as the engine in use lists them.
  *
  * Task first: which voices clients can pick (one compact row each, filterable), adding more
  * from the platform's full list (its own flow), and getting Studio ready. Everything about one
@@ -67,17 +63,11 @@ const PREVIEW_OPTIONS: { value: PreviewFilter; label: string }[] = [
  */
 export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const [adding, setAdding] = useState(false);
-  const [cloning, setCloning] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [deleted, setDeleted] = useState<string | null>(null);
   const [filters, setFilters] = useState<VoiceFilters>(NO_FILTERS);
   const refresh = useRefreshVoiceCatalogue();
   const refreshFeedback = useActionFeedback(refresh, { errorDisplay: "inline" });
 
-  // On our own keys a Clear voice is one of Sarvam's, and no band of the platform's is sold.
-  const soldBand = added.own_keys
-    ? "Clear"
-    : ((added.clear_band && lookup(BAND_LABEL, added.clear_band)) ?? added.platform);
   const voices = added.voices;
   const filtered = applyFilters(voices, filters);
   const accents = choices(voices, accentOf);
@@ -106,17 +96,11 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
                 Refresh
               </ActionButton>
               <InfoTip label="Refresh">
-                {added.own_keys
-                  ? "Re-reads the Clear voices of our Sarvam key and the Studio voices of our Cartesia key. Clone a voice in Cartesia, then refresh: it appears here, not added yet. Nothing here changes an agent or a call."
-                  : `Re-reads every voice ${added.platform} lists and, once a client workspace runs Studio, the Cartesia voices of our key. It keeps that Cartesia list for about 10 minutes, so a voice cloned in Cartesia can take that long to appear. A newly seen voice arrives not added; nothing here changes an agent or a call.`}
+                Re-reads the Clear voices of our Sarvam key and the Studio voices of our Cartesia
+                key. Clone a voice in Cartesia, then refresh: it appears here, not added yet.
+                Nothing here changes an agent or a call.
               </InfoTip>
             </div>
-            {!added.own_keys && (
-              <button type="button" className={SECONDARY_BUTTON} onClick={() => setCloning(true)}>
-                <AudioLines aria-hidden className="h-4 w-4" />
-                Clone a voice
-              </button>
-            )}
             <button type="button" className={PRIMARY_BUTTON} onClick={openAdd}>
               <Plus aria-hidden className="h-4 w-4" />
               Add voices
@@ -132,18 +116,6 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
       )}
       {refresh.error != null && <ProblemNotice error={refresh.error} />}
 
-      {added.plan_note != null && !added.own_keys && (
-        <NoticeBox
-          tone="warn"
-          title={`No ${soldBand} voices on the voice platform`}
-        >
-          <p>{added.plan_note}</p>
-          {added.clear_band === "studio" && (
-            <p>{added.platform}&rsquo;s Studio band is not our Studio tier: that is our Cartesia key and adds no voice to this band.</p>
-          )}
-        </NoticeBox>
-      )}
-
       <section aria-labelledby="hosted-voices" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="hosted-voices" className="text-heading text-ink">
@@ -155,8 +127,6 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
             {formatCount(added.cached)} on the platform
           </p>
         </div>
-
-        {deleted && <SavedNote>{deleted}</SavedNote>}
 
         {voices.length > 0 && (
           <FilterToolbar
@@ -215,7 +185,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
           onOpen={setOpenId}
           empty={
             voices.length === 0
-              ? `No voice is added yet. Add ${soldBand} voices or Studio voices from the platform's list.`
+              ? "No voice is added yet. Add Clear or Studio voices from the platform's list."
               : "No voice matches these filters."
           }
           onClearFilters={isFiltered(filters) ? () => setFilters(NO_FILTERS) : undefined}
@@ -230,22 +200,11 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
         />
       </section>
 
-      <StudioVoicesCard ownKeys={added.own_keys} />
+      <StudioVoicesCard />
 
-      {/* Every agent already answers on our model where calls run on our own keys. */}
-      {!added.own_keys && <OwnModelCard />}
-
-      {adding && <AddVoicesDrawer ownKeys={added.own_keys} onClose={() => setAdding(false)} />}
-      {cloning && <CloneVoiceDrawer onClose={() => setCloning(false)} />}
+      {adding && <AddVoicesDrawer onClose={() => setAdding(false)} />}
       {open && (
-        <VoiceDrawer
-          voice={open}
-          onClose={() => setOpenId(null)}
-          onDeleted={(said) => {
-            setDeleted(said);
-            setOpenId(null);
-          }}
-        />
+        <VoiceDrawer voice={open} onClose={() => setOpenId(null)} />
       )}
     </div>
   );

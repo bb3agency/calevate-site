@@ -50,9 +50,7 @@ import {
 import { OPS_IN_CALL_DATA_USE_PATH } from "@/lib/api/opsInCallDataUse";
 import { OPS_FX_RATE_PATH, type FxRate } from "@/lib/api/opsFxRate";
 import { NUMBER_PRICING_PATH, type NumberPrice } from "@/lib/api/numberPricing";
-import { WORKSPACE_PATHS } from "@/lib/api/engineWorkspaces";
 import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
-import { ENGINE_BUSINESS_DETAILS_PATH } from "@/lib/api/numbers";
 
 import { formatISTInput, istInputToInstant } from "@/components/ui";
 
@@ -144,31 +142,6 @@ beforeEach(() => {
 
 const PLATFORM = "/v1/ops/platform";
 
-/** No per-client workspaces on this engine: the summary renders nothing (D-693). */
-const NO_WORKSPACES = {
-  available: false,
-  plan: null,
-  plan_cap: null,
-  counted: 0,
-  headroom: null,
-  tenants: 0,
-  provisioned: 0,
-  by_status: {},
-  failures: [],
-  not_provisioned: 0,
-};
-
-/** A deployment whose numbers are not the voice platform's: the panel renders nothing. */
-const NO_BUSINESS_DETAILS = {
-  available: false,
-  platform: null,
-  status: null,
-  business_name: null,
-  can_rent: false,
-  submitted_at: null,
-  review_note: null,
-  lapsed: false,
-};
 const REPLAY = "/v1/ops/outbox/replay";
 const VERIFY = "/v1/ops/audit/verify";
 
@@ -210,11 +183,6 @@ function routes(
   return {
     [PLATFORM]: platformAnswer,
     [ADMIN_ME_PATH]: identity,
-    // The voice platform's business-details panel (D-691) renders nothing on a deployment
-    // whose numbers are not the platform's, which is these cases' premise.
-    [ENGINE_BUSINESS_DETAILS_PATH]: NO_BUSINESS_DETAILS,
-    // Likewise the client-workspaces summary (D-693): no per-client workspaces here.
-    [WORKSPACE_PATHS.summary]: NO_WORKSPACES,
     // Nothing an erasure left for a person to ask a vendor for.
     [VENDOR_DELETIONS_PATH]: { waiting: [], answered: [], answered_shown_days: 90 },
     ...extra,
@@ -260,7 +228,7 @@ function configRoutes(
     // The rate-card panel shares this screen too, and is stubbed for the same reason.
     [OPS_RATE_CARD_PATH]: OPS_RATE_CARD,
     // The voice-engine section mounts the engine minute-price panel.
-    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], costs: [], engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], costs: [], engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     [OPS_SECRETS_PATH]: secretsList(),
     [`${OPS_SECRETS_PATH}/kek`]: kekState(),
     ...extra,
@@ -2850,22 +2818,22 @@ describe("the platform configuration panel", () => {
               default: "fake",
               kind: "enum",
               options: [
-                labelled("thinnest", "ThinnestAI"),
+                labelled("bolna", "Bolna"),
                 labelled("fake", "Test engine"),
               ],
               control: control("select", { risk: "high", risk_reason: "Every call moves." }),
               ...placed("voice-engine", "engine", "Active voice engine"),
             }),
             configField({
-              key: "thinnest_byok_enabled",
-              env_var: "THINNEST_BYOK_ENABLED",
+              key: "bolna_trial_line_answers",
+              env_var: "BOLNA_TRIAL_LINE_ANSWERS",
               value: false,
               default: false,
               kind: "boolean",
-              engine_scope: "Used only when the voice engine is ThinnestAI.",
+              engine_scope: "Used only when the voice engine is Bolna.",
               control: control("switch"),
               used_by_current_engine: false,
-              ...placed("voice-engine", "thinnest", "ThinnestAI runs on our own keys (BYOK)"),
+              ...placed("voice-engine", "bolna", "Answer callers who ring our test numbers back"),
             }),
           ],
         }),
@@ -2880,11 +2848,11 @@ describe("the platform configuration panel", () => {
     expect(disclosure?.textContent).toContain("1 setting only another engine reads");
     expect(disclosure?.textContent).toContain("The engine in force is Test engine");
     // Still there, still editable: an operator prepares an engine switch here.
-    expect(within(disclosure as HTMLElement).getByText("thinnest_byok_enabled")).toBeTruthy();
+    expect(within(disclosure as HTMLElement).getByText("bolna_trial_line_answers")).toBeTruthy();
   });
 
   it("opens the fold for a link straight to a setting only another engine reads", async () => {
-    openSection("voice-engine&setting=thinnest_byok_enabled");
+    openSection("voice-engine&setting=bolna_trial_line_answers");
     renderAdminPage(
       <OpsConfigPage />,
       configRoutes(SUPERADMIN, {
@@ -2897,22 +2865,22 @@ describe("the platform configuration panel", () => {
               default: "fake",
               kind: "enum",
               options: [
-                labelled("thinnest", "ThinnestAI"),
+                labelled("bolna", "Bolna"),
                 labelled("fake", "Test engine"),
               ],
               control: control("select", { risk: "high", risk_reason: "Every call moves." }),
               ...placed("voice-engine", "engine", "Active voice engine"),
             }),
             configField({
-              key: "thinnest_byok_enabled",
-              env_var: "THINNEST_BYOK_ENABLED",
+              key: "bolna_trial_line_answers",
+              env_var: "BOLNA_TRIAL_LINE_ANSWERS",
               value: false,
               default: false,
               kind: "boolean",
-              engine_scope: "Used only when the voice engine is ThinnestAI.",
+              engine_scope: "Used only when the voice engine is Bolna.",
               control: control("switch"),
               used_by_current_engine: false,
-              ...placed("voice-engine", "thinnest", "ThinnestAI runs on our own keys (BYOK)"),
+              ...placed("voice-engine", "bolna", "Answer callers who ring our test numbers back"),
             }),
           ],
         }),

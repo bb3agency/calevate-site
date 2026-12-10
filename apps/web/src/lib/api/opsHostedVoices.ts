@@ -14,19 +14,13 @@
  *   PATCH  /v1/ops/voices/hosted/person-clone      mark a cloned voice of a real person (step-up)
  *   POST   /v1/ops/voices/hosted/clone-consent     record that person's consent (step-up)
  *   GET    /v1/ops/voices/hosted/clone-consent/document  the signed consent
- *   POST   /v1/ops/voices/clones                   clone from a recording (step-up)
- *   DELETE /v1/ops/voices/clones                   delete one of our clones (step-up)
  *   POST   /v1/ops/voices/hosted/preview           upload a preview clip
  *   POST   /v1/ops/voices/hosted/preview/fetch     store the platform's own preview
- *   GET    /v1/ops/voices/studio-voices           Studio readiness and its client workspaces
- *   POST   /v1/ops/voices/studio-voices/enable    Studio ready: switch our key on (step-up, D-727)
- *   GET    /v1/ops/voices/own-model               our own model: readiness, workspaces (D-764)
- *   POST   /v1/ops/voices/own-model/enable        our Google key into one client workspace (step-up)
- *   POST   /v1/ops/voices/own-model/developer     our Google key into our developer workspace (step-up)
+ *   GET    /v1/ops/voices/studio-voices           whether Studio can be sold yet
+ *   GET    /v1/ops/voices/own-model/cache-shares  each listed call's input served from cache
  *
- * The Voices page reads the hosted list and branches on `available`: an engine that hosts no
- * voices of its own (the fake engine in tests) answers `available: false`, and the server, not
- * this bundle, says which engine this is.
+ * The Voices page reads the hosted list and branches on `available`: the fake engine in tests
+ * answers `available: false`, and the server, not this bundle, says which engine this is.
  *
  * Every write invalidates the client-realm engine catalogue too: enabling a voice here
  * changes what every client's picker offers.
@@ -54,12 +48,7 @@ export type HostedVoices = Schemas["HostedVoicesOut"];
 export type HostedScope = HostedVoices["scope"];
 export type HostedState = HostedVoice["state"];
 export type HostedVoiceWrite = Schemas["HostedVoiceWriteOut"];
-export type CloneOut = Schemas["CloneOut"];
-export type DeleteCloneOut = Schemas["DeleteCloneOut"];
 export type StudioVoices = Schemas["StudioVoicesOut"];
-export type StudioEnableIn = Schemas["StudioEnableIn"];
-export type OwnModel = Schemas["OwnModelOut"];
-export type OwnModelEnableIn = Schemas["OwnModelEnableIn"];
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
 export type HostedVoiceAgents = Schemas["HostedVoiceAgentsOut"];
 export type CloneConsentRecord = Schemas["CloneConsentOut"];
@@ -68,7 +57,6 @@ export type VoiceTone = HostedVoice["tones"][number];
 export type VoiceGenderTag = NonNullable<HostedVoice["gender_tag"]>;
 
 export const OPS_HOSTED_PATH = "/v1/ops/voices/hosted";
-export const OPS_CLONES_PATH = "/v1/ops/voices/clones";
 export const OPS_PREVIEW_UPLOAD_PATH = "/v1/ops/voices/hosted/preview";
 export const OPS_PREVIEW_FETCH_PATH = "/v1/ops/voices/hosted/preview/fetch";
 export const OPS_HOSTED_AGENTS_PATH = "/v1/ops/voices/hosted/agents";
@@ -78,24 +66,16 @@ export const OPS_PERSON_CLONE_PATH = "/v1/ops/voices/hosted/person-clone";
 export const OPS_CLONE_CONSENT_PATH = "/v1/ops/voices/hosted/clone-consent";
 export const OPS_CLONE_CONSENT_DOCUMENT_PATH = "/v1/ops/voices/hosted/clone-consent/document";
 export const OPS_STUDIO_VOICES_PATH = "/v1/ops/voices/studio-voices";
-export const OPS_STUDIO_ENABLE_PATH = "/v1/ops/voices/studio-voices/enable";
+export const OPS_CACHE_SHARES_PATH = "/v1/ops/voices/own-model/cache-shares";
 
 /** The confirmations the API names for its step-up writes. */
-export const CLONE_CONFIRMATION = "clone_voice";
-export const STUDIO_ENABLE_CONFIRMATION = "enable_studio_voices";
-export const OPS_OWN_MODEL_PATH = "/v1/ops/voices/own-model";
-export const OPS_OWN_MODEL_ENABLE_PATH = "/v1/ops/voices/own-model/enable";
-export const OWN_MODEL_ENABLE_CONFIRMATION = "enable_own_model_workspace";
-export const OPS_OWN_MODEL_DEVELOPER_PATH = "/v1/ops/voices/own-model/developer";
-export const OWN_MODEL_DEVELOPER_CONFIRMATION = "enable_own_model_developer";
-export const deleteCloneConfirmation = (voiceId: string) => `delete_voice_clone:${voiceId}`;
 export const consentConfirmation = (voiceId: string) => `record_voice_consent:${voiceId}`;
 export const personCloneConfirmation = (voiceId: string) => `set_voice_person_clone:${voiceId}`;
 
 /** What every consent record covers (the server stores the same sentence on each). */
 export const CONSENT_SCOPE = "Calls made by Calevate clients' agents.";
 
-/** The size the clone and preview routes accept (the API's own request limit). */
+/** The size the preview route accepts (the API's own request limit). */
 export const MAX_SAMPLE_BYTES = 2 * 1024 * 1024;
 
 /** Global, not org-scoped: one vendor account serves every tenant. */
@@ -103,7 +83,7 @@ export const hostedVoiceKeys = {
   all: ["admin", "ops", "voices", "hosted"] as const,
   scoped: (scope: HostedScope) => ["admin", "ops", "voices", "hosted", scope] as const,
   studio: ["admin", "ops", "voices", "studio-voices"] as const,
-  ownModel: ["admin", "ops", "voices", "own-model"] as const,
+  cacheShares: ["admin", "ops", "voices", "cache-shares"] as const,
   agents: (voiceId: string) => ["admin", "ops", "voices", "hosted", "agents", voiceId] as const,
 };
 
@@ -266,61 +246,6 @@ export function useSetHostedState(): UseMutationResult<
   });
 }
 
-/** What the clone form sends. The two consents are the operator's own attestations. */
-export interface CloneVoiceInput {
-  sample: File;
-  name: string;
-  description: string;
-  language: string;
-  removeNoise: boolean;
-  consentOwnVoice: boolean;
-  consentNoImpersonation: boolean;
-}
-
-export function useCloneVoice(): UseMutationResult<CloneOut, Error, CloneVoiceInput> {
-  const invalidate = useInvalidateVoices();
-  return useMutation({
-    mutationFn: (input: CloneVoiceInput) => {
-      const form = new FormData();
-      form.set("sample", input.sample);
-      form.set("name", input.name);
-      if (input.description) form.set("description", input.description);
-      if (input.language) form.set("language", input.language);
-      form.set("remove_noise", String(input.removeNoise));
-      form.set("consent_own_voice", String(input.consentOwnVoice));
-      form.set("consent_no_impersonation", String(input.consentNoImpersonation));
-      return withActionCode(
-        CLONE_CONFIRMATION,
-        "Cloning a voice.",
-        () =>
-          apiUpload<CloneOut>(adminSession(), OPS_CLONES_PATH, form, {
-            confirmAction: CLONE_CONFIRMATION,
-          }),
-        needsReauthentication,
-      );
-    },
-    onSuccess: invalidate,
-  });
-}
-
-/** `confirm` is sent only after the server has named the live agents a delete would move. */
-export function useDeleteClone(): UseMutationResult<
-  DeleteCloneOut,
-  Error,
-  { voiceId: string; confirm: boolean }
-> {
-  const invalidate = useInvalidateVoices();
-  return useMutation({
-    mutationFn: ({ voiceId, confirm }) =>
-      confirmedAdminRequest<DeleteCloneOut>(
-        `${OPS_CLONES_PATH}?voice_id=${encodeURIComponent(voiceId)}&confirm=${confirm}`,
-        { method: "DELETE", confirmAction: deleteCloneConfirmation(voiceId) },
-        "Deleting a cloned voice.",
-      ),
-    onSuccess: invalidate,
-  });
-}
-
 export function useUploadPreview(): UseMutationResult<
   HostedVoiceWrite,
   Error,
@@ -355,29 +280,6 @@ export function useFetchPreview(): UseMutationResult<HostedVoiceWrite, Error, Fe
 }
 
 /**
- * Studio ready (D-717): the server holds our Cartesia key in the developer workspace with its
- * switch off and, given `tenant_id`, switches Studio on in that client's own workspace (its
- * Clear agents kept off first). The Studio voices it then reads change every picker, so the
- * lists are invalidated too.
- */
-export function useEnableStudioVoices(): UseMutationResult<StudioVoices, Error, StudioEnableIn> {
-  const client = useQueryClient();
-  const invalidate = useInvalidateVoices();
-  return useMutation({
-    mutationFn: (body) =>
-      confirmedAdminRequest<StudioVoices>(
-        OPS_STUDIO_ENABLE_PATH,
-        { method: "POST", body, confirmAction: STUDIO_ENABLE_CONFIRMATION },
-        "Switching Studio voices.",
-      ),
-    onSuccess: (data) => {
-      client.setQueryData(hostedVoiceKeys.studio, data);
-      return invalidate();
-    },
-  });
-}
-
-/**
  * Each curation state as the switch names it, and what it means. The switch's label IS the
  * state, so "Offered to clients" is never captioned "Archived".
  */
@@ -396,72 +298,20 @@ export const HOSTED_STATE: Record<string, { label: string; meaning: string }> = 
 /** The rung's name as the console prints it. The wire value is the key. */
 export const RUNG_LABEL: Record<string, string> = { clear: "Clear", studio: "Studio" };
 
-/**
- * The voice platform's own price band for one of its voices. Vendor words, on admin screens
- * only: only the band the server names as `clear_band` can be added and sold as Clear. Always
- * "ThinnestAI … band", never a bare "Studio", which is OUR tier (D-717).
- */
-export const BAND_LABEL: Record<string, string> = {
-  standard: "ThinnestAI Standard band",
-  premium: "ThinnestAI Premium band",
-  studio: "ThinnestAI Studio band",
-};
-
-/** Our own model (D-764): whether agents can answer on our Google key, and where it is on. */
-export function useOwnModel(enabled: boolean): UseQueryResult<OwnModel> {
-  return useQuery({
-    queryKey: hostedVoiceKeys.ownModel,
-    queryFn: () => apiRequest<OwnModel>(adminSession(), OPS_OWN_MODEL_PATH),
-    enabled,
-  });
-}
-
 export type CallCacheShares = Schemas["CallCacheSharesOut"];
 
 /**
- * How much of each listed call's input was served from the provider's cache, for calls that
- * ran on our own model (D-839). Only the calls on our model come back; `retry: false`, because
+ * How much of each listed call's input was served from the model provider's cache (D-839).
+ * Only calls with counts reported come back; `retry: false`, because
  * an operator without `ops:manage` is refused and the list simply shows no share.
  */
 export function useCallCacheShares(tenantId: string, callIds: string[]): UseQueryResult<CallCacheShares> {
   const query = new URLSearchParams({ tenant_id: tenantId });
   for (const id of callIds) query.append("call_id", id);
   return useQuery({
-    queryKey: [...hostedVoiceKeys.ownModel, "cache-shares", tenantId, callIds],
-    queryFn: () => apiRequest<CallCacheShares>(adminSession(), `${OPS_OWN_MODEL_PATH}/cache-shares?${query.toString()}`),
+    queryKey: [...hostedVoiceKeys.cacheShares, tenantId, callIds],
+    queryFn: () => apiRequest<CallCacheShares>(adminSession(), `${OPS_CACHE_SHARES_PATH}?${query.toString()}`),
     enabled: callIds.length > 0,
     retry: false,
-  });
-}
-
-/** Installs our Google key in one paying client's own workspace now (step-up). */
-export function useEnableOwnModelWorkspace(): UseMutationResult<OwnModel, Error, OwnModelEnableIn> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body) =>
-      confirmedAdminRequest<OwnModel>(
-        OPS_OWN_MODEL_ENABLE_PATH,
-        { method: "POST", body, confirmAction: OWN_MODEL_ENABLE_CONFIRMATION },
-        "Installing our model key in this client's workspace.",
-      ),
-    onSuccess: (data) => {
-      client.setQueryData(hostedVoiceKeys.ownModel, data);
-    },
-  });
-}
-
-/** Installs our Google key in our developer workspace, where free-trial agents live (D-834). */
-export function useEnableOwnModelDeveloper(): UseMutationResult<OwnModel, Error, void> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      confirmedAdminRequest<OwnModel>(
-        OPS_OWN_MODEL_DEVELOPER_PATH,
-        { method: "POST", confirmAction: OWN_MODEL_DEVELOPER_CONFIRMATION },
-        "Installing our model key in the developer workspace.",
-      ),
-    onSuccess: (data) => {
-      client.setQueryData(hostedVoiceKeys.ownModel, data);
-    },
   });
 }

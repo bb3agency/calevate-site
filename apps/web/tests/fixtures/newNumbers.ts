@@ -43,7 +43,7 @@ export function journey(
     application: null,
     in_own_name: false,
     new_numbers: [],
-    old_numbers: [{ id: `${id}-old`, e164: "+918035001234", held_by: "ThinnestAI", answers: true }],
+    old_numbers: [{ id: `${id}-old`, e164: "+918035001234", held_by: "Exotel", answers: true }],
     certificate_wanted: null,
     certificate_came: false,
     note: null,

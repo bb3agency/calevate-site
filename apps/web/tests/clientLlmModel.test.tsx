@@ -26,7 +26,7 @@ import {
 } from "./fixtures/sharedReads";
 import { ENGINE_CATALOGUE_PATH } from "@/lib/api/engineCatalogue";
 import { businessProfileFixture } from "./businessProfileFixture";
-import { LIVE_ENGINE_MODELS, operatorEngineCatalogue } from "./fixtures/engineCatalogue";
+import { OPERATOR_MODEL_NAMES, operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 
 // An agent's own model is the workspace's Model section; the settings page reads no
 // section, so the one mock serves both screens in this file.
@@ -405,7 +405,7 @@ function agent(over: Partial<AgentWithLlm> = {}): AgentWithLlm {
     direction: "inbound",
     status: "live",
     published: true,
-    engine: "thinnest",
+    engine: "bolna",
     language_primary: "te-IN",
     reply_languages: ["te-IN"],
     disclosure_line: "Namaste, this is an AI assistant calling on behalf of Sri Clinic.",
@@ -688,11 +688,11 @@ describe("a client's screens never name a model", () => {
   });
 
   /**
-   * The platform's real model names, as production lists them. The engine catalogue is
-   * served here in its OPERATOR shape, names and all, so this fails if any client surface
+   * Model names an operator reads. The engine catalogue is served here in its OPERATOR
+   * shape, names and all, so this fails if any client surface
    * renders what it is given rather than only what a client may read.
    */
-  const NAMES = LIVE_ENGINE_MODELS.map((model) => model.name);
+  const NAMES = OPERATOR_MODEL_NAMES.map((model) => model.name);
   const leaking = (text: string) => NAMES.filter((name) => text.includes(name));
 
   for (const section of ["overview", "voice", "model", "calls", "advanced"]) {
@@ -702,7 +702,7 @@ describe("a client's screens never name a model", () => {
         agentPage,
         agentRoutes({
           [ENGINE_CATALOGUE_PATH]: operatorEngineCatalogue(),
-          "/v1/agents/agent-1": agent({ engine_model_id: "engine-model:gpt-5-mini" }),
+          "/v1/agents/agent-1": agent({ engine_model_id: "engine-model:gpt-4o-mini" }),
           // What Overview and Call handling read besides the model and the voice.
           "/v1/business-profile": businessProfileFixture(),
           "/v1/legal/readiness": LEGAL_READY,

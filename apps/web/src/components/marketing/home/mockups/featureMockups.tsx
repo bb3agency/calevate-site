@@ -411,10 +411,8 @@ export function LaunchCheckMock() {
 
 /**
  * Choosing how the agent sounds — the console's voice cards, grouped "Studio voice"
- * and "Clear voice". On the live engine (`ENGINE=thinnest`, D-687) Clear is the hosted
- * platform's studio band, and Anjali and Rakesh Khanna are two of its studio-tab voices
- * (`thinnest-findings/mirror/snapshots/2026-10-07b/pages/channels/voice-clone.md:86-88`);
- * which voices a client sees is the admin's curated list, so this is illustration only.
+ * and "Clear voice". Clear voices are Sarvam's on our key; the Clear names here are
+ * illustration only, because which voices a client sees is the admin's curated list.
  * Studio names come from our Cartesia key at runtime, so that row's name is a bar rather
  * than an invented one. No rate and no
  * availability is shown: the console's own rate line is served, and the cost section's

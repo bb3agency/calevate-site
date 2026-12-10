@@ -3,7 +3,7 @@
  * already makes.
  *
  * "Are they KYC verified?", "have they taken the pledge?", "are they still on the trial?",
- * "why can they not dial?", "is their workspace ready?" — every one of those has an answer
+ * "why can they not dial?", "how many numbers do they have?" — every one of those has an answer
  * on another section of this client's pages, and the overview's assistant could see none of
  * them, so it said it could not tell. Each read here is the one that section already makes
  * (same query key, so a page that has it loaded sends nothing new), and a read that failed
@@ -27,8 +27,8 @@ import {
 } from "@/lib/api/adminAccount";
 import { apiRequest } from "@/lib/api/client";
 import { useAdminBusinessProfile, type AdminBusinessProfile } from "@/lib/api/businessProfile";
-import { useTenantWorkspace, type TenantWorkspace } from "@/lib/api/engineWorkspaces";
 import { useAdminTenantKyc, type AdminKyc } from "@/lib/api/kycReview";
+import { useTenantNumberCosts, type TenantNumberCost } from "@/lib/api/numbers";
 import { useOwnerStatus, type OwnerStatus } from "@/lib/api/onboarding";
 import { trialKey, trialPath, type TrialStatus } from "@/lib/api/trials";
 import type { Wallet } from "@/lib/api/wallet";
@@ -40,7 +40,7 @@ type Read<T> = { data?: T; isError?: boolean };
 export interface AccountReads {
   kyc: Read<AdminKyc>;
   readiness: Read<TenantReadiness>;
-  workspace: Read<TenantWorkspace>;
+  numbers: Read<TenantNumberCost[]>;
   /** `null` data: the client has never had a trial. */
   trial: Read<TrialStatus | null>;
   wallet: Read<Wallet>;
@@ -122,23 +122,10 @@ export function creditFact(tenant: TenantSummary, wallet: Read<Wallet>): string 
   return parts.join("; ");
 }
 
-export function workspaceFact(workspace: Read<TenantWorkspace>): string {
-  const w = workspace.data;
-  if (w === undefined) return unread(workspace);
-  const status = w.status ?? "not provisioned";
-  const parts = [status.replaceAll("_", " ")];
-  if (w.last_error_code) parts.push(`last error: ${w.last_error_code}`);
-  if (w.purchase_step && w.purchase_step !== "ready") {
-    parts.push(`next step before buying a number: ${w.purchase_step.replaceAll("_", " ")}`);
-  }
-  return parts.join("; ");
-}
-
-export function numbersFact(workspace: Read<TenantWorkspace>): string {
-  const counts = workspace.data?.numbers;
-  if (workspace.data === undefined) return unread(workspace);
-  if (!counts) return "none recorded";
-  return `${counts.own_workspace} in their own workspace, ${counts.platform_held} held by Calevate`;
+export function numbersFact(numbers: Read<TenantNumberCost[]>): string {
+  if (numbers.data === undefined) return unread(numbers);
+  const live = numbers.data.filter((number) => !number.released).length;
+  return live === 0 ? "none recorded" : `${live} recorded`;
 }
 
 export function outboundFact(readiness: Read<TenantReadiness>): string {
@@ -197,8 +184,7 @@ export function accountFacts(tenant: TenantSummary, reads: AccountReads): Copilo
     { key: "pledge", label: "No-cold-calls pledge", value: pledgeFact(reads.kyc) },
     { key: "trial", label: "Trial and payment", value: trialFact(reads.trial, reads.wallet) },
     { key: "credit", label: "Credit", value: creditFact(tenant, reads.wallet) },
-    { key: "workspace", label: "Voice workspace", value: workspaceFact(reads.workspace) },
-    { key: "numbers", label: "Phone numbers", value: numbersFact(reads.workspace) },
+    { key: "numbers", label: "Phone numbers", value: numbersFact(reads.numbers) },
     {
       key: "outbound_blockers",
       label: "What blocks outbound calls (gate, whose move, reason)",
@@ -207,7 +193,7 @@ export function accountFacts(tenant: TenantSummary, reads: AccountReads): Copilo
     {
       key: "inbound",
       label: "Inbound answering needs a live agent on a number; inbound is never gated by KYC",
-      value: `${tenant.live_agents} live ${tenant.live_agents === 1 ? "agent" : "agents"}; numbers: ${numbersFact(reads.workspace)}`,
+      value: `${tenant.live_agents} live ${tenant.live_agents === 1 ? "agent" : "agents"}; numbers: ${numbersFact(reads.numbers)}`,
     },
   ];
 }
@@ -220,7 +206,7 @@ export function useAccountReads(tenant: TenantSummary | undefined): AccountReads
   const tenantId = tenant?.id ?? "";
   const kyc = useAdminTenantKyc(tenantId);
   const readiness = useTenantReadiness(tenantId);
-  const workspace = useTenantWorkspace(tenantId);
+  const numbers = useTenantNumberCosts(tenantId);
   const trial = useQuery({
     queryKey: trialKey(tenantId),
     queryFn: () => apiRequest<TrialStatus | null>(adminSession(), trialPath(tenantId)),
@@ -229,5 +215,5 @@ export function useAccountReads(tenant: TenantSummary | undefined): AccountReads
   const wallet = useAdminTenantWallet(tenantId);
   const owner = useOwnerStatus(tenantId);
   const profile = useAdminBusinessProfile(tenantId);
-  return { kyc, readiness, workspace, trial, wallet, owner, profile };
+  return { kyc, readiness, numbers, trial, wallet, owner, profile };
 }

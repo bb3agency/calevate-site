@@ -4,15 +4,11 @@
  * CALLS AT ONCE (F7): how many calls this client may have in progress together.
  *
  * Calevate's default is two for a paying client and one on a free trial; an operator may set
- * another. Where a paying client has its own voice workspace, that is capped at the value (sent
- * on save and repaired by the daily sweep); everywhere else our dial gate counts, and holds only
- * the calls the client places. A failed
+ * another. Our dial gate counts, and holds only the calls the client places. A failed
  * read offers no control, so an operator never saves over a value they could not see.
  *
  * When the client has asked for more, the request sits beside the control: who asked, how
- * many, their note. Saving a higher number answers it: at once on a free trial, and once the
- * client's own workspace reads it back otherwise (`engine_state`); until then the panel says
- * the voice platform does not hold it yet. Decline closes it with a reason the client reads.
+ * many, their note. Saving a higher number answers it. Decline closes it with a reason the client reads.
  * The account-wide ceiling sits beside the limit, so a grant past it is visible. The console bell and the operators'
  * email link here with `?focus=call-lines`, which opens the control at the number asked for.
  */
@@ -88,22 +84,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                 }
               >
                 {asked.requested_by ?? "Someone at the account"}, {formatIST(asked.created_at)}.
-                {asked.note ? ` “${asked.note}”` : ""}{" "}
-                {data.engine_state === "applying"
-                  ? "Answered once the voice platform holds the new number."
-                  : "Saving a higher number answers it."}
-              </NoticeBox>
-            )}
-            {data.engine_state === "applying" && (
-              <NoticeBox tone="warn" title="Not on the voice platform yet" role="status">
-                {data.applied_lines === null
-                  ? "Sent, not confirmed yet. "
-                  : `It still holds ${callsAtOnce(data.applied_lines)}. `}
-                If this stays, check{" "}
-                <a className={TEXT_ACTION} href="/admin/ops#stuck">
-                  stuck messages
-                </a>
-                .
+                {asked.note ? ` “${asked.note}”` : ""} Saving a higher number answers it.
               </NoticeBox>
             )}
             <SettingRows className="border-y border-line">
@@ -118,16 +99,11 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                   <p>
                     How many calls this client can have in progress together. The default is{" "}
                     {data.paid_default} for a paying client and {data.trial_default} on a free trial.
-                    {data.engine_state === "ours"
-                      ? "While that many are on, calls this client places wait. People who ring in are still answered."
-                      : "A call over the limit is refused until one ends."}
+                    While that many are on, calls this client places wait. People who ring in are
+                    still answered.
                   </p>
                 }
-                value={
-                  data.engine_state === "applied"
-                    ? `${callsAtOnce(data.call_lines)}, confirmed`
-                    : callsAtOnce(data.call_lines)
-                }
+                value={callsAtOnce(data.call_lines)}
                 action={
                   editing || !canWrite ? undefined : (
                     <button

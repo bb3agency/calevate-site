@@ -69,25 +69,6 @@ export type ConfigOption = Schemas["ConfigOptionOut"];
  */
 export type ConfigControl = Schemas["ConfigControlOut"];
 
-/** Our own ThinnestAI workspace, read live, for the developer-workspace picker. */
-export type ThinnestWorkspace = Schemas["ThinnestWorkspaceOut"];
-
-export const THINNEST_WORKSPACE_SOURCE_PATH = "/v1/ops/config-sources/thinnest-workspace";
-
-/**
- * The live read behind the developer-workspace picker. Fetched only while the picker is
- * open: it calls ThinnestAI, and a screen of settings should not call a vendor on load.
- * No automatic retry: a refusal is shown with a Retry button the operator presses.
- */
-export function useThinnestWorkspace(enabled: boolean): UseQueryResult<ThinnestWorkspace> {
-  return useQuery({
-    queryKey: ["ops", "config-sources", "thinnest-workspace"],
-    queryFn: () => apiRequest<ThinnestWorkspace>(adminSession(), THINNEST_WORKSPACE_SOURCE_PATH),
-    enabled,
-    retry: false,
-  });
-}
-
 /** One section of the screen, in the order the server serves them (`ops/config_catalog`). */
 export type ConfigSection = Schemas["ConfigSectionOut"];
 

@@ -289,7 +289,7 @@ describe("one agent's call handling", () => {
       opening_waits_for_caller: true,
     });
     await waitFor(() => expect(screen.queryByRole("switch", { name: /^Wait for them/ })).toBeNull());
-    expect(container.textContent).not.toMatch(/thinnest|cartesia|sarvam/i);
+    expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
   it("draws no control for a setting calls ignore, and says it speaks first", async () => {
@@ -369,7 +369,7 @@ describe("one agent's call handling", () => {
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       opening_wait_ms: 1400,
     });
-    expect(container.textContent).not.toMatch(/thinnest|cartesia|sarvam/i);
+    expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
   it("saves a pause for all agents through the account's door, with Calevate's as the default", async () => {
@@ -489,7 +489,7 @@ describe("the voice settings", () => {
     // Never the agent's own door: the change is for every agent.
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
     await screen.findByText("Saved for all your agents");
-    expect(container.textContent).not.toMatch(/thinnest|cartesia|sarvam/i);
+    expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
   it("sets the wait, the count, the agent's own question and the hang-up, each inside the server's range", async () => {
@@ -773,7 +773,7 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     await screen.findByText("In use");
     expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
     expect(screen.getByText("Asks after 20 s, 3 times · hangs up after 2 min of silence")).toBeTruthy();
-    expect(container.textContent).not.toMatch(/thinnest|cartesia|sarvam/i);
+    expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
   it("offers no preset to someone who cannot change the agent's settings", async () => {

@@ -16,11 +16,10 @@ import { stubApi } from "./harness";
 /**
  * WHICH VOICE CANNOT BE BOUGHT IS THE SERVER'S ANSWER, AND IT FOLLOWS THE ENGINE.
  *
- * On our own voices the cheaper rung (Clear) is unpriced (D-629). On ThinnestAI the
- * engine's Premium band is sold AS Clear and Studio is held back (D-681). The card carries
- * `voice_not_offered` and its sentence, and every surface that used to hard-code "Clear is
- * not available" must now say whichever the server says — or a ThinnestAI deployment tells
- * a buyer the one voice it sells cannot be chosen.
+ * A rung whose minute is not attested is not offered (D-629), and which one that is depends
+ * on what an operator recorded. The card carries `voice_not_offered` and its sentence, and
+ * every surface must say whichever the server says — a hard-coded "Clear is not available"
+ * would tell a buyer the one voice on sale cannot be chosen.
  */
 const HELD_BACK_NOTICE =
   "Not open on your account yet. Credit you buy today keeps its rate, and moving an agent " +

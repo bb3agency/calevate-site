@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { Archive, Check, Copy, Download, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Check, Copy, Download, RotateCcw } from "lucide-react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { SavedNote, StatusPill, sentenceCase } from "@/components/admin/kit";
@@ -38,7 +38,6 @@ import {
   MAX_SAMPLE_BYTES,
   downloadConsentDocument,
   useAddHostedVoice,
-  useDeleteClone,
   useFetchPreview,
   useHostedVoiceAgents,
   useRecordConsent,
@@ -80,15 +79,7 @@ const DEFAULT_STATEMENT =
  * its ids and facts, the agents speaking it, and — for a cloned voice of a real person — that
  * person's consent. The list row keeps only what an operator scans.
  */
-export function VoiceDrawer({
-  voice,
-  onClose,
-  onDeleted,
-}: {
-  voice: HostedVoice;
-  onClose: () => void;
-  onDeleted: (said: string) => void;
-}) {
+export function VoiceDrawer({ voice, onClose }: { voice: HostedVoice; onClose: () => void }) {
   const { tier, detail } = tierText(voice);
   return (
     <Drawer
@@ -112,7 +103,6 @@ export function VoiceDrawer({
         <FactsSection voice={voice} />
         <AgentsSection voice={voice} />
         {voice.added && <CloneSection voice={voice} />}
-        {voice.deletable_clone && <DeleteCloneSection voice={voice} onDeleted={onDeleted} onClose={onClose} />}
       </div>
     </Drawer>
   );
@@ -805,95 +795,5 @@ function ConsentForm({
         )}
       </div>
     </form>
-  );
-}
-
-function DeleteCloneSection({
-  voice,
-  onDeleted,
-  onClose,
-}: {
-  voice: HostedVoice;
-  onDeleted: (said: string) => void;
-  onClose: () => void;
-}) {
-  const [deleting, setDeleting] = useState(false);
-  return (
-    <section>
-      <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setDeleting(true)} aria-label={`Delete the clone ${voice.label}`}>
-        <Trash2 aria-hidden className="h-4 w-4" />
-        Delete clone
-      </button>
-      {deleting && (
-        <DeleteCloneDialog
-          voice={voice}
-          onClose={() => setDeleting(false)}
-          onDeleted={(said) => {
-            onDeleted(said);
-            onClose();
-          }}
-        />
-      )}
-    </section>
-  );
-}
-
-/**
- * Delete one of our clones. The first request goes WITHOUT `confirm`: with any agent on it
- * the server refuses with `voice_clone_in_use` and names them, and only then is the operator
- * offered the delete that moves them.
- */
-function DeleteCloneDialog({
-  voice,
-  onClose,
-  onDeleted,
-}: {
-  voice: HostedVoice;
-  onClose: () => void;
-  onDeleted: (said: string) => void;
-}) {
-  const remove = useDeleteClone();
-  // Inline: the in-use refusal is the expected first answer (it names the agents and turns
-  // the button into the second decision), and every other refusal is printed in the dialog.
-  const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
-  const inUse = remove.error instanceof ApiProblem && remove.error.code === "voice_clone_in_use";
-  const [confirmed, setConfirmed] = useState(false);
-  return (
-    <ConfirmDialog
-      title={`Delete the clone ${voice.label}?`}
-      confirmLabel={inUse ? "Delete and move those agents" : "Delete clone"}
-      pendingLabel="Deleting…"
-      // The in-use answer is a question, not a failure: the button keeps its new label.
-      status={inUse ? "idle" : removeFeedback.status}
-      error={null}
-      onCancel={onClose}
-      onConfirm={() => {
-        const confirm = inUse || confirmed;
-        if (inUse) setConfirmed(true);
-        remove.mutate(
-          { voiceId: voice.voice_id, confirm },
-          {
-            onSuccess: (result) => {
-              // `next_step` already says the clone was deleted and how many agents moved;
-              // composing those here too printed each of them twice.
-              onDeleted(`${voice.label}: ${result.next_step}`);
-              onClose();
-            },
-          },
-        );
-      }}
-    >
-      <p>
-        This deletes the voice on the voice platform and cannot be undone. Every agent on it, in
-        every client account, is moved to the voice platform&rsquo;s default voice.
-      </p>
-      {inUse ? (
-        <NoticeBox tone="warn" title="Live agents are speaking this voice">
-          <p className="mt-1">{remove.error?.message}</p>
-        </NoticeBox>
-      ) : (
-        remove.error != null && <WriteFailure error={remove.error} actionLabel="Delete clone" />
-      )}
-    </ConfirmDialog>
   );
 }

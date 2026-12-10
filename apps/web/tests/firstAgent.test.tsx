@@ -426,7 +426,7 @@ describe("the pieces and where an owner resumes", () => {
       `Your trial's Studio minutes are used, so it uses a Clear voice. ${NOT_FEMALE_LINE}`,
     );
     expect(voicePickNote(null, false)).toBeNull();
-    expect(NOT_FEMALE_LINE).not.toMatch(/thinnest|cartesia/i);
+    expect(NOT_FEMALE_LINE).not.toMatch(/bolna|cartesia/i);
   });
 });
 

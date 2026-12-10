@@ -382,8 +382,7 @@ function voiceOptions(
       label: `${tierLabel(card, voice)} voice — ${formatINR(rateFor(card, voice, LIST_RATE).rate)}/min`,
       caption:
         // No agent can start on or be moved to this rung on this deployment (the server's
-        // `voice_not_offered`: unpriced on our own voices, D-631; held back on ThinnestAI until
-        // our voice key is on and its minute is attested, D-688). The RATE is real and stays on the label — it is
+        // `voice_not_offered`: a rung whose minute is not attested, D-631). The RATE is real and stays on the label — it is
         // frozen on any credit bought today — so what the caption has to say is that the
         // voice is not on offer, and the notice is the one place that sentence is written.
         voice === voiceNotOffered(card)
@@ -479,10 +478,8 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
   // the one thing this tool promises not to do.
   const [rateChoice, setRateChoice] = useState<string>(LIST_RATE);
   // OPENS ON THE VOICE AN AGENT CAN ACTUALLY BE PUT ON, as the server says per deployment
-  // (`headlineVoice`, from `voice_not_offered`). Which rung is held back depends on the
-  // engine — Studio on ThinnestAI until Studio voices are switched on (D-688), the cheaper
-  // rung on our own voices (D-629) — so a hard-coded default opens on the wrong one on one
-  // of them. Opening on a voice nobody can buy prices the comparison at a rate the buyer
+  // (`headlineVoice`, from `voice_not_offered`). Which rung is held back is whichever has
+  // no attested minute (D-629), so a hard-coded default could open on the wrong one. Opening on a voice nobody can buy prices the comparison at a rate the buyer
   // cannot run at, the direction `rateFor`'s warning above is about. The held-back voice
   // keeps its rate, its radio and the notice saying why it cannot be chosen.
   const [voice, setVoice] = useState<VoiceTier>(() => headlineVoice(card));

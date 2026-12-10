@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { InfoTip } from "@/components/console/infoTip";
-import { ModelLogo } from "@/components/console/modelLogo";
 import { SaveBar } from "@/components/console/saveBar";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -40,18 +39,15 @@ import {
   useHeldVoice,
   useTenantEngineCatalogue,
   type EngineCatalogue,
-  type EngineCatalogueModel,
   type EngineCatalogueVoice,
 } from "@/lib/api/engineCatalogue";
 import { CLIENT_PREVIEW_PATH } from "@/lib/api/voicePreview";
 import { StatusPill } from "@/components/console/statusPill";
 
 /**
- * THE VOICE PLATFORM'S OWN VOICES, AND (FOR AN OPERATOR) ITS MODELS (D-678, D-687).
+ * THE VOICES AN AGENT MAY SPEAK, as an operator curated them (D-687).
  *
- * Two pickers, each with its own save, because a voice and a model are two decisions and the
- * founder split them (11 Oct 2026): a client chooses a voice here and a model TIER on the
- * agent's Model section; only an operator sees the platform's real models (D-679).
+ * A client chooses a voice here and a model TIER on the agent's Model section (D-679).
  *
  * The voices are the ones an operator added and enabled, grouped by rung, Clear then Studio,
  * as cards, with a quiet treatment for a voice that cannot be chosen and a save bar that
@@ -66,8 +62,7 @@ import { StatusPill } from "@/components/console/statusPill";
  * text in its own voices, so it plays its stored sample and the shelf says so once.
  *
  * "Platform default" sends `null`, which the server refuses by name once a choice has been
- * published, because the platform keeps the last voice it was given. Where the account runs
- * on its own keys the server says `choosable: false` and both pickers lock on `choice_note`.
+ * published, because the platform keeps the last voice it was given.
  */
 
 /** The two rungs, in the order a client reads them. Names only, never a vendor (D-679). */
@@ -131,10 +126,8 @@ function loadedState(catalogue: UseQueryResult<EngineCatalogue>, what: string) {
 export function EngineVoiceList({
   catalogue,
   voiceId,
-  modelId,
   control,
   previewSession,
-  audience,
   held = null,
   price,
   surcharge = null,
@@ -148,12 +141,8 @@ export function EngineVoiceList({
   audition?: AuditionControl;
   /** The agent's own voice when the list does not offer it (`useHeldVoice`), shown selected. */
   held?: EngineCatalogueVoice | null;
-  /** Who reads it: a client is never shown a model's name (D-679). */
-  audience: "client" | "operator";
   /** The saved voice, or null for the platform default. */
   voiceId: string | null;
-  /** The saved model, for the Studio rule. A client's catalogue lists no models. */
-  modelId: string | null;
   control?: SaveControl;
   /** The session the preview clips are read through: the reader's own, or view-as. */
   previewSession?: Session;
@@ -180,18 +169,8 @@ export function EngineVoiceList({
   const onShelf = (entry: EngineCatalogueVoice) =>
     entry.standing !== "offered" || entry.voice_id === voiceId || matchesShelf(entry, filters);
 
-  const lockReason = !data.choosable ? (data.choice_note ?? null) : (control?.disabledReason ?? null);
+  const lockReason = control?.disabledReason ?? null;
   const locked = !control || lockReason !== null || control.status === "pending";
-  // A Studio voice runs only beside a model the platform allows with it; the server refuses
-  // the pair by name (`engine_model_not_with_studio_voice`) and this says so before the save.
-  const savedModel = data.models.find((entry) => entry.model_id === modelId);
-  // A client never reads a model name (D-679); an operator needs it to know what to change.
-  const studioBlocked =
-    savedModel === undefined || savedModel.usable_with_studio_voice
-      ? null
-      : audience === "client"
-        ? "Not available with the model this agent runs on."
-        : `This agent's model, ${savedModel.label}, cannot run with a Studio voice. Choose another model to use this voice.`;
 
   const cards = (
     <div className="space-y-6">
@@ -265,7 +244,6 @@ export function EngineVoiceList({
                     )}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {group.voices.map((entry) => {
-                        const blocked = entry.rung === "studio" ? studioBlocked : null;
                         // The agent's own voice off the picker: shown selected, with the server's
                         // whole sentence (kept, or choose another now).
                         const ownOffPicker = entry.standing !== "offered";
@@ -279,7 +257,7 @@ export function EngineVoiceList({
                             facts={shelfFacts(entry) || undefined}
                             detail={entry.language_note}
                             price={price ? (priceWords(price(rung.value)) ?? undefined) : undefined}
-                            reason={ownOffPicker ? null : entry.offerable ? blocked : entry.reason}
+                            reason={ownOffPicker || entry.offerable ? null : entry.reason}
                             note={
                               ownOffPicker && entry.reason
                                 ? { text: entry.reason, stop: entry.standing === "unavailable" }
@@ -287,10 +265,10 @@ export function EngineVoiceList({
                             }
                             checked={selected === entry.voice_id}
                             current={saved === entry.voice_id}
-                            disabled={locked || !entry.offerable || blocked !== null}
+                            disabled={locked || !entry.offerable}
                             onChange={setPicked}
                             extra={
-                              audition && entry.rung === "studio" && entry.offerable && blocked === null ? (
+                              audition && entry.rung === "studio" && entry.offerable ? (
                                 <VoiceAudition control={audition} voice={entry} />
                               ) : entry.preview_available && previewSession ? (
                                 <VoicePreviewButton
@@ -341,151 +319,6 @@ export function EngineVoiceList({
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════
- * MODELS, for an operator only. A client is sent none (D-679, D-750).
- * ═══════════════════════════════════════════════════════════════════════════════════ */
-
-/** Whether a model costs extra, in the operator's words, with the platform's own tier and
- * price for a call minute when it states them (W8). A paid one is never listed (D-750). */
-export function bandLine(entry: EngineCatalogueModel): string {
-  const band = entry.price_band === "none" ? "No extra charge" : "Not checked yet";
-  const parts = [band];
-  if (entry.platform_call_tier) {
-    const currency = entry.platform_currency;
-    const unit = currency == null || currency === "INR" ? "₹" : `${currency} `;
-    const price =
-      entry.platform_price_per_minute != null
-        ? `, ${unit}${entry.platform_price_per_minute} a minute`
-        : "";
-    parts.push(`platform lists it as ${entry.platform_call_tier}${price}`);
-  }
-  if (entry.latency_ms) parts.push(`replies in about ${entry.latency_ms} ms`);
-  return parts.join(" · ");
-}
-
-/** The recorded band and the platform's own tier disagree: the record needs re-checking. */
-export const BAND_DISAGREES_NOTE =
-  "The recorded charge band disagrees with the tier the platform lists for this model. Check it in the platform console and record it again.";
-
-export function EngineModelList({
-  catalogue,
-  voiceId,
-  modelId,
-  control,
-  bandControl,
-}: {
-  catalogue: UseQueryResult<EngineCatalogue>;
-  /** The agent's saved voice, which decides the models it may run (Studio or Clear). */
-  voiceId: string | null;
-  /** The saved model, or null for the platform default. */
-  modelId: string | null;
-  control?: SaveControl;
-  /** The per-model band control, rendered at the end of each row. */
-  bandControl?: (entry: EngineCatalogueModel) => ReactNode;
-}) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const loaded = loadedState(catalogue, "models");
-  const saved = modelId ?? DEFAULT;
-  const selected = picked ?? saved;
-  const changed = selected !== saved;
-  if (!loaded.data) return loaded.node;
-  const data = loaded.data;
-  if (!data.available) return null;
-
-  const lockReason = !data.choosable ? (data.choice_note ?? null) : (control?.disabledReason ?? null);
-  const locked = !control || lockReason !== null || control.status === "pending";
-  // On a Studio voice the platform runs only the models it allows beside our own voice key;
-  // the rest are not offered at all rather than listed as refusals (founder, 11 Oct 2026).
-  const studio = data.voices.find((entry) => entry.voice_id === voiceId)?.rung === "studio";
-  // Calevate offers only models included in the per-minute price (D-750). The server already
-  // leaves a paid model out; this keeps a stale cache from showing one.
-  const free = data.models.filter((entry) => entry.price_band !== "premium");
-  const models = studio ? free.filter((entry) => entry.usable_with_studio_voice) : free;
-  const hidden = free.length - models.length;
-
-  const list = (
-    <div className="space-y-4">
-      {control && lockReason && <p className="text-meta text-ink-muted">{lockReason}</p>}
-      {control?.error && <ProblemNotice error={control.error} />}
-      {studio && hidden > 0 && (
-        <p className="flex items-center gap-1 text-meta text-ink-muted">
-          More models are available with a Clear voice.
-          <InfoTip label="Models on a Studio voice">
-            <p>
-              This agent speaks a Studio voice, which runs on our own voice key. The platform
-              allows only {models.length} of its {free.length} models beside that key, so
-              only those are listed. Choose a Clear voice to use the others.
-            </p>
-          </InfoTip>
-        </p>
-      )}
-      <div role="radiogroup" aria-label="Language model" className="space-y-2">
-        {control && (
-          <ChoiceCard
-            name="engine-model"
-            value={DEFAULT}
-            label="Platform default"
-            detail={
-              data.default_model_label
-                ? `${data.default_model_label} on Clear voices. Studio voices use the platform's standard model.`
-                : "The model the platform picks when none is chosen."
-            }
-            checked={selected === DEFAULT}
-            current={saved === DEFAULT}
-            disabled={locked}
-            onChange={setPicked}
-          />
-        )}
-        {models.length === 0 ? (
-          <p className="text-body text-ink-muted">The platform listed no models it can run here.</p>
-        ) : (
-          models.map((entry) => (
-            <ChoiceCard
-              key={entry.model_id}
-              name="engine-model"
-              value={control ? entry.model_id : null}
-              label={entry.label}
-              icon={<ModelLogo label={entry.label} />}
-              detail={bandLine(entry)}
-              reason={
-                entry.offerable ? (entry.band_disagrees ? BAND_DISAGREES_NOTE : null) : entry.reason
-              }
-              checked={selected === entry.model_id}
-              current={saved === entry.model_id}
-              disabled={locked || !entry.offerable}
-              onChange={setPicked}
-              extra={bandControl?.(entry)}
-            />
-          ))
-        )}
-      </div>
-    </div>
-  );
-
-  if (!control) return list;
-  return (
-    <form
-      className="space-y-4"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (changed) control.onSave(selected === DEFAULT ? null : selected, () => setPicked(null));
-      }}
-    >
-      {list}
-      {(changed || control.status === "pending") && (
-        <SaveBar
-          label="Save model"
-          status={control.status}
-          disabled={locked && control.status !== "pending"}
-          onCancel={() => setPicked(null)}
-          note={NEXT_CALL_NOTE}
-        />
-      )}
-    </form>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════════════
  * ONE OPTION
  * ═══════════════════════════════════════════════════════════════════════════════════ */
 
@@ -501,7 +334,6 @@ function ChoiceCard({
   name,
   value,
   label,
-  icon,
   suffix,
   facts,
   detail,
@@ -517,7 +349,6 @@ function ChoiceCard({
   name: string;
   value: string | null;
   label: string;
-  icon?: ReactNode;
   suffix?: string;
   /** What the voice sounds like, as tagged: "Woman · Calm, warm". */
   facts?: string;
@@ -539,7 +370,6 @@ function ChoiceCard({
   const text = (
     <span className={`min-w-0 flex-1 ${reason ? "opacity-60" : ""}`}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {icon}
         <span className="text-sm font-semibold text-ink">{label}</span>
         {suffix && <span className="text-xs text-ink-muted">{suffix}</span>}
         {current && (
@@ -609,7 +439,7 @@ function saveControl(
   save: ReturnType<typeof useUpdateAgent>,
   status: FeedbackStatus,
   disabledReason: string | null,
-  field: "engine_voice_id" | "engine_model_id",
+  field: "engine_voice_id",
   onSaved?: () => void,
 ): SaveControl {
   return {
@@ -650,37 +480,8 @@ export function TenantEngineVoices({
       catalogue={catalogue}
       held={held}
       voiceId={voiceId}
-      modelId={agent?.engine_model_id ?? null}
       control={agent ? saveControl(save, feedback.status, disabledReason, "engine_voice_id", refreshRoster) : undefined}
       previewSession={viewAsSession(slug)}
-      audience="operator"
-    />
-  );
-}
-
-/** The models with their makers' marks, through the console's view-as session. */
-export function TenantEngineModels({
-  slug,
-  agent,
-  disabledReason = null,
-  bandControl,
-}: {
-  slug: string;
-  agent?: Agent;
-  disabledReason?: string | null;
-  bandControl?: (entry: EngineCatalogueModel) => ReactNode;
-}) {
-  const client = useQueryClient();
-  const save = useUpdateAgent(viewAsSession(slug), agent?.id ?? "");
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Model saved" });
-  const refreshRoster = () => void client.invalidateQueries({ queryKey: ["admin", "agents", slug] });
-  return (
-    <EngineModelList
-      catalogue={useTenantEngineCatalogue(slug)}
-      voiceId={agent?.engine_voice_id ?? null}
-      modelId={agent?.engine_model_id ?? null}
-      control={agent ? saveControl(save, feedback.status, disabledReason, "engine_model_id", refreshRoster) : undefined}
-      bandControl={bandControl}
     />
   );
 }
@@ -714,10 +515,8 @@ export function ClientEngineVoices({
       catalogue={catalogue}
       held={held}
       voiceId={voiceId}
-      modelId={agent.data?.engine_model_id ?? null}
       control={agent.data ? saveControl(save, feedback.status, null, "engine_voice_id", onSaved) : undefined}
       previewSession={session}
-      audience="client"
       agentLanguage={agent.data?.language_primary ?? null}
       audition={{ session, agentId }}
       price={price}

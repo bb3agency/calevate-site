@@ -2,7 +2,6 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
-import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import VoicesPage from "@/app/admin/ops/voices/page";
 import {
   NO_FILTERS,
@@ -10,27 +9,20 @@ import {
   findByVoiceId,
   metaLine,
 } from "@/app/admin/ops/voices/hosted/voiceFilters";
-import { ownModelSteps } from "@/app/admin/ops/voices/hosted/OwnModelCard";
 import { formatDateShort } from "@/components/arc/ist-dates";
 import { istDateStamp } from "@/components/ui";
 import { studioSteps } from "@/app/admin/ops/voices/hosted/StudioVoicesCard";
 import {
-  OPS_CLONES_PATH,
   OPS_CLONE_CONSENT_PATH,
   OPS_DISPLAY_NAME_PATH,
   OPS_VOICE_TAGS_PATH,
   OPS_HOSTED_AGENTS_PATH,
   OPS_HOSTED_PATH,
-  OPS_OWN_MODEL_DEVELOPER_PATH,
-  OPS_OWN_MODEL_ENABLE_PATH,
-  OPS_OWN_MODEL_PATH,
   OPS_PERSON_CLONE_PATH,
   OPS_PREVIEW_FETCH_PATH,
-  OPS_STUDIO_ENABLE_PATH,
   OPS_STUDIO_VOICES_PATH,
   type HostedVoice,
   type HostedVoices,
-  type OwnModel,
   type StudioVoices,
 } from "@/lib/api/opsHostedVoices";
 import { OPS_VOICES_REFRESH_PATH } from "@/lib/api/opsVoices";
@@ -41,7 +33,7 @@ import { HOSTED_VOICES_PROBE_PATH, NOT_HOSTED } from "./fixtures/sharedReads";
 import { problem, renderAdminPage, type Routes } from "./harness";
 
 /**
- * THE VOICES PAGE ON AN ENGINE THAT HOSTS ITS VOICES (D-687, D-721).
+ * THE VOICES PAGE: THE VOICES OF OUR OWN KEYS, AS CURATED HERE (D-687, D-721, D-1097).
  *
  * What this screen must get right, by what each failure costs:
  *
@@ -53,17 +45,8 @@ import { problem, renderAdminPage, type Routes } from "./harness";
  *    "Offered to clients".
  * 4. **A cloned voice of a real person** cannot be switched on without its consent record,
  *    and the record carries its step-up confirmation.
- * 5. **A clone carries both consents and the step-up confirmation**; deleting one with live
- *    agents on it is a second, informed decision.
- * 6. **Studio is a checklist** with the next step as the primary action; our developer
- *    workspace's switch is expected ON (D-727), so nothing offers to switch it off.
+ * 5. **Studio is a checklist** with the next step as the primary link.
  */
-
-/** Choose a client in a dialog's "Paying client" combobox by name. */
-function pickClient(dialog: HTMLElement, name: string) {
-  fireEvent.focus(within(dialog).getByRole("combobox", { name: /Paying client/ }));
-  fireEvent.mouseDown(within(dialog).getByRole("option", { name: new RegExp(name) }));
-}
 
 const SUPERADMIN: AdminMe = {
   user_id: "0192f0aa-7777-7000-8000-0000000000f1",
@@ -83,7 +66,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     tones: [],
     source: "engine",
     rung: "clear",
-    band: "premium",
+    band: "studio",
     sold: true,
     not_sold_reason: null,
     is_custom: false,
@@ -120,7 +103,7 @@ const CLONE = voice({
   offered: false,
   preview_available: false,
   preview_source: null,
-  deletable_clone: true,
+  deletable_clone: false,
   used_by: { live: 1, ready: 1, not_published: 0, total: 2 },
 });
 
@@ -169,23 +152,22 @@ const PERSON_CLONE = voice({
 function hosted(over: Partial<HostedVoices> = {}): HostedVoices {
   return {
     available: true,
-    platform: "ThinnestAI",
-    own_keys: false,
+    platform: "Bolna",
+    own_keys: true,
     scope: "added",
     voices: [voice(), CLONE, STOCK_NO_PREVIEW, STUDIO],
     cached: 37,
     offered: 2,
     studio_ready: true,
-    clear_band: "premium",
+    clear_band: null,
     note: "2 voices are offered to clients.",
-    bands: { standard: 3, premium: 1, studio: 2 },
+    bands: { studio: 3 },
     plan_note: null,
     ...over,
   };
 }
 
-const EXPLANATION =
-  "Studio voices are our Cartesia key, switched on for the voice only. Studio ready switches it on in our developer workspace, where free-trial agents speak Studio.";
+const EXPLANATION = "Studio voices are our Cartesia key. Every Studio call carries it.";
 
 const STUDIO_ON: StudioVoices = {
   ready: true,
@@ -196,19 +178,11 @@ const STUDIO_ON: StudioVoices = {
   synthesis_priced: true,
   voices_listed: true,
   missing: [],
-  workspaces: [
-    {
-      tenant_id: "7f0c2b1e-0000-4000-8000-000000000001",
-      tenant_name: "Sri Clinic",
-      enabled_at: "2026-10-10T10:00:00Z",
-      checked_at: "2026-10-10T11:00:00Z",
-      error_code: null,
-    },
-  ],
+  workspaces: [],
   live_studio_agents: 2,
-  clients: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic" }],
+  clients: [],
   explanation: EXPLANATION,
-  note: "Ready: Studio is on in our developer workspace for trial agents and in 1 client workspace(s).",
+  note: "Ready: Studio voices can be sold.",
   key: {
     enabled: true,
     scope: "voice",
@@ -222,13 +196,11 @@ const STUDIO_ON: StudioVoices = {
 const STUDIO_OFF: StudioVoices = {
   ...STUDIO_ON,
   ready: false,
-  developer_holds_key: false,
-  developer_switch_on: false,
+  minute_attested: false,
   voices_listed: false,
-  missing: ["Run Studio ready to switch our key on in the developer workspace."],
-  workspaces: [],
+  missing: ["Attest the Studio minute rate."],
   live_studio_agents: 0,
-  note: "Not ready: Run Studio ready to switch our key on in the developer workspace.",
+  note: "Not ready: Attest the Studio minute rate.",
   key: {
     enabled: false,
     scope: null,
@@ -237,48 +209,6 @@ const STUDIO_OFF: StudioVoices = {
     voice_provider: null,
     speaks_on_own_voice: false,
   },
-};
-
-const OWN_MODEL_ON: OwnModel = {
-  switched_on: true,
-  ready: true,
-  default_model: "gemini-2.5-flash-lite",
-  google_key_configured: true,
-  default_offerable: true,
-  default_reason: null,
-  default_fix: null,
-  data_use_attested: true,
-  llm_voice_minute_attested: true,
-  developer_ready: true,
-  developer_checked_at: "2026-10-19T10:00:00Z",
-  developer_error_code: null,
-  offerable_models: ["gemini-2.5-flash-lite"],
-  missing: [],
-  workspaces: [],
-  pending_workspaces: [],
-  clients: [{ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic" }],
-  explanation: "Agents answer on our Google key.",
-  note: "On: 0 client workspace(s) answer on our Google key.",
-  floor_prompt_tokens: 6150,
-  floor_prompt_source: "published",
-  floor_prompt_basis:
-    "6,150 prompt tokens: the largest of 2 live agents' published prompts (0 of 20 own-model calls measured)",
-  floor_model_inr_per_min: "0.3640",
-  fleet_cache_share: "0.6200",
-  fleet_cache_calls: 20,
-  fleet_cache_measured_at: "2026-10-20T10:00:00Z",
-};
-
-const OWN_MODEL_OFF: OwnModel = {
-  ...OWN_MODEL_ON,
-  switched_on: false,
-  ready: false,
-  google_key_configured: false,
-  data_use_attested: false,
-  developer_ready: false,
-  developer_checked_at: null,
-  missing: ["Save the Google (Gemini) API key in the ops console Secrets panel."],
-  note: "Not ready: Save the Google (Gemini) API key in the ops console Secrets panel.",
 };
 
 const ALL_PATH = `${OPS_HOSTED_PATH}?scope=all`;
@@ -297,7 +227,6 @@ function routes(over: Routes = {}): Routes {
     [ADMIN_ME_PATH]: SUPERADMIN,
     [HOSTED_VOICES_PROBE_PATH]: hosted(),
     [OPS_STUDIO_VOICES_PATH]: STUDIO_ON,
-    [OPS_OWN_MODEL_PATH]: OWN_MODEL_ON,
     ...over,
   };
 }
@@ -512,7 +441,7 @@ describe("the offered voices list", () => {
   });
 
   it("prints the server's refresh sentence as written", async () => {
-    const sentence = "ThinnestAI listed 2 voice(s): 1 Standard, 0 Premium, 1 Studio.";
+    const sentence = "Bolna listed 2 voice(s).";
     const { calls } = renderAdminPage(
       <VoicesPage />,
       routes({
@@ -522,7 +451,7 @@ describe("the offered voices list", () => {
           pruned: 0,
           complete: true,
           in_force: 1,
-          bands: { standard: 1, studio: 1 },
+          bands: { studio: 2 },
           note: sentence,
         },
       }),
@@ -533,37 +462,6 @@ describe("the offered voices list", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === OPS_VOICES_REFRESH_PATH)).toBe(true);
   });
 
-  it("explains plainly when the platform lists none of the band sold as Clear", async () => {
-    const sentence =
-      "ThinnestAI listed 4 voice(s) but none in the ThinnestAI Premium band, the band sold as Clear ('ThinnestAI voice band sold as Clear' in the ops console). Check the account on ThinnestAI, then refresh.";
-    renderAdminPage(
-      <VoicesPage />,
-      routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [], bands: { standard: 3, studio: 1 }, plan_note: sentence }) }),
-    );
-
-    expect(await screen.findByText("No ThinnestAI Premium band voices on the voice platform")).toBeTruthy();
-    expect(screen.getByText(sentence)).toBeTruthy();
-    expect(screen.queryByText(/is not our Studio tier/)).toBeNull();
-    // The empty list offers the way forward.
-    expect(screen.getAllByRole("button", { name: "Add voices" }).length).toBe(2);
-  });
-
-  it("on ThinnestAI's Studio band, says our Studio tier adds no voice to it", async () => {
-    renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [HOSTED_VOICES_PROBE_PATH]: hosted({
-          voices: [],
-          clear_band: "studio",
-          bands: { standard: 3, premium: 4 },
-          plan_note: "ThinnestAI listed 7 voice(s) but none in the ThinnestAI Studio band.",
-        }),
-      }),
-    );
-
-    expect(await screen.findByText("No ThinnestAI Studio band voices on the voice platform")).toBeTruthy();
-    expect(screen.getByText(/is not our Studio tier: that is our Cartesia key/)).toBeTruthy();
-  });
 });
 
 describe("adding voices", () => {
@@ -583,9 +481,9 @@ describe("adding voices", () => {
     vendor_id: "priya",
     label: "Priya",
     rung: null,
-    band: "standard",
+    band: null,
     sold: false,
-    not_sold_reason: "Only ThinnestAI Premium band voices are sold as Clear on this platform, and Priya is in the ThinnestAI Standard band.",
+    not_sold_reason: "Priya is not offered in a language we sell.",
     added: false,
     state: "disabled",
     offered: false,
@@ -629,8 +527,7 @@ describe("adding voices", () => {
 
     fireEvent.change(field, { target: { value: "a0e99841-not-listed" } });
     const missing = within(drawer).getByText(/isn.t in the last list we read/);
-    // The list lags a fresh clone by about 10 minutes (thinnest-replies §35).
-    expect(missing.textContent).toMatch(/about 10 minutes/);
+    expect(missing.textContent).toMatch(/Refresh the voices, then look again/);
   });
 });
 
@@ -893,331 +790,24 @@ describe("a cloned voice of a real person (D-721)", () => {
   });
 });
 
-describe("deleting a clone", () => {
-  it("asks again with the server's words when live agents are on it, then confirms", async () => {
-    let attempt = 0;
-    const inUse = "Ravi is spoken by 2 live agents: Front desk and Reminders. Deleting moves them to a standard voice.";
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`DELETE ${OPS_CLONES_PATH}?voice_id=engine%3Aclone-ravi&confirm=false`]: () => {
-          attempt += 1;
-          return problem(409, {
-            type: "urn:calevate:conflict/voice_clone_in_use",
-            title: "Live agents are on this voice",
-            detail: inUse,
-            kind: "conflict",
-          });
-        },
-        [`DELETE ${OPS_CLONES_PATH}?voice_id=engine%3Aclone-ravi&confirm=true`]: {
-          voice_id: "engine:clone-ravi",
-          moved_agents: 2,
-          next_step:
-            "The clone was deleted. The voice platform moved 2 agent(s) to its standard voice; move them to another voice and republish them.",
-        },
-      }),
-    );
-
-    const drawer = await openVoice("Ravi");
-    fireEvent.click(within(drawer).getByRole("button", { name: "Delete the clone Ravi" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete the clone Ravi?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete clone" }));
-
-    expect(await within(dialog).findByText(inUse)).toBeTruthy();
-    expect(attempt).toBe(1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete and move those agents" }));
-
-    // The server's sentence already names the deletion and the move; it is shown once.
-    expect(
-      await screen.findByText(
-        "Ravi: The clone was deleted. The voice platform moved 2 agent(s) to its standard voice; move them to another voice and republish them.",
-      ),
-    ).toBeTruthy();
-    const deletes = calls.filter((c) => c.method === "DELETE");
-    expect(deletes.map((c) => c.path.endsWith("confirm=true"))).toEqual([false, true]);
-    expect(deletes[1]!.headers["X-Confirm-Action"]).toBe("delete_voice_clone:engine:clone-ravi");
-  });
-});
-
 describe("Studio setup", () => {
   it("derives the checklist from the server's booleans, in the order an operator works", () => {
     const steps = studioSteps(STUDIO_OFF);
     expect(steps.map((s) => [s.id, s.done])).toEqual([
       ["key", true],
-      ["held", false],
-      ["minute", true],
+      ["minute", false],
       ["voice-price", true],
       ["listed", false],
     ]);
   });
 
-  it("makes the next step the primary action and runs Studio ready behind a step-up confirmation", async () => {
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`GET ${OPS_STUDIO_VOICES_PATH}`]: STUDIO_OFF,
-        [`POST ${OPS_STUDIO_ENABLE_PATH}`]: STUDIO_ON,
-      }),
-    );
+  it("makes the next step the primary link, and leaves listing the voices to Refresh", async () => {
+    renderAdminPage(<VoicesPage />, routes({ [`GET ${OPS_STUDIO_VOICES_PATH}`]: STUDIO_OFF }));
 
     expect(await screen.findByText("Not ready")).toBeTruthy();
-    expect(screen.getByText("3 of 5 done")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Studio ready" }));
-    const dialog = await screen.findByRole("dialog", { name: "Make Studio ready?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Studio ready" }));
-
-    expect(await screen.findByText("Ready")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sri Clinic" })).toBeTruthy();
-    const write = calls.find((c) => c.method === "POST" && c.path === OPS_STUDIO_ENABLE_PATH)!;
-    expect(write.headers["X-Confirm-Action"]).toBe("enable_studio_voices");
-    expect(JSON.parse(write.body!)).toEqual({});
-  });
-
-  it("names a paying client to switch on now when one is picked", async () => {
-    const tenant = "7f0c2b1e-0000-4000-8000-000000000001";
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`GET ${OPS_STUDIO_VOICES_PATH}`]: { ...STUDIO_OFF, developer_holds_key: true, developer_switch_on: true },
-        [`POST ${OPS_STUDIO_ENABLE_PATH}`]: STUDIO_ON,
-      }),
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "List the voices" }));
-    const dialog = await screen.findByRole("dialog", { name: "Make Studio ready?" });
-    pickClient(dialog, "Sri Clinic");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Studio ready" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === OPS_STUDIO_ENABLE_PATH)).toBe(true));
-    const write = calls.find((c) => c.method === "POST" && c.path === OPS_STUDIO_ENABLE_PATH)!;
-    expect(JSON.parse(write.body!)).toEqual({ tenant_id: tenant });
-  });
-
-  it("renders the server's refusal inside the dialog", async () => {
-    renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`GET ${OPS_STUDIO_VOICES_PATH}`]: STUDIO_OFF,
-        [`POST ${OPS_STUDIO_ENABLE_PATH}`]: problem(409, {
-          type: "urn:calevate:conflict/studio_agents_not_kept_off",
-          title: "Studio voices were not switched on",
-          detail: "1 published agent(s) in this client's workspace could not be confirmed as staying on the voice platform's own voices.",
-          kind: "conflict",
-        }),
-      }),
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Studio ready" }));
-    const dialog = await screen.findByRole("dialog", { name: "Make Studio ready?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Studio ready" }));
-    expect(await within(dialog).findByText(/could not be confirmed as staying/)).toBeTruthy();
-  });
-
-  it("never offers to switch our developer workspace off", async () => {
-    renderAdminPage(<VoicesPage />, routes({ [`GET ${OPS_STUDIO_VOICES_PATH}`]: STUDIO_ON }));
-    await screen.findByText("Ready");
-    expect(screen.queryByText(/developer workspace.s own keys are on/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Switch developer workspace off" })).toBeNull();
-  });
-});
-
-
-describe("our own model card (D-764)", () => {
-  it("lists the five steps from the server's booleans", () => {
-    expect(ownModelSteps(OWN_MODEL_OFF).map((s) => [s.id, s.done])).toEqual([
-      ["key", false],
-      ["model", true],
-      ["data-use", false],
-      ["minute", true],
-      ["developer", false],
-    ]);
-  });
-
-  it("sets up our developer workspace behind a step-up confirmation (D-834)", async () => {
-    const ready = { ...OWN_MODEL_OFF, google_key_configured: true, data_use_attested: true };
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`GET ${OPS_OWN_MODEL_PATH}`]: ready,
-        [`POST ${OPS_OWN_MODEL_DEVELOPER_PATH}`]: OWN_MODEL_ON,
-      }),
-    );
-    const card = (await screen.findByRole("heading", { name: "Our own model" })).closest("section")!;
-    expect(within(card).getByText(/developer workspace not set up/)).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Set up developer workspace" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set up our developer workspace?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Set up" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.path === OPS_OWN_MODEL_DEVELOPER_PATH)).toBe(true),
-    );
-    const write = calls.find((c) => c.method === "POST" && c.path === OPS_OWN_MODEL_DEVELOPER_PATH)!;
-    expect(write.headers["X-Confirm-Action"]).toBe("enable_own_model_developer");
-  });
-
-  it("says what is missing and links the next step", async () => {
-    renderAdminPage(<VoicesPage />, routes({ [`GET ${OPS_OWN_MODEL_PATH}`]: OWN_MODEL_OFF }));
-    const card = (await screen.findByRole("heading", { name: "Our own model" })).closest("section")!;
-    expect(within(card).getByText("Not ready")).toBeTruthy();
-    expect(within(card).getByText("2 of 5 done")).toBeTruthy();
-    expect(within(card).getByRole("link", { name: "Open keys" }).getAttribute("href")).toBe(
-      "/admin/ops/config?section=credentials&credential=gemini_api_key",
-    );
-  });
-
-  it("shows the prompt size the cost floor adds our model at, and where it came from", async () => {
-    renderAdminPage(<VoicesPage />, routes({ [`GET ${OPS_OWN_MODEL_PATH}`]: OWN_MODEL_ON }));
-    const card = (await screen.findByRole("heading", { name: "Our own model" })).closest("section")!;
-    expect(
-      within(card).getByText(
-        /Cost floor: gemini-2\.5-flash-lite adds ₹0\.3640\/min at 6,150 prompt tokens: the largest of 2 live agents/,
-      ),
-    ).toBeTruthy();
-  });
-
-  it("installs our key for one client behind a step-up confirmation", async () => {
-    const tenant = "7f0c2b1e-0000-4000-8000-000000000001";
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({ [`POST ${OPS_OWN_MODEL_ENABLE_PATH}`]: OWN_MODEL_ON }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Install our key for a client now" }));
-    const dialog = await screen.findByRole("dialog", { name: "Install our Google key for a client?" });
-    pickClient(dialog, "Sri Clinic");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Install" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.path === OPS_OWN_MODEL_ENABLE_PATH)).toBe(true),
-    );
-    const write = calls.find((c) => c.method === "POST" && c.path === OPS_OWN_MODEL_ENABLE_PATH)!;
-    expect(write.headers["X-Confirm-Action"]).toBe("enable_own_model_workspace");
-    expect(JSON.parse(write.body!)).toEqual({ tenant_id: tenant });
-  });
-
-  it("links each step to the panel or setting that fixes it (D-839)", async () => {
-    renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`GET ${OPS_OWN_MODEL_PATH}`]: {
-          ...OWN_MODEL_OFF,
-          default_offerable: false,
-          default_reason: "Google limits who may call this model",
-          default_fix: "default",
-        },
-      }),
-    );
-    const card = (await screen.findByRole("heading", { name: "Our own model" })).closest("section")!;
-    // A model no price can make answer is fixed by choosing another, not in the prices.
-    expect(within(card).getByText("Choose a model our key can run")).toBeTruthy();
-    expect(within(card).getByRole("link", { name: "Choose the model" }).getAttribute("href")).toBe(
-      "/admin/ops/config?section=voice-engine&setting=thinnest_own_model_default",
-    );
-    expect(within(card).getByRole("link", { name: "Open attestation" }).getAttribute("href")).toBe(
-      "/admin/ops/config?section=language-models&panel=in_call_data_use",
-    );
-  });
-
-  it("lists a client whose set-up failed as not on our key yet, with a retry naming it", async () => {
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`GET ${OPS_OWN_MODEL_PATH}`]: {
-          ...OWN_MODEL_ON,
-          pending_workspaces: [
-            { tenant_id: "7f0c2b1e-0000-4000-8000-000000000001", tenant_name: "Sri Clinic", error_code: "engine_unreachable" },
-          ],
-        },
-        [`POST ${OPS_OWN_MODEL_ENABLE_PATH}`]: OWN_MODEL_ON,
-      }),
-    );
-    const card = (await screen.findByRole("heading", { name: "Our own model" })).closest("section")!;
-    expect(within(card).getByText(/Not on our key yet/)).toBeTruthy();
-    expect(within(card).getByText(/last error engine_unreachable/)).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
-    const dialog = await screen.findByRole("dialog", { name: "Install our Google key for a client?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Install" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.path === OPS_OWN_MODEL_ENABLE_PATH)).toBe(true),
-    );
-    const write = calls.find((c) => c.method === "POST" && c.path === OPS_OWN_MODEL_ENABLE_PATH)!;
-    expect(JSON.parse(write.body!)).toEqual({ tenant_id: "7f0c2b1e-0000-4000-8000-000000000001" });
-  });
-
-  it("shows the fleet's cache share beside the cost floor", async () => {
-    renderAdminPage(<VoicesPage />, routes({ [`GET ${OPS_OWN_MODEL_PATH}`]: OWN_MODEL_ON }));
-    const card = (await screen.findByRole("heading", { name: "Our own model" })).closest("section")!;
-    expect(within(card).getByText(/Cache share: 62% cached of input over 20 calls in 30 days/)).toBeTruthy();
-  });
-});
-describe("cloning a voice", () => {
-  async function openClone(): Promise<HTMLElement> {
-    fireEvent.click(await screen.findByRole("button", { name: "Clone a voice" }));
-    return screen.findByRole("dialog", { name: "Clone a voice" });
-  }
-
-  function fill(dialog: HTMLElement) {
-    const sample = new File([new Uint8Array([1, 2, 3])], "me.wav", { type: "audio/wav" });
-    fireEvent.change(within(dialog).getByLabelText(/^Recording/), { target: { files: [sample] } });
-    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Ravi" } });
-  }
-
-  it("cannot be sent until both promises are ticked", async () => {
-    renderAdminPage(<VoicesPage />, routes());
-    const dialog = await openClone();
-    fill(dialog);
-    const submit = screen.getByRole("button", { name: "Clone this voice" }) as HTMLButtonElement;
-    expect(submit.disabled).toBe(true);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /The voice in this recording is mine/ }));
-    expect(submit.disabled).toBe(true);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /will not be used to pretend/ }));
-    expect(submit.disabled).toBe(false);
-  });
-
-  it("sends the recording, the facts, both consents and the step-up confirmation", async () => {
-    xhrAnswer = {
-      status: 201,
-      body: { voice: CLONE, usable_on_agents: true, next_step: "Listen to Ravi, then enable it." },
-    };
-    renderAdminPage(<VoicesPage />, routes());
-    const dialog = await openClone();
-    fill(dialog);
-    fireEvent.change(within(dialog).getByLabelText(/^Description/), { target: { value: "Warm" } });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /The voice in this recording is mine/ }));
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /will not be used to pretend/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Clone this voice" }));
-
-    expect(await screen.findByText("Listen to Ravi, then enable it.")).toBeTruthy();
-    const sent = xhrCalls[0]!;
-    expect(sent.url).toContain(OPS_CLONES_PATH);
-    expect(sent.headers["X-Confirm-Action"]).toBe("clone_voice");
-    expect(sent.form.get("name")).toBe("Ravi");
-    expect(sent.form.get("consent_own_voice")).toBe("true");
-    expect(sent.form.get("consent_no_impersonation")).toBe("true");
-  });
-
-  it("opens the code prompt when the server asks for a fresh second factor", async () => {
-    xhrAnswer = {
-      status: 403,
-      body: {
-        type: "urn:calevate:auth/reauthentication_required",
-        title: "Confirm it is still you",
-        detail: "This action needs a recent second factor.",
-        kind: "auth",
-      },
-    };
-    // The console's layout mounts the code prompt; the gated upload opens it and waits.
-    renderAdminPage(
-      <>
-        <StepUpPrompt />
-        <VoicesPage />
-      </>,
-      routes(),
-    );
-    const dialog = await openClone();
-    fill(dialog);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /The voice in this recording is mine/ }));
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /will not be used to pretend/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Clone this voice" }));
-
-    expect(await screen.findByRole("alertdialog")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /email me a code/i })).toBeTruthy();
+    expect(screen.getByText("2 of 4 done")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
+    expect(screen.queryByRole("button", { name: "List the voices" })).toBeNull();
   });
 });
 

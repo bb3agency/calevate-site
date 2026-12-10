@@ -485,7 +485,7 @@ export function agentRow(over: Partial<Agent> = {}): Agent {
     first_words: "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
     truthful_answer_rule:
       "Whatever these settings say, the agent always answers honestly when a caller asks.",
-    engine: "thinnest",
+    engine: "bolna",
     published: true,
     inbound_number_count: 1,
     extraction_fields: [],
@@ -788,14 +788,14 @@ export function adminOverviewSummaryReads(tenantId: string) {
 
 /**
  * The reads behind the overview's assistant facts (`accountFacts.ts`): KYC and pledge,
- * readiness, workspace, trial and the business profile. Left unanswered — the facts then
+ * readiness, numbers, trial and the business profile. Left unanswered — the facts then
  * say "still loading", and no file that spreads this in is about them.
  */
 export function adminAccountFactReads(tenantId: string) {
   return {
     [`/v1/admin/tenants/${tenantId}/kyc`]: noReply(),
     [`/v1/admin/tenants/${tenantId}/readiness`]: noReply(),
-    [`/v1/admin/engine-workspaces/tenants/${tenantId}`]: noReply(),
+    [`/v1/admin/numbers/tenants/${tenantId}`]: noReply(),
     [`/v1/admin/tenants/${tenantId}/trial`]: noReply(),
     [`/v1/admin/tenants/${tenantId}/business-profile`]: noReply(),
     // The Overview usage card and its assistant facts (`UsagePanel`): the month spend read.
@@ -923,21 +923,6 @@ export function callLinesRoute(tenantId: string) {
       max_lines: 50,
       paid_default: 2,
       trial_default: 1,
-    },
-  };
-}
-
-/** A client's calling setups on the console default, keyed by its route. */
-export function agentAllowanceRoute(tenantId: string) {
-  return {
-    [`/v1/admin/engine-workspaces/tenants/${tenantId}/agent-allowance`]: {
-      limit: 2,
-      agent_allowance: null,
-      default: 2,
-      in_use: null,
-      settable: false,
-      min_allowance: 1,
-      max_allowance: 1000,
     },
   };
 }

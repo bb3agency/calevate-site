@@ -255,7 +255,7 @@ describe("the client's new number", () => {
     const { container } = await renderClientPage(<PhoneNumberPage />, phone(task));
     expect(await screen.findByText(says)).toBeTruthy();
     // White label (D-679).
-    expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna|ThinnestAI/);
+    expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna/);
     await expectNoA11yViolations(container, _what);
   });
 

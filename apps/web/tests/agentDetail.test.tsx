@@ -150,7 +150,7 @@ function agent(over: Partial<Agent> = {}): Agent {
     first_words: "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
     truthful_answer_rule:
       "Whatever these settings say, the agent always answers honestly when a caller asks.",
-    engine: "thinnest",
+    engine: "bolna",
     published: true,
     inbound_number_count: 1,
     extraction_fields: [],
@@ -1091,50 +1091,6 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
 
     await screen.findByText("Remembering callers");
     expect(container.textContent).not.toContain("Caller memory is paused");
-  });
-
-  it("says what a returning person hears when an agent that places calls remembers them (W3.16)", async () => {
-    openSection("settings");
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/agents/agent-1": agent({
-          direction: "outbound",
-          caller_memory_enabled: true,
-          caller_memory_recaps: true,
-        }),
-      }),
-    );
-    expect(await screen.findByText("Calling someone again, it recaps your last talk after hello.")).toBeTruthy();
-  });
-
-  it("promises no recap where calls bring an earlier talk up only when the person does", async () => {
-    // Engines told the earlier calls by us, not keeping them, never open a placed call on them.
-    openSection("settings");
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        "/v1/agents/agent-1": agent({
-          direction: "outbound",
-          caller_memory_enabled: true,
-          caller_memory_recaps: false,
-        }),
-      }),
-    );
-    await screen.findByText("Remembering callers");
-    expect(container.textContent).not.toContain("Calling someone again");
-    expect(container.textContent).not.toContain("When it calls someone");
-  });
-
-  it("says nothing of a placed call's recap on an agent that only answers, or with memory off", async () => {
-    openSection("settings");
-    const { container } = await renderClientPage(
-      page,
-      routes({ "/v1/agents/agent-1": agent({ direction: "inbound", caller_memory_enabled: true }) }),
-    );
-    await screen.findByText("Remembering callers");
-    expect(container.textContent).not.toContain("Calling someone again");
-    expect(container.textContent).not.toContain("When it calls someone");
   });
 
   it("shows the account's two notices and one button to change them for all calls", async () => {

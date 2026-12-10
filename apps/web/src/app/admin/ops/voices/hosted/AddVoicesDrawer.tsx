@@ -34,14 +34,7 @@ type Outcome = { added: string[]; failed: { voiceId: string; label: string }[] }
  * sell can be added; the rest are counted, not listed, so the list is the choice. A voice
  * arrives switched off, so adding never reaches a client.
  */
-export function AddVoicesDrawer({
-  ownKeys,
-  onClose,
-}: {
-  /** Calls run on our own keys, so the list is read straight from the voice providers. */
-  ownKeys: boolean;
-  onClose: () => void;
-}) {
+export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
   const everything = useHostedVoices(true, "all");
   const add = useAddHostedVoice();
   // Each voice is its own request; the per-voice refusal is printed in the outcome below,
@@ -208,12 +201,8 @@ export function AddVoicesDrawer({
                   <FoundVoice voice={found} checked={selected.has(found.voice_id)} onToggle={() => toggle(found.voice_id)} />
                 ) : (
                   <p className="text-body text-ink-muted" role="status">
-                    {/* 10 minutes per key: VENDOR-STATED, ThinnestAI's email of 25 Oct 2026
-                        (docs/vendor/thinnest-replies-2026-10-12.md §35); the docs give no figure. */}
-                    This voice isn&rsquo;t in the last list we read.{" "}
-                    {ownKeys
-                      ? "Refresh the voices, then look again."
-                      : "ThinnestAI keeps the list of our Cartesia voices for about 10 minutes, so a voice cloned just now can be missing from it: refresh the voices again after that."}
+                    This voice isn&rsquo;t in the last list we read. Refresh the voices, then look
+                    again.
                   </p>
                 ))}
               <p className={FIELD_HINT}>Searched in the platform&rsquo;s last list. A voice must be on it to be added here.</p>

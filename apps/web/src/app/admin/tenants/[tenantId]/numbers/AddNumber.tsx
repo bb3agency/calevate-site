@@ -46,16 +46,12 @@ import { configHref } from "@/app/admin/ops/config/configSections";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { firstPeriodPhrase } from "./firstPeriod";
-import { RecordTypedNumber } from "./RecordTypedNumber";
 
 type Direction = "inbound" | "outbound" | "both";
 type Way = "held" | "new";
 
 /** What the server's number search takes. */
 const PATTERN_MAX = 8;
-
-/** The account of a platform that rents numbers in each client's own workspace. */
-export const CLIENT_WORKSPACE = "workspace";
 
 const DIRECTIONS: { value: Direction; label: string }[] = [
   { value: "both", label: "Incoming and outgoing calls" },
@@ -67,7 +63,6 @@ export function AddNumberDrawer({
   tenantId,
   clientName,
   accounts,
-  workspacePlatform,
   startOn,
   canWrite,
   onClose,
@@ -75,17 +70,15 @@ export function AddNumberDrawer({
   tenantId: string;
   clientName: string;
   accounts: NumberAccount[];
-  /** The platform whose numbers live in the client's own workspace, when that is the one in use. */
-  workspacePlatform: string | null;
   /** The account to open on (`?add=`), when the address names one. */
   startOn: string | null;
   canWrite: boolean;
   onClose: () => void;
 }) {
-  const places = [
-    ...(workspacePlatform === null ? [] : [{ value: CLIENT_WORKSPACE, label: workspacePlatform }]),
-    ...accounts.map((account) => ({ value: account.engine as string, label: sentence(account.label) })),
-  ];
+  const places = accounts.map((account) => ({
+    value: account.engine as string,
+    label: sentence(account.label),
+  }));
   const asked = places.find((place) => place.value === startOn)?.value;
   const [picked, setPicked] = useState<string | null>(null);
   const place = picked ?? asked ?? places[0]?.value ?? "";
@@ -105,14 +98,6 @@ export function AddNumberDrawer({
         )}
         {places.length > 1 && (
           <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPicked} fill />
-        )}
-        {place === CLIENT_WORKSPACE && workspacePlatform !== null && (
-          <RecordTypedNumber
-            tenantId={tenantId}
-            platform={workspacePlatform}
-            canWrite={canWrite}
-            onDone={onClose}
-          />
         )}
         {account && (
           <FromAccount

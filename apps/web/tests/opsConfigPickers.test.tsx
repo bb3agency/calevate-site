@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ConfigForm } from "@/app/admin/ops/config/ConfigForm";
 import {
   OPS_CONFIG_PATH,
-  THINNEST_WORKSPACE_SOURCE_PATH,
   type ConfigField,
 } from "@/lib/api/opsConfig";
 
@@ -53,21 +52,6 @@ const trialField = field({
   ...placed("calling-limits", "trial", "Shared trial number"),
 });
 
-const workspaceField = field({
-  key: "thinnest_developer_workspace_id",
-  env_var: "THINNEST_DEVELOPER_WORKSPACE_ID",
-  kind: "string",
-  nullable: true,
-  value: null,
-  default: null,
-  control: control("entity_picker", {
-    source: "thinnest_workspace",
-    risk: "high",
-    risk_reason: "Decides which workspace is ours.",
-  }),
-  ...placed("voice-engine", "thinnest", "ThinnestAI developer workspace"),
-});
-
 const secondsField = field({
   key: "trial_call_max_seconds",
   env_var: "TRIAL_CALL_MAX_SECONDS",
@@ -95,7 +79,7 @@ function putBody(calls: ApiCall[]): unknown {
   return JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}");
 }
 
-describe("the shared trial number is picked from what ThinnestAI holds", () => {
+describe("the shared trial number is picked from what our account holds", () => {
   const candidates = {
     current: null,
     current_held: null,
@@ -154,54 +138,20 @@ describe("the shared trial number is picked from what ThinnestAI holds", () => {
     );
   });
 
-  it("says when ThinnestAI cannot be read, with a retry and no box to type into", async () => {
+  it("says when the voice platform cannot be read, with a retry and no box to type into", async () => {
     renderForm(trialField, {
       [TRIAL_PATH]: problem(502, {
         kind: "dependency",
         title: "Voice engine unavailable",
-        detail: "ThinnestAI did not answer.",
+        detail: "Bolna did not answer.",
         retryable: true,
       }),
     });
 
-    await screen.findByText("ThinnestAI did not answer.");
+    await screen.findByText("Bolna did not answer.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: /New value/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
-  });
-});
-
-describe("the developer workspace is read, not typed", () => {
-  it("offers the workspace our key belongs to and asks for it to be typed back", async () => {
-    const { calls, onWritten } = renderForm(workspaceField, {
-      [THINNEST_WORKSPACE_SOURCE_PATH]: {
-        workspace_id: "org_calevate",
-        name: "Calevate",
-        matches_setting: false,
-      },
-      [`PUT ${OPS_CONFIG_PATH}/thinnest_developer_workspace_id`]: {
-        key: "thinnest_developer_workspace_id",
-        previous: null,
-        field: { ...workspaceField, value: "org_calevate", source: "db" },
-        config_version: 2,
-        recorded: true,
-        etag: '"4"',
-      },
-    });
-
-    fireEvent.click(await screen.findByRole("radio", { name: /Use this workspace: Calevate/ }));
-    giveReason();
-    const save = screen.getByRole("button", { name: "Save change" }) as HTMLButtonElement;
-    // High risk: held until the new value is typed back.
-    expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByPlaceholderText("org_calevate"), {
-      target: { value: "org_calevate" },
-    });
-    expect(save.disabled).toBe(false);
-    fireEvent.click(save);
-
-    await waitFor(() => expect(onWritten).toHaveBeenCalled());
-    expect(putBody(calls)).toEqual({ value: "org_calevate", reason: "Planned change" });
   });
 });
 
@@ -249,13 +199,13 @@ describe("the drawer checks what is typed", () => {
 
   it("echoes a milliseconds setting to the half second, not rounded to a whole one", () => {
     const fillerDelay = field({
-      key: "thinnest_thinking_delay_ms",
-      env_var: "THINNEST_THINKING_DELAY_MS",
+      key: "call_thinking_delay_ms",
+      env_var: "CALL_THINKING_DELAY_MS",
       kind: "integer",
       value: 3000,
       default: 3500,
       control: control("duration", { unit: "milliseconds", minimum: "200", maximum: "5000", step: "1" }),
-      ...placed("voice-engine", "thinnest", "Filler delay"),
+      ...placed("voice-engine", "call", "Filler delay"),
     });
     renderForm(fillerDelay, {});
 

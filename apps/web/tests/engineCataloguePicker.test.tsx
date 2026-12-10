@@ -1,9 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { useQuery } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientEngineVoices, EngineModelList } from "@/components/engineCatalogueList";
-import { apiRequest } from "@/lib/api/client";
+import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import { ENGINE_CATALOGUE_PATH, type EngineCatalogue } from "@/lib/api/engineCatalogue";
 import { useClientSession } from "@/lib/api/session";
 import { CLIENT_PREVIEW_PATH, previewUrl } from "@/lib/api/voicePreview";
@@ -15,8 +13,7 @@ import { NOT_ON_TRIAL, problem, renderClientPage } from "./harness";
 /*
  * The client's own picker for the voices an operator added and enabled (D-678, D-687): the
  * voices are grouped by rung, the saved choice is pre-selected and marked in use, an entry
- * the server marks unavailable cannot be picked, a Studio voice and a model that cannot run
- * beside it block each other with a reason, each voice can be previewed before choosing,
+ * the server marks unavailable cannot be picked, each voice can be previewed before choosing,
  * only the field that moved is sent, and a refusal arrives in the server's own words.
  */
 
@@ -169,21 +166,6 @@ describe("the platform voice picker", () => {
 
     await screen.findByRole("radio", { name: /Anjali/ });
     expect(screen.queryByRole("group", { name: "Studio voices" })).toBeNull();
-  });
-
-  it("disables Studio voices while the chosen model cannot run with one, and says why", async () => {
-    await renderClientPage(<Picker />, {
-      [ENGINE_CATALOGUE_PATH]: CATALOGUE,
-      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, engine_model_id: "m_rich" }),
-    });
-
-    const meera = (await screen.findByRole("radio", { name: /Meera/ })) as HTMLInputElement;
-    await waitFor(() => expect(meera.disabled).toBe(true));
-    expect(meera.closest("div")?.textContent).toContain("Not available with the model this agent runs on");
-    expect(meera.closest("div")?.textContent).not.toContain("Rich");
-    // A client is never shown the models themselves (D-679).
-    expect(screen.queryByRole("radio", { name: /^Rich/ })).toBeNull();
-    expect(screen.queryByRole("radio", { name: /^Standard/ })).toBeNull();
   });
 
   it("puts the server's refusal on screen", async () => {
@@ -379,70 +361,6 @@ describe("the price of a minute on each voice (PLAN 2026-11-28 §7)", () => {
       "/v1/billing/wallet/lots": { lots: [LOT], tiers: [], overdraft_inr: "0.0000" },
     });
     await screen.findByRole("group", { name: "Studio voices" });
-    expect(container.textContent).not.toMatch(/sarvam|cartesia|thinnest|elevenlabs/i);
-  });
-});
-
-describe("the platform voice picker on an account running its own keys", () => {
-  it("is locked with the server's reason", async () => {
-    const note =
-      "This account's voice platform runs on the account's own speech, model and voice keys, so the voice and the language model are set once for the whole account and cannot be chosen per agent.";
-    await renderClientPage(<Picker />, {
-      [ENGINE_CATALOGUE_PATH]: { ...CATALOGUE, choosable: false, choice_note: note },
-      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT }),
-    });
-
-    await screen.findByText(note);
-    for (const radio of screen.getAllByRole("radio")) {
-      expect((radio as HTMLInputElement).disabled).toBe(true);
-    }
-    // Nothing can be picked, so no save is ever offered.
-    expect(screen.queryByRole("button", { name: "Use this voice" })).toBeNull();
-  });
-});
-
-describe("the platform model list, for an operator", () => {
-  function Models({ voiceId }: { voiceId: string | null }) {
-    const session = useClientSession();
-    const catalogue = useQuery({
-      queryKey: ["engine-catalogue", "test"],
-      queryFn: () => apiRequest<EngineCatalogue>(session, ENGINE_CATALOGUE_PATH),
-    });
-    return <EngineModelList catalogue={catalogue} voiceId={voiceId} modelId={null} />;
-  }
-
-  it("lists every model on a Clear voice, each with its maker's mark or a monogram", async () => {
-    const { container } = await renderClientPage(<Models voiceId="engine:3b7e" />, {
-      [ENGINE_CATALOGUE_PATH]: {
-        ...CATALOGUE,
-        models: [
-          ...CATALOGUE.models,
-          { ...CATALOGUE.models[0], model_id: "m_gpt", label: "GPT-5 Nano", price_band: "none", latency_ms: 915 },
-        ],
-      },
-    });
-
-    await screen.findByText("GPT-5 Nano");
-    expect(screen.getByText("Rich")).toBeTruthy();
-    expect(screen.queryByText(/More models are available/)).toBeNull();
-    const makers = [...container.querySelectorAll("[data-model-maker]")].map((n) =>
-      n.getAttribute("data-model-maker"),
-    );
-    expect(makers).toContain("OpenAI");
-    expect(makers).toContain("unknown");
-    expect(container.textContent).toContain("No extra charge · replies in about 915 ms");
-    expect(container.textContent).toContain("Not checked yet");
-  });
-
-  it("lists only the models a Studio voice can run with, and says more exist, quietly", async () => {
-    const { container } = await renderClientPage(<Models voiceId="byok:meera" />, {
-      [ENGINE_CATALOGUE_PATH]: CATALOGUE,
-    });
-
-    await screen.findByText("Standard");
-    expect(screen.queryByText("Rich")).toBeNull();
-    expect(screen.getByText(/More models are available with a Clear voice/)).toBeTruthy();
-    expect(container.textContent).not.toMatch(/cannot be used/i);
-    expect(container.querySelector(".text-warn")).toBeNull();
+    expect(container.textContent).not.toMatch(/sarvam|cartesia|bolna|elevenlabs/i);
   });
 });

@@ -60,14 +60,12 @@ export type SpeakingRateByProvider = components["schemas"]["SpeakingRateByProvid
 /**
  * The vendor, named — this is the admin console, and the invoice has a vendor on it.
  *
- * Read off the provider each usage row carries, so the name follows the data: `sarvam` and
- * `gnani` rows are append-only history from before ThinnestAI hosted the call, `thinnest`
- * rows are minutes ThinnestAI hosted (D-687).
+ * Read off the provider each usage row carries, so the name follows the data; an append-only
+ * row of a retired vendor prints its provider id as stored.
  */
 export function vendorName(provider: string): string {
   if (provider === "sarvam") return "Sarvam";
   if (provider === "cartesia") return "Cartesia";
   if (provider === "gnani") return "Gnani";
-  if (provider === "thinnest") return "ThinnestAI";
   return provider;
 }

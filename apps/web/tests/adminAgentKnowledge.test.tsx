@@ -60,7 +60,7 @@ describe("an agent's knowledge, for an operator", () => {
     expect(await screen.findByRole("region", { name: "Inbound line: Appointments" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Campaign: Rabi follow-up" })).toBeTruthy();
     expect(screen.getAllByText("Menu")).toHaveLength(2);
-    expect(screen.getByText("Missing on ThinnestAI")).toBeTruthy();
+    expect(screen.getByText("Missing on the platform")).toBeTruthy();
     expect(screen.getByText(/could not read that page/)).toBeTruthy();
     expect(screen.getByText("Document doc_9@org_a")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);

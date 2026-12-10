@@ -24,8 +24,7 @@
  *
  * The list is the screen: each row is where an operator says who answers a number, and a
  * number nobody answers says so on its own row. Adding a number is the header's action and
- * opens in a drawer (`AddNumber`). Renting one in the client's own workspace happens on the
- * voice platform's panel (`EngineNumbersPanel`).
+ * opens in a drawer (`AddNumber`).
  *
  * ## Two things this screen must not get wrong
  *
@@ -57,7 +56,6 @@ import { useTenant, useTenantAgents } from "@/lib/api/admin";
 import {
   useNumberAccounts,
   useReleaseNumber,
-  useTenantEngineNumbers,
   useTenantNumberCosts,
   type TenantNumberCost,
 } from "@/lib/api/numbers";
@@ -65,12 +63,9 @@ import {
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { AddNumberDrawer } from "./AddNumber";
-import { AgentAllowancePanel } from "./AgentAllowancePanel";
 import { CallLinesPanel } from "./CallLinesPanel";
-import { EngineNumbersPanel } from "./EngineNumbersPanel";
 import { ForwardingCard } from "./ForwardingCard";
 import { NumberRow } from "./NumberRow";
-import { WorkspacePanel } from "./WorkspacePanel";
 
 export function NumbersScreen({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId);
@@ -80,10 +75,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
   const agents = useTenantAgents(tenant.data ? tenant.data.slug : "");
   const write = useAdminAccess("admin:tenants", "record, attach or release a number");
 
-  // Numbers rented in the client's own workspace, where the voice platform in use works that
-  // way; and our own accounts, which hold every client's numbers on the platforms that do not.
-  const engineNumbers = useTenantEngineNumbers(tenantId);
-  const engineHeld = engineNumbers.data?.managed_in_engine_console === true;
+  // Our own accounts, which hold every client's numbers.
   const accounts = useNumberAccounts();
 
   const release = useReleaseNumber(tenantId);
@@ -98,8 +90,8 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
     <button
       type="button"
       className={PRIMARY_BUTTON}
-      // The drawer's whole content is what these two reads say.
-      disabled={!write.allowed || !accounts.data || !engineNumbers.data}
+      // The drawer's whole content is what this read says.
+      disabled={!write.allowed || !accounts.data}
       onClick={() => setAdding(true)}
     >
       <Plus aria-hidden className="h-4 w-4" />
@@ -120,29 +112,10 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
         <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
       )}
 
-      {/* Only on a voice platform that rents and attaches numbers in its own console;
-          renders nothing otherwise. */}
-      <EngineNumbersPanel tenantId={tenantId} canWrite={write.allowed} />
-
       {/* The client's existing published number and its forwarding findings (D-746). */}
       <ForwardingCard tenantId={tenantId} />
 
-      {/* The client's own ThinnestAI workspace (D-693). Only an engine that rents numbers in
-          its own console has per-client workspaces, so nothing is asked elsewhere. */}
-      {engineHeld && (
-        <WorkspacePanel
-          tenantId={tenantId}
-          canWrite={write.allowed}
-          agents={engineNumbers.data?.agents}
-        />
-      )}
-
-      {/* How many calling setups that workspace may hold: the console default unless
-          ThinnestAI raised it for this client. */}
-      {engineHeld && <AgentAllowancePanel tenantId={tenantId} canWrite={write.allowed} />}
-
-      {/* How many calls this client may have at once (F7): its own workspace is capped at it,
-          and a free trial's calls are counted by the dial gate. */}
+      {/* How many calls this client may have at once (F7), counted by the dial gate. */}
       <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
 
       {held.error ? (
@@ -174,12 +147,11 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
         </ul>
       )}
 
-      {adding && accounts.data && engineNumbers.data && (
+      {adding && accounts.data && (
         <AddNumberDrawer
           tenantId={tenantId}
           clientName={tenant.data?.name ?? "this client"}
           accounts={accounts.data}
-          workspacePlatform={engineHeld ? (engineNumbers.data.platform ?? "The voice platform") : null}
           startOn={addOn}
           canWrite={write.allowed}
           onClose={() => setAdding(false)}

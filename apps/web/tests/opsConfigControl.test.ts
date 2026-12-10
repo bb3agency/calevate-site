@@ -53,12 +53,12 @@ const seconds = field({
   control: control("duration", { unit: "seconds", minimum: "60", maximum: "1200", step: "1" }),
 });
 const yesNo = field({ key: "healer_enabled", kind: "boolean", value: true, default: true, control: control("switch") });
-const plan = field({
-  key: "thinnest_customer_plan",
+const carrier = field({
+  key: "bolna_telephony_provider",
   kind: "enum",
-  value: "payg",
-  default: "payg",
-  options: [option("payg", "Pay as you go"), option("pro", "Pro", { hint: "Up to 100 client workspaces." })],
+  value: "plivo",
+  default: "plivo",
+  options: [option("plivo", "Plivo"), option("exotel", "Exotel", { hint: "Calls through our Exotel account." })],
   control: control("select"),
 });
 const share = field({
@@ -112,7 +112,7 @@ describe("showing a value", () => {
     expect(displayValue(field(), "4.00")).toBe("₹4.00 per minute");
     expect(displayValue(seconds, 180)).toBe("3 minutes");
     expect(displayValue(yesNo, false)).toBe("Off");
-    expect(displayValue(plan, "payg")).toBe("Pay as you go");
+    expect(displayValue(carrier, "plivo")).toBe("Plivo");
     expect(displayValue(share, 0.3)).toBe("30%");
     expect(displayValue(trialNumber, "+918041234567")).toBe("+91 80412 34567");
     expect(displayValue(trialNumber, null)).toBe("Not set");
@@ -167,7 +167,7 @@ describe("showing a value", () => {
   });
 
   it("labels an option with its provider and the default, never the raw id alone", () => {
-    expect(optionText(plan, plan.options[0])).toBe("Pay as you go · default");
+    expect(optionText(carrier, carrier.options[0])).toBe("Plivo · default");
     const model = option("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite", {
       provider: "google",
       unavailable_reason: "no key",
@@ -244,7 +244,7 @@ describe("the confirmation phrase", () => {
   it("is the value about to apply, so it changes with every change", () => {
     expect(confirmPhrase(field(), "7.25")).toBe("7.25");
     expect(confirmPhrase(yesNo, false)).toBe("Off");
-    expect(confirmPhrase(plan, "pro")).toBe("Pro");
+    expect(confirmPhrase(carrier, "exotel")).toBe("Exotel");
     expect(confirmPhrase(trialNumber, null)).toBe("Not set");
   });
 });

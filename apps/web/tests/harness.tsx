@@ -272,7 +272,7 @@ export const CALLING_NUMBERS_NOT_APPLICABLE = {
 
 /** `GET /v1/ops/engine-health` on an ordinary day. */
 export const ENGINE_ANSWERING = {
-  engine: "thinnest",
+  engine: "bolna",
   held: false,
   held_since: null,
   hold_after_dial_failures: 2,

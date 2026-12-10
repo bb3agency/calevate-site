@@ -168,7 +168,7 @@ describe("what the page offers", () => {
     expect(text).toContain("Your number is registered to your business, not to us.");
     expect(text).not.toContain("our own telephony account");
     expect(text).not.toContain("account manager");
-    for (const provider of ["Plivo", "Exotel", "Thinnest"]) {
+    for (const provider of ["Plivo", "Exotel", "Bolna"]) {
       expect(text).not.toContain(provider);
     }
     expect(text).not.toContain("subscriber of record");

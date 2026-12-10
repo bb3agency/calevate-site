@@ -363,7 +363,7 @@ export function serverFieldMessage(
 
 /**
  * What a `high`-risk change asks the operator to type: the value being put in force, as
- * they read it ("Off", "ThinnestAI", "7.25"). It changes with every change, so it cannot
+ * they read it ("Off", "Bolna", "7.25"). It changes with every change, so it cannot
  * become muscle memory, and typing it is a second look at exactly what is about to apply.
  * A long value (an address) asks for the setting's name instead.
  */

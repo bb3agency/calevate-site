@@ -129,7 +129,7 @@ const ENGINE_CATALOGUE: EngineCatalogue = {
       call_capable: false,
       plan_allows: false,
       offerable: false,
-      reason: "ThinnestAI lists this model as too slow to answer a phone call.",
+      reason: "This model is too slow to answer a phone call.",
       usable_with_studio_voice: true,
       band_disagrees: false,
     },

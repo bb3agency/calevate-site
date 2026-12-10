@@ -8,7 +8,6 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AuditChainPanel } from "./AuditChainPanel";
-import { BusinessDetailsPanel } from "./BusinessDetailsPanel";
 import { EngineDriftPanel } from "./EngineDriftPanel";
 import { EngineHealthPanel } from "./EngineHealthPanel";
 import { KnowledgeDriftPanel } from "./KnowledgeDriftPanel";
@@ -19,7 +18,6 @@ import { OutboxReplayPanel } from "./OutboxReplayPanel";
 import { TmRegistrationPanel } from "./TmRegistrationPanel";
 import { UnknownStatePanel } from "./UnknownStatePanel";
 import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
-import { WorkspacesSummaryPanel } from "./WorkspacesSummaryPanel";
 import { opsAccess } from "./opsAccess";
 import {
   deadLetterState,
@@ -347,18 +345,6 @@ export function OpsSurface() {
             <KnowledgeDriftPanel drift={kbDrift} />
           </div>
         </Section>
-      </div>
-
-      {/* Every client's own customer workspace against the plan (D-693). Renders nothing
-          on an engine without per-client workspaces. */}
-      <div id="workspaces" className="scroll-mt-4">
-        <WorkspacesSummaryPanel access={mayRecover} />
-      </div>
-
-      {/* The PLATFORM account's number application, read live (D-691). Renders nothing
-          where numbers are not the platform's. */}
-      <div id="business-details" className="scroll-mt-4">
-        <BusinessDetailsPanel />
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ import type { EngineSwitch, ClientsToMove, SwitchPreview } from "@/lib/api/engin
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const AGENT = "22222222-2222-4222-8222-222222222222";
 
-/** The engine in use down, a paused switch with one agent not moved, one engine ready. */
+/** The engine in use down, a paused switch from our own loop with one agent not moved, and
+ *  our own loop not ready to go back to (`PIPECAT_READY` is the same with it ready). */
 export const ENGINE_SWITCH: EngineSwitch = {
   selected: "bolna",
   engines: [
@@ -18,17 +19,6 @@ export const ENGINE_SWITCH: EngineSwitch = {
       left_behind: 0,
       held: true,
       held_since: "2026-12-02T10:00:00Z",
-    },
-    {
-      engine: "thinnest",
-      label: "ThinnestAI",
-      selected: false,
-      ready: true,
-      checks: [],
-      agents: 1,
-      left_behind: 2,
-      held: false,
-      held_since: null,
     },
     {
       engine: "pipecat",
@@ -70,16 +60,16 @@ export const ENGINE_SWITCH: EngineSwitch = {
           gives_address: false,
         },
       ],
-      agents: 0,
-      left_behind: 0,
+      agents: 1,
+      left_behind: 2,
       held: false,
       held_since: null,
     },
   ],
   run: {
     id: "33333333-3333-4333-8333-333333333333",
-    from_engine: "thinnest",
-    from_label: "ThinnestAI",
+    from_engine: "pipecat",
+    from_label: "Our own call loop",
     to_engine: "bolna",
     to_label: "Bolna",
     status: "paused",
@@ -103,9 +93,19 @@ export const ENGINE_SWITCH: EngineSwitch = {
   },
 };
 
+/** `ENGINE_SWITCH` with our own loop set up, so it can be switched (back) to. */
+export const PIPECAT_READY: EngineSwitch = {
+  ...ENGINE_SWITCH,
+  engines: ENGINE_SWITCH.engines.map((engine) =>
+    engine.engine === "pipecat"
+      ? { ...engine, ready: true, checks: engine.checks.map((c) => ({ ...c, ok: true, missing: null })) }
+      : engine,
+  ),
+};
+
 export const SWITCH_PREVIEW: SwitchPreview = {
-  to: "thinnest",
-  to_label: "ThinnestAI",
+  to: "pipecat",
+  to_label: "Our own call loop",
   agents: [
     {
       tenant_id: TENANT,

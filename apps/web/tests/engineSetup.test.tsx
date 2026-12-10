@@ -244,7 +244,7 @@ describe("the engine set-up page", () => {
       ok: false,
       missing: "The price of Gemini 3.1 Flash-Lite is not recorded yet.",
       credentials: [],
-      settings: ["thinnest_own_model_default"],
+      settings: ["in_call_model_default"],
       panel: "model_price" as const,
       model: "gemini-3.1-flash-lite",
       gives_address: false,

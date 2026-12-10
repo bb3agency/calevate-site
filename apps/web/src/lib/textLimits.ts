@@ -14,9 +14,8 @@ export const BRIEF_MAX_CHARS = 4000;
 export const NOTE_MAX_CHARS = 4000;
 
 /**
- * An agent's name. The first-run screens' server bound is 60 and the voice platform shows 60
- * characters of a name (`engine/thinnest.NAME_MAX_CHARS`); the other agent routes accept more,
- * so every screen holds the one 60 rather than letting a name saved on one be refused on another.
+ * An agent's name. The first-run screens' server bound is 60; the other agent routes accept
+ * more, so every screen holds the one 60 rather than letting a name saved on one be refused on another.
  */
 export const AGENT_NAME_MAX_CHARS = 60;
 
