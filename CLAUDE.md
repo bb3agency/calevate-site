@@ -166,8 +166,11 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
    `forbidden_modules` under `[tool.importlinter]` (named, not copied, so prose cannot drift
    from it).
 3. **voice-runtime discipline**: it receives the engine's webhooks and the phone carriers'
-   callbacks. Bolna and the carriers sign nothing, so `engine_intake.verify_source` checks the
-   secret in the address we gave them, and the call is read back before it is believed; our own
+   callbacks. Plivo signs every request it sends us (`X-Plivo-Signature-V3`, verified by
+   `carrier_routes._signed_by_plivo` with the account token the workers keep for it,
+   `reliability/carrier_signing`) and must carry our address secret as well; Bolna and Exotel
+   sign nothing, so `engine_intake.verify_source` and `carrier_routes._admit` check the secret in
+   the address we gave them, and the call is read back before it is believed. Our own
    loop signs what it reports. Handlers verify authenticity per engine (HMAC where the engine signs;
    an unsigned engine gets execution-id dedupe, payloads as hints, poller as truth — TRD §5),
    ack < 500ms, defer all real work to ARQ. No heavy imports, no synchronous LLM calls, no DB

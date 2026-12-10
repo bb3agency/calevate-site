@@ -65,9 +65,9 @@ async def _startup() -> AsyncIterator[None]:
     three services the same `env_file`, so `PLATFORM_KEK` was here and the unseal
     succeeded (it now blanks the key for this service, a second wall behind this one):
     the service whose guard says "the engine holds our keys, not this service" held
-    decrypted copies of the lot. It needs none of them — the only settings read on
-    this path are the engine source-IP allowlist, the selected engine and `app_env`, all
-    plain configuration — and the import hid from the boot graph because `_read_secrets`
+    decrypted copies of the lot. It needs one of them, Plivo's token, to check Plivo's
+    signature, and is handed that one alone, sealed under the intake key
+    (`reliability/carrier_signing`) — and the import hid from the boot graph because `_read_secrets`
     imports lazily, which is why the guard was green while the door stood open.
     `tests/voice_runtime_import_surface_test.py` §5 now measures the poll task itself.
     """

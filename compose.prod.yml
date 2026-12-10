@@ -194,10 +194,10 @@ services:
       # interpolated value would be resolved from the deploy shell and `.env`.
       PLATFORM_KEK: ""
       PLATFORM_KEK_RETIRED: ""
-      # `ENGINE_INTAKE_KEK` / `_RETIRED` are deliberately NOT blanked: this service opens
-      # ThinnestAI webhook signing secrets with them, checks Bolna's and the phone carriers'
-      # callbacks with them and signs each call our own loop takes, and they open nothing else
-      # (D-678, D-1097, `apps/api/reliability/engine_intake_keys.py`).
+      # `ENGINE_INTAKE_KEK` / `_RETIRED` are deliberately NOT blanked: this service checks
+      # Bolna's and the phone carriers' callbacks with them, opens the Plivo token the workers
+      # keep for it to check Plivo's own signature, and signs each call our own loop takes; they
+      # open nothing else (D-678, D-1097, `apps/api/reliability/engine_intake_keys.py`).
     ports: ["127.0.0.1:8100:8100"]
     depends_on:
       redis: {condition: service_healthy}

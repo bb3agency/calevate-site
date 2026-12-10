@@ -25,6 +25,16 @@ request.
 5. Nothing is set by hand for answering: we make one application in the account, point it at our answer
    address and attach each number to it. If somebody deletes or edits it, it is put right the next time a
    number is attached.
+6. **Plivo signs every request it sends us**, with the Auth Token (plivo.com/docs/voice/concepts/
+   signature-validation, read 10 Dec 2026). voice-runtime refuses a Plivo request without that signature
+   as well as one without our key. The workers hand it the token from step 3 within a minute
+   (`workers/carrier_signing`); until they have, every Plivo call is refused and
+   `carrier_signing_unavailable` pages. The signature covers the address exactly as Plivo was given it, so
+   **Webhook base URL** (`WEBHOOK_BASE_URL`) must be the scheme and host Plivo calls,
+   and nginx must pass the path and query through unchanged.
+7. **Changing the Auth Token.** Make the new token at Plivo, put it in as `plivo_auth_token` and save, wait
+   two minutes, then delete the old token at Plivo. While both are active Plivo signs with each, and the old
+   one is still accepted here for an hour after it is replaced, so no call is refused on the way.
 
 ## Exotel
 
@@ -110,7 +120,7 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 | What you see | Cause | Do |
 |---|---|---|
 | A call rings, is picked up, and there is silence | The carrier could not open the loop's address | Check **Address of our call loop** starts with `wss://` and the loop's `/healthz` answers. On Pipecat Cloud, check the name and that the agent is deployed in that region |
-| The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel) |
+| The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel). On Plivo the alarm's detail may instead say the request did not carry Plivo's signature: check `WEBHOOK_BASE_URL` (step 6), and that the token in the console is the account's current one. `carrier_signing_unavailable` means voice-runtime holds no token: step 6 |
 | Nothing is dialled; "not set up" names a key | A credential is missing for the carrier that holds the calling number, which may not be the one new numbers are rented on | Keys and secrets, then `/healthz/ready` |
 | Plivo ends a call with hang-up cause 2070, Violates Media Anchoring (4590 on SIP trunking; plivo.com/docs/voice/concepts/india-calling, read 10 Dec 2026) | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
 | Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
