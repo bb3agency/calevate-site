@@ -3313,6 +3313,8 @@ const CLIENT_SCREENS: Screen[] = [
       [`/v1/campaigns/${CAMPAIGN.id}/test-numbers`]: { numbers: ["+919876543210"] },
       // People: nobody left out of this campaign (W6.2).
       [`/v1/campaigns/${CAMPAIGN.id}/left-out`]: { people: [], total: 0 },
+      // Landlines on the list: none, so the landline row stays hidden.
+      [`/v1/campaigns/${CAMPAIGN.id}/landlines`]: { landlines: 0, checked: 0, total: 0, checking: false },
       "/v1/call-lines": { call_lines: 3, in_progress: 1, max_lines: 10, on_trial: false, being_applied: false },
       "/v1/campaigns/numbers": [],
       "/v1/kb/notes": {

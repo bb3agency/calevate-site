@@ -281,6 +281,8 @@ export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
     },
     // People: nobody left out of this campaign.
     [`/v1/campaigns/${id}/left-out`]: { people: [], total: 0 },
+    // Landlines on the list: none, so the landline row stays hidden.
+    [`/v1/campaigns/${id}/landlines`]: { landlines: 0, checked: 0, total: 0, checking: false },
     [`/v1/campaigns/${id}/settings`]: settingsFixture(),
     [`/v1/campaigns/${id}/notes`]: notesFixture(),
     [`/v1/campaigns/${id}/team-alert`]: jobTeamAlert("campaign", id),

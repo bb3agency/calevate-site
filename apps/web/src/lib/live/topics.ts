@@ -501,6 +501,8 @@ export const STATIC_FAMILIES: Record<string, string> = {
     "complaints the phone company forwards, written by a worker that announces nothing; re-read after a proof upload",
   "call-complaints": "complaints about the business's calls, written by a worker that announces nothing",
   "admin/ops/engine-health": "the voice platform's health, polled by the operations screen",
+  "admin/ops/carrier-recordings":
+    "recordings read live from the phone company, which announces nothing; re-read after each delete",
   public: "the public status page, read by people with no session to stream to",
   "voice-preview": "a rendered audio sample; it is fetched once when asked for",
   "first-words":
