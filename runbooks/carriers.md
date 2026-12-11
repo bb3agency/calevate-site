@@ -6,7 +6,7 @@ read on 2 Dec 2026 (putting a caller through on Exotel: `own-loop-findings/2026-
 voice-runtime under `/hooks/v1/carrier/`.
 
 **Which one.** Plivo: we make everything it needs through its API, it can put a caller through to a
-person, and it publishes its price (₹0.38 a minute, ₹200 a number a month). Exotel: one thing is made by
+person, and it publishes its price (₹0.376 a minute in 30-second steps and ₹200 a number a month, on our console's pricing page, 11 Dec 2026). Exotel: one thing is made by
 hand, with two more steps in it if callers are to be put through to a person, and its price is on
 request.
 

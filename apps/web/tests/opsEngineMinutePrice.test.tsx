@@ -184,7 +184,7 @@ describe("the engines that run on our own keys", () => {
     published_parts: [
       {
         label: "The phone line",
-        published: "₹0.38 a minute on Plivo, in 30-second steps",
+        published: "₹0.376 a minute on Plivo, in 30-second steps",
         inr_per_min: "0.3800",
         source: "https://www.plivo.com/voice/pricing/in/",
         note: null,

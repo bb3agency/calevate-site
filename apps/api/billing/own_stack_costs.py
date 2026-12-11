@@ -36,8 +36,11 @@ READ_ON: Final = date(2026, 12, 2)
 BOLNA_PLATFORM_USD_PER_MIN: Final = Decimal("0.02")
 #: Pipecat Cloud's smallest machine (`agent-1x`) while a call is on it, in dollars a minute.
 PIPECAT_CLOUD_USD_PER_MIN: Final = Decimal("0.01")
-#: Plivo's Indian line, inbound and outbound alike, audio streaming included, in 30-second steps.
-PLIVO_LINE_INR_PER_MIN: Final = Decimal("0.38")
+#: Plivo's Indian line, inbound and outbound alike, audio streaming included, in 30-second steps:
+#: ₹0.376 a minute on our India-region account's own pricing page (console, Billing > Plans &
+#: pricing > Pricing, read 11 Dec 2026), which the plan card rounds to ₹0.19 per 30 seconds.
+#: It is what Plivo bills, so it outranks the ₹0.38 on the public page.
+PLIVO_LINE_INR_PER_MIN: Final = Decimal("0.376")
 #: Sarvam's pay-as-you-go speech to text.
 SARVAM_HEARING_INR_PER_MIN: Final = Decimal("0.49")
 #: Sarvam's pay-as-you-go Bulbul voices, in rupees per thousand characters.
@@ -86,7 +89,7 @@ def _platform(engine: str, usd_inr: Decimal) -> MinutePart:
 def _line(carrier: str) -> MinutePart:
     return MinutePart(
         label="The phone line",
-        published="₹0.38 a minute on Plivo, in 30-second steps",
+        published="₹0.376 a minute on Plivo, in 30-second steps",
         inr_per_min=PLIVO_LINE_INR_PER_MIN,
         source=_PLIVO_PAGE,
         note=None

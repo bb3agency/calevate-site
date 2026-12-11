@@ -1666,7 +1666,7 @@ live in `billing/own_stack_costs.py`, feed the cost floors and are listed on the
 |---|---|---|
 | Bolna's platform fee, all three legs on our keys (its FAQ, "Call pricing") | $0.02 a minute | 1.90 |
 | Pipecat Cloud, `agent-1x` active (daily.co/pricing/pipecat-cloud) | $0.01 a minute | 0.95 |
-| Plivo line, in or out, streaming included, 30-second steps (plivo.com/voice/pricing/in) | ₹0.38 a minute | 0.38 |
+| Plivo line, in or out, streaming included, 30-second steps (our India-region console pricing page, read 11 Dec 2026; the public page says ₹0.38) | ₹0.376 a minute | 0.376 |
 | Sarvam speech to text (sarvam.ai/api-pricing) | ₹0.49 a minute | 0.49 |
 | Sarvam Bulbul v4 Flash, Clear only (the same page) | ₹2.00 per 1,000 characters | 1.08 at 540 characters |
 

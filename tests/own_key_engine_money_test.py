@@ -375,7 +375,7 @@ def test_the_price_screen_lists_the_parts_of_each_minute(engine: str) -> None:
     line = _row(engine, "carrier", None, inputs)
     assert len(clear.published_parts) == len(studio.published_parts) + 1
     assert clear.published_parts[-1].label == "Sarvam's voice"
-    assert line.published_total_inr == "0.3800"
+    assert line.published_total_inr == "0.3760"
     assert all(part.source.startswith("https://") for part in clear.published_parts)
     assert clear.billed_in_seconds == PULSE_SECONDS[engine]
 
@@ -392,8 +392,8 @@ def test_the_floors_are_the_published_parts_plus_our_model() -> None:
         )
         for engine in OWN_KEY
     )
-    # Bolna: $0.02 at 95 + line 0.38 + hearing 0.49 + 540 characters at 2.00 a thousand.
-    assert bolna == (Decimal("3.85") + model).quantize(Decimal("0.0001"))
+    # Bolna: $0.02 at 95 + line 0.376 + hearing 0.49 + 540 characters at 2.00 a thousand.
+    assert bolna == (Decimal("3.846") + model).quantize(Decimal("0.0001"))
     assert bolna - loop == Decimal("0.9500")
 
 
