@@ -542,6 +542,16 @@ number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo
   -- it is asked for an application of ours before one is filed, so a lost answer never files twice.
   -- `note` is the account's reason, for operators only (it names vendors). FORCEd §1 RLS; deleted by
   -- a tenant erasure, which opens a `telephony` task quoting `vendor_ref`.
+carrier_accounts(id, tenant_id → organizations RESTRICT, carrier ENUM[plivo], name (1..100),
+  vendor_ref (^[A-Z0-9]{10,40}$), status ENUM[active,missing,closed], checked_at NULL, closed_at NULL
+  (set exactly when closed), created_at, updated_at, UNIQUE(tenant_id, carrier), UNIQUE(carrier,
+  vendor_ref))
+  -- D-1126, migration f3a8c1d6b742. The client's own sub-account at the phone company, made at its
+  -- first credited payment (never for a trial): its numbers, compliance application and answering
+  -- application live there. `vendor_ref` is the sub-account's Auth ID; its token is never stored
+  -- (we act with our main credentials). `name` is `calevate-<tenant id>`, nothing about the
+  -- business. FORCEd §1 RLS. `number_applications.carrier_account_ref` names the sub-account an
+  -- application was filed for; NULL is the main account (filed before D-1126).
 new_number_tasks(id, tenant_id → organizations RESTRICT UNIQUE, engine NULL ENUM[bolna,pipecat],
   certificate_wanted NULL ENUM[registration,gst], certificate_asked_at NULL (set together),
   ask_note NULL (≤500), told_step NULL, told_at NULL, callers_told_at NULL, created_at, updated_at)
