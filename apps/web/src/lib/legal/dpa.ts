@@ -144,9 +144,9 @@ export const DPA: LegalDocument = {
             "What a VENDOR may do with what we send it is a different promise, and we " +
               "will not make one we cannot keep. Until 27 August 2026 this clause said " +
               "our vendor arrangements were selected so that submitted content is not " +
-              "used to improve a vendor's products. For the vendor that reads the " +
-              "transcript first after every call, that is not what the vendor's " +
-              "terms say. The terms of service governing its APIs (version 2.0, effective " +
+              "used to improve a vendor's products. For the vendor that hears every " +
+              "caller live, speaks the cheaper voice quality and reads the transcript " +
+              "first after every call, that is not what the vendor's terms say. The terms of service governing its APIs (version 2.0, effective " +
               "29 July 2026) permit it, at their paragraph 17.5, to use inputs, outputs and " +
               "usage " +
               "data to train its machine-learning models, in accordance with its privacy " +
@@ -170,9 +170,9 @@ export const DPA: LegalDocument = {
             // sub-processor register is where a name belongs.
             "The same is true on the voice-synthesis leg, which is not that vendor's. " +
               "An agent speaks in one of two voice qualities: the cheaper is spoken by the " +
-              "hosted voice platform that runs the call, and the dearer by a separate " +
-              "company on our own account, to which that platform passes the agent's " +
-              "words. That company has a published privacy policy that " +
+              "same Indian company that hears the caller and reads the transcript, under " +
+              "the terms described above, and the dearer by a separate company on our own " +
+              "account, to which our call program sends the agent's words. That company has a published privacy policy that " +
               "says it may use the information it receives to generate output and to " +
               "train and enhance the models behind its services, with an opt-out form " +
               "whose effect is forward-only — it does not reach anything used before the " +
@@ -185,19 +185,17 @@ export const DPA: LegalDocument = {
               "the caller's audio, the transcript, the recording or anything from your " +
               "dashboard. Since 11 October 2026 it receives those words for every agent " +
               "you put on the dearer quality. An agent on the cheaper quality is spoken " +
-              "by the hosted voice platform and providers it has not named to us voice by " +
-              "voice, so no voice quality is spoken by a company whose position anybody " +
-              "has read. Section 3.6 of the sub-processor page describes the dearer " +
+              "by the company whose terms permit training, so no voice quality is spoken " +
+              "by a company whose terms rule training out. Section 3.6 of the sub-processor page describes the dearer " +
               "quality's company and carries the rest.",
-            // The hosted voice platform that runs the call (D-678): VENDOR-STATED, its
-            // founder's email of 7 Oct 2026 (`docs/evidence/thinnest-ai-evaluation.md` §10
-            // item 11). Reported as its statement: no signed agreement is recorded (gate T-5).
-            "The hosted voice platform that runs every call has told us in writing that " +
-              "recordings and transcripts are never used for training on its two higher " +
-              "paid plans, and that on its pay-as-you-go plan they may be unless that is " +
-              "switched off on request. Until a data-processing agreement with it is " +
-              "signed (clause 5), that is its statement and not a term we hold, and we " +
-              "pass it on rather than promise it.",
+            "A backup voice platform runs calls only while we have switched them to it. " +
+              "It publishes no position on training that we have found, and no " +
+              "data-processing agreement with it is in place, so we promise nothing on " +
+              "its behalf. The hosted voice platform calls ran on until December 2026 " +
+              "told us in writing that recordings and transcripts are never used for " +
+              "training on its two higher paid plans, and on its pay-as-you-go plan may " +
+              "be unless switched off on request; we hold no signed data-processing " +
+              "agreement with it, so that is its statement and not a term we hold.",
             "We do not pool it across clients, sell it, or share it for anyone's marketing.",
             "The in-app assistant we provide inside your dashboard reads your account to " +
               "answer your own people's questions about it, and it can PROPOSE a small " +
@@ -342,13 +340,20 @@ export const DPA: LegalDocument = {
           // note, and it names the condition that closes it.
           kind: "para",
           text:
-            "Two exceptions to the paragraph above, stated rather than left for you to " +
-            "discover. The first is the hosted voice platform that runs every call. It " +
-            "has told us in writing that it will sign a data-processing agreement under " +
-            "Indian data-protection law; until it is signed we do not represent to you " +
-            "that one is in place with it, and what it has told us about training and " +
-            "retention is its statement rather than a term we hold (section 3.7 of the " +
-            "sub-processor page). The other is the dearer voice quality's " +
+            "Exceptions to the paragraph above, stated rather than left for you to " +
+            "discover. No data-processing agreement is in place yet with the phone " +
+            "carrier, with the cloud service our call program can run on, or with the " +
+            "backup voice platform, which runs calls only while we have switched them to " +
+            "it; we do not represent to you that one is in place with any of them. The " +
+            "speech company that hears every caller, speaks the cheaper voice quality and " +
+            "reads every transcript acts on its published terms, under which it may " +
+            "train on what it receives (clause 2), and no order form displacing them is " +
+            "signed. The hosted voice platform calls ran on until December 2026 told us " +
+            "in writing that it would sign a data-processing agreement under Indian " +
+            "data-protection law; until it is signed we do not represent to you that one " +
+            "is in place with it, and what it has told us about training and retention " +
+            "is its statement rather than a term we hold (section 3.7 of the " +
+            "sub-processor page). The last is the dearer voice quality's " +
             "voice-synthesis vendor, added to the register on 7 September 2026, which since " +
             "11 October 2026, receives the words of every agent you put on the dearer " +
             "voice quality. Its " +
@@ -427,13 +432,13 @@ export const DPA: LegalDocument = {
             "countable. A recording younger than the 90-day retention floor is not " +
             "destroyed early: the link to it is cleared at once, a destruction date is " +
             "fixed when the request runs, and the audio is destroyed on that date without a " +
-            "second request. Copies of the calls held by the hosted voice platform the " +
-            "calls ran on: we ask it to delete each call's recording, transcript, summary " +
-            "and collected details, keeping only the fact of the call, its length and its " +
-            "cost, and in a workspace of yours on that platform we also erase the person's " +
-            "contact entry; in a workspace shared with other businesses that entry is not " +
-            "erased. The erasure task records the platform's copy as deleted only once it " +
-            "confirms the deletion. " +
+            "second request. Copies of the calls held by a voice platform the calls ran " +
+            "on — the backup platform for calls it ran, and the platform calls ran on " +
+            "until December 2026 — are asked deleted in writing, and the erasure task " +
+            "records a platform's copy as deleted only once it confirms the deletion in " +
+            "writing. A person's erasure is not passed to the speech company or the " +
+            "language-model provider our own program uses, which keep what they receive " +
+            "on their own terms (section 3.4 of the sub-processor page). " +
             "Knowledge content you uploaded is SEARCHED for the " +
             "subject's number and the number of matching documents is reported on the " +
             "certificate, but none of it is edited or deleted — this callout said it was " +
@@ -561,9 +566,8 @@ export const DPA: LegalDocument = {
             "this contract — the service is the calls, and the calls run on these " +
             "suppliers. Whether each recipient's protection is equivalent is a judgement " +
             "we make on that supplier's own published terms, and clause 10 entitles you " +
-            "to see the basis of it. No sub-processor agreement has been signed yet, " +
-            "because no client data is in production; the sub-processor page says so on " +
-            "its face rather than in a footnote.",
+            "to see the basis of it. No sub-processor agreement has been signed yet; " +
+            "the sub-processor page says so on its face rather than in a footnote.",
         },
         {
           kind: "para",
@@ -598,12 +602,11 @@ export const DPA: LegalDocument = {
             "goes is listed by category on the sub-processor page, and the question is on the " +
             "list for " +
             "the advocate whose review this document is waiting on. Read it as a question " +
-            "about the LIVE call and not only about the stored file: the audio is carried " +
-            "by a platform outside India while the call is happening, the speech " +
-            "provider that turns it into text may itself process it outside India under " +
-            "its own published policy, and since 22 August " +
-            "2026 the transcript of it reaches a model in the United States turn by turn " +
-            "as it is spoken. If the answer is yes, the stricter transfer test applies to " +
+            "about the LIVE call and not only about the stored file: the audio goes " +
+            "while the call is happening to a speech provider that turns it into text " +
+            "and may process it outside India under its own published policy, and the " +
+            "words reach a model whose provider lets us choose no region, turn by turn " +
+            "as they are spoken. If the answer is yes, the stricter transfer test applies to " +
             "the conversation itself, which is why the question is worth more to you than " +
             "its age suggests. It stops mattering when the DPDP Act replaces the " +
             "sensitive-data tier with a single category — the same middle-of-May-2027 " +
@@ -619,14 +622,15 @@ export const DPA: LegalDocument = {
             "The sub-processor page states, for each category of sub-processor, where it " +
             "processes. The " +
             "material facts, stated here so they are in the contract and not only in a " +
-            "notice: the call runs on a hosted voice platform that answers on numbers " +
-            "it rents to us, recognises speech, runs the model that holds the " +
-            "conversation, speaks and records; its published policy says it stores data " +
-            "in India and that its language-model step may be processed outside India, " +
-            "and it has told us in writing that it processes and stores in India, which " +
-            "is its statement and not a term we hold, so the call audio and its " +
-            "transcript should not be assumed to stay in India; the first pass that " +
-            "reads the transcript after the call runs on an Indian provider — a " +
+            "notice: our own program runs the call, on our own application server or in " +
+            "a cloud service's Mumbai region, on numbers a phone carrier rents to us; the " +
+            "speech company that hears the caller may process outside India and the " +
+            "provider whose model answers lets us choose no region, so the sound and the " +
+            "words of a call should not be assumed to stay in India while it lasts, and " +
+            "the recording goes from our program to our own storage; a backup voice " +
+            "platform, while it runs calls, processes them in the United States; the " +
+            "speech company that hears the caller and makes the first pass that " +
+            "reads the transcript after the call is an Indian provider — a " +
             "statement about the COMPANY " +
             "and not about the country, which this clause used to let you read as the " +
             "same thing. That provider's published privacy policy permits it to transfer " +
@@ -634,15 +638,15 @@ export const DPA: LegalDocument = {
             "United States cloud infrastructure and with European Union model and " +
             "security vendors, under standard contractual clauses, adequacy decisions " +
             "and data-processing agreements, so the transcript may be processed outside " +
-            "India on that leg as well; the cheaper voice quality is spoken by the " +
-            "hosted voice platform, and the dearer by a separate company to which that " +
-            "platform passes the agent's words, and where that company processes is a " +
+            "India on that leg as well; the cheaper voice quality is spoken by that " +
+            "provider, and the dearer by a separate company to which our program sends " +
+            "the agent's words, and where that company processes is a " +
             "thing we have not established — its published documents as read to us name " +
             "no region and make no residency commitment, and rather than name a " +
             "plausible country the register's location cell for it says so; it has " +
             "received the words of agents on the dearer voice quality since " +
             "11 October 2026; " +
-            "the language model we run ourselves — the in-app assistant — runs on one " +
+            "the in-app assistant's language model runs on one " +
             "of several providers, " +
             "each described on the sub-processor page with where it processes — the one we " +
             "run by default is a hyperscale provider's service configured for a United " +
@@ -652,17 +656,17 @@ export const DPA: LegalDocument = {
             "its Asia-Pacific region, which is a placement preference and not a " +
             "residency commitment, and that provider offers no India-only jurisdiction, " +
             "so that data is stored outside India; the application host is at " +
-            "{{PRIMARY_HOSTING_LOCATION}}, decided but not yet provisioned, because no " +
-            "client data is in production; and transactional email and error monitoring " +
+            "{{PRIMARY_HOSTING_LOCATION}}, where it has run since 7 October 2026; and " +
+            "transactional email and error monitoring " +
             "are operated from outside " +
             "India. Sign-in is ours and runs on the application host.",
         },
         {
           kind: "para",
           text:
-            "The model that answers a caller is one of the hosted voice platform's and " +
-            "runs with its providers; what follows is about the models we run " +
-            "ourselves, which serve the in-app assistant. This clause used to tell you " +
+            "The model that answers a caller runs on our own account with a provider " +
+            "named by category on the sub-processor page; what follows is about the " +
+            "models a client can choose, which serve the in-app assistant. This clause used to tell you " +
             "the choice was not a choice of " +
             "where: while every model ran with one vendor, from one account resource, " +
             "in the region named above, picking one moved which model answered and " +
@@ -761,10 +765,8 @@ export const DPA: LegalDocument = {
             "synthesised by a company whose processing location we have not " +
             "established at all, so an agent set to it is one we could not answer a " +
             "localisation question about even in principle. The application database " +
-            "is to be hosted in India on the " +
-            "decision recorded above — a host that is chosen and not yet provisioned, " +
-            "so read it as a commitment we are making rather than a machine you can " +
-            "point at. If your duty can be met by those alone, " +
+            "is hosted at {{PRIMARY_HOSTING_LOCATION}} on the decision recorded above, " +
+            "and has run there since 7 October 2026. If your duty can be met by those alone, " +
             "say so and we will put it in writing.",
         },
       ],
@@ -983,8 +985,9 @@ export const DPA: LegalDocument = {
               kind: "list",
               items: [
                 "TLS everywhere, with HSTS.",
-                "Incoming callbacks from the hosted voice platform are accepted only " +
-                  "when they carry a valid signature made with a secret it shares with us.",
+                "The phone carrier's callbacks are accepted only at addresses carrying a " +
+                  "secret only it was given, and with its signature where it signs. Each " +
+                  "call our program takes carries a signed ticket for that one call.",
                 "Outgoing webhooks to your systems are signed with a per-endpoint secret, " +
                   "retried on transport failures and specific server errors only, and " +
                   "logged.",

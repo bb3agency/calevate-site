@@ -154,8 +154,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             {
               term: "Engine",
               detail:
-                "The platform that runs the live call: a hosted voice platform, listed on " +
-                "the sub-processor list.",
+                "The program that runs the live call: our own call program, or, while we " +
+                "have switched calls to it, a hosted voice platform kept as a backup. The " +
+                "companies each uses are listed on the sub-processor list.",
             },
           ],
         },
@@ -189,8 +190,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "We are not a telecommunications licensee and we do not provide the " +
             "telecommunications service itself. We are not your legal, tax, medical or " +
             "financial adviser, and nothing an agent says on your behalf is advice from " +
-            "us. A telephone number you rent through Calevate is provided by the hosted " +
-            "voice platform that runs your calls, in your business's name and on the " +
+            "us. A telephone number you rent through Calevate is provided by a telephone " +
+            "carrier, in your business's name and on the " +
             "business details you verified with us; you are the sender of every call " +
             "placed from it. Its monthly charge is shown before you rent it.",
         },
@@ -639,8 +640,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         {
           kind: "para",
           text:
-            "The service depends on a voice platform that runs the call, speech, voice and " +
-            "language model providers, " +
+            "The service depends on our own call program and the speech, voice and " +
+            "language model providers it uses, " +
             "telecom operators, a payment gateway and infrastructure suppliers. They are " +
             "listed by category on the sub-processor list, and a named list is available " +
             "on request. We choose them with care and we are " +
@@ -886,7 +887,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
                 "certificate, and the certificate enumerates what it does not remove " +
                 "rather than leaving you to infer it: the append-only consent, billing and " +
                 "audit ledgers, do-not-call suppressions, your own user accounts, copies " +
-                "held by the hosted voice platform the calls ran on, and " +
+                "held by a voice platform calls ran on, and " +
                 "knowledge content you uploaded. Those are " +
                 "listed for the reasons the Privacy Policy gives, and are retained no " +
                 "longer than the law requires.",

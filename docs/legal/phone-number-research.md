@@ -6,8 +6,8 @@
 > UNRESOLVED) are the researcher's; treat REPORTED/UNRESOLVED items as questions for a telecom
 > lawyer, never as settled law (root `CLAUDE.md` hard rule 11).
 >
-> Plivo, cited below as a market example, is the telephony provider behind ThinnestAI's
-> numbers (`docs/vendor/thinnest-replies-2026-10-12.md`); it is not a carrier we contract.
+> Plivo, cited below as a market example, has since become the carrier our own call program
+> uses (D-1125).
 
 ## Framing
 

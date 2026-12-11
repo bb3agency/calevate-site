@@ -1,9 +1,8 @@
 # Sub-processor register — INTERNAL, NAMED
 
 **Not published.** `/legal/subprocessors` lists sub-processors by CATEGORY only and says a
-named list is available on request (D-679, founder decision 6 Oct 2026: Calevate resells a
-voice platform under a white-label programme and does not name its telephony or voice
-providers publicly; reference model app.outpero.com/security, read by the founder 6 Oct
+named list is available on request (D-679, founder decision 6 Oct 2026: Calevate does not
+name its telephony or voice providers publicly; reference model app.outpero.com/security, read by the founder 6 Oct
 2026). This file is that named list. It is what an "on request" answer is built from, and
 it is what `scripts/check_subprocessor_coverage.py` reads.
 
@@ -33,20 +32,20 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 <!-- register:start -->
 | Identity | Role | Categories | Named publicly | Aliases |
 |---|---|---|---|---|
-| ThinnestAI | Hosted voice platform that runs the whole call and rents the numbers (`ENGINE=thinnest`, since 7 Oct 2026); recognises speech, runs the in-call model, speaks the Clear voice quality and holds our admin-cloned voices | telephony, voice-platform | no | ThinnestAI, Thinnest |
-| Bolna | Hosted voice platform that runs the call on our own speech, model and voice keys (`ENGINE=bolna`, D-1097); configured, not enabled | telephony, voice-platform | no | Bolna |
-| Daily.co | Pipecat Cloud, which can host our own call program (`ENGINE=pipecat`, D-1097); configured, not enabled | voice-platform | no | Daily.co, Pipecat |
-| Plivo | Phone carrier of our own call program, and of Bolna when our account is connected there; rents the numbers (D-1097); configured, not enabled | telephony | no | Plivo |
-| Exotel | The other phone carrier our own call program or Bolna can use (D-1097); configured, not enabled | telephony | no | Exotel |
-| Sarvam | Hears the caller and speaks the Clear voice quality on calls run by Bolna or by our own call program (D-1097); configured, not enabled | voice-platform, text-to-speech | no | Sarvam, Saaras, Bulbul |
-| Google | Gemini API: answers the caller on calls run on our own model key (D-764, D-1097) | voice-platform, language-models | no | Gemini, Vertex |
+| ThinnestAI | FORMER (D-1124): ran the whole call from 7 Oct 2026 until calls moved to our own program in December 2026; may still hold the recordings, transcripts, numbers, agent instructions and admin-cloned voices of the calls it ran until it deletes them. Stays until its deletion is recorded (`runbooks/processor-erasure.md` §6) | former-voice-platform | no | ThinnestAI, Thinnest |
+| Bolna | Backup hosted voice platform (D-1125): runs the call on our own speech, model and voice keys only while calls are switched to it (`ENGINE=bolna`); configured, not enabled | telephony, voice-platform | no | Bolna |
+| Daily.co | Pipecat Cloud, region `ap-south` (Mumbai), which can host our own call program (`ENGINE=pipecat`); configured, not enabled until calls are moved onto it | voice-platform | no | Daily.co, Pipecat |
+| Plivo | Phone carrier of our own call program (D-1125), and of Bolna when our account is connected there; rents the numbers in the client business's name and streams each call's sound to our program | telephony | no | Plivo |
+| Exotel | The second phone carrier our own call program or Bolna can use (D-1097); configured, not enabled | telephony | no | Exotel |
+| Sarvam | Hears the caller and speaks the Clear voice quality on every call our own program runs, and on Bolna while switched to it (D-1097, D-1125) | voice-platform, text-to-speech | no | Sarvam, Saaras, Bulbul |
+| Google | Gemini API: answers the caller on every call, on our own model key (D-764, D-1097) | voice-platform, language-models | no | Gemini, Vertex |
 | Sarvam | First post-call extraction pass over the raw transcript | post-call-extraction | no | Sarvam, Saaras |
 | Sarvam | Standby for the in-app assistant, prose only, no look-up tools | language-models | no | Sarvam |
-| Cartesia | Voice synthesis for the Studio voice quality, on our own account, through the hosted voice platform's voice-only BYOK | text-to-speech | no | Cartesia, Sonic |
+| Cartesia | Voice synthesis for the Studio voice quality, on our own account, called by our call program (or by Bolna while switched to it) | text-to-speech | no | Cartesia, Sonic |
 | Microsoft | Azure OpenAI, East US 2: the in-app assistant's default language model | language-models | no | Microsoft, Azure |
 | OpenAI | Language model a key can be installed for; serves neither the call nor the in-app assistant | language-models | no | OpenAI |
 | Google | Gemini API: the in-app assistant under conditions | language-models | no | Gemini, Vertex |
-| Hostinger | Application server and PostgreSQL (D-180; the production VPS, deployed 7 Oct 2026) | hosting | no | Hostinger |
+| Hostinger | Application server and PostgreSQL, and our own call program while it runs there (D-180; the production VPS, deployed 7 Oct 2026) | hosting | no | Hostinger |
 | Cloudflare | R2 object storage: recordings, exports, archived call documents, CRM bodies, backup segments | object-storage | no | Cloudflare, R2 |
 | Cloudflare | Edge in front of the site: TLS, caching, attack protection | edge-network | no | Cloudflare |
 | Resend | Transactional email | email | no | Resend |
@@ -77,61 +76,50 @@ The tracing collector has no row: no company is chosen and nothing is configured
 described in the public `monitoring` category; choosing a company for it adds a row here
 and is a clause 5 notice.
 
-The carrier, hosting and voice vendors of our first call engine left the register with D-763
-(13 Oct 2026), when that engine was removed; none was used on the live deployment. D-1097
-(2 Dec 2026) registers the vendors of the two engines that replace ThinnestAI, which its vendor
-switches off on 31 Dec 2026. Every one of those rows is "configured, not enabled" until an
-operator switches engines: that switch is the change DPA clause 5 gives notice of, and the public
-pages that describe it are drafted in `DRAFT-engine-switch.md` beside this file.
+Since December 2026 (D-1124, D-1125) our own call program runs every call on Plivo, with Sarvam,
+our Gemini and Cartesia on our own keys; Bolna is the backup, configured and not enabled until
+calls are switched to it, and that switch is a change under DPA clause 5 (an emergency
+like-for-like replacement is notified within 72 hours). ThinnestAI ran calls before and is a
+FORMER row: it stays until its deletion of what it holds is recorded, because removing it
+earlier would tell a client its copy is gone before anyone knows it is. Public pages:
+privacy 29, DPA 19, sub-processors 26 (all MATERIAL), terms 20.
 
 ## Per-vendor detail
 
 Each section carries what the public page used to say in the vendor's own row. The public
 category rows say the same facts without the names. Evidence classes follow hard rule 11.
 
-### ThinnestAI (telephony, voice platform)
+### ThinnestAI (former voice platform)
 
-- Does: runs the whole call (`ENGINE=thinnest`, D-678; production since 7 Oct 2026): holds
-  the agent we configure, answers and places calls on numbers it rents to us, and does its
-  own speech recognition, language model and voice. Calevate resells it under its
-  white-label programme (founder, 6 Oct 2026). Voices (D-687, 8 Oct 2026): the Clear
-  quality is spoken by its own studio-band voices, including voices our admin clones on it;
-  the Studio quality is spoken by Cartesia on OUR key through its voice-only BYOK, so it
-  passes the agent's words to Cartesia on our behalf.
-- Receives: live audio both ways, the transcript, a recording (copied into our storage and
-  kept 90 days), caller and called numbers, the agent's instructions and its knowledge.
-  Also the voice samples our admin uploads to clone a voice: a recording of a real person
-  (our staff or someone we engage, never a client's caller), held under the two consents
-  ThinnestAI records with who agreed and when (`thinnest-findings/mirror/snapshots/
-  2026-10-07b/pages/channels/voice-clone.md:33-44`). Deleting a clone deletes the
-  recording, the preview and the voice (`:101-112`).
-- Location: its published privacy policy, read 6 Oct 2026, says it stores data on Google
-  Cloud in Mumbai, India, and that the language-model step may be processed outside India
-  by the model providers it names (OpenAI, Anthropic, Google). VENDOR-PUBLISHED. Its
-  founder's email of 7 Oct 2026 says it is processed and stored in India (Mumbai).
-  VENDOR-STATED. The public page names no city (D-680).
-- Status: Core on the live deployment. Its policy names Sarvam, OpenAI, Anthropic, Google,
-  Google Cloud, Razorpay and Meta as its own sub-processors and states a default retention
-  of 180 days. Its email of 7 Oct 2026 (VENDOR-STATED, `docs/evidence/thinnest-ai-evaluation.md`
-  §10 item 11): it will sign a DPA under the DPDP Act; recordings and transcripts are never
-  used for training on Pro or Scale (on pay-as-you-go they may be, unless switched off on
-  request); recording retention 30/49/75 days by plan, transcripts until deleted. No DPA is
-  recorded as signed in this repository (OPERATIONS gate T-5).
-- Deletion and retention (D-798, VERIFIED-VENDOR-DOCS, `thinnest-findings/mirror/snapshots/
-  2026-10-15/pages/api-reference/`): `DELETE /calls/{id}/content` deletes one call's
-  recording (theirs, the carrier's copy and any training copy), transcript turns, summary and
-  collected fields and keeps the billing record (`post-call/delete-call-content.md:443-533`);
-  `callRetentionDays` on `PATCH /workspace` sets a workspace's period for recordings and
-  transcripts, 1 to `planRetentionDays` (30 PAYG, 49 Pro, 75 Scale, 365 Enterprise); left
-  null, transcripts are kept with no end (`workspace/update-workspace.md:528-599`). We set
-  every client workspace to the shorter of the tenant's recording and transcript periods,
-  capped by the plan, and the developer workspace to the new-tenant defaults, read back
-  hourly; per-call deletion is asked when our period ends, for a DPDP erasure and for a
-  tenant erasure. `contact.erased` confirms a contact erasure's last recording is gone.
+- Did: ran the whole call (D-678) from 7 Oct 2026 until calls moved to our own program in
+  December 2026: held the agents we configured, answered and placed calls on numbers it rented
+  to us, and did its own speech recognition, language model and voice. Studio calls reached
+  Cartesia through it on our key.
+- Holds, until it deletes them: the recordings, transcripts, summaries and collected details of
+  the calls it ran, the caller and called numbers, the agents' instructions and knowledge, and
+  the voice samples our admin uploaded to clone voices (a recording of our staff or someone we
+  engage, never a client's caller, held under the two consents it recorded).
+- Location: its published privacy policy, read 6 Oct 2026, says it stored data on Google Cloud
+  in Mumbai, India, and that the language-model step may be processed outside India by the model
+  providers it names. VENDOR-PUBLISHED. Its founder's email of 7 Oct 2026 said processed and
+  stored in India. VENDOR-STATED. The public page names no city (D-680).
+- Terms: no DPA is recorded as signed (OPERATIONS gate T-5). Its email of 7 Oct 2026
+  (VENDOR-STATED) said recordings and transcripts are never used for training on its two higher
+  plans and may be on pay-as-you-go unless switched off on request; default retention 180 days.
+- Deletion: while we held its key, every client workspace was set to keep calls no longer than
+  the tenant's shorter recording or transcript period, capped by the plan (30 days on
+  pay-as-you-go), and each call's content was asked deleted when our period ended and on every
+  DPDP or tenant erasure (D-798, D-922). Since D-1124 no code reaches it: an open `voice_engine`
+  erasure task is the operator's to send to its support and record by hand
+  (`runbooks/processor-erasure.md` §6). It announced it shuts down on 31 Dec 2026 (founder-relayed
+  screenshot, 2 Dec 2026); that announcement is not a deletion confirmation. Remove this row,
+  its public `former-voice-platform` category and `REGISTER_ONLY["ThinnestAI"]` in
+  `scripts/check_subprocessor_coverage.py` together, once its written confirmation that it holds
+  nothing of ours is filed.
 
 ### Bolna (telephony, voice platform)
 
-- Does: runs the whole call when `ENGINE=bolna` (D-1097), as ThinnestAI does today, but on our
+- Does: runs the whole call when `ENGINE=bolna` (D-1097), the backup engine since D-1125, on our
   own keys: Sarvam hears, our Gemini answers, Sarvam speaks Clear and Cartesia speaks Studio. It
   holds those keys, encrypted (its security page, below). It can rent numbers itself, or use our
   own Plivo or Exotel account.
@@ -174,7 +162,8 @@ category rows say the same facts without the names. Evidence classes follow hard
   account is made and not changeable later (`own-loop-findings/2026-12-02/plivo/
   numbers_rent-india-numbers.md`). VERIFIED-VENDOR-DOCS, 2 Dec 2026. The business that uses a
   number is checked with its own documents.
-- Terms: not read; no agreement signed. Status: configured, not enabled.
+- Terms: not read; no agreement signed. Status: Core, the carrier of every call our own program
+  runs (D-1125).
 
 ### Exotel (telephony)
 
@@ -188,18 +177,19 @@ category rows say the same facts without the names. Evidence classes follow hard
 - Receives: the caller's live audio, and the agent's words as text. On these calls it is a much
   larger recipient than the extraction pass below.
 - Location, terms (training permitted unless a signed order form says otherwise) and retention:
-  as the next section. NO ORDER FORM IS SIGNED, so switching to either engine sends callers' live
-  speech to a company whose terms permit training on it. The founder has to accept that, or sign
-  the order form first (OPERATIONS gate E-5).
-- Status: configured, not enabled.
+  as the next section. NO ORDER FORM IS SIGNED, so every call sends callers' live speech to a
+  company whose terms permit training on it. Sub-processors 26 §3.4, privacy 29 §6 and DPA 19
+  clauses 2 and 5 say so; signing the order form is the founder's (OPERATIONS gate E-5), and the
+  passages change when it is signed.
+- Status: Core.
 
 ### Sarvam (post-call extraction, assistant standby)
 
 - Does: the first extraction pass over the transcript (`SARVAM_API_KEY` is required);
   standby for the in-app assistant if no other provider can answer, where it answers in
   prose only, is given no look-up tools, cannot read leads, calls or campaigns and cannot
-  fill a form or propose a change. It hears no calls and synthesises no voice while calls run on
-  ThinnestAI.
+  fill a form or propose a change. It also hears every call and speaks the Clear voice (the
+  section above).
 - Receives: the raw, unredacted transcript (a callback-number field needs the digits). As the
   assistant's standby (D-788): only the conversation's text with phone numbers, email addresses
   and identity numbers replaced by markers; never an attached file, never a tool result.
@@ -236,10 +226,9 @@ category rows say the same facts without the names. Evidence classes follow hard
 - EVIDENCE: VENDOR-PUBLISHED, RELAYED (`docs/evidence/cartesia-tts-verification-2026-09-06.md`
   §A5); cartesia.ai is egress-blocked here. Certification claims recorded there are
   marketing lines, not certificates, and are not repeated publicly.
-- Path (D-687, D-688, 8 Oct 2026): the hosted voice platform sends a Studio agent's words to
-  Cartesia on OUR Cartesia key, installed with voice-only BYOK on (`thinnest-findings/mirror/snapshots/
-  2026-10-07b/pages/api-reference/bring-your-own-keys.md:13-24`). Cartesia bills our
-  account directly; ThinnestAI holds the key encrypted (`:77-78`).
+- Path: our own call program sends a Studio agent's words to Cartesia on OUR Cartesia key, and
+  Cartesia bills our account directly. Bolna, while switched to, does the same with the key it
+  holds for us.
 - Status: ENABLED since 11 Oct 2026. Production usage that day records a Studio call on a
   trial account (a `tts_kchars` usage row, 0.806 kchars): the agent's spoken text, which can
   include personal data a caller gave (a name, order details), reached Cartesia. Studio is
@@ -254,8 +243,8 @@ category rows say the same facts without the names. Evidence classes follow hard
 ### Microsoft — Azure OpenAI (language models)
 
 - The in-app assistant (including the fallback for a client whose own model cannot serve
-  the assistant, and the daily memory distillation job). The hosted voice platform runs
-  the in-call model with its own providers, so Microsoft receives no call turns.
+  the assistant, and the daily memory distillation job). The in-call model is our Gemini, so
+  Microsoft receives no call turns.
 - Receives (D-788, 15 Oct 2026): nothing from a client account until its owner ticks the
   assistant's consent box; after that, UNMASKED: what a user types, files they attach (D-781),
   and look-up results (leads and contacts with phone numbers and contact details, calls with
@@ -269,8 +258,8 @@ category rows say the same facts without the names. Evidence classes follow hard
 
 ### OpenAI (language models)
 
-- A key can be installed (`openai_api_key`), but nothing sends it data: the hosted voice
-  platform runs the call's model, and the in-app assistant refuses this provider because
+- A key can be installed (`openai_api_key`), but nothing sends it data: the call's model is our
+  Gemini, and the in-app assistant refuses this provider because
   nobody here has read its data-use position (`DASHBOARD_TERMS_UNREAD`). United States; no
   Indian region to request.
 
@@ -291,11 +280,13 @@ category rows say the same facts without the names. Evidence classes follow hard
 
 ### Hostinger (hosting)
 
-- Application, workers and PostgreSQL. Receives everything in the database. A Hostinger VPS
-  (D-180), deployed to production on 7 Oct 2026. Which data centre, and so which country, the
-  provisioned VPS is in is NOT RECORDED in this repository; D-180 chose India. Confirm it in
-  the Hostinger panel before the public pages (which still say nothing is provisioned) are
-  updated.
+- Application, workers and PostgreSQL, and our own call program while it runs here rather than on
+  Pipecat Cloud. Receives everything in the database, and each call while it lasts when the
+  program runs here. A Hostinger VPS (D-180), deployed to production on 7 Oct 2026. Which data
+  centre, and so which country, the provisioned VPS is in is NOT RECORDED in this repository;
+  D-180 chose India, and the public pages print the placeholder value
+  `PRIMARY_HOSTING_LOCATION` ("a data centre in India"). Confirm the data centre in the Hostinger
+  panel and put the city in that placeholder.
 
 ### Cloudflare (object storage, edge network)
 
@@ -324,7 +315,8 @@ category rows say the same facts without the names. Evidence classes follow hard
 ### Supermemory (knowledge search)
 
 - Knowledge store and search outside the call (assistant and dashboard search); the live
-  call answers from the hosted voice platform's copy. Would receive every published
+  call's knowledge look-ups search the configured store too, so selecting it would also send it
+  callers' questions. Would receive every published
   knowledge passage and the questions asked of it. Intended to be self-hosted on our server,
   but its address is an operator setting that takes effect with no release. Its terms and
   delete surface are unread (supermemory.ai egress-blocked, 14 Sep 2026); erasure rests on
