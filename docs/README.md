@@ -101,9 +101,9 @@ Method & evidence:
     and a line in that mirror — evidence class **VERIFIED-VENDOR-DOCS**. The decisions
     they produced are ROADMAP §6 D-414…D-424 and OPERATIONS §2 gates 9v, 21–27. Bolna was
     deleted by D-639 and built again by D-1097; the engine of today cites the later snapshot
-    `bolna-findings/snapshots/2026-12-02/`, so those reports record the docs of Aug 2026. ThinnestAI's
-    docs, the engine before D-1124, are mirrored the same way at `thinnest-findings/mirror/`
-    and kept as the record its decisions cite. Neither mirror is ever edited.
+    `bolna-findings/snapshots/2026-12-02/`, so those reports record the docs of Aug 2026. Plivo's
+    and Exotel's docs, which our own loop cites, are under `own-loop-findings/`. No mirror is
+    ever edited.
 11c. **`runbooks/`** — incident and first-time procedures; `alarm-index.md` maps every
     alarm code to its runbook, `first-deploy.md` turns the build into a running service,
     `carriers.md` and `voice-worker.md` set up the production engine (our own call loop on

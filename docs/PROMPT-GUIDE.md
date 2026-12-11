@@ -60,7 +60,7 @@ order: `[BUSINESS]` `[IDENTITY]` `[GOAL]` `[OPENING]` `[SPEAKING STYLE]` `[CONVE
 (stages with "move on when") `[WHAT TO COLLECT]` (from the extraction schema) `[OBJECTIONS]`
 `[POLICIES]` `[ENDING]` `[QUICK FACTS]` (win over knowledge) `[EXAMPLE CALL]` (style only,
 in the call's language). Around it `compose_engine_prompt` adds, each said once, context
-first and rules last (`docs/evidence/ai-accuracy-2026-11-29/in-call-prompt.md`): the role sentence and preamble, LANGUAGES, the notices,
+first and rules last: the role sentence and preamble, LANGUAGES, the notices,
 caller memory (left out where the engine keeps it, see below), then the script with its
 facts, then BUSINESS FACTS (names the search tool, and is read right after the facts it
 governs), HOW TO SPEAK, SPOKEN REGISTER (per-language guidance and a formal-to-spoken word

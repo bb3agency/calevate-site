@@ -162,8 +162,9 @@ tenant_engine_workspaces(id, tenant_id → organizations RESTRICT UNIQUE, engine
   studio_enabled_at, studio_checked_at, studio_error_code (e9b2c7d4a1f3, D-717),
   own_model_enabled_at, own_model_checked_at, own_model_error_code (a4c8e1f6b2d9, D-764),
   created_at, updated_at)
-  -- D-693, migration d93b6f2a4c18. Each client's ThinnestAI customer workspace. Kept until
-  -- the next release, written by nothing since D-1124; FORCEd §1 RLS stays on it.
+  -- D-693, migration d93b6f2a4c18. Each client's workspace at the retired engine. Unused since
+  -- D-1124, dropped in the next release; FORCEd §1 RLS stays on it until then. A paying
+  -- client's telephony home is now its own Plivo sub-account (D-1126).
 ```
 
 **The four AUTHENTICATION tables are NOT above, and they are not missing either** — they
@@ -337,8 +338,8 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
 agent_hot_facts(id, tenant_id, agent_id FK agents UNIQUE, items JSONB array, digest,
   budget_chars, used_chars >= 0, candidates, calls_read, computed_at, created_at, updated_at)
   -- b3f9d2a7c41e, D-896. The facts one agent knows by heart, chosen from the client's live
-  -- knowledge by what its callers ask (`agents/hot_facts.py`). FORCEd tenant_isolation;
-  -- zero-rows proof `tests/hot_facts_test.py`.
+  -- knowledge by what its callers ask. FORCEd tenant_isolation. Unused since D-1124, dropped
+  -- in the next release.
 script_line_changes(id, tenant_id, agent_id FK agents CASCADE, target IN (draft, script),
   stage_index >= 0, before_text, after_text, created_at, UNIQUE(agent_id, target, stage_index))
   -- d7c2e9a4f6b1, D-894. Every script step the migration that took the stock Telugu
@@ -563,8 +564,8 @@ engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_ke
 engine_voice_clone_copies(id, tenant_id → organizations RESTRICT, voice_id,
   workspace_id, vendor_voice_id, vendor_clone_id, created_at, updated_at,
   UNIQUE(tenant_id, voice_id, workspace_id))
-  -- D-693, migration d93b6f2a4c18. Copies of our ThinnestAI clones in a client's workspace.
-  -- FORCEd §1 RLS. Kept until the next release, written by nothing (D-797, D-1124).
+  -- D-693, migration d93b6f2a4c18. Copies of our clones in a client's workspace at the retired
+  -- engine. FORCEd §1 RLS. Unused since D-1124 (D-797), dropped in the next release.
 platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6f2a4c18):
   -- the sealed recording an admin clone was made from (`voice-clone-samples/
   -- <sha256(voice_id)>`). LEGACY since D-797: no longer written; read only to delete the
@@ -890,6 +891,8 @@ kb_documents(id, tenant_id, source_id, idx INT, title, content TEXT, meta JSONB,
 engine_kb_routes(engine, engine_kb_ref, tenant_id, agent_id, source_id, digest,
   created_at, updated_at,
   PRIMARY KEY (engine, engine_kb_ref), UNIQUE (source_id, agent_id))
+  -- Unused since D-1124 (knowledge in a call is answered from our own store on both engines),
+  -- dropped in the next release.
   -- ONE CLAIM PER (SOURCE, AGENT) since D-689: on an engine whose knowledge is per vendor
   -- agent, a source is one vendor object on each of the tenant's agents.
   -- THE CLAIM THAT TIES ONE VENDOR KNOWLEDGE BASE TO ONE TENANT. We run one engine
@@ -2046,9 +2049,8 @@ first_run_recordings(id, tenant_id, first_run_id FK first_runs, status DEFAULT q
 agent_workspace_moves(id, tenant_id, agent_id, workspace_id, status IN (waiting, moved, held,
   failed) DEFAULT waiting, reason_code, attempts >= 0, alarmed_code, last_attempt_at,
   moved_at, ..., UNIQUE(agent_id, workspace_id))
-  -- Migration b5d8f2a9c741 (D-859). The move of one agent from ThinnestAI's developer
-  -- workspace into the client's own. Kept until the next release, written by nothing since
-  -- D-1124.
+  -- Migration b5d8f2a9c741 (D-859). The move of one agent between the retired engine's
+  -- workspaces. Unused since D-1124, dropped in the next release.
 go_live_guides(id, tenant_id UNIQUE, owed_at, finished_at, dismissed_at, ...)
   -- Written at the first payment; the sign-in junction and dashboard read it as the guide's
   -- marker.

@@ -471,8 +471,9 @@ to any client who bought on that sentence.
 
 **Every call runs on our own keys (D-1124).** On Bolna and on our own loop Sarvam hears every
 caller on our account, our Gemini answers, and the voice is Sarvam (Clear) or Cartesia
-(Studio); what the published copy says about that is `docs/legal/DRAFT-engine-switch.md`
-(D-1097). Sarvam also runs the first post-call extraction pass and the disclosed dashboard
+(Studio). The published copy says so in privacy revision 29, DPA revision 19 and sub-processors
+revision 26 (version L, D-1125); `docs/legal/DRAFT-engine-switch.md` is the founder's sign-off
+record for that revision. Sarvam also runs the first post-call extraction pass and the disclosed dashboard
 fallback. The live marketing string,
 `apps/web/src/lib/marketing/compliance.ts::WHERE_IT_RUNS` (rendered by
 `components/marketing/home/trust.tsx` and `app/security/page.tsx`), says the call runs on a

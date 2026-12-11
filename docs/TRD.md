@@ -119,8 +119,9 @@ crm, analytics, billing, kb, integrations, compliance, audit.
 
 ## 3. Voice Stack (locked, with verification gates)
 > **The engine in production is our own call loop with Plivo as the carrier (D-1125); the
-> backup, chosen by an operator with `ENGINE`, is Bolna (D-1097).** ThinnestAI, the engine before them, is out of the
-> code (D-1124). §5.0 is what the two share and how they differ; `docs/ENGINE-PARITY.md` lists
+> backup, chosen by an operator with `ENGINE`, is Bolna (D-1097).** The engine before them is out of
+> the code (D-1124). On Plivo each paying client has its own sub-account holding its numbers, its
+> compliance application, its answering application and its call records (D-1126). §5.0 is what the two share and how they differ; `docs/ENGINE-PARITY.md` lists
 > what works on each. The stack on both: Sarvam `saaras:v4` hears, our Gemini answers, Clear
 > speaks on Sarvam `bulbul:v4-flash`, Studio on Cartesia `sonic-3.6`, all on our own keys
 > (`own_stack_stt_model`, `own_stack_clear_tts_model`, `own_stack_studio_tts_model`).
@@ -586,8 +587,8 @@ establish is what IS achievable, measured, and that number does not exist yet.
 ### 5.0 Two engines, one switch (D-1097)
 
 `ENGINE` names where NEW work goes: `bolna`, `pipecat` (our own call loop) or `fake` (tests).
-ThinnestAI, the engine before them, is out of the code (D-1124). `ENGINE` is an operator's
-console setting and may change at any moment.
+The engine before them is out of the code (D-1124). `ENGINE` is an operator's console setting
+and may change at any moment.
 
 **What makes a switch safe.**
 
@@ -595,11 +596,12 @@ console setting and may change at any moment.
   stored as `bolna:<id>` and `pipecat:<tenant>:<id>`; `fake`'s carry no name
   (`calevate_shared/engine_scope.py`). `engine_for(handle)` is how anything we already hold is
   reached, so a call in progress, its recording and its bill stay with the engine it started on.
-- **A handle with no name, outside the fake engine, is ThinnestAI's.** It resolves to no
-  adapter (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so nothing asks a
-  vendor about it; its calls, transcripts, copied recordings, bills and leads are read from our
-  own records as before. `scripts/check_engine_retired.py` refuses a deploy while ThinnestAI
-  is still selected, not closed in our records (`closed_engines`), or has a call unsettled.
+- **A handle with no name, outside the fake engine, belongs to the retired engine (D-1124).**
+  It resolves to no adapter (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so
+  nothing asks a vendor about it; its calls, transcripts, copied recordings, bills and leads are
+  read from our own records as before. `scripts/check_engine_retired.py` refuses a deploy while
+  the retired engine is still selected, not closed in our records (`closed_engines`), or has a
+  call unsettled.
 - **`get_engine()` is for new work**: a publish, a purchase, a listing. `engine_named(name)` and
   `known_engine(name)` are for a job or a row that carries a name, and
   `engines_holding_credentials()` for a sweep that must also cover an engine still finishing calls.
