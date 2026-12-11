@@ -376,6 +376,15 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_noise_wait_ms": AppliesRule(LIVE),
     "own_loop_speech_threshold_percent": AppliesRule(LIVE),
     "own_loop_min_speech_ms": AppliesRule(LIVE),
+    "own_loop_voicemail_hold_opening": AppliesRule(LIVE),
+    "own_loop_voicemail_quiet_ms": AppliesRule(LIVE),
+    "own_loop_voicemail_message": AppliesRule(LIVE),
+    "own_loop_voicemail_message_wait_ms": AppliesRule(LIVE),
+    "own_loop_keypad_wait_ms": AppliesRule(LIVE),
+    "own_loop_speculation_timeout_ms": AppliesRule(LIVE),
+    "own_loop_idle_seconds": AppliesRule(LIVE),
+    "own_loop_stall_seconds": AppliesRule(LIVE),
+    "own_loop_voice_failover": AppliesRule(LIVE),
     # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.

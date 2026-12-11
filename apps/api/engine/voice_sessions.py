@@ -30,6 +30,7 @@ from calevate_shared.voice_session import (
     CameBack,
     HandOver,
     HearingConfig,
+    LoopTuning,
     SessionKeys,
     SessionTool,
     SpeakingConfig,
@@ -148,6 +149,7 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
             *call_words.words("turn_taking.english_digits"),
         ],
         number_question=call_words.say("turn_checks._PHONE_NUMBER"),
+        keypad_wait_ms=settings.own_loop_keypad_wait_ms,
     )
 
 
@@ -184,6 +186,10 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
         background_sound=cast(_OfficeSound | None, cfg.ambience),
         background_volume_pct=cfg.ambience_volume_pct,
         leave_on_voicemail=placed and cfg.detect_machines,
+        voicemail_hold_opening=settings.own_loop_voicemail_hold_opening,
+        voicemail_quiet_ms=settings.own_loop_voicemail_quiet_ms,
+        voicemail_message=settings.own_loop_voicemail_message,
+        voicemail_message_wait_ms=settings.own_loop_voicemail_message_wait_ms,
         goodbye_wait_ms=settings.own_loop_goodbye_wait_ms,
         nudge_answer_ms=settings.own_loop_nudge_answer_ms,
         wrap_up_s=settings.own_loop_wrap_up_seconds,
@@ -290,6 +296,12 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         part=call.part,
         came_back=call.came_back,
         comes_back=call.comes_back,
+        loop=LoopTuning(
+            speculation_timeout_ms=settings.own_loop_speculation_timeout_ms,
+            idle_seconds=settings.own_loop_idle_seconds,
+            heartbeat_seconds=settings.own_loop_stall_seconds,
+            voice_failover=settings.own_loop_voice_failover,
+        ),
     )
 
 

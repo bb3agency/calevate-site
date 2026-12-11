@@ -120,6 +120,8 @@ class TurnTaking(BaseModel):
     digits: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: A pattern found in a line of the agent's that asks for a phone number.
     number_question: str = Field(default="", max_length=4000)
+    #: Keys pressed on the phone are one answer once no other key comes for this long, or at `#`.
+    keypad_wait_ms: int = Field(default=2000, ge=500, le=10_000)
 
 
 class ThinkingConfig(BaseModel):
@@ -229,6 +231,16 @@ class CallManners(BaseModel):
     #: The quiet after one filler before the next.
     filler_repeat_ms: int = Field(default=2500, ge=500, le=20_000)
     leave_on_voicemail: bool = False
+    #: With `leave_on_voicemail`, the opening (and the notices in it) is held until the other side
+    #: is known to be a person, so a mailbox never records it. Off, the model alone decides.
+    voicemail_hold_opening: bool = True
+    #: The quiet after the other side's words before they are judged a person or a machine.
+    voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000)
+    #: A mailbox gets a message: the opening, then a sentence of the model's on why we called. Off,
+    #: the line is closed as soon as a mailbox is heard.
+    voicemail_message: bool = False
+    #: The quiet after a mailbox greeting before the message, so it is recorded after the tone.
+    voicemail_message_wait_ms: int = Field(default=2000, ge=500, le=10_000)
     #: The quiet after a goodbye in which the caller may still say something.
     goodbye_wait_ms: int = Field(default=1500, ge=500, le=10_000)
     #: A nudge is a question, so the line is not closed on silence sooner than this after one.
@@ -239,6 +251,23 @@ class CallManners(BaseModel):
     reask_after_ms: int | None = Field(default=None, ge=500, le=30_000)
     background_sound: Literal["office", "office-quiet"] | None = None
     background_volume_pct: int = Field(default=15, ge=0, le=100)
+
+
+class LoopTuning(BaseModel):
+    """How the loop's own machinery is tuned: the console's settings, so a value can be changed for
+    the next call without a new image."""
+
+    model_config = _STRICT
+
+    #: An answer asked for early is given up when the turn has not ended by then.
+    speculation_timeout_ms: int = Field(default=5000, ge=500, le=30_000)
+    #: A call with no speech either way for this long is ended; 0 never.
+    idle_seconds: int = Field(default=300, ge=0, le=7200)
+    #: A call whose frames stop moving for this long is reported stalled; 0 never.
+    heartbeat_seconds: int = Field(default=10, ge=0, le=600)
+    #: A Studio voice that fails is replaced by a stand-in Sarvam voice for the rest of the call,
+    #: rather than the call ending.
+    voice_failover: bool = True
 
 
 class ReportedTurn(BaseModel):
@@ -297,6 +326,7 @@ class VoiceSession(BaseModel):
     #: A stream that closes without our API being told is connected again, so a loop that must stop
     #: can leave its callers to the next one instead of saying goodbye.
     comes_back: bool = False
+    loop: LoopTuning = Field(default_factory=LoopTuning)
 
 
 class MeasureRequest(BaseModel):
@@ -358,6 +388,21 @@ class CallSpend(BaseModel):
     output_tokens: int = Field(default=0, ge=0)
 
 
+class ServiceTiming(BaseModel):
+    """How long one provider took over the call, as Pipecat measured it for itself: beside the
+    loop's own `TurnTiming`, to tell a slow provider from slow handling between them."""
+
+    model_config = _STRICT
+
+    part: Literal["hearing", "thinking", "speaking"]
+    #: `ttfb`: from the request to the provider's first answer. `processing`: the whole of it.
+    measure: Literal["ttfb", "processing"]
+    count: int = Field(ge=1)
+    median_ms: int = Field(ge=0)
+    p90_ms: int = Field(ge=0)
+    max_ms: int = Field(ge=0)
+
+
 EndReason = Literal[
     "caller_hung_up",
     "agent_finished",
@@ -393,6 +438,17 @@ class CallReport(BaseModel):
     cut_off: bool = False
     #: `VoiceSession.part`. Times are on this part's own clock.
     part: int = Field(default=0, ge=0)
+    #: Why `failed_provider` failed, as Pipecat classes it (`pipecat.utils.errors.ErrorCategory`
+    #: values: `authentication`, `quota`, `connectivity`, ...); empty when unknown or none failed.
+    #: A string, so a class a newer Pipecat adds never costs the report.
+    failure_category: str = Field(default="", max_length=40, pattern=r"^[a-z_]*$")
+    service_timings: list[ServiceTiming] = Field(default_factory=list, max_length=12)
+    #: What the providers' own services counted, to check `spend` against. None when nothing was.
+    service_spend: CallSpend | None = None
+    #: On a call we placed and checked: whether a person or a machine answered.
+    answered_by: Literal["person", "machine", ""] = ""
+    #: Keys the caller pressed during the call, counted and never listed.
+    keypad_entries: int = Field(default=0, ge=0)
 
 
 __all__ = [
@@ -415,10 +471,12 @@ __all__ = [
     "HandOver",
     "HandOverAsk",
     "HearingConfig",
+    "LoopTuning",
     "MeasureRequest",
     "OpenSession",
     "RefusedSession",
     "ReportedTurn",
+    "ServiceTiming",
     "SessionKeys",
     "SessionTool",
     "SpeakingConfig",

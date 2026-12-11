@@ -233,9 +233,10 @@ class Ear(FrameProcessor):
             # Not the caller's, so in no record of what they said.
             logger.info("own_voice_heard")
             return
-        await self._heard(text)
+        await self._heard(text, kept=not frame.interruptible)
 
-    async def _heard(self, text: str) -> None:
+    async def _heard(self, text: str, *, kept: bool = False) -> None:
+        """`kept`: the words must outlast the interruption their own turn makes (`keypad`)."""
         self._ledger.caller_said(text, self.stopped_ms or self._ledger.now_ms())
         self._conductor.caller_said()
         if self._conductor.waiting_to_open:
@@ -250,16 +251,19 @@ class Ear(FrameProcessor):
         if self._only_listening(text):
             return
         # Words held earlier in the same breath belong in front of these.
-        await self._pass_on(" ".join([*self._held, text]))
+        await self._pass_on(" ".join([*self._held, text]), kept=kept)
 
-    async def _pass_on(self, text: str) -> None:
+    async def _pass_on(self, text: str, *, kept: bool = False) -> None:
         self._held.clear()
-        await self.push_frame(
-            TranscriptionFrame(text, "", self._ledger.answered_at.isoformat(), finalized=True)
-        )
+        said = TranscriptionFrame(text, "", self._ledger.answered_at.isoformat(), finalized=True)
+        said.interruptible = not kept
+        await self.push_frame(said)
 
     async def _agent_stopped(self) -> None:
         cut, self._cut = self._cut, False
+        if self._conductor.on_a_machine:
+            # A mailbox's greeting, heard before it was known for one, is not answered.
+            self._held.clear()
         if cut or not self._held:
             return
         text = " ".join(self._held)
