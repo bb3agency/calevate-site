@@ -18987,6 +18987,8 @@ export interface components {
             calls_measured: number;
             /** Calls Over Target */
             calls_over_target: number;
+            /** Calls Provider Timed */
+            calls_provider_timed: number;
             /** Client Name */
             client_name: string;
             /** Client Slug */
@@ -19001,6 +19003,10 @@ export interface components {
             first_token_slow_ms?: number | null;
             /** First Token Typical Ms */
             first_token_typical_ms?: number | null;
+            /** Hearing Processing Slow Ms */
+            hearing_processing_slow_ms?: number | null;
+            /** Hearing Processing Typical Ms */
+            hearing_processing_typical_ms?: number | null;
             /** Interruptions */
             interruptions: number;
             /** Knowledge Turns */
@@ -19013,11 +19019,19 @@ export interface components {
             rescues: number;
             /** Slow Reply Problems */
             slow_reply_problems: number;
+            /** Speaking First Byte Slow Ms */
+            speaking_first_byte_slow_ms?: number | null;
+            /** Speaking First Byte Typical Ms */
+            speaking_first_byte_typical_ms?: number | null;
             /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
+            /** Thinking First Byte Slow Ms */
+            thinking_first_byte_slow_ms?: number | null;
+            /** Thinking First Byte Typical Ms */
+            thinking_first_byte_typical_ms?: number | null;
             /** Turns */
             turns: number;
         };
@@ -21556,6 +21570,8 @@ export interface components {
             first_token_ms_p90?: number | null;
             /** Interruptions */
             interruptions?: number | null;
+            /** Keypad Entries */
+            keypad_entries?: number | null;
             /** Knowledge Turns */
             knowledge_turns?: number | null;
             /** Long Silences */
@@ -23769,6 +23785,8 @@ export interface components {
             calls_measured: number;
             /** Calls Over Target */
             calls_over_target: number;
+            /** Calls Provider Timed */
+            calls_provider_timed: number;
             /** Client Name */
             client_name: string;
             /** Client Slug */
@@ -23783,6 +23801,10 @@ export interface components {
             first_token_slow_ms?: number | null;
             /** First Token Typical Ms */
             first_token_typical_ms?: number | null;
+            /** Hearing Processing Slow Ms */
+            hearing_processing_slow_ms?: number | null;
+            /** Hearing Processing Typical Ms */
+            hearing_processing_typical_ms?: number | null;
             /** Interruptions */
             interruptions: number;
             /** Knowledge Turns */
@@ -23795,11 +23817,19 @@ export interface components {
             rescues: number;
             /** Slow Reply Problems */
             slow_reply_problems: number;
+            /** Speaking First Byte Slow Ms */
+            speaking_first_byte_slow_ms?: number | null;
+            /** Speaking First Byte Typical Ms */
+            speaking_first_byte_typical_ms?: number | null;
             /**
              * Tenant Id
              * Format: uuid
              */
             tenant_id: string;
+            /** Thinking First Byte Slow Ms */
+            thinking_first_byte_slow_ms?: number | null;
+            /** Thinking First Byte Typical Ms */
+            thinking_first_byte_typical_ms?: number | null;
             /** Turns */
             turns: number;
         };
@@ -26420,6 +26450,8 @@ export interface components {
             calls_measured: number;
             /** Calls Over Target */
             calls_over_target: number;
+            /** Calls Provider Timed */
+            calls_provider_timed: number;
             /**
              * Day
              * Format: date
@@ -26435,6 +26467,10 @@ export interface components {
             first_token_slow_ms?: number | null;
             /** First Token Typical Ms */
             first_token_typical_ms?: number | null;
+            /** Hearing Processing Slow Ms */
+            hearing_processing_slow_ms?: number | null;
+            /** Hearing Processing Typical Ms */
+            hearing_processing_typical_ms?: number | null;
             /** Interruptions */
             interruptions: number;
             /** Knowledge Turns */
@@ -26447,6 +26483,14 @@ export interface components {
             rescues: number;
             /** Slow Reply Problems */
             slow_reply_problems: number;
+            /** Speaking First Byte Slow Ms */
+            speaking_first_byte_slow_ms?: number | null;
+            /** Speaking First Byte Typical Ms */
+            speaking_first_byte_typical_ms?: number | null;
+            /** Thinking First Byte Slow Ms */
+            thinking_first_byte_slow_ms?: number | null;
+            /** Thinking First Byte Typical Ms */
+            thinking_first_byte_typical_ms?: number | null;
             /** Turns */
             turns: number;
         };
@@ -38571,6 +38615,8 @@ export interface components {
             calls_measured: number;
             /** Calls Over Target */
             calls_over_target: number;
+            /** Calls Provider Timed */
+            calls_provider_timed: number;
             /** First Sound Slow Ms */
             first_sound_slow_ms?: number | null;
             /** First Sound Typical Ms */
@@ -38581,6 +38627,10 @@ export interface components {
             first_token_slow_ms?: number | null;
             /** First Token Typical Ms */
             first_token_typical_ms?: number | null;
+            /** Hearing Processing Slow Ms */
+            hearing_processing_slow_ms?: number | null;
+            /** Hearing Processing Typical Ms */
+            hearing_processing_typical_ms?: number | null;
             /** Interruptions */
             interruptions: number;
             /** Knowledge Turns */
@@ -38593,6 +38643,14 @@ export interface components {
             rescues: number;
             /** Slow Reply Problems */
             slow_reply_problems: number;
+            /** Speaking First Byte Slow Ms */
+            speaking_first_byte_slow_ms?: number | null;
+            /** Speaking First Byte Typical Ms */
+            speaking_first_byte_typical_ms?: number | null;
+            /** Thinking First Byte Slow Ms */
+            thinking_first_byte_slow_ms?: number | null;
+            /** Thinking First Byte Typical Ms */
+            thinking_first_byte_typical_ms?: number | null;
             /** Turns */
             turns: number;
         };
@@ -40039,6 +40097,8 @@ export interface components {
             calls_measured: number;
             /** Calls Over Target */
             calls_over_target: number;
+            /** Calls Provider Timed */
+            calls_provider_timed: number;
             /** First Sound Slow Ms */
             first_sound_slow_ms?: number | null;
             /** First Sound Typical Ms */
@@ -40049,6 +40109,10 @@ export interface components {
             first_token_slow_ms?: number | null;
             /** First Token Typical Ms */
             first_token_typical_ms?: number | null;
+            /** Hearing Processing Slow Ms */
+            hearing_processing_slow_ms?: number | null;
+            /** Hearing Processing Typical Ms */
+            hearing_processing_typical_ms?: number | null;
             /** Interruptions */
             interruptions: number;
             /** Knowledge Turns */
@@ -40066,6 +40130,14 @@ export interface components {
             setting: "turn_detection" | "known_facts" | "known_facts_size" | "filler_delay_ms" | "early_answers" | "turn_silence_ms";
             /** Slow Reply Problems */
             slow_reply_problems: number;
+            /** Speaking First Byte Slow Ms */
+            speaking_first_byte_slow_ms?: number | null;
+            /** Speaking First Byte Typical Ms */
+            speaking_first_byte_typical_ms?: number | null;
+            /** Thinking First Byte Slow Ms */
+            thinking_first_byte_slow_ms?: number | null;
+            /** Thinking First Byte Typical Ms */
+            thinking_first_byte_typical_ms?: number | null;
             /** Turns */
             turns: number;
             /** Value */
@@ -40391,12 +40463,16 @@ export interface components {
             first_sound_p90_ms: number | null;
             /** First Token P90 Ms */
             first_token_p90_ms: number | null;
+            /** Hearing Processing P90 Ms */
+            hearing_processing_p90_ms?: number | null;
             /** Knowledge Turns */
             knowledge_turns: number | null;
             /** Model Errors */
             model_errors: number | null;
             /** Slow Reply */
             slow_reply: boolean;
+            /** Speaking First Byte P90 Ms */
+            speaking_first_byte_p90_ms?: number | null;
             /**
              * Started At
              * Format: date-time
@@ -40407,6 +40483,8 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+            /** Thinking First Byte P90 Ms */
+            thinking_first_byte_p90_ms?: number | null;
             /** Turns */
             turns: number | null;
             /**
@@ -43183,6 +43261,8 @@ export interface components {
             calls_measured: number;
             /** Calls Over Target */
             calls_over_target: number;
+            /** Calls Provider Timed */
+            calls_provider_timed: number;
             /** First Sound Slow Ms */
             first_sound_slow_ms?: number | null;
             /** First Sound Typical Ms */
@@ -43193,6 +43273,10 @@ export interface components {
             first_token_slow_ms?: number | null;
             /** First Token Typical Ms */
             first_token_typical_ms?: number | null;
+            /** Hearing Processing Slow Ms */
+            hearing_processing_slow_ms?: number | null;
+            /** Hearing Processing Typical Ms */
+            hearing_processing_typical_ms?: number | null;
             /** Interruptions */
             interruptions: number;
             /** Knowledge Turns */
@@ -43205,6 +43289,14 @@ export interface components {
             rescues: number;
             /** Slow Reply Problems */
             slow_reply_problems: number;
+            /** Speaking First Byte Slow Ms */
+            speaking_first_byte_slow_ms?: number | null;
+            /** Speaking First Byte Typical Ms */
+            speaking_first_byte_typical_ms?: number | null;
+            /** Thinking First Byte Slow Ms */
+            thinking_first_byte_slow_ms?: number | null;
+            /** Thinking First Byte Typical Ms */
+            thinking_first_byte_typical_ms?: number | null;
             /**
              * Tier
              * @enum {string}

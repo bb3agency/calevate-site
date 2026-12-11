@@ -32,6 +32,10 @@ _CHARS_PER_SECOND: Final = 14.0
 #: Turns of one speaker closer together than this are one turn in the transcript.
 _SAME_TURN_MS: Final = 1500
 
+#: The processor name of the stand-in voice (`providers.stand_in_behind`), by which its usage is
+#: told from the agent's own voice's (`gauges.Gauges`).
+STAND_IN_VOICE: Final = "StandInVoice"
+
 Kind = Literal["reply", "line", "filler"]
 
 
@@ -162,9 +166,22 @@ class CallLedger:
     def anchor(self) -> int:
         return len(self.context.messages)
 
-    def sent(self, key: str, text: str, *, kind: Kind, anchor: int, interruptible: bool) -> None:
-        """`text` was handed to the voice, which bills for it whether or not it is heard."""
-        self.spend.spoken_characters += len(text)
+    def sent(
+        self,
+        key: str,
+        text: str,
+        *,
+        kind: Kind,
+        anchor: int,
+        interruptible: bool,
+        stand_in: bool = False,
+    ) -> None:
+        """`text` was handed to the voice, which bills for it whether or not it is heard. The
+        stand-in's characters are counted apart: they are another provider's, at its price."""
+        if stand_in:
+            self.spend.stand_in_characters += len(text)
+        else:
+            self.spend.spoken_characters += len(text)
         said = self._speech.get(key)
         if said is None:
             said = Utterance(kind=kind, interruptible=interruptible, anchor=anchor)

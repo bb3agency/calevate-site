@@ -11,6 +11,11 @@ p90 and max over its turns:
   gap between the two is how long fillers held the line. It replaced the transcript count of
   filler-led turns D-901 used, which could only guess where the platform now measures.
 * `first_token_ms_*`, from the turn reaching the voice platform to the first speakable word.
+* `thinking_first_byte_ms_*`, `speaking_first_byte_ms_*`, `hearing_processing_ms_*`: each
+  provider's own timing of the requests it was sent, as our own call loop's framework measured
+  it (null on every other engine). Beside the steps above they tell a slow provider from slow
+  handling between them. Admin only: this screen names the parts, and no client screen shows
+  them.
 
 Each engine adapter fills `CallQuality` from what it measures (`engine/bolna.py`,
 `engine/pipecat.py`). Beside them, the live `slow_reply` problem (a reply that took more than
@@ -97,6 +102,12 @@ _SCAN_SQL = text(
     "(s.quality ->> 'model_errors')::float8 AS model_errors, "
     "(s.quality ->> 'backup_answers')::float8 AS rescues, "
     "(s.quality ->> 'knowledge_turns')::float8 AS knowledge_turns, "
+    "(s.quality ->> 'thinking_first_byte_ms_median')::float8 AS thinking_median, "
+    "(s.quality ->> 'thinking_first_byte_ms_p90')::float8 AS thinking_p90, "
+    "(s.quality ->> 'speaking_first_byte_ms_median')::float8 AS speaking_median, "
+    "(s.quality ->> 'speaking_first_byte_ms_p90')::float8 AS speaking_p90, "
+    "(s.quality ->> 'hearing_processing_ms_median')::float8 AS hearing_median, "
+    "(s.quality ->> 'hearing_processing_ms_p90')::float8 AS hearing_p90, "
     "s.voice_settings, s.timeline "
     "FROM call_reply_scan(:since) AS s "
     "JOIN organizations o ON o.id = s.scanned_tenant_id "
@@ -131,6 +142,13 @@ class _Call:
     answer_p90: float | None = None
     answer_max: float | None = None
     knowledge_turns: int | None = None
+    #: The providers' own timings (`CallQuality.*_first_byte_ms_*`, `hearing_processing_ms_*`).
+    thinking_median: float | None = None
+    thinking_p90: float | None = None
+    speaking_median: float | None = None
+    speaking_p90: float | None = None
+    hearing_median: float | None = None
+    hearing_p90: float | None = None
     #: The call's timed turns; empty when none were fetched.
     timeline: tuple[TurnTiming, ...] = ()
 
@@ -173,6 +191,17 @@ class ReplyTimeFigures(BaseModel):
     #: first speakable word, and the 90th percentile of their p90s.
     first_token_typical_ms: float | None = None
     first_token_slow_ms: float | None = None
+    #: Calls on which the providers timed themselves (our own call loop only).
+    calls_provider_timed: int
+    #: Median of the calls' median of the model's own time to its first token, and the 90th
+    #: percentile of their p90s; the same for the voice's time to its first audio and for the
+    #: speech-to-text's own processing. Null on calls no provider timed.
+    thinking_first_byte_typical_ms: float | None = None
+    thinking_first_byte_slow_ms: float | None = None
+    speaking_first_byte_typical_ms: float | None = None
+    speaking_first_byte_slow_ms: float | None = None
+    hearing_processing_typical_ms: float | None = None
+    hearing_processing_slow_ms: float | None = None
     #: Calls whose p90 answer time exceeded the slow target.
     calls_over_target: int
     #: Calls on which the platform reported a reply that took more than 5 s to start.
@@ -290,6 +319,10 @@ class SlowCall(BaseModel):
     first_sound_median_ms: float | None
     first_sound_p90_ms: float | None
     first_token_p90_ms: float | None
+    #: The providers' own p90s on this call; null where none timed itself.
+    thinking_first_byte_p90_ms: float | None = None
+    speaking_first_byte_p90_ms: float | None = None
+    hearing_processing_p90_ms: float | None = None
     slow_reply: bool
     model_errors: int | None
     knowledge_turns: int | None
@@ -358,6 +391,13 @@ def figures(calls: list[_Call], *, target_ms: int) -> ReplyTimeFigures:
     measured = [call for call in calls if call.measured]
     answered = [call for call in calls if call.answer_measured]
     answer_worst = _values(answered, lambda c: c.answer_max)
+    timed = [
+        call
+        for call in calls
+        if call.thinking_median is not None
+        or call.speaking_median is not None
+        or call.hearing_median is not None
+    ]
     sound_worst = _values(measured, lambda c: c.reply_max)
     return ReplyTimeFigures(
         calls=len(calls),
@@ -371,6 +411,13 @@ def figures(calls: list[_Call], *, target_ms: int) -> ReplyTimeFigures:
         first_sound_worst_ms=sound_worst[-1] if sound_worst else None,
         first_token_typical_ms=_median(_values(measured, lambda c: c.first_median)),
         first_token_slow_ms=_p90(_values(measured, lambda c: c.first_p90)),
+        calls_provider_timed=len(timed),
+        thinking_first_byte_typical_ms=_median(_values(timed, lambda c: c.thinking_median)),
+        thinking_first_byte_slow_ms=_p90(_values(timed, lambda c: c.thinking_p90)),
+        speaking_first_byte_typical_ms=_median(_values(timed, lambda c: c.speaking_median)),
+        speaking_first_byte_slow_ms=_p90(_values(timed, lambda c: c.speaking_p90)),
+        hearing_processing_typical_ms=_median(_values(timed, lambda c: c.hearing_median)),
+        hearing_processing_slow_ms=_p90(_values(timed, lambda c: c.hearing_p90)),
         calls_over_target=sum(
             1 for c in answered if c.answer_p90 is not None and c.answer_p90 > target_ms
         ),
@@ -460,6 +507,12 @@ def _call(row: Row[Any]) -> _Call:
         model_errors=_whole(m["model_errors"]),
         rescues=_whole(m["rescues"]),
         knowledge_turns=_whole(m["knowledge_turns"]),
+        thinking_median=_ms(m["thinking_median"]),
+        thinking_p90=_ms(m["thinking_p90"]),
+        speaking_median=_ms(m["speaking_median"]),
+        speaking_p90=_ms(m["speaking_p90"]),
+        hearing_median=_ms(m["hearing_median"]),
+        hearing_p90=_ms(m["hearing_p90"]),
         voice_settings=m["voice_settings"] if isinstance(m["voice_settings"], dict) else None,
         timeline=timeline_turns(m["timeline"]),
     )
@@ -528,6 +581,9 @@ def _slow_call(call: _Call) -> SlowCall:
         first_sound_median_ms=call.reply_median,
         first_sound_p90_ms=call.reply_p90,
         first_token_p90_ms=call.first_p90,
+        thinking_first_byte_p90_ms=call.thinking_p90,
+        speaking_first_byte_p90_ms=call.speaking_p90,
+        hearing_processing_p90_ms=call.hearing_p90,
         slow_reply=call.slow_reply,
         model_errors=call.model_errors,
         knowledge_turns=call.knowledge_turns,

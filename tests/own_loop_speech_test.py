@@ -12,13 +12,20 @@ from apps.api.agents.voice_stamp import stamp_of
 from apps.api.core.settings import get_settings
 from apps.api.engine.hosted_platform import turn_detection_modes
 from apps.api.engine.pipecat import PipecatEngine, report_quality, report_timeline
-from apps.api.engine.voice_parts import on_the_calls_clock
+from apps.api.engine.voice_parts import on_the_calls_clock, one_report
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.ops.call_words_routes import MAX_LIST_ITEMS
 from calevate_shared import call_words
 from calevate_shared.engine import AgentConfig
-from calevate_shared.voice_session import CallReport, ReportedTurn, TurnTiming, VoiceSession
+from calevate_shared.voice_session import (
+    CallReport,
+    CallSpend,
+    ReportedTurn,
+    ServiceTiming,
+    TurnTiming,
+    VoiceSession,
+)
 
 
 def agent(**over: Any) -> HeldAgent:
@@ -234,3 +241,95 @@ def test_a_turn_of_a_later_part_is_on_the_calls_clock() -> None:
     moved = on_the_calls_clock(report(STEPS), 60_000)
     assert moved.timings[0].caller_stopped_ms == 65_000
     assert moved.timings[0].heard_ms == 900
+
+
+# -- what the providers measured, and a call in parts -------------------------------------------
+
+
+def _timed(part: str, measure: str, count: int, median: int, p90: int, most: int) -> ServiceTiming:
+    return ServiceTiming.model_validate(
+        {
+            "part": part,
+            "measure": measure,
+            "count": count,
+            "median_ms": median,
+            "p90_ms": p90,
+            "max_ms": most,
+        }
+    )
+
+
+def test_the_providers_own_timings_and_the_keys_pressed_reach_the_quality() -> None:
+    told = report(STEPS).model_copy(
+        update={
+            "service_timings": [
+                _timed("thinking", "ttfb", 4, 310, 520, 600),
+                _timed("thinking", "processing", 4, 900, 1400, 1500),
+                _timed("speaking", "ttfb", 5, 180, 240, 260),
+                _timed("hearing", "processing", 6, 70, 110, 130),
+            ],
+            "keypad_entries": 3,
+        }
+    )
+    quality = report_quality(told)
+    assert quality is not None
+    assert (quality.thinking_first_byte_ms_median, quality.thinking_first_byte_ms_p90) == (310, 520)
+    assert (quality.speaking_first_byte_ms_median, quality.speaking_first_byte_ms_p90) == (180, 240)
+    assert (quality.hearing_processing_ms_median, quality.hearing_processing_ms_p90) == (70, 110)
+    assert quality.keypad_entries == 3
+    unmeasured = report_quality(report(STEPS))
+    assert unmeasured is not None and unmeasured.thinking_first_byte_ms_median is None
+
+
+def test_keys_pressed_on_a_call_with_no_turn_are_still_kept() -> None:
+    quality = report_quality(report().model_copy(update={"keypad_entries": 2}))
+    assert quality is not None and quality.keypad_entries == 2
+    assert report_quality(report()) is None
+
+
+def _part(ended_s: int, **fields: Any) -> CallReport:
+    told = report(STEPS)
+    return told.model_copy(
+        update={"ended_at": told.answered_at + timedelta(seconds=ended_s), **fields}
+    )
+
+
+def test_a_call_in_parts_adds_its_counts_and_keeps_why_with_what_failed() -> None:
+    first = _part(
+        30,
+        failed_provider="speaking",
+        failure_category="quota",
+        answered_by="person",
+        keypad_entries=2,
+        service_spend=CallSpend(input_tokens=100, spoken_characters=40),
+        service_timings=[_timed("thinking", "ttfb", 3, 300, 500, 700)],
+    )
+    second = _part(
+        90,
+        failed_provider="thinking",
+        failure_category="authentication",
+        keypad_entries=1,
+        service_timings=[
+            _timed("thinking", "ttfb", 1, 600, 650, 900),
+            _timed("speaking", "ttfb", 2, 200, 250, 260),
+        ],
+    )
+    third = _part(120, service_spend=CallSpend(input_tokens=50, heard_seconds=4.5))
+    whole = one_report([third, first, second])
+    assert (whole.failed_provider, whole.failure_category) == ("speaking", "quota")
+    assert whole.answered_by == "person"
+    assert whole.keypad_entries == 3
+    assert whole.service_spend == CallSpend(
+        input_tokens=150, spoken_characters=40, heard_seconds=4.5
+    )
+    speaking, thinking = whole.service_timings
+    # Count-weighted median; the highest part's p90, which the call's cannot exceed.
+    assert (thinking.part, thinking.count, thinking.median_ms) == ("thinking", 4, 375)
+    assert (thinking.p90_ms, thinking.max_ms) == (650, 900)
+    assert (speaking.part, speaking.count, speaking.median_ms) == ("speaking", 2, 200)
+
+
+def test_a_call_in_parts_none_of_which_failed_or_counted_says_so() -> None:
+    whole = one_report([_part(30), _part(60)])
+    assert (whole.failed_provider, whole.failure_category, whole.answered_by) == ("", "", "")
+    assert whole.service_spend is None and whole.service_timings == []

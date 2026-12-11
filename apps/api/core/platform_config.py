@@ -398,6 +398,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_balance_warning": AppliesRule(LIVE),
     "plivo_balance_critical": AppliesRule(LIVE),
     "carrier_charge_tolerance_pct": AppliesRule(LIVE),
+    "provider_count_tolerance_pct": AppliesRule(LIVE),  # worker/voice_service, per report
     "plivo_known_applications": AppliesRule(LIVE),  # workers/plivo_hygiene, per sweep
     "exotel_account_sid": AppliesRule(LIVE),
     "exotel_api_key": AppliesRule(LIVE),

@@ -544,6 +544,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A day's charges from Plivo against our attested line price (`workers/carrier_charges`).
     # Nothing a caller hears: what we pay, read a day late.
     "carrier_charge_variance": "attention",
+    # A call costed on a count the provider's own disagrees with; nobody's call is affected.
+    "voice_count_variance": "attention",
     "carrier_charges_unchecked": "attention",
     "bolna_keys_repaired": "attention",
     # No client's call is affected: only what a stranger ringing our test number back hears,

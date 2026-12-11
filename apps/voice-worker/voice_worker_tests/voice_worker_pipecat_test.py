@@ -17,8 +17,9 @@ from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
 from pipecat.utils.errors import ErrorCategory
 from voice_worker import logs
 from voice_worker.call import early_stop
+from voice_worker.gauges import Gauges
 from voice_worker.keypad import PRESSED
-from voice_worker.ledger import CallLedger
+from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.lines import stand_in_voice
 from voice_worker.manners import Conductor
 from voice_worker.providers import CartesiaVoice, build_voice, stand_in_behind
@@ -365,6 +366,8 @@ def test_only_a_studio_voice_has_a_stand_in() -> None:
     assert behind is not None
     stand_in = behind.services[1]
     assert (stand_in._settings.model, stand_in._settings.voice) == stand_in_voice()
+    # Named so its usage is told from the agent's own voice's (`gauges`).
+    assert stand_in.name == STAND_IN_VOICE and behind.services[0].name != STAND_IN_VOICE
     clear = a_session()
     assert stand_in_behind(cfg, clear, ledger, build_voice(cfg, clear, ledger)) is None
     off = a_session(voice="cartesia", loop={"voice_failover": False})
@@ -384,3 +387,29 @@ async def test_a_studio_voice_that_cannot_speak_is_stood_in_for(stand: Stand) ->
     assert said_by(report, "agent") == [OPENING, "We are open till six."]
     assert call.speech_config["speaker"] == stand_in_voice()[1]
     assert report["end_reason"] == "caller_hung_up"
+    # Another provider's characters, at its own price: never in the agent's voice's count.
+    assert report["spend"]["stand_in_characters"] >= len("We are open till six.")
+
+
+async def test_the_stand_ins_characters_are_counted_apart_on_both_sides() -> None:
+    from types import SimpleNamespace
+
+    from pipecat.frames.frames import MetricsFrame
+    from pipecat.metrics.metrics import TTSUsageMetricsData
+
+    ledger = CallLedger(LLMContext())
+    ledger.sent("a", "Namaskaram.", kind="reply", anchor=0, interruptible=True)
+    ledger.sent("b", "We are open.", kind="reply", anchor=0, interruptible=True, stand_in=True)
+    assert (ledger.spend.spoken_characters, ledger.spend.stand_in_characters) == (11, 12)
+
+    gauges = Gauges({"CartesiaVoice#0": "speaking", STAND_IN_VOICE: "speaking"})
+    frame = MetricsFrame(
+        data=[
+            TTSUsageMetricsData(processor="CartesiaVoice#0", value=11),
+            TTSUsageMetricsData(processor=STAND_IN_VOICE, value=12),
+        ]
+    )
+    await gauges.on_push_frame(SimpleNamespace(frame=frame))  # type: ignore[arg-type]
+    counted = gauges.spend()
+    assert counted is not None
+    assert (counted.spoken_characters, counted.stand_in_characters) == (11, 12)

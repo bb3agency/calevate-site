@@ -72,6 +72,16 @@ describe("CallQualityCard", () => {
     expect(document.body.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
+  it("tells an operator how many keys the caller pressed, and a client nothing of it", () => {
+    const quality = { turns: 3, answer_ms_median: 1200, keypad_entries: 4 };
+    const { unmount } = render(<CallQualityCard operator detail={detail({ quality })} />);
+    expect(screen.getByText("Keys the caller pressed")).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
+    unmount();
+    render(<CallQualityCard detail={detail({ quality })} />);
+    expect(screen.queryByText("Keys the caller pressed")).toBeNull();
+  });
+
   it("gives an operator each turn's wait step by step and marks an estimated answer", () => {
     render(<CallQualityCard operator detail={detail({ timeline: [TURN] })} />);
     const table = screen.getByRole("table");

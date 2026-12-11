@@ -114,6 +114,44 @@ function figureColumns<T extends ReplyTimeFigures>(): DataColumn<T>[] {
       cell: (row) => formatMs(row.first_token_typical_ms),
     },
     {
+      id: "model-own",
+      header: "Model's own first token",
+      renderHeader: glossed(
+        "Model's own first token",
+        "The model's own time from being asked to its first token, as our own call loop measured it, and the slow figure below it. Blank on other engines.",
+      ),
+      hideBelow: "lg",
+      className: "tabular-nums",
+      sort: { value: (row) => row.thinking_first_byte_typical_ms, kind: "number", first: "desc" },
+      cell: (row) => (
+        <>
+          {formatMs(row.thinking_first_byte_typical_ms)}
+          {row.thinking_first_byte_slow_ms != null && (
+            <span className="block text-meta text-ink-muted">slow {formatMs(row.thinking_first_byte_slow_ms)}</span>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "voice-own",
+      header: "Voice's own first audio",
+      renderHeader: glossed(
+        "Voice's own first audio",
+        "The voice's own time from being sent a sentence to its first audio, as our own call loop measured it, and the slow figure below it. Blank on other engines.",
+      ),
+      hideBelow: "lg",
+      className: "tabular-nums",
+      sort: { value: (row) => row.speaking_first_byte_typical_ms, kind: "number", first: "desc" },
+      cell: (row) => (
+        <>
+          {formatMs(row.speaking_first_byte_typical_ms)}
+          {row.speaking_first_byte_slow_ms != null && (
+            <span className="block text-meta text-ink-muted">slow {formatMs(row.speaking_first_byte_slow_ms)}</span>
+          )}
+        </>
+      ),
+    },
+    {
       id: "over",
       header: "Over target",
       renderHeader: glossed(
@@ -361,6 +399,20 @@ const CALL_COLUMNS: DataColumn<SlowCall>[] = [
     cell: (row) => formatMs(row.answer_max_ms),
   },
   {
+    id: "providers-own",
+    header: "Model / voice, own slow",
+    renderHeader: glossed(
+      "Model / voice, own slow",
+      "Nine requests in ten on this call had the model's first token, and the voice's first audio, faster than these, as the providers timed themselves on our own call loop.",
+    ),
+    hideBelow: "lg",
+    className: "tabular-nums",
+    cell: (row) =>
+      row.thinking_first_byte_p90_ms == null && row.speaking_first_byte_p90_ms == null
+        ? "—"
+        : `${formatMs(row.thinking_first_byte_p90_ms)} / ${formatMs(row.speaking_first_byte_p90_ms)}`,
+  },
+  {
     id: "lookups",
     header: "Knowledge lookups",
     hideBelow: "lg",
@@ -462,6 +514,25 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               value={formatMs(overall.first_token_typical_ms)}
               hint={`Slow: ${formatMs(overall.first_token_slow_ms)}`}
             />
+            {overall.calls_provider_timed > 0 && (
+              <>
+                <Metric
+                  label="Model's own first token"
+                  value={formatMs(overall.thinking_first_byte_typical_ms)}
+                  hint={`Slow: ${formatMs(overall.thinking_first_byte_slow_ms)} · ${formatCountOf(overall.calls_provider_timed, "call")} timed`}
+                />
+                <Metric
+                  label="Voice's own first audio"
+                  value={formatMs(overall.speaking_first_byte_typical_ms)}
+                  hint={`Slow: ${formatMs(overall.speaking_first_byte_slow_ms)}`}
+                />
+                <Metric
+                  label="Speech-to-text's own processing"
+                  value={formatMs(overall.hearing_processing_typical_ms)}
+                  hint={`Slow: ${formatMs(overall.hearing_processing_slow_ms)}`}
+                />
+              </>
+            )}
             <Metric
               label="Longest answer"
               value={formatMs(overall.answer_worst_ms)}

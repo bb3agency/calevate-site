@@ -92,6 +92,7 @@ from calevate_shared.voice_session import (
     END_CALL,
     LINE_TOOLS,
     SESSIONS_PATH,
+    CallSpend,
     ReportedTurn,
     VoiceSession,
 )
@@ -1477,6 +1478,62 @@ async def test_a_call_run_on_other_instructions_and_a_lost_recording_are_alarmed
     ]
     assert (await records.read_call(handle)).settled_at is not None
     assert (await PipecatEngine().get_execution(handle)).problem == "voice_failed"
+
+
+async def test_a_provider_failure_names_why_in_its_alarm(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A key gone wrong and an account run dry are two episodes with two fixes; a class a
+    newer Pipecat adds is `unknown`, so the episode stays a value of ours."""
+    raised: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        service, "alert", lambda stage, code, **kw: raised.append({"code": code, **kw})
+    )
+    for category, named in (("quota", "quota"), ("brand_new_class", "unknown")):
+        handle = await dial(place)
+        await open_placed(loop, handle)
+        await report(loop, handle, failed_provider="thinking", failure_category=category)
+        failed = [r for r in raised if r["code"] == "voice_provider_failed"][-1]
+        assert failed["episode"] == f"voice_provider:thinking:{named}"
+        assert f"({named})" in failed["detail"]
+    assert "add credit" in raised[0]["detail"]
+
+
+async def test_a_mailbox_that_answered_is_voicemail_however_the_call_ended(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    await report(loop, handle, end_reason="provider_failed", answered_by="machine")
+    assert (await records.read_call(handle)).status == "voicemail"
+    person = await dial(place)
+    await open_placed(loop, person)
+    await report(loop, person, answered_by="person")
+    assert (await records.read_call(person)).status == "completed"
+
+
+async def test_counts_the_providers_disagree_with_are_alarmed_past_the_tolerance(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`a_report` counts 900 input tokens and 80 voice characters."""
+    raised: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        service, "alert", lambda stage, code, **kw: raised.append({"code": code, **kw})
+    )
+    monkeypatch.setattr(get_settings(), "provider_count_tolerance_pct", 10)
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    # Input tokens 5% apart, voice characters 20% apart; output tokens not counted by them.
+    theirs = CallSpend(input_tokens=947, spoken_characters=100, heard_seconds=20)
+    await report(loop, handle, service_spend=theirs)
+    gaps = [r for r in raised if r["code"] == "voice_count_variance"]
+    assert [r["episode"] for r in gaps] == ["voice_count:spoken_characters"]
+    assert "80 characters sent to the voice" in gaps[0]["detail"]
+    assert "20.0% apart" in gaps[0]["detail"]
+    agreed = await dial(place)
+    await open_placed(loop, agreed)
+    await report(loop, agreed, service_spend=CallSpend(input_tokens=900, spoken_characters=80))
+    assert len([r for r in raised if r["code"] == "voice_count_variance"]) == 1
 
 
 async def test_a_report_about_another_call_changes_nothing(

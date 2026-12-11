@@ -95,6 +95,7 @@ function operatorFigures(q: Quality): Row[] {
             }`,
     },
     { label: "Caller talked over the agent", value: count(q.interruptions) },
+    { label: "Keys the caller pressed", value: count(q.keypad_entries) },
     { label: "Replies a backup had to give", value: count(q.backup_answers) },
     { label: "Replies that failed", value: count(q.model_errors) },
   ];

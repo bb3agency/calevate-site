@@ -33,6 +33,7 @@ export function figures(over: Partial<ReplyTimeFigures> = {}): ReplyTimeFigures 
     interruptions: 7,
     long_silences: 4,
     knowledge_turns: 18,
+    calls_provider_timed: 0,
     ...over,
   };
 }

@@ -127,6 +127,20 @@ class CallQuality(BaseModel):
     #: Turns on which the agent looked something up in its knowledge, by its own search or
     #: from passages handed to it up front (`quality.knowledgeTurns`, same source).
     knowledge_turns: int | None = None
+    #: Each provider's own timing of the requests it was sent, as the engine's framework measured
+    #: it, beside the call's own steps above: a slow turn with a quick provider is our handling,
+    #: a slow provider is theirs. Median and p90 over the call's requests, milliseconds; None on
+    #: an engine that does not measure its providers. `thinking_first_byte`: the model asked ->
+    #: its first token back. `speaking_first_byte`: the voice asked -> its first audio back.
+    #: `hearing_processing`: the speech-to-text's own processing of a stretch of speech.
+    thinking_first_byte_ms_median: int | None = None
+    thinking_first_byte_ms_p90: int | None = None
+    speaking_first_byte_ms_median: int | None = None
+    speaking_first_byte_ms_p90: int | None = None
+    hearing_processing_ms_median: int | None = None
+    hearing_processing_ms_p90: int | None = None
+    #: Keys the caller pressed on the call, counted and never listed.
+    keypad_entries: int | None = None
 
 
 #: What a turn's first sound was: the answer itself, a `filler` (a thinking line or an
