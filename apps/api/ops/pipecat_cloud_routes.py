@@ -53,6 +53,7 @@ from apps.api.engine.pipecat_cloud import (
     runs_on_pipecat_cloud,
 )
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.ops.secret_routes import PUSH_PIPECAT_CLOUD_SECRETS_JOB
 from apps.api.reliability.service import enqueue_outbox
 
 router = APIRouter(prefix="/v1/ops/pipecat-cloud", tags=["ops"])
@@ -67,8 +68,6 @@ AGENT_PROFILE: Final = "agent-1x"
 #: SPEC `autoScaling.maxAgents`: "maximum 50, except in self-hosted regions".
 MAX_AGENTS: Final = 50
 
-#: The job `ops/secret_routes` also enqueues when the loop's secret is saved.
-PUSH_PIPECAT_CLOUD_SECRETS_JOB: Final = "push_pipecat_cloud_secrets"
 SCALING_CONFIRMATION: Final = "pipecat_cloud_scaling"
 DEFAULT_REGION_CONFIRMATION: Final = "pipecat_cloud_default_region"
 CREATE_AGENT_CONFIRMATION: Final = "pipecat_cloud_create_agent"
