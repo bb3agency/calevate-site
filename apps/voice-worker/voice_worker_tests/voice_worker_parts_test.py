@@ -419,6 +419,53 @@ def test_a_line_is_the_one_our_api_sent_or_the_one_in_this_image() -> None:
     assert all(stand_in_voice())
 
 
+async def test_a_last_line_the_stand_in_said_is_counted_as_the_stand_ins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cartesia refused the last line and Sarvam said it: another provider's characters, at its
+    own price, never in the Cartesia count."""
+    import base64
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "cartesia" in request.url.path:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"audios": [base64.b64encode(b"\0\0" * 80).decode()]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(answer)),
+    )
+    cfg, session = worker_settings("http://voices"), a_session("te-IN", "cartesia")
+    line = voice_lines.said("trouble", "te-IN").text
+    said = await providers.last_words(cfg, session, line)
+    assert said is not None and said.stand_in
+
+    class Queue:
+        async def queue_frame(self, _frame: Any) -> None:
+            """Played."""
+
+    async def nothing() -> None:
+        """Nothing to do."""
+
+    ledger = a_ledger()
+    conductor = Conductor(
+        session,
+        ledger,
+        say_over_http=lambda text: providers.last_words(cfg, session, text),
+        hang_up=nothing,
+        leaving=nothing,
+    )
+    conductor.connect(voice=Queue(), model=Queue(), speaker=Queue())
+    conductor._last_line = line
+    await conductor._last_words()
+    assert (ledger.spend.stand_in_characters, ledger.spend.spoken_characters) == (len(line), 0)
+    # A Sarvam agent's own voice saying it is no stand-in.
+    clear = await providers.last_words(cfg, a_session("te-IN", "sarvam"), line)
+    assert clear is not None and not clear.stand_in
+
+
 @pytest.mark.parametrize("provider", ["sarvam", "cartesia"])
 async def test_the_last_line_is_spoken_in_its_own_language(
     provider: Literal["sarvam", "cartesia"], monkeypatch: pytest.MonkeyPatch

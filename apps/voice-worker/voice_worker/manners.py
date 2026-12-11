@@ -32,7 +32,7 @@ from pipecat.frames.frames import (
 from voice_worker.ledger import CallLedger, Kind
 from voice_worker.letters import in_the_letters_of
 from voice_worker.lines import LineKey, line_for
-from voice_worker.providers import Line
+from voice_worker.providers import LastWords, Line
 from voice_worker.settings import SAMPLE_RATE
 
 ProviderPart = Literal["hearing", "thinking", "speaking"]
@@ -100,7 +100,7 @@ class Conductor:
         session: VoiceSession,
         ledger: CallLedger,
         *,
-        say_over_http: Callable[[str], Awaitable[bytes | None]],
+        say_over_http: Callable[[str], Awaitable[LastWords | None]],
         hang_up: Callable[[], Awaitable[None]],
         leaving: Callable[[], Coroutine[Any, Any, None]],
         now: Callable[[], float] = time.monotonic,
@@ -543,13 +543,18 @@ class Conductor:
         if self._last_line is None or self._last_line_over_http:
             return
         self._last_line_over_http = True
-        sound = await self._say_over_http(self._last_line)
-        if sound is None or self._speaker is None:
+        said = await self._say_over_http(self._last_line)
+        if said is None or self._speaker is None:
             await self._close()
             return
-        key = "last-words"
+        sound, key = said.sound, "last-words"
         self._ledger.sent(
-            key, self._last_line, kind="line", anchor=self._ledger.anchor(), interruptible=False
+            key,
+            self._last_line,
+            kind="line",
+            anchor=self._ledger.anchor(),
+            interruptible=False,
+            stand_in=said.stand_in,
         )
         self._ledger.received(key, len(sound))
         self._ledger.synthesis_done(key)

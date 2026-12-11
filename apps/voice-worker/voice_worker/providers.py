@@ -705,7 +705,16 @@ async def in_own_voice(
         )
 
 
-async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> bytes | None:
+@dataclass(frozen=True, slots=True)
+class LastWords:
+    """A last line as sound, and whether Sarvam said it for a voice of another provider: those
+    characters are the stand-in's, at its own price (`ledger.CallLedger.sent`)."""
+
+    sound: bytes
+    stand_in: bool
+
+
+async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> LastWords | None:
     """`text` as sound, over plain HTTP, for a call whose voice socket has failed: in the
     agent's own voice if its provider still answers, else in a stand-in from Sarvam. None when
     neither does, and the line then closes without a word."""
@@ -713,13 +722,16 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
     # The caller may have changed the language since the call began.
     language = language_of(text, speaking.language, speaking.other_languages)
     sarvam_key = keys.sarvam.get_secret_value()
+    # Sarvam saying a line for a Sarvam voice is the agent's own voice, priced in its minute.
+    for_another = speaking.provider != "sarvam"
     async with httpx.AsyncClient(timeout=LAST_WORDS_TIMEOUT_S / 2, verify=_tls()) as http:
         try:
             if speaking.provider == "cartesia" and keys.cartesia is not None:
-                return await _cartesia_bytes(
+                sound = await _cartesia_bytes(
                     http, cfg, keys.cartesia.get_secret_value(), speaking, language, text
                 )
-            return await _sarvam_bytes(
+                return LastWords(sound, stand_in=False)
+            sound = await _sarvam_bytes(
                 http,
                 cfg,
                 sarvam_key,
@@ -728,11 +740,12 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
                 language=language,
                 text=text,
             )
+            return LastWords(sound, stand_in=for_another)
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
             logger.bind(error=type(exc).__name__).warning("last_words_failed")
         model, speaker = stand_in_voice()
         try:
-            return await _sarvam_bytes(
+            sound = await _sarvam_bytes(
                 http,
                 cfg,
                 sarvam_key,
@@ -741,6 +754,7 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
                 language=language,
                 text=text,
             )
+            return LastWords(sound, stand_in=for_another)
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
             logger.bind(error=type(exc).__name__).error("last_words_failed")
     return None
@@ -748,6 +762,7 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
 
 __all__ = [
     "Hearing",
+    "LastWords",
     "Line",
     "Sentence",
     "Thinking",
