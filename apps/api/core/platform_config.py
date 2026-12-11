@@ -341,6 +341,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_nudge_answer_ms": AppliesRule(LIVE),
     "own_loop_wrap_up_seconds": AppliesRule(LIVE),
     "stopped_agent_call_seconds": AppliesRule(LIVE),
+    # Read on each sweep (`workers/carrier_reconcile`).
+    "plivo_orphan_hang_up": AppliesRule(LIVE),
+    "plivo_orphan_grace_minutes": AppliesRule(LIVE),
+    "plivo_queued_max_minutes": AppliesRule(LIVE),
     "stopped_agent_silence_seconds": AppliesRule(LIVE),
     # Written into each agent's document at publish (`engine/bolna`).
     "bolna_backup_stt_model": AppliesRule(

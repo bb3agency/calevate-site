@@ -480,6 +480,34 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "After its one sentence, the call closes when nobody speaks for this long.",
         _OWN_LOOP,
     ),
+    "plivo_orphan_hang_up": _m(
+        "voice-engine",
+        "own-loop",
+        "Hang up calls the phone company kept open",
+        "Hangs up a call still live there that our records closed or cannot explain. Off, it is "
+        "reported.",
+        _OWN_LOOP,
+        details="Each such call holds one of the account's calls at once and is charged by the "
+        "minute. A call our records say is still going is never hung up (runbook: carriers).",
+    ),
+    "plivo_orphan_grace_minutes": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait before hanging up a call the phone company kept open",
+        "How long such a call is left, from when our records closed it or it was first seen.",
+        _OWN_LOOP,
+        details="A call on one of our numbers with no record of ours gets four hours on top, the "
+        "longest a call can last, because it may be one our call service never saw.",
+    ),
+    "plivo_queued_max_minutes": _m(
+        "voice-engine",
+        "own-loop",
+        "Longest a dial may wait at the phone company",
+        "A dial still waiting in the phone company's queue after this long is cancelled.",
+        _OWN_LOOP,
+        details="Dials over the account's calls a second wait in that queue and ring late. At most "
+        "14 minutes: our records give a dial up at 15.",
+    ),
     "own_loop_turn_detection": _m(
         "voice-engine",
         "own-loop",
@@ -2367,6 +2395,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_wrap_up_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 120."),
     "stopped_agent_call_seconds": ControlHint(kind="duration", unit="seconds", help="30 to 300."),
     "stopped_agent_silence_seconds": ControlHint(kind="duration", unit="seconds", help="3 to 30."),
+    "plivo_orphan_grace_minutes": ControlHint(unit="minutes", help="5 to 120."),
+    "plivo_queued_max_minutes": ControlHint(unit="minutes", help="1 to 14."),
     "in_call_knowledge_passages": ControlHint(unit="passages", help="1 to 10."),
     "in_call_knowledge_chars": ControlHint(unit="letters", help="500 to 8,000."),
     "own_loop_turn_detection": ControlHint(

@@ -36,6 +36,41 @@ request.
    two minutes, then delete the old token at Plivo. While both are active Plivo signs with each, and the old
    one is still accepted here for an hour after it is replaced, so no call is refused on the way.
 
+## Plivo's calls against ours
+
+Three worker jobs compare what Plivo holds with our records (`apps/workers/carrier_reconcile.py`,
+`apps/api/engine/plivo_calls.py`; plivo.com/docs/voice/api/calls, read 11 Dec 2026). They run only while
+the Plivo keys are saved, whichever engine is selected.
+
+- **Live calls, every five minutes** (`sweep_plivo_live_calls`). A call Plivo has live holds one of the
+  account's calls at once and is charged. It is hung up when our records closed it at least **Wait before
+  hanging up a call the phone company kept open** ago (default 10 minutes), or when it is on no number of
+  ours and has been seen that long. One on a number of ours with no record of ours gets four hours more, the
+  longest a call can last, because it may be a call our call service never saw. Never hung up: a call our
+  records hold open, any call sharing a number with one (a person a caller was put through to is a second
+  Plivo call), and a call on a number another engine answers. **Hang up calls the phone company kept open**
+  off reports them in `plivo_orphan_call` instead.
+- **Queued dials, every minute** (`sweep_plivo_queued_calls`). Plivo queues dials over the account's calls
+  a second instead of refusing them, so one can ring late. A queued dial is cancelled when it has waited
+  **Longest a dial may wait at the phone company** (default 5 minutes, at most 14, under the 15 after which
+  our records give a dial up), when the person may no longer be called (the compliance gate's person checks:
+  do-not-call, consent withdrawn), when the calling window is closed (the platform's 9am to 9pm IST,
+  narrowed by the campaign's own hours), or when our records already closed its call. The call's reason
+  then starts with queue_cancelled and says which. A queued dial that matches no call of ours is reported and left.
+- **Yesterday's records, each morning** (`reconcile_plivo_calls`, 07:41 to 10:41 IST, each run continuing
+  where the last stopped). Every Plivo call record that ended yesterday (IST) is matched to a call of ours.
+  Plivo keeps records for 90 days, so a day missed is found only by running the job again within that time:
+  `plivo_reconcile_incomplete` says when one was. A call on no number of ours (`plivo_call_from_nowhere`,
+  pages) was not placed by our system: **change the Auth Token at once** (step 7 above) and read Plivo's call
+  log for who placed it. Calls on our numbers with no record of ours (`plivo_call_unrecorded`) usually came
+  in while voice-runtime was unreachable. Answered calls of ours with no Plivo record
+  (`plivo_call_record_missing`) are checked against Plivo's invoice.
+
+What is not known yet, and what it would change: whether a queued call's id is our dial's `request_uuid`
+(dials are also matched by their numbers, so either works); which fields Plivo's v2 live-call list adds (the
+v1 list is used); and in which time zone Plivo reads a record search's times (the search is widened by six
+hours and each record placed by its own stated time).
+
 ## Exotel
 
 1. Make the account and finish its KYC. From API settings copy the account SID, API key and API token, and
