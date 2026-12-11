@@ -284,6 +284,56 @@ agent's first sound, and take away that turn's answer time from the call's page.
 | `the session answered: refused` | The secret given to `--remote` is not the one the Pipecat Cloud secret set holds |
 | `the agent never said its opening` | The loop's own log lines (`provider_failed`, the part named) say which provider |
 
+## Pipecat's own parts in the loop
+
+Pipecat 1.18.0 is pinned exactly (`apps/voice-worker/pyproject.toml`). These parts of it run in
+every call; each is tuned in Platform configuration, Voice engine, Our own call loop, and a change
+reaches the next call.
+
+- **Person or mailbox.** On a call we place, for an agent whose call handling hangs up on a
+  mailbox, the opening (and the notices in it) is held until Pipecat's mailbox check, on the agent's
+  own Gemini, says a person answered. A mailbox hears nothing; the line closes and the call ends
+  `voicemail` with `answered_by: machine` on its report. **Hold the opening until a person
+  answers** off: the opening plays at once and only the agent's model can hang up. **Leave a
+  message on a mailbox** on (off by default): after the greeting goes quiet the agent says its
+  opening and a short reason for calling, then hangs up. **Quiet before deciding** (1 s, Pipecat's
+  default) is the price a person pays in silence after their "hello?": raise it only if greetings
+  with pauses are taken for people.
+- **Keys pressed.** Keys on the caller's keypad are one answer once no key comes for **Wait for
+  more keys** (2 s) or at `#`, and the model reads them like words. The report counts them
+  (`keypad_entries`); no log line ever holds them.
+- **What the providers measured.** Each report carries `service_timings` (Pipecat's own time to
+  first byte and processing time for the hearing, the model and the voice: median, p90, most) and
+  `service_spend` (Pipecat's count of what `spend` counts). `spend` far from `service_spend` is a
+  count one of them missed. A failed call also says why: `failure_category` (`authentication`,
+  `quota`, `connectivity`, ...).
+- **A Studio voice that fails** is replaced for the rest of the call by the stand-in Sarvam voice
+  (**Stand in for a failed Studio voice**). The hearing and Gemini have no second provider we hold
+  a key for, so their failure still ends the call with the apology.
+- **Backstops.** **End a call where nothing is said** (300 s; 0 never) ends a call with no speech
+  either way, ending `silence`. **Report a stalled call** (10 s; 0 never) logs `call_stalled` when a
+  call's frames stop moving. **Longest an early answer is held** (5 s) drops an answer begun before
+  the caller finished when their turn never ended.
+
+## Upgrading Pipecat
+
+`voice_worker/providers.py` overrides Pipecat's methods by name (`_send_config`,
+`_handle_interruption`, `_build_msg`, `append_to_audio_context`, `run_tts`, `run_stt`,
+`_send_audio_chunk`), reads its private state (`_websocket`, `_receive_task`,
+`_reconnect_in_progress`, `_audio_buffer`, `_tts_contexts`), and `call.early_stop` passes `timeout`
+through to a base class. A changelog does not list these. Before moving the pin:
+
+1. Move `exclude-newer-package` for `pipecat-ai` (and any package it pins exactly that is newer than
+   `exclude-newer`) just past the release's upload, `uv lock`, and list every package the lock
+   adds or changes; a new one is read before it is taken (hard rule 9).
+2. `uv sync`, then diff each overridden file of the new release against the old one
+   (`services/sarvam/{stt,tts}.py`, `services/cartesia/tts.py`, `services/google/llm.py`,
+   `services/tts_service.py`, `services/websocket_service.py`, `turns/user_stop/*`,
+   `extensions/voicemail/voicemail_detector.py`, `processors/aggregators/dtmf_aggregator.py`) and
+   compare the signatures of the methods named above.
+3. Run the whole suite in `voice_worker_tests`; `voice_worker_pipecat_test.py` pins the parts used
+   by name.
+
 ## Something is wrong
 
 Logs are one JSON line each and hold ids, never words or numbers:
@@ -309,6 +359,10 @@ Logs are one JSON line each and hold ids, never words or numbers:
 | `turn_not_checked` | The check of whether a caller had finished took over a second or failed. They were answered without it | Gemini's status. **Ear** instead of **Silence + check** does without it |
 | `number_question_unreadable` | The phone-number list on Ops > Call words is not a pattern | Put that entry back |
 | `stream_lost` | The carrier sent no audio for 20 seconds and did not close | The carrier's own status. The call was closed |
+| `machine_answered`, on calls a person picked up | The mailbox check took a person for a mailbox | Raise **Quiet before deciding** a little; the person was hung up on |
+| `person_answered`, then the agent talks over a greeting | The check took a mailbox for a person. The agent's model hangs up when it hears the greeting | Raise **Quiet before deciding** a little |
+| `call_stalled` | A call's frames stopped moving for **Report a stalled call** seconds | One: note its `engine_call_id`. Many: the process is overloaded, see "More calls at once" |
+| `call_idle` | Nothing was said either way for **End a call where nothing is said** | Nothing; the call ended `silence` |
 | `call_clock_failed`, `call_failed` | A defect of ours | Find the `engine_call_id` and the `exception` in the line and open an issue. Other calls are unaffected |
 
 To hear a call for yourself with no provider and no carrier, run the tests: from `apps/voice-worker`,
