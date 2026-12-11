@@ -176,6 +176,74 @@ async def test_a_message_is_left_after_the_tone_when_the_console_says_so(stand: 
     assert "reached a voicemail" in told
 
 
+async def test_a_silent_person_hears_the_opening_at_the_longest_quiet_allowed(
+    stand: Stand,
+) -> None:
+    """Each "nothing said" starts the detector's quiet over, so they must come further apart
+    than the longest quiet the console allows, or the opening is held for good."""
+    key, call = stand.call(
+        direction="outbound",
+        manners={"leave_on_voicemail": True, "wait_to_open_ms": 400, "voicemail_quiet_ms": 5000},
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_speaks(limit_s=12)
+    assert phone.first_sound_at is not None
+    assert phone.first_sound_at - phone.connected_at >= 5
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "agent") == [OPENING]
+    assert report["answered_by"] == "person"
+
+
+async def test_a_greeting_that_pauses_is_not_spoken_over(stand: Stand) -> None:
+    """The verdict comes in the pause; the message waits for the greeting's real end."""
+    message = "I called about your order. Goodbye."
+    key, call = stand.call(
+        message,
+        words=("you have reached the shop", "please leave a message after the tone"),
+        direction="outbound",
+        manners={
+            "leave_on_voicemail": True,
+            "wait_to_open_ms": 400,
+            "voicemail_message": True,
+            "voicemail_message_wait_ms": 2000,
+        },
+    )
+    call.machine.append("voicemail")
+    phone = await stand.phone(key)
+    phone.say(1.0)
+    await asyncio.sleep(3.0)
+    assert phone.first_sound_at is None
+    phone.say(2.0)
+    greeting_ends = time.monotonic() + 2.0
+    await asyncio.wait_for(phone.closed.wait(), 25)
+    report = await report_of(call)
+    assert phone.first_sound_at is not None and phone.first_sound_at > greeting_ends
+    assert said_by(report, "agent") == [f"{OPENING} {message}"]
+    assert (report["end_reason"], report["answered_by"]) == ("voicemail", "machine")
+
+
+async def test_a_later_part_of_a_placed_call_is_not_checked_again(stand: Stand) -> None:
+    """Whoever came back was already talking to the agent: their words are answered, and a
+    check that would hold the agent's speech, or hang up on them, is never started."""
+    key, call = stand.call("Nobody is free just now. Shall we call you?", **PLACED)
+    call.machine.append("voicemail")
+    call.session |= {
+        "first_words": "",
+        "part": 1,
+        "came_back": {"note": "Nobody picked up.", "began_ms": 30_000},
+    }
+    phone = await stand.phone(key)
+    await phone.until_agent_speaks(limit_s=5)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert not call.machine_asked
+    assert said_by(report, "agent") == ["Nobody is free just now. Shall we call you?"]
+    assert report["answered_by"] == "" and report["end_reason"] != "voicemail"
+
+
 async def test_with_the_hold_off_the_model_alone_decides(stand: Stand) -> None:
     key, call = stand.call(
         Reply(calls=[("voicemail_reached", {})]),

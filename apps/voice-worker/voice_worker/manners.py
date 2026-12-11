@@ -62,9 +62,6 @@ HAND_OVER_S: Final = 35.0
 PUT_THROUGH_ANSWER_S: Final = 30.0
 #: The longest a stopping process lets the agent finish what it is saying.
 LEAVE_WITHIN_S: Final = 8.0
-#: While a call we placed is checked for a mailbox, how often the check is told that nothing is
-#: being said, so a person who picked up and waits in silence is not held waiting for a verdict.
-MACHINE_NUDGE_S: Final = 3.0
 #: Replies lost one after another before the call is given up.
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
@@ -127,6 +124,7 @@ class Conductor:
         #: Whether a mailbox check is under way on this call, and what it found.
         self._machine: Literal["", "checking", "person", "machine"] = ""
         self._nothing_said: Callable[[], Awaitable[None]] | None = None
+        self._machine_nudge_every = 0.0
         self._machine_nudged_at = float("-inf")
 
         began = now()
@@ -346,10 +344,15 @@ class Conductor:
 
     # -- a person or a mailbox --------------------------------------------------
 
-    def check_for_machine(self, nothing_said: Callable[[], Awaitable[None]]) -> None:
+    def check_for_machine(
+        self, nothing_said: Callable[[], Awaitable[None]], *, every_s: float
+    ) -> None:
         """The other side is being checked for a mailbox, and everything the agent says is held
-        until it is known (`machine.MachineCheck`)."""
+        until it is known (`machine.MachineCheck`). While nobody talks the check is told so,
+        at most once every `every_s`, so a person who picked up and waits in silence gets a
+        verdict too."""
         self._machine, self._nothing_said = "checking", nothing_said
+        self._machine_nudge_every = every_s
 
     @property
     def answered_by(self) -> Literal["person", "machine", ""]:
@@ -387,7 +390,7 @@ class Conductor:
     async def _tick_machine(self, now: float) -> None:
         if self._nothing_said is None or self._caller_talks(now):
             return
-        if now - self._machine_nudged_at >= MACHINE_NUDGE_S:
+        if now - self._machine_nudged_at >= self._machine_nudge_every:
             self._machine_nudged_at = now
             await self._nothing_said()
 

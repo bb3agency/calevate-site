@@ -715,12 +715,13 @@ class Settings(BaseSettings):
     #: a mailbox check holds the opening until it knows a person answered, judging after
     #: `voicemail_quiet_ms` of quiet (`extensions/voicemail.md:44`, 1.0 s) and leaving a message,
     #: when on, after `voicemail_message_wait_ms` (`:51`, 2.0 s); keys are one entry after
-    #: `keypad_wait_ms` (`utilities/dtmf-aggregator.md:36`, 2.0 s); an early answer is dropped after
-    #: `speculation_timeout_ms` (`turn-management/user-turn-strategies.md:582`, 5.0 s); a call with
-    #: nothing said either way ends after `idle_seconds` (`pipeline/pipeline-idle-detection.md:60`,
-    #: 300; 0 never); a stalled call is reported after `heartbeat_seconds`
-    #: (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover` lets a Studio voice that
-    #: fails be stood in for by a Sarvam voice instead of ending the call.
+    #: `keypad_wait_ms` (`utilities/dtmf-aggregator.md:36`, 2.0 s); an early answer is dropped
+    #: after `speculation_timeout_ms` (`utilities/turn-management/user-turn-strategies.md:582`,
+    #: 5.0 s); a call with nothing said either way ends after `idle_seconds`
+    #: (`pipeline/pipeline-idle-detection.md:60`, 300; 0 never); a stalled call is reported
+    #: after `heartbeat_seconds` (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover`
+    #: lets a Studio voice that fails be stood in for by a Sarvam voice instead of ending the
+    #: call.
     own_loop_voicemail_hold_opening: bool = True
     own_loop_voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000, multiple_of=100)
     own_loop_voicemail_message: bool = False

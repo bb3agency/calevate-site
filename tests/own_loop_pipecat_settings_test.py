@@ -15,7 +15,7 @@ from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.ops.config_catalog import FIELD_META
 from apps.api.ops.config_service import validated_value
 from calevate_shared.engine import AgentConfig
-from calevate_shared.voice_session import VoiceSession
+from calevate_shared.voice_session import CameBack, VoiceSession
 
 #: Each setting, its default, a value inside its range and one outside.
 SETTINGS = (
@@ -33,7 +33,9 @@ SWITCHES = (
 )
 
 
-def session(direction: str = "outbound", **over: Any) -> VoiceSession:
+def session(
+    direction: str = "outbound", *, part: int = 0, came_back: CameBack | None = None, **over: Any
+) -> VoiceSession:
     values: dict[str, Any] = {
         "tenant_id": "0192f0c1-0000-7000-8000-000000000001",
         "agent_id": "0192f0c1-0000-7000-8000-000000000002",
@@ -59,6 +61,8 @@ def session(direction: str = "outbound", **over: Any) -> VoiceSession:
         direction=direction,
         time_limit_s=600,
         values={},  # type: ignore[arg-type]
+        part=part,
+        came_back=came_back,
     )
     return build_session(agent, call)
 
@@ -125,3 +129,11 @@ def test_a_change_in_the_console_reaches_the_next_call(monkeypatch: pytest.Monke
 
 def test_a_call_that_rings_in_is_never_checked_for_a_mailbox() -> None:
     assert session(direction="inbound").manners.leave_on_voicemail is False
+
+
+def test_only_the_first_part_of_a_placed_call_is_checked_for_a_mailbox() -> None:
+    """A later part goes on with whoever was already talking to the agent."""
+    assert session().manners.leave_on_voicemail is True
+    back = CameBack(note="They were put through and nobody picked up.", began_ms=40_000)
+    assert session(part=1, came_back=back).manners.leave_on_voicemail is False
+    assert session(part=1).manners.leave_on_voicemail is False
