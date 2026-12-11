@@ -53,8 +53,7 @@ CLIENT_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "a vendor",
         re.compile(
-            r"\b(?:sarvam|cartesia|saaras|sonic|plivo"
-            r"|thinnest(?:ai)?|bolna|exotel)\b",
+            r"\b(?:sarvam|cartesia|saaras|sonic|plivo|bolna|exotel)\b",
             re.I,
         ),
     ),
@@ -192,7 +191,7 @@ def test_it_catches_the_sentences_it_exists_for() -> None:
         "It is never turned into a number here (hard rule 7).",
         "Superseded by D-679.",
         "This tenant has no plan.",
-        "The ThinnestAI workspace refused it.",
+        "The Bolna workspace refused it.",
     ):
         assert offences(Message(client.file, 1, "detail", text)), text
     assert offences(Message(client.file, 1, "detail", "Your calls keep going.")) == []

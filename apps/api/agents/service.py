@@ -970,10 +970,9 @@ def filler_lines_for(own: Sequence[str], languages: Sequence[str]) -> tuple[str,
 
 def platform_nudge_phrase(languages: Sequence[str]) -> str:
     """Our "are you still on the line?" (entry `on_the_line` of `spoken_lines`) for an agent
-    speaking `languages`, or '' for the voice platform's own. The engine holds one question per
-    agent (`voice.nudgePhrase`) and says it whatever the caller speaks, while its own question is
-    asked in the caller's language (`channels/voice.md:814`, 29 Oct 2026 snapshot); so ours is set
-    only on an agent of one language, where the two cannot differ."""
+    speaking `languages`, or '' for the engine's own. The engine holds one question per agent and
+    says it whatever the caller speaks, so ours is set only on an agent of one language, where
+    the caller's language and the question's cannot differ."""
     if len(languages) != 1:
         return ""
     return spoken_lines.lines("on_the_line").get(languages[0], "")

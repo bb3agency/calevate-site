@@ -81,7 +81,7 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "HOT_FACTS_MAX_CHARS",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
         "PAID_TEST_COPY_IDLE_DAYS",
-        # ThinnestAI's own switches and limits (D-1124).
+        # The retired engine's own switches and limits (D-1124).
         "THINNEST_AGENTS_PER_WORKSPACE",
         "THINNEST_BYOK_ENABLED",
         "THINNEST_CALL_INSTRUCTIONS",
@@ -157,8 +157,8 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "VOBIZ_SIGNATURE_REQUIRED": "D-763",
         # D-952 moved embeddings to Gemini on `GEMINI_API_KEY`.
         "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "D-952",
-        # D-1124 took the ThinnestAI engine out: its key, its address, our workspace there and
-        # the addresses its in-call actions came from.
+        # D-1124 retired an engine: its key, its address, our workspace there and the addresses
+        # its in-call actions came from.
         "THINNEST_ACTION_SOURCE_IPS": "D-1124",
         "THINNEST_API_BASE_URL": "D-1124",
         "THINNEST_API_KEY": "D-1124",
@@ -242,10 +242,10 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
 Environment = Literal["local", "staging", "prod"]
 # `bolna` is Bolna's hosted agents and `pipecat` our own call loop (`apps/voice-worker`) on a
 # phone carrier (D-1097). An operator switches between them in the console; calls and agents
-# made on one engine keep answering to it (`engine_scope.engine_of_handle`). ThinnestAI, the
-# engine before them, closed on 31 Dec 2026 and is no engine of this build (D-1124): what it
-# left in our records is told apart by `engine_scope.is_retired_handle`.
-# `fake` runs the whole pipeline offline for local work and tests.
+# made on one engine keep answering to it (`engine_scope.engine_of_handle`); what a retired
+# engine left in our records is told apart by `engine_scope.is_retired_handle` (D-1124).
+# `pipecat` is the production engine (D-1125). `fake` runs the whole pipeline offline for local
+# work and tests, and production refuses it (`apps/api/core/settings.engine_not_chosen`).
 #
 # THE ONE DEFINITION OF WHAT `ENGINE=` MAY BE (D-103). It is a `Literal` because pydantic
 # validates the setting against it and mypy checks every comparison against it, and
@@ -488,8 +488,9 @@ class Settings(BaseSettings):
         default="host.docker.internal:443", max_length=255, pattern=r"^[^\s:/]+:\d{1,5}$"
     )
 
-    # Engine selection is per-environment; `fake` is the default for local work so
-    # the whole pipeline runs offline (DEV-SETUP.md §3).
+    # The code default is the test double so local work and the test suite run offline
+    # (DEV-SETUP.md §3). A deployed server names its engine (`ENGINE=pipecat`, or the one saved
+    # on Switch engine); left to this default it stops calls (`engine_not_chosen`).
     engine: EngineName = "fake"
     #: Engines that will never answer again, by name, separated by commas. Written when an operator
     #: confirms that an engine is gone, and cleared of one that is used again. Nothing of ours
@@ -766,7 +767,7 @@ class Settings(BaseSettings):
     #: wait (the calls' median) and the SLOW one (the
     #: calls' p90; a call is over target when its own p90 exceeds it). 1,600 / 2,200 are the
     #: founder's targets of 27 Oct 2026 (D-896), which replaced one 500 ms goal the model alone
-    #: cannot meet (its first word takes ~1 s, `docs/evidence/latency-research-2026-10-27.md`).
+    #: cannot meet (its first word takes about a second).
     #: The admin "Voice response time" screen judges against them (D-770).
     reply_time_typical_target_ms: int = Field(default=1600, ge=100, le=10_000)
     reply_time_slow_target_ms: int = Field(default=2200, ge=100, le=10_000)
@@ -793,10 +794,10 @@ class Settings(BaseSettings):
     #: default until every client's agents have been handed to their lines and campaigns.
     agents_hold_engine_agent: bool = True
     #: THE SHARED TRIAL NUMBER (D-697): the one number every free-trial test call rings
-    #: from. It must be a number held in our developer workspace (a platform-held number) and
-    #: recorded against no client; a trial call lends it to the calling agent
-    #: (`callingAgent`), and its own line is a never-answering agent that tells a caller who
-    #: rings back what the number is (D-742). Unset, trial calling says it is not available yet.
+    #: from. It must be a number held on the engine's account (a platform-held number) and
+    #: recorded against no client; a trial call places from it, and its own line is a
+    #: never-answering agent that tells a caller who rings back what the number is (D-742). Unset,
+    #: trial calling says it is not available yet.
     trial_caller_number: str | None = Field(default=None, max_length=13, pattern=r"^\+91\d{10}$")
     #: WHO ANSWERS A CLIENT WHO ASKS FOR A PERSON (W12.3): the Calevate support number,
     #: offered from the console's Help menu as a WhatsApp chat or a call, and the hours it is

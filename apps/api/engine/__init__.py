@@ -124,7 +124,7 @@ def engine_named(name: EngineName) -> VoiceEngine:
 def engine_for(handle: str) -> VoiceEngine | None:
     """The engine that issued `handle`: an agent, call, number or knowledge handle we hold.
 
-    None for a handle of the retired ThinnestAI (`engine_scope.is_retired_handle`): no adapter
+    None for a handle of a retired engine (`engine_scope.is_retired_handle`): no adapter
     can reach it, so the caller skips whatever it would have asked the vendor and leaves or
     closes the record in our own, as for an engine on `closed_engines`."""
     issuer = engine_of_handle(handle, selected=get_settings().engine)
@@ -132,7 +132,7 @@ def engine_for(handle: str) -> VoiceEngine | None:
 
 
 def acting_for(handle: str) -> AbstractContextManager[None]:
-    """A block that acts on the engine that issued `handle`. A retired ThinnestAI handle names
+    """A block that acts on the engine that issued `handle`. A retired engine's handle names
     no engine, so the block acts on the selected one, which must never be handed that handle:
     a caller that may hold one asks `engine_for` first and skips on None."""
     issuer = engine_of_handle(handle, selected=get_settings().engine)
@@ -247,7 +247,7 @@ def on_the_jobs_engine(job: _Job) -> _Job:
     selected when it runs: the one its payload names, else the one that issued the call it
     names.
 
-    A job naming an engine this build lacks, or a call of the retired ThinnestAI, is skipped:
+    A job naming an engine this build lacks, or a call of a retired engine, is skipped:
     nothing can be asked about it, and running it on the selected engine would ask that one
     about a call it never had."""
 

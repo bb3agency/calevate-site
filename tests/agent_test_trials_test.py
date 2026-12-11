@@ -189,9 +189,8 @@ def test_the_screenshots_worse_than_last_time_was_a_different_test_set() -> None
 
 def test_the_sandboxs_hand_over_reply_is_not_the_agents_language() -> None:
     """The screenshot: a Telugu caller asked for a person and the test chat answered "I'm
-    sorry, but I can't connect you to a person." The sandbox switches the hand-over off and
-    says what it would have done (test-chat.md:7), so that English is not the agent's own
-    language behaviour, and it never fails the owner."""
+    sorry, but I can't connect you to a person." The sandbox rings nobody, so that English is not
+    the agent's own language behaviour, and it never fails the owner."""
     person = probe_scenario("person", "te-IN")
     result = decide(
         person,

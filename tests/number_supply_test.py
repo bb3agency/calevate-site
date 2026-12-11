@@ -235,7 +235,7 @@ async def test_one_rental_row_per_number_per_month_and_a_replay_writes_nothing()
             number_id=number_id,
             month="2026-09",
             monthly_rental_usd=Decimal("5.00"),
-            provider="thinnest",
+            provider="plivo",
         )
         second = await record_number_rental(
             session,
@@ -243,7 +243,7 @@ async def test_one_rental_row_per_number_per_month_and_a_replay_writes_nothing()
             number_id=number_id,
             month="2026-09",
             monthly_rental_usd=Decimal("5.00"),
-            provider="thinnest",
+            provider="plivo",
         )
         rows = (
             await session.execute(
@@ -294,7 +294,7 @@ async def test_a_number_cannot_be_bought_without_a_rental_price(authorized: None
                 tenant_id=tenant_id,
                 e164="+918000000099",
                 country="IN",
-                provider="thinnest",
+                provider="plivo",
                 monthly_rental_usd=None,
                 agent_id=None,
                 purpose=None,
@@ -355,7 +355,7 @@ async def test_a_dlt_series_number_is_never_bought_through_the_engine(authorized
                 tenant_id=tenant_id,
                 e164="+911600000001",
                 country="IN",
-                provider="thinnest",
+                provider="plivo",
                 monthly_rental_usd=Decimal("5.00"),
                 agent_id=None,
                 purpose=None,

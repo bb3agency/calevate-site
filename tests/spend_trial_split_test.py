@@ -143,7 +143,7 @@ async def test_the_fleet_board_sets_trial_cost_beside_the_margin() -> None:
 
 
 async def test_an_attested_inr_minute_is_not_a_currency_assumption() -> None:
-    """The row shape the ThinnestAI minute meter wrote before it stated its currency."""
+    """The row shape an engine minute meter wrote before it stated its currency."""
     attested_only, agent_only = await _spend_tenant(monthly_fee=None)
     async with tenant_session(attested_only) as session:
         await session.execute(

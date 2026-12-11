@@ -1,5 +1,5 @@
 {
-  "about": "Production call of 1 Dec 2026: outbound, Telugu agent Varsha, phone-app onboarding campaign, our own Gemini 3 model on ThinnestAI. The transcript as the founder relayed it (some agent turns shortened where he shortened them). Names are the campaign's own. Each fault lists the exchange (0-based, the agent reply to that caller line) where it shows and the check kind that must name it. Used by tests/call_2026_12_01_test.py (D-1088).",
+  "about": "Production call of 1 Dec 2026: outbound, Telugu agent Varsha, phone-app onboarding campaign, our own Gemini 3 model. The transcript as the founder relayed it (some agent turns shortened where he shortened them). Names are the campaign's own. Each fault lists the exchange (0-based, the agent reply to that caller line) where it shows and the check kind that must name it. Used by tests/call_2026_12_01_test.py (D-1088).",
   "language": "te-IN",
   "opening": "Koneru Suresh babu గారు, రైతు ఖాతా నుండి Varsha మాట్లాడుతున్నాను. ఇప్పుడు మాట్లాడటానికి వీలుగా ఉందా?",
   "known": "రైతు ఖాతా యాప్ ద్వారా మీరు మీ పొలం ఖర్చులు, ఆదాయాన్ని రాసుకోవచ్చు. Open Chrome. Type rytukhata.com and open it. Tap Add to Home screen.",

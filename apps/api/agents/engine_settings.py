@@ -12,8 +12,7 @@ they are put back, and the sweep alarms naming which ones moved.
 The config compared against is the one a publish RIGHT NOW would send, built by the same
 `service._to_config` and `handoff.spec_for` the publish uses, for `engine_drift_for`'s reason:
 a second rendering would drift on the field nobody looks at. An experiment arm is compared
-with its own config (`service._variant_config`): it differs from its agent in its script, and
-so in the business line the script carries.
+with its own config (`service._variant_config`): it differs from its agent in its script.
 """
 
 from __future__ import annotations
@@ -109,9 +108,6 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
         "own_rules",
         # Our call rules in place of the engine's defaults, or the defaults (D-850).
         "call_instructions",
-        # The script's [BUSINESS] line, carried outside the instructions, so the script's
-        # read-back does not cover it.
-        "business_line",
         # Where an engine without webhooks of its own sends what happens on a call, and whom it
         # asks who is calling before the agent speaks.
         "call_reports",

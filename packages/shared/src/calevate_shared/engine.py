@@ -34,7 +34,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from calevate_shared import spoken_lines
 from calevate_shared.call_script import (
-    BUSINESS_HEADER,
     COLLECT_HEADER,
     PROCEDURE_HEADER,
     PROCEDURE_LEAD,
@@ -2873,29 +2872,19 @@ def platform_rules_preamble(cfg: AgentConfig) -> str:
 #: polite words, its textbook words) is that language's line in `spoken_style.json`, not
 #: here.
 #:
-#: THE ENGINE'S CALL RULES ARE READ ON CALLS ONLY. Its default call rules
-#: (`scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`,
-#: the same text as §23.0 item 3 of the
-#: replies file, VENDOR-STATED) are "the rules the agent follows on calls, and only on calls"
-#: and leave chat replies untouched (`channels/voice.md:180-181`, 19 Oct 2026 snapshot), while
-#: the practice tests run in the engine's chat. So the rules a call is judged by live HERE, in
-#: the instructions both read, and `CALL_INSTRUCTIONS` (D-850) keeps only the call frame
-#: (D-856). Titles in full
-#: stays the engine's always-added speaking rule.
+#: THE RULES A CALL IS JUDGED BY LIVE HERE, in the instructions the call and the practice chat
+#: both read, and `CALL_INSTRUCTIONS` (D-850) keeps only the call frame (D-856).
 #:
 #: WHAT COUNTS AS THE CALLER SWITCHING LANGUAGE (D-849). Every agent follows the caller
 #: (`language: auto`, D-830), and on a call the recogniser decides each sentence's language
-#: afresh, so a short reply can be heard as another language (`agent/behaviour.md:91-95`, 19
-#: Oct 2026 snapshot). On the call of 21 Oct 2026 a Telugu agent greeted in Telugu, the
-#: caller said "Hello", and it answered in English until asked to speak Telugu. ThinnestAI's
-#: own chat rule draws the line where this does: a few words in another script do not move a
-#: conversation under way, a real sentence or a request does, and a message too short to tell
-#: is left to the agent (`agent/behaviour.md:80-89`). `_SWITCH_RULE` is that judgement, said
-#: for calls too, so it agrees with their reply-language rule rather than fighting it.
+#: afresh, so a short reply can be heard as another language. On the call of 21 Oct 2026 a
+#: Telugu agent greeted in Telugu, the caller said "Hello", and it answered in English until
+#: asked to speak Telugu. A few words in another script do not move a conversation under way,
+#: a real sentence or a request does, and a message too short to tell is left to the agent:
+#: `_SWITCH_RULE` is that judgement.
 #: D-988 (founder, 13 Nov 2026: "Only when asked or 2 full replies"): one sentence was the
 #: trigger, and on the Varsha call of 13 Nov 2026 (11:30) "Ah, tell me." and "I'm done
-#: already." from a Telugu caller turned the agent English twice, the caller-memory recap
-#: included (ThinnestAI says it in the call's language, `channels/voice.md:392`).
+#: already." from a Telugu caller turned the agent English twice.
 #: Their speech reaches the model as the recogniser wrote it, and Telugu often arrives in
 #: English letters ("Aa cheppandi, chadunnanu ippudu", Varsha call of 20 Nov 2026 23:28): read
 #: as English, it turned the agent English three times. The guide's English-letter loanwords
@@ -2931,9 +2920,8 @@ _REGISTER_BULLET: Final = (
 #:   five (calls of 25 Oct 2026, D-888).
 #: - The close says what happens next once, so the caller is not left with "noted, thanks".
 #:   "And nothing more" after the goodbye: on the call of 24 Oct 2026 (D-877) the agent's
-#:   goodbye turn ended "ఉంటాను మరి, నమస్కారం. సరే అండి, ఉంటాను మరి.". Whether the second is
-#:   our model's or the engine's own fixed Telugu goodbye is not known (asked, replies §33);
-#:   this covers the model's half.
+#:   goodbye turn ended "ఉంటాను మరి, నమస్కారం. సరే అండి, ఉంటాను మరి.".
+#:   This covers the model's half.
 #: The turn timer stays at 0.25 s (founder, 21 Oct 2026); the read-back says what was heard,
 #: never "noted", because the echo once became "two kg noted" with nothing noted.
 #: Amounts are said the English way and written in the call language's own letters, never as
@@ -2961,16 +2949,14 @@ _REGISTER_BULLET: Final = (
 #:   no brackets, and a Clear voice is not Cartesia. The speed itself is the agent's own
 #:   setting (D-884).
 #: - "Open with a few words and a full stop" (D-986, founder 12 Nov 2026; was "and a comma",
-#:   D-901): the voice starts on the first comma, dash or semicolon once three words exist,
-#:   else waits for the whole first sentence (ThinnestAI email 27 Oct 2026, VENDOR-STATED), and
-#:   Cartesia says pieces generated apart change prosody at each seam and a piece without
+#:   D-901): Cartesia says pieces generated apart change prosody at each seam and a piece without
 #:   closing punctuation "may end with odd or distorted sounds" (docs.cartesia.ai
 #:   capability-guides/stream-inputs-using-continuations, read 12 Nov 2026). A comma made every
 #:   reply open with a three-word fragment said on its own; a full stop makes the first piece a
 #:   whole sentence, at the cost of a slightly later first word.
 #: - D-986 also took the brackets out of the language guides (`spoken_style.json` registers and
 #:   the rendered word swaps): the model copied them, adding English in brackets after a word in
-#:   the call's letters, and ThinnestAI reads a round bracket aloud.
+#:   the call's letters, and a voice can read a round bracket aloud.
 #: D-910, from the founder's Sri Estates practice run of 28 Oct 2026:
 #: - Given "నంబర్ 9876" the agent read the four digits back and asked "is this number
 #:   right?". The ten-digit rule then sat mid-sentence after "Read back what you heard and
@@ -2988,11 +2974,9 @@ _REGISTER_BULLET: Final = (
 #:   hear?" read as silence or noise only; "Unclear?" covers a word that matches no choice,
 #:   and "never pick for them" is the half-answer rule's "never finish it" for a choice.
 #: - "Speak slowly?" got "I'll speak slowly from now on", a promise it cannot keep: the
-#:   speed is the agent's setting (D-884) and ThinnestAI documents no way to change it
-#:   during a call (docs.thinnest.ai/channels/voice, read 28 Oct 2026: `voice.speakingSpeed`
-#:   on the agent, "what you save applies from the next call"). Its own guide advises
-#:   "shorter sentences and simpler words for the rest of the call" (guides/how-your-agent-
-#:   sounds.md, 19 Oct 2026 snapshot), which is what "go on shorter" asks.
+#:   speed is the agent's setting (D-884) and the model cannot change it during a call.
+#:   Shorter sentences and simpler words for the rest of the call are what "go on shorter"
+#:   asks.
 #: - The close read back four details, the team's promise and a question in one turn; the
 #:   close is now one line, no recap.
 #: D-921, from the founder's Rytu Khata call of 28 Oct 2026: he heard the whole call as
@@ -3005,9 +2989,8 @@ _REGISTER_BULLET: Final = (
 #: 20 Nov 2026, after a Varsha call with words cut off: "a comma every few words" is gone.
 #: Cartesia asks for whole sentences punctuated as ordinary prose ("Full sentences with
 #: normal capitalization and punctuation produce the best pacing", docs.cartesia.ai
-#: capability-guides/prompting-tips, read 20 Nov 2026), and ThinnestAI cuts its first piece
-#: at the first comma once three words exist, so an early comma made a fragment on every
-#: reply. The opening is now one short whole sentence with no comma, the practice check
+#: capability-guides/prompting-tips, read 20 Nov 2026), and an early comma made a fragment on
+#: every reply. The opening is now one short whole sentence with no comma, the practice check
 #: measures sentences (`turn_checks.BREATH_MAX_WORDS`) and flags a first-sentence comma
 #: (`early_comma`). Digits: Cartesia's own format since Sonic 3.5 is spaces within a group and
 #: a comma between groups, never full stops between characters (same page).
@@ -3103,9 +3086,8 @@ _REGISTER_BULLET: Final = (
 #: The same call (12:15): after each action the agent asked in the same turn whether it was
 #: done ("log in. Have you logged in?"), before the person could do it. A step's turn now ends
 #: on an invitation to say when it is done, never "done?". A turn that ends on a question also
-#: starts the engine's re-ask timer, which repeats it after a few seconds of silence ("When
-#: the agent ends on a question ... it asks that question again", thinnest-findings/mirror/
-#: snapshots/2026-10-29/pages/channels/voice.md:831); one ending on an invitation does not.
+#: starts the re-ask timer (`call_handling`), which repeats it after a few seconds of silence;
+#: one ending on an invitation does not.
 #: The guides wait the same way: "Give one step at a time" (OpenAI, the realtime page above),
 #: an agent stays silent while the caller says "hold on" (docs.retellai.com/build/no-response)
 #: or "needs time to process" (elevenlabs.io/docs/agents-platform/customization/tools/
@@ -3440,7 +3422,7 @@ FACTS_INLINE_GUIDANCE: Final = (
 #: agent told to search "before answering about the business" never searched (0 of 12 on the
 #: Telugu campaign call of 24 Nov 2026) and, told a menu option was missing, improvised while
 #: its knowledge held the answer for exactly that case. Still a trigger, not "search every
-#: turn": each search delays the first word (`docs/evidence/latency-research-2026-10-27.md`).
+#: turn": each search delays the first word.
 #: Said only by an agent that walks callers through steps (`walks_callers_through`).
 STUCK_SEARCH: Final = "if stuck on a step"
 
@@ -3462,8 +3444,7 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     stuck_or = f"{STUCK_SEARCH} or " if walks else ""
     tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
     if cfg.facts_inline:
-        # A search is a second model pass before the first word (about a second on our
-        # model, `docs/evidence/latency-research-2026-10-27.md` §0), so with the commonest
+        # A search is a second model pass before the first word, so with the commonest
         # facts in the script the model answers from them and searches only what they miss.
         where = (
             f"{FACTS_INLINE_GUIDANCE} Search with {tool}, in the caller's words and the plain "
@@ -3481,8 +3462,6 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     # guessing a price or an offer is named here (D-849) beside what the cannot-help rules
     # do not name: a product's nature and making (D-749), stock, and anything medical, legal
     # or financial.
-    # The address and duration clauses and "how such businesses usually work" came from the
-    # engine's default call rules, which `CALL_INSTRUCTIONS` no longer repeats (D-856).
     # Places, what is available and how the caller reached the business are named because
     # a real-estate agent whose facts named only its town said it builds "in many areas of
     # Hyderabad", offered "good options in Badangpet" and told a caller "you enquired on our
@@ -3523,10 +3502,9 @@ def _register_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
 
     English guidance about each register and its word list, and no example turns: the
     founder-approved exchanges (D-778) are booking turns that open on a reaction, and the
-    model copied their shape into every call, guided steps included (02-in-call-compilation.md
-    §3.3, 26 Nov 2026). How a turn sounds is now each step's own examples, written for that
-    step (`call_script.StepExamples`); `spoken_style.prompt_example_line` is unchanged and
-    serves the writer and the evals.
+    model copied their shape into every call, guided steps included (26 Nov 2026). How a turn
+    sounds is now each step's own examples, written for that step (`call_script.StepExamples`);
+    `spoken_style.prompt_example_line` is unchanged and serves the writer and the evals.
 
     With a language pack (`_pack_section`) the packs replace all of this.
     """
@@ -3545,25 +3523,21 @@ def _register_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
 #: The first line of the account-policy block, named so a reader finds it by one spelling.
 CANNOT_HELP_HEADER: Final = "--- PLATFORM RULES: WHAT YOU CAN DO ---"
 
-#: Nothing is "done" until an action said so (D-749). On ThinnestAI nothing filters what the
-#: model says, and a production call of 11 Oct 2026 told a caller "your order is recorded" and
+#: Nothing is "done" until an action said so (D-749). Nothing filters what the model says,
+#: and a production call of 11 Oct 2026 told a caller "your order is recorded" and
 #: "details saved" on an agent with no action that records or saves anything. Phrased by what
 #: confirms it, a tool's answer on this call, so an agent whose client connected a booking,
 #: WhatsApp, payment-link or sheet action still says it was done once that action succeeds.
-#: "Booked, cancelled or confirmed" is ThinnestAI's own speaking rule
-#: (`scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`),
-#: read on calls only, so "placed" is
-#: named for the chat (D-845). What to say instead is concrete, the starters' own "for the
-#: team to confirm" (`agents/starters.py`): "say what happens next" left the model to invent
-#: a next step. Noting what the caller asked for is NOT a claim (founder, 21 Oct 2026): the
+#: "Placed" is named for the chat (D-845). What to say instead is concrete, the starters' own
+#: "for the team to confirm" (`agents/starters.py`): "say what happens next" left the model to
+#: invent a next step. Noting what the caller asked for is NOT a claim (founder, 21 Oct 2026): the
 #: post-call reading records every detail from the transcript, so "noted" is true; placed,
 #: booked, confirmed, saved or sent are what need a tool behind them.
 #: The second line is D-849's: on the call of 21 Oct 2026 an agent said "I told you the price
 #: is six hundred rupees, right?" about a price it had never said, which is how a made-up fact
 #: reads as an agreed one.
 #: The offer clause is D-856's: on the call of 22 Oct 2026 the agent asked "shall I confirm
-#: the order?" with nothing able to confirm one, then could not keep the yes. The tool clauses
-#: came from the engine's default call rules when `CALL_INSTRUCTIONS` stopped repeating them.
+#: the order?" with nothing able to confirm one, then could not keep the yes.
 #: Phrased as "anything ... booked or done" rather than naming orders: under the wording that
 #: named "an order's placed or booked", a real-estate agent told a caller a site visit was
 #: booked with no action behind it (trial call of 23 Oct 2026, D-861). "Fixed" and "confirmed"
@@ -3582,20 +3556,14 @@ ACTION_CLAIM_RULE: Final = (
 )
 
 #: Our call rules (D-850), sent on every engine that runs them
-#: (`apps/api/engine/hosted_platform.runs_our_call_rules`). They replaced ThinnestAI's
-#: default call rules (about 1,675 characters on every turn, verbatim in
-#: `docs/vendor/thinnest-replies-2026-10-12.md` §23.0 item 3, the same text as
-#: `scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`);
-#: `tests/call_instructions_test.py`
-#: maps each default sentence to where it now lives. Titles and abbreviations in full are the
-#: engine's always-added speaking rules (VENDOR-STATED, same email). "Acknowledge what they
-#: just said before you answer it" is dropped for HOW TO SPEAK's "Lead with the answer": the
+#: (`apps/api/engine/hosted_platform.runs_our_call_rules`). "Acknowledge what they just said
+#: before you answer it" is left out for HOW TO SPEAK's "Lead with the answer": the
 #: acknowledgement became "two kg noted" with nothing noted (D-849).
 #:
 #: ONLY THE CALL FRAME IS LEFT HERE (D-856). Every other sentence moved into the instructions
 #: (HOW TO SPEAK, BUSINESS FACTS, WHAT YOU CAN DO), which the engine reads on calls AND in the
 #: practice chat, so the tests see the rules the calls follow and a call reads each rule once,
-#: not twice. The field must stay non-blank: blank puts the engine's 1,675 characters back.
+#: not twice.
 #: Dropped outright: "never reply with only an acknowledgement and a question" (HOW TO SPEAK
 #: now asks for a reaction before the question) and "say so rather than going quiet" while
 #: looking something up, which put a "one second" filler before answers; the engine speaks
@@ -3604,9 +3572,8 @@ ACTION_CLAIM_RULE: Final = (
 #: the engine reads it last on a call (D-1061). On the Rytu Khata call of 29 Nov 2026 nearly
 #: every reply opened with a word of agreement or praise and the polite word followed a verb
 #: already polite, while HOW TO SPEAK and the language's register line both forbade it. This
-#: field "is read after your agent's own instructions" on a call
-#: (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/voice.md:355-357`), and a
-#: rule a model reads last weighs more than one buried mid-prompt. The rules also stay in HOW
+#: field is read after the agent's own instructions on a call, and a rule a model reads last
+#: weighs more than one buried mid-prompt. The rules also stay in HOW
 #: TO SPEAK, which is what the practice chat reads (D-856); here they are a repeat on purpose.
 #: D-1088 adds what the production call of 1 Dec 2026 broke with every one of these rules
 #: already in HOW TO SPEAK: a reaction (OK, glad, good, no problem) before nearly every reply,
@@ -3773,18 +3740,17 @@ FORWARDED_LINE_RULE: Final = (
 
 #: The header of the prompt's last section, which holds the values the engine fills per call.
 #:
-#: LAST BECAUSE THE ENGINE CACHES THE PROMPT UP TO ITS FIRST PER-CALL VALUE (D-814). ThinnestAI
-#: fills a `{{name}}` in the instructions per call, and its model-side cache runs from the start
-#: of the prompt to the first one it filled (VENDOR-STATED, ThinnestAI email of 18 Oct 2026).
-#: A value inside the rules would leave every fixed line after it outside the cache, paid in
-#: full on every turn of every call. The section is data, not a rule, so it follows the
-#: truthful-answer block without weakening it: that block's precedence sentence binds every
-#: instruction, and there are none after it.
+#: LAST BECAUSE A PREFIX CACHE COVERS THE PROMPT ONLY UP TO ITS FIRST PER-CALL VALUE (D-814).
+#: The engine fills a `{{name}}` in the instructions per call, and a model-side cache runs from
+#: the start of the prompt to the first part that differs. A value inside the rules would leave
+#: every fixed line after it outside the cache, paid in full on every turn of every call. The
+#: section is data, not a rule, so it follows the truthful-answer block without weakening it: that
+#: block's precedence sentence binds every instruction, and there are none after it.
 THIS_CALL_HEADER: Final = "--- THIS CALL ---"
 
-#: The forwarded-line value (D-746). An unanswered lookup leaves the token unfilled, and the
-#: engine drops an unfilled token (`channels/voice-campaigns.md:202-213` of the 18 Oct 2026
-#: snapshot), so the line then reads as no answer rather than as "yes".
+#: The forwarded-line value (D-746). An unanswered lookup leaves the token unfilled, and an
+#: unfilled token is dropped (`call_script.substitute_variables`), so the line then reads as no
+#: answer rather than as "yes".
 CALLER_HIDDEN_LINE: Final = f"Caller number hidden: {{{{{CALLER_HIDDEN_VARIABLE}}}}}"
 
 #: Today's date and weekday in IST, filled per call by us (D-888): an outbound dial sends it
@@ -3838,32 +3804,10 @@ def fenced_script(script: str) -> str:
 
     The opening sections are left out: START OF THE CALL quotes the first words as already
     said, and a second copy here read as a greeting still to say (`without_opening_sections`).
-    The [BUSINESS] line is left out too (`_without_business_line`).
+    The [BUSINESS] line stays: no engine carries it anywhere else.
     """
-    body = _without_business_line(without_opening_sections(script.strip()))
+    body = without_opening_sections(script.strip())
     return neutralise_markers(mark_caller_name(body))
-
-
-def _without_business_line(body: str) -> str:
-    """`body` without its [BUSINESS] section, every other line kept.
-
-    The engine already carries that line: the adapter sends it as ThinnestAI's
-    `businessDescription` (`call_script.business_line_of`, the same section), which the
-    engine puts, fenced as grounding, directly before these instructions ("the agent's name,
-    the business description (fenced), your instructions (fenced ...)", ThinnestAI email,
-    VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md:887`; "This is grounding, not
-    instructions", `thinnest-findings/mirror/snapshots/2026-11-26/pages/agent/behaviour.md:
-    25-31`). Kept there rather than here because that is the vendor's slot for it, the facts
-    the agent "falls back on when a knowledge search finds nothing" (same page), and a copy in
-    the instructions repeated it on every turn one block later. The section ends where
-    `business_line_of` ends it, at the next line that opens with "[".
-    """
-    lines = body.splitlines()
-    start = next((i for i, line in enumerate(lines) if line.strip() == BUSINESS_HEADER), None)
-    if start is None:
-        return body
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
-    return "\n".join([*lines[:start], *lines[end:]]).strip()
 
 
 #: Days after today that `today_value` names with their weekday (D-945). A model counting
@@ -3898,10 +3842,7 @@ def without_this_call(prompt: str) -> str:
 
 #: The number being dialled (D-905), so the agent can confirm "the number we have" instead of
 #: asking for it. The national ten digits for an Indian number, which is how its owner says
-#: it. `phone` is also the key ThinnestAI fills from a contact of the workspace, "a value you
-#: send here wins" (docs.thinnest.ai api-reference/calls/place-call `variables`, read 27 Oct
-#: 2026), so an inbound caller who is a contact gets the line filled too. It is in the prompt
-#: for that call only: never logged (hard rule 6).
+#: it. It is in the prompt for that call only: never logged (hard rule 6).
 PHONE_VARIABLE: Final = "phone"
 PHONE_LINE: Final = f"Number: {{{{{PHONE_VARIABLE}}}}}"
 
@@ -3922,8 +3863,8 @@ REASON_LINE: Final = f"Why this call: {{{{{REASON_VARIABLE}}}}}"
 #: What was said on this person's earlier calls with this agent, where the engine keeps no
 #: memory of its own and we supply it (`AgentConfig.caller_memory_from_our_calls`, D-1098):
 #: `12 Nov 2026: asked ...; 2 Nov 2026: ...`, newest first (`crm/caller_lookup.earlier_calls`).
-#: Longer than the other values, which are cut to ThinnestAI's 150 characters, because it is
-#: only ever sent to an engine with no such limit.
+#: Not held to `CALL_VARIABLE_VALUE_MAX` like the other values: a summary of several calls
+#: does not fit in one.
 EARLIER_CALLS_VARIABLE: Final = "earlier_calls"
 EARLIER_CALLS_LINE: Final = f"Earlier calls, newest first: {{{{{EARLIER_CALLS_VARIABLE}}}}}"
 
@@ -3939,8 +3880,8 @@ SAID_FIRST_LINE: Final = (
 )
 SAID_FIRST_RULE: Final = " Said first, if filled, replaces that first turn."
 
-#: "Values cut to 150 characters" (place-call `variables`, read 27 Oct 2026). We cut first, on
-#: a whole item or word, so the vendor never cuts a word in half.
+#: The longest one per-call value may be. Values are cut on a whole item or word, so no word
+#: is cut in half.
 CALL_VARIABLE_VALUE_MAX: Final = 150
 
 #: Variable names the platform fills; a list column of the same name never replaces them.
@@ -4094,9 +4035,8 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
         f"{CANNOT_HELP_HEADER}\n"
         # The two-tries limit lives here rather than in HOW TO SPEAK so a script cannot undo
         # it, and ends on what this account allows; without it an agent that cannot make out
-        # a caller asks again until the caller hangs up. "Say so" repeats ThinnestAI's "If you
-        # do not know, say so", which is read on calls only (`VOICE_STYLE_GUIDANCE`), so a
-        # chat reply is told too. The quoted words are the one way to say it (D-888): left to
+        # a caller asks again until the caller hangs up.
+        # The quoted words are the one way to say it (D-888): left to
         # itself, an agent with nothing on a location or a project filled the gap instead.
         # "No clear reply" rather than "still unclear" (D-947): a caller who only said the
         # business name back four times was never "unclear" to the model, which answered it
@@ -4500,31 +4440,21 @@ class ByokVoiceTuning(BaseModel):
 
 
 #: The longest one agent reply may be, in tokens: one ceiling for every reply on a call, and
-#: a reply that reaches it is cut off there, mid-word if that is where it lands. ThinnestAI's
-#: `maxReplyTokens`, 100-800, vendor default 300 (`thinnest-findings/mirror/snapshots/
-#: 2026-10-29/pages/api-reference/agents/update-agent.md:756-762`; the cut, VENDOR-STATED in
-#: `docs/vendor/thinnest-replies-2026-10-12.md` §12 item 5). Our default is the top of the
-#: range rather than the vendor's 300: the prompt is what keeps a spoken turn short, and the
+#: a reply that reaches it is cut off there, mid-word if that is where it lands. Our default
+#: is the top of the range: the prompt is what keeps a spoken turn short, and the
 #: ceiling only decides what happens to a reply that ignores it. Cut, the caller hears half
-#: a word and silence and cannot recover the rest; long, they can talk over it
-#: (`interruptWords`). How many tokens a Telugu turn takes on the call's model is not
-#: measured, so no lower number is known to be safe. Held here because the setting, the
-#: column CHECK and `AgentConfig` share them.
+#: a word and silence and cannot recover the rest; long, they can talk over it. How many tokens a
+#: Telugu turn takes on the call's model is not measured, so no lower number is known to be safe.
+#: Held here because the setting, the column CHECK and `AgentConfig` share them.
 REPLY_TOKENS_MIN: Final = 100
 REPLY_TOKENS_MAX: Final = 800
 REPLY_TOKENS_DEFAULT: Final = REPLY_TOKENS_MAX
 
-#: How the engine decides the caller has finished speaking (`voice.turnDetection`,
-#: `snapshots/2026-10-19/pages/api-reference/agents/update-agent.md:1418-1439`): `timer`, a
-#: stretch of silence (`turnSilenceSeconds`) after the recogniser's final words; `ear`,
-#: real-time recognition that "waits through a pause mid-thought" and costs nothing extra,
-#: falling back to `timer` where it is not available (`channels/voice.md:931-976`), and reads
-#: `turnSilenceSeconds` as its end-of-speech silence, floor 0.2 s (ThinnestAI email of
-#: 28 Oct 2026, VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md` §39); `smart`, a
-#: model that makes the silence a ceiling; `timer_v2`, the timer with an AI check at each
-#: pause of whether the caller has finished, which does not read `turnSilenceSeconds` and
-#: costs nothing extra (`snapshots/2026-10-29/pages/channels/voice.md:1125-1155`,
-#: `api-reference/agents/update-agent.md:1453-1480`). Held here because the setting and
+#: How the engine decides the caller has finished speaking: `timer`, a stretch of silence
+#: after the recogniser's final words; `ear`, real-time recognition that waits through a
+#: pause mid-thought, falling back to `timer` where it is not available; `smart`, a model that
+#: makes the silence a ceiling; `timer_v2`, the timer with an AI check at each pause of
+#: whether the caller has finished. Held here because the setting and
 #: `AgentConfig` share it.
 TurnDetection = Literal["timer", "ear", "smart", "timer_v2"]
 
@@ -5165,13 +5095,10 @@ START_OF_CALL_HEADER: Final = "--- START OF THE CALL ---"
 #: now?" drew a second "నమస్కారం అండి", and "who is it?" drew the "can you talk now?" question
 #: again. A bare hello answers the opening, so the model moves to its next step.
 #: "Even after answering a question first" (D-910): a practice caller whose first words were
-#: "is this call recorded?" got the truthful yes and then the whole opening again. Whether the
-#: practice chat's history starts with the opening or with the caller's line is not
-#: documented (`api-reference/agents/test-chat.md` of the 19 Oct 2026 snapshot names no
-#: greeting), so the rule says what to do either way rather than relying on the history.
+#: "is this call recorded?" got the truthful yes and then the whole opening again. The rule
+#: says what to do whether the history starts with the opening or with the caller's line.
 #: "Asked who or why?" is said for every direction (D-912). It was an answering agent's rule
-#: only (D-856: it rings out on a trial test call or a call back, and the engine does not tell
-#: the model who placed a call, `docs/vendor/thinnest-replies-2026-10-12.md` §18.0), so an
+#: only (D-856: it rings out on a trial test call or a call back), so an
 #: outbound agent had nothing saying what follows its answer to "who is this?"; on the call of
 #: 28 Oct 2026 it said who and why and asked "can we talk now?" again.
 #: "Then stop and wait" (D-945): "then your first question" stacked a question on the answer
@@ -5232,9 +5159,8 @@ OPENING_CONTINUES_RULE: Final = (
 #: step's turns are the lines the model is meant to follow (`EXAMPLE_LED_GUIDANCE`), and
 #: devaluing all of them to stop one kind of claim worked against every step.
 #: "said so on this call" rather than "they said so"
-#: (D-979, founder, 10 Nov 2026): the same number's earlier calls are in the model's history
-#: (ThinnestAI email of 28 Oct 2026, VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md`
-#: §39 item 7), so "they said so" was met by a call days ago.
+#: (D-979, founder, 10 Nov 2026): the same number's earlier calls can be in the model's history
+#: (`EARLIER_CALLS_LINE`), so "they said so" was met by a call days ago.
 #: "Our list, never records" (founder's call of 27 Nov 2026): asked "I don't remember
 #: registering", the agent said "our records show your number is registered". Nothing was
 #: looked up on that call; THIS CALL is the list the call was placed from, and saying so is
@@ -5298,11 +5224,10 @@ def quoted_client_words(text: str) -> str:
 
     A `{{ value }}` is quoted as a mark (`mark_caller_name`, then `CALLER_NAME_ONLY_MARK` or
     the value's name in brackets), never as the field. The engine fills a field per call and
-    caches the prompt only up to the first one it filled (VENDOR-STATED, ThinnestAI emails of
-    18 and 19 Oct 2026; D-814, D-835), and a placed call's opening greets by `{{lead_name}}`
-    (`call_rules.OPENING_LINE_RULE`): quoted as written, it ended the cached part here and
-    left the client script and every rule after it uncached on every turn. These are words
-    already said; THIS CALL carries the values.
+    a prefix cache covers the prompt only up to the first one it filled (D-814, D-835), and a placed
+    call's opening greets by `{{lead_name}}` (`call_rules.OPENING_LINE_RULE`): quoted as written, it
+    ended the cached part here and left the client script and every rule after it uncached on every
+    turn. These are words already said; THIS CALL carries the values.
     """
     one_line = " ".join(text.split()).replace('"', "\N{RIGHT DOUBLE QUOTATION MARK}")
     return neutralise_markers(mark_variables(mark_caller_name(one_line), _quoted_value))
@@ -5311,17 +5236,14 @@ def quoted_client_words(text: str) -> str:
 def _start_of_call_section(cfg: AgentConfig) -> str:
     """What the caller heard before the model's first turn, framed as already said (D-845).
 
-    The engine speaks `compose_first_utterance` itself, before the model answers: ThinnestAI's
-    opening line is the first thing a caller hears and also the first message in a chat
-    (`channels/voice.md:209-214`, 19 Oct 2026 snapshot). Left as bare text in the
+    The engine speaks `compose_first_utterance` itself, before the model answers. Left as bare
+    text in the
     instructions, the notices read as something to say, and a model repeated them in later
     replies and greeted again.
 
     The whole first utterance is quoted, exactly as the engine's greeting field holds it,
-    rather than naming the [OPENING] section (D-864): whether ThinnestAI puts the spoken
-    greeting into the call model's history is not documented (`channels/voice.md:209-214`
-    says only "the first message in the chat"; question queued in
-    `docs/vendor/thinnest-replies-2026-10-12.md` §30), and a quote works either way. It still
+    rather than naming the [OPENING] section (D-864), so it works whether or not the engine
+    puts the spoken greeting into the call model's history. It still
     contains the notices verbatim, which the publish read-back's containment check on
     `cfg.opening_line` needs (`agents/verification`). The model is told what to do with the
     caller's first words as well as what not to do, because "never greet again" alone still
@@ -5473,7 +5395,7 @@ def engine_prompt_layers(
     pack = pack or shipped_pack_choice(cfg.language_primary)
     if pack is not None and language_pack(cfg.language_primary) is None:
         pack = None
-    # Context first, rules last (docs/evidence/ai-accuracy-2026-11-29/in-call-prompt.md). The
+    # Context first, rules last. The
     # role, the call's languages, what was already said and the client's script with its facts
     # come first; the rules that govern every reply follow them, the facts rule right after the
     # facts it is about. Rules read ahead of the
@@ -6031,20 +5953,16 @@ class ProvisionedNumber(BaseModel):
     #: releasing it at the engine would release nothing.
     engine_owned: bool | None = None
     #: The engine's handle for the agent that ANSWERS this number, where the engine routes
-    #: numbers to agents in its own console and reports it (ThinnestAI's `agent`,
-    #: `api-reference/voices-and-models.md:76,84-86`). `None` when nobody answers it or the
+    #: numbers to agents in its own console and reports it. `None` when nobody answers it or the
     #: engine does not say. Compared with `agents.engine_agent_ref` by the admin numbers
     #: screen; never written to our tables.
     answering_agent_ref: str | None = None
-    #: The engine's handle for the agent this number is LENT to for calling out (ThinnestAI's
-    #: `callingAgent`, which "may differ from `agent`", snapshots/2026-10-08/pages/
-    #: api-reference/phone-numbers/get-phone-number.md:405-418). Excluded from dumps so every
-    #: other engine's serialised number is unchanged.
+    #: The engine's handle for the agent this number is LENT to for calling out, where the
+    #: engine reports one apart from the answering agent. Excluded from dumps so an engine
+    #: that reports none serialises its numbers unchanged.
     calling_agent_ref: str | None = Field(default=None, exclude=True)
-    #: The name the engine's own console gives this number (ThinnestAI's `label`, null for a
-    #: brought number in a listing, snapshots/2026-10-08/pages/api-reference/phone-numbers/
-    #: list-phone-numbers.md). Shown to the operator choosing among numbers; excluded from
-    #: dumps like `calling_agent_ref`.
+    #: The name the engine's own console gives this number, where it gives one. Shown to the
+    #: operator choosing among numbers; excluded from dumps like `calling_agent_ref`.
     label: str | None = Field(default=None, exclude=True)
     #: The phone company sub-account holding this number (D-1126), None for the platform's own
     #: account: a number on a client's sub-account is never the platform's to lend.
@@ -6245,7 +6163,7 @@ class ExecutionSnapshot(BaseModel):
     transcript_lines_unparsed: int = 0
     cost: CostBreakdown | None = None
     #: What the ENGINE says it charged us for this call, in rupees, on an engine priced by
-    #: an attested minute (ThinnestAI's `costMicro`). A RECONCILIATION input only: it never
+    #: an attested minute. A RECONCILIATION input only: it never
     #: reaches `unit_cost_paid` (hard rule 7, `billing/engine_minutes.py`) and it excludes
     #: the wallet top-up fee. None when the engine has not settled the call or reports none.
     engine_charged_inr: Decimal | None = None
@@ -7058,9 +6976,9 @@ class VoiceEngine(Protocol):
         """Where the time went in each turn of one call (D-902), or None when the engine
         holds no timeline for it: not written yet, never recorded for that kind of call, or
         a call from before the engine kept one. This answer does not tell those apart; the
-        call's report does (`ExecutionSnapshot.quality.turns` set means the timeline is final,
-        ThinnestAI 28 Oct 2026), which `workers/call_timeline` reads before retrying. An id
-        the engine never placed is refused, as `get_execution` refuses it."""
+        call's report does (`ExecutionSnapshot.quality.turns` set means the timeline is final),
+        which `workers/call_timeline` reads before retrying. An id the engine never placed is
+        refused, as `get_execution` refuses it."""
         ...
 
     async def list_executions(self, *, since: datetime) -> ExecutionListing:

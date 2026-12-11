@@ -50,7 +50,7 @@ READY = StagedLanguageReadiness(
     sentences_reviewed_by="A native speaker",
     sentences_reviewed_on=date(2026, 10, 24),
     test_call_checked_on=date(2026, 10, 25),
-    engine_confirmation="ThinnestAI reply of 25 Oct 2026",
+    engine_confirmation="Engine test call of 25 Oct 2026",
     tag=TAMIL,
 )
 
@@ -91,7 +91,7 @@ def test_nothing_staged_is_offered_by_default() -> None:
 
 def test_no_staged_language_is_ready_today() -> None:
     """Every record starts empty: the sentences were drafted by a non-native writer and
-    NEED NATIVE-SPEAKER REVIEW, and no test call or ThinnestAI confirmation exists."""
+    NEED NATIVE-SPEAKER REVIEW, and no test call or engine confirmation exists."""
     for tag in staged_language_tags():
         record = STAGED_LANGUAGE_READINESS[tag]
         assert not record.ready and not record.testable, tag

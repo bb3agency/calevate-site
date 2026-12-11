@@ -17,6 +17,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from calevate_shared.call_script import (
     BUILTIN_END_CALL_RULE,
+    BUSINESS_HEADER,
     GUARDRAILS_BLOCK,
     NO_CALL_BACKS_POLICY,
     CallScript,
@@ -31,7 +32,6 @@ from calevate_shared.call_script import (
     ScriptStep,
     SpeakingStyle,
     StageBranch,
-    business_line_of,
     call_backs_withheld,
     compile_call_script,
     native_steps,
@@ -299,7 +299,7 @@ def test_v2_compiles_every_section_once_and_no_platform_rule() -> None:
         assert body.count(header) == 1, header
     assert GUARDRAILS_BLOCK not in body and BUILTIN_END_CALL_RULE not in body
     assert "When You know: End the call politely." in body
-    assert business_line_of(body) == "An organic produce shop in Kukatpally"
+    assert f"{BUSINESS_HEADER}\nAn organic produce shop in Kukatpally" in body
 
 
 def test_a_v1_script_compiles_byte_for_byte_as_before() -> None:

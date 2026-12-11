@@ -11,11 +11,7 @@ turn on, said where `join_first_words` says it. It is never cut. The engine spea
 `voice_tuning.PREVIEW_TEXT_MAX_CHARS` characters per sample, so a longer text is spoken in
 whole-sentence parts played one after another, and the parts joined are the text.
 
-Only a Studio voice can be heard this way. The vendor speaks arbitrary text only in a voice
-of our own voice key (`POST /byok/voices/preview`, mirror 2026-11-26
-`pages/api-reference/bring-your-own-keys/preview-byok-voice.md`); its own catalogue voices,
-which Clear agents speak in, have no such render there (`GET /voices` lists ids and names; a
-clone carries one fixed `previewUrl` clip). A Clear agent gets the text with
+Only a Studio voice can be heard this way (`_unheard`). A Clear agent gets the text with
 `playable: false` and a reason, never a sample in another voice passed off as its own.
 
 Cost: each part is a sample on our key, counted against the same per-account daily cap as the
@@ -63,7 +59,7 @@ Reader = Annotated[Principal, Depends(requires("agents:read"))]
 router = APIRouter(tags=["agents"])
 
 PART_MAX_CHARS: Final = voice_tuning.PREVIEW_TEXT_MAX_CHARS
-#: The vendor marks this answer "cacheable privately for an hour" (preview-byok-voice.md).
+#: How long one spoken part is kept for the same words, voice and tuning.
 CACHE_TTL_S: Final = 3600
 _CACHE_PREFIX: Final = "calevate:first-words-audio:v1:"
 

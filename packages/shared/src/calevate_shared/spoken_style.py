@@ -887,8 +887,7 @@ def thinking_lines(tags: Sequence[str]) -> tuple[str, ...]:
     once: the platform's own lines an agent says while a reply is slow (founder, 23 Oct 2026).
 
     Every language's lines go together because the engine picks, per call, the lines written in
-    the caller's script (`voice.thinkingLines`, `thinnest-findings/mirror/snapshots/2026-10-19/
-    pages/api-reference/agents/create-agent.md:1446-1454`). A language with no such filler adds
+    the caller's script. A language with no such filler adds
     none, so an agent whose languages have none sends none and keeps the engine's own."""
     lines: list[str] = []
     for tag in tags:

@@ -110,7 +110,7 @@ async def test_each_one_says_whom_to_ask_for_what_and_is_closed_with_proof() -> 
 
 
 async def test_the_retired_platforms_deletions_are_asked_for_in_writing() -> None:
-    """ThinnestAI closed and its key is gone: nothing of ours can ask any more, so a task it
+    """A retired engine's key is gone: nothing of ours can ask any more, so a task it
     holds is listed for a person to close."""
     tenant_id = await _tenant()
     task = await _open(tenant_id, "voice_engine")

@@ -261,7 +261,7 @@ def test_the_white_label_vendors_are_registered_and_unnamed() -> None:
     """D-679's two halves, pinned on the live files: the telephony and voice vendors are in
     the internal register, and the register does not mark any of them printable."""
     rows = register_rows()
-    for vendor in ("ThinnestAI", "Sarvam", "Cartesia"):
+    for vendor in ("Plivo", "Bolna", "Sarvam", "Cartesia"):
         mine = [row for row in rows if row.identity == vendor]
         assert mine, vendor
         assert not any(row.named_publicly for row in mine), vendor

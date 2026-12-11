@@ -1698,7 +1698,7 @@ def _refused_on_our_side(exc: BaseException) -> bool:
 
     A refusal the adapter marks `setup_refused` is our set-up at the vendor whatever its
     status — `agent_ambiguous` and a `from` that is not one of the agent's numbers
-    (`from_number_invalid`) are `400`s (`place-call.md:499-505`) — so it never spends the
+    (`from_number_invalid`) — so it never spends the
     person's attempts: every contact would fail the same way until an operator acts.
     """
     if isinstance(exc, ProblemError) and not isinstance(exc, EngineRejectedError):

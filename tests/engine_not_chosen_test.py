@@ -1,4 +1,4 @@
-"""Production never runs on the test double (D-1121).
+"""A deployed server never runs on a test double nobody chose (D-1121).
 
 It is the code default, so it is what is left when nothing says which engine is in use: no saved
 choice and no `ENGINE` in `.env`, a saved one this release does not know, or a database that did not
@@ -88,4 +88,13 @@ def test_a_staging_server_may_run_on_it(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("APP_ENV", "staging")
     monkeypatch.setenv("ENGINE", "fake")
     apply_platform_overrides({})
+    assert get_engine().name == "fake"
+
+
+def test_a_staging_server_that_names_no_engine_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.delenv("ENGINE")
+    apply_platform_overrides({})
+    _refused()
+    _saved("fake")
     assert get_engine().name == "fake"

@@ -127,8 +127,8 @@ class EngineNumberPurchase(PKMixin, Base):
         CheckConstraint(
             "status <> 'recorded' OR number_id IS NOT NULL", name="recorded_has_number"
         ),
-        # 'thinnest' and `workspace_id` stay for the rows the retired platform left (D-1124);
-        # nothing writes either now.
+        # 'thinnest' and `workspace_id` stay while rows a retired engine left hold them
+        # (D-1124); nothing writes either now.
         CheckConstraint("engine IN ('thinnest', 'bolna')", name="engine_enum"),
         CheckConstraint(
             "engine <> 'thinnest' OR workspace_id IS NOT NULL", name="workspace_on_thinnest"

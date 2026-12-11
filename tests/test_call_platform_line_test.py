@@ -26,7 +26,7 @@ TRIAL = "+919000011223"
 
 
 def _plivo_ready(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "thinnest")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
     monkeypatch.setattr(get_settings(), "plivo_auth_id", "MATEST")
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "t" * 40)

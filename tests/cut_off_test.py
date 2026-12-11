@@ -1,6 +1,6 @@
 """Agent lines the caller probably spoke over (D-739, founder 11 Oct 2026).
 
-ThinnestAI's transcript keeps an interrupted reply whole, so we infer the cut: a reply longer
+A transcript may keep an interrupted reply whole, so we infer the cut: a reply longer
 to say than the time before the caller's next turn. These pin the inference (cut, not cut,
 the last turn, missing times) and that such a line never becomes a key moment.
 """

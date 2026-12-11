@@ -234,7 +234,7 @@ def test_the_slow_reply_lines_are_the_marked_fillers_of_each_language_in_order()
     # A language with no marked filler adds none: the engine keeps its own there.
     assert thinking_lines(["en-IN"]) == ()
     for line in thinking_lines(["te-IN", "hi-IN"]):
-        # `voice.thinkingLines`: up to 8, each 60 characters or fewer (create-agent.md:1442-1449).
+        # Each filler line is 60 characters or fewer.
         assert len(line) <= 60
 
 
@@ -267,6 +267,5 @@ def test_the_test_call_opening_is_spoken_and_says_who_why_and_asks(tag: str) -> 
     assert receptionist in line and line.endswith("?")
     assert textbook_problem("opening", line, tag) is None
     assert not FORBIDDEN.search(line), line
-    # The opening is fixed text, not a streamed reply; whether ThinnestAI also cuts it at its
-    # first comma is UNKNOWN (asked in the 20 Nov 2026 email), so `early_comma` is not judged.
+    # The opening is fixed text, not a streamed reply, so `early_comma` is not judged.
     assert [p for p in turn_problems(line, language=tag) if p.kind != "early_comma"] == [], line

@@ -29,7 +29,7 @@ def _call(*lines: tuple[str, str]) -> list[_T]:
     return [_T(i, who, words) for i, (who, words) in enumerate(lines)]
 
 
-#: The Sri Estates trial call of 30 Oct 2026, as ThinnestAI transcribed it.
+#: The Sri Estates trial call of 30 Oct 2026, as the engine transcribed it.
 SRI_ESTATES = _call(
     ("caller", "Hello."),
     ("agent", "నమస్కారం అండి, Sri-Estates నుంచి call చేస్తున్నాను. ఇప్పుడు మాట్లాడొచ్చా?"),

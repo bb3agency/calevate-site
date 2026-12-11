@@ -737,7 +737,7 @@ async def test_a_lot_lapsing_within_thirty_days_is_warned_once_by_email(
     assert mail["to"] == "owner@example.test"
     assert "₹750 of your calling credit" in mail["body"]
     assert worker.ist_moment(lot.expires_at) in mail["body"]
-    for vendor in ("Razorpay", "ThinnestAI", "Cartesia", "Sarvam"):
+    for vendor in ("Razorpay", "Bolna", "Plivo", "Cartesia", "Sarvam"):
         assert vendor not in mail["body"]
 
     # Lapsed before the email goes: nothing left to warn about.

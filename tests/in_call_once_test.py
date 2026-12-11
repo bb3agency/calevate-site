@@ -1,7 +1,6 @@
-"""An in-call action runs once per call, action and meaningful arguments: ThinnestAI's
-backup model can re-run a turn and call the same action again (ThinnestAI's email of 11 Oct
-2026, VENDOR-STATED). A repeat answers with the first answer; a booking, a message and a
-payment link are each made once.
+"""An in-call action runs once per call, action and meaningful arguments: a model can re-run a
+turn and call the same action again. A repeat answers with the first answer; a booking, a message
+and a payment link are each made once.
 """
 
 from __future__ import annotations

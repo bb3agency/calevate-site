@@ -329,10 +329,7 @@ _PROBLEMS: Final[dict[str, EngineProblemKind]] = {
 }
 
 
-#: A silence this long is counted as a long one, the measure the healer has always read (first
-#: taken from ThinnestAI's, `thinnest-findings/mirror/snapshots/2026-11-26/pages/
-#: api-reference/calls/get-call.md`, `longSilenceSeconds`), so the healer reads one thing on
-#: every engine.
+#: A silence this long is counted as a long one, the measure the healer reads on every engine.
 _LONG_SILENCE_MS: Final = 10_000
 
 

@@ -1084,7 +1084,7 @@ def test_the_owners_voice_notices_name_nothing_internal() -> None:
             lowered = words.lower()
             assert words and "_" not in words
             assert not any(
-                w in lowered for w in ("cartesia", "thinnest", "healer", "incident", "byok")
+                w in lowered for w in ("cartesia", "bolna", "plivo", "healer", "incident", "byok")
             )
 
 

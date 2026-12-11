@@ -94,8 +94,8 @@ async def run(*, window: timedelta, cap: int, apply: bool, only_tenant: UUID | N
     found = await candidates(window=window, cap=cap, only_tenant=only_tenant)
     queued = 0
     for candidate in found:
-        # The engine the call ran on, which need not be the one in use now. A call of the
-        # retired ThinnestAI cannot be read again from anywhere.
+        # The engine the call ran on, which need not be the one in use now. A call of a
+        # retired engine cannot be read again from anywhere.
         engine = engine_for(candidate.execution_id)
         if engine is None:
             continue

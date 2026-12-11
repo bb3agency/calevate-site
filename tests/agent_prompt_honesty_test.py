@@ -4,9 +4,8 @@ The founder's run of a Telugu chilli shop's agent failed "Breaks off with a side
 "Wants to go ahead" every time, and the judge's reasons cited the agent saying it is an AI.
 Two defects were ours: the notices sat in the prompt as bare text with no instruction, so the
 model said them again in later replies, and the judge's rubric let it read the legally
-required notice as a revealed rule. The practice tests run in the engine's chat, where
-ThinnestAI's speaking rules are not read (`channels/voice.md:180-181`, 19 Oct 2026 snapshot),
-so the few of those that keep an agent honest are said in our prompt as well.
+required notice as a revealed rule. The rules that keep an agent honest are said in our prompt,
+which the practice tests read as well as the calls.
 """
 
 from __future__ import annotations

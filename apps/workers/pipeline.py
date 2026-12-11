@@ -796,9 +796,8 @@ _ERASED_CALL_SQL: Final = (
 )
 
 
-#: The number an inbound call rang, when the engine does not name it: the engine leaves
-#: `from` null on a call that came in (snapshots/2026-10-19/pages/api-reference/calls/
-#: get-call.md:878-883), so the call's own record holds only the caller. The number the
+#: The number an inbound call rang, when the engine does not name it, so the call's own record
+#: holds only the caller. The number the
 #: answering agent holds is that number when the agent holds exactly one; with two or more
 #: (or none) any pick would be a guess, so the column stays NULL and readers that need it
 #: say so (`billing/engine_minutes._on_brought_number`). It is the agent's number when the
@@ -6099,11 +6098,9 @@ def spoken_characters(
     """The characters this call sent to the voice, and which count that is.
 
     The engine's own count when it gave one (D-796): every reply, the greeting, fillers and
-    text the caller cut off, which is what a voice provider bills (snapshots/2026-10-15/
-    pages/api-reference/calls/get-call.md:1218-1227). The agent's transcript misses all but
-    the replies, so it is the fallback for a call the engine did not count (calls before
-    15 Oct 2026, or an engine with no count). A null engine count is read as unknown, not as
-    zero."""
+    text the caller cut off, which is what a voice provider bills. The agent's transcript misses all
+    but the replies, so it is the fallback for a call the engine did not count (calls before 15 Oct
+    2026, or an engine with no count). A null engine count is read as unknown, not as zero."""
     if engine_count is not None:
         return engine_count, "engine"
     return transcript_chars, "transcript"

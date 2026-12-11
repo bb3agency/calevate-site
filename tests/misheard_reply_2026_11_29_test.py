@@ -16,9 +16,6 @@ from calevate_shared.engine import (
     compose_engine_prompt,
 )
 
-#: ThinnestAI's `voice.callInstructions` limit (openapi.json, D-850).
-CALL_INSTRUCTIONS_LIMIT = 4_000
-
 MISHEARD = 'A "no" or "why" that does not fit the step you just gave may be misheard'
 
 
@@ -45,8 +42,3 @@ def test_a_real_refusal_still_ends_the_ask() -> None:
         )
     )
     assert "Hesitant or not interested? Offer once, then close politely." in prompt
-
-
-def test_the_call_frames_stay_within_the_engine_limit() -> None:
-    for frame in (CALL_INSTRUCTIONS, SCREEN_CALL_INSTRUCTIONS):
-        assert len(frame) <= CALL_INSTRUCTIONS_LIMIT

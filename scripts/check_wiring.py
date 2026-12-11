@@ -149,7 +149,7 @@ _MATERIALS_REASON = (
 )
 
 _D1124_REASON = (
-    "D-1124: ThinnestAI was taken out (its workspaces, BYOK switches, signed webhooks and "
+    "D-1124: a retired engine was taken out (its workspaces, BYOK switches, signed webhooks and "
     "call-start secrets, content deletion, charge and agent moves, hot facts, the knowledge "
     "copies on its agents and their drift check), so nothing "
     "reads or writes these columns now. Kept with their rows under hard rule 8's two-step; "

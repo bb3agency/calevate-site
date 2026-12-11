@@ -199,7 +199,7 @@ async def test_the_loop_is_asked_while_one_agent_is_on_it_and_not_before(
     others = await _on_the_loop()
     await _set_active(others, active=False)
     try:
-        with configured(FakeCarrier(), engine="thinnest"):
+        with configured(FakeCarrier(), engine="bolna"):
             assert await voice_loop_watch.watch_voice_loop({}) == "not_in_use"
             async with tenant_session(tenant_id) as session:
                 await session.execute(

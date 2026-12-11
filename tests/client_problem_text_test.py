@@ -130,7 +130,7 @@ def test_the_list_leaves_out_services_a_business_connects_itself() -> None:
     pattern = backstage_words()
     for own in ("Google Sheets", "WhatsApp", "Meta", "Razorpay"):
         assert not pattern.search(f"Connect {own} first."), own
-    for ours in ("ThinnestAI", "thinnest", "Sarvam", "Gemini", "Cartesia", "GPT-OSS 120B"):
+    for ours in ("ThinnestAI", "Bolna", "Plivo", "Sarvam", "Gemini", "Cartesia", "GPT-OSS 120B"):
         assert pattern.search(f"{ours} did not answer."), ours
 
 
@@ -142,7 +142,7 @@ def test_the_list_leaves_out_services_a_business_connects_itself() -> None:
 @pytest.mark.parametrize(
     ("text", "leak"),
     [
-        ("ThinnestAI /customers returned a customer without an id.", "backstage_name"),
+        ("Bolna /v2/agent returned an agent without an id.", "backstage_name"),
         ("Install the Cartesia API key in the ops console.", "backstage_name"),
         ("Call 01936f6e-8b1d-7c2a-9d55-0a1b2c3d4e5f was not found.", "id"),
         ("The code engine_bad_response came back.", "machine_name"),
@@ -173,7 +173,7 @@ def test_the_realm_decides_the_reader() -> None:
     assert not is_client_path("/v1/admin/clients")
     assert not is_client_path("/v1/ops/config")
     assert not is_client_path("/v1/auth/admin/sign-in")
-    assert not is_client_path("/hooks/v1/thinnest")
+    assert not is_client_path("/hooks/v1/bolna")
     assert not is_client_path("/v1/worker/engine-actions/x")
 
 
@@ -205,7 +205,7 @@ def _app() -> TestClient:
             code="engine_bad_response",
             title="Voice engine returned an unusable response",
             detail="The voice platform answered in a shape we could not read.",
-            remediation="ThinnestAI /customers returned a customer without an id.",
+            remediation="Bolna /v2/agent returned an agent without an id.",
         )
 
     app.add_api_route("/v1/agents/publish", vendor_failure, methods=["POST"])
@@ -237,7 +237,7 @@ def test_a_vendor_diagnostic_never_reaches_a_client_and_still_reaches_an_operato
     assert "contact us" in seen["remediation"]
 
     operator = client.post("/v1/admin/agents/publish").json()
-    assert "ThinnestAI" in operator["remediation"]
+    assert "Bolna" in operator["remediation"]
 
 
 def test_a_key_as_a_noun_is_replaced_by_a_plain_not_found() -> None:

@@ -17,15 +17,14 @@ TRIP: `TRIP_AFTER_FAILURES` consecutive dials that failed for the engine's reaso
 answer, or a 5xx), shared across processes in Redis, inside `FAILURE_WINDOW_S`. Two, not
 one, because a single timeout is the ordinary blip of any HTTP dependency and holding the
 whole platform for it would cost every client a probe interval; two in a row with no
-success between them is the shape of the 26 Nov 2026 incident (two `POST /calls` read
-timeouts a minute apart) and already 20 s of a tick. Any dial that succeeds resets the run.
+success between them is the shape of the 26 Nov 2026 incident (two dial read timeouts a
+minute apart) and already 20 s of a tick. Any dial that succeeds resets the run.
 A refusal the vendor ANSWERED (a 4xx, a 429) is the engine working and never counts.
 
-PROBE: a READ, never a dial. `POST /calls` is the endpoint whose failure we care about, and
+PROBE: a READ, never a dial. The dial is the request whose failure we care about, and
 "place one call to see if it is back" is a phone ringing on a timer rather than through the
-compliance gate. The probe is `find_placed_call` on a reference no call carries
-(`GET /calls?reference=`, snapshots/2026-10-29/pages/api-reference/calls/list-calls.md:
-484-493): the same host, key and resource as the dial, and an empty answer is healthy. At
+compliance gate. The probe is `find_placed_call` on a reference no call carries: the same
+engine and key as the dial, and an empty answer is healthy. At
 most one probe per `PROBE_INTERVAL_S` platform-wide, so a held platform asks the vendor
 twice a minute however many dials are refused.
 

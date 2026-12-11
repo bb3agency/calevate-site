@@ -105,7 +105,7 @@ PAST_DELETION_DAYS: Final = 3
 #: * A call of our own loop (a `pipecat:` ref) has a copy to point at only when its record says
 #:   one was put away (`voice_calls.recorded`); a call of the runtime removed by D-763 has no
 #:   such record, and no platform holds its audio.
-#: * A call of an engine an operator has said is gone, or of the retired ThinnestAI
+#: * A call of an engine an operator has said is gone, or of a retired engine
 #:   (`engine_scope.is_retired_handle`): its audio went with it.
 #: * `engine_content_deleted_at`: the platform has said this call's content is gone.
 #: * `erased_subject_ref`, or a whole-engagement erasure on file: the pointer is null because

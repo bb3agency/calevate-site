@@ -102,20 +102,18 @@ class CallQuality(BaseModel):
     turns: int | None = None
     #: Caller stops speaking -> the first word of the ACTUAL answer heard, milliseconds: a
     #: filler line or an acknowledgement that plays first does not end it. The reply time
-    #: targets are judged on. None on calls from before 27 Oct 2026 (VERIFIED-VENDOR-DOCS,
-    #: `quality.answerMs`, https://app.thinnest.ai/openapi.json read 27 Oct 2026; D-902).
+    #: targets are judged on (D-902).
     answer_ms_median: int | None = None
     answer_ms_p90: int | None = None
     answer_ms_max: int | None = None
     #: Caller stops speaking -> the agent's first SOUND of any kind, a filler line included
-    #: (`quality.responseMs`, same source). Kept beside the answer: the gap between the two
+    #: Kept beside the answer: the gap between the two
     #: is how long a filler held the line.
     reply_ms_median: int | None = None
     reply_ms_p90: int | None = None
     reply_ms_max: int | None = None
     #: Part of that wait: the turn reaching the voice platform -> the first speakable word,
-    #: not counted from the caller's speech end (VENDOR-STATED, `docs/vendor/
-    #: thinnest-replies-2026-10-12.md` §25.0).
+    #: not counted from the caller's speech end.
     first_token_ms_median: int | None = None
     first_token_ms_p90: int | None = None
     first_token_ms_max: int | None = None
@@ -241,7 +239,7 @@ class CallBilling(BaseModel):
     #: The seconds the charge was for, already rounded up to the engine's step (the
     #: carrier's block on a `carrier_only` call). None until a charge was taken, and on a
     #: free trial call. A free trial call is ONLY one paid from a free-plan workspace's trial
-    #: minutes: a workspace on a paid plan, a developer workspace's own test calls included,
+    #: minutes: a workspace on a paid plan, our own test calls included,
     #: is charged from its balance and reports plan, rate and seconds.
     billed_seconds: int | None = None
     #: The call ended before the agent spoke, so no agent ran on it (a forwarded call is not
@@ -328,10 +326,9 @@ class TranscriptTurn(BaseModel):
     lang: str | None = None
     start_ms: int | None = None
     end_ms: int | None = None
-    #: `start_ms` is a rough position rather than a point in the audio. ThinnestAI's turn
-    #: time is "when it was written down, not where it falls in the audio"
-    #: (thinnest-findings get-call-transcript.md:7), so its turns carry True and every
-    #: screen shows their times as approximate.
+    #: `start_ms` is a rough position rather than a point in the audio: a time the engine took
+    #: when the turn was written down, not where it falls in the recording. Every screen shows
+    #: such a time as approximate.
     start_approximate: bool = False
 
 

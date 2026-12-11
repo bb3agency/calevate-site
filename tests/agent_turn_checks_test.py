@@ -337,8 +337,7 @@ def test_a_long_run_without_a_breath_is_noted_and_never_fails_the_test() -> None
 
 
 def test_a_comma_in_the_first_sentence_is_noted() -> None:
-    """ThinnestAI speaks its first piece from the first comma once three words exist, so a
-    comma there sends the voice a fragment (20 Nov 2026)."""
+    """A comma early in the first sentence sends the voice a fragment (20 Nov 2026)."""
     assert "early_comma" in _kinds("We open at ten thirty, and close at eight.")
     assert "early_comma" in SOUND_KINDS and "early_comma" not in JOB_KINDS
     # Two words before the comma, or a comma only in a later sentence, leave a whole piece.

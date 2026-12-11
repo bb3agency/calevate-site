@@ -138,8 +138,8 @@ async def test_the_last_try_stores_nothing_and_a_refusal_is_not_retried(
 async def test_an_empty_answer_after_the_final_report_is_not_retried(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Once Get Call's `quality.turns` is set, a missing timeline never arrives (ThinnestAI,
-    28 Oct 2026), so the first empty answer is the last."""
+    """Once the call's report sets `quality.turns`, a missing timeline never arrives, so the
+    first empty answer is the last."""
     tenant = await _tenant()
     call_id, ecid = await _call_row(tenant)
     engine = _Engine(None, report_turns=4)

@@ -1,4 +1,5 @@
-"""`scripts/check_engine_retired`: the deploy stops while the database still uses ThinnestAI."""
+"""`scripts/check_engine_retired`: the deploy stops while the database still uses the retired
+engine."""
 
 from __future__ import annotations
 

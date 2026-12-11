@@ -997,9 +997,17 @@ _LOOPBACK_HOST_NAMES: frozenset[str] = frozenset({"localhost", "0.0.0.0"})
 
 
 def engine_not_chosen(cfg: Settings) -> bool:
-    """Would production run on the test double? `engine.build_engine` refuses to, and readiness
-    names the missing choice."""
-    return cfg.app_env == "prod" and cfg.engine == "fake"
+    """Would a deployed server run on the test double nobody chose? `engine.build_engine` refuses
+    to, and readiness names the missing choice.
+
+    Production never runs it. Staging may, but only when it says so (`ENGINE=fake` or a saved
+    choice): left to the code default, a staging server would report calls nobody received.
+    """
+    if cfg.engine != "fake":
+        return False
+    if cfg.app_env == "prod":
+        return True
+    return cfg.app_env == "staging" and "engine" not in cfg.model_fields_set
 
 
 def is_public_callback_base(url: str | None) -> bool:

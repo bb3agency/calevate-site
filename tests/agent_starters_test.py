@@ -63,8 +63,6 @@ CLINIC_ONLY = re.compile(
 #: The assistant's banned names plus the voice, telephony and engine vendors (D-679).
 _VENDORS = (
     *VENDOR_WORDS,
-    "thinnest",
-    "thinnestai",
     "cartesia",
     "plivo",
     "bolna",
