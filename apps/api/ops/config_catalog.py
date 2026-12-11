@@ -575,6 +575,35 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "account; Enterprise accounts have the figure in their contract. Calls in are not "
         "affected.",
     ),
+    "plivo_balance_warning": _m(
+        "voice-engine",
+        "own-loop",
+        "Tell us when the Plivo balance is low",
+        "The balance that raises an alarm, read every five minutes. 0 turns it off.",
+        _OWN_LOOP,
+        details="Plivo cannot top up an Indian account by itself, so every call stops when the "
+        "balance runs out. The figure is compared as Plivo's API states it, which names no "
+        "currency; Plivo's console shows our India account's balance in rupees (read 11 Dec "
+        "2026). Plivo's own balance emails are a second line: set them in its console too.",
+    ),
+    "plivo_balance_critical": _m(
+        "voice-engine",
+        "own-loop",
+        "Page us when the Plivo balance is nearly gone",
+        "Below this the alarm is mailed, not only shown. 0 turns it off.",
+        _OWN_LOOP,
+        details="Set it to the calls of a few hours, so there is time to add money in Plivo's "
+        "console. Same units as the low-balance figure.",
+    ),
+    "carrier_charge_tolerance_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "How far Plivo's charges may differ from our line price",
+        "Yesterday's Plivo charges against our attested line price. A bigger gap raises an alarm.",
+        _OWN_LOOP,
+        details="Checked each morning: Plivo's own charges for yesterday's calls are added up and "
+        "compared with what the attested line minute makes of the same calls.",
+    ),
     "exotel_account_sid": _m(
         "voice-engine",
         "own-loop",
@@ -2406,6 +2435,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
+    "plivo_balance_warning": ControlHint(help="In the units Plivo states its balance in."),
+    "plivo_balance_critical": ControlHint(help="In the units Plivo states its balance in."),
+    "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),

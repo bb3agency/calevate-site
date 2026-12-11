@@ -509,6 +509,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Calls still run; with nothing left every one is refused, which pages on its own.
     "bolna_wallet_low": "attention",
     "bolna_call_limit_lower": "attention",
+    # Our Plivo balance (`workers/carrier_balance`). Low is a day's warning; critical pages
+    # because at nothing every call of our own loop stops at once. Unread is two readings
+    # blind: calls still run, and the next reading may close it.
+    "carrier_balance_low": "attention",
+    "carrier_balance_critical": "page",
+    "carrier_balance_unread": "attention",
+    # A day's charges from Plivo against our attested line price (`workers/carrier_charges`).
+    # Nothing a caller hears: what we pay, read a day late.
+    "carrier_charge_variance": "attention",
+    "carrier_charges_unchecked": "attention",
     "bolna_keys_repaired": "attention",
     # No client's call is affected: only what a stranger ringing our test number back hears,
     # or a few minutes of ours paid for while the agent is not removed.

@@ -176,6 +176,12 @@ from apps.workers.carrier_complaints import (
     settle_carrier_complaint,
     sweep_carrier_complaints,
 )
+from apps.workers.carrier_balance import BALANCE_MINUTES as CARRIER_BALANCE_MINUTES
+from apps.workers.carrier_balance import BALANCE_SECOND as CARRIER_BALANCE_SECOND
+from apps.workers.carrier_balance import watch_carrier_balance
+from apps.workers.carrier_charges import CHECK_HOUR as CARRIER_CHARGE_HOUR
+from apps.workers.carrier_charges import CHECK_MINUTE as CARRIER_CHARGE_MINUTE
+from apps.workers.carrier_charges import check_carrier_charges, read_carrier_charge
 from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
 from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
@@ -612,6 +618,9 @@ FUNCTIONS: list[Any] = [
         # A complaint the phone company forwarded, queued by voice-runtime's UCC callback.
         # Unregistered, the complainant would stay callable until the daily sweep.
         settle_carrier_complaint,
+        # Plivo's own charge for one call, read from its call record after the call when the
+        # hangup notice did not carry it (`workers/carrier_charges.on_call_over`).
+        read_carrier_charge,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,
@@ -1060,6 +1069,26 @@ CRON_JOBS = [
         walk=bounded("one Redis read and one Redis write"),
         second=CARRIER_SIGNING_SECONDS,
         run_at_startup=True,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Our Plivo balance, which an India account cannot top up by itself and which stops every
+    # call at nothing; alarmed below the console's two figures and when it cannot be read.
+    _cron(
+        traced_job(watch_carrier_balance),
+        walk=bounded("one vendor GET and one Redis write"),
+        minute=CARRIER_BALANCE_MINUTES,
+        second={CARRIER_BALANCE_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Yesterday's charges from Plivo against our attested line price, once each morning IST.
+    _cron(
+        traced_job(check_carrier_charges),
+        walk=bounded(
+            "one Redis hash of a day's calls and one price read, more only on a day "
+            "the line price changed"
+        ),
+        hour={CARRIER_CHARGE_HOUR},
+        minute={CARRIER_CHARGE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

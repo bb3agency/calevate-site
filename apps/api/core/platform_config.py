@@ -375,6 +375,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_auth_token": AppliesRule(LIVE),
     # Read per Plivo dial (`engine/dial_pace`).
     "plivo_calls_per_second": AppliesRule(LIVE),
+    # Read by each balance reading and each day's charge check (`workers/carrier_balance`,
+    # `workers/carrier_charges`) and by the set-up page.
+    "plivo_balance_warning": AppliesRule(LIVE),
+    "plivo_balance_critical": AppliesRule(LIVE),
+    "carrier_charge_tolerance_pct": AppliesRule(LIVE),
     "exotel_account_sid": AppliesRule(LIVE),
     "exotel_api_key": AppliesRule(LIVE),
     "exotel_api_token": AppliesRule(LIVE),

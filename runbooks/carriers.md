@@ -74,6 +74,12 @@ request.
    ask Plivo to record, but a recording it does hold is public to anyone with its link until this is on
    (plivo.com/docs/voice/api/recordings, read 11 Dec 2026).
 
+12. **Read what Test with the vendor says about the account** in step 3. It names the account type
+   (`developer` is a free trial) and the data region if Plivo's answer states one. Plivo's documented
+   account answer has no region field (plivo.com/docs/account/api/account, read 11 Dec 2026), so it
+   usually says UNKNOWN: then open the organisation switcher in Plivo's console and confirm the
+   organisation is in the India region before renting any number.
+
 ### Recordings at Plivo
 
 A daily job (`sweep_carrier_recordings`, 06:41) lists what Plivo recorded in the last 29 days, the most
@@ -110,6 +116,44 @@ uploaded to a campaign is then checked once and remembered for **Days a checked 
 
 If Lookup refuses, checking stops by itself and `plivo_lookup_stood_down` says so once. Uploads carry on;
 they are just not checked. To start again, switch the setting off and on.
+
+### Plivo balance
+
+An Indian Plivo account is never topped up automatically, and Plivo sends no balance notice we can
+receive (plivo.com/docs/faq/billing-and-invoices/payments, read 11 Dec 2026). When the balance runs out
+every call stops at once with hangup cause 1010. So the workers read it every five minutes
+(`workers/carrier_balance`) and the own call loop's set-up page shows the last reading in the Phone carrier
+step.
+
+- **Set the two figures** in that step: **Tell us when the Plivo balance is low** (`carrier_balance_low`,
+  default 2000) and **Page us when the Plivo balance is nearly gone** (`carrier_balance_critical`, default
+  500). 0 turns either off.
+- **Check the units once.** Plivo's API documents its balance (`cash_credits`) as dollars and states no
+  currency in the answer; Plivo's console shows our India-region account's balance in rupees (founder's
+  console, read 11 Dec 2026). After the first reading, compare the figure on the set-up page with the
+  console's, and if they differ by the dollar's rate, set the two figures in dollars.
+- `carrier_balance_unread`: two readings in a row failed. Press **Check now**; a refused key is fixed in
+  step 3.
+- **Founder: set Plivo's own balance email alerts as a second line** beside ours. The console offers up
+  to three thresholds of your own (and extra recipients) under Payment Settings; they reach you even if
+  our workers or Redis are down.
+
+### Plivo charges
+
+Our cost of a call is only ever the attested price (hard rule 7). Plivo's own charge for each call is kept
+beside it: the hangup notice's `TotalCost` where Plivo sends one, replaced a few minutes after every
+answered call by the call record's `total_amount` plus the `billed_amount` of each of the call's audio
+streams, which Plivo bills apart from the call (`workers/carrier_charges`). Each morning at 06:22 IST
+yesterday's charges are added up and compared with what the attested **line minute** (the `carrier` price,
+the phone line alone) makes of the same calls at our 30-second step.
+
+- `carrier_charges_unchecked`: no line minute is attested. Attest it on the own call loop's price step.
+- `carrier_charge_variance`: the two differ by more than **How far Plivo's charges may differ from our line
+  price** (default 10%). Plivo names no currency for a call's charge and documents a stream's as dollars,
+  so first check whether its figure is ours in dollars. Otherwise read the calls on Plivo's invoice: India billing is documented both as 30-second and
+  as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
+  attested price, never the comparison.
+- The day's figures live in Redis for eight days; a day lost with Redis is not checked.
 
 ## Exotel
 

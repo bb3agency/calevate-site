@@ -549,6 +549,16 @@ class Settings(BaseSettings):
     #: How far Plivo's published India rate or rent may sit from what an operator attested, in
     #: percent of the attested figure, before the daily check alarms.
     plivo_price_drift_pct: int = Field(default=10, ge=1, le=100)
+    #: Plivo's balance (`cash_credits`) under which an operator is told, and paged, read every
+    #: five minutes (`workers/carrier_balance`); 0 never tells. An India account cannot top
+    #: itself up and every call stops at nothing. In the figure's own units: Plivo documents
+    #: USD while India accounts pay in INR only. The defaults are rupees: the warning is one
+    #: smallest card top-up (₹2,000), the critical figure a quarter of it.
+    plivo_balance_warning: int = Field(default=2000, ge=0, le=10_000_000)
+    plivo_balance_critical: int = Field(default=500, ge=0, le=10_000_000)
+    #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
+    #: price makes of the same calls before an operator is told (`workers/carrier_charges`).
+    carrier_charge_tolerance_pct: int = Field(default=10, ge=1, le=100)
     exotel_account_sid: str | None = Field(default=None, max_length=64)
     exotel_api_key: str | None = Field(default=None, max_length=128)
     exotel_api_token: str | None = Field(default=None, max_length=128)

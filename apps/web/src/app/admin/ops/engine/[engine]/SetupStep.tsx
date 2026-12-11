@@ -6,11 +6,15 @@ import { ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { SecretRow } from "@/app/admin/ops/SecretsPanel";
 import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
-import { HAIRLINE_LIST } from "@/components/admin/kit";
+import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CopyButton } from "@/components/interior/copy-button";
-import { ProblemNotice, Skeleton } from "@/components/ui";
-import { useAnswerAddress } from "@/lib/api/engineSetup";
+import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import {
+  useAnswerAddress,
+  useCarrierBalance,
+  type CarrierBalance as Balance,
+} from "@/lib/api/engineSetup";
 import type { EngineName, SwitchCheck } from "@/lib/api/engineSwitch";
 import { useOpsConfig } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
@@ -55,6 +59,9 @@ export function SetupStep({
       {check.settings.length > 0 && <SettingRows keys={check.settings} access={settings} />}
       {check.credentials.length > 0 && <KeyRows keys={check.credentials} access={secrets} />}
       {check.gives_address && <AnswerAddress engine={engine} />}
+      {check.code === "carrier" && check.credentials.includes("plivo_auth_token") && (
+        <CarrierBalance engine={engine} />
+      )}
     </div>
   );
 }
@@ -162,6 +169,68 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
         </ActionButton>
       )}
       {ask.error !== null && <ProblemNotice error={ask.error} />}
+    </div>
+  );
+}
+
+type Pill = { tone: "ok" | "warn" | "stop" | "neutral"; label: string };
+
+const BALANCE_PILL: Record<Balance["standing"], Pill> = {
+  ok: { tone: "ok", label: "Enough" },
+  low: { tone: "warn", label: "Low" },
+  critical: { tone: "stop", label: "Nearly gone" },
+  unread: { tone: "neutral", label: "Not read" },
+};
+
+/**
+ * The Plivo balance the workers last read, exactly as the API states it. The API names no currency
+ * (its documents say USD); Plivo's console shows this India account in rupees (read 11 Dec 2026).
+ * No currency is printed that the API did not send.
+ */
+function CarrierBalance({ engine }: { engine: EngineName }) {
+  const read = useCarrierBalance(engine);
+  if (read.error !== null && !read.data) {
+    return <ProblemNotice error={read.error} onRetry={() => void read.refetch()} />;
+  }
+  if (!read.data) return <Skeleton rows={1} label="Reading the balance" />;
+  const held = read.data;
+  const pill = BALANCE_PILL[held.standing];
+  return (
+    <div className="space-y-1.5" role="group" aria-labelledby="carrier-balance">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="carrier-balance" className="text-body font-semibold text-ink">
+          Plivo balance
+        </h3>
+        <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
+      </div>
+      {!held.configured ? (
+        <p className="max-w-prose text-body text-ink-muted">
+          Read every five minutes once the keys above are saved.
+        </p>
+      ) : held.balance === null ? (
+        <p className="max-w-prose text-body text-ink-muted">
+          Not read yet. It is read every five minutes.
+        </p>
+      ) : (
+        <p className="text-body text-ink [overflow-wrap:anywhere]">
+          <span className="font-medium tabular-nums">
+            {held.balance}
+            {held.currency ? ` ${held.currency}` : ""}
+          </span>{" "}
+          <span className="text-ink-muted">read {formatIST(held.read_at)} IST</span>
+        </p>
+      )}
+      {held.failures > 0 && (
+        <p className="text-meta text-warn">
+          The last {held.failures === 1 ? "reading" : `${held.failures} readings`} failed
+          {held.tried_at ? ` (${formatIST(held.tried_at)} IST)` : ""}. Press Check now below.
+        </p>
+      )}
+      <p className="max-w-prose text-meta text-ink-muted">
+        Shown as Plivo&apos;s API states it, which names no currency. Plivo&apos;s console shows
+        this account&apos;s balance in rupees (read 11 Dec 2026). Alarms below {held.warning} and{" "}
+        {held.critical}.
+      </p>
     </div>
   );
 }

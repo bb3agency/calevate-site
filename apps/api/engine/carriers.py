@@ -27,7 +27,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Final, Protocol, get_args
+from typing import Any, Final, Literal, Protocol, get_args
 from urllib.parse import quote
 
 import httpx
@@ -70,6 +70,34 @@ TRANSFER_WAITS_S: Final = 60
 
 
 @dataclass(frozen=True, slots=True)
+class CarrierCharge:
+    """What the phone company says it charged for one call, as it states it.
+
+    A vendor fact kept beside our own attested cost, never in place of it: nothing here reaches
+    `unit_cost_paid` (hard rule 7). Plivo names no currency for `TotalCost` (voice/xml/overview)
+    or `total_amount` (voice/api/calls), read 11 Dec 2026, so none is assumed."""
+
+    amount: Decimal
+    #: Plivo's per-minute rate for the destination, where the record states one.
+    rate: Decimal | None = None
+    #: The seconds Plivo billed, after its own billing step.
+    billed_s: int | None = None
+    #: `callback` is the hangup notice; `record` is the call record alone; `whole` is the record
+    #: and the call's streams, read together after the call.
+    source: Literal["callback", "record", "whole"] = "callback"
+    #: What the call's audio streams were billed, summed: Plivo bills each stream apart from the
+    #: call ("List All Audio Streams", `billed_amount` "Cost in USD",
+    #: https://www.plivo.com/docs/voice-agents/audio-streaming/api/audio-streams.md, read
+    #: 11 Dec 2026). None until they were read.
+    streams: Decimal | None = None
+
+    @property
+    def total(self) -> Decimal:
+        """The call and its streams, each as Plivo stated it."""
+        return self.amount + (self.streams or Decimal(0))
+
+
+@dataclass(frozen=True, slots=True)
 class CarrierEvent:
     """What a carrier said about one call, in our words."""
 
@@ -88,6 +116,8 @@ class CarrierEvent:
     #: What became of the person a caller was put through to, where the call's own account has it.
     person_status: str = ""
     person_s: int | None = None
+    #: What the phone company charged, where it said.
+    charged: CarrierCharge | None = None
 
 
 def _instant(value: object) -> datetime | None:
@@ -114,6 +144,26 @@ def _usd(value: object) -> Decimal | None:
         return None if value is None else Decimal(str(value))
     except InvalidOperation:
         return None
+
+
+def _amount(value: object) -> Decimal | None:
+    """A non-negative figure the vendor states as text; None for anything else."""
+    try:
+        found = None if value is None or str(value).strip() == "" else Decimal(str(value).strip())
+    except InvalidOperation:
+        return None
+    return found if found is not None and found.is_finite() and found >= 0 else None
+
+
+def _plivo_charge(
+    amount: object, rate: object, billed: object, source: Literal["callback", "record"]
+) -> CarrierCharge | None:
+    stated = _amount(amount)
+    if stated is None:
+        return None
+    return CarrierCharge(
+        amount=stated, rate=_amount(rate), billed_s=_seconds(billed), source=source
+    )
 
 
 def _digits(e164: str) -> str:
@@ -222,11 +272,16 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
         if status in _OVER and not duration and not fields.get("AnswerTime"):
             status = _plivo_unanswered(cause, status)
         ended = None
+        # "Completed Call Parameters" (https://www.plivo.com/docs/voice/xml/overview.md, read
+        # 11 Dec 2026): `BillDuration` seconds and `TotalCost`, currency not stated.
+        charged = _plivo_charge(
+            fields.get("TotalCost"), None, fields.get("BillDuration"), "callback"
+        )
     else:
         call_id = str(fields.get("CallSid") or "")
         status = _STATUSES.get(str(fields.get("Status") or fields.get("CallStatus") or "").lower())
         duration, person = _exotel_duration(fields), _exotel_person(fields)
-        cause, ended = "", None
+        cause, ended, charged = "", None, None
     if not call_id or status is None:
         return None
     return CarrierEvent(
@@ -242,6 +297,7 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
         cause=cause[:64],
         person_status=person[0],
         person_s=person[1],
+        charged=charged,
     )
 
 
@@ -361,6 +417,79 @@ class _Http:
             self._client = httpx.AsyncClient(base_url=base, auth=auth, timeout=REQUEST_TIMEOUT_S)
             self._auth = auth
         return self._client
+
+
+@dataclass(frozen=True, slots=True)
+class CarrierAccount:
+    """Our Plivo account as its "Get account details" answer states it
+    (https://www.plivo.com/docs/account/api/account.md, read 11 Dec 2026).
+
+    `cash_credits` is documented as "Account credits in USD", while India accounts pay in INR
+    only (`faq/billing-and-invoices/payments`). Which one an India account reports is UNKNOWN,
+    so the figure is kept exactly as stated and never converted. The documented answer names
+    neither a currency nor a data region; each is read only if the answer carries a field of
+    that name, and is None otherwise."""
+
+    balance: Decimal | None
+    currency: str | None
+    #: `standard` for paid accounts, `developer` for a free trial.
+    account_type: str | None
+    #: `prepaid` or `postpaid`.
+    billing_mode: str | None
+    auto_recharge: bool | None
+    region: str | None
+
+
+def _word(value: object) -> str | None:
+    text = str(value).strip() if isinstance(value, str | int) else ""
+    return text[:32] or None
+
+
+def read_account(body: Mapping[str, Any]) -> CarrierAccount:
+    recharge = body.get("auto_recharge")
+    return CarrierAccount(
+        balance=_amount(body.get("cash_credits")),
+        currency=_word(body.get("currency")),
+        account_type=_word(body.get("account_type")),
+        billing_mode=_word(body.get("billing_mode")),
+        auto_recharge=recharge if isinstance(recharge, bool) else None,
+        region=_word(body.get("data_region") or body.get("region")),
+    )
+
+
+def account_note(body: Mapping[str, Any]) -> str:
+    """What an operator should see about the account a Plivo token opens, before renting numbers
+    on it: Indian numbers exist only on an India data region account, chosen when it was made."""
+    held = read_account(body)
+    said = [
+        f"Account type: {held.account_type or 'not stated'}"
+        + (" (a free trial)" if held.account_type == "developer" else "")
+        + f", billing {held.billing_mode or 'not stated'}."
+    ]
+    if held.balance is not None:
+        unit = held.currency or "currency not stated; Plivo's documents say USD"
+        said.append(f"Balance {held.balance} ({unit}), shown as Plivo states it.")
+    said.append(
+        f"Data region: {held.region}."
+        if held.region
+        else "Data region: UNKNOWN. Plivo's answer does not state it, so check that the "
+        "organisation is in the India region in Plivo's console before renting numbers."
+    )
+    return " ".join(said)
+
+
+def _plivo() -> PlivoCarrier:
+    """The Plivo carrier calls go through (a test installs its own)."""
+    held = carrier("plivo")
+    return held if isinstance(held, PlivoCarrier) else PlivoCarrier()
+
+
+async def read_plivo_account() -> CarrierAccount:
+    return await _plivo().account()
+
+
+async def read_plivo_charge(carrier_call_id: str) -> CarrierCharge | None:
+    return await _plivo().charge(carrier_call_id)
 
 
 class PlivoCarrier:
@@ -501,6 +630,39 @@ class PlivoCarrier:
         stated = await self.call(carrier_call_id)
         return stated is not None and not stated.terminal
 
+    async def stream_charges(self, carrier_call_id: str) -> Decimal | None:
+        """The summed `billed_amount` of a call's audio streams; None when no stream states one.
+        A call of ours has one stream, and one more per caller taken back, far under a page."""
+        safe = quote(carrier_call_id, safe="")
+        listed = await self.request(
+            "GET",
+            f"/Call/{safe}/Stream/",
+            route="/Call/{id}/Stream/",
+            params={"limit": 20},
+            absent_is_success=True,
+        )
+        billed = [
+            found
+            for row in listed.get("objects") or ()
+            if isinstance(row, dict) and (found := _amount(row.get("billed_amount"))) is not None
+        ]
+        return sum(billed, Decimal(0)) if billed else None
+
+    async def charge(self, carrier_call_id: str) -> CarrierCharge | None:
+        """Plivo's charge for a call that is over: its record's amount and its streams'. None
+        while the record states no amount."""
+        stated = await self.call(carrier_call_id)
+        if stated is None or stated.charged is None:
+            return None
+        streams = await self.stream_charges(carrier_call_id)
+        return CarrierCharge(
+            amount=stated.charged.amount,
+            rate=stated.charged.rate,
+            billed_s=stated.charged.billed_s,
+            source="whole",
+            streams=streams,
+        )
+
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
         """The call record of one that is over, else the live call ("Retrieve a Call" and
         "Retrieve a Live Call", `plivo/voice_api_calls.md`)."""
@@ -525,6 +687,15 @@ class PlivoCarrier:
                 ended_at=_instant(record.get("end_time")),
                 duration_s=duration,
                 cause=cause[:64],
+                # The Call object (https://www.plivo.com/docs/voice/api/calls.md, read 11 Dec
+                # 2026): `total_amount` "charged for the call" and `total_rate` per minute, no
+                # currency named; `billed_duration` after the billing step.
+                charged=_plivo_charge(
+                    record.get("total_amount"),
+                    record.get("total_rate"),
+                    record.get("billed_duration") or record.get("bill_duration"),
+                    "record",
+                ),
             )
         live = await self.request(
             "GET",
@@ -547,6 +718,10 @@ class PlivoCarrier:
 
     async def ping(self) -> None:
         await self.request("GET", "/", route="/")
+
+    async def account(self) -> CarrierAccount:
+        """Our account as Plivo states it ("Get account details", `GET /v1/Account/{auth_id}/`)."""
+        return read_account(await self.request("GET", "/", route="/"))
 
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
         params: dict[str, Any] = {"country_iso": query.country, "services": "voice", "limit": 20}
@@ -1011,9 +1186,12 @@ def install_carrier(instance: Carrier | None) -> None:
 __all__ = [
     "CARRIERS",
     "Carrier",
+    "CarrierAccount",
+    "CarrierCharge",
     "CarrierEvent",
     "ExotelCarrier",
     "PlivoCarrier",
+    "account_note",
     "callback_address",
     "carrier",
     "carriers_holding_numbers",
@@ -1022,6 +1200,9 @@ __all__ = [
     "number_at",
     "number_handle",
     "plus",
+    "read_account",
     "read_event",
+    "read_plivo_account",
+    "read_plivo_charge",
     "stranded_carrier",
 ]
