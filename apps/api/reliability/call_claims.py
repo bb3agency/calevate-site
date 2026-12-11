@@ -52,6 +52,9 @@ CLAIM_FRESH_S: Final = 300
 EXOTEL_QUERY_MAX: Final = 256
 #: Exotel's own rate when an address names none (the same page, "Sample Rate").
 _DEFAULT_RATE: Final = 8000
+#: The most JSON a WebSocket session's `body` may carry, before base64 (`own-loop-findings/
+#: 2026-12-11/pipecat-docs/pipecat-cloud/guides/generic-websocket.md:118`).
+BODY_MAX: Final = 4096
 
 _NONCE: Final = 8
 #: `+` and the fifteen digits E.164 allows. A longer caller id is no number of ours to match.
@@ -264,14 +267,22 @@ def plus(number: object) -> str:
 def stream_address(
     cfg: Settings, carrier: CarrierName, *, claim: str, sample_rate: int | None = None
 ) -> str:
-    """The `wss://` address this one call's audio goes to. Pipecat Cloud's gateway and our own
-    server take the same path (`own-loop-findings/2026-12-02/pipecat/
-    pipecat-cloud_guides_regions.md`).
+    """The `wss://` address this one call's audio goes to, with our signed claim on it.
 
-    On Plivo the claim and its signature ride in `body`, the one parameter that gateway hands to
-    the loop. On Exotel they are one short parameter, `c`, because its addresses are limited
-    (`EXOTEL_QUERY_MAX`): it returns them in the stream's first message, which the loop reads
-    there, and may take them off the address."""
+    * Our own server: `/ws/{carrier}` on its own name, the claim in `body` (Plivo) or `c`.
+    * Pipecat Cloud, Plivo: the generic endpoint, `/ws/generic/{agent}.{organization}?body=`
+      (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/guides/generic-websocket.md:
+      37-43`). It relays Plivo's messages to the loop untouched, so the loop reads Plivo's
+      `start` and frames the audio itself (`voice_worker/carrier.py`), and it documents
+      `?body=` as standard base64 JSON, URL-encoded, handed to the loop decoded as `args.body`,
+      at most 4 KB of JSON (`:64`, `:118`). The `/ws/plivo` endpoint documents no `body`.
+    * Pipecat Cloud, Exotel: `/ws/exotel?serviceHost=` as its guide gives it
+      (`.../guides/telephony/exotel-websocket.md:105`). That guide warns query parameters
+      "may be stripped" (`:136-138`) and says every message reaches the bot, custom parameters
+      included (`:30`), which is where the loop looks for `c` first.
+
+    Base64 is the standard alphabet on both servers: the loop decodes with `urlsafe_b64decode`,
+    which reads `+` and `/` too."""
     if not cfg.voice_worker_stream_url:
         raise ProblemError(
             kind="dependency",
@@ -281,16 +292,32 @@ def stream_address(
             remediation="Set the call service address on the engine's set-up page.",
         )
     signature = sign_call_claim(claim)
+    base = cfg.voice_worker_stream_url.rstrip("/")
+    on_cloud = cfg.voice_worker_runs_on == "pipecat_cloud"
+    if on_cloud and not cfg.voice_worker_service_host:
+        raise ProblemError(
+            kind="dependency",
+            code="voice_worker_not_configured",
+            title="Our call service has no name",
+            detail="The call loop runs on Pipecat Cloud and its agent name is not saved, so the "
+            "gateway would start nothing.",
+            remediation="Set the Pipecat Cloud name on the engine's set-up page.",
+        )
+    query: dict[str, str] = {}
     if carrier == "exotel":
-        query = {"c": f"{claim}.{signature}"}
+        query["c"] = f"{claim}.{signature}"
+        if on_cloud:
+            query["serviceHost"] = cfg.voice_worker_service_host
+        path = "/ws/exotel"
     else:
-        held = json.dumps({"c": claim, "s": signature}, separators=(",", ":"))
-        query = {"body": base64.urlsafe_b64encode(held.encode()).decode()}
-    if cfg.voice_worker_service_host:
-        query["serviceHost"] = cfg.voice_worker_service_host
+        held = json.dumps({"c": claim, "s": signature}, separators=(",", ":")).encode()
+        if len(held) > BODY_MAX:
+            raise ValueError("a call claim outgrew the stream body")
+        query["body"] = base64.b64encode(held).decode()
+        path = f"/ws/generic/{cfg.voice_worker_service_host}" if on_cloud else "/ws/plivo"
     if sample_rate is not None and sample_rate != _DEFAULT_RATE:
         query["sample-rate"] = str(sample_rate)
-    return f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/{carrier}?{urlencode(query)}"
+    return f"{base}{path}?{urlencode(query)}"
 
 
 def hand_over_address(
@@ -327,6 +354,7 @@ def callback_address(
 
 
 __all__ = [
+    "BODY_MAX",
     "CARRIERS",
     "CARRIER_PATH",
     "CLAIM_FRESH_S",
