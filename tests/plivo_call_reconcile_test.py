@@ -817,7 +817,7 @@ async def test_a_call_on_a_client_sub_account_is_read_and_hung_up_as_that_sub_ac
 
 
 async def test_a_queued_dial_on_a_sub_account_is_cancelled_there(
-    plivo: Plivo, shop: Business
+    plivo: Plivo, shop: Business, window_open: list[bool]
 ) -> None:
     client = plivo.subs[SUB] = Plivo()
     await _call(shop, "c-q")
