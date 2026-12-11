@@ -179,6 +179,14 @@ class FakePhone:
             await asyncio.sleep(0.01)
         raise AssertionError("the agent never spoke")
 
+    async def press(self, keys: str) -> None:
+        """Keys on the phone's keypad, one message each, as both carriers send them."""
+        stream = "streamId" if self.carrier == "plivo" else "stream_sid"
+        for key in keys:
+            message = {"event": "dtmf", stream: f"stream-{self.key}", "dtmf": {"digit": key}}
+            await self._socket.send(json.dumps(message))
+            await asyncio.sleep(0.15)
+
     async def stop_message(self) -> None:
         """Exotel's word that the call is over, with the socket left open."""
         await self._socket.send(json.dumps({"event": "stop", "stop": {"reason": "callended"}}))

@@ -19,6 +19,7 @@ from calevate_shared.voice_session import (
     CallReport,
     CameBack,
     EndReason,
+    LoopTuning,
     RefusedSession,
     ReportedTurn,
     VoiceSession,
@@ -49,10 +50,19 @@ from voice_worker.carrier import (
     open_request,
     shake_hands,
 )
+from voice_worker.gauges import Gauges
 from voice_worker.guard import LeakCheck, SpokenGuard
+from voice_worker.keypad import Keypad
 from voice_worker.ledger import CallLedger
+from voice_worker.machine import MachineCheck
 from voice_worker.manners import Conductor, ProviderPart
-from voice_worker.providers import build_hearing, build_thinking, build_voice, last_words
+from voice_worker.providers import (
+    build_hearing,
+    build_thinking,
+    build_voice,
+    last_words,
+    stand_in_behind,
+)
 from voice_worker.recorder import joined, start_recording
 from voice_worker.settings import SAMPLE_RATE, WorkerSettings
 from voice_worker.stages import Ear, Mouth, Turns
@@ -68,11 +78,25 @@ _SO_FAR_EVERY_S: Final = 10.0
 #: A provider that cannot be reached holds the pipeline back this long and no longer.
 _SETUP_S: Final = 8.0
 _TEARDOWN_S: Final = 5.0
+#: A call whose frames stop moving is said once to be stalled, and then no more often than this.
+_STALL_EVERY_S: Final = 60.0
 #: The audio is put away before the report, which says whether it was. A store that has not taken
 #: it by then costs the recording and never the report.
 RECORDING_PATIENCE_S: Final = 300.0
 #: The longest `settle` takes, which a process that is stopping waits out (`serve.py`).
 SETTLE_BUDGET_S: Final = RECORDING_PATIENCE_S + REPORT_BUDGET_S
+
+
+def early_stop(loop: LoopTuning) -> EagerUserTurnStopStrategy:
+    """Pipecat's own end of a turn, which also lets out an answer asked for early.
+
+    `timeout` is not a parameter of this class but of its base, `ExternalUserTurnStopStrategy`
+    (`pipecat/turns/user_stop/external_user_turn_stop_strategy.py:53-58` in 1.18.0). A release
+    that moved it would have `BaseObject` swallow it without a word, and the turn would wait
+    Pipecat's 0.5 s instead; the test of this function says so first."""
+    return EagerUserTurnStopStrategy(
+        timeout=_PIECES_S, speculation_timeout=loop.speculation_timeout_ms / 1000
+    )
 
 
 class Call:
@@ -107,6 +131,9 @@ class Call:
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
         )
         self._worker: PipelineWorker | None = None
+        self._keypad: Keypad | None = None
+        self._gauges: Gauges | None = None
+        self._stalled_at = float("-inf")
         self._prompt = ""
         self._ended_at: datetime | None = None
 
@@ -186,9 +213,15 @@ class Call:
         )
         model = build_thinking(cfg, session, ledger)
         voice = build_voice(cfg, session, ledger)
+        stand_in = stand_in_behind(cfg, session, ledger, voice)
+        speaking: Any = stand_in if stand_in is not None else voice
         self._prompt = model.held_prompt()
         self._context.set_tools(tools.schema())
         tools.register(model)
+        self._keypad = keypad = Keypad(
+            wait_ms=turn_taking.keypad_wait_ms, may_cut=lambda: not conductor.opening_unheard
+        )
+        machine = self._machine_check(model)
 
         ear = Ear(
             ledger=ledger,
@@ -213,7 +246,7 @@ class Call:
                     # Both have to agree. Pipecat's own also asks the model early, when `Ear`
                     # says the words so far.
                     stop=[
-                        EagerUserTurnStopStrategy(timeout=_PIECES_S),
+                        early_stop(session.loop),
                         FinishedTurn(
                             words,
                             unfinished_wait_ms=turn_taking.unfinished_wait_ms,
@@ -235,17 +268,29 @@ class Call:
             on_end=conductor.reply_ended,
             closing=lambda: conductor.closing,
         )
+        voices = [voice] if stand_in is None else list(stand_in.services)
+        self._gauges = Gauges(
+            {
+                hearing.name: "hearing",
+                model.name: "thinking",
+                **{each.name: "speaking" for each in voices},
+            }
+        )
+        loop = session.loop
         worker = PipelineWorker(
             Pipeline(
                 [
                     transport.input(),
                     hearing,
+                    keypad,
+                    *(machine.listening if machine is not None else ()),
                     ear,
                     turns.user(),
                     Turns(ledger=ledger, conductor=conductor, ear=ear),
                     model,
                     guard,
-                    voice,
+                    speaking,
+                    *((machine.gate,) if machine is not None else ()),
                     transport.output(),
                     Mouth(ledger=ledger, conductor=conductor, recorder=self._recorder),
                     turns.assistant(),
@@ -256,24 +301,53 @@ class Call:
                 audio_out_sample_rate=SAMPLE_RATE,
                 enable_metrics=True,
                 enable_usage_metrics=True,
+                enable_heartbeats=loop.heartbeat_seconds > 0,
+                heartbeats_monitor_secs=float(loop.heartbeat_seconds or 10),
             ),
-            # The conductor decides when a call is over, by rules the client set.
-            idle_timeout_secs=None,
+            observers=[self._gauges],
+            # The conductor ends a quiet call by the client's rules first; this is Pipecat's
+            # backstop for one where nothing at all is said either way
+            # (`pipeline/pipeline-idle-detection.md`).
+            idle_timeout_secs=loop.idle_seconds or None,
             enable_rtvi=False,
             enable_turn_tracking=False,
             check_dangling_tasks=False,
             setup_timeout_secs=_SETUP_S,
             cancel_timeout_secs=_TEARDOWN_S,
         )
-        conductor.connect(voice=voice, model=model, speaker=transport.output())
-        self._listen(worker, transport, {"hearing": hearing, "thinking": model, "speaking": voice})
+        conductor.connect(voice=speaking, model=model, speaker=transport.output())
+        failing: list[tuple[ProviderPart, Any]] = [("hearing", hearing), ("thinking", model)]
+        failing += [("speaking", each) for each in voices]
+        self._listen(worker, transport, failing, speaking)
         return worker
+
+    def _machine_check(self, model: Any) -> MachineCheck | None:
+        """On a call we placed whose agent hangs up on a mailbox, unless the console turned the
+        hold off."""
+        session, conductor = self._session, self.conductor
+        manners = session.manners
+        if not (
+            session.direction == "outbound"
+            and manners.leave_on_voicemail
+            and manners.voicemail_hold_opening
+        ):
+            return None
+        machine = MachineCheck(
+            model,
+            manners,
+            on_person=conductor.person_answered,
+            on_machine=conductor.machine_answered,
+            on_greeting_over=conductor.greeting_over,
+        )
+        conductor.check_for_machine(machine.nothing_said)
+        return machine
 
     def _listen(
         self,
         worker: PipelineWorker,
         transport: FastAPIWebsocketTransport,
-        providers: dict[ProviderPart, Any],
+        providers: list[tuple[ProviderPart, Any]],
+        speaking: Any,
     ) -> None:
         conductor = self.conductor
 
@@ -285,14 +359,29 @@ class Call:
         async def stuck(_worker: Any) -> None:
             conductor.end_reason = conductor.end_reason or "provider_failed"
 
+        @worker.event_handler("on_idle_timeout")
+        async def idle(_worker: Any) -> None:
+            logger.warning("call_idle")
+            conductor.end_reason = conductor.end_reason or "silence"
+
+        @worker.event_handler("on_heartbeat_timeout")
+        async def stalled(_worker: Any) -> None:
+            # Pipecat raises it every few seconds for as long as the stall lasts.
+            now = asyncio.get_running_loop().time()
+            if now - self._stalled_at >= _STALL_EVERY_S:
+                self._stalled_at = now
+                logger.warning("call_stalled")
+
         @transport.event_handler("on_client_disconnected")
         async def gone(_transport: Any, _socket: Any) -> None:
             await conductor.caller_gone()
 
-        for part, provider in providers.items():
+        for part, provider in providers:
 
             def failed(_service: Any, error: Any, part: ProviderPart = part) -> None:
-                conductor.provider_failed(part, error)
+                # A voice with a stand-in behind it can still speak when this one cannot.
+                usable = speaking.is_usable if part == "speaking" else None
+                conductor.provider_failed(part, error, usable=usable)
 
             provider.add_event_handler("on_error", failed)
 
@@ -355,6 +444,11 @@ class Call:
             recorded=recorded,
             cut_off=self.conductor.cut_off,
             part=self._session.part,
+            failure_category=self.conductor.failure_category,
+            service_timings=self._gauges.timings() if self._gauges is not None else [],
+            service_spend=self._gauges.spend() if self._gauges is not None else None,
+            answered_by=self.conductor.answered_by,
+            keypad_entries=self._keypad.pressed if self._keypad is not None else 0,
         )
 
     async def _with_the_audio_so_far(self, back: CameBack, audio: Path) -> Path | None:

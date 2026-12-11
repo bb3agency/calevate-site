@@ -2,7 +2,7 @@
 
 Built from `own-loop-findings/2026-12-02/sarvam/pipecat-production-guide.md` (Sarvam's VAD
 drives the turns, `stream_type="fast"`, 8 kHz throughout, the smallest speech buffer) and
-pipecat-ai 1.17.0's source, whose methods are overridden here by name. What each subclass adds
+pipecat-ai 1.18.0's source, whose methods are overridden here by name. What each subclass adds
 is one of: the count of what the provider bills for, and a wait a caller would have heard.
 """
 
@@ -35,6 +35,7 @@ from pipecat.frames.frames import (
     TTSStoppedFrame,
 )
 from pipecat.metrics.metrics import LLMTokenUsage
+from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
 from pipecat.services.google.llm import GoogleLLMService
@@ -72,6 +73,11 @@ _SARVAM_MIN_BUFFER: Final = 30
 #: `sarvam/text-to-speech_web-socket.md`, "config": pace and loudness.
 _SARVAM_SPEED: Final = (0.5, 2.0)
 _SARVAM_VOLUME: Final = (0.1, 2.5)
+#: `generation_config` speed and volume: "Valid values are between [0.6, 1.5]" and "[0.5, 2.0]
+#: inclusive" (`own-loop-findings/2026-12-02/cartesia/tts-websocket.md:448-456`; the same in
+#: `2026-12-11/pipecat-docs/api-reference/server/services/tts/cartesia.md:178-179`).
+_CARTESIA_SPEED: Final = (0.6, 1.5)
+_CARTESIA_VOLUME: Final = (0.5, 2.0)
 #: The version `cartesia/tts-bytes.md` requires on every request.
 _CARTESIA_VERSION: Final = "2026-08-14"
 #: A voice's sound begins with a moment of nothing. Anything quieter than this is nothing (-50 dB),
@@ -213,20 +219,39 @@ class Thinking(GoogleLLMService):
         spend.output_tokens += answered
 
     async def caller_finished(self, agent: str, caller: str) -> bool:
-        """Whether what the caller has said so far is a whole turn, asked of the agent's own model
-        so that it is charged and counted as the call's other words are."""
+        """Whether what the caller has said so far is a whole turn."""
+        answer = await self.answer_once(
+            f"Agent: {agent[-_FINISHED_CHARS:]}\nCaller: {caller[-_FINISHED_CHARS:]}",
+            instruction=_FINISHED_QUESTION,
+            # Room for a model that cannot be told not to think.
+            max_tokens=64,
+        )
+        return "MORE" not in answer.upper()
+
+    async def answer_once(
+        self,
+        contents: str,
+        *,
+        instruction: str,
+        max_tokens: int,
+        schema: dict[str, Any] | None = None,
+    ) -> str:
+        """One answer outside the conversation, asked of the agent's own model so that it is
+        charged and counted as the call's other words are. Pipecat's `run_inference` counts
+        nothing (`pipecat/classifiers/llm/classifier.py:123`, "The call reports no token
+        usage"). `schema` asks for JSON of that shape."""
         held: Any = self._settings
         wanted: dict[str, Any] = {
-            "system_instruction": _FINISHED_QUESTION,
+            "system_instruction": instruction,
             "temperature": 0.0,
-            # Room for a model that cannot be told not to think.
-            "max_output_tokens": 64,
+            "max_output_tokens": max_tokens,
         }
+        if schema is not None:
+            wanted["response_mime_type"] = "application/json"
+            wanted["response_json_schema"] = schema
         self._maybe_apply_thinking_default(wanted)
         answered = await self._client.aio.models.generate_content(
-            model=held.model,
-            contents=f"Agent: {agent[-_FINISHED_CHARS:]}\nCaller: {caller[-_FINISHED_CHARS:]}",
-            config=GenerateContentConfig(**wanted),
+            model=held.model, contents=contents, config=GenerateContentConfig(**wanted)
         )
         usage = answered.usage_metadata
         if usage is not None:
@@ -235,7 +260,7 @@ class Thinking(GoogleLLMService):
                 usage.cached_content_token_count or 0,
                 (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),
             )
-        return "MORE" not in (answered.text or "").upper()
+        return answered.text or ""
 
     def held_prompt(self) -> str:
         """The instructions the model is given, read from the service that sends them."""
@@ -375,19 +400,18 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         ledger: CallLedger,
         *,
         languages: tuple[str, list[str]],
-        dictionary_id: str | None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self._ledger = ledger
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
         self._told_language = languages[0]
-        self._dictionary_id = dictionary_id
         self._reopening: asyncio.Task[None] | None = None
 
     async def _send_config(self) -> None:
         """Sarvam's documented `config` fields (`sarvam/text-to-speech_web-socket.md`).
-        Pipecat sends the language under its SDK's name for it and no dictionary."""
+        Pipecat 1.18 sends the language under its SDK's name for it (`target_language_code`) and
+        the service's one language, where a reply here is spoken in the caller's."""
         if not self._websocket:
             raise ConnectionError("no voice socket")
         held: Any = self._settings
@@ -403,8 +427,8 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         }
         if isinstance(held.loudness, int | float):
             data["loudness"] = held.loudness
-        if self._dictionary_id:
-            data["dict_id"] = self._dictionary_id
+        if held.dict_id:
+            data["dict_id"] = held.dict_id
         await self._websocket.send(json.dumps({"type": "config", "data": data}))
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
@@ -522,7 +546,9 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
                 voice=speaking.voice,
                 language=speaking.language,
                 generation_config=GenerationConfig(
-                    speed=speaking.speed, volume=speaking.volume, emotion=speaking.emotion
+                    speed=_within(speaking.speed, _CARTESIA_SPEED),
+                    volume=_within(speaking.volume, _CARTESIA_VOLUME),
+                    emotion=speaking.emotion,
                 ),
                 pronunciation_dict_id=speaking.dictionary_id,
                 normalization=speaking.read_numbers_as,
@@ -531,7 +557,6 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
         )
     return SarvamVoice(
         ledger,
-        dictionary_id=speaking.dictionary_id,
         api_key=session.keys.sarvam.get_secret_value(),
         url=cfg.sarvam_speech_url,
         settings=SarvamVoice.Settings(
@@ -541,9 +566,44 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
             pace=_within(speaking.speed, _SARVAM_SPEED) or 1.0,
             loudness=_within(speaking.volume, _SARVAM_VOLUME),
             min_buffer_size=_SARVAM_MIN_BUFFER,
+            dict_id=speaking.dictionary_id,
         ),
         **common,
     )
+
+
+def stand_in_behind(
+    cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger, voice: Voice
+) -> ServiceSwitcher[ServiceSwitcherStrategyFailover] | None:
+    """`voice` with a Sarvam stand-in behind it, which Pipecat's failover speaks through once
+    `voice` can no longer work (`is_usable`, `pipecat/pipeline/service_switcher.py:180-245`).
+    None for a Sarvam voice: its stand-in would be the same provider on the same key, which fails
+    with it, so the call still ends on the last line said over plain HTTP (`last_words`).
+
+    The stand-in is the voice a last line is said in when the agent's cannot speak, and it is the
+    only second provider the loop holds a key for: the hearing and the model have none."""
+    if not isinstance(voice, CartesiaVoice) or not session.loop.voice_failover:
+        return None
+    speaking = session.speaking
+    model, speaker = stand_in_voice()
+    stand_in = SarvamVoice(
+        ledger,
+        api_key=session.keys.sarvam.get_secret_value(),
+        url=cfg.sarvam_speech_url,
+        settings=SarvamVoice.Settings(
+            model=model,
+            voice=speaker,
+            language=speaking.language,
+            pace=1.0,
+            min_buffer_size=_SARVAM_MIN_BUFFER,
+        ),
+        sample_rate=SAMPLE_RATE,
+        stop_frame_timeout_s=_VOICE_QUIET_S,
+        append_trailing_space=True,
+        languages=(speaking.language, speaking.other_languages),
+        **_SOCKET,
+    )
+    return ServiceSwitcher([voice, stand_in], ServiceSwitcherStrategyFailover)
 
 
 # -- last words -------------------------------------------------------------------------------
@@ -682,5 +742,6 @@ __all__ = [
     "build_voice",
     "in_own_voice",
     "last_words",
+    "stand_in_behind",
     "warm_tls",
 ]

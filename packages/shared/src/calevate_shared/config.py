@@ -706,6 +706,28 @@ class Settings(BaseSettings):
     #: higher keeps noise out and may miss a short "haan".
     own_loop_speech_threshold_percent: int = Field(default=30, ge=5, le=95)
     own_loop_min_speech_ms: int = Field(default=250, ge=50, le=1000)
+    #: Pipecat's own machinery in our loop (`voice_session.CallManners`, `LoopTuning`). Each
+    #: default is the one Pipecat documents (`own-loop-findings/2026-12-11/pipecat-docs/`):
+    #: a mailbox check holds the opening until it knows a person answered, judging after
+    #: `voicemail_quiet_ms` of quiet (`extensions/voicemail.md:44`, 1.0 s) and leaving a message,
+    #: when on, after `voicemail_message_wait_ms` (`:51`, 2.0 s); keys are one entry after
+    #: `keypad_wait_ms` (`utilities/dtmf-aggregator.md:36`, 2.0 s); an early answer is dropped after
+    #: `speculation_timeout_ms` (`turn-management/user-turn-strategies.md:582`, 5.0 s); a call with
+    #: nothing said either way ends after `idle_seconds` (`pipeline/pipeline-idle-detection.md:60`,
+    #: 300; 0 never); a stalled call is reported after `heartbeat_seconds`
+    #: (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover` lets a Studio voice that
+    #: fails be stood in for by a Sarvam voice instead of ending the call.
+    own_loop_voicemail_hold_opening: bool = True
+    own_loop_voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000, multiple_of=100)
+    own_loop_voicemail_message: bool = False
+    own_loop_voicemail_message_wait_ms: int = Field(
+        default=2000, ge=500, le=10_000, multiple_of=100
+    )
+    own_loop_keypad_wait_ms: int = Field(default=2000, ge=500, le=10_000, multiple_of=100)
+    own_loop_speculation_timeout_ms: int = Field(default=5000, ge=500, le=30_000, multiple_of=100)
+    own_loop_idle_seconds: int = Field(default=300, ge=0, le=7200)
+    own_loop_stall_seconds: int = Field(default=10, ge=0, le=600)
+    own_loop_voice_failover: bool = True
     #: Earlier calls with a caller an agent that remembers them is told about, where the engine
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.

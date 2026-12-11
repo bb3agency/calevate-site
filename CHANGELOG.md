@@ -32,6 +32,13 @@ recordings and call results are copied; the deploy refuses until then.
   of Pipecat Cloud's store, the dial gate reads how many calls are on and stops at the most, a new
   loop secret is put there and the loop redeployed by itself, and Ops > Pipecat Cloud shows the
   loop and sets its instances. Its minute prices are attested, never assumed.
+- **Our call loop on Pipecat 1.18.** A call we place no longer plays its opening into a mailbox:
+  the opening and its notices wait until a person is heard, and a mailbox is hung up on (or, when
+  switched on in Platform configuration, left a short message). Keys pressed on the phone are read
+  as an answer. A Studio voice that fails mid-call is replaced by a standard voice instead of the
+  call ending. Each call's report also says how long each provider took, what they counted, and why
+  one failed. Sarvam's errors no longer hold a reply or retry a refused key, and a tool's answer is
+  no longer lost when the caller speaks over it.
 
 ## 0.11.0 — 09-Dec-2026
 

@@ -645,6 +645,75 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Higher keeps coughs and clicks out. Too high misses a short yes.",
         _OWN_LOOP,
     ),
+    "own_loop_voicemail_hold_opening": _m(
+        "voice-engine",
+        "own-loop",
+        "Hold the opening until a person answers",
+        "On calls we place to a mailbox-checking agent, the opening waits until a person is heard.",
+        _OWN_LOOP,
+        details="Off, the opening plays at once and the agent's model alone hangs up on a "
+        "mailbox, after the opening and its notices have been recorded on it.",
+    ),
+    "own_loop_voicemail_quiet_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Quiet before deciding person or mailbox",
+        "After the other side stops talking, this long before deciding who answered.",
+        _OWN_LOOP,
+        details="Longer catches greetings with pauses; shorter answers people sooner.",
+    ),
+    "own_loop_voicemail_message": _m(
+        "voice-engine",
+        "own-loop",
+        "Leave a message on a mailbox",
+        "On, the agent says its opening and a short reason for calling. Off, it hangs up.",
+        _OWN_LOOP,
+    ),
+    "own_loop_voicemail_message_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for the tone before the message",
+        "The mailbox greeting must be quiet this long before the message starts.",
+        _OWN_LOOP,
+    ),
+    "own_loop_keypad_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for more keys",
+        "Keys pressed on the phone are one answer once no key comes for this long, or at #.",
+        _OWN_LOOP,
+    ),
+    "own_loop_speculation_timeout_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Longest an early answer is held",
+        "An answer started before the caller finished is dropped if the turn is not over by then.",
+        _OWN_LOOP,
+    ),
+    "own_loop_idle_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "End a call where nothing is said",
+        "A call with no speech from either side for this long is ended. 0 never.",
+        _OWN_LOOP,
+        details="A backstop: the agent's own silence rules normally end such a call first.",
+    ),
+    "own_loop_stall_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Report a stalled call",
+        "A call whose audio processing stops for this long is logged as stalled. 0 never.",
+        _OWN_LOOP,
+    ),
+    "own_loop_voice_failover": _m(
+        "voice-engine",
+        "own-loop",
+        "Stand in for a failed Studio voice",
+        "On, a Studio voice that stops working is replaced by a standard voice for the rest of "
+        "the call.",
+        _OWN_LOOP,
+        details="Off, the call ends with a short apology when the Studio voice fails.",
+    ),
     "plivo_auth_id": _m(
         "voice-engine",
         "own-loop",
@@ -2593,6 +2662,24 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_speech_threshold_percent": ControlHint(unit="percent", help="5 to 95."),
     "own_loop_min_speech_ms": ControlHint(
         kind="duration", unit="milliseconds", help="50 to 1,000."
+    ),
+    "own_loop_voicemail_quiet_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="300 to 5,000."
+    ),
+    "own_loop_voicemail_message_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 10,000."
+    ),
+    "own_loop_keypad_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 10,000."
+    ),
+    "own_loop_speculation_timeout_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 30,000."
+    ),
+    "own_loop_idle_seconds": ControlHint(
+        kind="duration", unit="seconds", help="0 to 7,200. 0 never."
+    ),
+    "own_loop_stall_seconds": ControlHint(
+        kind="duration", unit="seconds", help="0 to 600. 0 never."
     ),
     "call_reply_length": ControlHint(unit="tokens"),
     "call_interrupt_words": ControlHint(unit="words"),

@@ -62,6 +62,9 @@ HAND_OVER_S: Final = 35.0
 PUT_THROUGH_ANSWER_S: Final = 30.0
 #: The longest a stopping process lets the agent finish what it is saying.
 LEAVE_WITHIN_S: Final = 8.0
+#: While a call we placed is checked for a mailbox, how often the check is told that nothing is
+#: being said, so a person who picked up and waits in silence is not held waiting for a verdict.
+MACHINE_NUDGE_S: Final = 3.0
 #: Replies lost one after another before the call is given up.
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
@@ -69,6 +72,12 @@ _SPEECH_LOST: Final = 2
 _REASK_NOTE: Final = (
     "The person has not answered your last question and the line is quiet. Ask it once more in "
     "one short sentence, in other and simpler words. Say nothing else."
+)
+
+_VOICEMAIL_NOTE: Final = (
+    "This call reached a voicemail and its greeting has ended, so you are being recorded. Your "
+    "opening has just been said. Add one or two short sentences: why you called and how they can "
+    "reach you. Then say goodbye. Ask nothing."
 )
 
 _WRAP_UP_NOTE: Final = (
@@ -113,6 +122,12 @@ class Conductor:
 
         self.end_reason: EndReason | None = None
         self.failed: ProviderPart | Literal[""] = ""
+        #: Why each part first failed, as Pipecat classes it.
+        self._why: dict[ProviderPart, str] = {}
+        #: Whether a mailbox check is under way on this call, and what it found.
+        self._machine: Literal["", "checking", "person", "machine"] = ""
+        self._nothing_said: Callable[[], Awaitable[None]] | None = None
+        self._machine_nudged_at = float("-inf")
 
         began = now()
         self._answered = began
@@ -245,8 +260,12 @@ class Conductor:
 
     def takes_turns(self) -> bool:
         """Whether what the caller says is answered: not while the line is closing or the call
-        is being put through."""
-        return self._closing_at is None and self._handing_over is None
+        is being put through, nor by a mailbox."""
+        return self._closing_at is None and self._handing_over is None and not self.on_a_machine
+
+    @property
+    def on_a_machine(self) -> bool:
+        return self._machine == "machine"
 
     def turn_began(self, caller_stopped_ms: int) -> None:
         self._turn += 1
@@ -287,13 +306,27 @@ class Conductor:
         else:
             await self._reply_lost()
 
-    def provider_failed(self, part: ProviderPart, error: ErrorFrame) -> None:
+    def provider_failed(
+        self, part: ProviderPart, error: ErrorFrame, *, usable: bool | None = None
+    ) -> None:
         """A provider's error, from the service that met it. Handled in a task of its own,
-        because the service reports from inside the work that failed."""
-        usable = bool(error.processor is None or error.processor.is_usable)
+        because the service reports from inside the work that failed. `usable` is whether the part
+        can still work, when that is not the failing service's alone to say: a voice with a
+        stand-in behind it can."""
+        if usable is None:
+            usable = bool(error.processor is None or error.processor.is_usable)
         kind = type(error.exception).__name__ if error.exception else ""
-        logger.bind(part=part, usable=usable, error=kind).warning("provider_failed")
+        category = error.category.value if error.category is not None else ""
+        self._why.setdefault(part, category)
+        logger.bind(part=part, usable=usable, error=kind, category=category).warning(
+            "provider_failed"
+        )
         self._spawn(self._after_failure(part, usable))
+
+    @property
+    def failure_category(self) -> str:
+        """Why the part the call failed on failed; empty when none did or nobody could say."""
+        return self._why.get(self.failed, "") if self.failed else ""
 
     def _spawn(self, work: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
         # Held until it is done: the event loop keeps only a weak reference to a task.
@@ -310,6 +343,53 @@ class Conductor:
             await self.finish("provider_failed", "trouble")
         # A model request that failed ends its reply with nothing said (`reply_ended`), and a
         # hearing socket that dropped is being reopened by its own service.
+
+    # -- a person or a mailbox --------------------------------------------------
+
+    def check_for_machine(self, nothing_said: Callable[[], Awaitable[None]]) -> None:
+        """The other side is being checked for a mailbox, and everything the agent says is held
+        until it is known (`machine.MachineCheck`)."""
+        self._machine, self._nothing_said = "checking", nothing_said
+
+    @property
+    def answered_by(self) -> Literal["person", "machine", ""]:
+        machine = self._machine
+        return machine if machine == "person" or machine == "machine" else ""
+
+    async def person_answered(self) -> None:
+        logger.info("person_answered")
+        self._machine = "person"
+
+    def machine_answered(self) -> None:
+        """A mailbox: what the agent was going to say has been dropped unheard. The line closes
+        now, or after the greeting when a message is left."""
+        logger.info("machine_answered")
+        self._machine = "machine"
+        self.end_reason = self.end_reason or "voicemail"
+        if not self._manners.voicemail_message:
+            self._spawn(self.finish("voicemail"))
+
+    async def greeting_over(self) -> None:
+        """The mailbox's greeting has been quiet long enough for a message to be recorded."""
+        if self._machine != "machine" or not self._manners.voicemail_message:
+            return
+        if self._closing_at is not None:
+            return
+        # The opening carries the AI and recording notices in the agent's own words, checked when
+        # it was saved (hard rule 5), so the message begins with it rather than with new words.
+        first = self._session.first_words.strip()
+        if first:
+            await self.say(first, interruptible=False)
+        self.note(_VOICEMAIL_NOTE)
+        self._goodbye = True
+        await self.ask_model(owed=False)
+
+    async def _tick_machine(self, now: float) -> None:
+        if self._nothing_said is None or self._caller_talks(now):
+            return
+        if now - self._machine_nudged_at >= MACHINE_NUDGE_S:
+            self._machine_nudged_at = now
+            await self._nothing_said()
 
     # -- what the tools ask for --------------------------------------------------
 
@@ -567,7 +647,10 @@ class Conductor:
             return
         if not self._opened:
             await self._tick_opening(now)
-        elif self._speech_lost_by(now):
+            return
+        if self._machine == "checking":
+            await self._tick_machine(now)
+        if self._speech_lost_by(now):
             self._speech_sent_at = now
             self._ledger.give_up_unfinished()
             await self._voice_failed(usable=True)
@@ -582,8 +665,10 @@ class Conductor:
             await self._tick_quiet(now)
 
     def _speech_lost_by(self, now: float) -> bool:
+        # Held, not lost, until the mailbox check lets it through.
         return (
-            not self._agent_speaking
+            self._machine != "checking"
+            and not self._agent_speaking
             and self._ledger.speech_open()
             and now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S
         )

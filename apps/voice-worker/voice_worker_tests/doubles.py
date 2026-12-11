@@ -76,6 +76,9 @@ class CallWorld:
     finished: deque[str] = field(default_factory=deque)
     finished_wait_s: float = 0.05
     checked: list[str] = field(default_factory=list)
+    #: What the mailbox check is answered, "conversation" or "voicemail", and what it was asked.
+    machine: deque[str] = field(default_factory=deque)
+    machine_asked: list[dict[str, Any]] = field(default_factory=list)
     tool_answers: dict[str, Any] = field(default_factory=dict)
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
@@ -91,6 +94,10 @@ class CallWorld:
     drop_speech: int = 0
     refuse_speech: bool = False
     refuse_speech_http: bool = False
+    #: Cartesia alone refuses, so a Sarvam voice still speaks.
+    refuse_studio: bool = False
+    #: A Sarvam voice socket opened again (after the caller cut in) is taken only after this.
+    speech_reopen_wait_s: float = 0.0
 
     opened: list[dict[str, Any]] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
@@ -292,9 +299,18 @@ def build(world: World) -> FastAPI:
 
     @app.post("/v1beta/models/{model}:generateContent")
     async def one_answer(model: str, request: Request) -> Response:
-        """The check of whether the caller has finished, the only thing asked outside a reply."""
+        """The two things asked outside a reply: whether the caller has finished, and whether a
+        call we placed reached a mailbox, which asks for JSON."""
         call = world.by_key(request.headers["x-goog-api-key"])
         body = await request.json()
+        if "responseJsonSchema" in body.get("generationConfig", {}):
+            call.machine_asked.append(body)
+            said = call.machine.popleft() if call.machine else "conversation"
+            other = "voicemail" if said == "conversation" else "conversation"
+            answer = {"voicemail": {"choice": said, "probabilities": {said: 0.9, other: 0.1}}}
+            part = {"content": {"role": "model", "parts": [{"text": json.dumps(answer)}]}}
+            usage = {"promptTokenCount": 300, "candidatesTokenCount": 20, "totalTokenCount": 320}
+            return JSONResponse({"candidates": [part], "usageMetadata": usage})
         call.checked.append(body["contents"][0]["parts"][0]["text"])
         await asyncio.sleep(call.finished_wait_s)
         said = call.finished.popleft() if call.finished else "FINISHED"
@@ -370,6 +386,8 @@ def build(world: World) -> FastAPI:
         if call.refuse_speech:
             await ws.close()
             return
+        if call.speech_sockets and call.speech_reopen_wait_s:
+            await asyncio.sleep(call.speech_reopen_wait_s)
         await ws.accept()
         call.speech_sockets += 1
         pending = ""
@@ -420,7 +438,7 @@ def build(world: World) -> FastAPI:
     @app.websocket("/cartesia-speech")
     async def cartesia_speech(ws: WebSocket) -> None:
         call = world.by_key(ws.headers["x-api-key"])
-        if call.refuse_speech:
+        if call.refuse_speech or call.refuse_studio:
             await ws.close()
             return
         await ws.accept()
