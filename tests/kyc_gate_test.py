@@ -306,12 +306,10 @@ async def test_the_unimplemented_claim_is_a_constant_not_a_comment() -> None:
     this test is the tripwire that says so."""
     from apps.api.campaigns import provisioning
 
-    assert provisioning.PROVISIONING_IMPLEMENTED is False
-    # **STILL FALSE AFTER D-537, AND THE REASON IS WORTH PINNING.** It marks a
-    # CARRIER-DIRECT adapter — a carrier client holding that carrier's auth id
-    # and token — and none was written: the numbers this product now buys are bought
-    # THROUGH THE VOICE ENGINE, on the engine's own carrier account. Two other modules
-    # rest on "this repository holds no telephony credential of any kind" and stay true.
+    # It marks a CARRIER-DIRECT adapter, a carrier client holding that carrier's auth id and
+    # token: our own loop's `engine/carriers` (D-1097). It answers "is the code there", and the
+    # gate below still holds a purchase shut on the legal fact.
+    assert provisioning.PROVISIONING_IMPLEMENTED is True
     assert provisioning.number_purchase_available() is False
     # ONE selector, and every caller shares it: a second read of settings cannot
     # disagree with the route, because there is no second read.

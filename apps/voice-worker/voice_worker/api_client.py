@@ -22,6 +22,7 @@ from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.voice_session import (
     SESSIONS_PATH,
     CallReport,
+    HandOverAsk,
     OpenSession,
     RefusedSession,
     SessionTool,
@@ -202,16 +203,20 @@ class ApiClient:
             return failed
         return body
 
-    async def hand_over(self, engine_call_id: str) -> HandOverAnswer:
+    async def hand_over(self, engine_call_id: str, *, reason: str = "") -> HandOverAnswer:
         """Ask the API to move this call to the person on duty (`apps/api/worker/voice_routes`):
         200 once the carrier is moving it, 409 when nobody can take it, with what the agent says
         instead. The carrier then takes the call off our stream.
 
         Asked again after a lost answer, a 5xx, a 408 or a 429, because the caller may already be on
-        their way and the API answers a second asking with the first one's 200."""
+        their way and the API answers a second asking with the first one's 200. `reason` is what
+        the person hears the caller wants, on a warm hand-over."""
         address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/hand-over"
+        asked = HandOverAsk(reason=reason).model_dump()
         answered = await _while_the_caller_waits(
-            lambda: self._http.post(address, headers=self._auth, timeout=HAND_OVER_TIMEOUT_S),
+            lambda: self._http.post(
+                address, json=asked, headers=self._auth, timeout=HAND_OVER_TIMEOUT_S
+            ),
             OPEN_WAITS_S,
             HAND_OVER_PATIENCE_S,
             "hand_over",

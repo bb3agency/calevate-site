@@ -5,13 +5,11 @@ execution snapshot that stage already holds, because the ending of the handover 
 property of that snapshot and a second fetch would be a second vendor round trip for data
 already in hand.
 
-**WHAT THIS DOES INSTEAD OF A WHISPER, SAID PLAINLY.** The founder asked for the agent to
-brief the human before bridging. That is a telephony feature (a carrier's
-dial-with-confirm-sound verb) and it needs control of the caller's leg, which this
-deployment does not have. `docs/evidence/handoff-warm-transfer.md` records what would have
-to change. The engine's hand-over action reaches
-`apps/api/worker/in_call_tools.request_handoff_unplaced`, which answers truthfully that no
-person can be put through.
+**THE WHISPER.** The founder asked for the agent to brief the human before bridging. That is
+a telephony feature and needs control of the caller's leg: our own loop on Plivo has it and
+gives it to the businesses an operator opts in (`apps/api/engine/plivo_mpc`); Bolna does not
+(`docs/evidence/handoff-warm-transfer.md`). Either way the ending is settled here from the
+call's own account of the person's leg.
 """
 
 from __future__ import annotations

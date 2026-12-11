@@ -5,22 +5,23 @@ is it handled, and to which number?" — with four decisions: one ordered hunt l
 than departments, a spoken whisper to the human before bridging, try the next number then
 fall back to a call-back, and never transfer outside business hours.
 
-**TWO OF THOSE FOUR ARE NOT AVAILABLE ON THIS ENGINE, AND THIS MODULE IS SHAPED BY WHICH
-TWO.** The evidence is in `calevate_shared.engine.HandoffSpec` and
-`docs/evidence/handoff-warm-transfer.md`; the summary a reader of THIS file needs:
+**WHICH OF THOSE FOUR EACH ENGINE CAN KEEP.** The evidence is in
+`calevate_shared.engine.HandoffSpec` and `docs/evidence/handoff-warm-transfer.md`; the summary a
+reader of THIS file needs:
 
-* **The whisper is not achievable.** Playing a message to the called party before bridging
-  needs control of the caller's telephony leg (a carrier's dial-with-confirm-sound verb).
-  We hold NO telephony credential: no carrier client, no auth id, no auth token, and
-  `campaigns/provisioning.PROVISIONING_IMPLEMENTED` is False. The engine places the leg on
-  the account connected to IT. So what reaches the person is a message on their phone as
-  it rings, not a voice in their ear — the founder's own stated second
-  choice — and this module never pretends otherwise.
-* **In-call failover down the list is not achievable.** The engine latches after the first
-  handover and answers every later attempt with "Call transfer already in progress"
+* **The whisper needs the caller's telephony leg, so only our own loop can give it.** Playing
+  words to the called party before bridging is a carrier feature, and on our own loop we hold the
+  carrier account (`engine/carriers.PlivoCarrier`). On Plivo a business an operator names in
+  `warm_hand_over_tenant_ids` gets it (`engine/plivo_mpc`): the person hears who is calling and
+  the agent's reason (`whisper_words`) and presses a key to take the call. It stays off by
+  default until a real call proves it. On Bolna, which places the leg on the account connected to
+  IT, it is still not achievable: there the person gets a plain transfer.
+* **In-call failover down the list is not achievable on Bolna.** That engine latches after the
+  first handover and answers every later attempt with "Call transfer already in progress"
   (VERIFIED-OSS: `bolna-ai/bolna@cd2e192`, `bolna/agent_manager/task_manager.py:3116-3126`,
   read 4 Sep 2026), so publishing one tool per member would produce an agent that silently
-  tries exactly one of them.
+  tries exactly one of them. On our own loop a caller nobody picked up for comes back to the
+  agent, which may put them through again (`hand_over_tries`).
 
 **SO THE HUNT LIST IS RESOLVED BEFORE THE CALL RATHER THAN DURING IT**, and that is the
 one honest reading of "tried in turn" this platform supports: `on_duty` walks the roster in
@@ -99,6 +100,26 @@ HANDOFF_CAME_BACK_SAY: Final = (
     "leave a message, and use the call-back tool if they agree. Do not greet them again, do not "
     "introduce yourself again and do not repeat what was said before. Then carry on with the call."
 )
+
+#: The longest the agent's reason may be in the whisper, after redaction: the person listens to
+#: it while their phone is in their hand, and the phone company reads it out at its own pace.
+MAX_WHISPER_REASON_CHARS: Final = 300
+
+
+def whisper_words(*, name: str, reason: str, accept_key: str) -> str:
+    """What the person hears before taking a warm hand-over: the founder's English lines
+    (`spoken_lines.json`, entries `whisper` and `whisper.caller`) around the caller's name, when
+    our records know it, and the agent's reason. English because the phone company's voice that
+    speaks it has no Indian language. The reason is redacted: it is what the caller said."""
+    about = ""
+    if name.strip():
+        about = spoken_lines.lines("whisper.caller")[_FALLBACK_LANGUAGE].format(name=name.strip())
+    why = (redacted_brief(reason) or "")[:MAX_WHISPER_REASON_CHARS].strip()
+    if why:
+        about += why if why.endswith((".", "?", "!")) else f"{why}."
+        about += " "
+    return spoken_lines.lines("whisper")[_FALLBACK_LANGUAGE].format(about=about, key=accept_key)
+
 
 #: What a client is told when a handover number is outside India, beside the field.
 HANDOFF_NUMBER_NOT_INDIA: Final = (
@@ -194,9 +215,9 @@ _FALLBACK_LANGUAGE: Final = get_language("english_india").bcp47
 #:
 #: Composed by the platform rather than typed by a client, for `compliance/disclosure.py`'s
 #: reason: this sentence is spoken on every escalated call and the wording is a product
-#: decision, not a per-agent field. It promises only what this platform can keep — that
-#: somebody is being rung — and never "they know why you are calling", which would be a claim
-#: about a whisper that does not exist.
+#: decision, not a per-agent field. It promises only what every engine can keep — that
+#: somebody is being rung — and never "they know why you are calling", which only the warm
+#: hand-over keeps.
 def handover_lines() -> dict[str, str]:
     """Read where it is said: the founder writes over it on Ops > Call lines."""
     return spoken_lines.lines("handover")
@@ -540,6 +561,7 @@ __all__ = [
     "HANDOFF_TRIGGER_DEFAULT",
     "MAX_BRIEF_CHARS",
     "MAX_HANDOFF_MEMBERS",
+    "MAX_WHISPER_REASON_CHARS",
     "HandoffMemberWrite",
     "OnDuty",
     "RosterMember",
@@ -552,4 +574,5 @@ __all__ = [
     "roster",
     "spec_for",
     "spoken_line_for",
+    "whisper_words",
 ]

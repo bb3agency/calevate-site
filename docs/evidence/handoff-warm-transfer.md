@@ -6,7 +6,18 @@ to? can it connect to a list of numbers ... the ai agent first gives context abo
 happened so far in the call and why it is handing the call to a human ... it should work
 like that with industry standards."*
 
-**Answer in one paragraph.** The industry standard he is describing is a WARM (attended)
+**Where it stands (11 Dec 2026).** On our own call loop (`ENGINE=pipecat`) we hold the
+carrier account (`apps/api/engine/carriers.PlivoCarrier`), so the whisper is built: a warm
+hand-over over Plivo's Multiparty Call (`apps/api/engine/plivo_mpc.py`). The caller waits in a
+room of their own; the person is rung into it and hears who is calling and the agent's reason
+(`agents/handoff.whisper_words`), and only a person who presses the key joins. Nobody joining
+sends the caller back to the agent, as after a plain transfer nobody answered. It is off unless
+an operator names the business in `warm_hand_over_tenant_ids`, and stays so until a real call
+proves it (`runbooks/carriers.md`, Plivo, "Warm hand-over"). On Bolna nothing below has changed:
+the engine places the leg on its own account and there is no whisper. Sections 1 and 2 are the
+reasoning for that engine.
+
+**Answer in one paragraph (4 Sep 2026, for the rented engine).** The industry standard he is describing is a WARM (attended)
 transfer with a *call whisper* — the person answering hears a short summary while the caller
 still hears ringing, and presses a key to accept.
 
@@ -59,10 +70,9 @@ the next person does not re-derive it — or, worse, promise the whisper.
 the seam through which a warm transfer, a whisper and a real hunt list would all become
 possible. **It is not taken, and the reason is not a preference.** Performing the redirect
 means calling the telephony provider's API for the account that owns the live call, and this
-repository holds no such credential: `grep` finds no Plivo or Exotel client, no auth id, no
-auth token, and `campaigns/provisioning.PROVISIONING_IMPLEMENTED` is `False` (D-05 puts the
-carrier account on the client's side, connected to the engine — the vendor's own
-"connect your Plivo account" flow). An endpoint that received that POST and could not
+repository then held no such credential for the engine's account (D-05 puts the carrier
+account on the client's side, connected to the engine — the vendor's own "connect your Plivo
+account" flow). An endpoint that received that POST and could not
 redirect would leave the caller listening to an agent that has been told the transfer
 succeeded, which is worse than the cold transfer we ship.
 

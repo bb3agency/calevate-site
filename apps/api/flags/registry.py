@@ -32,10 +32,10 @@ WHAT THESE FLAGS DO NOT REPLACE
    be.**
 
 3. **`PROVIDER_CREATES_ORDERS`, `LEAD_RETRIEVAL_IMPLEMENTED`, `PROVISIONING_IMPLEMENTED`.**
-   These are BUILD-TIME CONSTANTS marking vendor work that does not exist — a `False`
-   there is a statement that no adapter has been written, verified against the vendor and
-   tested. A row in a table cannot make an unwritten adapter exist, so a flag flipped on
-   would not enable a feature, it would enable a lie: the refusal these constants produce
+   These are BUILD-TIME CONSTANTS marking whether vendor work exists — a `False` there is a
+   statement that no adapter has been written, verified against the vendor and tested. A row
+   in a table cannot make an unwritten adapter exist, so a flag flipped on would not enable a
+   feature, it would enable a lie: the refusal these constants produce
    is the honest answer, and the thing that closes them is a code change plus a vendor
    verification (OPERATIONS §2), not a click. **Not migrated, and MUST not be** — this is
    the one of the four where migrating would actively cause an incident.

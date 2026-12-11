@@ -335,6 +335,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "hand_over_tries": AppliesRule(LIVE),
     "own_loop_ring_seconds": AppliesRule(LIVE),
     "hand_over_ring_seconds": AppliesRule(LIVE),
+    # Read per hand-over (`worker/voice_service`) and per document (`carrier_routes`).
+    "warm_hand_over_tenant_ids": AppliesRule(LIVE),
+    "warm_hand_over_accept_key": AppliesRule(LIVE),
+    "warm_hand_over_accept_seconds": AppliesRule(LIVE),
+    "warm_hand_over_hold_music_url": AppliesRule(LIVE),
     # Sent with each call when it opens (`engine/voice_sessions`).
     "own_loop_opening_wait_ms": AppliesRule(LIVE),
     "own_loop_goodbye_wait_ms": AppliesRule(LIVE),

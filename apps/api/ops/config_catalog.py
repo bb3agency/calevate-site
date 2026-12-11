@@ -436,6 +436,37 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "When a caller is put through and nobody picks up by then, they come back to the agent.",
         _OWN_LOOP,
     ),
+    "warm_hand_over_tenant_ids": _m(
+        "voice-engine",
+        "own-loop",
+        "Accounts whose callers are put through warm",
+        "Their team member hears who is calling and why before taking the call.",
+        _OWN_LOOP,
+        details="Plivo lines only. Everyone else gets the plain transfer. Turn it on for one "
+        "account and prove it on a real call before adding more. A person who does not press the "
+        "key in time is treated as not answering.",
+    ),
+    "warm_hand_over_accept_key": _m(
+        "voice-engine",
+        "own-loop",
+        "Key that takes a warm hand-over",
+        "The team member presses this after hearing who is calling.",
+        _OWN_LOOP,
+    ),
+    "warm_hand_over_accept_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Time to take a warm hand-over",
+        "Past the ringing, to listen and press the key. Then the caller goes back to the agent.",
+        _OWN_LOOP,
+    ),
+    "warm_hand_over_hold_music_url": _m(
+        "voice-engine",
+        "own-loop",
+        "Music while a caller waits to be put through",
+        "An mp3 or wav address the caller hears on a warm hand-over. Empty is silence.",
+        _OWN_LOOP,
+    ),
     "own_loop_opening_wait_ms": _m(
         "voice-engine",
         "own-loop",
@@ -2140,6 +2171,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "retrieval_shadow_tenant_ids": ControlHint(
         kind="entity_picker", source="tenants", multiple=True
     ),
+    "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "default_agent_voice_id": ControlHint(kind="entity_picker", source="client_voices"),
     "default_agent_name": ControlHint(placeholder="Anjali"),
     # Options filled from `healer/playbooks.PLAYBOOKS` by `config_controls`.
@@ -2355,6 +2387,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "hand_over_tries": ControlHint(unit="per call"),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
+    "warm_hand_over_accept_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 90."),
     "own_loop_opening_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."
     ),

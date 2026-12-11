@@ -20,6 +20,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import get_args
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from calevate_shared.config import (
     EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON,
@@ -484,6 +485,25 @@ def get_settings() -> Settings:
 #: `cache_info` is deliberately NOT forwarded: nothing in this repo calls it, and a shim
 #: nobody uses is a maintenance cost pretending to be an API.
 get_settings.cache_clear = _invalidate  # type: ignore[attr-defined]
+
+
+def tenant_id_list(raw: str | None, *, unreadable: str) -> frozenset[UUID]:
+    """The account ids a comma-separated console setting names. Empty means none. A malformed
+    entry is dropped and its count logged under `unreadable`: these are read on the request
+    path, and a typo in the console must cost one account its setting, never a request."""
+    found: set[UUID] = set()
+    dropped = 0
+    for entry in (raw or "").split(","):
+        candidate = entry.strip()
+        if not candidate:
+            continue
+        try:
+            found.add(UUID(candidate))
+        except ValueError:
+            dropped += 1
+    if dropped:
+        log.error(unreadable, extra={"dropped": dropped})
+    return frozenset(found)
 
 
 def effective_env() -> Mapping[str, str]:
@@ -1105,6 +1125,7 @@ __all__ = [
     "resolve_hmac_key",
     "runtime_config_missing_keys",
     "settings_scope",
+    "tenant_id_list",
     "validate_bootstrap_env",
     "webhook_receiver_missing_keys",
 ]
