@@ -368,6 +368,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "carrier": AppliesRule(LIVE),
     "plivo_auth_id": AppliesRule(LIVE),
     "plivo_auth_token": AppliesRule(LIVE),
+    "plivo_known_applications": AppliesRule(LIVE),  # workers/plivo_hygiene, per sweep
     "exotel_account_sid": AppliesRule(LIVE),
     "exotel_api_key": AppliesRule(LIVE),
     "exotel_api_token": AppliesRule(LIVE),

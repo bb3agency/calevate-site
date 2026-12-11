@@ -18,6 +18,8 @@ the email. One pass over one tenant:
    hold and records the release (`claim_release`), so a top-up landing at the same moment
    either wins outright or finds the number gone.
 4. Queue the emails owed, one per event for all the tenant's numbers it concerns.
+5. A closed account that rents nothing any more: withdraw its papers from our carrier account
+   (`campaigns/papers_withdrawal.py`).
 
 Every step is a CAS or idempotent at the platform, so the hourly pass and an outbox pass
 meeting on one tenant cost a round trip, not a double release or a second email. One number
@@ -63,6 +65,7 @@ from apps.api.campaigns.number_holds import (
     stopped_reason,
 )
 from apps.api.campaigns.number_supply import release_number
+from apps.api.campaigns.papers_withdrawal import withdraw_closed_account_papers
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
 from apps.api.core.logging import get_logger
@@ -188,6 +191,11 @@ async def settle_tenant(tenant_id: UUID) -> tuple[Counter[str], int]:
                 "number_hold_settle_failed",
                 extra={"number_id": str(hold.number_id), "error": exc.__class__.__name__},
             )
+    if reason == "account_closed" and not failed:
+        # Its numbers released, a closed client's papers leave our carrier account too.
+        withdrawal = await withdraw_closed_account_papers(tenant_id)
+        if withdrawal in ("withdrawn", "failed"):
+            tally[f"papers_{withdrawal}"] += 1
     async with tenant_session(tenant_id) as session:
         for event in NOTICE_EVENTS:
             ids = await claim_notices(session, event=event)
