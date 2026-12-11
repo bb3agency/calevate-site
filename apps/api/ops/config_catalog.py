@@ -1395,6 +1395,18 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How long a DLT PE verification stays valid",
         "After this, a principal-entity registration must be re-verified. 0 turns the check off.",
     ),
+    "ucc_proof_warn_hours": _m(
+        "compliance",
+        "checks",
+        "Warn this long before a complaint's proof is due",
+        "You are paged, and the business told, this long before unsent proof is due.",
+    ),
+    "ucc_complainants_alarm": _m(
+        "compliance",
+        "checks",
+        "Complaints that page you about one business",
+        "Different people complaining about one business in ten days. At five its calls stop.",
+    ),
     "a2p_declaration_enforced_from": _m(
         "compliance",
         "checks",
@@ -2262,6 +2274,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "engine_recording_keep_days": ControlHint(unit="days"),
     "rate_floor_assumed_prompt_chars": ControlHint(unit="characters"),
     "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
+    "ucc_proof_warn_hours": ControlHint(unit="hours", help="4 to 96."),
+    "ucc_complainants_alarm": ControlHint(unit="people", help="1 to 5."),
     "a2p_declaration_enforced_from": ControlHint(kind="date", help="A day in IST."),
     "self_serve_trial_days": ControlHint(unit="days"),
     "self_serve_trial_free_minutes": ControlHint(unit="minutes"),

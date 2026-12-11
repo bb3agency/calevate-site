@@ -110,6 +110,42 @@ none it can be sent again; it is never filed twice.
 in the audit log. When an account is erased, **Operations, Deletions to ask for** lists the application for
 the phone company to delete, once the number is gone.
 
+## UCC complaints (Plivo)
+
+Under TRAI's rules a person who got a commercial call they did not agree to complains to their own
+telecom provider, and Plivo forwards it to us (plivo.com/docs/voice/concepts/ucc-management.md and
+plivo.com/docs/numbers/ucc.md, read 11 Dec 2026). What Plivo requires:
+
+- **Proof within 5 business days**: one PDF, PNG or JPEG (at most 10 MB) showing the client's logo,
+  the date the person opted in (within 6 months before the complaint) and the person's number.
+- **The person is taken off calling at once**, whatever becomes of the proof.
+- Escalation is per compliance ID: one complaint with no proof blocks it for 15 days; five different
+  complainants in a rolling 10 days suspend it at once; a second time is a year's blacklisting across
+  every Indian operator.
+
+**Set up once.** In the admin console open **Call complaints** and press **Show the callback
+address** (it asks you to confirm, and the showing is audited: the address carries our callback key).
+In Plivo's console, **Phone Numbers → UCC** (cx.plivo.com/phone-numbers/ucc), set the UCC callback URL
+to that address, which is `<webhook base>/hooks/v1/carrier/plivo/ucc?callback_key=…`. One URL serves
+the whole account. Plivo signs each callback, so the step 6 conditions above apply. After changing the
+intake key (below) show the address again and set it again.
+
+**What happens by itself.** Each complaint is recorded on the client whose call or number it was, the
+complainant goes on that client's do-not-call list (source `regulator`, which the client cannot
+remove), you are paged (`ucc_complaint_received`) and the owner gets a bell item and an email that
+names no provider. A sweep at 06:41 IST reads every complaint Plivo registered in the last 30 days,
+in case a callback was lost; every hour at :23 complaints whose proof is nearly due page
+(`ucc_proof_due_soon`, then `ucc_proof_overdue`). Our deadline counts weekdays in IST and closes as the
+fifth business day begins: public holidays are not known to us, so it is earlier than Plivo's, never
+later. A complaint about a number no client holds puts the person on the platform-wide list and pages
+`ucc_complaint_unowned`: answer that one on Plivo's dashboard.
+
+**Answering one.** On **Call complaints**, open the complaint. It lists the consent we recorded for that
+number at that client, with the date and how it was given; a grant inside the six months is marked.
+Get the client's own record of the opt-in (the form, the message, the page with their logo), make the
+proof from it, and upload it there. We never write a proof. If Plivo turns it down
+(`ucc_proof_rejected`), the reason is on the same page; upload a better one inside the same window.
+
 ## Point our loop at the carrier
 
 On the same page, set **Phone carrier for new numbers**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat

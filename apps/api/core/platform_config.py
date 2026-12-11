@@ -581,6 +581,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "keeps the value it read, and the next one (≤30s later) uses the new one",
     ),
     "pe_verification_max_age_days": AppliesRule(LIVE),  # compliance/registration, per check
+    # Read by each run of the complaint jobs (`workers/carrier_complaints`).
+    "ucc_proof_warn_hours": AppliesRule(LIVE),
+    "ucc_complainants_alarm": AppliesRule(LIVE),
     "campaign_delete_started": AppliesRule(LIVE),  # campaigns/archive, per delete
     # Read by every write that is checked against them; what is already saved keeps running.
     "follow_up_max_days": AppliesRule(

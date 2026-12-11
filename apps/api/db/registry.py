@@ -15,6 +15,7 @@ from apps.api.billing import payment_models as billing_payment_models
 from apps.api.callbacks import models as callbacks_models
 from apps.api.campaigns import models as campaigns_models
 from apps.api.campaigns import number_models as campaigns_number_models
+from apps.api.compliance import carrier_complaint_models as compliance_carrier_complaint_models
 from apps.api.compliance import models as compliance_models
 from apps.api.copilot import models as copilot_models
 from apps.api.copilot import note_models as copilot_note_models
@@ -59,6 +60,7 @@ __all__ = [
     "callbacks_models",
     "campaigns_models",
     "campaigns_number_models",
+    "compliance_carrier_complaint_models",
     "compliance_models",
     "copilot_models",
     "copilot_note_models",
@@ -249,6 +251,11 @@ TENANT_TABLES = [
     # credit we held against it. Ops-readable for the admin disputes queue, which lists
     # every client's open disputes. The holds themselves are `credit_ledger` adjustments.
     "payment_disputes",
+    # A complaint a phone company forwarded about a call from a client's number (TRAI's UCC
+    # process, migration d49804666cb1). Ops-readable for the operator's complaints queue, the
+    # carrier sweep and the proof-deadline check. Not append-only: the row follows the
+    # complaint from open to a verdict.
+    "carrier_complaints",
     # The time-boxed period a client is billed nothing for (D-536, migration a71f3c9e5d84).
     # Tenant data — it names one client's commercial arrangement and the instant their
     # personal data becomes erasable — and every read runs inside `tenant_session`. NOT

@@ -765,6 +765,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/call-complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every client's call complaints, proof owed first */
+        get: operations["list_complaints_v1_admin_call_complaints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/call-complaints/callback-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The address to set on the phone company's complaints dashboard (step-up, audited)
+         * @description It carries the secret that proves a complaint came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_complaint_address`.
+         */
+        post: operations["show_complaint_address_v1_admin_call_complaints_callback_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/call-complaints/{complaint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One call complaint, with the consent recorded for that number at that business */
+        get: operations["complaint_detail_v1_admin_call_complaints__complaint_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/call-complaints/{complaint_id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the proof of the complainant's opt-in to the phone company (step-up, audited)
+         * @description One PDF, PNG or JPEG of at most 10 MB showing the business's logo, the date the person agreed (within six months before the complaint) and their number. Requires `X-Confirm-Action: complaint_proof:<id>`.
+         */
+        post: operations["send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/call-line-requests": {
         parameters: {
             query?: never;
@@ -7102,6 +7176,23 @@ export interface paths {
         put?: never;
         /** Move the setup wizard: start it, skip a step, dismiss or reopen the checklist */
         post: operations["post_setup_v1_business_profile_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/call-complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints about this business's calls, proof owed first */
+        get: operations["own_complaints_v1_call_complaints_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17679,6 +17770,57 @@ export interface components {
             updated_at: string | null;
             wording: components["schemas"]["ProfileWording"];
         };
+        /** AdminComplaintDetailOut */
+        AdminComplaintDetailOut: {
+            complaint: components["schemas"]["AdminComplaintOut"];
+            /** Consent */
+            consent: components["schemas"]["ConsentEvidenceOut"][];
+        };
+        /** AdminComplaintOut */
+        AdminComplaintOut: {
+            /** Call Date */
+            call_date: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** Category */
+            category: string | null;
+            /** From Number */
+            from_number: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Proof Due At
+             * Format: date-time
+             */
+            proof_due_at: string;
+            /** Proof Sent At */
+            proof_sent_at: string | null;
+            /** Reference Id */
+            reference_id: string;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string | null;
+            /** Tenant Slug */
+            tenant_slug: string | null;
+            /** To Number */
+            to_number: string;
+        };
         /**
          * AdminCopilotAskIn
          * @description `POST /v1/admin/copilot/ask` — the client body plus WHICH ACCOUNT IS OPEN (D-499).
@@ -19810,6 +19952,11 @@ export interface components {
             statement: string;
             /** Voice Id */
             voice_id: string;
+        };
+        /** Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post */
+        Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post: {
+            /** File */
+            file: string;
         };
         /** Body_teach_upload_v1_kb_teach_upload_post */
         Body_teach_upload_v1_kb_teach_upload_post: {
@@ -23616,6 +23763,41 @@ export interface components {
             /** Total Spend Inr */
             total_spend_inr: string | null;
         };
+        /** ComplaintAddressOut */
+        ComplaintAddressOut: {
+            /** Address */
+            address: string;
+        };
+        /** ComplaintOut */
+        ComplaintOut: {
+            /** Call Date */
+            call_date: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** From Number */
+            from_number: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Proof Due At
+             * Format: date-time
+             */
+            proof_due_at: string;
+            /** Proof Sent At */
+            proof_sent_at: string | null;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /** Status */
+            status: string;
+            /** To Number */
+            to_number: string;
+        };
         /**
          * ComplaintReviewIn
          * @description The client's confirmation that they read the opt-outs. A literal `true`, so the
@@ -23913,6 +24095,26 @@ export interface components {
             hubspot: boolean;
             /** Zoho Crm */
             zoho_crm: boolean;
+        };
+        /** ConsentEvidenceOut */
+        ConsentEvidenceOut: {
+            /** Call Id */
+            call_id: string | null;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** In Window */
+            in_window: boolean;
+            /** Purpose */
+            purpose: string;
+            /** Source */
+            source: string | null;
+            /** Status */
+            status: string;
         };
         /**
          * ConsentProvenanceIn
@@ -47031,6 +47233,136 @@ export interface operations {
             };
         };
     };
+    list_complaints_v1_admin_call_complaints_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComplaintOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    show_complaint_address_v1_admin_call_complaints_callback_address_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    complaint_detail_v1_admin_call_complaints__complaint_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComplaintDetailOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComplaintOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_open_call_line_requests_v1_admin_call_line_requests_get: {
         parameters: {
             query?: never;
@@ -58566,6 +58898,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BusinessProfileOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    own_complaints_v1_call_complaints_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintOut"][];
                 };
             };
             /** @description RFC-9457 problem+json */

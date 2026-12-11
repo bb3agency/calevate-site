@@ -2073,6 +2073,14 @@ class Settings(BaseSettings):
     # status alone to govern.
     pe_verification_max_age_days: int = Field(default=365, ge=0, le=36_500)
 
+    #: How long before a phone company's complaint must be answered the operator is paged and
+    #: the business told, while no proof has been sent (`workers/carrier_complaints`).
+    ucc_proof_warn_hours: int = Field(default=48, ge=4, le=96)
+    #: Different people complaining about one business inside ten days that page the operator.
+    #: At five the carrier suspends the business's calling at once (plivo.com/docs/voice/
+    #: concepts/ucc-management.md, read 11 Dec 2026), so this pages before that.
+    ucc_complainants_alarm: int = Field(default=3, ge=1, le=5)
+
     #: The first IST day the dial gate refuses an outbound call from a number the client has
     #: not declared (D-941, `compliance/autodialer.py`). The TCCCPR amendment of 18 Sep 2026
     #: makes the declaration a 60-day item, about 17 Nov 2026; the Gazette date is not
