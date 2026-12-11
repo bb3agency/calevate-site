@@ -16095,6 +16095,187 @@
         "title": "CarrierGuideOut",
         "type": "object"
       },
+      "CarrierListPriceOut": {
+        "additionalProperties": false,
+        "description": "Plivo's published India prices as last read (`ops/carrier_list_price`). Shown beside the\nattested carrier minute and number rent; never a cost (hard rule 7).",
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "currency_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency From"
+          },
+          "inbound_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbound Per Min"
+          },
+          "number_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Month"
+          },
+          "outbound_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbound Per Min"
+          },
+          "read_at": {
+            "title": "Read At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inbound_per_min",
+          "outbound_per_min",
+          "number_month",
+          "currency",
+          "currency_from",
+          "read_at"
+        ],
+        "title": "CarrierListPriceOut",
+        "type": "object"
+      },
+      "CarrierRecordingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "added_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added At"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "file_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Format"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "recording_id": {
+            "title": "Recording Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recording_id",
+          "call_id",
+          "added_at",
+          "duration_s",
+          "file_format",
+          "kind"
+        ],
+        "title": "CarrierRecordingOut",
+        "type": "object"
+      },
+      "CarrierRecordingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "recordings": {
+            "items": {
+              "$ref": "#/components/schemas/CarrierRecordingOut"
+            },
+            "title": "Recordings",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "recordings",
+          "total",
+          "as_of"
+        ],
+        "title": "CarrierRecordingsOut",
+        "type": "object"
+      },
       "CartesiaLadderPointOut": {
         "additionalProperties": false,
         "description": "The Cartesia cost curve at one monthly volume: which plan is cheapest, and what a\nminute costs there. The table that makes \"COSTS US\" an answerable question.",
@@ -27721,6 +27902,16 @@
             "title": "As Of",
             "type": "string"
           },
+          "carrier_list_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierListPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "costs": {
             "items": {
               "$ref": "#/components/schemas/CostAttestationOut"
@@ -38319,6 +38510,36 @@
           "submitted_at"
         ],
         "title": "KycReviewItem",
+        "type": "object"
+      },
+      "LandlinesOut": {
+        "additionalProperties": false,
+        "description": "How many of the people this campaign would call are on landlines, as the phone company\nsaid when the list was uploaded. Only numbers already checked are counted.",
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "checking": {
+            "title": "Checking",
+            "type": "boolean"
+          },
+          "landlines": {
+            "title": "Landlines",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "landlines",
+          "checked",
+          "total",
+          "checking"
+        ],
+        "title": "LandlinesOut",
         "type": "object"
       },
       "LaneOut": {
@@ -101334,6 +101555,87 @@
         "x-calevate-permission": "leads:read"
       }
     },
+    "/v1/campaigns/{campaign_id}/landlines": {
+      "get": {
+        "operationId": "count_landlines_v1_campaigns__campaign_id__landlines_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandlinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How many numbers on this campaign are landlines",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/landlines/leave-out": {
+      "post": {
+        "description": "Leaves out every number the phone company said is a landline, as `left-out` does: only this campaign, put back from the left-out list.",
+        "operationId": "leave_out_landlines_v1_campaigns__campaign_id__landlines_leave_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveOutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Leave this campaign's landline numbers out of it",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
+      }
+    },
     "/v1/campaigns/{campaign_id}/launch": {
       "post": {
         "operationId": "launch_v1_campaigns__campaign_id__launch_post",
@@ -118221,6 +118523,133 @@
           }
         },
         "summary": "Save one word list, or put the shipped one back (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/carrier-recordings": {
+      "get": {
+        "operationId": "list_carrier_recordings_v1_ops_carrier_recordings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierRecordingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Recordings Plivo holds from the last 29 days (no links, no numbers)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/carrier-recordings/{recording_id}": {
+      "delete": {
+        "description": "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.",
+        "operationId": "delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierRecordingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Delete one recording at Plivo for good (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      },
+      "get": {
+        "operationId": "read_carrier_recording_v1_ops_carrier_recordings__recording_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierRecordingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One recording Plivo holds, to look at before deleting it",
         "tags": [
           "ops"
         ],

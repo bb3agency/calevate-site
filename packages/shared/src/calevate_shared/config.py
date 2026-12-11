@@ -536,6 +536,19 @@ class Settings(BaseSettings):
     #: Calls a second our dials on Plivo are spaced to (`engine/dial_pace`): the account's plan
     #: CPS, 2 by default on an India Professional account. Above it Plivo queues the dial.
     plivo_calls_per_second: int = Field(default=2, ge=1, le=100)
+    #: Whether each newly imported campaign contact is looked up once at Plivo's Lookup API,
+    #: which says whether the number is a landline (`apps/workers/plivo_reads`). Off by default:
+    #: each lookup is charged, and whether Lookup answers for Indian numbers on our account is
+    #: unknown until an operator has tried one in Plivo's console.
+    plivo_lookup_on: bool = False
+    #: Days a looked-up line type is kept, so a number on several lists is paid for once.
+    plivo_lookup_keep_days: int = Field(default=180, ge=7, le=730)
+    #: The currency Plivo's published price list is in for our account, read off its console,
+    #: or None while nobody has read it. The answer itself names none.
+    plivo_price_list_currency: Literal["INR", "USD"] | None = None
+    #: How far Plivo's published India rate or rent may sit from what an operator attested, in
+    #: percent of the attested figure, before the daily check alarms.
+    plivo_price_drift_pct: int = Field(default=10, ge=1, le=100)
     exotel_account_sid: str | None = Field(default=None, max_length=64)
     exotel_api_key: str | None = Field(default=None, max_length=128)
     exotel_api_token: str | None = Field(default=None, max_length=128)

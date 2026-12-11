@@ -334,6 +334,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "hand_over_max_minutes": AppliesRule(LIVE),
     "hand_over_tries": AppliesRule(LIVE),
     "own_loop_ring_seconds": AppliesRule(LIVE),
+    # Read by each lookup job and by the daily price check (`workers/plivo_reads`).
+    "plivo_lookup_on": AppliesRule(LIVE),
+    "plivo_lookup_keep_days": AppliesRule(LIVE),
+    "plivo_price_list_currency": AppliesRule(LIVE),
+    "plivo_price_drift_pct": AppliesRule(LIVE),
     "hand_over_ring_seconds": AppliesRule(LIVE),
     # Sent with each call when it opens (`engine/voice_sessions`).
     "own_loop_opening_wait_ms": AppliesRule(LIVE),

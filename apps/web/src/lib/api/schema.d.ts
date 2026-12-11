@@ -7999,6 +7999,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/landlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many numbers on this campaign are landlines */
+        get: operations["count_landlines_v1_campaigns__campaign_id__landlines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/landlines/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave this campaign's landline numbers out of it
+         * @description Leaves out every number the phone company said is a landline, as `left-out` does: only this campaign, put back from the left-out list.
+         */
+        post: operations["leave_out_landlines_v1_campaigns__campaign_id__landlines_leave_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/launch": {
         parameters: {
             query?: never;
@@ -14667,6 +14704,44 @@ export interface paths {
         put: operations["change_call_words_v1_ops_call_words__key__put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/carrier-recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recordings Plivo holds from the last 29 days (no links, no numbers) */
+        get: operations["list_carrier_recordings_v1_ops_carrier_recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/carrier-recordings/{recording_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One recording Plivo holds, to look at before deleting it */
+        get: operations["read_carrier_recording_v1_ops_carrier_recordings__recording_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one recording at Plivo for good (step-up confirmed, audited)
+         * @description Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.
+         */
+        delete: operations["delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -22595,6 +22670,51 @@ export interface components {
             unconfirmed: components["schemas"]["CodeSetOut"][];
         };
         /**
+         * CarrierListPriceOut
+         * @description Plivo's published India prices as last read (`ops/carrier_list_price`). Shown beside the
+         *     attested carrier minute and number rent; never a cost (hard rule 7).
+         */
+        CarrierListPriceOut: {
+            /** Currency */
+            currency: string | null;
+            /** Currency From */
+            currency_from: string | null;
+            /** Inbound Per Min */
+            inbound_per_min: string | null;
+            /** Number Month */
+            number_month: string | null;
+            /** Outbound Per Min */
+            outbound_per_min: string | null;
+            /** Read At */
+            read_at: string;
+        };
+        /** CarrierRecordingOut */
+        CarrierRecordingOut: {
+            /** Added At */
+            added_at: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** File Format */
+            file_format: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Recording Id */
+            recording_id: string;
+        };
+        /** CarrierRecordingsOut */
+        CarrierRecordingsOut: {
+            /** As Of */
+            as_of: string;
+            /** Connected */
+            connected: boolean;
+            /** Recordings */
+            recordings: components["schemas"]["CarrierRecordingOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * CartesiaLadderPointOut
          * @description The Cartesia cost curve at one monthly volume: which plan is cheapest, and what a
          *     minute costs there. The table that makes "COSTS US" an answerable question.
@@ -27046,6 +27166,7 @@ export interface components {
         EngineMinutePricesOut: {
             /** As Of */
             as_of: string;
+            carrier_list_price?: components["schemas"]["CarrierListPriceOut"] | null;
             /** Costs */
             costs: components["schemas"]["CostAttestationOut"][];
             /** Engine In Use */
@@ -30784,6 +30905,21 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /**
+         * LandlinesOut
+         * @description How many of the people this campaign would call are on landlines, as the phone company
+         *     said when the list was uploaded. Only numbers already checked are counted.
+         */
+        LandlinesOut: {
+            /** Checked */
+            checked: number;
+            /** Checking */
+            checking: boolean;
+            /** Landlines */
+            landlines: number;
+            /** Total */
+            total: number;
         };
         /** LaneOut */
         LaneOut: {
@@ -60410,6 +60546,68 @@ export interface operations {
             };
         };
     };
+    count_landlines_v1_campaigns__campaign_id__landlines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandlinesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    leave_out_landlines_v1_campaigns__campaign_id__landlines_leave_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveOutOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     launch_v1_campaigns__campaign_id__launch_post: {
         parameters: {
             query?: never;
@@ -72932,6 +73130,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallWordDetailOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_carrier_recordings_v1_ops_carrier_recordings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierRecordingsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_carrier_recording_v1_ops_carrier_recordings__recording_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierRecordingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierRecordingOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

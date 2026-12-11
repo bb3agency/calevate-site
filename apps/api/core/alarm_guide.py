@@ -143,6 +143,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Clients' numbers are on a phone carrier we no longer hold keys for",
         "Those clients cannot place calls from these numbers, and nothing can give them back.",
     ),
+    "plivo_recordings_found": _s(
+        "The phone company holds recordings of calls",
+        "Callers whose voices may be reachable by anyone with the link.",
+    ),
     "engine_ingest_abandoned": _s(
         "A finished call could not be recorded",
         "One call has no record, so its lead, transcript and usage are missing.",

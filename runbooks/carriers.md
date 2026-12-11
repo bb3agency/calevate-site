@@ -70,6 +70,46 @@ request.
       press **Check** on the client's New numbers page; that clears the hold. If the client had no
       application recorded, record it by hand there with its id and status accepted. A second suspension
       is TRAI blacklisting of every number for a year.
+11. **Switch on HTTP Auth on recordings** in Plivo's Voice Settings (cx.plivo.com/voice-settings). We never
+   ask Plivo to record, but a recording it does hold is public to anyone with its link until this is on
+   (plivo.com/docs/voice/api/recordings, read 11 Dec 2026).
+
+### Recordings at Plivo
+
+A daily job (`sweep_carrier_recordings`, 06:41) lists what Plivo recorded in the last 29 days, the most
+its API lets one listing span. Any recording pages `plivo_recordings_found` with the count and Plivo's call
+ids, never a link. Then:
+
+1. Check step 11 above is on.
+2. Find what recorded the calls: a `<Record>` in an application, a recording switch in Plivo's console,
+   or a new code path. Plivo's call id finds the call in our calls and in Plivo's call log.
+3. In the ops console, **Carrier recordings** lists each one. Open it, check it is the one you mean, and
+   delete it (step-up, audited). **Deleting is permanent**, so nothing deletes one by itself.
+
+### Plivo's price list
+
+A daily job (`check_carrier_prices`, 06:47) reads Plivo's published India rates and shows them on the
+per-minute rates panel beside the carrier minute and number rent you recorded, labelled as Plivo's list
+price with the time it was read. It never becomes a cost: minutes and rent are metered only at the
+figures you attest.
+
+Plivo's answer does not say which currency it is in. Read it off Plivo's console (billing) and set
+**Currency of Plivo's price list for our account** in Platform configuration. Until it is set, or while
+it is not rupees, nothing is compared and `plivo_price_not_compared` says so; nothing is converted. Once it
+is rupees, a figure further than **How far Plivo's price may move before an alarm** (10%) from yours
+raises `plivo_price_drift`: read the latest invoice and record a new rate if it changed.
+
+### Landline check
+
+Plivo's Lookup can say whether a number is a mobile or a landline, for USD 0.004 a number
+(plivo.com/docs/lookup/overview, read 11 Dec 2026). Whether it answers for Indian numbers on our account
+is not known. **Before switching it on, look up one Indian number in Plivo's console.** If it answers
+with a line type, switch on **Check which campaign numbers are landlines** (off by default). Each number
+uploaded to a campaign is then checked once and remembered for **Days a checked number is remembered**
+(180), and the campaign's people section shows how many are landlines with a button to leave them out.
+
+If Lookup refuses, checking stops by itself and `plivo_lookup_stood_down` says so once. Uploads carry on;
+they are just not checked. To start again, switch the setting off and on.
 
 ## Exotel
 

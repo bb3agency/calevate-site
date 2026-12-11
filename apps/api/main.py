@@ -280,6 +280,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.notifications.push_routes import router as push_router
     from apps.api.notifications.routes import router as notifications_router
     from apps.api.ops.call_words_routes import router as ops_call_words_router
+    from apps.api.ops.carrier_recordings_routes import router as ops_carrier_recordings_router
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
     from apps.api.ops.config_routes import router as ops_config_router
     from apps.api.ops.dashboard_data_use_routes import router as ops_data_use_router
@@ -717,6 +718,7 @@ def _mount_routers(application: FastAPI) -> None:
     # The gateway's fee on a client top-up and a rented number's rent (D-840), attested
     # beside it.
     application.include_router(ops_cost_attestations_router)
+    application.include_router(ops_carrier_recordings_router)
     # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
     application.include_router(ops_spoken_style_router)
     application.include_router(ops_call_words_router)

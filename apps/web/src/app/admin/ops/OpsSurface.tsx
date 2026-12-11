@@ -8,6 +8,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AuditChainPanel } from "./AuditChainPanel";
+import { CarrierRecordingsPanel } from "./CarrierRecordingsPanel";
 import { EngineDriftPanel } from "./EngineDriftPanel";
 import { EngineHealthPanel } from "./EngineHealthPanel";
 import { LoadShedPanel } from "./LoadShedPanel";
@@ -306,6 +307,11 @@ export function OpsSurface() {
       {/* What an erasure leaves for a person to ask a vendor for (D-1097). */}
       <div id="vendor-deletions" className="scroll-mt-4">
         <VendorDeletionsPanel access={mayRecover} />
+      </div>
+
+      {/* Recordings the phone company holds, which we never ask it to make (WP5). */}
+      <div id="carrier-recordings" className="scroll-mt-4">
+        <CarrierRecordingsPanel access={mayRecover} />
       </div>
 
       {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on

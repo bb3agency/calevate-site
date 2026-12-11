@@ -23,6 +23,7 @@ import {
   useEngineMinutePrices,
   type CostAttestation,
   type EngineMinutePrice,
+  type EngineMinutePrices,
 } from "@/lib/api/engineMinutePricing";
 import { providerLabel } from "@/lib/api/llmModels";
 import { stepPhrase } from "@/lib/billingStep";
@@ -259,6 +260,9 @@ export function EngineMinutePricePanel({
                     </p>
                   )}
                   <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
+                  {row.rate_key === "carrier" && row.engine === "pipecat" && (
+                    <ListPrice reading={prices.data?.carrier_list_price ?? null} kind="minute" />
+                  )}
                 </div>
                 <ActionButton
                   variant="secondary-sm"
@@ -296,7 +300,9 @@ export function EngineMinutePricePanel({
           </p>
         )}
 
-        {prices.data && engine === undefined && <CostInputs costs={prices.data.costs} access={access} />}
+        {prices.data && engine === undefined && (
+          <CostInputs costs={prices.data.costs} access={access} listPrice={prices.data.carrier_list_price ?? null} />
+        )}
     </PanelFrame>
   );
 }
@@ -326,6 +332,31 @@ function PublishedParts({ row, readOn }: { row: EngineMinutePrice; readOn: strin
   );
 }
 
+type CarrierListPrice = NonNullable<EngineMinutePrices["carrier_list_price"]>;
+
+/**
+ * Plivo's own published price beside the figure you recorded, as last read. A check, never a
+ * cost: minutes and rent are metered only at what is recorded here. Plivo's answer names no
+ * currency, so it is shown as stated, in the currency set in Platform configuration if any.
+ */
+function ListPrice({ reading, kind }: { reading: CarrierListPrice | null; kind: "minute" | "rent" }) {
+  if (!reading) return null;
+  const figures =
+    kind === "minute"
+      ? [
+          reading.outbound_per_min && `${reading.outbound_per_min} a minute out`,
+          reading.inbound_per_min && `${reading.inbound_per_min} a minute in`,
+        ].filter(Boolean)
+      : [reading.number_month && `${reading.number_month} a month`].filter(Boolean);
+  if (figures.length === 0) return null;
+  return (
+    <p className="text-meta text-ink-muted">
+      Plivo&apos;s list price: {figures.join(", ")}
+      {reading.currency ? ` (${reading.currency})` : " (currency not known)"}, read {formatIST(reading.read_at)}.
+    </p>
+  );
+}
+
 /** Rupees a month, or a percentage below 100 with up to four decimals. The server re-checks. */
 const PERCENT = "^(?:\\d{1,2}(?:\\.\\d{1,4})?)$";
 
@@ -334,7 +365,15 @@ const PERCENT = "^(?:\\d{1,2}(?:\\.\\d{1,4})?)$";
  * top-up is counted in the rate card's cost floor; the rent prices each number rented.
  * Until one is recorded, what depends on it is metered unpriced or left out of the floor.
  */
-function CostInputs({ costs, access }: { costs: CostAttestation[]; access: Access }) {
+function CostInputs({
+  costs,
+  access,
+  listPrice,
+}: {
+  costs: CostAttestation[];
+  access: Access;
+  listPrice: CarrierListPrice | null;
+}) {
   const attest = useAttestCost();
   const attestFeedback = useActionFeedback(attest, {
     errorDisplay: "inline",
@@ -361,6 +400,7 @@ function CostInputs({ costs, access }: { costs: CostAttestation[]; access: Acces
               ) : (
                 <p className="text-meta font-medium text-warn">Not recorded — left out of costs</p>
               )}
+              {cost.subject === "carrier_number_month" && <ListPrice reading={listPrice} kind="rent" />}
             </div>
             <ActionButton
               variant="secondary-sm"

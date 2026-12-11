@@ -312,6 +312,13 @@ hello starts; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge
 1,000 to 20,000) and `own_loop_wrap_up_seconds` (30, 10 to 120), how a call ends
 (`docs/VOICE-WORKER.md`); `stopped_agent_call_seconds` (60, 30 to 300) and
 `stopped_agent_silence_seconds` (8, 3 to 30), the bounds of a call to an agent stopped for credit.
+Plivo account reads (`apps/workers/plivo_reads.py`, all live): `plivo_lookup_on` (off) looks up
+each newly imported campaign contact once at Plivo's Lookup API, and stands itself down on a
+refusal until it is switched off and on; `plivo_lookup_keep_days` (180, 7 to 730) is how long a
+line type is remembered; `plivo_price_list_currency` (unset) is the currency of Plivo's price list
+for our account, read off its console, without which the daily price check shows Plivo's figures
+and compares none; `plivo_price_drift_pct` (10, 1 to 100) is how far a published figure may sit
+from the attested one before it alarms.
 `in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound
 what one search of a business's knowledge gives an agent during a call, on every engine that
 searches through us. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and
