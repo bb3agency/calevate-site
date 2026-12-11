@@ -69,6 +69,10 @@ async def test_a_trial_that_pays_files_buys_and_tests_from_its_own_number_on_its
 
     monkeypatch.setattr(jobs, "resumed_walk", this_one)
     async with tenant_session(tenant_id) as session:
+        # The shared fixture gives the account a number on every engine; a new trial has none.
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE released_at IS NULL")
+        )
         await start_trial(session, tenant_id=tenant_id, days=14, actor_user_id=None)
     with pytest.raises(ProblemError):
         await ensure_carrier_account(tenant_id)
