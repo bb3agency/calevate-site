@@ -117,6 +117,7 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
   const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
   return (
     <form
+      noValidate
       className="flex flex-wrap items-end gap-3"
       onSubmit={(event) => {
         event.preventDefault();
@@ -228,6 +229,7 @@ function CreateAgent() {
   const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Created" });
   return (
     <form
+      noValidate
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
