@@ -25,6 +25,7 @@ from uuid import UUID
 from calevate_shared.call_script import fill_spoken_line
 from calevate_shared.engine import (
     E164,
+    SARVAM_VOICE_PROVIDER,
     AgentConfig,
     AgentSnapshot,
     AvailableNumber,
@@ -459,7 +460,7 @@ def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
 
 
 #: Who the stand-in voice is (`voice_worker.providers.stand_in_behind`).
-STAND_IN_VOICE_PROVIDER: Final = "sarvam"
+STAND_IN_VOICE_PROVIDER: Final = SARVAM_VOICE_PROVIDER
 
 
 def _stand_in_usage(report: CallReport | None) -> list[CallBackupUsage]:

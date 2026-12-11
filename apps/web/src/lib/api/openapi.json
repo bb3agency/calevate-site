@@ -23526,7 +23526,8 @@
             "enum": [
               "percent",
               "inr_per_month",
-              "usd_per_min"
+              "usd_per_min",
+              "inr_per_kchar"
             ],
             "title": "Unit",
             "type": "string"

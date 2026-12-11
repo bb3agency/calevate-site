@@ -25698,7 +25698,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "percent" | "inr_per_month" | "usd_per_min";
+            unit: "percent" | "inr_per_month" | "usd_per_min" | "inr_per_kchar";
             /** Value */
             value: string | null;
         };

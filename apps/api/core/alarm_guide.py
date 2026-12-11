@@ -459,6 +459,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Calls ran on a model with no price",
         "Our margin: those calls' model usage is recorded with no cost.",
     ),
+    "backup_voice_unpriced": _s(
+        "A stand-in voice spoke on calls with no price",
+        "Our margin: what it said is recorded with no cost.",
+    ),
     # --- money and platform state -----------------------------------------------------
     "razorpay_webhook_unconfigured": _s(
         "Payments cannot be verified",

@@ -151,6 +151,14 @@ describe("the costs beside the minute", () => {
     expect(costValue({ ...COSTS[0], value: "2.36" })).toBe("2.36%");
     expect(costValue({ ...COSTS[1], value: "349" })).toBe("₹349 a month");
     expect(costValue(COSTS[0])).toBe("Not recorded");
+    const standIn: CostAttestation = {
+      ...COSTS[1],
+      subject: "sarvam_voice_inr_kchar",
+      label: "Sarvam voice (the stand-in), per 1,000 characters",
+      unit: "inr_per_kchar",
+      value: "3",
+    };
+    expect(costValue(standIn)).toBe("₹3 per 1,000 characters");
   });
 
   it("records the gateway fee in percent under its own step-up", async () => {

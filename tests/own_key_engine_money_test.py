@@ -14,6 +14,7 @@ from apps.api.agents.engine_limits import refuse_unpriced_engine
 from apps.api.agents.own_model import own_model_on
 from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
 from apps.api.billing import own_stack_costs, rates
+from apps.api.billing.cost_attestations import SARVAM_VOICE_SUBJECT, attest_cost
 from apps.api.billing.credit_packs import card_margins
 from apps.api.billing.engine_minutes import (
     PULSE_SECONDS,
@@ -336,24 +337,30 @@ async def test_a_backup_voice_is_priced_like_the_plan_it_draws_on(
     monkeypatch.setattr(pipeline, "attested_tts_prices", prices)
     monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
 
-    async def metered(provider: str) -> object:
+    async def metered(provider: str, at: datetime) -> object:
         used = CallBackupUsage(component="voice", provider=provider, model="m", characters=500)
         async with untenanted_session() as session:
             return await pipeline._backup_rows(
-                session, used, tenant_id=uuid7(), call_id=uuid7(), at=datetime.now(UTC)
+                session, used, tenant_id=uuid7(), call_id=uuid7(), at=at
             )
 
-    assert await metered("cartesia") == [("kchars", Decimal("0.5"), Decimal("4.2"))]
+    now = datetime.now(UTC)
+    assert await metered("cartesia", now) == [("kchars", Decimal("0.5"), Decimal("4.2"))]
     assert alarms == []
-    assert await metered("sarvam") == [("kchars", Decimal("0.5"), None)]
-    assert alarms == ["own_model_tokens_unpriced"]
+    # Before anybody attested Sarvam's voice: no cost, never a fabricated zero, and an alarm
+    # that names the voice.
+    before_any = datetime(2020, 1, 1, tzinfo=UTC)
+    assert await metered("sarvam", before_any) == [("kchars", Decimal("0.5"), None)]
+    assert alarms == ["backup_voice_unpriced"]
 
 
+@pytest.mark.parametrize("attested", [True, False])
 async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_voices_price(
-    clean_prices: None, monkeypatch: pytest.MonkeyPatch
+    clean_prices: None, monkeypatch: pytest.MonkeyPatch, attested: bool
 ) -> None:
     """A Studio voice that failed is stood in for by Sarvam: its characters are not Cartesia's,
-    are not priced at Cartesia's rate, and are not drawn from Cartesia's plan."""
+    are priced at Sarvam's attested figure and never at Cartesia's, and while nobody has
+    attested one they carry no cost (never zero) and an alarm."""
     from apps.api.engine.pipecat import STAND_IN_VOICE_PROVIDER, _stand_in_usage
     from calevate_shared.voice_session import CallReport, CallSpend
 
@@ -367,6 +374,23 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
     monkeypatch.setattr(pipeline, "attested_tts_prices", prices)
     monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
     await _attest("pipecat", "byok_llm_voice", "3.90")
+    if not attested:
+
+        async def nobody_attested(*_a: object, **_kw: object) -> None:
+            return None
+
+        monkeypatch.setattr(pipeline, "attested_cost", nobody_attested)
+    else:
+        async with untenanted_session() as session:
+            # Append-only, so each run attests at its own instant and reads the newest.
+            await attest_cost(
+                session,
+                subject=SARVAM_VOICE_SUBJECT,
+                value=Decimal("3.25"),
+                effective_from=datetime.now(UTC) - timedelta(seconds=1),
+                source_note=_NOTE,
+                actor_id=await _operator(),
+            )
     tenant_id, call_id, ref = await _call_on("pipecat", "byok_llm_voice")
     ended = datetime.now(UTC)
     report = CallReport(
@@ -395,10 +419,11 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
                 {"c": call_id},
             )
         ).all()
+    price = Decimal("3.25") if attested else None
     assert [tuple(row) for row in stood_in] == [
-        ("kchars", STAND_IN_VOICE_PROVIDER, Decimal("0.5"), None)
+        ("kchars", STAND_IN_VOICE_PROVIDER, Decimal("0.5"), price)
     ]
-    assert "own_model_tokens_unpriced" in alarms
+    assert ("backup_voice_unpriced" in alarms) is not attested
     assert _stand_in_usage(report.model_copy(update={"spend": CallSpend()})) == []
 
 

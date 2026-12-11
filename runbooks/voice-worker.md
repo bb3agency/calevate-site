@@ -350,8 +350,9 @@ reaches the next call.
 - **A Studio voice that fails** is replaced for the rest of the call by the stand-in Sarvam voice
   (**Stand in for a failed Studio voice**). What the stand-in says is counted apart
   (`spend.stand_in_characters`, never in `spoken_characters`) and metered as a Sarvam backup leg,
-  not at Cartesia's price: no Sarvam voice price can be attested, so the row carries no cost and
-  raises `own_model_tokens_unpriced`. The hearing and Gemini have no second provider we hold
+  at **Sarvam voice (the stand-in), per 1,000 characters** on the ops attested-rates panel, never
+  at Cartesia's price. While nobody has attested it the row carries no cost (never ₹0) and raises
+  `backup_voice_unpriced`. The hearing and Gemini have no second provider we hold
   a key for, so their failure still ends the call with the apology.
 - **Backstops.** **End a call where nothing is said** (300 s; 0 never) ends a call with no speech
   either way, ending `silence`. **Report a stalled call** (10 s; 0 never) logs `call_stalled` when a

@@ -46,6 +46,7 @@ from calevate_shared.call_script import CallScript, compile_call_script
 from calevate_shared.cut_off import UNHEARD_LABEL, likely_cut_off
 from calevate_shared.engine import (
     SARVAM_DEFAULT_LLM,
+    SARVAM_VOICE_PROVIDER,
     ExecutionSnapshot,
     said_notices,
 )
@@ -98,6 +99,7 @@ from apps.api.billing.caps import (
     over_cap_sql,
     read_spend_counters,
 )
+from apps.api.billing.cost_attestations import SARVAM_VOICE_SUBJECT, attested_cost
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     MinuteCost,
@@ -5048,6 +5050,19 @@ def _backup_model_rows(used: CallBackupUsage) -> list[_BackupRow]:
     ]
 
 
+async def _backup_voice_price(
+    session: AsyncSession, used: CallBackupUsage, *, at: datetime
+) -> Decimal | None:
+    """Rupees per thousand characters for a backup voice, or None while nobody has attested one.
+    Cartesia's is its voice price; Sarvam's is its own cost subject, because its voice is no rung
+    a client picks and so has no voice price row (D-629)."""
+    if used.provider == SARVAM_VOICE_PROVIDER:
+        attested = await attested_cost(session, subject=SARVAM_VOICE_SUBJECT, at=at)
+        return None if attested is None else attested.value
+    price = (await attested_tts_prices(session, at=at)).get(used.provider)
+    return None if price is None else price.inr_per_1k_chars
+
+
 async def _backup_rows(
     session: AsyncSession,
     used: CallBackupUsage,
@@ -5057,25 +5072,33 @@ async def _backup_rows(
     at: datetime,
 ) -> list[_BackupRow]:
     """What one backup cost us at the price an operator attested for it, or with no cost and an
-    alarm where none is: there is nowhere to attest a price for the hearing backup's audio, nor
-    for Sarvam's voice (`TTS_PROVIDERS`). The attested minute holds none of it, and the client
-    pays the same minute whoever served it."""
+    alarm where none is: there is nowhere to attest a price for the hearing backup's audio. The
+    attested minute holds none of it, and the client pays the same minute whoever served it."""
     if used.component == "model":
         rows = _backup_model_rows(used)
     elif used.component == "voice":
-        price = (await attested_tts_prices(session, at=at)).get(used.provider)
-        rows = [
-            (
-                "kchars",
-                Decimal(used.characters) / CHARS_PER_KCHAR,
-                None if price is None else price.inr_per_1k_chars,
-            )
-        ]
+        price = await _backup_voice_price(session, used, at=at)
+        rows = [("kchars", Decimal(used.characters) / CHARS_PER_KCHAR, price)]
     else:
         rows = [("audio_min", used.audio_seconds / Decimal(60), None)]
     # A zero quantity reads as a whole leg at its unit price (`_ROW_COST_SQL`).
     rows = [row for row in rows if row[1] > 0]
-    if any(cost is None for _unit, _qty, cost in rows):
+    if not any(cost is None for _unit, _qty, cost in rows):
+        return rows
+    if used.component == "voice":
+        alert(
+            "WORKER_TERMINAL",
+            "backup_voice_unpriced",
+            detail=(
+                f"the {used.provider} voice spoke part of this call for a voice that failed, and "
+                "no price per 1,000 characters is attested for it, so its characters were "
+                "metered with no cost. Attest it on the ops attested-rates panel from the "
+                "provider's invoice; the margin on this call reads better than it is."
+            ),
+            call_id=str(call_id),
+            tenant_id=str(tenant_id),
+        )
+    else:
         alert(
             "WORKER_TERMINAL",
             "own_model_tokens_unpriced",

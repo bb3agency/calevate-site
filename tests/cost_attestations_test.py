@@ -98,6 +98,18 @@ def test_a_fee_is_typed_in_percent_and_refused_at_a_hundred() -> None:
         parse_cost_value("vat", "1")
 
 
+def test_sarvams_voice_is_rupees_per_thousand_characters() -> None:
+    from apps.api.ops.engine_minute_routes import _cost_row
+
+    assert parse_cost_value("sarvam_voice_inr_kchar", "3.00") == Decimal("3.00")
+    with pytest.raises(ProblemError) as caught:
+        parse_cost_value("sarvam_voice_inr_kchar", "0")
+    assert "1,000 characters" in str(caught.value.detail)
+    row = _cost_row("sarvam_voice_inr_kchar", None)
+    assert (row.unit, row.value) == ("inr_per_kchar", None)
+    assert "Sarvam" in row.label
+
+
 async def test_a_second_figure_at_the_same_instant_is_refused() -> None:
     at = _past()
     await _attest("razorpay_topup_fee", "2", at=at)

@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.cost_attestations import (
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
+    INR_PER_KCHAR_SUBJECTS,
     SUBJECT_LABELS,
     USD_PER_MINUTE_SUBJECTS,
     AttestedCost,
@@ -141,8 +142,9 @@ class CostAttestationOut(BaseModel):
     subject: str
     #: What the figure is, naming the vendor (admin realm only).
     label: str
-    #: `percent` for a fee, typed and shown in percent; `inr_per_month` for a rent.
-    unit: Literal["percent", "inr_per_month", "usd_per_min"]
+    #: `percent` for a fee, typed and shown in percent; `inr_per_month` for a rent;
+    #: `usd_per_min` for a hosting minute; `inr_per_kchar` for a voice's characters.
+    unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar"]
     #: The figure in force, in `unit`, as a decimal string; null while unattested.
     value: str | None
     effective_from: str | None
@@ -272,11 +274,13 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
     value: str | None = None
     if attested is not None:
         value = _percent(attested.value) if fraction else str(attested.value.normalize())
-    unit: Literal["percent", "inr_per_month", "usd_per_min"] = (
+    unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar"] = (
         "percent"
         if fraction
         else "usd_per_min"
         if subject in USD_PER_MINUTE_SUBJECTS
+        else "inr_per_kchar"
+        if subject in INR_PER_KCHAR_SUBJECTS
         else "inr_per_month"
     )
     return CostAttestationOut(

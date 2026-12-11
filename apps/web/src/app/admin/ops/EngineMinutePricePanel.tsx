@@ -75,12 +75,15 @@ export function stepSentence(rows: readonly EngineMinutePrice[]): string | null 
   return `Calls are billed ${stepPhrase(step ?? null)}.`;
 }
 
-/** How a cost input reads beside its label: "2.36%", "₹349.00 a month", "$0.012 a minute", or
- * not recorded. */
+/** How a cost input reads beside its label: "2.36%", "₹349.00 a month", "$0.012 a minute",
+ * "₹3.00 per 1,000 characters", or not recorded. */
 export function costValue(cost: CostAttestation): string {
   if (!cost.value) return "Not recorded";
   if (cost.unit === "percent") return `${cost.value}%`;
   if (cost.unit === "usd_per_min") return `$${cost.value} a minute`;
+  if (cost.unit === "inr_per_kchar") {
+    return `${formatRupeeRateExact(withoutPadding(cost.value))} per 1,000 characters`;
+  }
   return `${formatRupeeRateExact(withoutPadding(cost.value))} a month`;
 }
 
@@ -371,6 +374,13 @@ function unitWords(unit: CostAttestation["unit"]): { label: string; hint: string
   }
   if (unit === "usd_per_min") {
     return { label: "Dollars a minute", hint: "Enter dollars a minute, like 0.012.", pattern: DOLLARS_PER_MIN };
+  }
+  if (unit === "inr_per_kchar") {
+    return {
+      label: "Rupees per 1,000 characters",
+      hint: "Enter rupees per 1,000 characters, like 3.00.",
+      pattern: RUPEES_PER_MIN,
+    };
   }
   return { label: "Rupees a month", hint: "Enter rupees a month, like 349.00.", pattern: RUPEES_PER_MIN };
 }

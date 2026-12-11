@@ -19,6 +19,10 @@ the cost was incurred, never as a code constant:
   (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/fundamentals/scaling.md:261-293`),
   so an operator reads both off the account. They feed the cost floor and the warm-instance
   cost on the ops page, never `unit_cost_paid`.
+* `sarvam_voice_inr_kchar` — what Sarvam's voice costs us per thousand characters, in RUPEES.
+  It prices the stand-in voice that speaks for a Studio voice that failed (and a Bolna voice
+  backup on Sarvam), a leg no minute rate covers. It is not a voice price
+  (`ops/model_pricing.TTS_PROVIDERS`): Sarvam's voice is no rung a client picks (D-629).
 
 No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
 wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
@@ -50,15 +54,20 @@ CostSubject = Literal[
     "carrier_number_month",
     "pipecat_cloud_session_usd_min",
     "pipecat_cloud_warm_usd_min",
+    "sarvam_voice_inr_kchar",
 ]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
 #: Subjects that are a fraction of an amount (0 <= value < 1).
 FRACTION_SUBJECTS: Final = frozenset({"razorpay_topup_fee"})
-#: Subjects in dollars a minute. Every other subject is rupees a month.
+#: Subjects in dollars a minute.
 USD_PER_MINUTE_SUBJECTS: Final = frozenset(
     {"pipecat_cloud_session_usd_min", "pipecat_cloud_warm_usd_min"}
 )
+#: Subjects in rupees per thousand characters. Every other subject is rupees a month.
+INR_PER_KCHAR_SUBJECTS: Final = frozenset({"sarvam_voice_inr_kchar"})
+#: Sarvam's voice, per thousand characters: the stand-in's price (`workers/pipeline`).
+SARVAM_VOICE_SUBJECT: Final[CostSubject] = "sarvam_voice_inr_kchar"
 #: Pipecat Cloud's minute with a call on it, and its minute held warm with none.
 LOOP_SESSION_SUBJECT: Final[CostSubject] = "pipecat_cloud_session_usd_min"
 LOOP_WARM_SUBJECT: Final[CostSubject] = "pipecat_cloud_warm_usd_min"
@@ -86,6 +95,7 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "carrier_number_month": "Phone carrier number rent, per month",
         "pipecat_cloud_session_usd_min": "Pipecat Cloud, a minute with a call on it",
         "pipecat_cloud_warm_usd_min": "Pipecat Cloud, a minute held warm",
+        "sarvam_voice_inr_kchar": "Sarvam voice (the stand-in), per 1,000 characters",
     }
 )
 
@@ -175,6 +185,8 @@ def parse_cost_value(subject: str, raw: str) -> Decimal:
                 if fraction
                 else "Dollars a minute: a positive decimal with at most six decimals."
                 if subject in USD_PER_MINUTE_SUBJECTS
+                else "Rupees per 1,000 characters: a positive decimal with at most six decimals."
+                if subject in INR_PER_KCHAR_SUBJECTS
                 else "Rupees a month: a positive decimal with at most six decimals."
             ),
             remediation="Type the figure from the invoice or statement, like 2.36 or 349.00.",
@@ -199,7 +211,8 @@ async def attest_cost(
     # A dollar minute is a floor input and is never metered, so the ledger's scale is not its.
     if subject not in FRACTION_SUBJECTS | USD_PER_MINUTE_SUBJECTS:
         try:
-            rates.assert_rate_is_meterable(value, subject=f"the attested {subject}", unit="month")
+            unit = "1,000 characters" if subject in INR_PER_KCHAR_SUBJECTS else "month"
+            rates.assert_rate_is_meterable(value, subject=f"the attested {subject}", unit=unit)
         except ValueError as too_small:
             raise ProblemError(
                 kind="validation",
@@ -248,8 +261,10 @@ __all__ = [
     "ENGINE_NUMBER_RENT_SUBJECTS",
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
+    "INR_PER_KCHAR_SUBJECTS",
     "LOOP_SESSION_SUBJECT",
     "LOOP_WARM_SUBJECT",
+    "SARVAM_VOICE_SUBJECT",
     "SUBJECT_LABELS",
     "USD_PER_MINUTE_SUBJECTS",
     "AttestedCost",

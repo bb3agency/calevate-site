@@ -778,6 +778,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-764: a call on our model with no attested price for the model. The tokens are on the
     # ledger with no cost, never ₹0, and the model should not have been offerable.
     "own_model_tokens_unpriced": "page",
+    # A backup voice spoke part of a call with no attested price: its characters are on the
+    # ledger with no cost, never ₹0, until an operator attests the figure.
+    "backup_voice_unpriced": "page",
     # The voice platform said its own-key voice list may be short; it was applied without
     # withdrawing anything, so no client loses a voice. Asked again next hour.
     "voice_catalogue_partial": "attention",

@@ -581,6 +581,9 @@ SARVAM_TRANSLATING_STT: Final = frozenset({"saaras:v2.5"})
 #: (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/providers/transcriber/sarvam.md`,
 #: fetched 20 Aug 2026).
 SARVAM_STT_PROVIDER: Final = "sarvam"
+#: Sarvam's voice as a backup provider names it (`CallBackupUsage.provider`): the stand-in behind a
+#: failed Studio voice on our own call loop, and a Bolna voice backup.
+SARVAM_VOICE_PROVIDER: Final = "sarvam"
 
 #: THE PLATFORM DEFAULT IN-CALL TRANSCRIBER, and it exists because there was none.
 #:
