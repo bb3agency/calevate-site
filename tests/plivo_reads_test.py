@@ -536,16 +536,23 @@ async def test_the_recordings_screen_lists_and_deletes_one_behind_step_up(
     assert done.status_code == 200, done.text
     assert deleted == ["/v1/Account/MATEST/Recording/rec-1/"]
     async with untenanted_session() as session:
-        audited = (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM audit_log WHERE action = "
-                    "'platform.carrier_recording_deleted' AND object_id = 'rec-1' AND at >= :t"
-                ),
-                {"t": started},
-            )
-        ).scalar_one()
-    assert audited == 1
+        audited = dict(
+            (
+                await session.execute(
+                    text(
+                        "SELECT action, count(*) FROM audit_log WHERE action IN "
+                        "('platform.carrier_recording_read', 'platform.carrier_recording_deleted')"
+                        " AND object_id = 'rec-1' AND at >= :t GROUP BY action"
+                    ),
+                    {"t": started},
+                )
+            ).all()
+        )
+    # One row for the look (the absent one discloses nothing), one for the delete.
+    assert audited == {
+        "platform.carrier_recording_read": 1,
+        "platform.carrier_recording_deleted": 1,
+    }
 
 
 async def test_a_recording_gone_between_reading_and_deleting_is_not_found(

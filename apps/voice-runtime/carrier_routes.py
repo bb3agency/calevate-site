@@ -81,7 +81,7 @@ from apps.api.reliability.untaken_callers import (
     note_untaken,
     phone_for,
 )
-from calevate_shared import spoken_lines, voice_lines
+from calevate_shared import call_words, spoken_lines, voice_lines
 from calevate_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
 from calevate_shared.plivo_signature import NONCE_HEADER
 from calevate_shared.voice_session import CarrierName
@@ -851,8 +851,8 @@ _JOINED: Final = "participantjoin"
 _LEFT: Final = "participantexit"
 #: A call status that says a leg is over (`plivo/voice_api_calls.md`, `CallStatus`), under either
 #: spelling of a cancel.
-_LEG_OVER: Final = frozenset(
-    {"completed", "busy", "failed", "no-answer", "timeout", "cancel", "canceled", "cancelled"}
+_LEG_OVER: Final = call_words.Live(
+    lambda: frozenset(w.lower() for w in call_words.words("carrier_routes._LEG_OVER"))
 )
 
 
@@ -978,7 +978,7 @@ async def plivo_warm_person(
     await _admit(request, "plivo")
     fields = await carrier_fields(request)
     room = _room_of(ref, transfer)
-    if room and _word(fields, "CallStatus", "Status").lower() in _LEG_OVER:
+    if room and _word(fields, "CallStatus", "Status").lower() in _LEG_OVER():
         await _settle_warm(room, ref, "person_gone")
     return _measure(Response(status_code=200), started)
 

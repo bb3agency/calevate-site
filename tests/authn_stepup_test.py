@@ -539,7 +539,16 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # agent to another engine, and "This engine is gone" closes its records for good.
     # TWO MORE are on the new-numbers board (D-1117, `campaigns/new_number_routes.py`): sending a
     # business's papers to a phone company, and giving up a client's old number.
-    assert sites == 88, f"found {sites} step-up call sites, expected 88; the census went stale"
+    # TWO MORE answer a phone company's complaint about a client's call (TRAI's UCC process,
+    # `compliance/carrier_complaint_routes.py`): sending the opt-in proof
+    # (`complaint_proof_confirmation`, bound to the complaint) speaks for the client to the
+    # carrier and cannot be taken back; showing the callback address
+    # (`COMPLAINT_ADDRESS_CONFIRMATION`) reveals the secret that proves a complaint came from
+    # our carrier account.
+    # ONE MORE deletes a recording held at our phone carrier
+    # (`ops/carrier_recordings_routes.py`, `delete_confirmation`, bound to the recording): it is
+    # gone at the carrier for good.
+    assert sites == 91, f"found {sites} step-up call sites, expected 91; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

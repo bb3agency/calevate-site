@@ -14824,7 +14824,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One recording Plivo holds, to look at before deleting it */
+        /** One recording Plivo holds, to look at before deleting it (audited) */
         get: operations["read_carrier_recording_v1_ops_carrier_recordings__recording_id__get"];
         put?: never;
         post?: never;

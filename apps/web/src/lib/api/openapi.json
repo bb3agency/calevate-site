@@ -119426,7 +119426,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "One recording Plivo holds, to look at before deleting it",
+        "summary": "One recording Plivo holds, to look at before deleting it (audited)",
         "tags": [
           "ops"
         ],

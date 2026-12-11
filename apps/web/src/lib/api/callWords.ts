@@ -142,6 +142,7 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   script_plan: "Planning a script",
   script_structure: "Prices in a script",
   turn_taking: "When the caller has finished",
+  carrier_routes: "When a hand-over call has ended",
   owner_plan_shapes: "Check-in calls and set-up steps",
   draft_checks: "Suggested lead details and outcomes",
   business_outcomes_draft: "Suggested outcomes",

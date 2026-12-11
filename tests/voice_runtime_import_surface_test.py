@@ -274,6 +274,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # D-1122. Whether our loop still has the caller whose stream has closed: one Redis read,
         # asked only once a stream is over.
         "apps.api.reliability.held_callers",
+        # A warm hand-over's state between its requests: Redis reads and the intake key's seal,
+        # asked only on a hand-over's own addresses.
+        "apps.api.reliability.warm_hand_over",
         "apps.api.reliability.service",
         # D-678: the engine intake key ring and the two seal/open pairs over it. No ORM,
         # no I/O — envelope calls and context strings.
@@ -313,6 +316,9 @@ ALLOWED_THIRD_PARTY: frozenset[str] = frozenset(
         "webhook_routes",
         "engine_intake",
         "carrier_routes",
+        # The phone company's complaint callback: admitted like every carrier request, one row
+        # and one job.
+        "ucc_routes",
         # D-678: per-agent HMAC verification for an engine that signs the body.
         "signed_intake",
         # The web layer.

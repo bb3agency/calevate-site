@@ -248,6 +248,10 @@ _NOT_A_PER_TENANT_READ: dict[str, str] = {
         "what our records still hold on an engine that closed, across clients: names, numbers "
         "and counts, and nothing said on a call"
     ),
+    "GET /v1/ops/engine-setup/{engine}/carrier-balance": (
+        "our own phone-carrier account's balance as the watch last read it, which belongs to "
+        "no tenant and names no client"
+    ),
     "GET /v1/ops/spoken-style/{language}": (
         "the path names a LANGUAGE, not a client: it reads the platform's spoken-style "
         "word list and its review history (D-744), which belong to no tenant"

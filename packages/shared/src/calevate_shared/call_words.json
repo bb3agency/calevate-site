@@ -2627,7 +2627,17 @@
     "call_script._ADDS": "add|put|say|use",
     "call_script._ENDS": "end|finish|close",
     "extraction._NUMBER": "number|no|num",
-    "fix_guard._CALL_BACK": "call(?:ing)?\\s?back|callback"
+    "fix_guard._CALL_BACK": "call(?:ing)?\\s?back|callback",
+    "carrier_routes._LEG_OVER": [
+      "completed",
+      "busy",
+      "failed",
+      "no-answer",
+      "timeout",
+      "cancel",
+      "canceled",
+      "cancelled"
+    ]
   },
   "notes": {
     "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
@@ -2997,6 +3007,7 @@
     "call_script._ADDS": "Verbs of adding a word at the end of a sentence.",
     "call_script._ENDS": "Verbs of ending a sentence a certain way.",
     "extraction._NUMBER": "The word \"number\" and its short forms.",
-    "fix_guard._CALL_BACK": "Words of calling the person back."
+    "fix_guard._CALL_BACK": "Words of calling the person back.",
+    "carrier_routes._LEG_OVER": "The call statuses our phone carrier sends when one leg of a warm hand-over is over (Plivo's CallStatus, both spellings of a cancel), compared in lower case (apps/voice-runtime/carrier_routes.py). When the person's leg ends before they join, the caller's room is closed rather than left waiting. Emptying it leaves the caller on hold until the hand-over's deadline."
   }
 }

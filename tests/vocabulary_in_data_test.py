@@ -396,6 +396,7 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "english_digits listening stop more_to_come",
     ),
     "copilot_owner_words": ("apps/api/copilot/owner_words.py", "PROVIDERS"),
+    "carrier_routes": ("apps/voice-runtime/carrier_routes.py", "_LEG_OVER"),
 }
 MOVED.update({f"{m}.{n}": path for m, (path, names) in _MOVED_LATER.items() for n in names.split()})
 

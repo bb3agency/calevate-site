@@ -43,6 +43,15 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/engine-setup/{engine}/agents": "the agents on one engine, across clients",
     "/v1/ops/engine-setup/{engine}/left": "what our records still hold on an engine that closed",
     "/v1/ops/vendor-deletions": ("deletions an operator asks a vendor for by hand, across clients"),
+    "/v1/ops/engine-setup/{engine}/carrier-balance": "our own phone carrier account's balance",
+    "/v1/ops/carrier-recordings": "recordings our phone carrier holds, across clients",
+    "/v1/ops/carrier-recordings/{recording_id}": "one of those, opened before deleting it",
+    # Phone companies' complaints about client calls (TRAI's UCC process). A client's own
+    # complaints are GET /v1/call-complaints, leads:read.
+    "/v1/admin/call-complaints": "every client's call complaints, proof owed first",
+    "/v1/admin/call-complaints/{complaint_id}": (
+        "one complaint with the consent recorded for it, read by the operator who sends the proof"
+    ),
     # Founder, 9 Dec 2026: the operator's board of every client's new number (D-1117). A client's
     # own journey is GET /v1/new-number, org:read.
     "/v1/admin/new-numbers": "every client on its way to a number of its own",

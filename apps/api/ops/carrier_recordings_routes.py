@@ -1,7 +1,7 @@
 """Recordings held at Plivo, and deleting one (WP5).
 
     GET    /v1/ops/carrier-recordings        every recording Plivo added in the last 29 days
-    GET    /v1/ops/carrier-recordings/{id}   one, to look at before it is deleted
+    GET    /v1/ops/carrier-recordings/{id}   one, to look at before it is deleted (audited)
     DELETE /v1/ops/carrier-recordings/{id}   delete it at Plivo for good; step-up
                                              `delete_carrier_recording:<id>`, audited
 
@@ -97,8 +97,9 @@ def _require_plivo() -> None:
             kind="dependency",
             code="carrier_not_configured",
             title="The phone line is not connected",
-            detail="Our Plivo account keys are not saved, so its recordings cannot be read.",
-            remediation="Save the Plivo account keys, then try again.",
+            detail="Our phone carrier's account keys are not saved, so its recordings cannot "
+            "be read.",
+            remediation="Save the phone carrier's account keys, then try again.",
         )
 
 
@@ -125,13 +126,26 @@ async def list_carrier_recordings(_: Operator) -> CarrierRecordingsOut:
     "/{recording_id}",
     response_model=CarrierRecordingOut,
     openapi_extra=permission_meta("ops:manage"),
-    summary="One recording Plivo holds, to look at before deleting it",
+    summary="One recording Plivo holds, to look at before deleting it (audited)",
 )
-async def read_carrier_recording(recording_id: RecordingId, _: Operator) -> CarrierRecordingOut:
+async def read_carrier_recording(
+    recording_id: RecordingId, session: GlobalSession, request: Request, principal: Operator
+) -> CarrierRecordingOut:
     _require_plivo()
     found = await get_recording(recording_id)
     if found is None:
         raise _not_found()
+    # A recording of a client's call, opened one at a time: the ledger names it the way the
+    # delete does, rather than coalescing it into a per-tenant read row.
+    await write_audit(
+        session,
+        action="platform.carrier_recording_read",
+        actor=principal,
+        object_type="carrier_recording",
+        object_id=found.recording_id,
+        ip=client_request_ip(request),
+        summary={"carrier": "plivo", "call_id": found.call_id, "kind": found.kind},
+    )
     return _out(found)
 
 
