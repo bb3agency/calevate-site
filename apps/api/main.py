@@ -306,6 +306,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.model_price_routes import inr_llm_router as ops_inr_llm_prices_router
     from apps.api.ops.model_price_routes import router as ops_model_prices_router
     from apps.api.ops.model_price_routes import tts_router as ops_tts_prices_router
+    from apps.api.ops.pipecat_cloud_routes import router as ops_pipecat_cloud_router
     from apps.api.ops.routes import router as ops_router
     from apps.api.ops.secret_routes import router as ops_secrets_router
     from apps.api.ops.spoken_style_routes import router as ops_spoken_style_router
@@ -725,6 +726,8 @@ def _mount_routers(application: FastAPI) -> None:
     # beside it.
     application.include_router(ops_cost_attestations_router)
     application.include_router(ops_carrier_recordings_router)
+    # Our call loop on Pipecat Cloud: its agent, calls, logs, scaling and secret set.
+    application.include_router(ops_pipecat_cloud_router)
     # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
     application.include_router(ops_spoken_style_router)
     application.include_router(ops_call_words_router)

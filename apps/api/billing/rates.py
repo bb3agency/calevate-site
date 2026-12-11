@@ -2300,11 +2300,19 @@ class FloorInputs:
     #: The payment gateway's attested fee on a client's top-up, as a fraction of the sale;
     #: None while unattested, with the same consequence.
     gateway_fee: Decimal | None
+    #: Whether our call loop runs on Pipecat Cloud (`Settings.voice_worker_runs_on`), and its
+    #: attested dollar minute with a call on it; on our own server the minute has no hosting
+    #: part (`own_stack_costs`).
+    loop_hosted: bool = False
+    loop_session_usd_min: Decimal | None = None
 
     @property
     def unattested(self) -> tuple[str, ...]:
         """The inputs the floor had to leave out, by subject."""
-        return () if self.gateway_fee is not None else ("razorpay_topup_fee",)
+        missing = () if self.gateway_fee is not None else ("razorpay_topup_fee",)
+        if self.loop_hosted and self.loop_session_usd_min is None:
+            missing = (*missing, "pipecat_cloud_session_usd_min")
+        return missing
 
 
 def studio_tts_inr_per_min(inputs: FloorInputs) -> Decimal:

@@ -33,6 +33,7 @@ from apps.api.billing.cost_attestations import (
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
     SUBJECT_LABELS,
+    USD_PER_MINUTE_SUBJECTS,
     AttestedCost,
     attest_cost,
     attested_costs,
@@ -141,7 +142,7 @@ class CostAttestationOut(BaseModel):
     #: What the figure is, naming the vendor (admin realm only).
     label: str
     #: `percent` for a fee, typed and shown in percent; `inr_per_month` for a rent.
-    unit: Literal["percent", "inr_per_month"]
+    unit: Literal["percent", "inr_per_month", "usd_per_min"]
     #: The figure in force, in `unit`, as a decimal string; null while unattested.
     value: str | None
     effective_from: str | None
@@ -271,10 +272,17 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
     value: str | None = None
     if attested is not None:
         value = _percent(attested.value) if fraction else str(attested.value.normalize())
+    unit: Literal["percent", "inr_per_month", "usd_per_min"] = (
+        "percent"
+        if fraction
+        else "usd_per_min"
+        if subject in USD_PER_MINUTE_SUBJECTS
+        else "inr_per_month"
+    )
     return CostAttestationOut(
         subject=subject,
         label=SUBJECT_LABELS[subject],
-        unit="percent" if fraction else "inr_per_month",
+        unit=unit,
         value=value,
         effective_from=attested.effective_from.isoformat() if attested else None,
         attested_at=attested.attested_at.isoformat() if attested else None,

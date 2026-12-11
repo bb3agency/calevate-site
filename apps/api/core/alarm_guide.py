@@ -259,6 +259,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call loop has no room for another call",
         "Whoever rings next. The calls already on are not affected.",
     ),
+    "pipecat_cloud_secret_not_synced": _s(
+        "Our call loop's secret did not reach Pipecat Cloud",
+        "Every client whose calls run on Pipecat Cloud. Each call is refused as it connects.",
+    ),
     "bolna_keys_not_installed": _s(
         "Our keys did not reach the Bolna account",
         "Calls on Bolna use the previous keys, or Bolna's own at its rates.",

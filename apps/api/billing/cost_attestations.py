@@ -13,6 +13,13 @@ the cost was incurred, never as a code constant:
   read 2 Dec 2026) and Bolna's number search quotes its own, and an operator attests what the
   invoice says.
 
+* `pipecat_cloud_session_usd_min`, `pipecat_cloud_warm_usd_min` — what Pipecat Cloud charges
+  for a minute one instance of our call loop carries a session, and for a minute one is held
+  warm with none, in DOLLARS. Their docs only link to a pricing page
+  (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/fundamentals/scaling.md:261-293`),
+  so an operator reads both off the account. They feed the cost floor and the warm-instance
+  cost on the ops page, never `unit_cost_paid`.
+
 No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
 wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
 retired engine used stay in the table as history and are not read (D-1124).
@@ -37,11 +44,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing import rates
 from apps.api.core.errors import ProblemError
 
-CostSubject = Literal["razorpay_topup_fee", "bolna_number_month", "carrier_number_month"]
+CostSubject = Literal[
+    "razorpay_topup_fee",
+    "bolna_number_month",
+    "carrier_number_month",
+    "pipecat_cloud_session_usd_min",
+    "pipecat_cloud_warm_usd_min",
+]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
-#: Subjects that are a fraction of an amount (0 <= value < 1); the rest are rupees.
+#: Subjects that are a fraction of an amount (0 <= value < 1).
 FRACTION_SUBJECTS: Final = frozenset({"razorpay_topup_fee"})
+#: Subjects in dollars a minute. Every other subject is rupees a month.
+USD_PER_MINUTE_SUBJECTS: Final = frozenset(
+    {"pipecat_cloud_session_usd_min", "pipecat_cloud_warm_usd_min"}
+)
+#: Pipecat Cloud's minute with a call on it, and its minute held warm with none.
+LOOP_SESSION_SUBJECT: Final[CostSubject] = "pipecat_cloud_session_usd_min"
+LOOP_WARM_SUBJECT: Final[CostSubject] = "pipecat_cloud_warm_usd_min"
 
 
 def _number_rent_subject(engine: str) -> CostSubject:
@@ -64,6 +84,8 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "razorpay_topup_fee": "Razorpay fee on a client's top-up",
         "bolna_number_month": "Bolna number rent, per month",
         "carrier_number_month": "Phone carrier number rent, per month",
+        "pipecat_cloud_session_usd_min": "Pipecat Cloud, a minute with a call on it",
+        "pipecat_cloud_warm_usd_min": "Pipecat Cloud, a minute held warm",
     }
 )
 
@@ -151,6 +173,8 @@ def parse_cost_value(subject: str, raw: str) -> Decimal:
             detail=(
                 "A percentage from 0 up to (not including) 100, with at most four decimals."
                 if fraction
+                else "Dollars a minute: a positive decimal with at most six decimals."
+                if subject in USD_PER_MINUTE_SUBJECTS
                 else "Rupees a month: a positive decimal with at most six decimals."
             ),
             remediation="Type the figure from the invoice or statement, like 2.36 or 349.00.",
@@ -172,7 +196,8 @@ async def attest_cost(
     The caller MUST be step-up confirmed and MUST write the audit row on this session, the
     contract `engine_minutes.attest_engine_minute_price` carries."""
     _require_subject(subject)
-    if subject not in FRACTION_SUBJECTS:
+    # A dollar minute is a floor input and is never metered, so the ledger's scale is not its.
+    if subject not in FRACTION_SUBJECTS | USD_PER_MINUTE_SUBJECTS:
         try:
             rates.assert_rate_is_meterable(value, subject=f"the attested {subject}", unit="month")
         except ValueError as too_small:
@@ -223,7 +248,10 @@ __all__ = [
     "ENGINE_NUMBER_RENT_SUBJECTS",
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
+    "LOOP_SESSION_SUBJECT",
+    "LOOP_WARM_SUBJECT",
     "SUBJECT_LABELS",
+    "USD_PER_MINUTE_SUBJECTS",
     "AttestedCost",
     "CostSubject",
     "attest_cost",

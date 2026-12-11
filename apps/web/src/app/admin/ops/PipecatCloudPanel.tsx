@@ -1,0 +1,365 @@
+"use client";
+
+import { useState } from "react";
+
+import { HAIRLINE_LIST } from "@/components/admin/kit";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Section } from "@/components/console/section";
+import {
+  FIELD,
+  FIELD_LABEL,
+  ProblemNotice,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+  formatIST,
+} from "@/components/ui";
+import {
+  useCreatePipecatCloudAgent,
+  usePipecatCloud,
+  usePipecatCloudAccount,
+  usePipecatCloudLogs,
+  usePipecatCloudSession,
+  useSetPipecatCloudDefaultRegion,
+  useSetPipecatCloudScaling,
+  useStopPipecatCloudSession,
+  useSyncPipecatCloudSecret,
+  type PipecatCloudAgent,
+  type PipecatCloudOverview,
+} from "@/lib/api/pipecatCloud";
+
+import type { OpsAccess } from "./opsAccess";
+
+/**
+ * OUR CALL LOOP ON PIPECAT CLOUD. Primary job: *is it up, how full is it, and fix the two things
+ * that go wrong (too few instances, a stale secret).*
+ *
+ * Shown only to `ops:manage`. While the console says the loop runs on our own server the API
+ * asks Pipecat Cloud nothing, and this says so in one line.
+ */
+export function PipecatCloudPanel({ access }: { access: OpsAccess }) {
+  const overview = usePipecatCloud(access.allowed);
+  if (!access.allowed) return null;
+  return (
+    <Section
+      title="Call loop on Pipecat Cloud"
+      description="Its instances, the calls on it, its secret and what its warm instances cost."
+    >
+      {overview.error ? (
+        <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
+      ) : !overview.data ? (
+        <Skeleton rows={3} />
+      ) : overview.data.runs_on !== "pipecat_cloud" ? (
+        <p className="text-body text-ink-muted">
+          The call loop runs on our own server. Nothing here asks Pipecat Cloud.
+        </p>
+      ) : !overview.data.connected ? (
+        <p className="text-body text-ink-muted">
+          Save Pipecat Cloud&apos;s private key in Secrets to read the loop here.
+        </p>
+      ) : (
+        <Hosted data={overview.data} />
+      )}
+    </Section>
+  );
+}
+
+function Hosted({ data }: { data: PipecatCloudOverview }) {
+  return (
+    <div className="space-y-6">
+      {data.agent ? <Agent agent={data.agent} data={data} /> : <CreateAgent />}
+      <SecretSet data={data} />
+      <Account />
+      <Logs />
+    </div>
+  );
+}
+
+function Agent({ agent, data }: { agent: PipecatCloudAgent; data: PipecatCloudOverview }) {
+  const warm = data.warm_cost;
+  return (
+    <div className="space-y-4">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+        <dt className="text-ink-muted">Agent</dt>
+        <dd className="font-mono [overflow-wrap:anywhere]">
+          {agent.name} · {agent.region ?? data.region}
+        </dd>
+        <dt className="text-ink-muted">Takes calls</dt>
+        <dd>{agent.available ? "Yes" : "No"}</dd>
+        <dt className="text-ink-muted">Deployment</dt>
+        <dd>
+          {[agent.phase, agent.health?.state, agent.health?.message].filter(Boolean).join(" · ") ||
+            "—"}
+        </dd>
+        <dt className="text-ink-muted">Calls now</dt>
+        <dd>
+          {data.active_total ?? 0} of {agent.max_agents ?? "?"}
+        </dd>
+        <dt className="text-ink-muted">Warm instances</dt>
+        <dd>
+          {agent.min_agents ?? 0}
+          {warm
+            ? warm.usd_per_day !== null
+              ? ` · $${warm.usd_per_day} a day (${warm.reserved_minutes_per_day} reserved minutes)`
+              : " · warm-minute price not attested"
+            : ""}
+        </dd>
+      </dl>
+      <Scaling agent={agent} />
+      <ActiveSessions data={data} />
+    </div>
+  );
+}
+
+function Scaling({ agent }: { agent: PipecatCloudAgent }) {
+  const [least, setLeast] = useState(String(agent.min_agents ?? 0));
+  const [most, setMost] = useState(String(agent.max_agents ?? 1));
+  const save = useSetPipecatCloudScaling();
+  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        feedback.run({ min_agents: Number(least), max_agents: Number(most) });
+      }}
+    >
+      <label className="space-y-1">
+        <span className={FIELD_LABEL}>Kept warm</span>
+        <input
+          className={FIELD}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          value={least}
+          onChange={(event) => setLeast(event.target.value)}
+        />
+      </label>
+      <label className="space-y-1">
+        <span className={FIELD_LABEL}>Most at once</span>
+        <input
+          className={FIELD}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          value={most}
+          onChange={(event) => setMost(event.target.value)}
+        />
+      </label>
+      <ActionButton
+        type="submit"
+        variant="secondary-sm"
+        status={feedback.status}
+        pendingLabel="Saving"
+        successLabel="Saved"
+      >
+        Save instances
+      </ActionButton>
+      {save.error != null && <ProblemNotice error={save.error} />}
+    </form>
+  );
+}
+
+function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const active = data.active ?? [];
+  if (active.length === 0) return <p className="text-meta text-ink-muted">No call is on.</p>;
+  return (
+    <ul className={HAIRLINE_LIST} aria-label="Pipecat Cloud sessions">
+      {active.map((row) => (
+        <li key={row.session_id} className="py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="min-w-0 flex-1 font-mono text-meta [overflow-wrap:anywhere]">
+              {row.session_id}
+              {row.created_at ? ` · since ${formatIST(row.created_at)}` : ""}
+            </p>
+            <button
+              type="button"
+              className={SECONDARY_BUTTON_SM}
+              aria-expanded={openId === row.session_id}
+              onClick={() => setOpenId(openId === row.session_id ? null : row.session_id)}
+            >
+              {openId === row.session_id ? "Close" : "Look at it"}
+            </button>
+          </div>
+          {openId === row.session_id && <SessionDetail sessionId={row.session_id} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SessionDetail({ sessionId }: { sessionId: string }) {
+  const seen = usePipecatCloudSession(sessionId);
+  const stop = useStopPipecatCloudSession();
+  const feedback = useActionFeedback(stop, { errorDisplay: "inline", successToast: "Stopped" });
+  if (seen.error) return <ProblemNotice error={seen.error} onRetry={() => void seen.refetch()} />;
+  if (!seen.data) return <Skeleton rows={1} />;
+  const row = seen.data;
+  return (
+    <div className="mt-3 space-y-3 rounded-md border border-line p-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+        <dt className="text-ink-muted">Start</dt>
+        <dd>
+          {row.cold_start === null ? "—" : row.cold_start ? "Cold" : "Warm"}
+          {row.bot_start_seconds === null ? "" : ` · ${row.bot_start_seconds} s`}
+        </dd>
+        <dt className="text-ink-muted">Ended</dt>
+        <dd>
+          {row.ended_at ? formatIST(row.ended_at) : "Still on"}
+          {row.completion_status ? ` · ${row.completion_status}` : ""}
+        </dd>
+      </dl>
+      <p className="text-meta text-ink-muted">Stopping it ends any call on it with no goodbye.</p>
+      {stop.error != null && <ProblemNotice error={stop.error} />}
+      <ActionButton
+        variant="secondary-sm"
+        status={feedback.status}
+        pendingLabel="Stopping"
+        successLabel="Stopped"
+        onClick={() => feedback.run(row.session_id)}
+      >
+        Stop this session
+      </ActionButton>
+    </div>
+  );
+}
+
+function CreateAgent() {
+  const [build, setBuild] = useState("");
+  const create = useCreatePipecatCloudAgent();
+  const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Created" });
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        feedback.run({ build_id: build.trim(), min_agents: 1, max_agents: 10 });
+      }}
+    >
+      <p className="text-body text-ink-muted">
+        The agent is not made yet. Give the id of a successful cloud build.
+      </p>
+      <label className="block space-y-1">
+        <span className={FIELD_LABEL}>Build id</span>
+        <input className={FIELD} value={build} onChange={(event) => setBuild(event.target.value)} />
+      </label>
+      {create.error != null && <ProblemNotice error={create.error} />}
+      <ActionButton
+        type="submit"
+        variant="secondary-sm"
+        status={feedback.status}
+        pendingLabel="Creating"
+        successLabel="Created"
+      >
+        Create the agent
+      </ActionButton>
+    </form>
+  );
+}
+
+function SecretSet({ data }: { data: PipecatCloudOverview }) {
+  const sync = useSyncPipecatCloudSecret();
+  const feedback = useActionFeedback(sync, { errorDisplay: "inline", successToast: "Queued" });
+  const held = data.secret_set;
+  return (
+    <div className="space-y-2">
+      <p className="text-body text-ink">
+        Secret set:{" "}
+        {held
+          ? `${held.name} · ${held.status}${held.keys.length ? ` · ${held.keys.join(", ")}` : ""}`
+          : "not made yet"}
+      </p>
+      {held?.error && <p className="text-meta text-ink-muted">{held.error}</p>}
+      <p className="text-meta text-ink-muted">
+        Syncing redeploys the loop. A call on it during the sync cannot report: sync between calls.
+      </p>
+      {sync.error != null && <ProblemNotice error={sync.error} />}
+      <ActionButton
+        variant="secondary-sm"
+        status={feedback.status}
+        pendingLabel="Queuing"
+        successLabel="Queued"
+        onClick={() => feedback.run()}
+      >
+        Sync secret
+      </ActionButton>
+    </div>
+  );
+}
+
+function Account() {
+  const [open, setOpen] = useState(false);
+  const account = usePipecatCloudAccount(open);
+  const setDefault = useSetPipecatCloudDefaultRegion();
+  const feedback = useActionFeedback(setDefault, {
+    errorDisplay: "inline",
+    successToast: "Saved",
+  });
+  if (!open) {
+    return (
+      <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
+        Check the account
+      </button>
+    );
+  }
+  if (account.error) {
+    return <ProblemNotice error={account.error} onRetry={() => void account.refetch()} />;
+  }
+  if (!account.data) return <Skeleton rows={2} />;
+  const found = account.data;
+  return (
+    <div className="space-y-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+        <dt className="text-ink-muted">Our region</dt>
+        <dd>
+          {found.our_region} · {found.our_region_offered ? "offered, arm64" : "not offered"}
+        </dd>
+        <dt className="text-ink-muted">Default region</dt>
+        <dd>{found.default_region ?? "—"}</dd>
+        <dt className="text-ink-muted">Agents</dt>
+        <dd className="[overflow-wrap:anywhere]">{found.agents.join(", ") || "None"}</dd>
+        <dt className="text-ink-muted">Secret sets</dt>
+        <dd className="[overflow-wrap:anywhere]">
+          {found.secret_sets.map((s) => `${s.name} (${s.region ?? "?"}, ${s.status})`).join(", ") ||
+            "None"}
+        </dd>
+      </dl>
+      {found.default_region !== found.our_region && (
+        <>
+          {setDefault.error != null && <ProblemNotice error={setDefault.error} />}
+          <ActionButton
+            variant="secondary-sm"
+            status={feedback.status}
+            pendingLabel="Saving"
+            successLabel="Saved"
+            onClick={() => feedback.run()}
+          >
+            Make {found.our_region} the default
+          </ActionButton>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Logs() {
+  const [open, setOpen] = useState(false);
+  const logs = usePipecatCloudLogs(open);
+  if (!open) {
+    return (
+      <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
+        Show recent log lines
+      </button>
+    );
+  }
+  if (logs.error) return <ProblemNotice error={logs.error} onRetry={() => void logs.refetch()} />;
+  if (!logs.data) return <Skeleton rows={2} />;
+  return (
+    <ul className={HAIRLINE_LIST} aria-label="Pipecat Cloud log lines">
+      {logs.data.lines.map((line, index) => (
+        <li key={index} className="py-1 font-mono text-meta [overflow-wrap:anywhere]">
+          {line.at ? `${formatIST(line.at)} ` : ""}
+          {line.text_redacted}
+        </li>
+      ))}
+    </ul>
+  );
+}

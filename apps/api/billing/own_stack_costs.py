@@ -11,7 +11,8 @@ Neither is a price a call is metered at. `unit_cost_paid` comes only from the ra
 attests for the rung's minute (`engine_minutes`), plus our model's tokens and, on Studio,
 Cartesia's characters, each at its own attested price (hard rule 7).
 
-Every figure is VENDOR-PUBLISHED and was read on its vendor's page on `READ_ON`.
+Every constant is VENDOR-PUBLISHED and was read on its vendor's page on `READ_ON`. Pipecat Cloud
+publishes no figure in its docs, so its minutes are console inputs an operator attests.
 """
 
 from __future__ import annotations
@@ -34,8 +35,10 @@ READ_ON: Final = date(2026, 12, 2)
 #: pricing"). With any one of the three missing Bolna bills that leg at its own rate instead
 #: (`pricing/call-pricing.md`, "BYOK on the basic plan").
 BOLNA_PLATFORM_USD_PER_MIN: Final = Decimal("0.02")
-#: Pipecat Cloud's smallest machine (`agent-1x`) while a call is on it, in dollars a minute.
-PIPECAT_CLOUD_USD_PER_MIN: Final = Decimal("0.01")
+#: A warm instance (`min_agents`) is billed as reserved minutes around the clock: "`--min-agents 1`
+#: accrues 1,440 reserved minutes a day" (`own-loop-findings/2026-12-11/pipecat-docs/
+#: pipecat-cloud/fundamentals/scaling.md:292`). Its price per minute is attested, never a constant.
+RESERVED_MINUTES_PER_INSTANCE_DAY: Final = 1440
 #: Plivo's Indian line, inbound and outbound alike, audio streaming included, in 30-second steps:
 #: ₹0.376 a minute on our India-region account's own pricing page (console, Billing > Plans &
 #: pricing > Pricing, read 11 Dec 2026), which the plan card rounds to ₹0.19 per 30 seconds.
@@ -67,23 +70,61 @@ class MinutePart:
     note: str | None = None
 
 
-def _platform(engine: str, usd_inr: Decimal) -> MinutePart:
+def _platform(engine: str, inputs: FloorInputs) -> MinutePart | None:
     if engine == "bolna":
         return MinutePart(
             label="Bolna's platform fee",
             published="$0.02 a minute",
-            inr_per_min=BOLNA_PLATFORM_USD_PER_MIN * usd_inr,
+            inr_per_min=BOLNA_PLATFORM_USD_PER_MIN * inputs.usd_inr,
             source="https://www.bolna.ai/docs/frequently-asked-questions",
             note="Only while Sarvam, Gemini and Cartesia all run on our keys. Wallet top-ups in "
             "rupees carry 18% GST.",
         )
-    return MinutePart(
-        label="Running the call loop",
-        published="$0.01 a minute on Pipecat Cloud",
-        inr_per_min=PIPECAT_CLOUD_USD_PER_MIN * usd_inr,
-        source="https://www.daily.co/pricing/pipecat-cloud/",
-        note="On our own server this is the server's monthly bill divided by the month's minutes.",
+    return _loop_hosting(inputs)
+
+
+_PCC_PRICING: Final = "https://www.daily.co/pricing/pipecat-cloud/"
+
+
+def _loop_hosting(inputs: FloorInputs) -> MinutePart | None:
+    """Where the loop runs is a console setting. On our own server the server is a monthly
+    bill, not a price per minute, so the minute has no hosting part. On Pipecat Cloud it is the
+    operator's attested session minute (`cost_attestations.LOOP_SESSION_SUBJECT`): their docs
+    only link to a pricing page (`pipecat-cloud/fundamentals/active-sessions.md:26`), so nothing
+    here is a constant, and an unattested figure is left out of the floor and named
+    (`FloorInputs.unattested`). Warm instances are a daily cost, not a call's, and the ops
+    Pipecat Cloud panel shows it."""
+    if not inputs.loop_hosted:
+        return None
+    active = inputs.loop_session_usd_min
+    warm = (
+        f"Warm instances are billed besides: {RESERVED_MINUTES_PER_INSTANCE_DAY:,} reserved "
+        "minutes a day each, on the Pipecat Cloud panel."
     )
+    if active is None:
+        return MinutePart(
+            label="Running the call loop on Pipecat Cloud",
+            published="Not attested",
+            inr_per_min=Decimal(0),
+            source=_PCC_PRICING,
+            note="Attest the minute with a call on it below; until then this floor leaves it "
+            f"out. {warm}",
+        )
+    return MinutePart(
+        label="Running the call loop on Pipecat Cloud",
+        published=f"${active} a minute with a call on it (attested)",
+        inr_per_min=active * inputs.usd_inr,
+        source=_PCC_PRICING,
+        note=warm,
+    )
+
+
+def warm_usd_per_day(min_agents: int, usd_per_warm_min: Decimal | None) -> Decimal | None:
+    """What `min_agents` warm instances cost a day on Pipecat Cloud, or None while the warm
+    minute is not attested. EXACT."""
+    if usd_per_warm_min is None:
+        return None
+    return usd_per_warm_min * RESERVED_MINUTES_PER_INSTANCE_DAY * max(min_agents, 0)
 
 
 def _line(carrier: str) -> MinutePart:
@@ -135,10 +176,11 @@ def carrier_parts(engine: str) -> tuple[MinutePart, ...]:
     return (_line(_carrier_of(engine)),)
 
 
-def shared_parts(engine: str, *, usd_inr: Decimal) -> tuple[MinutePart, ...]:
+def shared_parts(engine: str, *, inputs: FloorInputs) -> tuple[MinutePart, ...]:
     """The parts both rungs pay on `engine`: the fee or hosting, the line and the hearing."""
     line = _line(_carrier_of(engine))
-    return (_platform(engine, usd_inr), line, _hearing())
+    hosting = _platform(engine, inputs)
+    return (*(() if hosting is None else (hosting,)), line, _hearing())
 
 
 def minute_parts(
@@ -146,7 +188,7 @@ def minute_parts(
 ) -> tuple[MinutePart, ...]:
     """What the attested minute of one rung has to cover. Clear's holds Sarvam's voice; Studio's
     does not, because Cartesia is metered by the character it speaks."""
-    shared = shared_parts(engine, usd_inr=inputs.usd_inr)
+    shared = shared_parts(engine, inputs=inputs)
     if not clear:
         return shared
     if clear_model is None:
@@ -162,9 +204,9 @@ def parts_total(parts: tuple[MinutePart, ...]) -> Decimal:
 
 __all__ = [
     "BOLNA_PLATFORM_USD_PER_MIN",
-    "PIPECAT_CLOUD_USD_PER_MIN",
     "PLIVO_LINE_INR_PER_MIN",
     "READ_ON",
+    "RESERVED_MINUTES_PER_INSTANCE_DAY",
     "SARVAM_HEARING_INR_PER_MIN",
     "SARVAM_SPEECH_INR_PER_KCHAR",
     "MinutePart",
@@ -172,4 +214,5 @@ __all__ = [
     "minute_parts",
     "parts_total",
     "shared_parts",
+    "warm_usd_per_day",
 ]

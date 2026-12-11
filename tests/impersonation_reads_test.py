@@ -46,6 +46,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/engine-setup/{engine}/carrier-balance": "our own phone carrier account's balance",
     "/v1/ops/carrier-recordings": "recordings our phone carrier holds, across clients",
     "/v1/ops/carrier-recordings/{recording_id}": "one of those, opened before deleting it",
+    "/v1/ops/pipecat-cloud": "our own call loop's hosting, which serves every client",
+    "/v1/ops/pipecat-cloud/account": "our own Pipecat Cloud organisation",
+    "/v1/ops/pipecat-cloud/logs": "our call loop's log lines, across clients' calls",
+    "/v1/ops/pipecat-cloud/sessions/{session_id}": "one session of our call loop",
     # Phone companies' complaints about client calls (TRAI's UCC process). A client's own
     # complaints are GET /v1/call-complaints, leads:read.
     "/v1/admin/call-complaints": "every client's call complaints, proof owed first",

@@ -285,6 +285,11 @@ _NOT_A_PER_TENANT_READ: dict[str, str] = {
         "one side of one pair, spoken from our own sentences on our own key; the trial row "
         "is a platform table's and names no client"
     ),
+    # Our call loop's hosting: a session there carries no number, transcript or client id.
+    "GET /v1/ops/pipecat-cloud/sessions/{session_id}": (
+        "one session's start, end and machine figures at our hosting vendor, read from its API; "
+        "it names no client and holds none of a call's content"
+    ),
 }
 
 

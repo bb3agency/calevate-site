@@ -14,6 +14,7 @@ import { EngineHealthPanel } from "./EngineHealthPanel";
 import { LoadShedPanel } from "./LoadShedPanel";
 import { OutboundHaltPanel } from "./OutboundHaltPanel";
 import { OpsStatusStrip } from "./OpsStatusStrip";
+import { PipecatCloudPanel } from "./PipecatCloudPanel";
 import { OutboxReplayPanel } from "./OutboxReplayPanel";
 import { TmRegistrationPanel } from "./TmRegistrationPanel";
 import { UnknownStatePanel } from "./UnknownStatePanel";
@@ -312,6 +313,11 @@ export function OpsSurface() {
       {/* Recordings the phone company holds, which we never ask it to make (WP5). */}
       <div id="carrier-recordings" className="scroll-mt-4">
         <CarrierRecordingsPanel access={mayRecover} />
+      </div>
+
+      {/* Our call loop on Pipecat Cloud: instances, calls, secret set, logs. */}
+      <div id="pipecat-cloud" className="scroll-mt-4">
+        <PipecatCloudPanel access={mayRecover} />
       </div>
 
       {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on

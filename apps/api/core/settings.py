@@ -952,6 +952,8 @@ def own_key_engine_missing(cfg: Settings) -> list[str]:
     wanted = ["sarvam_voice_api_key", "gemini_api_key"]
     if cfg.engine == "pipecat":
         wanted += ["voice_worker_stream_url", "voice_worker_api_token", *_CARRIER_KEYS[cfg.carrier]]
+        if cfg.voice_worker_runs_on == "pipecat_cloud":
+            wanted.append("voice_worker_service_host")
     return [name for name in wanted if not str(getattr(cfg, name) or "").strip()]
 
 

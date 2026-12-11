@@ -1133,6 +1133,35 @@ The steps for both are in `runbooks/voice-worker.md`.
   calls"): after the first busy day look at the answer times, and move the loop to a server of its own
   or to Pipecat Cloud if they grow. Both are a change of address in the console.
 
+### 4f. The call loop on Pipecat Cloud
+
+The same loop, one call per instance, in Pipecat Cloud's Mumbai region (`ap-south`, arm64). Chosen
+by the console setting "Where the call loop runs" (`VOICE_WORKER_RUNS_ON`): `own_server` (default)
+sends nothing to Pipecat Cloud; `pipecat_cloud` uses everything below. Steps:
+`runbooks/voice-worker.md`, "Start it on Pipecat Cloud"; gates P-1..P-11 in `docs/OPERATIONS.md`.
+
+- **Image**: the `cloud` stage of `apps/voice-worker/Dockerfile`, on
+  `dailyco/pipecat-base:0.4.5-py3.12` pinned by digest. It sets `PCC_WITHHOLD_CONTENT=true` and
+  `PIPECAT_LOG_LEVEL=INFO`, so no transcript, tool argument or error text is published to Pipecat
+  Cloud. Built and deployed by `pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml`;
+  `scripts/vps-deploy.sh` does not deploy it.
+- **Calls**: Plivo streams to the generic endpoint
+  `wss://ap-south.api.pipecat.daily.co/ws/generic/<agent>.<organization>?body=<base64 JSON>` with our
+  signed claim in `body`; the loop reads Plivo's messages itself. Exotel uses
+  `/ws/exotel?serviceHost=` as Pipecat Cloud's guide gives it.
+- **What our API does there** (`apps/api/engine/pipecat_cloud.py`, private API key
+  `PIPECAT_CLOUD_PRIVATE_KEY`, held in Secrets like every vendor key): reads the agent and its active
+  sessions for the dial gate every ten seconds; the ops page (Ops > Pipecat Cloud) shows the agent,
+  calls, secret set and logs, and sets instances, stops a session, makes `ap-south` the default
+  region, creates the agent from a cloud build and syncs the loop's secret. Every write is
+  step-up confirmed and audited.
+- **Secret**: the set `calevate-voice-worker-secrets` (`PIPECAT_CLOUD_ENV_SET`) holds
+  `WORKER_API_BASE_URL` (from `ENGINE_ACTIONS_BASE_URL`) and `WORKER_API_TOKEN`. A new
+  `voice_worker_api_token` is written there and the loop redeployed (`push_pipecat_cloud_secrets`).
+- **Cost**: a minute with a call on it and a warm minute, each attested in Per-minute rates
+  (`pipecat_cloud_session_usd_min`, `pipecat_cloud_warm_usd_min`); their docs publish no figure.
+  Each warm instance is 1,440 warm minutes a day.
+
 ## 5. nginx + TLS + Cloudflare (raghava config, four adaptations)
 
 Reuse: `client.conf.template` structure (envsubst placeholders), per-route
@@ -1987,6 +2016,8 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 | `CARRIER` | api, workers | ops console (**Phone carrier for new numbers**), default `plivo` | The carrier our own loop searches and rents NEW numbers on: `plivo` (production, D-1125) or `exotel`. A number held stays on the carrier its handle names (`pipecat:plivo:…`, D-1112). |
 | `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` | api, workers | Plivo's console home page; the ID in Platform configuration, the token in Credentials and keys after **Test with the vendor** (`runbooks/carriers.md`, Plivo) | Our loop's numbers, dials and hand-overs on Plivo; with Bolna connected to the same account, also what ends a connected Bolna call and forwards a held line. |
 | `VOICE_WORKER_STREAM_URL` / `VOICE_WORKER_SERVICE_HOST` | api, workers | ops console (**Address of our call loop**, **Pipecat Cloud name**) | Where a call's audio is streamed: `wss://voice.<ROOT_DOMAIN>` on our own server (§4e), or Pipecat Cloud's `wss://ap-south.api.pipecat.daily.co` with our deployment's name. Read when a call is answered, so a change moves the next call. |
+| `VOICE_WORKER_RUNS_ON` / `PIPECAT_CLOUD_ENV_SET` | api, workers | ops console (**Where the call loop runs**, **Pipecat Cloud secret set of the call loop**) | `own_server` or `pipecat_cloud` (§4f); the secret set the loop on Pipecat Cloud reads. |
+| `PIPECAT_CLOUD_PRIVATE_KEY` | api, workers | ops console Secrets | Pipecat Cloud's private API key, for the routes in §4f. Unset: the loop still takes calls, but its capacity is unread and the ops page is empty. |
 | `VOICE_WORKER_API_TOKEN` | api, workers | ops console (**Make one**), and the same value as the loop's `WORKER_API_TOKEN` (`runbooks/voice-worker.md`) | The secret the loop presents to our API and the key its one-call tokens are signed with. |
 | `BOLNA_API_KEY` | api, workers | Bolna's console, Settings → Developers, saved in our ops console after **Test with the vendor** | Absent, the Bolna engine reports itself unconfigured and cannot be switched to. The speech, model and voice keys Bolna holds for us (`SARVAM_VOICE_API_KEY`, `GEMINI_API_KEY`, `CARTESIA_API_KEY`) are saved in our console too; we put them into Bolna and an hourly check puts back any that are missing (`apps/workers/bolna_keys.py`). |
 | `BOLNA_WEBHOOK_SOURCE_IPS` | voice-runtime | ops console, default Bolna's published sending addresses | Bolna does not sign a delivery, so these addresses and the secret in the webhook address are what prove one, as a hint; the worker reads the call back by id (`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`). |

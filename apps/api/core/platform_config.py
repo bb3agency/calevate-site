@@ -406,9 +406,15 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # copy in its environment, so a new value here must be put there too.
     "voice_worker_api_token": AppliesRule(
         OPERATOR_STEP,
-        "our call loop holds the same secret. Put the new value in the loop's WORKER_API_TOKEN "
-        "and restart it, or its calls are refused.",
+        "our call loop holds the same secret. On our own server put the new value in the loop's "
+        "WORKER_API_TOKEN and restart it, or its calls are refused; on Pipecat Cloud it is put "
+        "in the loop's secret set and the loop redeployed for you.",
     ),
+    # Read per stream address, loop reading and Pipecat Cloud request
+    # (`reliability/call_claims.stream_address`, `engine/loop_health`, `engine/pipecat_cloud`).
+    "voice_worker_runs_on": AppliesRule(LIVE),
+    "pipecat_cloud_private_key": AppliesRule(LIVE),
+    "pipecat_cloud_env_set": AppliesRule(LIVE),
     "bolna_api_key": AppliesRule(LIVE),
     # On Bolna these are written into each agent at publish; our own loop is handed them when a
     # call opens, so there the next call has them.

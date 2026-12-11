@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
@@ -394,7 +395,17 @@ def test_the_floors_are_the_published_parts_plus_our_model() -> None:
     )
     # Bolna: $0.02 at 95 + line 0.376 + hearing 0.49 + 540 characters at 2.00 a thousand.
     assert bolna == (Decimal("3.846") + model).quantize(Decimal("0.0001"))
-    assert bolna - loop == Decimal("0.9500")
+    # On our own server the loop's minute has no hosting part: the server is a monthly bill.
+    assert bolna - loop == Decimal("1.9000")
+    # On Pipecat Cloud it is the operator's attested minute with a call on it.
+    hosted = cost_floor_inr_per_min(
+        "clear",
+        engine="pipecat",
+        own_model=MODEL,
+        own_model_prompt_tokens=4000,
+        inputs=replace(inputs, loop_hosted=True, loop_session_usd_min=Decimal("0.01")),
+    )
+    assert bolna - hosted == Decimal("0.9500")
 
 
 @pytest.mark.parametrize("engine", OWN_KEY)

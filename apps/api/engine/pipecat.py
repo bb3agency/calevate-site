@@ -172,7 +172,9 @@ _LOOP_KEYS: Final = (
 def needed_keys() -> tuple[str, ...]:
     """The settings a call on our own loop cannot run without, for the carrier new numbers are
     bought on."""
-    return (*_LOOP_KEYS, *_CARRIER_KEYS[get_settings().carrier])
+    cfg = get_settings()
+    hosted = ("voice_worker_service_host",) if cfg.voice_worker_runs_on == "pipecat_cloud" else ()
+    return (*_LOOP_KEYS, *hosted, *_CARRIER_KEYS[cfg.carrier])
 
 
 class _CredentialKeys:
