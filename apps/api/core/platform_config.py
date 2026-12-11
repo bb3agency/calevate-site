@@ -368,6 +368,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "carrier": AppliesRule(LIVE),
     "plivo_auth_id": AppliesRule(LIVE),
     "plivo_auth_token": AppliesRule(LIVE),
+    # Read per Plivo dial (`engine/dial_pace`).
+    "plivo_calls_per_second": AppliesRule(LIVE),
     "exotel_account_sid": AppliesRule(LIVE),
     "exotel_api_key": AppliesRule(LIVE),
     "exotel_api_token": AppliesRule(LIVE),

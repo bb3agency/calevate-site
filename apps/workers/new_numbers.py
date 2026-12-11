@@ -222,7 +222,7 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
             due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
         for account, before in due:
             try:
-                state = await check_papers(tenant_id, account=account)
+                state = await check_papers(tenant_id, account=account, keep_suspension=True)
             except ProblemError as exc:
                 failed += 1
                 log.warning(
@@ -232,6 +232,21 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
                 continue
             read += 1
             if state is None or state.status == before:
+                continue
+            if before == "suspended":
+                # Not recorded (`keep_suspension`): the business stays held until an operator
+                # clears it.
+                alert(
+                    "CORE_LOGIC",
+                    "number_application_suspension_lifted",
+                    detail=(
+                        "the phone company no longer lists a client's business documents as "
+                        "suspended, but its outbound calls stay held. Once its complaints are "
+                        "answered, press Check on its New numbers page to let it call again."
+                    ),
+                    tenant_id=str(tenant_id),
+                    account=str(account),
+                )
                 continue
             moved += 1
             if state.status in _TURNED_DOWN:

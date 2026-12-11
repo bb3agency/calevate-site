@@ -1113,6 +1113,34 @@ async def test_a_decided_application_is_read_again_a_day_later(
     assert journey.application is not None and journey.application.status == "suspended"
 
 
+async def test_a_suspension_is_lifted_by_an_operator_and_never_by_the_daily_reading(
+    account: Account, engines: dict[str, NamedEngine], plivo: PlivoAccount
+) -> None:
+    """A suspension holds the business's calls out (`engine/carrier_refusals`)."""
+    from apps.api.core.alerting import alert_scope
+
+    await _old_only(account)
+    await _verify(account)
+    async with _http(await _headers()) as ops:
+        await _send(ops, account)
+        plivo.decide("suspended")
+        await ops.post(f"{BOARD}/{account.tenant_id}/application/check")
+        plivo.decide("accepted")
+        async with tenant_session(account.tenant_id) as session:
+            await session.execute(
+                text("UPDATE number_applications SET checked_at = :at"),
+                {"at": datetime.now(UTC) - timedelta(hours=21)},
+            )
+        with alert_scope() as raised:
+            await jobs.check_number_applications({})
+        assert "number_application_suspension_lifted" in raised
+        journey = await _journey(account)
+        assert journey.application is not None and journey.application.status == "suspended"
+        await ops.post(f"{BOARD}/{account.tenant_id}/application/check")
+    journey = await _journey(account)
+    assert journey.application is not None and journey.application.status == "accepted"
+
+
 async def test_plivo_links_a_number_only_under_an_accepted_application(
     plivo: PlivoAccount,
 ) -> None:

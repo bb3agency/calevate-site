@@ -179,6 +179,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Call recordings will be lost within a week unless saved",
         "The clients whose calls are listed: those calls have no copy of their recording.",
     ),
+    "carrier_number_papers_suspended": _s(
+        "A client's calls out were stopped after complaints",
+        "That client's calls out on its own numbers are held until we clear them.",
+    ),
     "engine_dial_setup_refused": _s(
         "Calls can't be placed",
         "Every call through the refused agent or number fails, test calls included, until the "

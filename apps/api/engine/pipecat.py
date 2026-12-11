@@ -77,10 +77,16 @@ from apps.api.engine.capabilities import (
     require_capability,
     require_speech_leg,
 )
+from apps.api.engine.carrier_refusals import (
+    SETUP_REFUSAL_CODES,
+    note_setup_refusal,
+    papers_hold,
+)
 from apps.api.engine.carriers import (
     Carrier,
     carrier,
     carriers_holding_numbers,
+    lines_were_full,
     number_at,
     number_handle,
 )
@@ -487,6 +493,9 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         tts_characters=report.spend.spoken_characters if report else None,
         billing=ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
+        not_placed_reason="lines_full"
+        if status == "failed" and lines_were_full(call.get("carrier"), call.get("cause"))
+        else None,
         engine=records.ENGINE,
     )
 
@@ -679,6 +688,8 @@ class PipecatEngine:
         tenant_id = UUID(agent.config.tenant_id)
         line = await _line_of_caller_id(tenant_id, ctx.from_e164)
         self._ready_to_dial(agent.config, line)
+        if line.name == "plivo" and (held := await papers_hold(tenant_id, ctx.from_e164)):
+            raise held
         opening = fill_spoken_line(
             ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
         )
@@ -743,6 +754,7 @@ class PipecatEngine:
         except ProblemError as exc:
             if _nobody_rung(exc):
                 await _close_unplaced(tenant_id, call_id)
+            await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=ctx.from_e164)
             # Otherwise the phone may be ringing: its callbacks carry our id, and the settle
             # sweep asks the phone company about a call nothing was heard of.
             raise
@@ -1012,11 +1024,16 @@ def _nobody_rung(exc: ProblemError) -> bool:
     """Did the phone company refuse the dial, or never receive it?"""
     if isinstance(exc, EngineRejectedError):
         return exc.request_refused
-    return request_never_sent(exc) or exc.code in (
-        "engine_rate_limited",
-        "carrier_lines_busy",
-        "carrier_not_configured",
-        "voice_worker_not_configured",
+    return (
+        request_never_sent(exc)
+        or exc.code
+        in (
+            "engine_rate_limited",
+            "carrier_lines_busy",
+            "carrier_not_configured",
+            "voice_worker_not_configured",
+        )
+        or exc.code in SETUP_REFUSAL_CODES
     )
 
 

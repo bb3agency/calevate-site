@@ -533,6 +533,9 @@ class Settings(BaseSettings):
     carrier: Literal["plivo", "exotel"] = "plivo"
     plivo_auth_id: str | None = Field(default=None, max_length=64)
     plivo_auth_token: str | None = Field(default=None, max_length=128)
+    #: Calls a second our dials on Plivo are spaced to (`engine/dial_pace`): the account's plan
+    #: CPS, 2 by default on an India Professional account. Above it Plivo queues the dial.
+    plivo_calls_per_second: int = Field(default=2, ge=1, le=100)
     exotel_account_sid: str | None = Field(default=None, max_length=64)
     exotel_api_key: str | None = Field(default=None, max_length=128)
     exotel_api_token: str | None = Field(default=None, max_length=128)
