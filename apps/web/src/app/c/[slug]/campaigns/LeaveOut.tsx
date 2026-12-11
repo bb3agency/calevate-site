@@ -188,7 +188,17 @@ function Landlines({
     errorDisplay: "inline",
     successToast: (out) => (out.left_out === 1 ? "1 landline left out" : `${formatCount(out.left_out)} landlines left out`),
   });
-  const landlines = count.data?.landlines ?? 0;
+  // Nothing is drawn while the count is read: the row exists only for a list with landlines,
+  // so a placeholder would flash on every campaign that has none.
+  if (count.isPending) return null;
+  if (count.isError) {
+    return (
+      <div className="mb-4 border-b border-line pb-4">
+        <ProblemNotice error={count.error} onRetry={() => count.refetch()} />
+      </div>
+    );
+  }
+  const landlines = count.data.landlines;
   if (landlines === 0) return null;
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">

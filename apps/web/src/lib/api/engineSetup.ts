@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
 import { ENGINE_SWITCH_QUERY_KEY, SWITCH_PREVIEW_QUERY_KEY, type EngineName } from "./engineSwitch";
+import { untilRefused } from "./queryRetry";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
@@ -116,7 +117,7 @@ export function useCarrierBalance(engine: EngineName): UseQueryResult<CarrierBal
   return useQuery({
     queryKey: ["admin", "ops", "engine-switch", "setup", engine, "carrier-balance"],
     queryFn: () => apiRequest<CarrierBalance>(adminSession(), setupPath(engine, "carrier-balance")),
-    refetchInterval: 60_000,
+    refetchInterval: untilRefused(60_000),
   });
 }
 
