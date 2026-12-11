@@ -110,6 +110,8 @@ class Application:
     note: str | None
     sent_at: datetime
     checked_at: datetime | None
+    #: The client's own sub-account the application was filed for (D-1126); None: the account.
+    account_ref: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,8 +194,8 @@ _TASK_SQL: Final = (
     "callers_told_at FROM new_number_tasks WHERE tenant_id = :tid"
 )
 _APPLICATION_SQL: Final = (
-    "SELECT account, status, vendor_ref, filed_by, attempt, note, sent_at, checked_at "
-    "FROM number_applications WHERE tenant_id = :tid AND account = :account"
+    "SELECT account, status, vendor_ref, filed_by, attempt, note, sent_at, checked_at, "
+    "carrier_account_ref FROM number_applications WHERE tenant_id = :tid AND account = :account"
 )
 #: A client rents one or two.
 MAX_NUMBERS: Final = 100
@@ -237,6 +239,7 @@ async def read_application(
         note=row[5],
         sent_at=row[6],
         checked_at=row[7],
+        account_ref=row[8],
     )
 
 

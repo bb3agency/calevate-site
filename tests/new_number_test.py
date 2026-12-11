@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.api.billing import number_rental
 from apps.api.billing.number_rental import covered_by_old_number, invoice_number_rental
@@ -57,7 +58,8 @@ from tests.engine_switch_test import Account, NamedEngine, _number_on, _select
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _hold
-from tests.number_papers_fakes import PLIVO_AUTH, BolnaCompliance, PlivoAccount
+from tests.number_papers_fakes import PLIVO_AUTH, BolnaCompliance, PlivoAccount, parts
+from tests.plivo_subaccount_fakes import SubaccountRoutes
 
 pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
 
@@ -70,10 +72,52 @@ def _http(headers: dict[str, str] | None = None) -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
 
 
+class PlivoWithSubaccounts(SubaccountRoutes, PlivoAccount):
+    """Our Plivo account as a reseller's (D-1126): each client's papers filed for, and its
+    numbers bought into, its own sub-account."""
+
+    def __init__(self) -> None:
+        PlivoAccount.__init__(self)
+        self._init_subaccounts()
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix(f"/v1/Account/{PLIVO_AUTH}")
+        if (routed := self.route(request, path)) is not None:
+            return routed
+        posted = request.method == "POST"
+        if posted and path == "/PhoneNumber/Compliance/":
+            owner = json.loads(parts(request)["data"][1]).get("subaccount")
+            if owner is not None and owner not in self.subaccounts:
+                return httpx.Response(
+                    404, json={"error": f"There is no subaccount with auth_id {owner}"}
+                )
+            before = set(self.applications)
+            answered = PlivoAccount.answer(self, request)
+            for ref in set(self.applications) - before:
+                self.applications[ref]["subaccount"] = owner
+            return answered
+        if posted and path == "/PhoneNumber/Compliance/Link/":
+            for wanted in json.loads(request.content)["numbers"]:
+                number = wanted["number"].removeprefix("+")
+                refused = self.link_refusal(number, wanted["compliance_application_id"])
+                if refused is not None:
+                    report = [{"number": wanted["number"], "status": "failed", "remarks": refused}]
+                    return httpx.Response(200, json={"total_count": 1, "report": report})
+        elif posted and path.startswith("/PhoneNumber/") and "Compliance" not in path:
+            number, body = path.split("/")[2], json.loads(request.content)
+            if (refused := self.rent_into(number, body)) is not None:
+                return refused
+            answered = PlivoAccount.answer(self, request)
+            if answered.status_code == 201:
+                self.placed(number, body)
+            return answered
+        return PlivoAccount.answer(self, request)
+
+
 @pytest.fixture
 def plivo(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Our Plivo account, and a certificate store in memory."""
-    there = PlivoAccount()
+    there = PlivoWithSubaccounts()
     monkeypatch.setattr(get_settings(), "plivo_auth_id", PLIVO_AUTH)
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "token")
     monkeypatch.setattr(get_settings(), "carrier", "plivo")

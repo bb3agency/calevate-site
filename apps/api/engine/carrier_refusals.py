@@ -125,6 +125,51 @@ def plivo_dial_refusal(status: int, envelope: dict[str, Any] | None) -> ProblemE
     return None
 
 
+#: A client's papers or number refused for belonging to another sub-account (D-1126). Plivo's
+#: sentences (`https://www.plivo.com/docs/numbers/compliance.md`, Error Handling;
+#: `numbers/account-phone-numbers.md`, Update errors; `numbers/phone-numbers.md`, Buy errors;
+#: read 11 Dec 2026), matched lower-cased, most specific first.
+PAPERS_OTHER_ACCOUNT: Final = "carrier_papers_other_account"
+NUMBER_TIED_TO_ACCOUNT: Final = "carrier_number_tied_to_account"
+ACCOUNT_MISSING: Final = "carrier_account_missing"
+_PLIVO_ACCOUNT_PHRASES: Final[tuple[tuple[str, str], ...]] = (
+    ("which was filed for its sub-account", NUMBER_TIED_TO_ACCOUNT),
+    ("was filed for another sub-account", PAPERS_OTHER_ACCOUNT),
+    ("there is no subaccount with auth_id", ACCOUNT_MISSING),
+)
+#: Operator-realm words: these are raised on the console's number and papers routes only. No
+#: number, no client name, no vendor (they may still reach a client through Pip).
+_ACCOUNT_WORDS: Final[dict[str, tuple[str, str]]] = {
+    PAPERS_OTHER_ACCOUNT: (
+        "These papers belong to another business's account at the phone company, so they "
+        "cannot be used for this number. Nothing was changed.",
+        "Use this client's own papers from its New numbers page.",
+    ),
+    NUMBER_TIED_TO_ACCOUNT: (
+        "This number is tied to another business's papers at the phone company and cannot "
+        "move. Nothing was changed.",
+        "Keep it with that business, or release it and rent another for this one.",
+    ),
+    ACCOUNT_MISSING: (
+        "This business's own account at the phone company is gone. Nothing was filed or bought.",
+        "Check the client's phone-company account on its New numbers page (runbook: carriers).",
+    ),
+}
+
+
+def plivo_papers_refusal(status: int, envelope: dict[str, Any] | None) -> ProblemError | None:
+    """`vendor_http.RefusalReader` for buying, moving and filing for a client's sub-account."""
+    said = envelope.get("error") if envelope is not None else None
+    if status not in (400, 404) or not isinstance(said, str):
+        return None
+    words = said.lower()
+    for phrase, code in _PLIVO_ACCOUNT_PHRASES:
+        if phrase in words:
+            detail, remediation = _ACCOUNT_WORDS[code]
+            return ProblemError.business_rule(code, detail, remediation=remediation)
+    return None
+
+
 _OWN_NUMBER_SQL: Final = (
     "SELECT EXISTS (SELECT 1 FROM phone_numbers WHERE e164 = :e AND released_at IS NULL)"
 )
@@ -190,12 +235,16 @@ async def papers_hold(tenant_id: UUID, caller_id: str) -> ProblemError | None:
 
 
 __all__ = [
+    "ACCOUNT_MISSING",
     "NUMBER_NOT_ON_ACCOUNT",
     "NUMBER_PAPERS_NOT_ACCEPTED",
     "NUMBER_PAPERS_SUSPENDED",
+    "NUMBER_TIED_TO_ACCOUNT",
+    "PAPERS_OTHER_ACCOUNT",
     "SETUP_REFUSAL_CODES",
     "note_setup_refusal",
     "papers_hold",
     "plivo_dial_refusal",
+    "plivo_papers_refusal",
     "setup_refusal",
 ]

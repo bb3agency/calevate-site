@@ -38,6 +38,8 @@ from calevate_shared.engine import NumberApplication
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+from apps.api.engine.carrier_refusals import plivo_papers_refusal
+from apps.api.engine.plivo_subaccounts import subaccount_of
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.call_claims import callback_address
 
@@ -146,22 +148,34 @@ class NumberPapers(Protocol):
 
     async def wanted(self) -> Sequence[WantedPaper]: ...
 
-    async def find(self, business: BusinessPapers, *, marker: str) -> PapersState | None:
+    # `account_ref` on each: the business's own sub-account at the account (D-1126), which its
+    # application is filed for and read from; None for the account itself. An account without
+    # sub-accounts ignores it.
+
+    async def find(
+        self, business: BusinessPapers, *, marker: str, account_ref: str | None = None
+    ) -> PapersState | None:
         """An application of this business already there, so a lost answer is never sent twice."""
         ...
 
     async def send(
-        self, business: BusinessPapers, *, marker: str, rejected_ref: str | None
+        self,
+        business: BusinessPapers,
+        *,
+        marker: str,
+        rejected_ref: str | None,
+        account_ref: str | None = None,
     ) -> PapersState:
         """File it, or file it again over one that was rejected."""
         ...
 
-    async def read(self, ref: str) -> PapersState | None:
+    async def read(self, ref: str, *, account_ref: str | None = None) -> PapersState | None:
         """None when the account holds no such application any more."""
         ...
 
-    async def link(self, e164: str, ref: str) -> None:
-        """Put a number the account already holds under this business's application."""
+    async def link(self, e164: str, ref: str, *, account_ref: str | None = None) -> None:
+        """Put a number the account already holds under this business's application, moving it
+        into the business's sub-account first where it is elsewhere."""
         ...
 
 
@@ -211,6 +225,8 @@ def _state(row: dict[str, Any], id_key: str) -> PapersState:
 
 
 Request = Callable[..., Awaitable[dict[str, Any]]]
+#: Moves a number the main account holds into a sub-account (`PlivoCarrier.move_into`).
+Move = Callable[[str, str], Awaitable[None]]
 
 
 def _plivo_callback(marker: str) -> dict[str, str]:
@@ -229,14 +245,21 @@ def _plivo_callback(marker: str) -> dict[str, str]:
     return {"callback_url": url, "callback_method": "POST"}
 
 
+def _filed_for(account_ref: str | None) -> dict[str, str]:
+    """Get and List take `subaccount`: an Auth ID reads only what was filed for it. Left out for
+    one filed on the main account, where an empty value would hide one filed before D-1126."""
+    return {"subaccount": account_ref} if account_ref else {}
+
+
 class PlivoPapers:
     account: PapersAccount = "plivo"
     matches_business: bool = False
 
     _PATH: Final = "/PhoneNumber/Compliance/"
 
-    def __init__(self, request: Request) -> None:
+    def __init__(self, request: Request, move: Move | None = None) -> None:
         self._request = request
+        self._move = move
 
     async def _types(self) -> list[tuple[dict[str, Any], CertificateKind]]:
         """The document types it wants a file for, each with the certificate of ours it is."""
@@ -289,7 +312,12 @@ class PlivoPapers:
         return filled
 
     async def send(
-        self, business: BusinessPapers, *, marker: str, rejected_ref: str | None
+        self,
+        business: BusinessPapers,
+        *,
+        marker: str,
+        rejected_ref: str | None,
+        account_ref: str | None = None,
     ) -> PapersState:
         documents: list[dict[str, Any]] = []
         files: dict[str, tuple[str, bytes, str]] = {}
@@ -321,16 +349,24 @@ class PlivoPapers:
                 "country_iso": "IN",
                 "number_type": PLIVO_NUMBER_TYPE,
                 **_plivo_callback(marker),
+                # Filed for the business's own sub-account with our main credentials
+                # (`https://www.plivo.com/docs/numbers/compliance.md`, Create, read 11 Dec 2026).
+                **({"subaccount": account_ref} if account_ref else {}),
             }
             method, path, route = "POST", self._PATH, "/PhoneNumber/Compliance/"
         else:
             # Only a rejected one is corrected, with every file again ("Documents are fully
-            # replaced").
+            # replaced"). `subaccount` "cannot be changed. Leave it out", so it is.
             method, path = "PATCH", f"{self._PATH}{quote(rejected_ref, safe='')}"
             route = "/PhoneNumber/Compliance/{id}"
         try:
             answered = await self._request(
-                method, path, route=route, data={"data": json.dumps(body)}, files=files
+                method,
+                path,
+                route=route,
+                data={"data": json.dumps(body)},
+                files=files,
+                refusal=plivo_papers_refusal,
             )
         except EngineRejectedError as exc:
             raise _not_taken(exc, self.account) from exc
@@ -341,29 +377,44 @@ class PlivoPapers:
             )
         return PapersState(status="submitted", ref=str(ref))
 
-    async def find(self, business: BusinessPapers, *, marker: str) -> PapersState | None:
+    async def find(
+        self, business: BusinessPapers, *, marker: str, account_ref: str | None = None
+    ) -> PapersState | None:
         found = await self._request(
             "GET",
             self._PATH,
             route="/PhoneNumber/Compliance/",
-            params={"alias": marker, "limit": 20},
+            params={"alias": marker, "limit": 20, **_filed_for(account_ref)},
         )
         for row in found.get("compliances") or ():
             if isinstance(row, dict) and row.get("alias") == marker:
                 return _state(row, "compliance_id")
         return None
 
-    async def read(self, ref: str) -> PapersState | None:
+    async def read(self, ref: str, *, account_ref: str | None = None) -> PapersState | None:
         found = await self._request(
             "GET",
             f"{self._PATH}{quote(ref, safe='')}",
             route="/PhoneNumber/Compliance/{id}",
+            params=_filed_for(account_ref),
             absent_is_success=True,
         )
         row = found.get("compliance")
         return _state(row, "compliance_id") if isinstance(row, dict) else None
 
-    async def link(self, e164: str, ref: str) -> None:
+    async def link(self, e164: str, ref: str, *, account_ref: str | None = None) -> None:
+        """An application filed for a sub-account "can be linked only to that subaccount's
+        numbers" (compliance.md, Bulk Link), so a number elsewhere is moved in first."""
+        if account_ref is not None:
+            number = "".join(ch for ch in e164 if ch.isdigit())
+            row = await self._request("GET", f"/Number/{number}/", route="/Number/{number}/")
+            if subaccount_of(row) != account_ref:
+                if self._move is None:
+                    raise _refused(
+                        "This number is not in the client's own account at the phone company.",
+                        "Move it there in the phone company's console, then try again.",
+                    )
+                await self._move(e164, account_ref)
         answered = await self._request(
             "POST",
             f"{self._PATH}Link/",
@@ -421,7 +472,9 @@ class BolnaPapers:
             )
         return first, last, company, gst
 
-    async def find(self, business: BusinessPapers, *, marker: str) -> PapersState | None:
+    async def find(
+        self, business: BusinessPapers, *, marker: str, account_ref: str | None = None
+    ) -> PapersState | None:
         """The business's own application: an accepted one, else the one in review, else a
         rejection, the newest of each."""
         gstin = _gstin(business.gstin)
@@ -441,7 +494,12 @@ class BolnaPapers:
         return _bolna_state(own[0]) if own else None
 
     async def send(
-        self, business: BusinessPapers, *, marker: str, rejected_ref: str | None
+        self,
+        business: BusinessPapers,
+        *,
+        marker: str,
+        rejected_ref: str | None,
+        account_ref: str | None = None,
     ) -> PapersState:
         first, last, company, gst = self._checked(business)
         if rejected_ref is not None:
@@ -473,11 +531,11 @@ class BolnaPapers:
             raise _not_taken(exc, self.account) from exc
         return await self.find(business, marker=marker) or PapersState(status="submitted")
 
-    async def read(self, ref: str) -> PapersState | None:
+    async def read(self, ref: str, *, account_ref: str | None = None) -> PapersState | None:
         found = next((a for a in await self._engine.number_applications() if a.ref == ref), None)
         return _bolna_state(found) if found is not None else None
 
-    async def link(self, e164: str, ref: str) -> None:
+    async def link(self, e164: str, ref: str, *, account_ref: str | None = None) -> None:
         """Bolna documents no way to move a number it already rented to another application."""
 
 
@@ -507,7 +565,7 @@ def number_papers(account: PapersAccount) -> NumberPapers | None:
 
         plivo = carrier("plivo")
         assert isinstance(plivo, PlivoCarrier)
-        return PlivoPapers(plivo.request)
+        return PlivoPapers(plivo.request, plivo.move_into)
     if account == "bolna":
         from apps.api.engine import engine_named
         from apps.api.engine.bolna import BolnaEngine

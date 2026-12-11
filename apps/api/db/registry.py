@@ -306,6 +306,9 @@ TENANT_TABLES = [
     # (D-1117, migration e7b2c9d4f1a6).
     "new_number_tasks",
     "number_applications",
+    # A client business's own sub-account at the phone company (D-1126, migration
+    # f3a8c1d6b742): its id there and its state, never its token.
+    "carrier_accounts",
     # One of our cloned voices, cloned again into a client's own workspace (D-693).
     "engine_voice_clone_copies",
     # This tenant's own compliance application with the telephony carrier (the RESELLER

@@ -162,6 +162,9 @@ from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
 from apps.workers.campaign_improve import campaign_improve
 from apps.workers.campaign_script import draft_campaign_script, draft_line_script
 from apps.workers.campaign_whatsapp_follow_up import write_campaign_whatsapp_follow_up
+from apps.workers.carrier_accounts import CHECK_HOUR_IST as CARRIER_ACCOUNT_HOUR
+from apps.workers.carrier_accounts import CHECK_MINUTE as CARRIER_ACCOUNT_MINUTE
+from apps.workers.carrier_accounts import check_carrier_accounts, create_carrier_account
 from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
 from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
@@ -684,6 +687,9 @@ FUNCTIONS: list[Any] = [
         # D-1055. A partner's referral reward, from the outbox, once the account it referred
         # first pays (`billing/referrals.owe_referral_reward`).
         credit_referral_reward,
+        # D-1126. A paying client's own sub-account at the phone company, from the outbox, once
+        # it first pays (`campaigns/carrier_accounts.owe_carrier_account`).
+        create_carrier_account,
         # Every operator's email when a client asks for more calls at once, from the outbox
         # (`tenancy/call_line_requests.ask_for_more`).
         notify_call_lines_request,
@@ -1768,6 +1774,15 @@ CRON_JOBS = [
         ),
         hour=set(PURGE_HOUR),
         minute=set(PURGE_MINUTE),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1126. Each client's sub-account at the phone company is still there and switched on,
+    # and a closed client's is deleted once nothing is left in it.
+    _cron(
+        traced_job(check_carrier_accounts),
+        walk=fleet_wide("one directory read, then one tenant_session per organization"),
+        hour={CARRIER_ACCOUNT_HOUR},
+        minute={CARRIER_ACCOUNT_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1117. What the phone companies decided about clients' documents. A landline application is

@@ -249,8 +249,9 @@ async def _carrier_signed(request: OpenSession) -> bool:
         log.warning("carrier_signing_unread", extra={"error": exc.code})
     url = f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/plivo"
     url += f"?{signed.query}" if signed.query else ""
-    # V3 is made with the token of the account the call belongs to, Ma-V3 with the main
-    # account's; ours is the main account, which holds every number.
+    # V3 is made with the token of the account the call belongs to, which for a client's number
+    # is its own sub-account's (D-1126) and is never held here; Ma-V3 always with the main
+    # account's, which is ours, so it alone admits every client's call.
     return any(
         signed_by(token, method="GET", url=url, nonce=signed.nonce, presented=presented)
         for token in tokens

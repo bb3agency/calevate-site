@@ -172,6 +172,12 @@ async def buy_number(
                 "Buy an ordinary number for answering incoming calls."
             ),
         )
+    account_ref = None
+    if application_ref is not None and engine.name == "pipecat":
+        # Bought into the sub-account its application was filed for (D-1126).
+        from apps.api.campaigns.new_number_papers import account_for
+
+        account_ref = await account_for(session, tenant_id=tenant_id, engine="pipecat")
     if application_ref is None and country == "IN" and engine.name == "bolna":
         # A buy whose caller named no application (the catalogue's) is made under the
         # client's own, never left for Bolna to pick one of the account's (D-1117).
@@ -214,6 +220,7 @@ async def buy_number(
             provider=provider,
             purpose=purpose,
             application_ref=application_ref,
+            account_ref=account_ref,
         )
     )
     ref = bought.engine_number_ref

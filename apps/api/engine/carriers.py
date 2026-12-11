@@ -47,9 +47,10 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.engine.carrier_refusals import plivo_dial_refusal
+from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_refusal
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
+from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 from apps.api.reliability.call_claims import (
     callback_address,
@@ -571,7 +572,12 @@ class PlivoCarrier:
     async def buy(self, spec: NumberSpec) -> ProvisionedNumber:
         """An Indian number is rented under an accepted business application. Ours always names
         the client's: with none named Plivo takes "the most recent accepted application"
-        (`numbers_phone-numbers.md`, `compliance_application_id`), which is another client's."""
+        (`numbers_phone-numbers.md`, `compliance_application_id`), which is another client's.
+
+        It is bought into the sub-account the application was filed for, answering through that
+        sub-account's own application: "If the application was filed for a subaccount, buy the
+        number for that subaccount" (`https://www.plivo.com/docs/numbers/phone-numbers.md`, Buy,
+        read 11 Dec 2026), with the main credentials this request is always made with."""
         assert spec.e164 is not None
         if spec.country == "IN" and spec.application_ref is None:
             raise application_not_accepted()
@@ -580,17 +586,23 @@ class PlivoCarrier:
             "POST",
             f"/PhoneNumber/{number}/",
             route="/PhoneNumber/{number}/",
+            refusal=plivo_papers_refusal,
             json={
-                "app_id": await self._application(),
+                "app_id": await self._application(spec.account_ref),
                 **(
                     {"compliance_application_id": spec.application_ref}
                     if spec.application_ref
                     else {}
                 ),
+                **({"subaccount": spec.account_ref} if spec.account_ref else {}),
             },
         )
         return ProvisionedNumber(
-            e164=spec.e164, provider="plivo", engine_number_ref=number, engine_owned=True
+            e164=spec.e164,
+            provider="plivo",
+            engine_number_ref=number,
+            engine_owned=True,
+            account_ref=spec.account_ref,
         )
 
     async def release(self, e164: E164, ref: str) -> None:
@@ -600,36 +612,53 @@ class PlivoCarrier:
         )
 
     async def numbers(self) -> Sequence[ProvisionedNumber]:
-        held: list[ProvisionedNumber] = []
-        offset = 0
-        while True:
-            page = await self.request(
-                "GET", "/Number/", route="/Number/", params={"limit": 20, "offset": offset}
-            )
-            rows = [r for r in page.get("objects") or () if isinstance(r, dict)]
-            held.extend(
-                ProvisionedNumber(
+        """Every number on the main account and on each of its sub-accounts. Whether the main
+        account's list includes its sub-accounts' numbers is not stated ("Returns all phone
+        numbers in your account", `numbers/account-phone-numbers.md`), so each sub-account is
+        also asked with the documented `subaccount` filter and a number is listed once."""
+        held: dict[str, ProvisionedNumber] = {}
+        lists: list[str | None] = [None]
+        lists += [found.auth_id for found in await PlivoSubaccounts(self.request).every()]
+        for owner in lists:
+            for row in await self._number_rows(owner):
+                if not row.get("voice_enabled"):
+                    continue
+                ref = _digits(str(row.get("number")))
+                held[ref] = ProvisionedNumber(
                     e164=plus(row.get("number")),
                     provider="plivo",
-                    engine_number_ref=_digits(str(row.get("number"))),
+                    engine_number_ref=ref,
                     monthly_rental_usd=_usd(row.get("monthly_rental_rate")),
                     engine_owned=True,
+                    account_ref=subaccount_of(row) or owner,
                 )
-                for row in rows
-                if row.get("voice_enabled")
-            )
-            offset += len(rows)
+        return list(held.values())
+
+    async def _number_rows(self, subaccount: str | None) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            params: dict[str, Any] = {"limit": 20, "offset": offset}
+            if subaccount is not None:
+                params["subaccount"] = subaccount
+            page = await self.request("GET", "/Number/", route="/Number/", params=params)
+            found = [r for r in page.get("objects") or () if isinstance(r, dict)]
+            rows.extend(found)
+            offset += len(found)
             total = (page.get("meta") or {}).get("total_count")
-            if not rows or not isinstance(total, int) or offset >= total:
-                return held
+            if not found or not isinstance(total, int) or offset >= total:
+                return rows
 
     async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
+        """Point the number at the `calevate-calls` application of the account holding it: a
+        sub-account's application links only that sub-account's numbers."""
         number = _digits(e164)
+        app_id = None
+        if on:
+            _application, owner = await self.number_record(e164)
+            app_id = await self._application(owner)
         await self.request(
-            "POST",
-            f"/Number/{number}/",
-            route="/Number/{number}/",
-            json={"app_id": await self._application() if on else None},
+            "POST", f"/Number/{number}/", route="/Number/{number}/", json={"app_id": app_id}
         )
 
     # --- a number's answering, read and put back (`engine/carrier_hold.py`) ------------------
@@ -641,10 +670,28 @@ class PlivoCarrier:
         """The `application` a number on this account answers through, as Plivo writes it (a URI
         naming the application's id), or None for none. Raises `EngineRejectedError` with
         `object_absent` for a number this account does not hold."""
+        return (await self.number_record(e164))[0]
+
+    async def number_record(self, e164: E164) -> tuple[str | None, str | None]:
+        """`(application, sub-account)` of a number: the second is None on the main account."""
         number = _digits(e164)
         row = await self.request("GET", f"/Number/{number}/", route="/Number/{number}/")
         value = row.get("application")
-        return str(value) if value else None
+        return (str(value) if value else None), subaccount_of(row)
+
+    async def move_into(self, e164: E164, subaccount: str) -> None:
+        """Move a number the main account holds into a client's sub-account, answering through
+        that sub-account's application. Plivo refuses it for a number already linked to another
+        sub-account's application (`numbers/account-phone-numbers.md`, Update, read 11 Dec
+        2026), and that refusal is named (`plivo_papers_refusal`)."""
+        number = _digits(e164)
+        await self.request(
+            "POST",
+            f"/Number/{number}/",
+            route="/Number/{number}/",
+            refusal=plivo_papers_refusal,
+            json={"subaccount": subaccount, "app_id": await self._application(subaccount)},
+        )
 
     async def point_number(self, e164: E164, app_id: str | None) -> None:
         number = _digits(e164)
@@ -652,18 +699,30 @@ class PlivoCarrier:
             "POST", f"/Number/{number}/", route="/Number/{number}/", json={"app_id": app_id}
         )
 
-    async def application_named(self, name: str) -> Mapping[str, Any] | None:
-        page = await self.request(
-            "GET", "/Application/", route="/Application/", params={"app_name": name, "limit": 20}
-        )
+    async def application_named(
+        self, name: str, *, subaccount: str | None = None
+    ) -> Mapping[str, Any] | None:
+        """The application `name` of the main account, or of `subaccount`."""
+        params: dict[str, Any] = {"app_name": name, "limit": 20}
+        if subaccount is not None:
+            params["subaccount"] = subaccount
+        page = await self.request("GET", "/Application/", route="/Application/", params=params)
         for row in page.get("objects") or ():
-            if isinstance(row, dict) and row.get("app_name") == name and row.get("app_id"):
+            if (
+                isinstance(row, dict)
+                and row.get("app_name") == name
+                and row.get("app_id")
+                and subaccount_of(row) == subaccount
+            ):
                 return row
         return None
 
-    async def save_application(self, name: str, *, answer_url: str, app_id: str | None) -> str:
-        """Make the application `name`, or point the one `app_id` names at `answer_url`."""
-        wanted = {"answer_url": answer_url, "answer_method": "POST"}
+    async def save_application(
+        self, name: str, *, answer_url: str, app_id: str | None, subaccount: str | None = None
+    ) -> str:
+        """Make the application `name` (in `subaccount` when given), or point the one `app_id`
+        names at `answer_url`."""
+        wanted: dict[str, Any] = {"answer_url": answer_url, "answer_method": "POST"}
         if app_id is not None:
             await self.request(
                 "POST",
@@ -672,6 +731,8 @@ class PlivoCarrier:
                 json=wanted,
             )
             return app_id
+        if subaccount is not None:
+            wanted["subaccount"] = subaccount
         made = await self.request(
             "POST", "/Application/", route="/Application/", json={"app_name": name, **wanted}
         )
@@ -688,10 +749,12 @@ class PlivoCarrier:
             absent_is_success=True,
         )
 
-    async def _application(self) -> str:
+    async def _application(self, subaccount: str | None = None) -> str:
         """The application whose answer address is ours, its addresses brought up to date: asked
         on every rent and every number pointed at it, so one made before an address was added
-        here is repaired the next time either happens."""
+        here is repaired the next time either happens. One per account: the main account's for
+        our own numbers, and each client sub-account's for its numbers, made in it with
+        `subaccount` (`account/api/application.md`, Create, read 11 Dec 2026)."""
         base = get_settings().webhook_base_url
         wanted = {
             "answer_url": callback_address(base, "plivo", "answer"),
@@ -703,28 +766,26 @@ class PlivoCarrier:
             "fallback_answer_url": callback_address(base, "plivo", "answer-fallback"),
             "fallback_method": "POST",
         }
-        page = await self.request(
-            "GET",
-            "/Application/",
-            route="/Application/",
-            params={"app_name": self._APPLICATION, "limit": 20},
-        )
-        for row in page.get("objects") or ():
-            if isinstance(row, dict) and row.get("app_name") == self._APPLICATION:
-                app_id = str(row.get("app_id"))
-                if any(row.get(k) != v for k, v in wanted.items()):
-                    await self.request(
-                        "POST",
-                        f"/Application/{app_id}/",
-                        route="/Application/{id}/",
-                        json=wanted,
-                    )
-                return app_id
+        row = await self.application_named(self._APPLICATION, subaccount=subaccount)
+        if row is not None:
+            app_id = str(row.get("app_id"))
+            if any(row.get(k) != v for k, v in wanted.items()):
+                await self.request(
+                    "POST",
+                    f"/Application/{app_id}/",
+                    route="/Application/{id}/",
+                    json=wanted,
+                )
+            return app_id
         made = await self.request(
             "POST",
             "/Application/",
             route="/Application/",
-            json={"app_name": self._APPLICATION, **wanted},
+            json={
+                "app_name": self._APPLICATION,
+                **wanted,
+                **({"subaccount": subaccount} if subaccount else {}),
+            },
         )
         app_id = made.get("app_id")
         if not app_id:

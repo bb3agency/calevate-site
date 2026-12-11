@@ -12,7 +12,8 @@ stated correctly). On the first such payment at or above the minimum top-up it, 
 2. ends a running trial as `converted` (the counters restart and the agents are refreshed,
    `trials.end_trial`), or keeps the data of a trial that already ended without a sale
    (clears its pending `erase_after`) and refreshes its agents;
-3. owes the owner the go-live guide (`go_live_guides`);
+3. owes the owner the go-live guide (`go_live_guides`) and, where numbers are rented on Plivo,
+   the account's own sub-account there (`campaigns/carrier_accounts`, D-1126);
 4. owes the partner who referred the account its reward, through the outbox
    (`referrals.owe_referral_reward`, D-1055).
 
@@ -107,7 +108,12 @@ async def _claim(session: AsyncSession, *, tenant_id: UUID, via: str, at: dateti
 
 
 async def _owe_go_live_guide(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> None:
-    """The owner is guided through going live from now (D-859). Once per account."""
+    """The owner is guided through going live from now (D-859), and its own sub-account at the
+    phone company is made for its papers and numbers (D-1126). Once per account."""
+    from apps.api.campaigns.carrier_accounts import on_plivo, owe_carrier_account
+
+    if on_plivo():
+        await owe_carrier_account(session, tenant_id=tenant_id)
     await session.execute(
         text(
             "INSERT INTO go_live_guides (id, tenant_id, owed_at) VALUES (:id, :tid, :at) "

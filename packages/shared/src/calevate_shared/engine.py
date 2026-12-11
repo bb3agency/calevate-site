@@ -5982,6 +5982,10 @@ class NumberSpec(BaseModel):
     #: own applications for Bolna). With none named, the account uses whichever application it
     #: finds, which may be another client's. An engine without such applications ignores it.
     application_ref: str | None = None
+    #: The phone company sub-account of the business the number is rented for, which that
+    #: business's application was filed under (D-1126); None for the platform's own account.
+    #: A carrier without sub-accounts ignores it.
+    account_ref: str | None = None
 
 
 class NumberApplication(BaseModel):
@@ -6040,6 +6044,9 @@ class ProvisionedNumber(BaseModel):
     #: list-phone-numbers.md). Shown to the operator choosing among numbers; excluded from
     #: dumps like `calling_agent_ref`.
     label: str | None = Field(default=None, exclude=True)
+    #: The phone company sub-account holding this number (D-1126), None for the platform's own
+    #: account: a number on a client's sub-account is never the platform's to lend.
+    account_ref: str | None = Field(default=None, exclude=True)
 
 
 class CostBreakdown(BaseModel):

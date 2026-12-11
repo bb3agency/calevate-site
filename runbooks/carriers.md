@@ -71,6 +71,36 @@ request.
       application recorded, record it by hand there with its id and status accepted. A second suspension
       is TRAI blacklisting of every number for a year.
 
+11. **Each paying client has its own sub-account (D-1126), made automatically.** Plivo's way for a
+    reseller is one sub-account per client: the client's papers are filed for it and its numbers bought
+    into it, always with our main Auth ID and token (plivo.com/docs/numbers/rent-india-numbers,
+    "Using the API with subaccounts", read 11 Dec 2026). Nothing is made by hand:
+    - It is made when the account first pays (a top-up or recorded bank transfer of at least the minimum,
+      an operator's conversion, or a super admin's convert-to-paid; a goodwill grant does not count),
+      and again before the client's first filing if that failed (`carrier_account_not_created`). A free
+      trial never gets one: its test calls ring from our own shared number on the main account.
+    - Its name at Plivo is `calevate-<client id>`, nothing about the business. Its token is never kept
+      here. Operators see its id and state on the client's **New numbers** page; the client sees nothing
+      about it.
+    - Each sub-account gets its own `calevate-calls` application, made and repaired like ours (step 5): a
+      sub-account's numbers can answer only through its own applications.
+    - Once a number is in a client's sub-account under that client's papers it can never move to another
+      client or back to the main account; giving it to someone else means releasing it and renting
+      another (plivo.com/docs/numbers/account-phone-numbers, Update). A number of our main account given
+      to a client is moved into the client's sub-account when it is put in the client's name.
+    - Every morning (04:41) each one is checked: one switched off in Plivo's console is switched back on
+      and pages `carrier_account_disabled`; one deleted there pages `carrier_account_missing` and the
+      client's next filing makes another. **Do not switch a client off at Plivo**: close its account here.
+    - When a closed account's grace period is over and every number has left it, the papers still filed
+      for it and its applications are deleted, then the sub-account itself, without its contents (anything
+      Plivo still held would move to our main account rather than be deleted). If Plivo still holds a
+      number in it, nothing is deleted and `carrier_account_still_holds_numbers` asks you to release it.
+    - Plivo's refusals about it read in our words: papers of another client's sub-account
+      (`carrier_papers_other_account`), a number tied to another client's papers
+      (`carrier_number_tied_to_account`), a sub-account Plivo no longer has (`carrier_account_missing`).
+    - Papers filed by hand in Plivo's console must be filed for the client's sub-account (choose it under
+      **Sub Account**); its id is on the client's New numbers page.
+
 ## Exotel
 
 1. Make the account and finish its KYC. From API settings copy the account SID, API key and API token, and
