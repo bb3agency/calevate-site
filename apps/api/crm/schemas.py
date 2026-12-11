@@ -375,6 +375,8 @@ class CallQualityOut(Strict):
     backup_answers: int | None = None
     #: Turns on which the agent looked something up in the client's knowledge.
     knowledge_turns: int | None = None
+    #: Keys the caller pressed on the call, counted and never listed.
+    keypad_entries: int | None = None
     #: Replies that needed a lookup (`call_mistakes.needs_lookup`), worked out from the
     #: transcript on every read. Null when the call has no transcript.
     lookups_needed: int | None = None

@@ -4405,6 +4405,10 @@
             "title": "Calls Over Target",
             "type": "integer"
           },
+          "calls_provider_timed": {
+            "title": "Calls Provider Timed",
+            "type": "integer"
+          },
           "client_name": {
             "title": "Client Name",
             "type": "string"
@@ -4468,6 +4472,28 @@
             ],
             "title": "First Token Typical Ms"
           },
+          "hearing_processing_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Slow Ms"
+          },
+          "hearing_processing_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Typical Ms"
+          },
           "interruptions": {
             "title": "Interruptions",
             "type": "integer"
@@ -4492,10 +4518,54 @@
             "title": "Slow Reply Problems",
             "type": "integer"
           },
+          "speaking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Slow Ms"
+          },
+          "speaking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Typical Ms"
+          },
           "tenant_id": {
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "thinking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Slow Ms"
+          },
+          "thinking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Typical Ms"
           },
           "turns": {
             "title": "Turns",
@@ -4506,6 +4576,7 @@
           "calls",
           "calls_measured",
           "calls_answer_measured",
+          "calls_provider_timed",
           "calls_over_target",
           "slow_reply_problems",
           "turns",
@@ -12211,6 +12282,17 @@
             ],
             "title": "Interruptions"
           },
+          "keypad_entries": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keypad Entries"
+          },
           "knowledge_turns": {
             "anyOf": [
               {
@@ -18263,6 +18345,10 @@
             "title": "Calls Over Target",
             "type": "integer"
           },
+          "calls_provider_timed": {
+            "title": "Calls Provider Timed",
+            "type": "integer"
+          },
           "client_name": {
             "title": "Client Name",
             "type": "string"
@@ -18326,6 +18412,28 @@
             ],
             "title": "First Token Typical Ms"
           },
+          "hearing_processing_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Slow Ms"
+          },
+          "hearing_processing_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Typical Ms"
+          },
           "interruptions": {
             "title": "Interruptions",
             "type": "integer"
@@ -18350,10 +18458,54 @@
             "title": "Slow Reply Problems",
             "type": "integer"
           },
+          "speaking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Slow Ms"
+          },
+          "speaking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Typical Ms"
+          },
           "tenant_id": {
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "thinking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Slow Ms"
+          },
+          "thinking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Typical Ms"
           },
           "turns": {
             "title": "Turns",
@@ -18364,6 +18516,7 @@
           "calls",
           "calls_measured",
           "calls_answer_measured",
+          "calls_provider_timed",
           "calls_over_target",
           "slow_reply_problems",
           "turns",
@@ -25462,6 +25615,10 @@
             "title": "Calls Over Target",
             "type": "integer"
           },
+          "calls_provider_timed": {
+            "title": "Calls Provider Timed",
+            "type": "integer"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -25522,6 +25679,28 @@
             ],
             "title": "First Token Typical Ms"
           },
+          "hearing_processing_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Slow Ms"
+          },
+          "hearing_processing_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Typical Ms"
+          },
           "interruptions": {
             "title": "Interruptions",
             "type": "integer"
@@ -25546,6 +25725,50 @@
             "title": "Slow Reply Problems",
             "type": "integer"
           },
+          "speaking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Slow Ms"
+          },
+          "speaking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Typical Ms"
+          },
+          "thinking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Slow Ms"
+          },
+          "thinking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Typical Ms"
+          },
           "turns": {
             "title": "Turns",
             "type": "integer"
@@ -25555,6 +25778,7 @@
           "calls",
           "calls_measured",
           "calls_answer_measured",
+          "calls_provider_timed",
           "calls_over_target",
           "slow_reply_problems",
           "turns",
@@ -59353,6 +59577,10 @@
             "title": "Calls Over Target",
             "type": "integer"
           },
+          "calls_provider_timed": {
+            "title": "Calls Provider Timed",
+            "type": "integer"
+          },
           "first_sound_slow_ms": {
             "anyOf": [
               {
@@ -59408,6 +59636,28 @@
             ],
             "title": "First Token Typical Ms"
           },
+          "hearing_processing_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Slow Ms"
+          },
+          "hearing_processing_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Typical Ms"
+          },
           "interruptions": {
             "title": "Interruptions",
             "type": "integer"
@@ -59432,6 +59682,50 @@
             "title": "Slow Reply Problems",
             "type": "integer"
           },
+          "speaking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Slow Ms"
+          },
+          "speaking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Typical Ms"
+          },
+          "thinking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Slow Ms"
+          },
+          "thinking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Typical Ms"
+          },
           "turns": {
             "title": "Turns",
             "type": "integer"
@@ -59441,6 +59735,7 @@
           "calls",
           "calls_measured",
           "calls_answer_measured",
+          "calls_provider_timed",
           "calls_over_target",
           "slow_reply_problems",
           "turns",
@@ -63133,6 +63428,10 @@
             "title": "Calls Over Target",
             "type": "integer"
           },
+          "calls_provider_timed": {
+            "title": "Calls Provider Timed",
+            "type": "integer"
+          },
           "first_sound_slow_ms": {
             "anyOf": [
               {
@@ -63188,6 +63487,28 @@
             ],
             "title": "First Token Typical Ms"
           },
+          "hearing_processing_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Slow Ms"
+          },
+          "hearing_processing_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Typical Ms"
+          },
           "interruptions": {
             "title": "Interruptions",
             "type": "integer"
@@ -63224,6 +63545,50 @@
             "title": "Slow Reply Problems",
             "type": "integer"
           },
+          "speaking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Slow Ms"
+          },
+          "speaking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Typical Ms"
+          },
+          "thinking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Slow Ms"
+          },
+          "thinking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Typical Ms"
+          },
           "turns": {
             "title": "Turns",
             "type": "integer"
@@ -63237,6 +63602,7 @@
           "calls",
           "calls_measured",
           "calls_answer_measured",
+          "calls_provider_timed",
           "calls_over_target",
           "slow_reply_problems",
           "turns",
@@ -64092,6 +64458,17 @@
             ],
             "title": "First Token P90 Ms"
           },
+          "hearing_processing_p90_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing P90 Ms"
+          },
           "knowledge_turns": {
             "anyOf": [
               {
@@ -64118,6 +64495,17 @@
             "title": "Slow Reply",
             "type": "boolean"
           },
+          "speaking_first_byte_p90_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte P90 Ms"
+          },
           "started_at": {
             "format": "date-time",
             "title": "Started At",
@@ -64127,6 +64515,17 @@
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "thinking_first_byte_p90_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte P90 Ms"
           },
           "turns": {
             "anyOf": [
@@ -71382,6 +71781,10 @@
             "title": "Calls Over Target",
             "type": "integer"
           },
+          "calls_provider_timed": {
+            "title": "Calls Provider Timed",
+            "type": "integer"
+          },
           "first_sound_slow_ms": {
             "anyOf": [
               {
@@ -71437,6 +71840,28 @@
             ],
             "title": "First Token Typical Ms"
           },
+          "hearing_processing_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Slow Ms"
+          },
+          "hearing_processing_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hearing Processing Typical Ms"
+          },
           "interruptions": {
             "title": "Interruptions",
             "type": "integer"
@@ -71461,6 +71886,50 @@
             "title": "Slow Reply Problems",
             "type": "integer"
           },
+          "speaking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Slow Ms"
+          },
+          "speaking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaking First Byte Typical Ms"
+          },
+          "thinking_first_byte_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Slow Ms"
+          },
+          "thinking_first_byte_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking First Byte Typical Ms"
+          },
           "tier": {
             "enum": [
               "clear",
@@ -71479,6 +71948,7 @@
           "calls",
           "calls_measured",
           "calls_answer_measured",
+          "calls_provider_timed",
           "calls_over_target",
           "slow_reply_problems",
           "turns",

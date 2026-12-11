@@ -49,6 +49,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.events import (
     TERMINAL_STATUSES,
+    CallBackupUsage,
     CallDirection,
     CallEvent,
     CallLlmUsage,
@@ -59,6 +60,7 @@ from calevate_shared.events import (
     TranscriptTurn,
     TurnTiming,
 )
+from calevate_shared.voice_lines import stand_in_voice
 from calevate_shared.voice_session import CallReport, CarrierName
 from calevate_shared.voice_session import TurnTiming as ReportedTiming
 from sqlalchemy import text
@@ -359,9 +361,21 @@ def _silences_ms(report: CallReport) -> list[int]:
     return silences
 
 
+def _provider(report: CallReport, part: str, measure: str) -> tuple[int | None, int | None]:
+    """(median, p90) of one provider's own measure, or nothing when it was not measured."""
+    found = next(
+        (t for t in report.service_timings if t.part == part and t.measure == measure), None
+    )
+    return (found.median_ms, found.p90_ms) if found else (None, None)
+
+
 def report_quality(report: CallReport) -> CallQuality | None:
-    if not report.timings and not report.interruptions:
+    measured = report.timings or report.service_timings
+    if not measured and not report.interruptions and not report.keypad_entries:
         return None
+    thinking = _provider(report, "thinking", "ttfb")
+    speaking = _provider(report, "speaking", "ttfb")
+    hearing = _provider(report, "hearing", "processing")
     reply = _spread([t.first_audio_ms for t in report.timings if t.first_audio_ms is not None])
     answer = _spread([ms for t in report.timings if (ms := _answer_ms(t)) is not None])
     # From the model being asked to its first token.
@@ -384,6 +398,13 @@ def report_quality(report: CallReport) -> CallQuality | None:
         longest_silence_s=max(silences) / 1000 if silences else None,
         interruptions=report.interruptions,
         model_errors=1 if report.failed_provider == "thinking" else 0,
+        thinking_first_byte_ms_median=thinking[0],
+        thinking_first_byte_ms_p90=thinking[1],
+        speaking_first_byte_ms_median=speaking[0],
+        speaking_first_byte_ms_p90=speaking[1],
+        hearing_processing_ms_median=hearing[0],
+        hearing_processing_ms_p90=hearing[1],
+        keypad_entries=report.keypad_entries,
     )
 
 
@@ -435,6 +456,27 @@ def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
         engine_left_after_s=call.get("agentSeconds"),
         talked_after=bool(call.get("talkedAfter")),
     )
+
+
+#: Who the stand-in voice is (`voice_worker.providers.stand_in_behind`).
+STAND_IN_VOICE_PROVIDER: Final = "sarvam"
+
+
+def _stand_in_usage(report: CallReport | None) -> list[CallBackupUsage]:
+    """What the stand-in voice said after the agent's own failed: another provider's characters,
+    metered as a backup at that provider's own attested price (`workers/pipeline._backup_rows`),
+    never inside the agent's voice's count and price."""
+    if report is None or not report.spend.stand_in_characters:
+        return []
+    model, _speaker = stand_in_voice()
+    return [
+        CallBackupUsage(
+            component="voice",
+            provider=STAND_IN_VOICE_PROVIDER,
+            model=model,
+            characters=report.spend.stand_in_characters,
+        )
+    ]
 
 
 def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
@@ -491,6 +533,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if report
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
+        backup_usage=_stand_in_usage(report),
         billing=ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
         not_placed_reason="lines_full"

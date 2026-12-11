@@ -760,6 +760,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Checked each morning: Plivo's own charges for yesterday's calls are added up and "
         "compared with what the attested line minute makes of the same calls.",
     ),
+    "provider_count_tolerance_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "How far our call counts may differ from the providers'",
+        "Each call's tokens, characters and audio against the provider's count. "
+        "More raises an alarm.",
+        _OWN_LOOP,
+        details="Checked as each call is reported. A call's cost is worked out from our count, "
+        "so a gap means one of the two missed some of it.",
+    ),
     "plivo_known_applications": _m(
         "voice-engine",
         "own-loop",
@@ -2610,6 +2620,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "plivo_balance_warning": ControlHint(help="In the units Plivo states its balance in."),
     "plivo_balance_critical": ControlHint(help="In the units Plivo states its balance in."),
     "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
+    "provider_count_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),

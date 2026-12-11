@@ -560,6 +560,10 @@ class Settings(BaseSettings):
     #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
     #: price makes of the same calls before an operator is told (`workers/carrier_charges`).
     carrier_charge_tolerance_pct: int = Field(default=10, ge=1, le=100)
+    #: How far, in percent, our own call loop's count of a call's tokens, voice characters or
+    #: audio seconds may sit from the provider's own count before an operator is told
+    #: (`worker/voice_service._alarm_on_counts`).
+    provider_count_tolerance_pct: int = Field(default=10, ge=1, le=100)
     #: Plivo application ids an operator has looked at and accepted on our account, comma
     #: separated. The daily account sweep (`workers/plivo_hygiene`) alarms on every other
     #: application that our code did not make; it never deletes one.

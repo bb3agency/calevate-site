@@ -32,6 +32,7 @@ from pipecat.metrics.metrics import (
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 
 from voice_worker.latency import figures
+from voice_worker.ledger import STAND_IN_VOICE
 from voice_worker.manners import ProviderPart
 
 #: The most measurements of one kind a call keeps; a long call's first ones are enough to judge by.
@@ -66,7 +67,10 @@ class Gauges(BaseObserver):
                 self._spend.output_tokens += tokens.completion_tokens
                 self._counted = True
             elif isinstance(metric, TTSUsageMetricsData):
-                self._spend.spoken_characters += metric.value
+                if metric.processor == STAND_IN_VOICE:
+                    self._spend.stand_in_characters += metric.value
+                else:
+                    self._spend.spoken_characters += metric.value
                 self._counted = True
             elif isinstance(metric, STTUsageMetricsData):
                 self._spend.heard_seconds += metric.value.audio_seconds

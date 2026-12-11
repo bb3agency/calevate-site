@@ -473,3 +473,56 @@ async def test_the_scan_carries_each_calls_timeline_into_the_split() -> None:
         if r.tenant_id == tenant.tenant_id and r.turn_detection == "ear"
     )
     assert (row.turns_timed, row.answer_ms, row.ear_check_ms) == (2, 1200.0, 100.0)
+
+
+async def test_the_providers_own_timings_reach_the_report_from_the_stored_quality() -> None:
+    """Our own loop's providers timed themselves; the scan reads those figures out of the
+    stored quality, and a call from an engine that did not is not counted among them."""
+    tenant = await _tenant()
+    for n in range(3):
+        timed = _quality(800, 1200).model_copy(
+            update={
+                "thinking_first_byte_ms_median": 300 + 100 * n,
+                "thinking_first_byte_ms_p90": 500 + 100 * n,
+                "speaking_first_byte_ms_median": 150 + 10 * n,
+                "speaking_first_byte_ms_p90": 250 + 10 * n,
+                "hearing_processing_ms_median": 90,
+                "hearing_processing_ms_p90": 140,
+            }
+        )
+        await _call(tenant, timed)
+    await _call(tenant, _quality(800, 1200))
+
+    report = await _report()
+    row = _client(report, tenant)
+    assert (row.calls, row.calls_provider_timed) == (4, 3)
+    assert row.thinking_first_byte_typical_ms == 400.0
+    assert row.speaking_first_byte_typical_ms == 160.0
+    assert row.hearing_processing_typical_ms == 90.0
+    # Withheld below ten timed calls, as every slow figure is.
+    assert row.thinking_first_byte_slow_ms is None
+
+
+def test_the_providers_slow_figures_are_the_p90_of_the_calls_own_p90s() -> None:
+    calls = [
+        replace(
+            _fake(i, answer_p90=1000.0),
+            thinking_median=float(100 + i),
+            thinking_p90=float(100 * (i + 1)),
+        )
+        for i in range(P90_MIN_CALLS)
+    ]
+    report = build_report(
+        [*calls, _fake(50, answer_p90=1000.0)],
+        days=1,
+        typical_target_ms=400,
+        slow_target_ms=500,
+        complete=True,
+    )
+    figures = report.overall
+    worst = {c.call_id: c.thinking_first_byte_p90_ms for c in report.worst_calls}
+    assert worst[calls[3].call_id] == 400.0 and worst[uuid.UUID(int=1050)] is None
+    assert figures.calls_provider_timed == P90_MIN_CALLS
+    assert figures.thinking_first_byte_typical_ms == pytest.approx(104.5)
+    assert figures.thinking_first_byte_slow_ms == pytest.approx(910.0)
+    assert figures.speaking_first_byte_typical_ms is None

@@ -22,6 +22,7 @@ import asyncio
 import hmac
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
@@ -37,6 +38,7 @@ from calevate_shared.extraction import ascii_digits
 from calevate_shared.plivo_signature import signed_by
 from calevate_shared.voice_session import (
     CallReport,
+    CallSpend,
     CameBack,
     EndReason,
     OpenSession,
@@ -844,6 +846,15 @@ async def _opened(
 _STATUS_OF_END: Final[dict[EndReason, CallStatus]] = {"voicemail": "voicemail"}
 
 
+def _status_of(report: CallReport, before: CallReport | None) -> CallStatus:
+    """A mailbox that answered is `voicemail` however the call then ended: a provider failing
+    while the greeting played still reached nobody, and the campaign tries the person again."""
+    answered_by = (before.answered_by if before is not None else "") or report.answered_by
+    if answered_by == "machine":
+        return "voicemail"
+    return _STATUS_OF_END.get(report.end_reason, "completed")
+
+
 async def leaving(ref: str, part: int) -> None:
     """The loop is about to close this caller's stream, and they are not to be connected again."""
     tenant_id, call_id = records.parse_call_ref(ref)
@@ -948,7 +959,7 @@ async def record_report(ref: str, report: CallReport) -> None:
                 "answered": answered,
                 "ended": ended,
                 "seconds": round((ended - answered).total_seconds()),
-                "status": _STATUS_OF_END.get(report.end_reason, "completed"),
+                "status": _status_of(report, before),
                 "waiting": waiting,
             },
         )
@@ -1020,6 +1031,79 @@ async def _to_be_recorded(session: AsyncSession, row: CallRow) -> bool:
         return True
 
 
+#: Why a provider failed, by Pipecat's `ErrorCategory` (pipecat-ai 1.18.0,
+#: `src/pipecat/utils/errors.py`, read 12 Dec 2026), and what an operator does about it. A value
+#: this does not name is alarmed as `unknown`, so the alarm's episode stays a set of ours.
+_FAILURE_ACTIONS: Final[dict[str, str]] = {
+    "authentication": "Its key is missing or wrong: check the key saved in the console.",
+    "authorization": "Its key works and may not use what was asked: check the account's access "
+    "to the model or voice the agent names.",
+    "quota": "Its account's credit or allowance is used up: add credit or raise the allowance.",
+    "rate_limit": "It refused too many requests at once: check the account's rate limit against "
+    "the calls we run at once.",
+    "connectivity": "It could not be reached: check its status page and our outbound network.",
+    "server": "It reported a failure of its own: check its status page.",
+    "invalid_request": "It refused the request itself: check that the model or voice the agent "
+    "names still exists.",
+    "content_filtered": "Its content policy refused what was sent: read the call's transcript.",
+    "application": "Our own code that it called failed, not the provider: read the call "
+    "service's log.",
+    "unknown": "Nobody could say why: check that provider's key, balance and status page.",
+}
+
+
+def _failure_category(report: CallReport) -> str:
+    return report.failure_category if report.failure_category in _FAILURE_ACTIONS else "unknown"
+
+
+#: The counts both our loop and the providers' own services keep of a call, as an operator
+#: names them. Tokens and characters are what the call's model and voice legs are costed on.
+_COUNTED: Final[dict[str, str]] = {
+    "input_tokens": "model input tokens",
+    "cached_input_tokens": "cached model input tokens",
+    "output_tokens": "model output tokens",
+    "spoken_characters": "characters sent to the voice",
+    "stand_in_characters": "characters sent to the stand-in voice",
+    "heard_seconds": "seconds of audio sent to speech-to-text",
+}
+
+
+def _count_gaps(ours: CallSpend, theirs: CallSpend, tolerance_pct: int) -> dict[str, Decimal]:
+    """Each count the provider made that ours is further from than `tolerance_pct`, with the
+    gap in percent of the provider's. A count the provider did not make is not compared: not
+    every service reports its usage, and a zero there is "not counted", not "nothing used"."""
+    gaps = {}
+    for name in _COUNTED:
+        provider = Decimal(str(getattr(theirs, name)))
+        if provider <= 0:
+            continue
+        gap = abs(provider - Decimal(str(getattr(ours, name)))) / provider * 100
+        if gap > tolerance_pct:
+            gaps[name] = gap.quantize(Decimal("0.1"))
+    return gaps
+
+
+def _alarm_on_counts(report: CallReport, ids: dict[str, str]) -> None:
+    """Our loop's counts are what the call is metered and costed on; the providers' services
+    count the same things for themselves. A gap is a count one of them missed, and ours missing
+    one is a call costed short (hard rule 7)."""
+    if report.service_spend is None:
+        return
+    tolerance = get_settings().provider_count_tolerance_pct
+    for name, gap in _count_gaps(report.spend, report.service_spend, tolerance).items():
+        alert(
+            "CORE_LOGIC",
+            "voice_count_variance",
+            detail=f"on a call our loop counted {getattr(report.spend, name)} "
+            f"{_COUNTED[name]} and the provider's own service counted "
+            f"{getattr(report.service_spend, name)}, {gap}% apart, more than the {tolerance}% "
+            "allowed. Tokens and characters are costed from our count: find which side missed "
+            "some in the call service's log before trusting that call's cost.",
+            episode=f"voice_count:{name}",
+            **ids,
+        )
+
+
 def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bool) -> None:
     if row.prompt_sha256 is not None and report.prompt_sha256 != row.prompt_sha256:
         alert(
@@ -1041,14 +1125,18 @@ def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bo
             **ids,
         )
     if report.failed_provider:
+        # Split by why, so a key gone wrong and an account run dry are two episodes with two
+        # fixes rather than one alarm that says "check everything".
+        category = _failure_category(report)
         alert(
             "CORE_LOGIC",
             "voice_provider_failed",
-            detail=f"the {report.failed_provider} provider failed during a call. Check that "
-            "provider's key, balance and status page.",
-            episode=f"voice_provider:{report.failed_provider}",
+            detail=f"the {report.failed_provider} provider failed during a call ({category}). "
+            + _FAILURE_ACTIONS[category],
+            episode=f"voice_provider:{report.failed_provider}:{category}",
             **ids,
         )
+    _alarm_on_counts(report, ids)
 
 
 # --- putting a caller through ---------------------------------------------------------------

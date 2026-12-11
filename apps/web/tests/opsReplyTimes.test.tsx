@@ -99,6 +99,33 @@ describe("the voice response time report", () => {
     await screen.findByText(/from the turn reaching\s+the voice platform/);
   });
 
+  it("shows the providers' own timings only when our own call loop timed them", async () => {
+    const timed = replyTimeReport({
+      overall: figures({
+        calls_provider_timed: 9,
+        thinking_first_byte_typical_ms: 412,
+        thinking_first_byte_slow_ms: null,
+        speaking_first_byte_typical_ms: 186,
+        hearing_processing_typical_ms: 74,
+      }),
+    });
+    renderAdminPage(<ReplyTimesPage />, routes({ [WINDOW_PATH(7)]: timed }));
+
+    const across = await screen.findByRole("region", { name: "Across every client" });
+    expect(across.textContent).toContain("Model's own first token");
+    expect(across.textContent).toContain("412 ms");
+    expect(across.textContent).toContain("Slow: — · 9 calls timed");
+    expect(across.textContent).toContain("186 ms");
+    expect(across.textContent).toContain("74 ms");
+  });
+
+  it("leaves the providers' own timings out on calls no provider timed", async () => {
+    renderAdminPage(<ReplyTimesPage />, routes());
+
+    const across = await screen.findByRole("region", { name: "Across every client" });
+    expect(across.textContent).not.toContain("Model's own first token");
+  });
+
   it("shows a withheld slow figure as a dash, never as zero", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 

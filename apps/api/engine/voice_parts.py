@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn
+from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn, ServiceTiming
 from pydantic import BaseModel, ConfigDict
 
 #: What `CallReport` holds at the most.
@@ -58,6 +58,38 @@ def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
     return report.model_copy(update={"turns": turns, "timings": timings})
 
 
+def _summed(spends: Sequence[CallSpend]) -> CallSpend:
+    return CallSpend(
+        **{name: sum(getattr(spend, name) for spend in spends) for name in CallSpend.model_fields}
+    )
+
+
+def _service_timings(reports: Sequence[CallReport]) -> list[ServiceTiming]:
+    """One figure per provider and measure across the parts. The parts' measurements are gone,
+    so the call's own percentiles cannot be taken again: the median is the parts' medians
+    weighted by how many each measured, which lies between the parts' own; the p90 is the
+    highest part's, which the call's cannot exceed (a tenth or less of each part is above it),
+    so a slow provider is never shown quicker than it was."""
+    grouped: dict[tuple[str, str], list[ServiceTiming]] = {}
+    for report in reports:
+        for timing in report.service_timings:
+            grouped.setdefault((timing.part, timing.measure), []).append(timing)
+    merged = []
+    for (_part, _measure), timings in sorted(grouped.items()):
+        count = sum(timing.count for timing in timings)
+        merged.append(
+            timings[0].model_copy(
+                update={
+                    "count": count,
+                    "median_ms": round(sum(t.median_ms * t.count for t in timings) / count),
+                    "p90_ms": max(t.p90_ms for t in timings),
+                    "max_ms": max(t.max_ms for t in timings),
+                }
+            )
+        )
+    return merged
+
+
 def one_report(reports: Sequence[CallReport]) -> CallReport:
     """Reports of one call, each on the call's clock, as the one report of it. How the call ended
     is how its last part ended."""
@@ -66,6 +98,10 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
     if len(ordered) == 1:
         return last
     timings = [timing for report in ordered for timing in report.timings]
+    # The provider that failed first, with the reason that part gave for it: a category from
+    # another part would describe a failure of something else.
+    failed = next((report for report in ordered if report.failed_provider), None)
+    counted = [report.service_spend for report in ordered if report.service_spend is not None]
     return last.model_copy(
         update={
             "answered_at": min(report.answered_at for report in ordered),
@@ -77,17 +113,20 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
                 timing.model_copy(update={"turn": number})
                 for number, timing in enumerate(timings[:_MOST])
             ],
-            "spend": CallSpend(
-                **{
-                    name: sum(getattr(report.spend, name) for report in ordered)
-                    for name in CallSpend.model_fields
-                }
-            ),
+            "spend": _summed([report.spend for report in ordered]),
             "interruptions": sum(report.interruptions for report in ordered),
-            "failed_provider": next(
-                (report.failed_provider for report in ordered if report.failed_provider), ""
-            ),
+            "failed_provider": failed.failed_provider if failed else "",
+            "failure_category": failed.failure_category if failed else "",
             "recorded": any(report.recorded for report in ordered),
+            "service_timings": _service_timings(ordered),
+            # Over the parts whose providers counted anything; each part is checked against its
+            # own count when it reports (`worker/voice_service`), so the sum is for reading.
+            "service_spend": _summed(counted) if counted else None,
+            # Decided once, when the line was answered; a part after a hand-over has no check.
+            "answered_by": next(
+                (report.answered_by for report in ordered if report.answered_by), ""
+            ),
+            "keypad_entries": sum(report.keypad_entries for report in ordered),
         }
     )
 

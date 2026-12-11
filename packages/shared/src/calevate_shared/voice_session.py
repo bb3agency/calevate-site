@@ -386,6 +386,9 @@ class CallSpend(BaseModel):
     input_tokens: int = Field(default=0, ge=0)
     cached_input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
+    #: Characters said by the stand-in voice after the agent's own failed (`spoken_characters`
+    #: holds none of them): another provider on another price, metered as its own leg.
+    stand_in_characters: int = Field(default=0, ge=0)
 
 
 class ServiceTiming(BaseModel):

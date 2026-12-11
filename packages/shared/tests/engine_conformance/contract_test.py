@@ -963,6 +963,15 @@ async def test_a_measured_answer_time_is_never_earlier_than_the_first_sound(
             assert answer >= first_sound, "the answer was reported before the first sound"
     if quality.knowledge_turns is not None and quality.turns is not None:
         assert 0 <= quality.knowledge_turns <= quality.turns
+    providers = (
+        (quality.thinking_first_byte_ms_median, quality.thinking_first_byte_ms_p90),
+        (quality.speaking_first_byte_ms_median, quality.speaking_first_byte_ms_p90),
+        (quality.hearing_processing_ms_median, quality.hearing_processing_ms_p90),
+    )
+    for median, p90 in providers:
+        if median is not None and p90 is not None:
+            assert 0 <= median <= p90, "a provider's median above its p90"
+    assert quality.keypad_entries is None or quality.keypad_entries >= 0
 
 
 async def test_a_call_timeline_is_ours_numbered_and_never_zero_for_a_missing_step(

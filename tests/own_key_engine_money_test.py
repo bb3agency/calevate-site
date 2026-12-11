@@ -349,6 +349,59 @@ async def test_a_backup_voice_is_priced_like_the_plan_it_draws_on(
     assert alarms == ["own_model_tokens_unpriced"]
 
 
+async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_voices_price(
+    clean_prices: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Studio voice that failed is stood in for by Sarvam: its characters are not Cartesia's,
+    are not priced at Cartesia's rate, and are not drawn from Cartesia's plan."""
+    from apps.api.engine.pipecat import STAND_IN_VOICE_PROVIDER, _stand_in_usage
+    from calevate_shared.voice_session import CallReport, CallSpend
+
+    class Price:
+        inr_per_1k_chars = Decimal("4.2")
+
+    async def prices(*_a: object, **_kw: object) -> dict[str, Price]:
+        return {"cartesia": Price()}
+
+    alarms: list[str] = []
+    monkeypatch.setattr(pipeline, "attested_tts_prices", prices)
+    monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
+    await _attest("pipecat", "byok_llm_voice", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "byok_llm_voice")
+    ended = datetime.now(UTC)
+    report = CallReport(
+        engine_call_id=f"pipecat:{call_id}",
+        carrier_call_id="c",
+        end_reason="caller_hung_up",
+        answered_at=ended - timedelta(seconds=65),
+        ended_at=ended,
+        prompt_sha256="x",
+        spend=CallSpend(spoken_characters=600, stand_in_characters=500),
+    )
+    snapshot = _snapshot("pipecat", ref, call_id, 65).model_copy(
+        update={"backup_usage": _stand_in_usage(report)}
+    )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    assert rows["tts_kchars"][:2] == (Decimal("0.6"), Decimal("4.2"))
+    async with tenant_session(tenant_id) as session:
+        stood_in = (
+            await session.execute(
+                text(
+                    "SELECT meta->>'unit', meta->>'backup_provider', qty, unit_cost_paid "
+                    "FROM usage_events WHERE call_id = :c AND unit_type = 'other' "
+                    "AND meta->>'kind' = 'backup_provider'"
+                ),
+                {"c": call_id},
+            )
+        ).all()
+    assert [tuple(row) for row in stood_in] == [
+        ("kchars", STAND_IN_VOICE_PROVIDER, Decimal("0.5"), None)
+    ]
+    assert "own_model_tokens_unpriced" in alarms
+    assert _stand_in_usage(report.model_copy(update={"spend": CallSpend()})) == []
+
+
 # --- what an operator attests ---------------------------------------------------------------
 
 

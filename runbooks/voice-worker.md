@@ -330,14 +330,28 @@ reaches the next call.
   with pauses are taken for people.
 - **Keys pressed.** Keys on the caller's keypad are one answer once no key comes for **Wait for
   more keys** (2 s) or at `#`, and the model reads them like words. The report counts them
-  (`keypad_entries`); no log line ever holds them.
+  (`keypad_entries`); no log line ever holds them. The count is on the call screen an operator sees
+  viewing as the client ("Keys the caller pressed").
 - **What the providers measured.** Each report carries `service_timings` (Pipecat's own time to
   first byte and processing time for the hearing, the model and the voice: median, p90, most) and
-  `service_spend` (Pipecat's count of what `spend` counts). `spend` far from `service_spend` is a
-  count one of them missed. A failed call also says why: `failure_category` (`authentication`,
-  `quota`, `connectivity`, ...).
+  `service_spend` (Pipecat's count of what `spend` counts). The model's and the voice's first byte
+  and the hearing's processing are on **Ops → Reply times** ("Model's own first token", "Voice's
+  own first audio"): beside the call's own steps, a slow turn with a quick provider is our
+  handling. Each part's `spend` is checked against its `service_spend` as it is reported, and a
+  count more than **How far our call counts may differ from the providers'** (10%) apart raises
+  `voice_count_variance`; a count a provider did not make is not compared. A failed call also says
+  why: `failure_category` (`authentication`, `quota`, `connectivity`, ...), which
+  `voice_provider_failed` names in its detail and splits its episodes by.
+- **A call in parts** (the caller came back from a hand-over, or their stream broke) is one report:
+  counts and keys pressed are added, the first provider that failed keeps its own reason, and
+  `answered_by` is the part that checked. A provider's timings across parts are its parts' medians
+  weighted by how many requests each timed, and the highest part's p90, which the call's own p90
+  cannot exceed.
 - **A Studio voice that fails** is replaced for the rest of the call by the stand-in Sarvam voice
-  (**Stand in for a failed Studio voice**). The hearing and Gemini have no second provider we hold
+  (**Stand in for a failed Studio voice**). What the stand-in says is counted apart
+  (`spend.stand_in_characters`, never in `spoken_characters`) and metered as a Sarvam backup leg,
+  not at Cartesia's price: no Sarvam voice price can be attested, so the row carries no cost and
+  raises `own_model_tokens_unpriced`. The hearing and Gemini have no second provider we hold
   a key for, so their failure still ends the call with the apology.
 - **Backstops.** **End a call where nothing is said** (300 s; 0 never) ends a call with no speech
   either way, ending `silence`. **Report a stalled call** (10 s; 0 never) logs `call_stalled` when a

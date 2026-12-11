@@ -45,7 +45,7 @@ from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 from websockets.protocol import State
 
-from voice_worker.ledger import CallLedger, Kind
+from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
@@ -327,6 +327,8 @@ class _Accounted(TTSService):
     _sounding: set[str]
     _line: Line | None = None
     _anchor: int = 0
+    #: Speaks for a failed voice of the agent's own (`stand_in_behind`).
+    _stand_in: bool = False
     _websocket: Any
     _receive_task: Any
     _reconnect_in_progress: bool
@@ -369,12 +371,22 @@ class _Accounted(TTSService):
         line = self._line
         if line is None:
             self._ledger.sent(
-                context_id, text, kind="reply", anchor=self._anchor, interruptible=True
+                context_id,
+                text,
+                kind="reply",
+                anchor=self._anchor,
+                interruptible=True,
+                stand_in=self._stand_in,
             )
             return
         anchor = line.anchor if line.anchor is not None else self._ledger.anchor()
         self._ledger.sent(
-            context_id, text, kind=line.kind, anchor=anchor, interruptible=line.interruptible
+            context_id,
+            text,
+            kind=line.kind,
+            anchor=anchor,
+            interruptible=line.interruptible,
+            stand_in=self._stand_in,
         )
 
     async def append_to_audio_context(self, context_id: str | None, frame: Any) -> None:
@@ -400,10 +412,12 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         ledger: CallLedger,
         *,
         languages: tuple[str, list[str]],
+        stand_in: bool = False,
         **kwargs: Any,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(**({"name": STAND_IN_VOICE} if stand_in else {}), **kwargs)
         self._ledger = ledger
+        self._stand_in = stand_in
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
         self._told_language = languages[0]
         self._reopening: asyncio.Task[None] | None = None
@@ -601,6 +615,7 @@ def stand_in_behind(
         stop_frame_timeout_s=_VOICE_QUIET_S,
         append_trailing_space=True,
         languages=(speaking.language, speaking.other_languages),
+        stand_in=True,
         **_SOCKET,
     )
     return ServiceSwitcher([voice, stand_in], ServiceSwitcherStrategyFailover)
