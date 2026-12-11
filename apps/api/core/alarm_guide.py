@@ -78,6 +78,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Calls are hearing a busy line",
         "Every client on our own call service: no call can start until its address is set.",
     ),
+    "voice_answer_fallback_used": _s(
+        "Calls are being answered by the phone company's fallback",
+        "Callers on our own call service hear a short apology or are put through to their "
+        "business's phone instead of reaching an agent.",
+    ),
     "voice_loop_did_not_answer": _s(
         "Our call service is not picking up",
         "Every client on our own call service: people are connected to silence.",

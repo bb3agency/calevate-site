@@ -44,7 +44,7 @@ from xml.sax.saxutils import escape, quoteattr
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import job_id_for
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.reliability.call_claims import (
@@ -76,7 +76,9 @@ from apps.api.reliability.untaken_callers import (
     note_untaken,
     phone_for,
 )
+from calevate_shared import voice_lines
 from calevate_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
+from calevate_shared.plivo_signature import NONCE_HEADER
 from calevate_shared.voice_session import CarrierName
 from engine_intake import keyable, scalar_hint
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
@@ -167,21 +169,33 @@ def plivo_stream_document(address: str, *, then: str, after_a_moment: bool = Fal
     """Plivo's answer: the whole call is one two-way stream, and what follows it is done "only after
     stream disconnects" ("Keep Call Alive"). `then` is asked at that moment: a stream that closed
     because our loop did not take the caller, or lost them, must not leave them with nothing.
-    `after_a_moment`: a loop that died is there again in two seconds (`docs/VOICE-WORKER.md`)."""
+    `after_a_moment`: a loop that died is there again in two seconds (`docs/VOICE-WORKER.md`).
+
+    `contentType` is set rather than left to the default, because Plivo's pages disagree on the
+    default (the XML page says L16, the guide mu-law); mu-law 8 kHz is a documented value and is
+    what Pipecat's `PlivoFrameSerializer` decodes and sends (`g711.ulaw_to_pcm`,
+    `"audio/x-mulaw"` at 8000 Hz) (plivo.com/docs/voice-agents/audio-streaming/xml/stream and
+    pipecat `serializers/plivo.py`, read 11 Dec 2026). `statusCallbackUrl` tells us of a stream
+    that never connected or broke (`plivo_stream_status`)."""
     wait = '<Wait length="2" silence="true"/>' if after_a_moment else ""
+    status = callback_address(get_settings().webhook_base_url, "plivo", "stream-status")
     return (
         f'<?xml version="1.0" encoding="UTF-8"?><Response>{wait}'
         '<Stream bidirectional="true" keepCallAlive="true" '
-        f'contentType="audio/x-mulaw;rate=8000">{escape(address)}</Stream>'
+        'contentType="audio/x-mulaw;rate=8000" '
+        f'statusCallbackUrl={quoteattr(status)} statusCallbackMethod="POST">'
+        f"{escape(address)}</Stream>"
         f"<Redirect>{escape(then)}</Redirect></Response>"
     )
 
 
-def plivo_phone_document(*, to: str, caller_id: str, picked_up: bool) -> str:
+def plivo_phone_document(
+    *, to: str, caller_id: str, picked_up: bool, sorry: str = NOT_TAKEN_MESSAGE
+) -> str:
     """Ring the business's own phone in our loop's place. Nobody there: what the caller would have
     heard without one."""
     cfg = get_settings()
-    after = f"<Speak>{NOT_TAKEN_MESSAGE}</Speak><Hangup/>" if picked_up else _BUSY
+    after = f"<Speak>{escape(sorry)}</Speak><Hangup/>" if picked_up else _BUSY
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
         f'<Dial callerId={quoteattr(caller_id.lstrip("+"))} timeout="{cfg.hand_over_ring_seconds}" '
@@ -270,16 +284,42 @@ async def _signed_by_plivo(request: Request) -> bool:
     url = urlunsplit(
         (base.scheme, base.netloc, base.path.rstrip("/") + request.url.path, request.url.query, "")
     )
-    params: dict[str, str] | None = None
+    readings: list[dict[str, str] | None] = [None]
     if request.method != "GET":
-        params = {}
-        for name, value in parse_qsl(
-            (await _body(request)).decode("utf-8", "replace"), keep_blank_values=True
-        ):
-            params.setdefault(name, value)
-    return plivo_signed(
-        tokens, method=request.method, url=url, headers=request.headers, params=params
+        raw = await _body(request)
+        form: dict[str, str] = {}
+        for name, value in parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True):
+            form.setdefault(name, value)
+        readings = [form]
+        if _content_kind(request.headers) == "application/json":
+            readings.append(_json_params(raw))
+    return any(
+        plivo_signed(tokens, method=request.method, url=url, headers=request.headers, params=p)
+        for p in readings
     )
+
+
+def _content_kind(headers: Headers) -> str:
+    return headers.get("content-type", "").split(";")[0].strip().lower()
+
+
+def _json_params(raw: bytes) -> dict[str, str]:
+    """A JSON body's top-level scalars as the POST parameters the signature covers. Plivo's
+    signature page says how form parameters are signed and not JSON ones; its Go sample reads a
+    JSON body into the parameter map (plivo.com/docs/voice/concepts/signature-validation, read
+    11 Dec 2026). The stream status examples are JSON, so this reading is tried beside the form
+    one: either is still an HMAC under our token over what was sent."""
+    try:
+        decoded = json.loads(raw or b"{}")
+    except (ValueError, RecursionError):
+        return {}
+    if not isinstance(decoded, dict):
+        return {}
+    return {
+        str(key): value if isinstance(value, str) else json.dumps(value)
+        for key, value in decoded.items()
+        if value is None or isinstance(value, str | int | float | bool)
+    }
 
 
 async def _body(request: Request) -> bytes:
@@ -322,7 +362,7 @@ async def carrier_fields(request: Request) -> dict[str, Any]:
         if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature", "transfer")
     }
     raw = await _body(request)
-    kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    kind = _content_kind(request.headers)
     body: dict[str, Any] = {}
     if kind == "application/json":
         try:
@@ -608,6 +648,136 @@ async def plivo_forward(
         return _measure(Response(_HANG_UP, media_type=_XML), started)
     document = plivo_forward_document(to=who.to_number.lstrip("+"))
     return _measure(Response(document, media_type=_XML), started)
+
+
+def _trouble_line() -> str:
+    """The loop's own "something behind the call failed" line, in English: no agent's language is
+    known here, and Plivo's `<Speak>` voice is not one of ours."""
+    return voice_lines.said("trouble", voice_lines.ENGLISH).text
+
+
+@router.api_route("/plivo/answer-fallback", methods=["GET", "POST"], include_in_schema=False)
+async def plivo_answer_fallback(request: Request) -> Response:
+    """Plivo asks the application's `fallback_answer_url` when our answer address failed or did not
+    answer in time (plivo.com/docs/account/api/application, read 11 Dec 2026), so nothing here
+    may depend on the loop or on the address that just failed. A caller whose business gave a
+    phone is put through to it; anybody else hears one line and the call ends."""
+    started = time.perf_counter()
+    await _admit(request, "plivo")
+    fields = await carrier_fields(request)
+    alert(
+        "ROUTE_HANDLER",
+        "voice_answer_fallback_used",
+        detail="a call's answer address failed or was too slow, and the phone company used the "
+        "fallback: the caller was put through to their business's phone or heard the trouble "
+        "line. Check voice-runtime's health and its answer timings.",
+        carrier="plivo",
+    )
+    line = _trouble_line()
+    found = None
+    if not _word(fields, "Direction").lower().startswith("outbound"):
+        found = await _phone_instead(fields)
+    log.info("caller_answered_by_fallback", extra={"rung": found is not None})
+    if found is not None:
+        document = plivo_phone_document(to=found[0], caller_id=found[1], picked_up=True, sorry=line)
+    else:
+        document = (
+            '<?xml version="1.0" encoding="UTF-8"?><Response>'
+            f"<Speak>{escape(line)}</Speak><Hangup/></Response>"
+        )
+    return _measure(Response(document, media_type=_XML), started)
+
+
+#: Stream status events, as Plivo's pages name them. The reference and guide say `started`,
+#: `stopped`, `failed`; the best-practices page says `StartStream`, `StopStream`, `DroppedStream`
+#: and `DegradedStream` (a slow socket filling the 40 s buffer to 30, 60 or 90%)
+#: (plivo.com/docs/voice-agents/audio-streaming/concepts/audio-streaming-reference and
+#: .../best-practices, read 11 Dec 2026). Both spellings are taken until a real one is seen.
+_STREAM_FINE: Final = frozenset({"started", "stopped", "startstream", "stopstream"})
+_STREAM_BROKE: Final = frozenset({"failed", "droppedstream"})
+_STREAM_SLOW: Final = frozenset({"degradedstream"})
+#: Plivo repeats callbacks; one stream's event is alarmed once ("stream: StreamID + event",
+#: plivo.com/docs/voice/concepts/callbacks).
+_STREAM_SEEN_S: Final = 24 * 3600
+
+
+@router.api_route("/plivo/stream-status", methods=["GET", "POST"], include_in_schema=False)
+async def plivo_stream_status(request: Request) -> Response:
+    """What became of a call's audio stream. A stream that never connected or broke is alarmed;
+    the caller is looked after by what follows the stream (`plivo_stream_over`), so this only
+    tells us. Every event is logged by ids alone; an event of a name we do not know is logged,
+    never refused."""
+    started = time.perf_counter()
+    await _admit(request, "plivo")
+    fields = await carrier_fields(request)
+    event = _word(fields, "Event")
+    call_id = _word(fields, "CallUUID")
+    stream_id = _word(fields, "StreamID", "StreamId", "stream_id")
+    reason = _word(fields, "StatusReason")
+    erred = bool(_word(fields, "Error"))
+    said = {"call_id": call_id, "stream_id": stream_id, "event": event, "reason": reason}
+    kind = event.lower()
+    if kind in _STREAM_BROKE or (kind in _STREAM_FINE and erred):
+        if await _first_word_of(stream_id or call_id, kind):
+            alert(
+                "ROUTE_HANDLER",
+                "voice_stream_failed",
+                detail="a call's audio stream did not connect to our call service, or broke "
+                "during the call. The caller was handed on by what follows the stream.",
+                carrier="plivo",
+                carrier_call_id=call_id,
+            )
+        log.warning("carrier_stream_broke", extra=said)
+    elif kind in _STREAM_SLOW:
+        log.warning("carrier_stream_slow", extra=said)
+    elif kind in _STREAM_FINE:
+        log.info("carrier_stream_event", extra=said)
+    else:
+        log.warning("carrier_stream_event_unknown", extra=said)
+    return _measure(Response(status_code=200), started)
+
+
+async def _first_word_of(stream: str, kind: str) -> bool:
+    """Is this the first time this stream's event is told? True when it cannot be said: an alarm
+    twice is better than none."""
+    if not stream:
+        return True
+    try:
+        async with asyncio.timeout(READING_LOOK_S):
+            first = await get_redis().set(
+                f"calevate:voice:stream_event:{stream}:{kind}", "1", ex=_STREAM_SEEN_S, nx=True
+            )
+    except (RedisError, TimeoutError) as exc:
+        log.warning("carrier_stream_event_unkept", extra={"error": type(exc).__name__})
+        return True
+    return bool(first)
+
+
+#: `workers/new_numbers.check_number_application_now`. A literal for `scripts/check_job_wiring`.
+PAPERS_JOB = "check_number_application_now"
+
+
+@router.api_route("/plivo/papers", methods=["GET", "POST"], include_in_schema=False)
+async def plivo_papers(request: Request, application: _RefParam = "") -> Response:
+    """Plivo tells us a business application's status changed. Its pages do not name the fields it
+    sends (plivo.com/docs/numbers/compliance, read 11 Dec 2026), so none is read: `application` is
+    the alias we filed it under and wrote into this address ourselves (`PlivoPapers.send`). The
+    reading itself is a worker's, as the quarter-hourly one is; this only makes it sooner. With no
+    alias, every open application is read."""
+    started = time.perf_counter()
+    await _admit(request, "plivo")
+    nonce = keyable(request.headers.get(NONCE_HEADER, "")) or ""
+    try:
+        await enqueue(
+            PAPERS_JOB,
+            {"application": application},
+            job_id=job_id_for(PAPERS_JOB, application or "all", nonce),
+        )
+    except (RedisError, OSError) as exc:
+        # The quarter-hourly reading still comes.
+        log.warning("number_application_callback_unqueued", extra={"error": type(exc).__name__})
+    log.info("number_application_callback", extra={"named": bool(application)})
+    return _measure(Response(status_code=200), started)
 
 
 @router.post("/plivo/hand-over-after", include_in_schema=False)
@@ -927,6 +1097,7 @@ async def _take_in(
 
 __all__ = [
     "CARRIER_EVENT_JOB",
+    "PAPERS_JOB",
     "carrier_fields",
     "plivo_forward_document",
     "plivo_hand_over_document",

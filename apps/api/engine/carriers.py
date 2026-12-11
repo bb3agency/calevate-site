@@ -44,6 +44,7 @@ from calevate_shared.voice_session import CarrierName
 from redis.exceptions import RedisError
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
@@ -58,6 +59,8 @@ from apps.api.reliability.call_claims import (
     waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import sign_call_claim
+
+log = get_logger(__name__)
 
 #: How long a transfer left for the phone company to collect is kept. It asks as soon as our
 #: stream has closed.
@@ -427,6 +430,25 @@ class PlivoCarrier:
             route="/Call/{id}/",
             json={"legs": "aleg", "aleg_url": address, "aleg_method": "POST"},
         )
+        await self._stop_streams(safe)
+
+    async def _stop_streams(self, safe_call_id: str) -> None:
+        """Close the call's stream once the caller has been moved. The order is Plivo's: "trigger
+        the transfer first, then send" the stream DELETE, because "stopping the stream first lets
+        the leg continue to the end of the XML document it is already running", which here is our
+        own `<Redirect>` that ends the call (plivo.com/docs/voice/use-cases/transfer-to-human-agent/
+        did-forward, read 11 Dec 2026). Without it the stream, billed apart from the call, could
+        stay open beside the person's conversation. The caller is already moved, so a stop that
+        fails is logged and not the hand-over's failure."""
+        try:
+            await self.request(
+                "DELETE",
+                f"/Call/{safe_call_id}/Stream/",
+                route="/Call/{id}/Stream/",
+                absent_is_success=True,
+            )
+        except ProblemError as exc:
+            log.warning("carrier_stream_not_stopped", extra={"code": exc.code})
 
     async def left_our_stream(self, carrier_call_id: str) -> bool:
         """ "List All Audio Streams" (`plivo/voice-agents_audio-streaming_api_audio-streams.md`): a
@@ -633,13 +655,19 @@ class PlivoCarrier:
         )
 
     async def _application(self) -> str:
-        """The application whose answer address is ours, its addresses brought up to date."""
+        """The application whose answer address is ours, its addresses brought up to date: asked
+        on every rent and every number pointed at it, so one made before an address was added
+        here is repaired the next time either happens."""
         base = get_settings().webhook_base_url
         wanted = {
             "answer_url": callback_address(base, "plivo", "answer"),
             "answer_method": "POST",
             "hangup_url": callback_address(base, "plivo", "hangup"),
             "hangup_method": "POST",
+            # Asked when the answer address fails or is too slow (`account/api/application`,
+            # read 11 Dec 2026): a caller is never left on a dead line by one bad answer.
+            "fallback_answer_url": callback_address(base, "plivo", "answer-fallback"),
+            "fallback_method": "POST",
         }
         page = await self.request(
             "GET",

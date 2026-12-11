@@ -373,6 +373,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_report_lost": "attention",
     "voice_loop_lost_call": "attention",
     "voice_phoned_unnoted": "attention",
+    # Our answer address failed and Plivo used the fallback: every caller in that moment met
+    # the trouble line or their business's phone instead of an agent.
+    "voice_answer_fallback_used": "page",
+    # One stream did not reach the loop or broke; its caller was handed on by the document.
+    "voice_stream_failed": "attention",
     "voice_recording_lost": "attention",
     "voice_calls_not_settled": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.

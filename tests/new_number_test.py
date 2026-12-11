@@ -7,12 +7,14 @@ The phone companies are stand-ins that answer what their pages describe and noth
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import pytest
@@ -505,6 +507,50 @@ async def test_a_lapsed_application_is_replaced_and_a_suspended_one_is_not(
         renewed = await _send(ops, account)
         assert renewed.json()["application"]["status"] == "submitted"
     assert len({row["alias"] for row in plivo.applications.values()}) == 2
+
+
+async def test_plivos_word_that_an_application_changed_reads_that_client_at_once(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoAccount,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The quarter-hourly walk reads an accepted application once a day; Plivo's callback names
+    the application in the address we gave it, and that client is read at once."""
+    alarms: list[str] = []
+    monkeypatch.setattr(jobs, "alert", lambda _stage, code, **_kw: alarms.append(code))
+    monkeypatch.setattr(get_settings(), "webhook_base_url", "https://hooks.example.test")
+    await _old_only(account)
+    await _verify(account)
+    async with _http(await _headers()) as ops:
+        await _send(ops, account)
+        (filed,) = plivo.applications.values()
+        told = urlsplit(filed["callback_url"])
+        marker = parse_qs(told.query)["application"][0]
+        assert told.path.endswith("/plivo/papers") and marker == filed["alias"]
+        assert new_number_papers.marked_tenant(marker) == account.tenant_id
+
+        plivo.decide("accepted")
+        await jobs.check_number_applications({})
+        plivo.decide("suspended")
+        walked = json.loads(await jobs.check_number_applications({}))
+        assert walked["read"] == 0
+        assert (await _on_board(ops, account))["application"]["status"] == "accepted"
+
+        now = json.loads(await jobs.check_number_application_now({}, {"application": marker}))
+        assert (now["read"], now["moved"]) == (1, 1)
+        assert (await _on_board(ops, account))["application"]["status"] == "suspended"
+        assert alarms == ["number_application_turned_down"]
+        # Not one of ours: every application due is read, as the walk reads them.
+        anyone = await jobs.check_number_application_now({}, {"application": "x-1"})
+        assert json.loads(anyone)["read"] == 0
+
+
+async def test_only_an_alias_of_ours_names_a_client() -> None:
+    tenant = uuid.uuid4()
+    assert new_number_papers.marked_tenant(f"calevate-{tenant}-3") == tenant
+    for other in ("", f"calevate-{tenant}", f"other-{tenant}-1", "calevate-nope-1"):
+        assert new_number_papers.marked_tenant(other) is None
 
 
 async def test_what_plivo_newly_asks_for_is_said_and_nothing_is_filed(

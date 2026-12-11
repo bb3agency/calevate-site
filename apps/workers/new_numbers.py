@@ -5,6 +5,9 @@
   and named in the console, one WhatsApp message, about the step the operator
   pressed for. The step is read again when it is sent, so a client that has done it meanwhile is
   not written to.
+- `check_number_application_now`: the same reading for one client, at once, when Plivo says one of
+  its applications changed. The walk below stays the source of truth: Plivo's word only makes it
+  sooner.
 - `check_number_applications` (four times an hour): reads each application still being
   decided where it was filed, and once a day each one already decided, because an accepted one can
   be suspended later and its number then stops calling. Nothing is sent to a client from here.
@@ -14,6 +17,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
@@ -21,7 +26,7 @@ from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 
-from apps.api.campaigns.new_number_papers import check_papers
+from apps.api.campaigns.new_number_papers import check_papers, marked_tenant
 from apps.api.campaigns.new_numbers import Journey, read_journey
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -54,6 +59,15 @@ _DUE_SQL: Final = (
     "OR (status = 'sending' AND sent_at < now() - interval '10 minutes') "
     "OR (status IN ('accepted', 'suspended') "
     "AND (checked_at IS NULL OR checked_at < now() - interval '20 hours')))"
+)
+#: A client's Plivo application that Plivo says has changed: every one we filed or recorded,
+#: whatever its last reading, except one never sent or still being sent (left to its press, as
+#: above).
+_TOLD_SQL: Final = (
+    "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
+    "AND account = 'plivo' AND (filed_by = 'request' OR vendor_ref IS NOT NULL) "
+    "AND (status IN ('submitted', 'unknown', 'accepted', 'suspended', 'rejected', 'expired') "
+    "OR (status = 'sending' AND sent_at < now() - interval '10 minutes'))"
 )
 _TURNED_DOWN: Final[frozenset[PapersStatus]] = frozenset({"rejected", "suspended", "expired"})
 
@@ -216,41 +230,70 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
                 )
             ).scalars()
         ]
-    read = moved = failed = 0
+    tally = _Tally()
     async for tenant_id in resumed_walk("number_applications", tenants, WalkBudget()):
         async with tenant_session(tenant_id) as session:
             due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
-        for account, before in due:
-            try:
-                state = await check_papers(tenant_id, account=account)
-            except ProblemError as exc:
-                failed += 1
-                log.warning(
-                    "number_application_unread",
-                    extra={"tenant_id": str(tenant_id), "account": account, "code": exc.code},
-                )
-                continue
-            read += 1
-            if state is None or state.status == before:
-                continue
-            moved += 1
-            if state.status in _TURNED_DOWN:
-                alert(
-                    "CORE_LOGIC",
-                    "number_application_turned_down",
-                    detail=(
-                        "a client's business documents were turned down or withdrawn where its "
-                        "phone number is rented, so a number cannot be rented for it, and one "
-                        "already rented under them may stop calling. The reason is on the New "
-                        "numbers page."
-                    ),
-                    tenant_id=str(tenant_id),
-                    account=str(account),
-                    status=state.status,
-                )
-    summary = {"read": read, "moved": moved, "failed": failed}
+        await _read_each(tenant_id, due, tally)
+    return _summed(ctx, tally)
+
+
+async def check_number_application_now(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """Plivo said one of its applications changed (`voice-runtime` `plivo_papers`): read that
+    client's at once, whenever it was last read. An address that names no client of ours reads
+    every one due, as the quarter-hourly walk does."""
+    tenant_id = marked_tenant(str(payload.get("application") or ""))
+    if tenant_id is None:
+        return await check_number_applications(ctx)
+    async with tenant_session(tenant_id) as session:
+        told = (await session.execute(text(_TOLD_SQL), {"tid": tenant_id})).all()
+    tally = _Tally()
+    await _read_each(tenant_id, told, tally)
+    return _summed(ctx, tally)
+
+
+@dataclass(slots=True)
+class _Tally:
+    read: int = 0
+    moved: int = 0
+    failed: int = 0
+
+
+async def _read_each(tenant_id: UUID, due: Sequence[Any], tally: _Tally) -> None:
+    for account, before in due:
+        try:
+            state = await check_papers(tenant_id, account=account)
+        except ProblemError as exc:
+            tally.failed += 1
+            log.warning(
+                "number_application_unread",
+                extra={"tenant_id": str(tenant_id), "account": account, "code": exc.code},
+            )
+            continue
+        tally.read += 1
+        if state is None or state.status == before:
+            continue
+        tally.moved += 1
+        if state.status in _TURNED_DOWN:
+            alert(
+                "CORE_LOGIC",
+                "number_application_turned_down",
+                detail=(
+                    "a client's business documents were turned down or withdrawn where its "
+                    "phone number is rented, so a number cannot be rented for it, and one "
+                    "already rented under them may stop calling. The reason is on the New "
+                    "numbers page."
+                ),
+                tenant_id=str(tenant_id),
+                account=str(account),
+                status=state.status,
+            )
+
+
+def _summed(ctx: dict[str, Any], tally: _Tally) -> str:
+    summary = {"read": tally.read, "moved": tally.moved, "failed": tally.failed}
     log.info("number_applications_checked", extra=summary)
-    if failed and job_try(ctx) < WORKER_MAX_TRIES:
+    if tally.failed and job_try(ctx) < WORKER_MAX_TRIES:
         raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
     return json.dumps(summary)
 
@@ -258,6 +301,7 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
 __all__ = [
     "CERTIFICATE_WORDS",
     "CHECK_MINUTES",
+    "check_number_application_now",
     "check_number_applications",
     "compose",
     "notify_new_number",

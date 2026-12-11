@@ -277,7 +277,11 @@ from apps.workers.maintenance import (
 )
 from apps.workers.moved_engine_agents import retire_moved_engine_agent
 from apps.workers.new_numbers import CHECK_MINUTES as NUMBER_APPLICATION_MINUTES
-from apps.workers.new_numbers import check_number_applications, notify_new_number
+from apps.workers.new_numbers import (
+    check_number_application_now,
+    check_number_applications,
+    notify_new_number,
+)
 from apps.workers.notifications import (
     notify_campaign_finished,
     notify_hot_lead,
@@ -565,6 +569,10 @@ FUNCTIONS: list[Any] = [
         # What a client is asked to do next on the way to its new number (D-1117), from the outbox
         # (`campaigns/new_numbers.tell_client`).
         notify_new_number,
+        # Plivo's word that a client's application changed, queued by voice-runtime's
+        # `plivo_papers`. Unregistered, that word would be lost and the quarter-hourly reading
+        # alone would find the change.
+        check_number_application_now,
         # A call's English, again: an owner's "Try again" from the outbox
         # (`crm/translation.request_translation`) or the backfill below.
         translate_call_job,

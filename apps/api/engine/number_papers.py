@@ -39,6 +39,7 @@ from calevate_shared.engine import NumberApplication
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.reliability.call_claims import callback_address
 
 if TYPE_CHECKING:
     from apps.api.engine.bolna import BolnaEngine
@@ -212,6 +213,22 @@ def _state(row: dict[str, Any], id_key: str) -> PapersState:
 Request = Callable[..., Awaitable[dict[str, Any]]]
 
 
+def _plivo_callback(marker: str) -> dict[str, str]:
+    """Where Plivo says an application's status changed: "HTTPS only", signed with V3, and with
+    no field naming whose it is (plivo.com/docs/numbers/compliance, read 11 Dec 2026), so the
+    address names it, by the alias it is filed under. Only on the first filing: a correction
+    keeps the application, and the page does not say a PATCH takes the field. Without an HTTPS
+    address of ours, or our key, none is given and the quarter-hourly reading alone decides."""
+    base = get_settings().webhook_base_url
+    if not base.startswith("https://"):
+        return {}
+    try:
+        url = callback_address(base, "plivo", "papers", application=marker)
+    except ProblemError:
+        return {}
+    return {"callback_url": url, "callback_method": "POST"}
+
+
 class PlivoPapers:
     account: PapersAccount = "plivo"
     matches_business: bool = False
@@ -300,7 +317,11 @@ class PlivoPapers:
         body: dict[str, Any] = {"alias": marker, "end_user": end_user, "documents": documents}
         if rejected_ref is None:
             end_user["type"] = "business"
-            body |= {"country_iso": "IN", "number_type": PLIVO_NUMBER_TYPE}
+            body |= {
+                "country_iso": "IN",
+                "number_type": PLIVO_NUMBER_TYPE,
+                **_plivo_callback(marker),
+            }
             method, path, route = "POST", self._PATH, "/PhoneNumber/Compliance/"
         else:
             # Only a rejected one is corrected, with every file again ("Documents are fully
