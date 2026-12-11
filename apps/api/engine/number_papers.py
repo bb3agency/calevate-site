@@ -407,7 +407,14 @@ class PlivoPapers:
         numbers" (compliance.md, Bulk Link), so a number elsewhere is moved in first."""
         if account_ref is not None:
             number = "".join(ch for ch in e164 if ch.isdigit())
-            row = await self._request("GET", f"/Number/{number}/", route="/Number/{number}/")
+            row = await self._request(
+                "GET", f"/Number/{number}/", route="/Number/{number}/", absent_is_success=True
+            )
+            if not row:
+                raise _refused(
+                    "Plivo does not hold this number, so it cannot be put in the client's name.",
+                    "Rent it again or record the number Plivo holds, then try again.",
+                )
             if subaccount_of(row) != account_ref:
                 if self._move is None:
                     raise _refused(

@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from apps.api.agents.paid_test_calls import tests_from_own_number
+from apps.api.agents.paid_test_calls import tests_from_own_number as rings_from_own_number
 from apps.api.billing.first_payment import on_payment_credited
 from apps.api.billing.trials import start_trial
 from apps.api.campaigns import carrier_accounts
@@ -84,7 +84,7 @@ async def test_a_trial_that_pays_files_buys_and_tests_from_its_own_number_on_its
     (sub,) = plivo.subaccounts
     async with tenant_session(tenant_id) as session:
         # Paid with no number yet: tests still ring from the shared number.
-        assert not await tests_from_own_number(session, tenant_id=tenant_id)
+        assert not await rings_from_own_number(session, tenant_id=tenant_id)
 
     await _verify(account)
     async with _http(await _headers()) as ops, _http(await _owner(account)) as owner:
@@ -121,4 +121,4 @@ async def test_a_trial_that_pays_files_buys_and_tests_from_its_own_number_on_its
     app = plivo.voice_apps[rented["application"].rstrip("/").rsplit("/", 1)[1]]
     assert app["subaccount"] == sub and app["app_name"] == "calevate-calls"
     async with tenant_session(tenant_id) as session:
-        assert await tests_from_own_number(session, tenant_id=tenant_id)
+        assert await rings_from_own_number(session, tenant_id=tenant_id)
