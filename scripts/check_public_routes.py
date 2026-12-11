@@ -597,6 +597,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_loop",
     ),
+    "POST /v1/worker/voice/measure": PublicRoute(
+        why=(
+            "The loop's delay measure asking for a session for a made-up business "
+            "(`worker/voice_measure`). Reads and writes no client row. The answer carries our "
+            "provider keys, so beside the same standing secret it answers only while an operator "
+            "has the console's `voice_worker_measure_keys` on, and is never stored."
+        ),
+        credential="verify_loop",
+    ),
     "POST /v1/worker/voice/{engine_call_id}/end": PublicRoute(
         why=(
             "The loop's one report of a finished call (D-1097). MUTATING, once per call: the "

@@ -123,6 +123,10 @@ class World:
         self.default_reply: Reply | None = None
         self.default_words = ""
         self.sse_chunks = 0
+        #: The call whose session the delay measure is given, and what it asked for.
+        self.measured: str | None = None
+        self.measure_asked: list[dict[str, Any]] = []
+        self.counted: list[str] = []
 
     def by_key(self, key: str) -> CallWorld:
         return self.calls[key.removeprefix("key-")]
@@ -153,6 +157,18 @@ def build(world: World) -> FastAPI:
         call.opened.append(body)
         await asyncio.sleep(call.open_wait_s)
         return JSONResponse(call.session)
+
+    @app.post("/v1/worker/voice/measure")
+    async def measure_session(request: Request) -> Response:
+        if request.headers.get("authorization") != f"Bearer {'t' * 32}":
+            return JSONResponse({"title": "no"}, status_code=401)
+        world.measure_asked.append(await request.json())
+        if world.measured is None:
+            return JSONResponse(
+                {"detail": "The delay measure is switched off.", "remediation": "Switch it on."},
+                status_code=403,
+            )
+        return JSONResponse(world.calls[world.measured].session)
 
     @app.post("/v1/worker/voice/{ref}/leaving")
     async def leaving(ref: str, part: int) -> Response:
@@ -263,6 +279,13 @@ def build(world: World) -> FastAPI:
             yield event(calls or [{"text": ""}], last=True)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+    @app.post("/v1beta/models/{model}:countTokens")
+    async def count_tokens(model: str, request: Request) -> Response:
+        body = await request.json()
+        text = body["contents"][0]["parts"][0]["text"]
+        world.counted.append(text)
+        return JSONResponse({"totalTokens": len(text.split())})
 
     @app.post("/v1beta/models/{model}:generateContent")
     async def one_answer(model: str, request: Request) -> Response:

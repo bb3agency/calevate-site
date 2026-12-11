@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated, Any, Final
 
-from calevate_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession
+from calevate_shared.voice_session import SESSIONS_PATH, CallReport, MeasureRequest, OpenSession
 from fastapi import APIRouter, Body, Depends, Header, Path, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -20,6 +20,7 @@ from pydantic import BaseModel, SecretStr, ValidationError
 
 from apps.api.core.errors import ProblemError
 from apps.api.worker import voice_service as service
+from apps.api.worker.voice_measure import measure_session
 
 _Ref = Annotated[str, Path(max_length=200)]
 _Bearer = Annotated[str | None, Header(alias="Authorization")]
@@ -73,6 +74,7 @@ def _from_the_loop[M: BaseModel](model: type[M]) -> Callable[[dict[str, Any]], M
 
 _Opened = Annotated[OpenSession, Depends(_from_the_loop(OpenSession))]
 _Reported = Annotated[CallReport, Depends(_from_the_loop(CallReport))]
+_Measured = Annotated[MeasureRequest, Depends(_from_the_loop(MeasureRequest))]
 
 
 @router.get("", include_in_schema=False)
@@ -89,6 +91,13 @@ async def open_call(body: _Opened) -> JSONResponse:
     except service.NotYetError:
         return JSONResponse({"status": "not_yet"}, status_code=503, headers=_NO_STORE)
     return JSONResponse(session_json(answer), headers=_NO_STORE)
+
+
+@router.post("/measure", include_in_schema=False)
+async def measure(body: _Measured) -> JSONResponse:
+    """A session for the loop's delay measure, which plays a made-up caller to the loop's own
+    pipeline (`worker/voice_measure`). Refused unless the console's switch is on."""
+    return JSONResponse(session_json(await measure_session(body)), headers=_NO_STORE)
 
 
 @router.post("/{engine_call_id}/end", include_in_schema=False)

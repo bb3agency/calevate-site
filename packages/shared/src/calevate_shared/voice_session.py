@@ -21,6 +21,8 @@ from calevate_shared.events import CallDirection, Speaker
 
 #: The loop's routes on the API.
 SESSIONS_PATH: Final = "/v1/worker/voice"
+#: Where the loop's delay measure asks for a session (`apps/api/worker/voice_measure.py`).
+MEASURE_PATH: Final = f"{SESSIONS_PATH}/measure"
 
 #: Strict for whoever WRITES one of these, so a misspelt field fails where it was written. Whoever
 #: RECEIVES one validates with `extra="ignore"`: the loop and the API are deployed apart, and a
@@ -278,6 +280,18 @@ class VoiceSession(BaseModel):
     comes_back: bool = False
 
 
+class MeasureRequest(BaseModel):
+    """The voice the loop's delay measure wants a session for. Nothing given is the voice a new
+    agent of the platform's default language gets."""
+
+    model_config = _STRICT
+
+    rung: Literal["clear", "studio"] | None = None
+    #: Our catalogue id of a voice clients are offered.
+    voice_id: str | None = Field(default=None, max_length=200)
+    language: str | None = Field(default=None, max_length=16, pattern=r"^[a-z]{2}-[A-Z]{2}$")
+
+
 class RefusedSession(BaseModel):
     """A call no agent may take (no credit, no agent, a paused line). The loop hangs up."""
 
@@ -366,6 +380,7 @@ __all__ = [
     "END_CALL",
     "HAND_OVER",
     "LINE_TOOLS",
+    "MEASURE_PATH",
     "SESSIONS_PATH",
     "VOICEMAIL",
     "CallManners",
@@ -377,6 +392,7 @@ __all__ = [
     "EndReason",
     "HandOver",
     "HearingConfig",
+    "MeasureRequest",
     "OpenSession",
     "RefusedSession",
     "ReportedTurn",

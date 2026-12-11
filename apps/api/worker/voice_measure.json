@@ -1,0 +1,6 @@
+{
+  "about": "PLATFORM-OWNED. The made-up business the call loop's latency measure talks to (apps/api/worker/voice_measure.py, runbooks/voice-worker.md, 'Measure the delay'). It is nobody's: no client, no person, no number. Its agent is composed by the publish's own code from the ready-made script of this business type and job, so the instructions the model reads are the size a new client's agent starts with. business: the name the agent speaks for. vertical: a key of calevate_shared/verticals.json. job: a ready-made job of agents/starters.",
+  "business": "Sample Tiles and Sanitary",
+  "vertical": "retail",
+  "job": "answer_calls"
+}

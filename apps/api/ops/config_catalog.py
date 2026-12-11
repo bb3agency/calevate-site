@@ -376,6 +376,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Agent and organisation, like calevate-voice.calevate. Empty on our own server.",
         _OWN_LOOP,
     ),
+    "voice_worker_measure_keys": _m(
+        "voice-engine",
+        "own-loop",
+        "Let the delay measure use our provider keys",
+        "On, the call loop's delay measure can fetch our Sarvam, Google and Cartesia keys.",
+        _OWN_LOOP,
+        details="Turn it on just before running the measure (runbook: voice-worker, Measure the "
+        "delay) and off again after. Off, the loop gets a key only with a real call.",
+    ),
     "carrier": _m(
         "voice-engine",
         "own-loop",
@@ -2461,6 +2470,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "bolna_telephony_provider": "Every agent on Bolna is republished onto the carrier you choose.",
     "voice_worker_stream_url": "Calls connect to silence if this address is wrong.",
     "voice_worker_service_host": "Calls connect to silence if this name is wrong.",
+    "voice_worker_measure_keys": "On, whoever holds the call loop's secret can read our "
+    "provider keys without a call. Turn it off once the measure has run.",
     "bolna_webhook_source_ips": "Call events from an address not listed here are refused.",
     "bolna_trial_line_answers": "Changes what a caller ringing our test numbers back on Bolna "
     "hears. On, every such call is answered and paid for by us.",
