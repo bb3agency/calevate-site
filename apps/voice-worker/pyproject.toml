@@ -8,8 +8,9 @@ requires-python = ">=3.12,<3.13"
 # environment, so a member here would set the API's versions (D-1097).
 dependencies = [
     "calevate-shared",
-    # Exact: `voice_worker/providers.py` overrides methods of this release by name.
-    "pipecat-ai[sarvam]==1.17.0",
+    # Exact: `voice_worker/providers.py` overrides methods of this release by name. Each upgrade
+    # diffs those methods against the new source (runbooks/voice-worker.md, "Upgrading Pipecat").
+    "pipecat-ai[sarvam]==1.18.0",
     # What pipecat's `google` extra needs for Gemini, without its Cloud speech clients, which
     # bring grpc and nothing here calls.
     "google-genai>=3.2.0,<4",
@@ -27,7 +28,11 @@ package = false
 # A release younger than two weeks is not taken: a hijacked one is usually found and pulled
 # within days (hard rule 9). Move the date when upgrading.
 exclude-newer = "2026-11-18T00:00:00Z"
-exclude-newer-package = { pipecat-ai = "2026-11-23T00:00:00Z" }
+# The exceptions are named, and each takes only the release asked for: pipecat-ai 1.18.0 (on PyPI
+# 2026-12-05T06:26Z) for its Sarvam and tool-call fixes, and the sentencex it pins exactly
+# (`sentencex==1.0.37`, Wikimedia's sentence splitter, already a dependency at 1.0.34, on PyPI
+# 2026-12-04T04:41Z). Every other package stays behind the two weeks.
+exclude-newer-package = { pipecat-ai = "2026-12-06T00:00:00Z", sentencex = "2026-12-05T00:00:00Z" }
 
 [tool.uv.sources]
 calevate-shared = { path = "../../packages/shared", editable = true }
