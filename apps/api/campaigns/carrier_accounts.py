@@ -112,6 +112,13 @@ async def read_carrier_account(
     )
 
 
+async def subaccount_of(tenant_id: UUID) -> str | None:
+    """The phone company's id of this client's sub-account while it is in use, else None."""
+    async with tenant_session(tenant_id) as session:
+        kept = await read_carrier_account(session, tenant_id=tenant_id)
+    return kept.vendor_ref if kept is not None and kept.status == "active" else None
+
+
 async def owe_carrier_account(session: AsyncSession, *, tenant_id: UUID) -> bool:
     """Promise this account its sub-account, in the transaction that made it paid. Once per
     account, whichever door to "paid" got there first."""
@@ -279,4 +286,5 @@ __all__ = [
     "on_plivo",
     "owe_carrier_account",
     "read_carrier_account",
+    "subaccount_of",
 ]

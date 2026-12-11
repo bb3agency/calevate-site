@@ -489,8 +489,20 @@ async def read_plivo_account() -> CarrierAccount:
     return await _plivo().account()
 
 
-async def read_plivo_charge(carrier_call_id: str) -> CarrierCharge | None:
-    return await _plivo().charge(carrier_call_id)
+async def read_plivo_charge(
+    carrier_call_id: str, *, subaccount: str | None = None
+) -> CarrierCharge | None:
+    """Plivo's charge for a call, read as the client sub-account it was on when one is named."""
+    plivo = _plivo()
+    if subaccount is not None:
+        plivo = await plivo.acting_as(subaccount)
+    return await plivo.charge(carrier_call_id)
+
+
+async def read_plivo_call(carrier_call_id: str, *, subaccount: str) -> CarrierEvent | None:
+    """A call's record read as a client's sub-account (D-1126): a call to a client's number is
+    that sub-account's, and whether our account can read it is not documented."""
+    return await (await _plivo().acting_as(subaccount)).call(carrier_call_id)
 
 
 class PlivoCarrier:
@@ -504,12 +516,49 @@ class PlivoCarrier:
     #: The one voice application our numbers point at; made on first use, found by name.
     _APPLICATION: Final = "calevate-calls"
 
+    #: The client sub-account this instance acts as (`acting_as`); None for our main account.
+    subaccount: str | None = None
+
     def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        self._client = client
         self._http = _Http(client)
 
     def ready(self) -> bool:
         cfg = get_settings()
         return bool(cfg.plivo_auth_id and cfg.plivo_auth_token)
+
+    async def acting_as(self, subaccount: str) -> PlivoCarrier:
+        """Our account acting as one client's sub-account (D-1126), for what Plivo documents no
+        `subaccount` filter for: the calls on it (`voice/api/calls`, read 11 Dec 2026, names
+        none). Calls on a sub-account's numbers are that sub-account's; whether the main
+        account's lists include them is not stated, so both are read and a call is taken once.
+        The sub-account's token is read from the main account here and held by the returned
+        object alone, for one sweep: never stored or logged."""
+        row = await self.request(
+            "GET",
+            f"/Subaccount/{quote(subaccount, safe='')}/",
+            route="/Subaccount/{id}/",
+        )
+        token = row.get("auth_token")
+        if not isinstance(token, str) or not token:
+            raise _unusable("The phone company named no token for a client's sub-account.")
+        return _SubaccountScope(self._client, subaccount, token)
+
+    async def every_account(self) -> tuple[list[PlivoCarrier], int]:
+        """Our main account, then each client sub-account that is switched on, and how many
+        sub-accounts could not be acted as (each is logged; the caller reports the count, so
+        one broken sub-account neither blinds a sweep nor passes unseen)."""
+        accounts: list[PlivoCarrier] = [self]
+        unread = 0
+        for found in await PlivoSubaccounts(self.request).every():
+            if not found.enabled:
+                continue
+            try:
+                accounts.append(await self.acting_as(found.auth_id))
+            except ProblemError as exc:
+                unread += 1
+                log.warning("plivo_subaccount_unreadable", extra={"code": exc.code})
+        return accounts, unread
 
     async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
         cfg = get_settings()
@@ -966,6 +1015,32 @@ class PlivoCarrier:
         if not app_id:
             raise _unusable("The phone company made an application without naming it.")
         return str(app_id)
+
+
+class _SubaccountScope(PlivoCarrier):
+    """`PlivoCarrier.acting_as`: every request under the sub-account's own id and token."""
+
+    def __init__(self, client: httpx.AsyncClient | None, subaccount: str, token: str) -> None:
+        super().__init__(client)
+        self.subaccount = subaccount
+        self._token = token
+
+    async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
+        assert self.subaccount is not None
+        return await vendor_request(
+            self._http.for_auth(self._BASE, (self.subaccount, self._token)),
+            method,
+            f"/v1/Account/{self.subaccount}{path}",
+            engine="pipecat",
+            route=f"plivo:sub:{route}",
+            **kwargs,
+        )
+
+    async def acting_as(self, subaccount: str) -> PlivoCarrier:
+        raise TypeError("a sub-account acts for no other")
+
+    async def every_account(self) -> tuple[list[PlivoCarrier], int]:
+        return [self], 0
 
 
 class ExotelCarrier:

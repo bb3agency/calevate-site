@@ -1090,6 +1090,7 @@ CRON_JOBS = [
         traced_job(check_complaint_deadlines),
         walk=bounded("one untenanted read of complaints, a tenant_session per one nearly due"),
         minute={COMPLAINT_DEADLINE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
     ),
     # Plivo's signing token for voice-runtime, which checks every Plivo request with it.
     _cron(

@@ -35,9 +35,9 @@ log = get_logger(__name__)
 
 JOB_NAME: Final = CREATE_JOB
 _RETRY_S: Final = (60.0, 300.0, 900.0)
-#: 04:41 IST: free of the other fleet-wide walks.
+#: 04:31 IST: a minute no other fleet-wide walk fires in.
 CHECK_HOUR_IST: Final = 4
-CHECK_MINUTE: Final = 41
+CHECK_MINUTE: Final = 31
 
 #: Every account that may hold a sub-account, and whether it is closed past its grace window
 #: (or erased): those are closed, the rest checked.

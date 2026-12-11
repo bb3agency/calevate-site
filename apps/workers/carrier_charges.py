@@ -47,6 +47,7 @@ from apps.api.billing.engine_minutes import (
     billed_minutes,
 )
 from apps.api.billing.plans import IST
+from apps.api.campaigns.carrier_accounts import subaccount_of
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -168,8 +169,12 @@ async def on_call_over(session: AsyncSession, row: CallRow, event: CarrierEvent)
 async def read_carrier_charge(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Plivo's whole charge for one call: its record and its streams."""
     tenant_id, call_id = UUID(str(payload["tenant_id"])), UUID(str(payload["call_id"]))
+    carrier_call_id = str(payload["carrier_call_id"])
     try:
-        stated = await read_plivo_charge(str(payload["carrier_call_id"]))
+        stated = await read_plivo_charge(carrier_call_id)
+        if stated is None and (sub := await subaccount_of(tenant_id)) is not None:
+            # A call to a client's number is its sub-account's (D-1126): read as that account.
+            stated = await read_plivo_charge(carrier_call_id, subaccount=sub)
         outcome = "not_stated"
     except ProblemError as exc:
         stated, outcome = None, f"unread:{exc.code}"

@@ -285,9 +285,47 @@ async def test_one_complaint_is_read_and_proof_is_sent_as_the_file_field() -> No
     await plivo.send_proof(
         "PUCC-2026-7", file_name="proof.pdf", content=PDF, content_type="application/pdf"
     )
-    assert seen[1].url.path == "/v1/Account/MATEST/Ucc/PUCC-2026-7/"
-    body = seen[1].content
+    assert (seen[-1].method, seen[-1].url.path) == ("POST", "/v1/Account/MATEST/Ucc/PUCC-2026-7/")
+    body = seen[-1].content
     assert b'name="file"; filename="proof.pdf"' in body and PDF in body
+
+
+async def test_a_client_sub_accounts_complaints_are_read_and_answered_as_that_sub_account() -> None:
+    """D-1126: a complaint about a call from a client's number may be its sub-account's."""
+    main_seen: list[httpx.Request] = []
+    sub_seen: list[httpx.Request] = []
+
+    def main(request: httpx.Request) -> httpx.Response:
+        main_seen.append(request)
+        if request.url.path.endswith("/Ucc/"):
+            rows = [_object("PUCC-1")]
+            return httpx.Response(200, json={"meta": {"total_count": 1}, "objects": rows})
+        return httpx.Response(404, json={"error": "not found"})
+
+    def sub(request: httpx.Request) -> httpx.Response:
+        sub_seen.append(request)
+        if request.method == "POST":
+            return httpx.Response(201, json={"status": "in_review"})
+        if request.url.path.endswith("/Ucc/"):
+            rows = [_object("PUCC-1"), _object("PUCC-2")]
+            return httpx.Response(200, json={"meta": {"total_count": 2}, "objects": rows})
+        return httpx.Response(200, json=_object("PUCC-2"))
+
+    sub_desk = _plivo(sub)
+
+    async def subaccounts() -> list[Any]:
+        return [sub_desk._request]
+
+    plivo = PlivoComplaints(_plivo(main)._request, subaccounts)
+    found, cut = await plivo.listing(since=datetime(2026, 7, 1, tzinfo=IST), most=100)
+    assert sorted(c.reference_id for c in found) == ["PUCC-1", "PUCC-2"] and not cut
+    one = await plivo.one("PUCC-2")
+    assert one is not None and one.reference_id == "PUCC-2"
+    assert await PlivoComplaints(_plivo(main)._request).one("PUCC-9") is None
+    await plivo.send_proof(
+        "PUCC-2", file_name="proof.pdf", content=PDF, content_type="application/pdf"
+    )
+    assert sub_seen[-1].method == "POST" and all(r.method == "GET" for r in main_seen)
 
 
 def test_with_no_carrier_keys_there_is_no_desk(monkeypatch: pytest.MonkeyPatch) -> None:

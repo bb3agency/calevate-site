@@ -36,6 +36,9 @@ async def settle_warm_hand_over(ctx: dict[str, Any], payload: dict[str, Any]) ->
         return "unknown"
     if await warm.joined_at(name) is not None:
         return "joined"
+    if (sub := await warm.account(name)) is not None:
+        # The room is the client sub-account's the caller's call was on (D-1126).
+        line = await line.acting_as(sub)
     if cast("Why", why) == "caller_left":
         await drop_person(line, name)
         return "person_let_go"

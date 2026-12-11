@@ -22818,6 +22818,30 @@ export interface components {
             /** Fields */
             fields: components["schemas"]["CapturedFieldOut"][];
         };
+        /**
+         * CarrierAccountOut
+         * @description The client's own sub-account at the phone company (D-1126). Operators only.
+         */
+        CarrierAccountOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            /** Reference */
+            reference: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "missing" | "closed";
+        };
         /** CarrierBalanceOut */
         CarrierBalanceOut: {
             /** Account Type */
@@ -30799,6 +30823,8 @@ export interface components {
         };
         /** JourneyApplicationOut */
         JourneyApplicationOut: {
+            /** Account Reference */
+            account_reference?: string | null;
             /** By Hand */
             by_hand: boolean;
             /** Checked At */
@@ -30820,6 +30846,7 @@ export interface components {
         };
         /** JourneyDetailOut */
         JourneyDetailOut: {
+            carrier_account?: components["schemas"]["CarrierAccountOut"] | null;
             /** Gstin */
             gstin: string | null;
             journey: components["schemas"]["JourneyOut"];

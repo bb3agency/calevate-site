@@ -65,6 +65,7 @@ SEGMENTED_MAX: Final = 3
 FREE_TEXT: Final[dict[str, str]] = {
     "closed_engines": "written by This engine is gone; a list, which no control here takes",
     "bolna_webhook_source_ips": "a list of network addresses the voice platform publishes",
+    "plivo_known_applications": "a list of ids the phone company gave applications made by hand",
     "voice_worker_service_host": "a name chosen when the call loop was deployed",
     "plivo_auth_id": "an id issued in the phone company's console",
     "exotel_account_sid": "an id issued in the phone company's dashboard",

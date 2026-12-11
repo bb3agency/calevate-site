@@ -171,14 +171,41 @@ def _from_object(row: Mapping[str, Any]) -> CarrierComplaint | None:
 Request = Callable[..., Awaitable[dict[str, Any]]]
 
 
+#: Another account's sub-accounts, as ours: `PlivoCarrier.acting_as` for each switched-on one.
+Accounts = Callable[[], Awaitable[list[Request]]]
+
+
 class PlivoComplaints:
+    """A complaint is "registered against your account" and one of "another account" answers
+    404 (ucc.md). A complaint about a call from a client's number may be its sub-account's
+    (D-1126), and the page says nothing of sub-accounts, so each client sub-account is read as
+    itself too, a complaint is taken once, and one our account does not hold is looked for in
+    each sub-account."""
+
     carrier: Final = "plivo"
     _PATH: Final = "/Ucc/"
 
-    def __init__(self, request: Request) -> None:
+    def __init__(self, request: Request, subaccounts: Accounts | None = None) -> None:
         self._request = request
+        self._subaccounts = subaccounts
+
+    async def _others(self) -> list[PlivoComplaints]:
+        if self._subaccounts is None:
+            return []
+        return [PlivoComplaints(request) for request in await self._subaccounts()]
 
     async def listing(self, *, since: datetime, most: int) -> tuple[list[CarrierComplaint], bool]:
+        """Every complaint registered since `since` on our account and each client sub-account,
+        up to `most` from each; and whether more were left unread anywhere."""
+        found, cut = await self._listing(since=since, most=most)
+        by_ref = {c.reference_id: c for c in found}
+        for other in await self._others():
+            more, more_cut = await other._listing(since=since, most=most)
+            cut = cut or more_cut
+            by_ref.update({c.reference_id: c for c in more})
+        return list(by_ref.values()), cut
+
+    async def _listing(self, *, since: datetime, most: int) -> tuple[list[CarrierComplaint], bool]:
         """Every complaint registered since `since`, newest first, up to `most`; and whether
         more were left unread. A row we cannot read is skipped, not guessed at."""
         found: list[CarrierComplaint] = []
@@ -204,18 +231,35 @@ class PlivoComplaints:
         return found, True
 
     async def one(self, reference_id: str) -> CarrierComplaint | None:
-        row = await self._request(
-            "GET", f"{self._PATH}{quote(reference_id, safe='')}/", route="/Ucc/{reference_id}/"
-        )
-        return _from_object(row)
+        for desk in (self, *await self._others()):
+            row = await desk._request(
+                "GET",
+                f"{self._PATH}{quote(reference_id, safe='')}/",
+                route="/Ucc/{reference_id}/",
+                absent_is_success=True,
+            )
+            if (found := _from_object(row)) is not None:
+                return found
+        return None
 
     async def send_proof(
         self, reference_id: str, *, file_name: str, content: bytes, content_type: str
     ) -> None:
         """Upload the proof. The carrier checks only its type and size; the review that
         follows decides whether it is enough ("A successful upload is not an accepted
-        proof", ucc.md)."""
-        await self._request(
+        proof", ucc.md). Sent from the account that holds the complaint."""
+        holder: PlivoComplaints = self
+        for desk in (self, *await self._others()):
+            row = await desk._request(
+                "GET",
+                f"{self._PATH}{quote(reference_id, safe='')}/",
+                route="/Ucc/{reference_id}/",
+                absent_is_success=True,
+            )
+            if _from_object(row) is not None:
+                holder = desk
+                break
+        await holder._request(
             "POST",
             f"{self._PATH}{quote(reference_id, safe='')}/",
             route="/Ucc/{reference_id}/",
@@ -240,7 +284,12 @@ def carrier_complaints() -> ComplaintsDesk:
     assert isinstance(plivo, PlivoCarrier)
     if not plivo.ready():
         raise _no_desk()
-    return PlivoComplaints(plivo.request)
+
+    async def subaccounts() -> list[Request]:
+        accounts, _unread = await plivo.every_account()
+        return [account.request for account in accounts if account is not plivo]
+
+    return PlivoComplaints(plivo.request, subaccounts)
 
 
 def _no_desk() -> ProblemError:

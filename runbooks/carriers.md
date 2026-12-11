@@ -122,7 +122,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       client or back to the main account; giving it to someone else means releasing it and renting
       another (plivo.com/docs/numbers/account-phone-numbers, Update). A number of our main account given
       to a client is moved into the client's sub-account when it is put in the client's name.
-    - Every morning (04:41) each one is checked: one switched off in Plivo's console is switched back on
+    - Every morning (04:31) each one is checked: one switched off in Plivo's console is switched back on
       and pages `carrier_account_disabled`; one deleted there pages `carrier_account_missing` and the
       client's next filing makes another. **Do not switch a client off at Plivo**: close its account here.
     - When a closed account's grace period is over and every number has left it, the papers still filed
@@ -134,6 +134,15 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       (`carrier_number_tied_to_account`), a sub-account Plivo no longer has (`carrier_account_missing`).
     - Papers filed by hand in Plivo's console must be filed for the client's sub-account (choose it under
       **Sub Account**); its id is on the client's New numbers page.
+    - Every check of Plivo's account also reads each client's sub-account: the live, queued and
+      daily call checks, the number and application check, Plivo-held recordings and UCC complaints
+      (each taken once if Plivo lists it in both). A call to a client's number is read, charged,
+      put through to a person and ended as that client's sub-account. One sub-account that cannot be
+      read is counted in the check's own alarm and does not stop the rest.
+    - **To prove on the real account (gate E-7):** that a call placed with our main keys from a
+      client's number on its sub-account goes out (else Plivo refuses with "not associated with your
+      account", `carrier_number_not_on_account`), and which of our main account's lists already
+      include the sub-accounts' calls, recordings and complaints. Plivo's pages do not say.
 
 ### Recordings at Plivo
 

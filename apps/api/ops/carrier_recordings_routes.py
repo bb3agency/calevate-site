@@ -168,7 +168,7 @@ async def delete_carrier_recording(
         ip=client_request_ip(request),
         summary={"carrier": "plivo", "call_id": found.call_id, "kind": found.kind},
     )
-    if not await delete_recording(found.recording_id):
+    if not await delete_recording(found.recording_id, subaccount=found.subaccount):
         raise _not_found()
     return _out(found)
 

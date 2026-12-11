@@ -522,3 +522,47 @@ async def test_papers_are_filed_and_read_for_the_clients_sub_account() -> None:
     # `subaccount` "cannot be changed" on a correction, so it is left out.
     assert corrected[0] == "PATCH" and "subaccount" not in json.loads(corrected[2]["data"]["data"])
     assert read[2]["params"] == {"subaccount": sub} and read_main[2]["params"] == {}
+
+
+# --- calls on a client's number -------------------------------------------------------------
+
+
+async def test_a_call_to_a_clients_number_is_read_and_moved_acting_as_its_sub_account(
+    plivo: PlivoReseller,
+) -> None:
+    from types import SimpleNamespace
+
+    from apps.api.engine.carriers import read_plivo_call
+    from apps.api.worker.voice_service import _line_of_call
+
+    sub = plivo.make_subaccount("calevate-x")
+    plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
+    plivo.numbers["918011112222"] = {"number": "918011112222", "subaccount": None}
+    plivo.sub_calls[sub] = {
+        "c-1": {"call_uuid": "c-1", "call_duration": "30", "call_direction": "inbound"}
+    }
+    stated = await read_plivo_call("c-1", subaccount=sub)
+    assert stated is not None and stated.duration_s == 30
+    main = PlivoCarrier(plivo.client())
+    inbound, outbound = SimpleNamespace(direction="inbound"), SimpleNamespace(direction="outbound")
+    moved = await _line_of_call(main, inbound, f"+{plivo.sold}")  # type: ignore[arg-type]
+    assert isinstance(moved, PlivoCarrier) and moved.subaccount == sub
+    assert (await _line_of_call(main, outbound, f"+{plivo.sold}")) is main  # type: ignore[arg-type]
+    ours = await _line_of_call(main, inbound, "+918011112222")  # type: ignore[arg-type]
+    assert ours is main
+    gone = await _line_of_call(main, inbound, "+918099999999")  # type: ignore[arg-type]
+    assert gone is main
+    with pytest.raises(TypeError):
+        await moved.acting_as(sub)
+    assert await moved.every_account() == ([moved], 0)
+
+
+async def test_every_account_skips_and_counts_a_sub_account_it_cannot_act_as(
+    plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good, bad = plivo.make_subaccount("a"), plivo.make_subaccount("b")
+    plivo.make_subaccount("off", enabled=False)
+    plivo.subaccounts[bad]["auth_token"] = ""
+    main = PlivoCarrier(plivo.client())
+    accounts, unread = await main.every_account()
+    assert [a.subaccount for a in accounts] == [None, good] and unread == 1

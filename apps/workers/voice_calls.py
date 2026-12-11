@@ -467,6 +467,13 @@ async def sweep_voice_calls(ctx: dict[str, Any]) -> str:
 
 async def _settle_silent(row: CallRow, now: datetime) -> str:
     stated = await carrier(row.carrier).call(row.carrier_call_id) if row.carrier_call_id else None
+    if stated is None and row.carrier == "plivo" and row.carrier_call_id:
+        # A call to a client's number is its own sub-account's (D-1126).
+        from apps.api.campaigns.carrier_accounts import subaccount_of
+        from apps.api.engine.carriers import read_plivo_call
+
+        if (sub := await subaccount_of(row.tenant_id)) is not None:
+            stated = await read_plivo_call(row.carrier_call_id, subaccount=sub)
     if stated is not None and not stated.terminal:
         if row.opened_at is not None and row.handed_over_at is None and row.carrier_call_id:
             # Past the agent's own limit and nobody has taken the caller: the loop has hung, and
