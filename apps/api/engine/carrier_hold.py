@@ -79,7 +79,8 @@ def _was_of(application: Mapping[str, Any]) -> str | None:
     return found[0] if found else None
 
 
-def _app_id(uri: str | None) -> str | None:
+def application_id(uri: str | None) -> str | None:
+    """The id in a number's `application` URI; None for none, or for a trunk id."""
     if uri is None:
         return None
     matched = _APPLICATION_URI.search(uri)
@@ -116,7 +117,7 @@ async def hold_number(e164: E164, *, to: E164) -> bool:
                 if exc.object_absent:
                     return False
                 raise
-            was = _app_id(current)
+            was = application_id(current)
             if current is not None and was is None:
                 log.warning("carrier_hold_unknown_answering", extra={"carrier": "plivo"})
                 return False
@@ -148,7 +149,7 @@ async def release_number(e164: E164) -> bool:
             raise _lost_record()
         app_id = str(held["app_id"])
         try:
-            current = _app_id(await plivo.number_application(e164))
+            current = application_id(await plivo.number_application(e164))
         except EngineRejectedError as exc:
             if not exc.object_absent:
                 raise
@@ -163,6 +164,7 @@ async def release_number(e164: E164) -> bool:
 __all__ = [
     "HOLD_PREFIX",
     "WAS_PARAM",
+    "application_id",
     "forward_address",
     "hold_name",
     "hold_number",

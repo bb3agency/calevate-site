@@ -79,6 +79,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.performance import IST_ZONE
 from apps.api.engine import acting_on, engine_named, number_holder_in_reach
+from apps.api.engine.plivo_hygiene import label_number
 
 log = get_logger(__name__)
 
@@ -267,6 +268,8 @@ async def buy_number(
         monthly_rental_usd=monthly_rental_usd,
         provider=bought.provider or provider,
     )
+    # So Plivo's console says whose number it is; the daily account sweep labels any missed.
+    await label_number(ref, number_id)
     log.info(
         "number_bought",
         extra={"tenant_id": str(tenant_id), "number_id": str(number_id), "ref": ref},

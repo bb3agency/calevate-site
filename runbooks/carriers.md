@@ -155,6 +155,35 @@ the phone line alone) makes of the same calls at our 30-second step.
   attested price, never the comparison.
 - The day's figures live in Redis for eight days; a day lost with Redis is not checked.
 
+9. **The daily account check** (`workers/plivo_hygiene.sweep_plivo_account`, 07:38 IST). For every
+   number of a client on our loop it sets Plivo's **Alias** to our own id for that number (the number's
+   id in our console, never a name or a person's number; a number bought from our console is labelled
+   at once). To find whose number it is, look that id up in our console. It also:
+   - points a number whose agent answers back at `calevate-calls` if something moved it, and pages
+     `plivo_number_reattached`. A number that answers nothing (agent off, held, outbound only) is left
+     pointing nowhere; one of those pointing at an application we did not make raises
+     `plivo_number_foreign_application`;
+   - deletes a `calevate-hold-<digits>` application its number no longer points at (the healer's
+     forwarding left behind), and a second `calevate-calls` no number uses;
+   - raises `plivo_application_unknown`, with the ids, for every other application. It never deletes
+     one. Once you know what an application is for (Bolna connected to this account makes its own),
+     add its id to **Plivo applications we accept** (`plivo_known_applications`, comma separated).
+
+   Each client's own Plivo sub-account is checked per account: a number there is right on
+   that sub-account's `calevate-calls`, is only reported otherwise (never re-pointed or relabelled
+   by the check), and a sub-account's applications are never deleted.
+
+   Rent paid for a number nothing here knows about, and our numbers Plivo no longer lists, are the
+   number reconciliation's alarms (`number_rented_but_unrecorded`, `number_recorded_but_not_held`).
+10. **A client who leaves.** Its numbers are held and then released (D-860). On the first hourly pass
+   after the last one is released, its Plivo business application is deleted
+   (`DELETE /PhoneNumber/Compliance/{id}`; never earlier, because deleting an accepted application
+   unlinks its numbers), the row on New numbers reads as lapsed with the note "Withdrawn when the
+   account closed", and the audit log records `number_papers.withdrawn`. Plivo's delete is soft: it
+   keeps the record, so erasure at Plivo still needs the data processing terms. If it fails,
+   `number_papers_withdrawal_failed` names the tenant and the next pass tries again. A client who
+   reopens later files again from New numbers.
+
 ## Exotel
 
 1. Make the account and finish its KYC. From API settings copy the account SID, API key and API token, and

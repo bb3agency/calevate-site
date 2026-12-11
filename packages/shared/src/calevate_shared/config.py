@@ -559,6 +559,12 @@ class Settings(BaseSettings):
     #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
     #: price makes of the same calls before an operator is told (`workers/carrier_charges`).
     carrier_charge_tolerance_pct: int = Field(default=10, ge=1, le=100)
+    #: Plivo application ids an operator has looked at and accepted on our account, comma
+    #: separated. The daily account sweep (`workers/plivo_hygiene`) alarms on every other
+    #: application that our code did not make; it never deletes one.
+    plivo_known_applications: str = Field(
+        default="", max_length=1024, pattern=r"^([A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*)?$"
+    )
     exotel_account_sid: str | None = Field(default=None, max_length=64)
     exotel_api_key: str | None = Field(default=None, max_length=128)
     exotel_api_token: str | None = Field(default=None, max_length=128)

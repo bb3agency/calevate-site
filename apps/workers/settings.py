@@ -352,6 +352,7 @@ from apps.workers.pipeline import (
     reconcile_outstanding_calls,
     run_post_call_pipeline,
 )
+from apps.workers.plivo_hygiene import sweep_plivo_account
 from apps.workers.plivo_reads import (
     check_carrier_prices,
     look_up_campaign_lines,
@@ -1390,6 +1391,15 @@ CRON_JOBS = [
         walk=bounded("one vendor listing against one read per tenant"),
         hour={7},
         minute={35},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Our Plivo account: client numbers on our application and labelled, no stray
+    # applications. Daily; it repairs only what our own code made (see the job).
+    _cron(
+        traced_job(sweep_plivo_account),
+        walk=bounded("two vendor listings against one read per tenant"),
+        hour={7},
+        minute={38},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-710. An account whose setup was finished by a path that did not move it, or before

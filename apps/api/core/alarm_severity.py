@@ -354,6 +354,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # One sweep stopped short, or one owner not mailed: the bell and the dashboard still hold it.
     "ucc_sweep_truncated": "attention",
     "ucc_owner_not_told": "attention",
+    # The daily Plivo account check: each is repaired or needs a look, none is an outage.
+    "plivo_number_reattached": "attention",
+    "plivo_number_foreign_application": "attention",
+    "plivo_application_unknown": "attention",
+    "plivo_account_sweep_incomplete": "attention",
+    "number_papers_withdrawal_failed": "attention",
     # Money, but a CATALOGUE gap rather than a movement: the recurring cost is unpriced
     # until somebody fills it in, and no client is debited wrongly in the meantime.
     "number_rental_price_missing": "attention",

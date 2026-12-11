@@ -604,6 +604,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Checked each morning: Plivo's own charges for yesterday's calls are added up and "
         "compared with what the attested line minute makes of the same calls.",
     ),
+    "plivo_known_applications": _m(
+        "voice-engine",
+        "own-loop",
+        "Plivo applications we accept",
+        "Plivo applications on our account that we did not make and know about.",
+        _OWN_LOOP,
+        details="The daily check of our Plivo account warns about any other application it "
+        "did not make. Add an application's id here once you know what it is for.",
+    ),
     "exotel_account_sid": _m(
         "voice-engine",
         "own-loop",
@@ -2535,6 +2544,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
     "closed_engines": ControlHint(help="Comma separated. Empty: none."),
+    "plivo_known_applications": ControlHint(help="Application ids, comma separated."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(placeholder="api.calevate.tech:443", help="host:port"),
