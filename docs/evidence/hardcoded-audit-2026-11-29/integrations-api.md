@@ -51,7 +51,7 @@ lanes** (outside this area's files).
 | # | File:line | Value | Lane |
 |---|---|---|---|
 | O1 | `apps/workers/maintenance.py:289` | Maintenance greeting, English for every line | Agents/publishing (spoken lines) |
-| O2 | `apps/api/agents/service.py:1770`, `apps/api/engine/thinnest.py:468` | Credit-stop and paused-line messages in English | Engine adapter |
+| O2 | `apps/api/agents/service.py:1770` | Credit-stop and paused-line messages in English | Engine adapter |
 | O3 | `apps/api/forwarding/quiet.py:33-36` | "Forward looks off" counts calendar days, not the business's open days | Inbound lines monitoring; needs the profile's hours and holidays, kept for that lane |
 | O4 | `apps/api/crm/find.py:46-55` | Phonetic name search folds Telugu script only | CRM / client dashboard |
 | O5 | `apps/web/src/app/admin/ops/voices/hosted/VoiceDrawer.tsx:75-76` | Voice-clone consent statement English only | Admin voices (needs the founder's wording per language) |

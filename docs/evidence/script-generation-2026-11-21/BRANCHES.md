@@ -34,7 +34,7 @@ Read from the code on 21 Nov 2026:
 - **Unanswerable or unclear.** Two tries, then the account's follow-up (`_when_you_cannot_help_section`).
 
 These rules come after the script, and they say how to respond. They do not stop the script's
-own step list (ThinnestAI `steps`) from going on to its next step. On the 20 and 21 Nov calls,
+own step list from going on to its next step. On the 20 and 21 Nov calls,
 the step with no exit is what pushed on. So a way out to `call_back` or `end` adds the route
 on the step itself. That route is what the writer must supply. It must not re-describe the
 behaviour at the end of the route.

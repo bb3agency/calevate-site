@@ -284,7 +284,7 @@ There are no separate template files: every email is built in Python in the file
 | apps/api/agents/prompt_size.py:39 | section label "Calevate's opening rules" | NAME's |
 | apps/api/agents/transfer_providers/registry.py:29 | "Live transfer works on numbers rented through Calevate..." | NAME |
 | apps/api/campaigns/service.py:214, :368 | "Calevate does not dial bought or rented..."; "...Calevate" (consent age) | NAME |
-| apps/api/campaigns/provisioning.py:306; engine_number_purchase.py:142; engine/thinnest_workspace.py:179 | "...Calevate", "Otherwise your Calevate team..." | NAME |
+| apps/api/campaigns/provisioning.py:306; engine_number_purchase.py:142 | "...Calevate", "Otherwise your Calevate team..." | NAME |
 | apps/api/campaigns/scheduling.py:794 | "...isn't one Calevate can run" | NAME |
 | apps/api/compliance/service.py:185, :300 | "Calevate is in a planned maintenance window..."; "Calevate places calls to Indian (+91) numbers only." | NAME |
 | apps/api/compliance/registration.py:81, :86 | "Your DLT Principal Entity has not authorised Calevate..."; "Ask Calevate to re-verify..." | NAME |
@@ -368,9 +368,7 @@ Template names are seen by Meta reviewers and in WhatsApp Manager, not by the pe
 | file:line | current text | who sees it | replace with |
 |---|---|---|---|
 | **apps/api/campaigns/engine_numbers.py:710-713** | `TRIAL_LINE_MESSAGE` "Thanks for calling back. This number only places test calls for businesses trying Calevate, so no one can take your call here. Goodbye." | **SPOKEN to anyone who calls the shared trial number back** | NAME (≤300 characters; `tests/trial_line_agent_test.py:105-171` pins it by reference, not by text) |
-| apps/api/engine/thinnest_customer_data.py:54 | DNC reason "Opted out with this business (Calevate do-not-call list)" | ThinnestAI workspace | NAME |
-| apps/api/engine/trial_line.py:16 | agent name "Calevate shared trial number (no answer)" | ThinnestAI console only. **The code finds this agent by this exact name**: renaming without migrating makes a second agent | NAME, with a lookup that accepts the old name once |
-| apps/api/engine/forwarding_probe.py:20-21 | agent names "Calevate forwarding test, line 1/2 (automated)" | ThinnestAI console only | NAME (check whether it is also looked up by name) |
+| apps/api/engine/forwarding_probe.py:20-21 | agent names "Calevate forwarding test, line 1/2 (automated)" | voice platform console only | NAME (check whether it is also looked up by name) |
 | apps/api/engine/hosted_platform.py:182 | operator note "...Calevate points..." | admin console | NAME |
 | apps/api/ops/config_catalog.py:1363-1364 | placeholders `https://api.calevate.tech`, `api.calevate.tech:443` | admin console | DOMAIN |
 

@@ -168,7 +168,7 @@ exist on paper but their 2026 application status is unconfirmed.
 
 ### Inferences
 - Lab32 is the only programme found that directly addresses B2B SaaS selling; T-AIM is compute-oriented, which
-  Calevate (engine hosted by ThinnestAI) does not need. Value of T-AIM/RTIH is government-buyer and corporate
+  Calevate does not need. Value of T-AIM/RTIH is government-buyer and corporate
   introductions, not compute.
 - Do not pitch "government subsidises this" to SMBs: scheme status is unconfirmed.
 

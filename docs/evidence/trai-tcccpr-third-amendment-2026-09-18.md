@@ -116,10 +116,3 @@ still cannot reach `trai.gov.in`).
   advance to the OAP, with the CLIs, and recorded on the DLT platform. A search-engine
   excerpt of the Gazette text says its reg. 4 (among others) commences sixty days after
   publication; whether that is the A2P declaration is not confirmed.
-* **ThinnestAI.** Its docs name no telecom operator for rented numbers
-  (`thinnest-findings/mirror/snapshots/2026-10-08/pages/api-reference/phone-numbers/rent-phone-number.md:628-634`:
-  `provider` is null for a rented number) and say only that the business details "go to
-  India's numbering authority in the business's name" (`send-business-details.md:340`).
-  So on `ENGINE=thinnest` the OAP for a client's calls is UNKNOWN, and a client has no
-  documented route to it. Asked: `docs/vendor/thinnest-api-requests-2026-10-10.md`,
-  queued item 10.

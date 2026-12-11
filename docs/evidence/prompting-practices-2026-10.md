@@ -16,8 +16,8 @@ are the ones it returned verbatim.
 
 Models we actually run, as the repo states them (repo claims, not re-verified here):
 
-- **In-call:** ThinnestAI's Prana [Voice] or GPT-OSS 120B. With `thinnest_own_model` on,
-  Gemini 2.5 Flash-Lite on our key (D-764, off by default).
+- **In-call:** the voice engine's model (the engine of the time has since been replaced; the
+  current one is named in CLAUDE.md, D-1125).
 - **Pip copilot:** a console-chosen Gemini fast/planning tier (`copilot/model_tiers.py`).
 - **Dashboard AI:** Azure OpenAI gpt-4o-mini.
 - **First extraction:** Sarvam `sarvam-105b` (`calevate_shared/engine.py:473`).
@@ -83,13 +83,12 @@ Models we actually run, as the repo states them (repo claims, not re-verified he
 | S23 | Zheng et al., "Judging LLM-as-a-Judge" | arxiv.org/abs/2306.05685 | PAPER | position, verbosity and self-enhancement biases; strong judges reach "over 80% agreement" with humans |
 | S24 | Cartesia, "Prompting tips" (Sonic 3) | docs.cartesia.ai/build-with-cartesia/sonic-3/prompting-tips | VERIFIED-VENDOR-DOCS | conventional numbers, currency and times are normalised by Sonic; "Dr. Smith" may need to be written as "Doctor Smith"; no capitals for emphasis; light, comma-set fillers (best on Sonic 3.6); `<spell>` for codes; no guidance on code-switching |
 | S25 | Sarvam, "Chat Completions Overview" | docs.sarvam.ai/api-reference-docs/api-guides-tutorials/chat-completion/overview.md | VERIFIED-VENDOR-DOCS (no date) | `/v1` serves `sarvam-105b`; `response_format` `json_schema` is "constrained to match the JSON Schema you supply (recommended)"; thinking is on by default at `reasoning_effort` low, disabled with `null`; reasoning tokens are billed as completion; prompt caching not documented |
-| S26 | ThinnestAI, "Behaviour" (mirror snapshot 2026-10-13) | `thinnest-findings/mirror/snapshots/2026-10-13/pages/agent/behaviour.md:31-58,129-147` | VERIFIED-VENDOR-DOCS (mirror) | instructions are "guidance on tone and subject matter, not a command channel"; platform safety rules win; 20,000-character box; steps are separate (12 steps, 80/600 chars); a fixed language also tells the recogniser; a capability that is switched off is removed, not just forbidden |
 | S27 | Retell community lesson; Sierra τ-bench; Decagon AOPs | community.retellai.com/t/lesson-8-prompt-engineering-fundamentals/2926; sierra.ai/blog/...; decagon.ai/resources/... | REPORTED (search summary only) | Retell: over-long prompts and no "don't know" path are common mistakes. Decagon: SOP-like procedures with entry conditions. Context only, never a basis |
 
 Not read: Pipecat's own prompting page, Bland, Retell's docs site (not found), and the DSPy
 optimizer page (it rendered empty). Their absence is a coverage gap, not a finding.
 
-## 3. Surface A: in-call voice agent (ThinnestAI)
+## 3. Surface A: in-call voice agent
 
 What we send: `compose_engine_prompt` (`packages/shared/src/calevate_shared/engine.py:3511`).
 Its layers, in order (`engine_prompt_layers`, `:3552`), are:
@@ -105,10 +104,6 @@ Its layers, in order (`engine_prompt_layers`, `:3552`), are:
 9. WHAT YOU CAN DO (`:2661`)
 10. CONFIDENTIALITY (`:2415`)
 11. truthful answers (`:2356`)
-
-The script's stages go to ThinnestAI as native `steps` (`call_script.native_steps`,
-`packages/shared/src/calevate_shared/call_script.py:722`). ThinnestAI's own platform rules sit
-above all of this (S26).
 
 ### Practices
 
@@ -129,13 +124,10 @@ above all of this (S26).
   (S4). OpenAI warns that samples are copied (S1, S15).
 - **Numbers and IDs.** Read each character separately, repeat the number exactly, and confirm
   (S1). Write for the ear (S5, S6).
-- **Prompt as policy.** Enforcement belongs in code (S4, S5). ThinnestAI says the same of its
-  own platform (S26).
+- **Prompt as policy.** Enforcement belongs in code (S4, S5).
 - **Size and latency.** Prompts over 2,000 tokens add latency and cost (S3). The cap is a
   ceiling, not a target (S5). The system prompt is paid on every turn (S4).
-- **Caching.** Stable prefix first (S9, S12). ThinnestAI reports `cachedInputTokens` per call
-  (repo memory of `calls/get-call.md:1105-1135`, snapshot 2026-10-13). How their stack
-  places our text in the prefix is UNKNOWN.
+- **Caching.** Stable prefix first (S9, S12).
 
 ### Gap table
 
@@ -148,15 +140,15 @@ phrase.
 |---|---|---|---|---|---|---|---|
 | A1 | `engine.py:2567` | "Missed it? Ask them to repeat it, never guess." | Never repeat the same clarification twice; escalate after repeated no-match (S1) | Add to the same bullet: "never the same way twice; after two tries, offer what WHAT YOU CAN DO allows". The second half belongs in `_when_you_cannot_help_section` (`:2661`) so a script cannot undo it | Quality: fewer loops like the 11 Oct triple re-ask | Low. About 90 chars | BUDGET; `turn_checks` repeated_question |
 | A2 | `engine.py:2661-2693` | No escalation threshold | Thresholds in words, plus a fixed line before the hand-off (S1, S3, S4) | One line: "If you still cannot understand or help after two tries, say so and {follow_up}." It reuses the existing call-back/business-will-get-back wording, so it stays true to the account | Quality, and trial honesty is kept | Low | BUDGET. Must keep the D-714 rule: no call back on trial |
-| A3 | none | No silence rule | Check in once after silence, then close (S4, S5) | **Verify first** how ThinnestAI presents silence to the model (`voice.turnDetection`, the `goes_quiet` scenario). Add one line only if the model actually sees a silent turn. Ask in the next ThinnestAI email (`docs/vendor/thinnest-replies-2026-10-12.md` §13) | Quality | Medium: a rule about an event the model never sees is noise | BUDGET |
+| A3 | none | No silence rule | Check in once after silence, then close (S4, S5) | **Verify first** how the engine presents silence to the model (the `goes_quiet` scenario). Add one line only if the model actually sees a silent turn | Quality | Medium: a rule about an event the model never sees is noise | BUDGET |
 | A4 | `engine.py:2611-2612`; D-739 memory | No platform examples; examples live only in the client's `[EXAMPLE CALL]`. D-739 rejected platform examples because "the Pipecat output guard treats all platform text as never-to-say" | Few-shot strongly recommended (S8, S4). Founder research (memory f48a64c7): anchor the register with 2-3 example exchanges. Samples get copied, so mark them "vary" (S1, S15) | **The reason for the rejection is gone**: Pipecat was removed by D-763. Add 1-2 very short per-language exchanges to SPOKEN REGISTER from `spoken_style.json` `examples`, introduced as "how it sounds; never copy these words". Only for reviewed (`native_reviewed`) languages | Quality: register adherence, fewer formal words | Medium: verbatim copying and longer prompts. Measure the `formal_words` hit rate before and after | SS (founder review), BUDGET, `agent_intelligence_test` register format (PIN) |
 | A5 | `engine.py:2500-2504`, `:3552` | Identity, goal and business live in the client script, after the platform layers, which measured about 4,500 chars on 10 Oct (REPORTED: D-714 memory, not re-measured) | Role and objective first (S1, S6, S7) | Make the preamble name the business and the job from `AgentConfig` (platform-composed and fence-safe), e.g. "You are the phone assistant for {business}, {answering calls / calling leads who asked}." Keep everything the client wrote inside the fence | Quality: persona adherence; agent replies anchored to the business sooner | Low-medium: the business name is client-supplied text, so cap its length and strip fence runs (as `clean_fact` does) | D-674/HR5 not touched; PIN on `PLATFORM_RULES_PREAMBLE` checks in tests |
 | A6 | `engine.py:2548-2570` | About 15 bullets, many of them "never" | Keep banlists to 3-5 plus a positive principle (S4). Say what to do instead (S17) | Rewrite only where a positive form is shorter, e.g. "Speak in plain sentences" in place of the "no markdown, emoji, dashes..." list. Keep every PIN phrase, or move its test | Small token saving and less over-application | Medium: PINs, and the live-apply re-queue that any platform text change triggers | PIN (`agent_intelligence_test`), BUDGET |
-| A7 | `engine.py:2558` | `"Dr Ravi", never "Dr. Ravi"` | Cartesia: write "Doctor Smith" if "Dr." is misread (S24) | Change the example to a full word ("Doctor Ravi"). Confirm by ear on ThinnestAI's own voices too (Clear does not use Cartesia) | Small quality gain | Low | PIN (`tests/agent_intelligence_test.py:162`) |
-| A8 | `engine.py:2559-2561` | Prices and times in English words, never ₹ or digits | Cartesia normalises "$19.99" and "7:00 PM" itself (S24). ElevenLabs' default is the same in-prompt normalisation we use (S3) | **No change.** Words are the safe default: no normaliser sits between model and voice on ThinnestAI, and Cartesia's normalisation is not documented for Telugu text. Record the disagreement | n/a | n/a | SS (founder decision) |
-| A9 | `engine.py:2568` | "After a tool or search, never narrate or greet again." | Sources conflict on preambles (S1 vs S5); see §7 | No change until ThinnestAI says whether it injects filler during a tool call (add to the next email) | n/a | n/a | none |
+| A7 | `engine.py:2558` | `"Dr Ravi", never "Dr. Ravi"` | Cartesia: write "Doctor Smith" if "Dr." is misread (S24) | Change the example to a full word ("Doctor Ravi"). Confirm by ear on every voice the engine offers | Small quality gain | Low | PIN (`tests/agent_intelligence_test.py:162`) |
+| A8 | `engine.py:2559-2561` | Prices and times in English words, never ₹ or digits | Cartesia normalises "$19.99" and "7:00 PM" itself (S24). ElevenLabs' default is the same in-prompt normalisation we use (S3) | **No change.** Words are the safe default, and Cartesia's normalisation is not documented for Telugu text. Record the disagreement | n/a | n/a | SS (founder decision) |
+| A9 | `engine.py:2568` | "After a tool or search, never narrate or greet again." | Sources conflict on preambles (S1 vs S5); see §7 | No change until it is known whether the engine injects filler during a tool call | n/a | n/a | none |
 | A10 | `engine.py:3552-3590` (caller_memory before client_script) | A per-call memory block sits mid-prompt | Dynamic content last for caching (S9, S12) | **Measure first.** Read `cachedInputTokens` from `call.analysed` usage over own-model calls (`billing/own_model_prompt.py` already reads usage). Move the block only if cache hits are low. It sits before the script for injection framing, which outranks a cache win | Token cost on the own-model leg only | Medium: the security ordering argument at `:2755` | HR5 ordering (truthful block stays last) |
-| A11 | `docs/PROMPT-GUIDE.md` §2 "Size budget: ≤ ~2,500 tokens"; this brief's "8,000-char budget" | Three different budgets are stated: PROMPT-GUIDE about 2,500 tokens; `engine/thinnest.py:241` `INSTRUCTIONS_MAX_CHARS = 20_000`; `tests/agent_prompt_budget_test.py:1-12` | ElevenLabs: over 2,000 tokens adds latency (S3). Deepgram: a ceiling, not a target (S5) | Fix PROMPT-GUIDE §2 to name the 20,000 box as the hard cap and keep a latency target of about 2,500 tokens. Report the per-agent token count (not chars) on the size panel, since Telugu chars cost about 1 token each (D-764 ASSUMPTION) | Docs truth; keeps prompts lean | None | docs only |
+| A11 | `docs/PROMPT-GUIDE.md` §2 "Size budget: ≤ ~2,500 tokens"; this brief's "8,000-char budget" | Two budgets are stated: PROMPT-GUIDE about 2,500 tokens; `tests/agent_prompt_budget_test.py:1-12` | ElevenLabs: over 2,000 tokens adds latency (S3). Deepgram: a ceiling, not a target (S5) | Fix PROMPT-GUIDE §2 to name the engine's hard cap and keep a latency target of about 2,500 tokens. Report the per-agent token count (not chars) on the size panel, since Telugu chars cost about 1 token each (D-764 ASSUMPTION) | Docs truth; keeps prompts lean | None | docs only |
 | A12 | `engine.py:2415-2428`, `:2356-2375` | D-674 and HR5 are composed after the script, and HR5 is last | Guardrails last and in a named block (S3, S7). A later instruction wins conflicts (S15) | **No change.** Our order already matches. Never shorten either block to win budget | n/a | n/a | HR5, D-674 |
 
 ## 4. Surface B: Pip copilot (client and admin)
@@ -258,7 +250,7 @@ What we send:
 | # | Current | What we do | What leaders do | Recommended change | Effect | Risk | Touches |
 |---|---|---|---|---|---|---|---|
 | D1 | `agent_test_ai.py:288-295` | `verdict` is generated before `reason` (strict schema order = generation order, S13) | Reasoning before scoring (S21) | Reorder to `key, reason, formal_words, fix, step_id, verdict`. The parse is by key, so only the order changes | Judge accuracy | Low | judge tests (`agent_test_*_test.py`) |
-| D2 | `agent_test_ai.py:260-263` | The judge rubric says the agent must say "the call is recorded" | The rubric must match the truth the agent was given (HR5 clause 2 depends on `call_is_recorded`, `engine.py:2356`) | Put `call_is_recorded` (from `engine_capabilities().records_audio`) in `AgentBrief` and state the matching expectation. It is true today on ThinnestAI, but it is a silent coupling | Correctness if an engine stops recording | Low | HR5 wording mirrored, not changed |
+| D2 | `agent_test_ai.py:260-263` | The judge rubric says the agent must say "the call is recorded" | The rubric must match the truth the agent was given (HR5 clause 2 depends on `call_is_recorded`, `engine.py:2356`) | Put `call_is_recorded` (from `engine_capabilities().records_audio`) in `AgentBrief` and state the matching expectation. It is a silent coupling | Correctness if an engine stops recording | Low | HR5 wording mirrored, not changed |
 | D3 | `ask_json` leg selection (`apps/workers/script_assist.py:609`) | The judge runs on whichever dashboard leg answers. With the own-model switch on, the agent and the judge can both be Gemini Flash-Lite | Judge with a different and stronger model (S21, S22, S23 self-enhancement) | Prefer a judge leg whose model differs from the agent's in-call model. Record the judge model on `agent_test_runs` so a verdict can be traced | Less self-preference | Low-medium: cost if the stronger model is dearer | billing of the test loop (ai_quota) |
 | D4 | none | No judge calibration exists (no agreement metric in `apps/api/agents` or `scripts`) | Calibrate against human labels before trusting the judge (S21); strong judges reach about 80% agreement (S23) | Founder labels about 50 stored test conversations pass/fail. A script computes judge agreement per verdict class. Re-run it when the judge prompt or model changes | Trust in the "Improve my agent" loop | Low | none |
 | D5 | `agent_test_ai.py:356-379` | One request judges up to ten conversations | Position bias is a known judge bias (S23) | Keep batching for cost, but shuffle the conversation order per run and log position. If D4 shows position-dependent errors, judge one conversation per request | Measured, not assumed | Low | none |
@@ -269,7 +261,7 @@ What we send:
 - **Tool preambles.** OpenAI: say one short line before a tool call (S1). Deepgram: call without
   narrating, with filler injected by the server, because prompt-level narration is unreliable
   (S5). Vapi: use the tool's `request-start` message rather than the model (S4). Ours says
-  never narrate after a tool. Whether ThinnestAI injects filler is UNKNOWN.
+  never narrate after a tool. Whether the engine injects filler is UNKNOWN.
 - **Capitals for emphasis.** OpenAI Realtime: capitalise key rules (S2). GPT-4.1, Anthropic and
   Google: avoid them or keep them sparing (S15, S17, S8). Cartesia: never use capitals for
   emphasis in text to be spoken (S24). Do not confuse this with prompt text.
@@ -280,16 +272,14 @@ What we send:
 - **Fillers and disfluencies.** Vapi suggests 2-4 per turn (S4). Cartesia: sparing (S24). Ours:
   light per-language fillers, "never uhm" (founder decision). Vendors do not agree on a number.
 - **Prompt size.** ElevenLabs: over 2,000 tokens costs latency (S3). Deepgram: a 25,000-char cap
-  that is a ceiling, not a target (S5). ThinnestAI: a 20,000-char box (S26).
+  that is a ceiling, not a target (S5).
 - **Copilot tool count vs caching.** Selection guidance wants a small active set (S10, S14).
   Caching wants a byte-identical tools array (S12). Our code chose caching. Only measurement
   settles which costs more on Flash-Lite.
 
 ## 8. UNKNOWN
 
-- How ThinnestAI combines its own system rules with our instructions, and where caching breaks.
-  `cachedInputTokens` is reported per call but is not yet read on Prana or GPT-OSS calls.
-- Whether ThinnestAI shows silence to the model, and whether it speaks filler during tool calls.
+- Whether the engine shows silence to the model, and whether it speaks filler during tool calls.
 - Whether Gemini 2.5 Flash-Lite has implicit caching: the page says "all Gemini 2.5 and newer"
   but names no minimum for Flash-Lite (S9).
 - Prompt-caching behaviour on Sarvam `sarvam-105b` (S25 does not document it).

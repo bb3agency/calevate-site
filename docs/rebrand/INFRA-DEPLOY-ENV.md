@@ -11,7 +11,7 @@ Placeholders used below:
 - `<New>` — the display spelling, only used in comments and descriptions.
 
 What is NOT in this file: the domain (`calevate.tech`, REBRAND-MAP §2B), cookies, browser
-storage keys, Redis key prefixes, ThinnestAI metadata keys, WhatsApp template names and R2
+storage keys, Redis key prefixes, engine metadata keys, WhatsApp template names and R2
 bucket names. Those are application or vendor-side names; they are only mentioned here where
 an infra file carries them.
 

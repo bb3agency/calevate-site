@@ -74,7 +74,7 @@ Things I could not check (honest gaps):
 | Caller help / give time | `agents/caller_help.py`, `patient_caller.py`, `call_handling*.py` | Per-agent judgement and preset |
 | Agent passes | `agents/agent_pass.py` | Queue for the field-suggestion and caller-help passes |
 | Knowledge | `apps/api/kb/routes.py`, `kb/uploads.py:842 use_call_instructions`, `apps/api/teach/*` | Uploads, call instructions, questions to answer, facts |
-| Engine adapter (read only) | `apps/api/engine/thinnest.py`, `hosted_platform.py` | Publish and live-apply |
+| Engine adapter (read only) | the engine adapter, `hosted_platform.py` | Publish and live-apply |
 
 ### Workers and prompts
 

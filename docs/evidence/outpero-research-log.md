@@ -163,7 +163,7 @@ jurisdiction Hyderabad**.
 > and requires **evidence production within 24 hours** of a complaint.
 
 **★ The sharpest verifiable wedge:** Terms §11 caps liability at **fees paid in the preceding
-3 months** — the exact cap that helped disqualify ThinnestAI — and Terms §9 states they *"do
+3 months** — the exact cap that helped disqualify a past engine vendor — and Terms §9 states they *"do
 not guarantee the Service will be uninterrupted, error-free, or available at all times."*
 This **contradicts the "99.9% Uptime SLA" advertised in three places** (marketing bullets,
 site footer, plan copy). Systematic, not a typo.

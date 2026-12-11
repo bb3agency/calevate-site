@@ -1,6 +1,6 @@
 # Specimen call: Raghava Organics, 11 Oct 2026 (D-749)
 
-An outbound Telugu call on `ENGINE=thinnest` at 15:33 IST. The founder made it a **specimen**
+An outbound Telugu call at 15:33 IST, on the hosted engine of the time (ThinnestAI, retired by D-1124). The founder made it a **specimen**
 for the whole system (11 Oct 2026). Each failure is named as a class that can happen to any
 business, in Telugu, Hindi or English. Each class is fixed at the platform layer, so it reaches
 every agent.
@@ -15,14 +15,14 @@ prefix (`tests/specimen_call_test.py`).
 
 **Owner** says whose problem it is:
 - **ours**: our prompt or adapter
-- **vendor**: ThinnestAI's pipeline
+- **vendor**: the engine vendor's pipeline
 - **model**: the in-call model, which no prompt fully controls
 
 ## Classes
 
 | Turns | Class | Owner | Cause | Fix | Caught by |
 |---|---|---|---|---|---|
-| 17, 21 | **False action claim**: "order recorded", "details saved", with no action able to do either | ours | No rule tied "done" to an action. Nothing filters model output on ThinnestAI. | `ACTION_CLAIM_RULE`, after the client script: never say done unless a tool confirmed it on this call; otherwise say what happens next. Connected actions still confirm. | `unconfirmed_action` (test loop). `claimed_not_done` key moment on the call page, from `action_invocations` and `scheduled_callbacks`. |
+| 17, 21 | **False action claim**: "order recorded", "details saved", with no action able to do either | ours | No rule tied "done" to an action. Nothing filtered model output on that engine. | `ACTION_CLAIM_RULE`, after the client script: never say done unless a tool confirmed it on this call; otherwise say what happens next. Connected actions still confirm. | `unconfirmed_action` (test loop). `claimed_not_done` key moment on the call page, from `action_invocations` and `scheduled_callbacks`. |
 | 17, 19 | **Re-asking for known data**: the phone number on a call to that number | ours | The number is already on the lead (`leads.phone_e164` comes from the call). No rule said so. Scripts list "phone" to collect. | `CALL_NUMBER_RULE`, after the script: never ask for it, at most "this same number?". Hidden-number calls keep `FORWARDED_LINE_RULE` (D-746). The voice block also says never to ask for what they already said. | `asked_known_number` |
 | 20-21, 34-35 | **Partial data accepted as complete**: 3 digits taken as a phone number | ours | "One digit at a time" covered reading a number out, not taking one down. | Voice block: numbers a few digits at a time, read back one digit at a time; a mobile has ten, never fewer. | `partial_number` (digits add up across turns, so small groups pass) |
 | 7, 9 | **Product name translated, and a wrong fact made up**: powder "from green chilli", and "organic chilli" turned into పచ్చి మిర్చి | ours + model | Facts guarded price, stock and time, but not "what a product is or how it is made". Nothing said not to translate names. | Business facts: never guess or add to a fact, including what a product is or how it is made; say names as the facts give them, never translated. Script builder: "Names and how to say them" (compiled as "Say these names exactly like this"). | Judge (`specimen_fact_not_in_knowledge`). A rule cannot know the right fact. |

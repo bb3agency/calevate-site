@@ -9,8 +9,6 @@ Evidence, in this folder:
 
 - `01-write-paths.md`: every path that creates or changes a script, measured prompt sizes, and the
   rules that conflict.
-- `02-in-call-compilation.md`: what the in-call model reads on every turn, rendered from a real
-  script.
 - `03-external-research.md`: vendor guides and published research, every source cited.
 - `04-checks-and-evals.md`: every check, what it catches, and the simulated-call gate.
 
@@ -36,9 +34,9 @@ Rememory: d980cc9b (the call), d9155474 (founder direction).
      early (03 §2).
    - Planning, then writing each part, then checking against something outside the writer beats a
      single pass (03 §2, Re3; self-correction alone fails, Huang 2024).
-3. **The in-call model copies what the prompt shows, and the prompt shows it bad lines** (02).
-   - On every turn it reads about 21k characters, with all the steps at once. ThinnestAI pastes the
-     steps inside our instructions and has no field for examples.
+3. **The in-call model copies what the prompt shows, and the prompt shows it bad lines.**
+   - On every turn it read about 21k characters, with all the steps at once, and the engine of the
+     time had no field for examples.
    - The only Telugu inside a step is "It sounds like". 6 of the 8 lines open with a reaction, and
      several bundle two actions.
    - The filler list, the style examples and "[EXAMPLE CALL] Copy the style" all show reaction
@@ -102,7 +100,7 @@ Rememory: d980cc9b (the call), d9155474 (founder direction).
      language switching, the truthful answers (hard rule 5), confidentiality, and the rules about
      tools.
    - About 3.5–4k characters of rules are replaced by per-step examples, with about 10.5–11k
-     characters of room overall (02 addendum c, an ESTIMATE).
+     characters of room overall (an ESTIMATE).
 
 ## 3. The design
 
@@ -211,10 +209,6 @@ Rememory: d980cc9b (the call), d9155474 (founder direction).
   - the action list, each action with the evidence that it is done;
   - then `Examples (vary your words; never repeat a turn):` followed by tagged example turns, with
     their order rotated per publish.
-  - The native ThinnestAI step `detail` keeps the intent and the actions, within the 600-character
-    limit.
-  - The native `collect` field carries the step's exit evidence, not CRM fields. This is done only
-    if ThinnestAI confirms it uses `collect` that way; until then it stays as it is.
 - **Removed from the prompt:**
   - the "It sounds like" bundle;
   - the register's filler list and its booking examples. The reviewed `spoken_style.json` is NOT
@@ -311,13 +305,3 @@ The original questions as asked:
    to keep or edit, like any other line. The founder's reviewed style list is never edited.
 4. **Ear acknowledgement words in the call's language.** Lane P sends reviewed lines from the style
    list. This is the feature deferred on 23 Oct.
-
-## 7. Questions for ThinnestAI
-
-1. Does the engine track which step the call is on, or does the model see all the steps every
-   turn? Is `collect` enforced as exit evidence?
-2. What does the ~4.7k-character wrapper say about examples and steps?
-3. Does `callInstructions` replace the separate speaking rules?
-4. Thinking lines and acknowledgements on a caller transcribed in Latin letters: which language is
-   the fallback?
-5. The three dial questions from the outage work (rememory 8a865710).

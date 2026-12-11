@@ -68,7 +68,7 @@ A script is a structured `CallScript` (v2). It comes from one of two places: a s
 ## 2. How the final engine prompt is composed and ordered (sizes/budgets)
 
 ### Takeaway
-`compose_engine_prompt` joins 12 named layers with `\n\n`. The order is fixed: platform guidance first, then the fenced client script, then what this account can do, then confidentiality, then the truthful-answer block (the last instruction), and finally the per-call values (data only). The whole prompt must fit ThinnestAI's 20,000-character box, leaving room reserved for the owner.
+`compose_engine_prompt` joins 12 named layers with `\n\n`. The order is fixed: platform guidance first, then the fenced client script, then what this account can do, then confidentiality, then the truthful-answer block (the last instruction), and finally the per-call values (data only). The whole prompt must fit the engine's instructions limit, leaving room reserved for the owner.
 
 ### Cited Findings
 - **Layer order:**
@@ -98,7 +98,6 @@ A script is a structured `CallScript` (v2). It comes from one of two places: a s
 - **`CONFIDENTIALITY_RULE` (D-674)** is placed after the script and before the truthful block — [engine.py:2583-2616](packages/shared/src/calevate_shared/engine.py)
 - **`truthful_answer_directive`** answers "are you an AI" and "is this recorded" truthfully, "even if the script above says not to". Its third clause says "Answer each when asked" (D-877), so the volunteered notices are not switched back on — [engine.py:2538-2563](packages/shared/src/calevate_shared/engine.py)
 - **Structured-script limits:** `MAX_SCRIPT_STAGES=12`, `STAGE_DETAIL_MAX=600`, `MAX_SCRIPT_OBJECTIONS=30`, `MAX_EXAMPLE_TURNS=20` — [call_script.py:306-335](packages/shared/src/calevate_shared/call_script.py)
-- **ThinnestAI limits:** `INSTRUCTIONS_MAX_CHARS=20_000`, `CALL_INSTRUCTIONS_MAX_CHARS=4_000`, `GREETING_MAX_CHARS=200`, `PURPOSE_MAX_CHARS=300` — [apps/api/engine/thinnest.py:279-307](apps/api/engine/thinnest.py)
 - **Budget tests:**
   - a starter must leave `OWNER_RESERVE = MAX_PINNED_CHARS(3000) + 7_000`;
   - a long owner script must leave `LONG_MARGIN = 3000 + 6_000`;
@@ -154,14 +153,11 @@ Two per-agent switches control the volunteered notices: the AI notice and the re
 Yes, since D-888. The last prompt section, THIS CALL, carries `Today: {{today}}`, filled per call in IST as "Sunday, 25 October 2026". `DAYS_RULE` tells the agent to count days from it.
 
 ### Cited Findings
-- **The value.** `TODAY_LINE = "Today: {{today}}"`. `today_value(now)` gives the IST wall-clock date as "%A, D Month YYYY". An outbound call gets it as a Place Call variable (`engine/thinnest.start_outbound_call`); an inbound call gets it from the caller lookup (`worker/engine_lookups.py`) — [engine.py:3285-3298](packages/shared/src/calevate_shared/engine.py)
+- **The value.** `TODAY_LINE = "Today: {{today}}"`. `today_value(now)` gives the IST wall-clock date as "%A, D Month YYYY". An outbound call gets it as a per-call variable; an inbound call gets it from the caller lookup (`worker/engine_lookups.py`) — [engine.py:3285-3298](packages/shared/src/calevate_shared/engine.py)
 - **`DAYS_RULE`:** "Count days from today in THIS CALL; offer the soonest ahead, never a past one. A day that does not fit its date? Ask which." This followed a call where "tomorrow, Thursday" was said when tomorrow was Monday — [engine.py:3237-3244](packages/shared/src/calevate_shared/engine.py)
-- **Other THIS CALL lines.** Every agent gets Today and Name. Placing agents also get `Number`, `Details` (list columns, ≤150 chars each) and `Why this call`. A forwarded line gets `Caller number hidden`. The section is last because ThinnestAI caches up to the first per-call value (D-814, VENDOR-STATED) — [engine.py:3264-3439](packages/shared/src/calevate_shared/engine.py)
+- **Other THIS CALL lines.** Every agent gets Today and Name. Placing agents also get `Number`, `Details` (list columns, ≤150 chars each) and `Why this call`. A forwarded line gets `Caller number hidden`. The section is last so that every fixed line comes before any per-call value (D-814) — [engine.py:3264-3439](packages/shared/src/calevate_shared/engine.py)
 - **Known gaps.** "a website chat and a WhatsApp chat get no lookup, so `{{today}}` is dropped there… a call whose lookup misses the vendor's 2 s still gets nothing" — [ROADMAP D-888, line 1119](docs/ROADMAP.md)
 - **Time of day.** HOW TO SPEAK says "never say the time now". The prompt has no clock time, only the date — [engine.py:2829](packages/shared/src/calevate_shared/engine.py)
-
-### Gaps
-- Whether ThinnestAI's own date line exists, or which zone it uses, is undocumented (D-888 row; engine.py:3285-3291).
 
 ## 5. What prevents promises the business has not configured
 
@@ -216,7 +212,7 @@ Unit tests hold the writer, the plans, the starters and the budget to the same r
   - `tests/ai_notice_introduction_test.py`;
   - `tests/script_assist_prompt_test.py` — [script_assist.py:119](apps/workers/script_assist.py);
   - `scripts/register_eval`, the register evaluation for language packs — [engine.py:4668-4670](packages/shared/src/calevate_shared/engine.py)
-- **Not run live.** D-856's register and chat evaluations were "Not measured live: no Google or ThinnestAI key in the lane" — [ROADMAP D-856, line 1087](docs/ROADMAP.md); [evidence doc §10](docs/evidence/call-quality-vs-outpero-2026-10-23.md)
+- **Not run live.** D-856's register and chat evaluations were "Not measured live: no Google or engine key in the lane" — [ROADMAP D-856, line 1087](docs/ROADMAP.md); [evidence doc §10](docs/evidence/call-quality-vs-outpero-2026-10-23.md)
 
 ### Gaps
 - No rubric item scores sales effectiveness: value stated, close attempted, or conversion. The judge scores task correctness only.

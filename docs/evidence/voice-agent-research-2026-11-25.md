@@ -1,9 +1,8 @@
 # Voice-agent prompt, script and evaluation research (25 Nov 2026)
 
-Scope: what to send the in-call model (Gemini Flash-Lite family on ThinnestAI), how Pip should
+Scope: what to send the in-call model (Gemini Flash-Lite family), how Pip should
 write guided outbound scripts, and how to score them. Every external claim was read on
 2026-11-25 at the URL given (evidence class VERIFIED-VENDOR-DOCS or PRIMARY-PAPER unless marked).
-`M` = `thinnest-findings/mirror/snapshots/2026-10-29/pages` (hash-pinned vendor mirror).
 Failure evidence: founder test calls of 24 Nov 12:15 IST and 25 Nov 01:37 IST, and the Rytu Khata
 script of 25 Nov (session scratchpad; evidence only, no Telugu copied here).
 
@@ -72,7 +71,6 @@ script of 25 Nov (session scratchpad; evidence only, no Telugu copied here).
 - **OpenAI.** Its examples pin "2–3 sentences per turn" (same OpenAI guide).
 - **LiveKit.** "Keep replies brief by default: one to three sentences. Ask one question at a
   time." (same LiveKit page)
-- **ThinnestAI.** "Two sentences is plenty" (`M/guides/how-your-agent-sounds.md:59-66`).
 - **Alexa.** Use the one-breath test: if you need a breath to say it, shorten it or split it
   (https://developer.amazon.com/blogs/alexa/post/531ffdd7-acf3-43ca-9831-9c375b08afe0/things-every-alexa-skill-should-do-pass-the-one-breath-test,
   18 Jun 2018).
@@ -156,10 +154,6 @@ script of 25 Nov (session scratchpad; evidence only, no Telugu copied here).
 - **Retell.** Start with a single prompt. "Having multiple steps does not, by itself, require
   conversation flow." Switch only when the prompt grows too large, after simplifying first
   (https://docs.retellai.com/build/choose-agent-type).
-- **ThinnestAI's `steps`.** Up to 12 steps of `title` (80 chars), `detail` (600), `branches`
-  (`when`/`action`) and `collect` (`M/api-reference/agents/create-agent.md:886-891, 1226-1258`).
-  The mirror does **not** say whether the engine tracks the current step or just renders the steps
-  into the prompt (see E).
 
 **Persona and register**
 - **OpenAI.** Pin the output language when it switches unexpectedly.
@@ -197,15 +191,13 @@ script of 25 Nov (session scratchpad; evidence only, no Telugu copied here).
 ### A3. Script and flow design for guided outbound calls
 
 - **Opening.**
-  - ThinnestAI: keep the opening short, because a caller who hears a paragraph talks over it
-    (`M/channels/voice.md:361-369`). Name the business and invite the caller to speak
-    (`M/guides/how-your-agent-sounds.md:107-114`).
+  - Keep the opening short, because a caller who hears a paragraph talks over it. Name the
+    business and invite the caller to speak.
   - Google Live: the model waits by default, so add the greeting to the prompt, and include user
     details to personalise it.
 - **Ordered steps.**
-  - ThinnestAI survey guide: ask "in this order, one at a time, and wait for each answer". Put the
-    countable questions first, because people hang up partway through. "Do not let it improvise
-    the options." (`M/guides/survey-agent.md:65-91`)
+  - Ask in order, one at a time, and wait for each answer. Put the countable questions first,
+    because people hang up partway through, and do not let the model improvise the options.
   - OpenAI: one targeted question per phase, and capture "minimal details".
 - **Never ask what is known.**
   - Google: users offer more than asked, so "Don't force repeat answers".
@@ -224,10 +216,9 @@ script of 25 Nov (session scratchpad; evidence only, no Telugu copied here).
   - Vapi: offer a transfer after 2 failed attempts.
   - **Not found:** a primary published source on outbound call openings for permission, purpose,
     "not now", wrong person or objection handling (see E).
-- **Things the caller cannot see.** ThinnestAI's guide says no lists, links or "click here"
-  (`M/guides/how-your-agent-sounds.md:80-88`). That guide is about things the caller cannot see.
-  In an app-setup call the caller is looking at their own phone, so naming one on-screen label is
-  the task itself. Even so, a URL should be sent by message rather than read aloud (same lines).
+- **Things the caller cannot see.** No lists, links or "click here" on a voice call. In an
+  app-setup call the caller is looking at their own phone, so naming one on-screen label is the
+  task itself. Even so, a URL should be sent by message rather than read aloud.
 
 ### A4. Indic and Telugu voice specifics
 
@@ -244,12 +235,6 @@ script of 25 Nov (session scratchpad; evidence only, no Telugu copied here).
     predicted primary language", and its language ID "is not always reliable".
   - IndicVoices (arXiv:2403.01926) is 74% extempore and 17% conversational speech: 7,348 h,
     22 languages.
-- **ThinnestAI language handling.**
-  - A fixed language makes the recogniser listen for that language. "Match the customer" decides
-    the language per sentence, "so a short or mixed reply can be heard as the wrong one"
-    (`M/channels/voice.md:557-570`).
-  - Custom `vocabulary` is passed to the recogniser (`M/api-reference/agents/create-agent.md:1833-1845`).
-    Our adapter deliberately sends none after a looping call (D-948, `apps/api/engine/thinnest.py:385-397`).
 - **Not found:** published, Telugu-specific error taxonomies, for example short replies or
   English UI words.
 
@@ -285,8 +270,7 @@ context"):
 5. **Hard compliance lines.** The truthful AI and recording answers and the confidentiality rule
    (hard rule 5, D-674). Unchanged in content. Give them their own `Guardrails` heading
    (ElevenLabs).
-6. **Current task / steps.** Last, nearest the conversation. If ThinnestAI renders `steps` after
-   `instructions`, the current task is already at the end. UNKNOWN; see E.
+6. **Current task / steps.** Last, nearest the conversation.
 
 **Length.** No source supports a hard accuracy cap.
 - What is supported: ElevenLabs flags latency and cost past 2,000 tokens. Retell cut 970 words to
@@ -296,16 +280,13 @@ context"):
 - Recommendation (ours, grounded in those sources):
   - Count imperative sentences, not characters, and keep the platform rules to 25 or fewer.
   - Merge overlapping rules.
-  - Move everything ThinnestAI can do as a setting out of prose.
-- We send about 9k characters on top of the vendor's own text, which our code estimates at about
-  4,700 characters plus about 1,675 of default call rules (VENDOR-STATED,
-  `apps/api/engine/thinnest.py:300-309`).
+  - Move everything the engine can do as a setting out of prose.
 
 **Speaking rules, as phrased**
 - "Say one thing, then stop: one instruction or one question per turn, then wait." (Google, Vapi,
   LiveKit)
 - "Keep each turn to one or two short sentences, because the caller hears it once and cannot
-  skim." (ThinnestAI, OpenAI, Alexa)
+  skim." (OpenAI, Alexa)
 - "Do not start two turns in a row with the same word or acknowledgement. Vary or drop the
   acknowledgement." (LiveKit, OpenAI Variety rule) This answers the acknowledgement that opened
   9 of 12 replies.
@@ -327,21 +308,6 @@ context"):
   and 16 of 25 Nov.
 - "After two unclear answers on the same point, offer a simpler route or a call back." (Google:
   2 attempts; Vapi: escalate after 2)
-
-**Move into engine settings or native fields instead of prose**
-
-| Behaviour | ThinnestAI field (mirror) | Note |
-|---|---|---|
-| Ordered steps, branches, required data | `steps[].title/detail/branches/collect`, 12 at most (`create-agent.md:886-891, 1226-1258`) | Steps do not count toward `instructions` (`agent/behaviour.md:42-47`) |
-| Speaking rules | `voice.callInstructions`, 4,000 chars or fewer, REPLACES the built-in call rules, placed after `instructions` (`create-agent.md:1915-1927`; `channels/voice.md:330-357`) | Keep the vendor's two load-bearing lines: titles written in full, no brackets (`voice.md:341-352`) |
-| Re-asking an unanswered question | `voice.reaskAfterSeconds`: 0 or 1.5–10 s, default 2.5 s (`create-agent.md:1561-1569`; `voice.md:811, 829-839`) | 2.5 s is shorter than any phone action takes; see E |
-| "Are you still there?" | `nudgeAfterSeconds`, `nudges`, `nudgePhrase` (`create-agent.md:1854-1881`) | Vapi: 10–15 s, once |
-| Fillers | `thinking`, `thinkingLines`, `thinkingDelayMs`, `thinkingRepeatMs`, `thinkingAtTurnEnd` (`create-agent.md:1467-1520`) | `thinkingAtTurnEnd` adds "a syllable in front of everything" (`:1514-1520`), so keep it off |
-| Pause and end of turn | `turnDetection`: smart / timer / timer_v2 / ear (`create-agent.md:1521-1548`; `voice.md:1115-1150`) | `timer_v2` waits through mid-sentence pauses and digit groups |
-| Listener words | `interruptWords`, `holdShortSpeech`; Ear-only `backchannelWords` and `acknowledgements` (`create-agent.md:1570-1580, 1723-1729, 1797-1832`) | |
-| Opening timing | `openingWaitsForCaller`, `greetingUninterruptible` (`create-agent.md:1730-1746`) | 24 Nov: caller said "Hello" first |
-| Recogniser hints | `vocabulary` (`create-agent.md:1833-1845`) | Held empty on purpose, D-948 |
-| Language | Agent language fixed to te-IN rather than auto (`voice.md:557-570`) | |
 
 ---
 
@@ -388,7 +354,7 @@ context"):
 - [ ] Spoken Telugu with the everyday English loanwords kept as people say them. Each name or
   button label is said once, in one script, with no bracketed duplicate.
 - [ ] One to two sentences per line, passing the one-breath test.
-- [ ] No URLs read aloud: offer to send them by message (ThinnestAI guide).
+- [ ] No URLs read aloud: offer to send them by message.
 
 ---
 
@@ -427,27 +393,19 @@ because single calls do not show probabilistic regressions (Vapi).
 
 ## E. UNKNOWNs and open questions
 
-1. **How ThinnestAI renders `steps`.** UNKNOWN whether it is a state machine with step tracking
-   or prompt text, and where in the prompt it sits relative to `instructions` and
-   `callInstructions`. The mirror describes only the schema (`create-agent.md:1226-1258`). Ask
-   the vendor. This decides whether "current step last" is achievable.
-2. **Whether the re-ask timer caused the early "is it done?".** Unverified hypothesis that it
-   caused the early "is it done?" and the word-for-word repeat on 25 Nov (turns 16, 23). The docs
-   say the re-ask is "in its own words" (`voice.md:833`), which contradicts a verbatim repeat.
-   Check the agent's published `reaskAfterSeconds` (`apps/api/engine/publish_view.py:214`) and the
-   call timeline before changing anything.
-3. **Flash-Lite instruction capacity.** UNKNOWN. IFScale tested only gemini-2.5-flash-preview,
+1. **Whether the re-ask timer caused the early "is it done?".** Unverified hypothesis that it
+   caused the early "is it done?" and the word-for-word repeat on 25 Nov (turns 16, 23). Check the
+   agent's re-ask setting and the call timeline before changing anything.
+2. **Flash-Lite instruction capacity.** UNKNOWN. IFScale tested only gemini-2.5-flash-preview,
    and on keyword constraints, not dialogue behaviour. Our own count of imperative sentences per
    turn is unmeasured.
-4. **Which recogniser hears Telugu on our calls.** UNKNOWN for each `turnDetection` mode, as is
-   its Telugu WER. Our code records Sarvam saaras:v4 under Ear as VENDOR-STATED (`thinnest.py:386`).
-5. **Outbound call openings.** No primary source found on permission, purpose, "not now", wrong
+3. **Outbound call openings.** No primary source found on permission, purpose, "not now", wrong
    person or objection handling. The script rules in C come from conversation-design sources,
    not call-centre outcome studies.
-6. **Telugu-specific ASR error patterns** (short replies, English UI words): no primary source
+4. **Telugu-specific ASR error patterns** (short replies, English UI words): no primary source
    found.
-7. **Whether the 25 Nov call ended at a test-call cap.** UNKNOWN; it ended at 3:08.
-8. **One rule or several copies.** LiveKit says reinforce rules across sections; Retell and
+5. **Whether the 25 Nov call ended at a test-call cap.** UNKNOWN; it ended at 3:08.
+6. **One rule or several copies.** LiveKit says reinforce rules across sections; Retell and
    ElevenLabs say state them once. Unresolved; test it on the regression set.
-9. **Google's conversation-design pages.** They are from a product deprecated on 13 Jun 2023. The
+7. **Google's conversation-design pages.** They are from a product deprecated on 13 Jun 2023. The
    guidance is generic and still published, but Google no longer maintains it.

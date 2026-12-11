@@ -133,7 +133,7 @@ Most "owner love" evidence in this market is vendor-authored. G2 blocked automat
 | **CNAP (caller name display)** | Default-on, with opt-out, for 4G and 5G. The name comes from the KYC record. DoT directed it from **1 Nov 2026**; whether every operator met that date is UNVERIFIED. | 1 Nov 2026 | [Inc42](https://inc42.com/buzz/centre-directs-telcos-to-display-caller-names-from-november-1/), [Business Standard](https://www.business-standard.com/amp/industry/news/trai-dot-cnap-default-opt-out-caller-id-rollout-125102801428_1.html). SECONDARY |
 
 **What this means for the product:**
-- **(a)** An outbound AI caller now has to treat number declaration, the series choice (140 or 1600) and verifiable consent or enquiry records as core features. Calevate's D-941 gate and the a2p filing work cover the first of these. Who counts as the "sender" on a ThinnestAI number is still open (OPERATIONS gate 59).
+- **(a)** An outbound AI caller now has to treat number declaration, the series choice (140 or 1600) and verifiable consent or enquiry records as core features. Calevate's D-941 gate and the a2p filing work cover the first of these. Who counts as the "sender" on a number we rent is still open (OPERATIONS gate 59).
 - **(b)** CNAP shows the KYC name of whoever owns the number. Clients' own-name numbers (D-693) become a pickup advantage.
 - **(c)** The 7-day enquiry window lets an instant lead call go out on the strength of the lead's own enquiry. Keeping the enquiry evidence is a feature a competitor can't fake.
 

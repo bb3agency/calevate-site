@@ -244,8 +244,7 @@ Not answered yet: Q8 (the sign-up switch) and Q10 ("agent" or "employee"); see Â
 
 - **Word for it:** "agent" stays; we do not switch to "employee".
 - **Languages:** Tamil, Kannada, Malayalam and Marathi are built now but stay hidden from clients
-  until each language has a reviewed disclosure sentence and a test call checked. Whether ThinnestAI
-  supports them is asked of Ashutosh; it is UNKNOWN.
+  until each language has a reviewed disclosure sentence and a test call checked.
 - **Spoken brief:**
   - Up to 3 recordings of 30 s each (90 s in total), with the words shown after each.
   - The audio is deleted as soon as it is turned into text.

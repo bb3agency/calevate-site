@@ -1,7 +1,8 @@
 # First live call review — 10 Oct 2026
 
 Two outbound test calls from the trial account Raghava Organics (agent "Raghava Organics
-receptionist", ENGINE=thinnest, Premium voice band) to the founder's own number, at 17:46 IST
+receptionist", on the hosted engine of the time, ThinnestAI, since retired by D-1124; Premium
+voice band) to the founder's own number, at 17:46 IST
 (0:47) and 17:52 IST (1:04). Both connected, the agent spoke Telugu, took turns, booked a call
 back and hung up. The pipeline works end to end. This file lists everything the founder and the
 review found wrong, so none of it is lost. Status: OPEN unless marked.
@@ -26,13 +27,12 @@ table), and the transcript of the 17:52 call:
 ```
 
 ## F-1 Voice sounds robotic
-The Premium band voice (ThinnestAI's own, ₹2.50/min) sounds synthetic. The founder accepts this
-as the band's quality. Options to evaluate: the Studio band (₹3.00/min, needs ThinnestAI Pro),
-the Studio rung on our Cartesia key through BYOK voice scope (₹1.50/min + Cartesia), and which
-catalogue voices are best for Telugu and Hindi. Needs listening tests, not reading.
+The Premium band voice (the engine's own) sounds synthetic. The founder accepts this as the
+band's quality. Options to evaluate: a higher voice band, the Studio rung on our Cartesia key,
+and which voices are best for Telugu and Hindi. Needs listening tests, not reading.
 
 ## F-2 The in-call language model writes textbook Telugu
-The default in-call model (ThinnestAI catalogue, "Prana [Voice]") produces formal, written-style
+The default in-call model (the engine's catalogue, "Prana [Voice]") produces formal, written-style
 Telugu. Wanted: regional, spoken Telugu (Telangana/Andhra register, natural code-mixing with
 English words people actually use), the same for Hindi and every other language. A stronger model
 may also call tools more reliably; the cost is price per minute and possibly latency. Also part of
@@ -107,7 +107,7 @@ practice for voice-agent prompts is.
   `check_dispatch` without `trial_call=True`, the trial rule refuses it, the refusal is not a
   person-level one, so the call back is deferred until it expires (2 h).
 - **F-6:** a real summary already exists in the pipeline; on this call it was the offline
-  fallback. ThinnestAI's own `summariseCalls` summary is switched off by our adapter.
+  fallback. The engine's own per-call summary was switched off by our adapter.
 - **F-7:** the schema is fixed at account creation from the vertical template; the operator
   create API defaults to `clinic`; there is no retail/food vertical; lead source is
   `campaign` for every outbound call (`pipeline.py` ~2263); test calls count as repeats; no
@@ -118,14 +118,10 @@ practice for voice-agent prompts is.
   `search_knowledge`, and the FAQ is an "answer ONLY from these" fence. If the trial account
   had no knowledge, the agent had no search tool at all. UNVERIFIED which tool fired.
 - **F-2 register:** one line ("never force formal Telugu") is not enough; best practice is
-  short spoken-register example exchanges. On ThinnestAI the per-minute price is set by the
-  voice band, so a stronger catalogue model is probably ₹0 extra (UNKNOWN until `GET /models`
-  and one call's `costMicro`). The Cartesia Studio rung restricts the model to Prana, GPT-OSS
-  120B or nano models.
+  short spoken-register example exchanges.
 - **F-8:** the script has no identity or goal section, no conversation stages with exit
   conditions, no objections, no policies tied to what the account can actually do, duplicate
-  and conflicting platform rules, no sample phrases, and no behaviour test before Switch on
-  (ThinnestAI's Test Chat can run one).
+  and conflicting platform rules, no sample phrases, and no behaviour test before Switch on.
 
 ## Founder decisions (10 Oct 2026)
 
@@ -146,7 +142,7 @@ practice for voice-agent prompts is.
 10. **New business types:** retail/shop/food & produce, salons & local services, automobile
     & repairs.
 11. **Pre-launch test conversations:** advised, not required.
-12. **Summary source:** ThinnestAI's built-in per-call summary (`summariseCalls`).
+12. **Summary source:** the engine's built-in per-call summary.
 13. **Fonts:** bundle Noto Sans Telugu and Noto Sans Devanagari.
 14. **Voice:** test the Premium Telugu voices by ear first; no plan change yet.
 15. **Lead fields are not clinic-centric.** A hard-coded neutral core every business gets,
@@ -154,31 +150,21 @@ practice for voice-agent prompts is.
     business a set generated ONCE by AI from everything known about the business, never
     regenerated, always editable by the client, with a proper UI. Nothing defaults to clinic.
 
-## Studio voice on pay-as-you-go (10 Oct 2026)
-ThinnestAI's voice list returns Studio voices only on Pro and above
-(`api-reference/voices/list-voices.md:7`); the "one Studio voice previews free" is a sample
-in their console, not a voice an agent can use. Our sync drops nothing. Setting the Clear
-band to Studio is now refused when the last refresh listed no Studio voice; admin copy
-separates ThinnestAI's Studio tier from our Cartesia "Studio voices" switch.
-
 ## Correction: in-call model is GPT-OSS 120B, not GPT-5 mini (10 Oct 2026)
-Decision 2 above is superseded. ThinnestAI's agent model dropdown (founder screenshot, 10 Oct
-2026, VENDOR-PUBLISHED via founder) tags GPT-5 Mini "premium ₹2.50/min voice calls" at about
-823 ms, so a model can move the minute's price band. Listed response times: Prana ~154 ms,
-GPT-OSS 120B ~221 ms, Prana [Voice] ~560 ms (old default), GPT-4.1 Nano ~578 ms, GPT-5.4 Nano
-~734 ms, GPT-5 Nano ~915 ms, GPT-5.6 Luna ~1072 ms. Decision: GPT-OSS 120B is the in-call
+Decision 2 above is superseded: on the engine's own model list, GPT-5 Mini moved the minute's
+price band and was slower. Decision: GPT-OSS 120B is the in-call
 model (a console setting labelled in-call); Calevate's platform default for non-call AI stays
 gemini-2.5-flash-lite. The main goal is natural, local, spoken Telugu (and Hindi etc.), not
 textbook language; it is delivered mainly through the prompt (English rules, spoken-register
 examples, a formal-to-spoken word list) and judged by an ear test.
 
-## ThinnestAI voice settings to build on our side (founder, 10 Oct 2026)
+## Voice settings to build on our side (founder, 10 Oct 2026)
 
-The founder pasted ThinnestAI's agent Voice settings page and asked that every one of these be
-configurable in Calevate, wired to ThinnestAI's API and kept in sync, for better agent
-performance. Settings seen on that page (wording paraphrased from their console):
+The founder pasted the engine's agent Voice settings page and asked that every one of these be
+configurable in Calevate, wired to the engine's API and kept in sync, for better agent
+performance. Settings seen on that page (wording paraphrased from the console):
 
-1. **Own keys (BYOK) switch per agent** — off: runs on ThinnestAI voices/models at their pricing.
+1. **Own keys (BYOK) switch per agent** — off: runs on the engine's voices/models at its pricing.
 2. **Unavailable message** — "Sorry, this number is not taking calls right now…" (said when paused).
 3. **Caller lookup URL** — optional https endpoint called when someone rings, with number (and
    name, email, id if known); waits up to 2 s; answer `{ "variables": {...} }` usable as
@@ -242,7 +228,7 @@ asked something the agent could not handle -> `needs_you`; otherwise the model's
 **Call detail** (`CallDetailOut`) adds, beyond the list fields:
 - `summary_local` + `summary_language` (BCP-47, e.g. `te-IN`): the same summary in the call's
   language for the "show in Telugu" toggle; `null` for an English call or when none.
-- `summary_source`: `engine` (ThinnestAI's own summary, `summariseCalls` now on) or
+- `summary_source`: `engine` (the engine's own summary) or
   `extraction` (our Sarvam pass). The engine's summary wins when it is in Latin script; an
   engine summary in Telugu/Devanagari becomes `summary_local` and the English one comes from
   our pass (or is translated from it).
@@ -277,33 +263,11 @@ sentence instead of "Waiting" for two hours. Not done here: dropping the
 `reliability/engine_actions.py`); the tool refuses either way.
 
 **Decision (founder, 10 Oct 2026): the caller lookup URL is Calevate's own endpoint, not a
-client-supplied one.** Callers and numbers live in our database, so we set ThinnestAI's lookup
+client-supplied one.** Callers and numbers live in our database, so we set the engine's lookup
 URL at publish to a per-agent Calevate endpoint (authenticated like the in-call actions) that
-answers within ThinnestAI's 2-second budget with variables from our CRM for that tenant (name,
+answers within the engine's 2-second budget with variables from our CRM for that tenant (name,
 last call headline, next step, language, open call back, products of interest), with a safe
 empty answer on any miss. Caller data therefore never goes to a third-party URL.
-
-### Mapping result (10 Oct 2026, mirror 2026-10-08 + live docs.thinnest.ai read 10 Oct)
-The live docs moved past the mirror: `voice.ringSeconds` (10-60, default 30) and
-`voice.callStartUrl` + `callStartSecret` exist live only (re-snapshot the mirror before citing
-lines). The API's `voice` object holds only: answersCalls, voice, language, summariseCalls,
-detectMachines, recordCalls, maxCallSeconds (60-1200), pastConversations (fresh/quiet/recap),
-unavailableMessage (≤300; spoken only on Plivo/Twilio numbers), ringSeconds, callStartUrl,
-surfaces (read-only); plus top-level `byok`. **Console-only, no API field:** fillers and their
-timings, words-to-interrupt, end-of-turn silence, never-interruptible, keep-words, let the
-greeting finish, ambience, hang up when finished, "are you still there?", end after silence,
-end phrases, the call-only "how it should speak" box, and the web/WhatsApp surface ticks.
-These cannot be set or drift-checked from Calevate until ThinnestAI adds fields.
-
-Caller lookup contract (live update-agent and channels/voice): POST `{event:"call.started",
-callId, surface, agentId, from, to, direction:"inbound", contact|null, sentAt}`, signed like a
-webhook (`x-thinnest-signature-v2`, HMAC over `<delivered-at>.<body>`); answer in 2 s with
-`{"variables":{...}}` (≤20 values, ≤150 chars, scalars). ThinnestAI mints the secret and returns
-it once on the PATCH that sets the URL (`callStartSecret: "rotate"` to re-mint), so we seal it
-on the agent route and verify with our existing v2 verifier. Inbound phone and WhatsApp only.
-
-Doc drift: THINNEST-INTEGRATION says summariseCalls false (code sends true) and that no
-pre-answer hook exists (callStartUrl now does).
 
 ## Script API (lane 2)
 
@@ -319,7 +283,7 @@ One saved model behind both the desktop canvas and the phone list.
 | Field | Type / limit | Notes |
 |---|---|---|
 | `schema_version` | `1 \| 2` | Always send 2. A v1 script loads converted and is stored unchanged until saved. |
-| `business_line` | ≤200 | One line on what the business is; also ThinnestAI `businessDescription`. |
+| `business_line` | ≤200 | One line on what the business is. |
 | `identity`, `goal` | ≤1000 each | Plain English. |
 | `outbound_purpose` | ≤300 | Calls the agent places only. |
 | `opening_line` | ≤1000 | The greeting; the only line guaranteed word for word. |
@@ -341,7 +305,7 @@ One saved model behind both the desktop canvas and the phone list.
 | Field | Type / limit | Notes |
 |---|---|---|
 | `id` | `^[a-z0-9][a-z0-9_-]{0,39}$`, unique | Stable across edits and reorders; branches and the canvas point at it. The client mints it (e.g. `s` + a short random string). |
-| `name` | 1–80 | Title (ThinnestAI step title). |
+| `name` | 1–80 | Title. |
 | `mode` | `guide \| say` | `say`: said as written, best effort. |
 | `instruction` | 1–600 | |
 | `sounds_like` | ≤200 | Optional line in the call's language. `instruction` + `sounds_like` must fit one 600-character step detail (422 otherwise). |
@@ -364,7 +328,7 @@ take the call"; a trial → "say the business will get back to them").
     direction, language, register_name, register_needs_review, business_type, limits}`.
   - `limits` = `{max_sections, section_title_max, section_detail_max, sounds_like_max,
     max_branches, max_collect, instructions_limit, native_steps, special_targets}`, per the
-    deployment's engine. Today on ThinnestAI: 12, 80, 600, 200, 6, 10, 8000, true,
+    deployment's engine. On the engine of the time: 12, 80, 600, 200, 6, 10, 8000, true,
     `["call_back", "end", "hand_over"]`.
   - A new or v1 script arrives with an example call for its language and business type,
     `example_needs_review: true`.
@@ -396,8 +360,8 @@ take the call"; a trial → "say the business will get back to them").
   writes. At least 10 characters across `answers`, `description` and `change`
   (`script_assist_too_little` otherwise). Same allowance and view-as rule.
 - `POST /script/preview {script}` → `{compiled, instructions_chars, instructions_limit,
-  native_steps}`: the exact instructions (platform rules included), then on ThinnestAI the
-  sections as sent in its step list. Show `instructions_chars / instructions_limit` as the
+  native_steps}`: the exact instructions (platform rules included), then on an engine with native
+  steps the sections as sent in its step list. Show `instructions_chars / instructions_limit` as the
   owner types; publishing over the limit is refused with `engine_prompt_too_long`, saying
   how much to cut.
 - `GET /script/tests` and `POST /script/tests {retest_of?, auto_improve?}` (D-724) →
@@ -413,11 +377,11 @@ take the call"; a trial → "say the business will get back to them").
   this agent (some two to four caller turns) and always includes the four compliance probes
   in fresh words; the owner's saved tests (up to three) run alongside; `retest_of` asks that
   run's failures again word for word and fills `before`. Runs against the **live** agent
-  (no draft twin) through ThinnestAI Test Chat; poll while queued or running (a minute or
+  (no draft twin) through the engine's Test Chat; poll while queued or running (a minute or
   two). `note` says when the standard set ran or a fallback model wrote the tests. POST is
   refused at the dashboard AI allowance ceiling and under view-as. Generation and judging
   are metered (`agent_test_generate`, `agent_test_judge`); the test chat itself is not,
-  because ThinnestAI does not publish its chat-reply rate. Results stored before D-724 are
+  because the engine published no chat-reply rate. Results stored before D-724 are
   served in this shape (`attention` → `needs_fix`, `read` → `unjudged`, `advice` →
   `reason`). Needs the agent switched on once. Advised, never required.
 - **Since D-828 (19 Oct 2026) the tests contract is:** `POST /script/tests {retest_of?,
@@ -457,19 +421,7 @@ take the call"; a trial → "say the business will get back to them").
   agent), `POST /script/apply`, `POST /script/undo`. "Put it live" replaces them in the new
   builder.
 
-### On ThinnestAI
-
-Sections go to the agent's native `steps` (`title`, `detail` = instruction plus "It sounds
-like", `branches` as `{when, action}` with "Otherwise" last, `collect`) and leave the
-instructions; `[]` is sent when a script has none, so the outline is never in two places
-(snapshots/2026-10-08/pages/api-reference/agents/update-agent.md:588-595, :865-905; read back
-as AgentStep, get-agent.md:709-743). The publish refuses when the saved steps read back
-differently (`engine_steps_not_saved`); the half-hourly settings check reports and repairs
-`script_steps`. Instructions are capped at 8,000 characters: ThinnestAI's console showed
-"8249/8000" (founder screenshot, 10 Oct 2026) while its API reference says 20,000
-(update-agent.md:519-524, and docs.thinnest.ai on 10 Oct 2026); the two VENDOR-PUBLISHED
-figures conflict and the lower one is enforced. UNKNOWN: whether the steps count toward that
-box.
+### Instructions budget
 
 **Measured** (`tests/agent_prompt_budget_test.py`: the Raghava Organics retail starter,
 Telugu, facts in knowledge, sections as steps): 6,086 characters for "Answer my calls" and
@@ -484,7 +436,7 @@ leaves less than 1,700 of the 8,000.
   script as quick facts.
 - "Taught rules" from the AI helper into the draft as anytime rules: no field yet; propose
   `anytime_rules: string[]` when the helper's design is settled.
-- Metering a rupee amount for test chats: ThinnestAI publishes no chat-reply rate.
+- Metering a rupee amount for test chats: the engine published no chat-reply rate.
 
 ## Founder decisions: agent page, script builder and call settings (10 Oct 2026)
 
@@ -497,7 +449,7 @@ screenshots ("don't copy; improvise and make a better version in function and UI
    of ONE saved model: the order of sections, branches and content are identical on both, and
    any edit in one shows in the other.
 2. **Strictness:** two options only (not three, not Outpero's five).
-3. **Testing:** test what is live only — no hidden draft copy of the agent at ThinnestAI.
+3. **Testing:** test what is live only — no hidden draft copy of the agent at the engine.
 4. **Saving:** autosaved draft plus one "Put it live", with history and restore; no Save →
    Apply and no version numbers shown.
 5. **AI helper and chat test cost:** counted against the client's dashboard-assistant AI
@@ -521,24 +473,22 @@ screenshots ("don't copy; improvise and make a better version in function and UI
 14. **Answering-machine detection:** a client switch, default off.
 15. **Caller lookup variables:** name and interest always; last call topic, open call back and
     language only when "remember callers" is on.
-16. **No-API ThinnestAI settings** (fillers, interruption words, greeting finish, silence rules,
-    goodbye phrases, hang up when done, the call-only speaking box, surfaces): email
-    ThinnestAI for API fields; vendor defaults meanwhile.
+16. **Engine settings with no API field** (fillers, interruption words, greeting finish, silence
+    rules, goodbye phrases, hang up when done, the call-only speaking box, surfaces): ask the
+    vendor for API fields; vendor defaults meanwhile.
 
 ## Calling setup (lane, 10 Oct 2026, D-716)
 
 Built for founder decisions 10, 13, 14, 15 and 16 and the caller-lookup decision above.
-- **Caller lookup**: `voice.callStartUrl` = `POST /v1/worker/engine-lookups/thinnest?agent=<ref>`
+- **Caller lookup**: `voice.callStartUrl` = `POST /v1/worker/engine-lookups/<engine>?agent=<ref>`
   on every published agent; secret sealed on `engine_agent_routes.call_start_secret_*`
   (migration `a9c4e2f7d138`), rotated when lost; variables per decision 15 (`crm/caller_lookup.py`).
 - **Call settings**: answering-machine switch per client (default off) -> `voice.detectMachines`;
-  `voice.ringSeconds` 30; recording unchanged; call cap 1-20 minutes on ThinnestAI (API and UI);
+  `voice.ringSeconds` 30; recording unchanged; call cap 1-20 minutes on the engine (API and UI);
   drift reads ring time, machine switch, lookup address and alarms on web/WhatsApp surfaces.
 - **Leads & hours** per client: `GET/PUT /v1/lead-calling`, `GET /v1/lead-calling/held`,
   `POST /v1/lead-calling/held/{id}/release|drop`; screen at `/c/{slug}/lead-sources`
   (nav "Leads & hours"). Lead sources, test lead and recent arrivals are the existing API.
-- **Decision 16**: email drafted at `docs/vendor/thinnest-api-requests-2026-10-10.md`.
-- Doc drift fixed in `docs/THINNEST-INTEGRATION.md` (summariseCalls on, the pre-answer hook).
 
 ## Knowledge teach and improvement loop (lane 3)
 
@@ -592,10 +542,8 @@ A caller's DPDP erasure deletes tests made from their calls.
 in the call detail header or follow-up area. **For the agent page lane:** mount
 `<SavedTests agentId={id} />` and `<TryChat agentId={id} />` from the same folder.
 
-**Try it chat.** `POST /v1/agents/{id}/try-chat {message, session?}` through ThinnestAI
-test-chat (`snapshots/2026-10-08/pages/api-reference/agents/test-chat.md:328-460`). Refused
-when the month's AI help is used up. UNKNOWN: the per-reply price for an agent on
-ThinnestAI's own models (the page says "billing as the console's Playground"; the only
-published figure, ₹0.02 a chat reply, is the all-keys BYOK rate), so no usage row is written
+**Try it chat.** `POST /v1/agents/{id}/try-chat {message, session?}` through the engine's
+test chat. Refused when the month's AI help is used up. UNKNOWN: the per-reply price for an
+agent on the engine's own models, so no usage row is written
 and the screen says replies are not charged. Closing this needs a founder-attested rate and
 a usage unit.

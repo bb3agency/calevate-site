@@ -82,7 +82,7 @@ snippet) say TTS reads output verbatim, which is why markdown is forbidden; cove
 | "Never translate" one language's version into another; pre-write fixed lines per language | bolna.ai/docs/writing-prompts-in-non-english-languages | Covered: names never translated (`_NAMES_RULE`), openings and notices written per language. |
 | State the polite form explicitly (Telugu మీరు, not the informal singular); a generic "be polite" does not reliably produce it | bolna.ai/docs/customizations/languages/telugu | **Gap.** The te-IN register line names అండి / గారు but not the polite plural. The wording is the founder's (Ops > Spoken style), not hand-written here. |
 | Leave language switching to the platform, not the prompt | both Bolna pages | Ours differs on purpose: `_SWITCH_RULE` (D-849, D-988) exists because the recogniser turned Telugu callers' short English replies into language switches on real calls. |
-| A code-mix speech-to-text mode keeps English words in English letters inside Indic text; transcribers otherwise write them in the native script | docs.sarvam.ai (STT codemix mode); bolna.ai Telugu page | Engine side: ThinnestAI picks the recogniser. Our switch rule already treats Telugu in English letters as no switch. |
+| A code-mix speech-to-text mode keeps English words in English letters inside Indic text; transcribers otherwise write them in the native script | docs.sarvam.ai (STT codemix mode); bolna.ai Telugu page | Engine side: the engine picks the recogniser. Our switch rule already treats Telugu in English letters as no switch. |
 
 No independent (non-vendor) study of Telugu-English mixing in phone agents was found; the
 linguistics sources the spoken-style guide already cites (Dutta and Rajeswari 2015; Sravani,
@@ -92,7 +92,6 @@ Kameswari and Mamidi 2021) describe Tenglish speech, not agents.
 
 | Finding | Source | Where we stand |
 |---|---|---|
-| The engine can hang up on an answering machine (`voice.detectMachines`) | ThinnestAI update-agent docs, mirror 2026-10-29 `pages/api-reference/agents/update-agent.md:1265` | Built: each account's answering-machine switch, off by default (founder decision 14), sent on every publish (`engine/thinnest.py`). |
-| A voicemail MESSAGE (`voicemailMessage`, up to 600 characters) exists only on the engine's own campaigns, refused when no number can tell a machine answered | mirror 2026-11-12 `openapi.json` (create-campaign); place-call has no such field | Not available to us: we place single calls. Needs ThinnestAI to add it to Place Call. |
+| The engine can hang up on an answering machine | the engine's docs of the time | Built: each account's answering-machine switch, off by default (founder decision 14), sent on every publish. |
 | Voicemail is little used in India: Jio offers none; Airtel's must be switched on | third-party guides (beebom, amarujala, Truecaller support), not carrier docs | Why the switch defaults off: a missed detection costs a few seconds; a false one hangs up on a person. |
 | Treat uncertain detections as a person; wait for the beep before speaking; leave a message only on some attempts (first and third); follow up by SMS or WhatsApp | thoughtly.com, cekura.ai, roark.ai, vixi.agency blogs (vendor) | Retry already treats a machine as not reached (campaign retries). A spoken voicemail rule in the call prompt would change what an agent volunteers at the start of a call, which is the founder's decision (hard rule 5), so it is not added. |

@@ -43,8 +43,8 @@ drafts. Branch `ai/knowledge-retrieval`.
 5. **Gloss temperature** follows the repo's `keeps_default_temperature` trap like OCR and
    the assist ladder.
 6. **A Hindi, Tamil or other non-Telugu script source now publishes on a text-only
-   knowledge base** (`kb.service._document_of`). ThinnestAI takes our text, never the PDF
-   (`EngineCapabilities.kb_text_only`), yet every typed source was rendered to a PDF whose
+   knowledge base** (`kb.service._document_of`). A text-only engine takes our text, never the
+   PDF (`EngineCapabilities.kb_text_only`), yet every typed source was rendered to a PDF whose
    embedded font covers only Telugu and Latin, so a Devanagari source was refused at publish
    in production. On a text-only engine an unrenderable script now sends the words alone;
    every renderable source keeps its PDF and digest (no re-upload).

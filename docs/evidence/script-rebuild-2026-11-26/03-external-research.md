@@ -1,7 +1,7 @@
 # 03 — External research for the call-script rebuild
 
 All sources read on **26 Nov 2026**. Quotes are 15 words or fewer. For web pages, the quote comes
-from the fetch tool's extraction of that page. The ThinnestAI mirror and the Bali (2009) PDF were
+from the fetch tool's extraction of that page. The Bali (2009) PDF was
 read directly. Evidence classes:
 - **VENDOR-PUBLISHED**: a vendor's own documentation.
 - **PAPER**: a paper's abstract, or for Bali (2009), its full text.
@@ -16,30 +16,6 @@ abstracts' own figures.
 ## Part A. Findings
 
 ### 1. How voice-agent platforms structure prompts for multi-step guided calls
-
-**ThinnestAI, our engine (mirror `thinnest-findings/mirror/snapshots/2026-11-26/pages/`, VENDOR-PUBLISHED)**
-
-**A conversation script is a separate, structured field.**
-- `agent/behaviour.md:45-47`: there are "up to 12 steps, each with an 80-character title and a 600-character detail". Steps do not count toward the instructions.
-- The instructions can be up to 20,000 characters (`:44-45`). They are sent "to the model on every reply", so length costs money on every turn (`:43-44`).
-- In the API (`api-reference/agents/create-agent.md:1225-1258`), each step has `title`, `detail`, `branches[{when, action}]` and `collect[]`. `collect` means "What must be in hand before the step is done".
-- The mirror does **not** say how steps are presented to the model at runtime: whether the whole script goes in at once or only the current step, and how progress through the steps is tracked. That is UNKNOWN.
-
-**Spoken-style rules** (`guides/how-your-agent-sounds.md`):
-- Lead with the real answer (`:16-37`).
-- Keep replies to one or two sentences (`:59-66`).
-- Never describe things the caller cannot see. The guide's example is "no buttons… no 'click here'" (`:80-84`).
-- Let people finish: "Silence is them thinking, not them finishing" (`:98-101`).
-- A model that follows instructions loosely is a reason to change the model (`:166-169`).
-- Test by deliberately interrupting, and by saying half a sentence and pausing (`:189-199`).
-
-**Ordered questions:** the survey guide asks the questions "in this order, one at a time, and wait for each answer" (`guides/survey-agent.md:73`).
-
-**Pre-release testing:**
-- Test chat with `"mode": "call"` uses the agent's call prompt and the model its calls use. It "shows the words a caller will be given" (`agent/custom-api.md:132-138`).
-- It does not test the voice, the hearing, or the in-call tools (same page).
-
-**Mid-call or post-call decisions:** the AI decides block in Workflows offers "Review decisions" with a confidence bar that is calibrated from human marks. At least ten marked answers are needed before a bar is offered (`agent/workflows.md:319-330`).
 
 **Retell AI (VENDOR-PUBLISHED)**
 - Prompt engineering guide (docs.retellai.com/build/prompt-engineering-guide):
@@ -112,9 +88,9 @@ abstracts' own figures.
 **Cross-vendor pattern (synthesis of the sources above)**
 - **Structure.** Most vendors use either a graph of small task nodes (Retell, Bland, Pipecat, LiveKit tasks) or one prompt with an explicit ordered flow (OpenAI states, Vapi playbooks, ElevenLabs numbered goals).
 - **One question per turn.** Retell, Vapi and OpenAI all say to ask one question at a time.
-- **Stating when a step is done.** Each puts the condition in a different place: Bland loop conditions, OpenAI exit criteria, ThinnestAI `collect`.
+- **Stating when a step is done.** Each puts the condition in a different place: Bland loop conditions, OpenAI exit criteria.
 - **Repetitive openers and fillers.** Only OpenAI writes explicit variety rules, and Google covers repeated acknowledgements (see §3).
-- **Waiting ("tell me when it's done").** Bland has a Wait for Response node, Vapi checks in once after a silence, and ThinnestAI says silence is the caller thinking.
+- **Waiting ("tell me when it's done").** Bland has a Wait for Response node, and Vapi checks in once after a silence.
 - **Confused callers.** Vapi says to repeat, then transfer after two attempts. OpenAI says not to repeat the same clarification. ElevenLabs says to acknowledge before proceeding.
 
 ### 2. Generating with an LLM: following many constraints, long contexts, decomposition, self-repair, judges and simulators
@@ -196,10 +172,6 @@ abstracts' own figures.
 - `repeat_count` of 2–20 returns pass rates and groups the failures.
 - Cost is not stated (UNKNOWN).
 
-**ThinnestAI**
-- Test chat in call mode gives text-level, single-turn-per-request testing of the call prompt (above).
-- No native multi-turn simulator was found in the mirror (UNKNOWN beyond test chat).
-
 **Cost and latency of these gates**
 - Per-message billing is VENDOR-PUBLISHED for Retell only.
 - No vendor publishes a per-test price or time on the pages read: UNKNOWN.
@@ -234,9 +206,6 @@ abstracts' own figures.
   - With too many, the model "may start to overfit the response to the examples."
 - **Retell:** examples are short and concrete, for example a spelled-out date to read aloud. The page has no guidance on copying.
 - **ElevenLabs:** no guidance on examples in its prompting guide.
-- **ThinnestAI mirror:**
-  - No guidance on example dialogues was found.
-  - Each step's `detail` is capped at 600 characters (`create-agent.md:1236`), so several example turns per step will not fit inside a step. They would have to live in the 20,000-character instructions.
 
 **Learning examples from real calls**
 - **Published practice:**
@@ -247,7 +216,6 @@ abstracts' own figures.
 - **PII risk:** Duan et al., "Flocks of Stochastic Parrots" (arXiv 2305.15594): data placed in prompts can leak. Their membership-inference attack detects which records were used: "Our work first shows that these concerns are valid."
 - **Reinforcing errors:**
   - Copy bias, plus the fact that intrinsic self-judgement is unreliable (Huang et al.), means a mined example nobody checked is reproduced faithfully, defects included. Selection needs an external check: human marks, or an outcome such as the step being confirmed done.
-  - ThinnestAI's own calibrated Review-decisions bar (at least 10 human marks, conservative thresholds) is an in-house precedent for human-marked selection.
   - No primary source on drift from feeding generated calls back in was read (UNKNOWN).
 
 ---
@@ -262,8 +230,8 @@ rests on.
    - Rests on: Re3, §2; IFScale and ComplexBench, where more constraints in one pass means more misses; Huang, where self-checking alone does not help.
 
 2. **Keep each in-call step small and state when it is done.**
-   - Each step should hold one action, plus what the caller must report seeing before moving on (ThinnestAI `collect`).
-   - Rests on: one question per turn (Retell, Vapi, OpenAI); exit criteria (OpenAI); loop until the condition is met (Bland); `collect` (ThinnestAI).
+   - Each step should hold one action, plus what the caller must report seeing before moving on.
+   - Rests on: one question per turn (Retell, Vapi, OpenAI); exit criteria (OpenAI); loop until the condition is met (Bland).
 
 3. **Never treat "yes" or "haa" as "done".**
    - Confirm by what the caller sees on the screen, using an open question ("what is on the screen now?") rather than "did you do it?".
@@ -272,8 +240,8 @@ rests on.
 
 4. **Treat waiting as its own behaviour.**
    - After "tell me when it's open", stay silent. Check in once after a pause. Do not re-instruct.
-   - Rests on: Bland's Wait for Response node; Vapi's 10–15 s single check-in; ThinnestAI's "silence is them thinking".
-   - Test it with the half-sentence-and-pause check (`how-your-agent-sounds.md:195-199`).
+   - Rests on: Bland's Wait for Response node; Vapi's 10–15 s single check-in.
+   - Test it with a half-sentence-and-pause check.
 
 5. **Example-led prompting (founder direction), done the way the evidence supports.**
    - **(a) Several examples per step, never one.** Give at least 3 varied example turns. Vary the wording, the opener and the length, while the action stays the same. Rests on: copy bias; Min et al. (format is copied); Anthropic (3–5, diverse); Gemini (varied); Vapi (at least 3).
@@ -286,15 +254,14 @@ rests on.
      - Rotate the order of examples between generated scripts rather than keeping one fixed order.
      - Rests on: Lost in the Middle; IFScale (models favour earlier instructions); Zhao and Lu (order and recency).
    - **(f) Budget the size.** Examples raise the cost of every turn, and long prompts degrade both reasoning and multi-turn reliability. Cap examples per step and measure.
-     - The ThinnestAI step `detail` is 600 characters, so examples go in the instructions, inside the 20,000-character limit.
-     - Rests on: ThinnestAI `behaviour.md:43-47`; Agarwal (cost grows linearly); Levy 2024; Laban 2025.
+     - Rests on: Agarwal (cost grows linearly); Levy 2024; Laban 2025.
    - **(g) Examples will override rules, so they must themselves follow the rules.** Every example must pass the same checks as the script: spoken style, one action per turn, no screen words the caller cannot see, the notice rules. Rests on: Wei et al. and Agarwal (examples override priors); FollowBench (example constraints count as constraints).
 
 6. **Mining examples from real calls is possible, but only with a human in the loop.**
    - Candidate turns come from transcripts, are taken only after **redaction** (hard rule 6 and the PII rules), and enter the prompt only after a **human mark** or an outcome signal such as the next step being confirmed.
    - Never include raw caller text.
    - Keep the mined set versioned so an example can be withdrawn.
-   - Rests on: Duan et al. (data in prompts can leak); copy bias and Huang (unchecked examples are copied with their errors); IC-DST and Liu (retrieved examples work); ThinnestAI's Review-decisions precedent (at least 10 marks).
+   - Rests on: Duan et al. (data in prompts can leak); copy bias and Huang (unchecked examples are copied with their errors); IC-DST and Liu (retrieved examples work).
    - Fully automatic mining has no published vendor practice (UNKNOWN). Recommend against it until it has been measured.
 
 7. **Gate release on simulated calls, read as pass rates.**
@@ -304,8 +271,8 @@ rests on.
 
 8. **Do not trust the simulator alone for our callers.**
    - LLM simulators are least faithful for Indian English speakers, and Telugu was not studied.
-   - Pair the simulation gate with real test calls (ThinnestAI test chat in call mode for wording, and real phone calls outdoors and with interruptions), and periodically calibrate the judge against human marks.
-   - Rests on: Lost in Simulation; SimulatorArena (profile-conditioned simulators are better, about 0.7); Vapi ("Synthetic callers do not fully represent real callers"); ThinnestAI testing guidance.
+   - Pair the simulation gate with real test calls (outdoors and with interruptions), and periodically calibrate the judge against human marks.
+   - Rests on: Lost in Simulation; SimulatorArena (profile-conditioned simulators are better, about 0.7); Vapi ("Synthetic callers do not fully represent real callers").
 
 9. **Use a separate judge with known biases, plus deterministic checks.**
    - Use rule checks (IFEval-style) for whatever can be verified mechanically: one action per turn, turn length, banned script elements, repeated openers across turns.

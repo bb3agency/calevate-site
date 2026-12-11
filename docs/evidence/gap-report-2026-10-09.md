@@ -2,6 +2,9 @@
 
 Read-only review. No repo file was edited, nothing was run, and no tests were run.
 
+Written when the production engine was ThinnestAI, since retired (D-1124); findings that were
+only about that engine have been taken out.
+
 **Sources**
 - The repo at `D:\Agency\calevate`, working tree on 9 Oct 2026, including uncommitted lanes.
 - rememory project `calevate`: the Outpero teardown parts 1-9 and the synthesis, ids cited inline.
@@ -26,23 +29,16 @@ Read-only review. No repo file was edited, nothing was run, and no tests were ru
 
 ---
 
-## 0. The five things to read if you read nothing else
+## 0. The things to read if you read nothing else
 
-1. **A client's own in-call actions do not run on the production engine.** These are WhatsApp, Google Calendar and Custom API.
-   - `apps/api/engine/thinnest.py:311-331` declares `action_tools=False`.
-   - `:969-970` refuses a publish that carries any action.
+1. **A client's own in-call actions did not run on the production engine of the time.** These are WhatsApp, Google Calendar and Custom API.
    - Outpero sells calendar booking and WhatsApp inside its ₹1,899 plan (WEB-9OCT, outpero.com/pricing).
-   - ThinnestAI documents custom actions (`thinnest-findings/mirror/snapshots/2026-10-08/pages/agent/custom-api.md`), and we already use them for our own four platform tools. So this is buildable on our side.
-2. **The repo does not record a live production call on ThinnestAI** (UNKNOWN). ROADMAP gate G0 (`docs/ROADMAP.md:44`) and `runbooks/thinnest-first-live-call.md` are still the checklist. Telugu quality on this engine is still an open T-gate.
-3. **The ThinnestAI plan caps us at 3 customer workspaces on pay-as-you-go** (OPERATIONS T-8, REPO). Under D-693 one paying client is one workspace, so client #4 is blocked until the plan is upgraded.
-   - Concurrency is 5 on pay-as-you-go (REPORTED, founder-relayed, memory 0036f3d9).
-   - Outpero includes bulk campaigns of up to 20 concurrent calls (WEB-9OCT).
-4. **The Clear rung's margin is thin.**
+2. **Concurrency.** Outpero includes bulk campaigns of up to 20 concurrent calls (WEB-9OCT).
+3. **The Clear rung's margin is thin.**
    - Clear sells at ₹4.00/min (D-681/D-601, REPO).
-   - Its cost is about ₹3.27/min before the ThinnestAI Pro subscription and GST: an 18.3% gross margin (memory 5b189386, REPORTED, vendor-stated rates).
+   - Its cost was about ₹3.27/min on the engine of the time before subscription and GST: an 18.3% gross margin (memory 5b189386, REPORTED, vendor-stated rates).
    - Outpero's Value tier is ₹3/min (WEB-9OCT).
    - This is a price-position decision for the founder, not an engineering task.
-5. **No signed DPA with ThinnestAI** (OPERATIONS T-5, REPO). Our legal pages describe its India-storage and no-training position as "its statement, not a term we hold". Any client that asks for a DPA chain will find the gap.
 
 ---
 
@@ -92,12 +88,12 @@ Read-only review. No repo file was edited, nothing was run, and no tests were ru
 
 | Capability | Cal | Outpero | Bolna | Retell | Vapi | Ringg | Gnani |
 |---|---|---|---|---|---|---|---|
-| WhatsApp during the call | **Gap on production.** Built in `apps/api/actions/whatsapp.py` for Pipecat, but `action_tools=False` on thinnest | Yes | n/s | SMS | n/s | WhatsApp agents | n/s |
+| WhatsApp during the call | **Gap on production.** Built in `apps/api/actions/whatsapp.py` for Pipecat only | Yes | n/s | SMS | n/s | WhatsApp agents | n/s |
 | Calendar booking | **Gap on production** (`actions/calendar.py` exists, Pipecat only) | Google Calendar | n/s | Calendars | n/s | n/s | n/s |
 | Custom API | **Gap on production** (`actions/execution.py`, Pipecat only) | Yes | Function calls | Functions | Tools | n/s | n/s |
 | Live transfer | Have: in-call hand-over via `handOver` + `escalate_to_human` (D-690). Not warm, no briefing | Yes (memory 24cf6d76) | Yes | Warm transfer with briefing | Yes | n/s | Agent Assist |
-| Opt-out, call-back | Have: platform custom actions (THINNEST-INTEGRATION §8) | DNC, callbacks | n/s | n/s | n/s | n/s | n/s |
-| Voicemail / answering-machine detection | Gap. We send `detectMachines:false` (THINNEST-INTEGRATION §2) | Voicemail webhook trigger (TEARDOWN-AUG) | n/s | Yes | n/s | n/s | n/s |
+| Opt-out, call-back | Have: platform in-call actions | DNC, callbacks | n/s | n/s | n/s | n/s | n/s |
+| Voicemail / answering-machine detection | Gap | Voicemail webhook trigger (TEARDOWN-AUG) | n/s | Yes | n/s | n/s | n/s |
 
 ### Campaigns
 
@@ -105,7 +101,7 @@ Read-only review. No repo file was edited, nothing was run, and no tests were ru
 |---|---|---|---|---|---|---|---|
 | Bulk campaigns | Have: CSV, compliance gate, recurrence (D-79), first-campaign review | Up to 20 concurrent calls in the plan; recurring | Batches | Batch, +$0.005/dial | n/s | n/s | n/s |
 | Instant lead call-back | Have: `apps/api/ingest/service.py` (form-to-dial target under 60 s) | "Under 30 seconds" | n/s | n/s | n/s | n/s | n/s |
-| Concurrency ceiling | **5** (ThinnestAI pay-as-you-go, REPORTED) | 20 | 25 on pilot | 20 free | 4-30 by plan | "as required" | n/s |
+| Concurrency ceiling | **5** (engine plan of the time, REPORTED) | 20 | 25 on pilot | 20 free | 4-30 by plan | "as required" | n/s |
 
 ### CRM and lead handling
 
@@ -176,40 +172,37 @@ Read-only review. No repo file was edited, nothing was run, and no tests were ru
 
 | # | Gap | Why it matters (evidence) | Size | Modules | Lane dependency |
 |---|---|---|---|---|---|
-| P0-1 | **Prove a live production call on `ENGINE=thinnest`**, inbound and outbound, plus a Telugu ear test | No record in repo of a placed call. ROADMAP:44 gate G0; `runbooks/thinnest-first-live-call.md`; OPERATIONS T-series (Telugu quality). Every competitor sells on demo calls. | S of engineering, founder time | engine/thinnest*, voice-runtime signed_intake, workers pipeline | TRIAL needs the shared number to work. Do this before the TRIAL lane goes live. |
-| P0-2 | **Client in-call actions on thinnest**: WhatsApp confirmation, calendar booking, Custom API | `thinnest.py:311-331` (`action_tools=False`), `:969-970` refuses the publish. Outpero bundles calendar + WhatsApp in its plan (outpero.com/pricing, WEB-9OCT). Vendor custom actions exist (`agent/custom-api.md`), and our platform tools already use them (`reliability/engine_actions.py`). | M-L: render `ActionToolSpec` as vendor actions per workspace, secret per agent, drift check, conformance | engine/thinnest.py, engine/thinnest_actions.py, reliability/engine_actions.py, actions/*, agents/service.py:2615 | COPILOT TOOLS lane may already expose action authoring. **Interim:** make sure the client UI does not offer actions that then fail at publish (UNKNOWN whether it hides them today). |
-| P0-3 | **ThinnestAI plan and concurrency.** 3 customer workspaces on pay-as-you-go; 5 concurrent calls | OPERATIONS T-8 (REPO); memory 0036f3d9 (concurrency, REPORTED). The 4th paid client cannot be provisioned. A campaign at 5 concurrent calls is weak against Outpero's 20. | S of engineering (`thinnest_max_concurrent_calls` is a setting), a commercial decision | engine/carrier_pacing.py, workers/engine_workspaces.py | TRIAL moves provisioning to first payment, so trials do not eat the cap. Keep it that way. |
+| P0-2 | **Client in-call actions on the production engine**: WhatsApp confirmation, calendar booking, Custom API | Outpero bundles calendar + WhatsApp in its plan (outpero.com/pricing, WEB-9OCT). Our platform tools already run as in-call actions (`reliability/engine_actions.py`). | M-L: render `ActionToolSpec` as engine actions, secret per agent, drift check, conformance | reliability/engine_actions.py, actions/*, agents/service.py:2615 | COPILOT TOOLS lane may already expose action authoring. **Interim:** make sure the client UI does not offer actions that then fail at publish (UNKNOWN whether it hides them today). |
 | P0-4 | **Payments live** | Nobody can pay without it | In progress | billing/* | **PAYMENTS lane**. Not a gap. |
 | P0-5 | **Self-serve signup switched on in production**, or a decision that sales is invite-only for now | `SIGNUP_OPEN` is a build-time env var (`lib/api/signup.ts:132`). The production value is UNKNOWN. | S | apps/web build env, compose.prod | TRIAL + ONBOARDING |
-| P0-6 | **What the client is told about a hand-over request with no destination**, and about `lead.captured` / `conversation.escalated` | THINNEST-INTEGRATION §3 step 2: "no product surface consumes a notice yet"; §8: without a destination "the request is recorded, not bridged". A caller who asked for a human must reach somebody. | S-M: route to Needs-attention + hot-lead alert | ingest_engine_notice, crm/attention.py, workers/notifications.py | none |
-| P0-7 | **ThinnestAI DPA and training statement in writing** | OPERATIONS T-5 (REPO). Our legal set marks it "not a term we hold". | External: vendor signature | docs/legal, lib/legal/subprocessors.ts | none |
+| P0-6 | **What the client is told about a hand-over request with no destination**, and about `lead.captured` / `conversation.escalated` | No product surface consumed a hand-over notice yet, and without a destination the request was recorded, not bridged. A caller who asked for a human must reach somebody. | S-M: route to Needs-attention + hot-lead alert | ingest_engine_notice, crm/attention.py, workers/notifications.py | none |
 
 ### P1: needed to compete
 
 | # | Gap | Evidence | Size | Modules | Lane dependency |
 |---|---|---|---|---|---|
-| P1-1 | **More languages on offer.** Tamil, Kannada, Marathi, Malayalam | We sell 3 (`languages.py:626`). Outpero lists 7, Bolna "10+", Gnani 40+ (WEB-9OCT). ThinnestAI answers in the caller's language (`channels/voice.md:193-196`), so the engine can carry more. Quality per language is UNKNOWN until an ear test is run. | S per language once tested (offer-seam rows + picker) | calevate_shared/languages.py, agents/engine_catalogue_offer.py | none |
-| P1-2 | **Test without a phone.** Text sandbox or browser test call, plus a public demo line on the marketing site | Outpero "Try it" (TEARDOWN-AUG) and a free demo call (WEB-9OCT); Vapi and Retell simulation (WEB-9OCT). ThinnestAI has a website widget channel (`channels/website.md`); whether it can serve as a browser test of a voice agent is UNKNOWN. | M | agents, web agents/[agentId], marketing page.tsx | TRIAL (it owns test calls; coordinate) |
+| P1-1 | **More languages on offer.** Tamil, Kannada, Marathi, Malayalam | We sell 3 (`languages.py:626`). Outpero lists 7, Bolna "10+", Gnani 40+ (WEB-9OCT). Quality per language is UNKNOWN until an ear test is run. | S per language once tested (offer-seam rows + picker) | calevate_shared/languages.py, agents/engine_catalogue_offer.py | none |
+| P1-2 | **Test without a phone.** Text sandbox or browser test call, plus a public demo line on the marketing site | Outpero "Try it" (TEARDOWN-AUG) and a free demo call (WEB-9OCT); Vapi and Retell simulation (WEB-9OCT). | M | agents, web agents/[agentId], marketing page.tsx | TRIAL (it owns test calls; coordinate) |
 | P1-3 | **Branching in the call script** (go to section X when Y) and an adherence control | Outpero 15-section graph (TEARDOWN-AUG 84146937); Retell canvas (WEB-9OCT). Ours is linear (`call_script.py`). It compiles to a prompt, so branching is a compiler change, not an engine change. | L | calevate_shared/call_script.py, agents/prompts.py, web agents/[agentId]/script | COPILOT (flow-editing tools must learn the new shape) |
-| P1-4 | **Answering-machine detection and voicemail outcome** | We send `detectMachines:false`. Outpero has a voicemail-only webhook trigger (TEARDOWN-AUG); Retell has voicemail handling (WEB-9OCT). Campaign connect rates and billing honesty both depend on it. | S-M | engine/thinnest.py, crm/performance.py (voicemail already excluded from "connected") | none |
+| P1-4 | **Answering-machine detection and voicemail outcome** | We send `detectMachines:false`. Outpero has a voicemail-only webhook trigger (TEARDOWN-AUG); Retell has voicemail handling (WEB-9OCT). Campaign connect rates and billing honesty both depend on it. | S-M | engine adapter, crm/performance.py (voicemail already excluded from "connected") | none |
 | P1-5 | **Native CRM connectors.** Start with one: Zoho or LeadSquared (founder to pick; Indian SMB CRM share is UNKNOWN to me) | Outpero shows Salesforce, HubSpot and Zoho logos (WEB-9OCT; depth UNKNOWN); Retell has HubSpot. We have webhooks + Sheets only. | M each | integrations/*, workers/outbound_webhooks.py, google_oauth pattern | COPILOT TOOLS (assistant can drive it later) |
 | P1-6 | **Zapier / Pabbly / Make listed app** | Outpero lists Zapier and Pabbly; Bolna lists Zapier, Make and n8n (WEB-9OCT). Our signed webhooks already work; a listed app is mostly packaging and a discovery channel. | M | integrations, ingest | none |
 | P1-7 | **Client help centre and published webhook / API reference** | Outpero docs, 27 topics (TEARDOWN-AUG). We have none client-facing. The teardown already flagged "publish a versioned outbound webhook schema" as a cheap win (777dd436). | M | apps/web (new /help), OpenAPI subset | COPILOT can answer from it (search_docs-style) |
 | P1-8 | **Mobile: PWA with installable shell and push for hot leads / Needs attention** | Outpero mobile bottom nav (TEARDOWN-AUG). SMB owners live on phones. | M | apps/web manifest, service worker, notifications | none |
 | P1-9 | **WhatsApp follow-up to the caller after the call** (not only owner alerts) | Outpero "WhatsApp confirmations and follow-ups" in plan (WEB-9OCT). Our `workers/whatsapp.py` is owner hot-lead alerts via Meta Cloud and is "UNTESTED AGAINST A REAL WABA" (its own docstring). | M + a WABA (external) | workers/whatsapp*.py, compliance messaging-consent | none |
 | P1-10 | **Client-configurable max call length** | Outpero: 10 s to 1 h in Settings (TEARDOWN-AUG). We send `maxCallSeconds` (`engine_settings.py:44`); whether a client can set it is UNKNOWN. | S | agents/engine_settings.py, web agent settings | none |
-| P1-11 | **Ambient sound bed** | Outpero (TEARDOWN-AUG). Whether ThinnestAI supports it is UNKNOWN (not checked in mirror). | S if the vendor supports it | engine/thinnest.py | none |
+| P1-11 | **Ambient sound bed** | Outpero (TEARDOWN-AUG). Engine support is UNKNOWN. | S if the engine supports it | engine adapter | none |
 
 ### P2: differentiators
 
 | # | Gap | Evidence | Size | Notes |
 |---|---|---|---|---|
-| P2-1 | **Omnichannel from one agent**: website chat widget, WhatsApp agent, SMS | ThinnestAI documents website, whatsapp, sms and telegram channels (`snapshots/2026-10-08/pages/channels/`). Ringg sells chat/WhatsApp agents (₹2 per session, WEB-9OCT). Outpero is voice only. | L | Same knowledge base and CRM; a real edge if done before Outpero |
+| P2-1 | **Omnichannel from one agent**: website chat widget, WhatsApp agent, SMS | Ringg sells chat/WhatsApp agents (₹2 per session, WEB-9OCT). Outpero is voice only. | L | Same knowledge base and CRM; a real edge if done before Outpero |
 | P2-2 | **Simulated-caller regression tests on every publish**, shown to the client | Retell turns production calls into regression tests; Vapi "testing and simulation" (WEB-9OCT). Our closed-loop QA (D-15, D-73) is the claimed edge; making it automatic per publish makes it visible. | M-L | Builds on quality/, scripts/qa_report |
 | P2-3 | **A/B testing of agent versions** | Retell (WEB-9OCT) | M | config_versions already exist |
 | P2-4 | **Agency / reseller sub-accounts** | Bolna sub-account APIs; Vapi orgs (WEB-9OCT). Indian digital agencies are a channel. | L | Needs a public API first (P2-5) |
 | P2-5 | **Public REST API with client API keys** | Bolna, Retell and Vapi are API-first (WEB-9OCT) | M-L | RLS-scoped keys, rate limits, audit |
-| P2-6 | **Warm transfer with a spoken brief to the human** | Retell (WEB-9OCT). Ours is a cold transfer. Vendor support on ThinnestAI is UNKNOWN. | M | Depends on the vendor |
+| P2-6 | **Warm transfer with a spoken brief to the human** | Retell (WEB-9OCT). Ours is a cold transfer. Engine support is UNKNOWN. | M | Depends on the engine |
 | P2-7 | **Published proof**: first client case study and a public QA report | Outpero shows zero customer proof (TEARDOWN-AUG b285e97f; homepage WEB-9OCT still shows only integration and backer logos). Bolna names 9 customers (WEB-9OCT). | S after client #1 | The cheapest edge available |
 
 ---
@@ -229,16 +222,15 @@ Read-only review. No repo file was edited, nothing was run, and no tests were ru
    - Outpero states "within 1 business day" (TEARDOWN-AUG); Bolna offers WhatsApp priority support on pilots (WEB-9OCT).
 5. **Client observability.**
    - Have: webhook delivery log + payload (`integrations/routes.py` /deliveries), alerts settings, a usage/spend page.
-   - Gap: a per-call "why did this call fail" reason in plain words on the call detail page (UNKNOWN whether it exists), and the engine status shown to clients during a ThinnestAI incident.
+   - Gap: a per-call "why did this call fail" reason in plain words on the call detail page (UNKNOWN whether it exists), and the engine status shown to clients during an engine incident.
 6. **SLA.**
    - Keep "no SLA" in the terms (it is the honest edge against Outpero's contradiction).
    - Decide whether a paid tier gets a support-response SLA, which Vapi sells (WEB-9OCT) and which costs nothing in uptime risk.
 7. **Legal.** The set is published (rev 15). Open items:
-   - the ThinnestAI DPA (T-5);
    - the 30-day sub-processor notice for the engine switch, if any client was live before 7 Oct (memory 5b189386, REPORTED);
    - "hosting VPS not provisioned" wording on public pages flagged as stale (same memory; current state UNKNOWN).
-8. **Vendor concentration.** ThinnestAI is the whole call path. Pipecat is kept as a fallback, but numbers are not portable between engines (THINNEST-INTEGRATION status). There is no runbook for "ThinnestAI is down for a day" from the client's point of view (UNKNOWN; not found in this pass).
-9. **Margin monitoring.** Clear at about 18% gross margin before the Pro subscription (REPORTED). The `engine_charges` reconciliation exists; a per-client margin view exists in admin `spend`. Confirm it includes the Pro plan fee once bought.
+8. **Vendor concentration.** One engine was the whole call path, and numbers were not portable between engines. There was no runbook for "the engine is down for a day" from the client's point of view (UNKNOWN; not found in this pass).
+9. **Margin monitoring.** Clear at about 18% gross margin (REPORTED). A per-client margin view exists in admin `spend`.
 
 ---
 
@@ -279,32 +271,23 @@ Read-only review. No repo file was edited, nothing was run, and no tests were ru
    > - whether native CRM connectors exist;
    > - which languages are selectable;
    > - whether a text "Try it" sandbox and an ambient-sound control still exist.
-3. **ThinnestAI capabilities we have not checked.**
-   > In the ThinnestAI console and docs (docs.thinnest.ai), find:
-   > - whether voice agents support an ambient/background sound setting;
-   > - whether answering-machine detection (`detectMachines`) changes billing or outcome fields;
-   > - whether the website widget can run a voice (not text) conversation in the browser;
-   > - the current pay-as-you-go concurrency and customer-workspace limits, and the Pro plan monthly price in INR.
-   >
-   > Quote each with its page URL.
-4. **Indian SMB CRM priority.**
+3. **Indian SMB CRM priority.**
    > Search for 2026 market data on CRM usage among Indian SMBs (Zoho CRM, LeadSquared, HubSpot, Bitrix24, Kylas, TeleCRM). Return sources with dates. Do not estimate.
-5. **Exotel and Ozonetel AI agent pricing.** Neither publishes a per-minute AI price that I could find (web search 9 Oct 2026).
+4. **Exotel and Ozonetel AI agent pricing.** Neither publishes a per-minute AI price that I could find (web search 9 Oct 2026).
    > Open exotel.com and ozonetel.com AI voice agent pages. Record any published per-minute AI rates, concurrency, languages and integrations, with URLs and dates.
-6. **Haptik voice.**
+5. **Haptik voice.**
    > Open haptik.ai and record whether it sells an outbound/inbound AI voice agent to SMBs, its pricing and languages.
 
 ---
 
 ## 6. Founder decisions needed
 
-1. **ThinnestAI plan.** When to move to Pro: needed before client #4 (T-8). Ask for a concurrency raise at the same time.
-2. **Price position against Outpero's ₹3 Value tier.**
+1. **Price position against Outpero's ₹3 Value tier.**
    - Hold Clear at ₹4.00 with about 18% margin (REPORTED), or reprice.
    - Decide whether a monthly per-agent fee exists for self-serve (BRD §6 says one does; Outpero charges ₹1,899).
-3. **In-call actions on thinnest.** Build them now (P0-2) or hide them and sell without.
-4. **Which languages to add**, and who runs the ear test per language.
-5. **First native CRM**: Zoho, LeadSquared or HubSpot.
-6. **Open self-serve signup in production**, or stay invite-only until client #1 is live.
-7. **Support promise**: hours, channel (WhatsApp?) and a response target for paid accounts.
-8. **WhatsApp**: get a WABA for caller-facing follow-ups (external, Meta Business verification).
+2. **In-call actions on the production engine.** Build them now (P0-2) or hide them and sell without.
+3. **Which languages to add**, and who runs the ear test per language.
+4. **First native CRM**: Zoho, LeadSquared or HubSpot.
+5. **Open self-serve signup in production**, or stay invite-only until client #1 is live.
+6. **Support promise**: hours, channel (WhatsApp?) and a response target for paid accounts.
+7. **WhatsApp**: get a WABA for caller-facing follow-ups (external, Meta Business verification).

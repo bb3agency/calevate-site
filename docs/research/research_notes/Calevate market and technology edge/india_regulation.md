@@ -59,7 +59,7 @@ The TCCCPR was amended twice: in Feb 2025 (in force Mar/Apr 2025) and again on 1
 - DLT is the operational backbone in both amendments: header and template registration, DL-Complaints recorded "in non-repudiable and immutable manner", A2P declarations recorded on DLT, and AI flags shared over DLT. — [TRAI Reg 18 Sep 2026](https://www.trai.gov.in/sites/default/files/2026-09/Regulation_18092026.pdf)
 
 ### Inferences
-- **Calevate's AI agents make "A2P calls" by definition.** From ≈17 Nov 2026, each outbound sender (each client, or Calevate as telemarketer, depending on who the OAP registers) must have declared its A2P CLI ranges in advance, or every such call is UCC. This is a concrete onboarding gate the product should enforce. Who files the declaration on ThinnestAI-originated calls is a gap (see Gaps).
+- **Calevate's AI agents make "A2P calls" by definition.** From ≈17 Nov 2026, each outbound sender (each client, or Calevate as telemarketer, depending on who the OAP registers) must have declared its A2P CLI ranges in advance, or every such call is UCC. This is a concrete onboarding gate the product should enforce. Who files the declaration on calls our carrier originates is a gap (see Gaps).
 - The "no cold calls" pledge lines up with the service-call limb (i), which covers calls to the sender's own customers. Calls prompted by an inquiry are "relationship" calls only within **seven days**, and only if the inquiry is stored in verifiable form. The consent ledger should record the inquiry evidence and enforce the seven-day and three-month windows.
 - Any promotional sentence in a service call turns the whole call promotional. Scripts need a promo-content lint.
 - The new three-complaint-plus-AI-flag trigger makes complaint *velocity* monitoring worth building: one bad campaign can suspend a client's trunks for 15 days.
@@ -69,7 +69,7 @@ The TCCCPR was amended twice: in Feb 2025 (in force Mar/Apr 2025) and again on 1
 - I could not read the Annexure (90-day items) in detail, so its contents are not summarised here.
 - Whether DCA has gone national beyond the RBI bank pilot is UNKNOWN; no primary source was found.
 - No primary source sets TRAI calling hours for service calls. UNKNOWN; do not quote 9–9 or 10–7.
-- Whether a ThinnestAI-hosted number used by a Calevate client counts as "declared A2P" under the client's KYC or ThinnestAI's is UNKNOWN and should go to ThinnestAI and the OAP.
+- Whether a carrier-hosted number used by a Calevate client counts as "declared A2P" under the client's KYC or the carrier's is UNKNOWN and should go to the carrier and the OAP.
 
 ## 2. DoT/TRAI 1600-series mandate, extension to other sectors (1601xx), and CNAP
 
@@ -84,7 +84,7 @@ The TCCCPR was amended twice: in Feb 2025 (in force Mar/Apr 2025) and again on 1
 
 ### Inferences
 - If a Calevate client is a courier, logistics firm or utility, its service calls may need to move to 1601xx under the 10 Aug 2026 Direction. The product should ask for the client's sector at KYC and show which series applies.
-- With CNAP, the caller's **KYC name** shows on the callee's phone. A client calling from a number held in someone else's name (for example, the platform's) will show the wrong name. Business-name CNAP registration is a trust feature, and a likely question for ThinnestAI.
+- With CNAP, the caller's **KYC name** shows on the callee's phone. A client calling from a number held in someone else's name (for example, the platform's) will show the wrong name. Business-name CNAP registration is a trust feature, and a likely question for our carrier.
 
 ### Gaps
 - I did not read the 10 Aug 2026 1601xx Direction itself (its deadlines and the later sector phases are UNKNOWN), or the DoT CNAP circular of 13 Oct 2026.
@@ -193,8 +193,8 @@ The regulation turns into a short list of automatable controls. The strongest di
 
 ### Inferences
 - The buyer-facing message that holds up against these sources is: "we keep your numbers from getting barred, and we keep you ready for DPDP." The 15-day and one-year telecom penalties fall directly on the SMB's lines. That is more visceral to an SMB than DPDP's ₹50–250 crore ceilings, which they discount.
-- Features 1, 3, 4 and 6 depend on how ThinnestAI originates calls (whose KYC the OAP holds, and which CLI series). That is an external question, not an engineering one.
+- Features 1, 3, 4 and 6 depend on how our carrier originates calls (whose KYC the OAP holds, and which CLI series). That is an external question, not an engineering one.
 
 ### Gaps
-- Who the "Sender" is for TRAI purposes when a Calevate client calls through a ThinnestAI number (client, Calevate as telemarketer, or ThinnestAI) is UNKNOWN and needs ThinnestAI's and the OAP's written answer.
+- Who the "Sender" is for TRAI purposes when a Calevate client calls through a carrier-hosted number (client, Calevate as telemarketer, or the carrier) is UNKNOWN and needs the carrier's and the OAP's written answer.
 - Sector packs for insurance (IRDAI), securities (SEBI) and health (telemedicine) need primary-source research that was not done here.

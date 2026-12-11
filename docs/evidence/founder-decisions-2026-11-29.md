@@ -22,7 +22,7 @@ for review on request; nothing goes in without the founder's approval. Each entr
 ## 2. A notice missing on a long opening
 
 What happens today: when the opening line composed for one call is over 300 characters,
-the engine adapter (`apps/api/engine/thinnest.py`, per-call first words) sends no opening
+the engine adapter of the time (per-call first words) sends no opening
 of its own. The engine then speaks the greeting stored at the last publish. If the AI
 disclosure or recording notice was switched on after that publish, the call can go out
 without it. The dial gate checks the words we compose, not what is sent.

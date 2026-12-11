@@ -4,12 +4,12 @@
 Outpero call the founder judged excellent (22 Oct 2026), turn by turn, scored with our own checks.
 It lists the failure classes in our calls, the root cause of each in our prompt, script or writer,
 and what D-856 changed. Related: `script-vs-outpero-2026-10-23.md` (script structure, H1-H4),
-`outpero-onboarding-2026-10-22.md` §4, `latency-research-2026-10-21.md`,
+`outpero-onboarding-2026-10-22.md` §4,
 `telugu-register-2026-10-21.md`, `docs/PROMPT-GUIDE.md`.
 
-**Evidence classes.** Every transcript is FOUNDER-RELAYED (pasted from ThinnestAI's dashboard, our
-call page and Outpero's call page). Whether Outpero's agent lines are its model's text or a
-transcription of its voice is UNKNOWN; ours are the model's text as ThinnestAI stores it. Outpero's
+**Evidence classes.** Every transcript is FOUNDER-RELAYED (pasted from the engine's dashboard of
+the time, ThinnestAI since retired by D-1124, our call page and Outpero's call page). Whether Outpero's agent lines are its model's text or a
+transcription of its voice is UNKNOWN; ours are the model's text as the engine stored it. Outpero's
 in-call model, prompt and latency are UNKNOWN (the founder reports Gemini 2.5 Flash / Flash-Lite and
 replies "well under 500-600 ms", neither measured here). One competitor call is an example, not a
 measurement.
@@ -61,8 +61,8 @@ options; D-856 stops counting a restatement opened by అంటే / లేక /
 gives business, AI identity and the reason in one breath ("you enquired earlier about property in
 Hyderabad, so what are you looking for now?"), with options. Ours opens with a 140-173 character
 product pitch ("we sell chemical-free dried chilli and chilli powder… what do you need?"). On A and E
-the founder's pickup "Hello" ran into it and he never heard it; the greeting is already
-uninterruptible (`engine/thinnest.PLATFORM_VOICE_VALUES`, D-835), so what he missed was the start of
+the founder's pickup "Hello" ran into it and he never heard it; the greeting was already
+uninterruptible (D-835), so what he missed was the start of
 the audio, an engine and telephony matter. The pitch-first greeting is the agent's own opening line,
 which D-849's writer rule already caps at 120 characters with one question (`call_rules.
 OPENING_LINE_RULE`); the Telugu starter openings in `spoken_style.json` are already short and the
@@ -156,8 +156,7 @@ switches: 2,139 and 2,215 ms. D and E: not read here. O: the founder's impressio
   "or offer what no tool of yours does", a tool's figure exactly, a failed one plainly.
 - START OF THE CALL adds `WHO_IS_CALLING_RULE` for agents that answer calls.
 - Locked layers untouched: the truthful-answer block (still last), `CONFIDENTIALITY_RULE`, the
-  client-script fence, the spoken-output and digits rules. Composition digests re-pinned
-  (`tests/thinnest_facts_in_knowledge_test.py`).
+  client-script fence, the spoken-output and digits rules. Composition digests re-pinned.
 
 ## 6. Prompt size and the cache
 
@@ -193,24 +192,11 @@ enforced target). Starters, Telugu, before → after: clinic answer 9,243 → 9,
 Telugu character costs more and its ratio was not measured here (no Google key in this lane). On
 that ratio the platform cut is about 120 tokens a turn.
 
-**Why `thinnest_call_instructions` and `thinnest_own_rules` did not visibly cut input tokens**
-(production 5.9-8.4k a turn before and after, rememory cffb1b4b). Arithmetic, not a measurement:
-callInstructions replaced 1,675 characters with our 1,112 (563 fewer), and ownRules drops the
-vendor's hand-over (279-480) and lead (88 or 652) sentences while we add our 120-character hand-over
-line. Together about 0.3-1.1k characters, roughly 100-300 tokens, against 6-8k a turn that also
-carries the growing history, the tool schemas and every knowledge-search step ("usage.inputTokens is
-the sum over all turns of what the model provider reported, tool steps included", §18.0 of
-`docs/vendor/thinnest-replies-2026-10-12.md`). A 2-5% change is inside the spread between calls of
-different length. D-856's further 476 characters (~120 tokens) will not be visible on that meter
-either; it is a cost and focus gain, not a latency lever. ThinnestAI states the model's first byte is
-~0.9 s at 6k tokens and 1.2 s at 1k (§25, rememory 3a6a2e08, VENDOR-STATED), so prompt length is not
-what sets our reply time.
+D-856's further 476 characters (~120 tokens) are small against the 6-8k input tokens a turn
+carries (history, tool schemas and knowledge-search steps included); it is a cost and focus gain,
+not a latency lever.
 
 **The cache: what we control and what we do not.**
-- VENDOR-STATED (§18.0): the system prompt is built once per call and is identical on every turn;
-  across calls it is identical up to our first `{{variable}}`; the time of day rides on the caller's
-  line; `cachedInputTokens` is Google's own count. §23.0: ThinnestAI gets 90%+ cache hits on OpenAI
-  models with the same settings.
 - VERIFIED-VENDOR-DOCS (ai.google.dev/gemini-api/docs/caching, read 23 Oct 2026): implicit caching
   is on for Gemini 2.5 and newer; listed minimums are 2,048 tokens (2.5 Flash, 2.5 Pro) and 4,096
   (the Gemini 3.x models listed); **gemini-3.1-flash-lite is not in the table**, and its model page
@@ -218,14 +204,11 @@ what sets our reply time.
   short time.
 - Ours, already in place: every per-call value is last (`THIS CALL`, D-814); a script section with a
   `{{variable}}` is compiled after the fixed ones (`call_script.per_call_sections_last`, D-835); the
-  composition has no clock or counter (`tests/agent_call_rules_test.py`). The vendor's fixed rules,
-  the agent's name and its business line come before our text, so prefixes are never shared across
-  agents whatever we order.
+  composition has no clock or counter (`tests/agent_call_rules_test.py`).
 - A lead, not a finding: per turn, the cached count on the calls in rememory cffb1b4b is about
   2.0-2.8k tokens whatever the call's length (assuming turn one caches nothing). A constant cached
   prefix well short of the whole system prompt would point at something after it differing between
-  turns, or at Gemini caching only part of a prefix. **The cause is UNKNOWN**; it can only be read in
-  ThinnestAI's request log (§22 item 2, not answered beyond the OpenAI comparison).
+  turns, or at Gemini caching only part of a prefix. **The cause is UNKNOWN**.
 - Rejected for D-856: a per-call "you placed this call" value for class 2. It would either follow the
   truthful-answer block, which must stay the last rule (`tests/prompt_fence_test.py`), or sit before
   the script and end the shared prefix there.
@@ -275,17 +258,15 @@ speaker's review like the rest of `spoken_style.json`. A third job ("call my lis
   change to the dial path and the greeting check, not the prompt.
 - **Q2.** Should the platform set Telugu filler lines by default (class 13's English "Hmm… I see")?
 
-## 10. Pending live evaluations (need the Google and ThinnestAI keys; not run here)
+## 10. Pending live evaluations (need the Google key; not run here)
 
 On the VPS, from `/var/www/calevate`, after D-856 is deployed:
 
 ```
 sudo -u calevate bash -lc 'cd /var/www/calevate && docker compose -p calevate -f compose.prod.yml exec -T workers python -m scripts.register_eval --spend --max-inr 50 --language te-IN --no-cross --variants current'
-sudo -u calevate bash -lc 'cd /var/www/calevate && docker compose -p calevate -f compose.prod.yml exec -T workers python -m scripts.register_chat_eval --agent <raghava agent uuid> --dry-run'
 ```
 
-The first measures the textbook-word share of the new composition against the 36% baseline; the
-second prints the new layer sizes on the real agent. Then a practice-test run on the Raghava agent
+It measures the textbook-word share of the new composition against the 36% baseline. Then a practice-test run on the Raghava agent
 from its Tests tab (the four new standing callers rotate in), two trial test calls with the
-receptionist and two with a call-leads starter, each read with Get Call `quality` and
+receptionist and two with a call-leads starter, each read with
 `python -m scripts.prompt_size --agent <uuid>`.

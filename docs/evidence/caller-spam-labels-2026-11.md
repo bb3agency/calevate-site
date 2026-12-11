@@ -22,9 +22,9 @@ one sender are flagged within ten days, the operator opens graded action up to d
 | Galaxy phones have **Phone > Settings > Caller ID and spam protection > Block spam and scam calls**, with two choices: **Block all spam and scam calls** or **Only block high-risk scam calls**. | PRIMARY: https://www.samsung.com/us/support/answer/ANS00088083/ and https://www.samsung.com/ca/support/mobile-devices/manage-call-settings-on-your-galaxy-phone. Samsung India's own help page with this wording was not found; the India page says features "may vary by country and device". |
 | Her log shows our number as "Suspected Spam" (Hiya logo) and two "Blocked by Phone" entries (5:54 PM, 8:26 PM). So the setting was most likely **Block all spam and scam calls**: "Suspected spam" is a lower tier than a high-risk scam label, and it was still blocked. | INFERENCE from the two Samsung pages plus the founder's screenshot. Not confirmed on her handset. |
 | Hiya's stated reasons a number is labelled: several people reported it; a calling pattern like spam (high volume, short calls); a previous owner was flagged; or the carrier or a business on the number's range was flagged. | PRIMARY: https://spamblocker-support.hiya.com/en/articles/28-my-phone-number-is-labeled-as-spam-%E2%80%94-how-to-fix-it |
-| Which of those applies to +91 80 6558 0032 | **UNKNOWN.** We have placed few calls from it (§46 of the replies log: 35 production calls in October, all tests), so volume is an unlikely cause, but a previous owner or the number range cannot be ruled out without Hiya's reputation report. |
-| ThinnestAI reported the call as `hangup: busy`. Its enum is `answered, no_answer, busy, rejected, unreachable, cancelled, voicemail, before_agent, failed, not_placed` — **no value for "blocked by the handset's spam filter"**. | PRIMARY: `thinnest-findings/mirror/snapshots/2026-10-29/pages/api-reference/calls/get-call.md:947-962`. |
-| The 5:54 PM block is the same call §47 of `docs/vendor/thinnest-replies-2026-10-12.md` attributes to two simultaneous calls on one number (`out_f99845ed…`, 17:54 IST, "busy" after 24 s, "phone was free and never rang"). The phone's own log now explains "never rang". The 8:26 PM entry is our retry ladder (`apps/workers/campaign_dispatch.py`: `busy` goes back on the retry ladder), which dialled a phone that blocks us again. | INFERENCE (times match to the minute). **§47 should be rewritten before it is sent** — see (d). |
+| Which of those applies to +91 80 6558 0032 | **UNKNOWN.** We have placed few calls from it (35 production calls in October, all tests), so volume is an unlikely cause, but a previous owner or the number range cannot be ruled out without Hiya's reputation report. |
+| The engine of the time (ThinnestAI, since retired, D-1124) reported the call as busy; its outcome values had **no value for "blocked by the handset's spam filter"**. | Vendor docs of the time. |
+| The 5:54 PM block is the call that had been put down to two simultaneous calls on one number (`out_f99845ed…`, 17:54 IST, "busy" after 24 s, "phone was free and never rang"). The phone's own log now explains "never rang". The 8:26 PM entry is our retry ladder (`apps/workers/campaign_dispatch.py`: `busy` goes back on the retry ladder), which dialled a phone that blocks us again. | INFERENCE (times match to the minute). |
 
 ---
 
@@ -73,8 +73,6 @@ one sender are flagged within ten days, the operator opens graded action up to d
    PRIMARY-vendor blog https://blog.hiya.com/high-volume-caller, Apr 2021). Retries into a
    blocking phone make it worse.
 
-5. **Send the ThinnestAI email in (d)** (rewritten §47).
-
 Not today, and why:
 
 - **Truecaller Verified Business Caller ID** shows a name/badge to *Truecaller users only*;
@@ -119,17 +117,13 @@ Ordered by what protects clients soonest. None of this is built; nothing here ch
    take the API; until then, what the owner records. Show it beside the number, one button per
    state (buttons-not-paragraphs).
 
-4. **Show "blocked as spam" only with a real signal.** ThinnestAI's `hangup` enum has none today.
-   This goes in the email; if they add one (or expose the SIP cause / carrier reason), we map it.
-   Until then the owner sees "Busy" and, after the cap in (1), the advice line.
+4. **Show "blocked as spam" only with a real signal.** Map it only from the SIP cause or a
+   carrier reason that says so. Until then the owner sees "Busy" and, after the cap in (1), the
+   advice line.
 
-5. **Pace campaigns per number and keep one number per person.** ThinnestAI already enforces part
-   of this: 200 calls per number per day, and "one person always sees the same number"; it warns
-   that a burst marks a number and "everything it does afterwards suffers" (PRIMARY:
-   `thinnest-findings/mirror/snapshots/2026-10-29/pages/channels/phone-numbers.md:777-811`,
-   `voice-campaigns.md:346-353`). Spare numbers there spread *volume* under a daily cap with a
-   fixed number per person; they are not label-dodging, and we must never use them to move
-   calls off a flagged number. Our side: honour the account's call lines (done, 3811f617f), ramp
+5. **Pace campaigns per number and keep one number per person.** Spare numbers may spread
+   *volume* under a daily cap with a fixed number per person; they are not label-dodging, and
+   we must never use them to move calls off a flagged number. Our side: honour the account's call lines (done, 3811f617f), ramp
    a new number's first days, keep calls inside the client's hours, and show answer rate per
    number so the owner sees a falling number before it is labelled (Hiya: answer rate, repeat
    calls and short ring time are the signals; it recommends at least 4 rings or 15 s before
@@ -142,8 +136,7 @@ Ordered by what protects clients soonest. None of this is built; nothing here ch
      CLIs to the originating access provider "shall be treated as Unsolicited commercial
      communication" (PRIMARY: TCCCPR Third Amendment, 18 Sep 2026, reg. 2(ea) and new reg. 4,
      https://www.trai.gov.in/sites/default/files/2026-09/Regulation_18092026.pdf; reg. 4 in force
-     60 days after Gazette publication — the exact Gazette date is NOT VERIFIED). ThinnestAI said
-     on 30 Oct the process "is not yet live" at the telcos (§41).
+     60 days after Gazette publication — the exact Gazette date is NOT VERIFIED).
    - Calls from the **140xx, 1600xx and 1601xx** series may not be flagged as suspected spam by
      operators (new reg. 21A proviso), and call-management apps may not tag, block or filter
      them, though a user may still block on their own phone (reg. 34A as substituted; PRIMARY,
@@ -153,8 +146,8 @@ Ordered by what protects clients soonest. None of this is built; nothing here ch
      entities, and not to intermediaries or aggregators" (PRIMARY: TRAI PR 113/2026 of 10 Aug
      2026, https://trai.gov.in/sites/default/files/2026-08/PR_No113of2026_1.pdf). So most of our
      clients cannot get one today. **1600** is BFSI and Government (PRIMARY: TRAI PR 151/2025).
-     **140** is for promotional calls, issued after DLT registration (ThinnestAI
-     `phone-numbers.md:243-284`). Whether a *service* campaign may run from a 140 number is
+     **140** is for promotional calls, issued after DLT registration (REPORTED; the vendor page
+     it was read from is no longer kept). Whether a *service* campaign may run from a 140 number is
      **NOT VERIFIED**; the 2025 amendment says service calls belong on the series "assigned for
      the purpose of making service and transactional calls" and keeps promotional content out of
      them (PRIMARY: TCCCPR Second Amendment, 12 Feb 2025, reg. 3 and the agreement clause,
@@ -167,50 +160,11 @@ Ordered by what protects clients soonest. None of this is built; nothing here ch
    "preferred name" (registered trade mark or GST trade name) (SECONDARY: ThePrint,
    https://theprint.in/india/no-more-unknown-callers-govt-makes-caller-name-display-mandatory-from-1-november/3072774/;
    the DoT circular itself was not found on dot.gov.in, NOT VERIFIED). Our numbers are 080
-   landline-style numbers, so whether any name shows is **UNKNOWN** — already asked in §40 item 3,
-   unanswered.
+   landline-style numbers, so whether any name shows is **UNKNOWN**.
 
 ---
 
-## (d) Drafted email to ThinnestAI (replaces the unsent §47; add as §48 when the founder approves)
-
-Context for the log entry: the recipient's Samsung phone shows the 17:54 call as "Blocked call —
-Blocked by Phone" with our number labelled "Suspected Spam" (Hiya), so §47's question about two
-simultaneous calls on one number is no longer the explanation for `out_f99845ed`. §47 Q1 (how
-many simultaneous calls one number carries) is still worth asking and is kept as item 5.
-
-> Subject: A call reported "busy" was blocked as spam by the person's phone
->
-> Hi Ashutosh,
->
-> On 4 Nov at 17:54 IST and again at 20:26 IST our agent called a customer from +91 80 6558 0032,
-> a number we rent from you. Both calls came back `hangup: busy` (the first is out_f99845ed).
-> The customer's Samsung phone shows our number as "Suspected Spam" (Samsung's caller ID,
-> powered by Hiya) and both calls as "Blocked by Phone". The phone never rang.
->
-> 1. **Reason codes.** When a handset rejects a call this way, what does the carrier send you,
->    and could the call report a distinct `hangup` (or the SIP cause) rather than `busy`? We
->    want to tell the business "their phone blocked the call" only when that is true.
-> 2. **The number's history.** Was +91 80 6558 0032 used by anyone before us, and do you know of
->    any spam label on it or on its number range?
-> 3. **Registration with caller-ID apps.** Do you register your Indian numbers with Hiya,
->    Truecaller or the operators' spam systems, or offer verified business caller ID (name and
->    logo) on them? If not, may our clients register the numbers they rent from you directly
->    with Hiya and Truecaller in their own business name?
-> 4. **Operator spam flags.** TRAI's amendment of 18 Sep 2026 has operators flag suspected spam
->    numbers and gives the sender a way to object and be unflagged. If one of our numbers is
->    flagged, will you or your carrier tell us, and who files the objection?
-> 5. **Simultaneous calls on one number.** How many outgoing calls can one of your rented Indian
->    numbers carry at the same moment, and is an extra call refused or reported as busy?
-> 6. Still open from 30 Oct: the A2P declaration route before it takes effect, which name CNAP
->    shows for our numbers, and 1601-series numbers for clients in eligible sectors.
->
-> Thanks,
-> Umesh
-
----
-
-## (e) Open questions and what was not verified
+## (d) Open questions and what was not verified
 
 - Whether Hiya Number Registration (free portal or API) accepts **Indian numbers**: NOT VERIFIED
   (Hiya pages name only US, UK, Canada).
@@ -229,6 +183,6 @@ many simultaneous calls one number carries) is still worth asking and is kept as
 - Whether a service campaign may lawfully run from a 140 number: NOT VERIFIED.
 - CNAP: the DoT circular itself not read; landline exclusion is from press reports.
 - Why this specific number is labelled (previous owner, range, reports): UNKNOWN until Hiya's
-  reputation report or ThinnestAI answers (d) item 2.
+  reputation report.
 - First Orion and TNS reputation guidance: not read this session; section (c)5 rests on Hiya's
-  own blog and ThinnestAI's docs.
+  own blog.

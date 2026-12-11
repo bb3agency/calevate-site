@@ -1,16 +1,17 @@
 # Build brief: Bolna and our own call loop, switchable (D-1097, 2 Dec 2026)
 
-ThinnestAI switches off on 31 Dec 2026. Founder, 2 Dec 2026: "just build both bolna and pipecat
+The hosted engine of the time (ThinnestAI, since removed by D-1124) was switching off on
+31 Dec 2026. Founder, 2 Dec 2026: "just build both bolna and pipecat
 adapters too as a switchable thing. And the transitions from each adapter at anytime should not
 take down everything with it and should work perfectly fine"; "update all those adapters end to
 end as per all the latest advancements". We have no live clients, so structure may change.
 
 ## The design, decided
 
-- `ENGINE` = `thinnest | bolna | pipecat | fake`, an operator's console setting.
+- `ENGINE` = `bolna | pipecat | fake`, an operator's console setting.
 - **An existing object always goes back to the engine that made it.** Bolna's and our loop's
   handles (agent, call, number, knowledge) carry their engine: `bolna:<id>`,
-  `pipecat:<tenant>:<id>`. ThinnestAI's and `fake`'s carry none.
+  `pipecat:<tenant>:<id>`. `fake`'s carry none.
   `calevate_shared/engine_scope.py`: `named_handle`, `engine_of_handle`, `vendor_id`.
 - `apps/api/engine/__init__.py`: `get_engine()` = where NEW work goes; `engine_for(handle)` =
   the engine that made this; `engine_named(name)` / `known_engine(name)` for jobs and rows that

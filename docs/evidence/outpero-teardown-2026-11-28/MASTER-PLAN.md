@@ -140,7 +140,7 @@ dialled or what may be claimed.
   (A2P) declaration: the client confirms its numbers and authorises Calevate to file them;
   from the live setting `a2p_declaration_enforced_from` (default 2026-11-17 IST)
   `check_dispatch` refuses `a2p_declaration_missing` / `a2p_number_undeclared`.
-  OPERATIONS gate 59 stays open on (f) who the Sender is on a ThinnestAI number, (g) the
+  OPERATIONS gate 59 stays open on (f) who the Sender is on a number we rent, (g) the
   filing route, (h) the Gazette date.
 - **Task (verification, not code).** A human outside the container fetches the Gazette of
   India notification (egazette.gov.in) of the TCCCPR (Third Amendment) Regulations, 2026, and
@@ -158,9 +158,9 @@ dialled or what may be claimed.
 
   | Gazette says | Product consequence | Who decides |
   | --- | --- | --- |
-  | As reported: artificial voice = A2P, CLI declaration mandatory | D-941 stays; set `a2p_declaration_enforced_from` to the true commencement date (operator); the declaration text names the verified regulation; filing route from ThinnestAI (§5) | operator + engineering |
+  | As reported: artificial voice = A2P, CLI declaration mandatory | D-941 stays; set `a2p_declaration_enforced_from` to the true commencement date (operator); the declaration text names the verified regulation; filing route from the number provider (§5) | operator + engineering |
   | Declaration must be on DLT **and** the sender must hold a DLT entity registration | D-692's "no client DLT" is contradicted; the dormant DLT tables and gates (kept under hard rule 8) are the fastest path back; outbound for unregistered clients would have to stop on the commencement date | **founder** (D-692 is his) |
-  | 10-digit numbers barred for commercial voice (RG-25 stands) | Ordinary mobile numbers for outbound campaigns are exposed; 140-series (promotional) / 1600-1601 (service) numbers via ThinnestAI become a requirement; number catalogue and a series refusal (none exists today: `SERIES_FOR_CLASSIFICATION`, cited in the trai evidence file, is absent from `apps/api`, grep 28 Nov 2026) | **founder** + vendor |
+  | 10-digit numbers barred for commercial voice (RG-25 stands) | Ordinary mobile numbers for outbound campaigns are exposed; 140-series (promotional) / 1600-1601 (service) numbers from the number provider become a requirement; number catalogue and a series refusal (none exists today: `SERIES_FOR_CLASSIFICATION`, cited in the trai evidence file, is absent from `apps/api`, grep 28 Nov 2026) | **founder** + vendor |
   | Not as reported (narrower) | Relax the D-941 wording to the verified scope; no client claim changes | engineering |
   | Commencement already passed with no declaration filed | Operator files every `calling_numbers_unfiled` number at once (admin Calling numbers board); no client is told it is compliant until filed (hard rule 11) | operator |
 
@@ -172,8 +172,8 @@ dialled or what may be claimed.
 - **Verified by.** Reading the saved text; `tests/` for the D-941 gate already pin the day
   (`autodialer.ist_today` fixture); a gate test moved to the new date.
 - **Effort.** 2 h of engineering after the human fetch; the fetch itself is external.
-- **Dependencies.** External: a human with egress to egazette.gov.in / trai.gov.in; ThinnestAI
-  answers to §40 items 1-2 (sender, filing route); counsel gate K-3. Founder: D-692 revisit.
+- **Dependencies.** External: a human with egress to egazette.gov.in / trai.gov.in; the number
+  provider's answer on sender and filing route (§5 Q10); counsel gate K-3. Founder: D-692 revisit.
 - **Owner impact.** Outbound keeps working lawfully, or stops for a stated reason before a
   carrier disconnects the account; no owner is told "you are compliant" on a paraphrase.
 
@@ -318,17 +318,16 @@ played = stored opening including any woven notices (never cut). When the line i
 box says why in one line and offers this plus typing. Acceptance: with the line null, sound
 within 5 s; played text equals stored text; no provider named; no consent tick bypassed for
 the phone call. Verified by an API test on the render route (fake engine), web test, a
-browser check at 375/1280 px. Effort 8 h. Dependencies: EXTERNAL ThinnestAI Q1 (can a short
+browser check at 375/1280 px. Effort 8 h. Dependencies: engine Q1 (can a short
 arbitrary text be rendered in an agent's voice; else a direct TTS render inside the engine
 adapter seam, hard rule 2, on our Cartesia key for Studio voices only); metered as test
 audio, absorbed. Impact: first value in seconds.
 
 **W1.4 Browser test call: founder item, vendor question.** The founder chose phone-only test
-calls (D-825; rememory a81c1223, 33944051). ThinnestAI's only web call is the website widget
-with a public key that authorises nothing and bypasses the dial gate, trial minutes and caps
-(snapshot 2026-11-26 `channels/website.md:9-29`). Ask ThinnestAI for a server-minted
-single-use web-call session with `maxCallSeconds` and a reference (§5 Q5). If offered, the
-founder decides whether to reverse D-825. No build until both.
+calls (D-825; rememory a81c1223, 33944051). A browser test call needs a server-minted
+single-use web-call session with a call-length cap and a reference, so it passes the dial
+gate, trial minutes and caps (§5 Q5). If the engine offers one, the founder decides whether
+to reverse D-825. No build until both.
 
 **W1.5 Consent ticks in the right order (BIZ·04 §9, rank 5; LOG·C11-c; UX·F-6).** Design: the
 four document acceptances become one "I accept the Privacy Policy, Terms, Acceptable Use and
@@ -637,7 +636,7 @@ opens with a strip per line: "Answered today 14 · Missed 2 · Waiting for you 3
 each a link; a Missed view per line lists callers not answered or who hung up before speaking,
 with reason and "Call them back now" (through the gate, W0.3 counted); "Waiting for you" =
 call-backs and messages left for the owner. Acceptance: counts IST; failed read says so.
-10 h. EXTERNAL: ThinnestAI Q2 (is a caller who hung up before the agent spoke a call event?);
+10 h. Engine Q2 (is a caller who hung up before the agent spoke a call event?);
 until answered the Missed view lists what our events do carry and says so.
 
 **W4.2 One-tap "Call back missed callers" (UX·E-13, N-8; BIZ·M-2, rank 14).** On the line page
@@ -653,8 +652,8 @@ request. 4 h. Dependency: W5.1.
 **W4.4 "Today, just say a message" (UX·P-25, E-19, E-18).** On a line: a switch with the
 owner's message and an until-date; calls answered with the notices (as the account's switches
 say, hard rule 5 untouched), the message, then end; logged "Message played"; auto-off at the
-until-date; a wrap-up line at the call time limit on the same screen. 10 h. EXTERNAL:
-ThinnestAI Q4 (fixed-message agent); not buildable on a guess.
+until-date; a wrap-up line at the call time limit on the same screen. 10 h. Engine Q4
+(fixed-message agent); not buildable on a guess.
 
 **W4.5 Leads who call back the number a campaign rang from (BIZ·04 §6 row "Leads calling
 back").** UNVERIFIED what happens today when a campaign's lead rings the campaign's calling
@@ -664,8 +663,8 @@ answer that recognises the lead and offers a call-back. 2 h trace + 8 h build if
 
 **W4.6 Hand-off with context (MKT·T5).** When an agent passes a caller to a person
 (`panels/handover.tsx`), send the person a WhatsApp note with the caller's masked number and a
-two-line reason before the transfer rings, if the team member has consented. 6 h. EXTERNAL:
-ThinnestAI Q8 (is there a pre-transfer hook or is our action budget enough).
+two-line reason before the transfer rings, if the team member has consented. 6 h. Engine Q8
+(is there a pre-transfer hook or is our action budget enough).
 
 **W4.7 Inbound test in the browser (UX·N-5).** Same founder item as W1.4.
 
@@ -736,9 +735,9 @@ sets a figure: "Up to 1 at a time (your account's limit)". 1 h.
 **W6.6 Add calls at once without waiting for us (BIZ·P-4, rank 8; UX·U-3).** Phone number
 screen "Add a line (up to 4)": instant raise to 3-4 while the shared pool has headroom
 (`outbound_line_pool`), through `sync_engine_call_lines` with read-back; above 4 or at ≥80% of
-`thinnest_max_concurrent_calls`, queued for an operator with a plain sentence; no price until
-the vendor states what more concurrency costs. 8 h. EXTERNAL: ThinnestAI Q7 (concurrency
-above 20 and its cost).
+the platform's concurrent-call ceiling, queued for an operator with a plain sentence; no price
+until what more concurrency costs is known. 8 h. Engine Q7 (concurrency above the pool and its
+cost).
 
 **W6.7 Pre-campaign cost estimate (MKT·L7).** Moved to W9.4.
 
@@ -759,11 +758,10 @@ consent. RLS zero-rows test. 5 h.
 **W7.3 What your agents remember (UX·P-13, S-8; BIZ rank 12; W0.8).** Under Data rights and
 beside the memory switch: caller (masked), agent, calls, last outcome, last call, "Forget this
 caller" through the existing erasure path with a deletion proof; "Kept until you clear it"
-when the switch is off. Memory lives in the engine since D-973, so the list's source is
-EXTERNAL: ThinnestAI Q6 (list/delete a contact's past conversations per workspace). Until
-answered: list from our own `calls` grouped by caller where memory was on, labelled as "calls
-it may remember", with Forget calling the engine contact erasure already pushed to the client
-workspace. 8 h.
+when the switch is off. The list's source depends on engine Q6 (list/delete what caller
+memory holds per contact). Until answered: list from our own `calls` grouped by caller where
+memory was on, labelled as "calls it may remember", with Forget calling the existing contact
+erasure path. 8 h.
 
 **W7.4 Find, for the client console (UX·P-02; G-4, Q-3; UX rank 9).** Top-bar "Find a person,
 call or screen" (Ctrl/⌘K, search icon on a phone); groups People (name, last 4 digits, never a
@@ -905,8 +903,8 @@ paying clients.
 
 **W11.6 Trust on the handset (MKT·L3, R8, T2).** One public line once true: "Your business name
 shows on the caller's screen" requires CNAP showing the client's KYC name on its own-name number
-(D-693) — UNVERIFIED that every operator meets the 1 Nov 2026 CNAP direction and that a
-ThinnestAI-rented number shows the client's name (§5 Q10). Truecaller for Business
+— UNVERIFIED that every operator meets the 1 Nov 2026 CNAP direction and that a number rented
+through us shows the client's name (§5 Q10). Truecaller for Business
 evaluation: EXTERNAL, pricing UNVERIFIED. No claim until verified.
 
 **W11.7 Say the advantages we already have (BIZ·04 §11 "say so, not build"; UX §2; API §4).** One
@@ -1022,7 +1020,7 @@ Rules for every wave:
 | Item | Who |
 | --- | --- |
 | W1.1 trial line, W1.2 300 s, W13.1 number price read | operator |
-| §5 vendor email to ThinnestAI (Q1-Q11) | Claude drafts, founder sends (signed Umesh) |
+| §5 engine questions (Q1-Q8, Q10-Q11) | engineering answers for our own loop; vendor asks drafted by Claude, sent by the founder (signed Umesh) |
 | W0.1 Gazette fetch | a human with egress |
 | §5 founder items | founder |
 | Merge redesign lanes 1-4 + palette; confirm lane 3 | release owner |
@@ -1087,7 +1085,7 @@ ratio, remembered callers, KYC on trial.
 | D1 | W2.9 Meta self-serve | Meta App Review + Business Verification |
 | D2 | W2.11 n8n node + templates, W2.16 MCP | W2.2, W2.7 merged; Zapier/Make review for public listings |
 | D3 | W2.12 sandbox | W2.1, W2.2, W2.4 merged |
-| D4 | W4.4 say-a-message, W4.1 hung-up-before-speaking, W4.6 hand-off note, W1.3 voice render (if a vendor change is needed) | ThinnestAI Q1, Q2, Q4, Q8 |
+| D4 | W4.4 say-a-message, W4.1 hung-up-before-speaking, W4.6 hand-off note, W1.3 voice render (if an engine change is needed) | engine Q1, Q2, Q4, Q8 |
 | D5 | W2.14 JustDial, Sell.Do | published formats |
 | D6 | W8.6 quality page, W11.5 case study | ≥10 real calls a week; a paying client's consent |
 | D7 | W0.6, W0.7 enquiry evidence and consent platform | W0.1 Gazette text |
@@ -1098,7 +1096,7 @@ Wave D lanes start the moment their gate opens; nothing in them waits on a calen
 
 ## 5. External asks, ready to send
 
-### ThinnestAI (draft for the founder to send, signed Umesh)
+### Voice engine and number provider (open questions)
 
 | # | Question | Plan item |
 | --- | --- | --- |
@@ -1107,11 +1105,10 @@ Wave D lanes start the moment their gate opens; nothing in them waits on a calen
 | Q3 | Can the test chat run an agent's unpublished draft configuration? Does the test chat of a test-copy agent return `tools` and `tool_results` for every tool call? | W3.2 (UX·P-14) |
 | Q4 | Can an agent be configured to play one fixed message (after our notices) and end the call with no conversation, switchable by API with an end date? | W4.4 (UX·P-25) |
 | Q5 | Can you mint a server-side, single-use web-call session for one person, with `maxCallSeconds` and our reference returned on the call events, so a browser test call passes our gate and limits? | W1.4 |
-| Q6 | Can we list and delete what caller memory (`pastConversations`) holds per contact in a customer workspace? Is there a per-call override of `pastConversations` on place-call? | W7.3, W3.16 |
-| Q7 | What does concurrency above our 20-call pool cost, and can it be raised per customer workspace? | W6.6 (BIZ·P-4) |
+| Q6 | Can we list and delete what caller memory holds per contact? Is there a per-call override of caller memory when a call is placed? | W7.3, W3.16 |
+| Q7 | What does concurrency above our call pool cost, and can it be raised per client? | W6.6 (BIZ·P-4) |
 | Q8 | Is there a hook before a transfer rings the person, so we can send them a note with the caller's reason? | W4.6 |
-| Q9 | Please re-state the current Studio-band and Premium-band per-minute rates for our pay-as-you-go account (our recheck date of 22 Nov has passed). | W9.7 (BIZ·P-2) |
-| Q10 | On a number a client rents through us, whose KYC name does CNAP show? Who is the Sender under the Third Amendment, and by what route and form do we declare the client's calling numbers (follow-up to email §40 items 1-2)? Can you offer 140-series and 1600/1601-series numbers? | W0.1, W11.6 |
+| Q10 | On a number a client rents through us, whose KYC name does CNAP show? Who is the Sender under the Third Amendment, and by what route and form do we declare the client's calling numbers? Can the number provider offer 140-series and 1600/1601-series numbers? | W0.1, W11.6 |
 | Q11 | Does your number catalogue offer landlines as well as mobiles, and at what monthly price? | W13.2 (UX·U-2) |
 
 ### Operator actions
@@ -1140,7 +1137,7 @@ Wave D lanes start the moment their gate opens; nothing in them waits on a calen
    140/1600-series question for outbound numbers.
 3. **Caller-memory recap on placed calls** (rememory 45ac22b9): (a) keep recap and reword, (b)
    fresh for outbound, (c) accept.
-4. **Browser test call** (D-825 phone-only) if ThinnestAI offers Q5.
+4. **Browser test call** (D-825 phone-only) if the engine offers Q5.
 5. **Referral reward amount** for the partner programme (W11.4).
 6. **Credit expiry** (W9.8): recommendation keep 12 months.
 7. **Support owner**: who answers "Talk to us", on what number, what hours (W12.3).
@@ -1478,5 +1475,5 @@ P-24, 18 P-25, 19 P-13, 20 P-11).
   self-serve signup for a new visitor.
 - `AgentStats` today/interested counts; leads search on partial digits; analytics filters; a
   server minutes-left figure; a WhatsApp digest template; the WhatsApp Business Calling GA.
-- Every ThinnestAI capability in §5.
+- Every engine and number-provider capability in §5.
 - No test, browser run or eval was executed for this plan.
