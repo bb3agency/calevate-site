@@ -24,6 +24,7 @@ export type SetupVoice = Schemas["SetupVoiceOut"];
 export type SetupAgent = Schemas["SetupAgentOut"];
 export type SetupCheck = Schemas["SetupCheckOut"];
 export type EngineLeft = Schemas["EngineLeftOut"];
+export type CarrierBalance = Schemas["CarrierBalanceOut"];
 
 type Suffix<P> = P extends `${typeof ENGINE_SETUP_PATH}/{engine}/${infer Rest}` ? Rest : never;
 
@@ -107,6 +108,15 @@ export function useCheckSetup(engine: EngineName) {
   return useMutation({
     mutationFn: () =>
       apiRequest<SetupCheck>(adminSession(), setupPath(engine, "check"), { method: "POST" }),
+  });
+}
+
+/** Our carrier balance as the workers last read it. Kept fresh while the page is open. */
+export function useCarrierBalance(engine: EngineName): UseQueryResult<CarrierBalance> {
+  return useQuery({
+    queryKey: ["admin", "ops", "engine-switch", "setup", engine, "carrier-balance"],
+    queryFn: () => apiRequest<CarrierBalance>(adminSession(), setupPath(engine, "carrier-balance")),
+    refetchInterval: 60_000,
   });
 }
 

@@ -10,7 +10,13 @@ import {
 } from "@/lib/api/engineSetup";
 import type { EngineSwitch } from "@/lib/api/engineSwitch";
 
-import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_PREVIEW } from "./engineSwitchFixture";
+import {
+  CARRIER_BALANCE,
+  ENGINE_SWITCH,
+  SETUP_AGENTS,
+  SETUP_VOICES,
+  SWITCH_PREVIEW,
+} from "./engineSwitchFixture";
 import { problem, renderAdminPage } from "./harness";
 
 /**
@@ -32,6 +38,7 @@ const AROUND = {
   "/v1/ops/config": { fields: [], sections: [], version: 1, stale: false },
   "/v1/ops/secrets": { secrets: [] },
   [`${BASE}/left`]: { working: 0, routes: 0, numbers: 0 },
+  [`${BASE}/carrier-balance`]: CARRIER_BALANCE,
 };
 
 const SHARED_SECRET = {
@@ -103,6 +110,44 @@ describe("the engine set-up page", () => {
     expect(answerAddressConfirmation("pipecat")).toBe("show_answer_address:pipecat");
     expect(moveOneConfirmation("bolna")).toBe("move_agent_to_engine:bolna");
     expect(engineGoneConfirmation("bolna")).toBe("engine_is_gone:bolna");
+  });
+
+  it("shows the Plivo balance as Plivo states it, with when it was read", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`${BASE}/carrier-balance`]: {
+        ...CARRIER_BALANCE,
+        balance: "412.50000",
+        standing: "critical",
+        failures: 2,
+        tried_at: "2026-12-11T05:00:00Z",
+      },
+    });
+    const group = await screen.findByRole("group", { name: "Plivo balance" });
+    expect(within(group).getByText("412.50000")).toBeTruthy();
+    expect(within(group).getByText("Nearly gone")).toBeTruthy();
+    expect(within(group).getByText(/last 2 readings failed/)).toBeTruthy();
+    expect(within(group).getByText(/console shows\s+this account/)).toBeTruthy();
+  });
+
+  it("says the balance is not read until the carrier keys are saved", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`${BASE}/carrier-balance`]: {
+        ...CARRIER_BALANCE,
+        configured: false,
+        balance: null,
+        read_at: null,
+        standing: "unread",
+      },
+    });
+    const group = await screen.findByRole("group", { name: "Plivo balance" });
+    expect(within(group).getByText(/once the keys above are saved/)).toBeTruthy();
+    expect(within(group).getByText("Not read")).toBeTruthy();
   });
 
   it("puts a voice on offer from the step that needs one", async () => {

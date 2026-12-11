@@ -7,11 +7,13 @@
 
 ## What a probe is allowed to be
 
-**A status code, and nothing else.** Every probe sends one authenticated request and
-reads `response.status_code`. No probe parses a body, imports a vendor SDK, or names a
-vendor field. That is what keeps this file compatible with hard rule 2 (engine
-isolation): a vendor PAYLOAD SHAPE never enters our code, so nothing here can leak one
-upward. `apps/api/engine/` remains the only module that may see one.
+**A status code, and nothing else here.** Every probe sends one authenticated request and
+reads `response.status_code`. No code in this file parses a body, imports a vendor SDK, or
+names a vendor field. That is what keeps it compatible with hard rule 2 (engine isolation):
+`apps/api/engine/` remains the only module that may see a vendor payload shape. A probe
+whose accepted answer says something an operator must see before going on (Plivo's account
+type and data region, before numbers are rented) hands the body to a `describe` function
+that lives in `apps/api/engine/` and returns our own sentence.
 
 It also keeps the probes honest about what they prove. `200` means the vendor accepted
 this credential for this request. It does not mean the key has the right scopes, the
@@ -48,7 +50,7 @@ import base64
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
@@ -56,6 +58,7 @@ from calevate_shared.engine import google_openai_compat_base_url
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.engine.carriers import account_note
 from apps.api.ops.config_catalog import humanise
 
 log = get_logger(__name__)
@@ -116,6 +119,9 @@ class Probe:
     inconclusive_detail: str | None = None
     #: Settings the headers are built from besides the candidate (the other half of a pair).
     needs: tuple[str, ...] = ()
+    #: Our sentence about an accepted answer's body, from the engine module that owns its
+    #: shape. Appended to the acceptance; a body it cannot read adds nothing.
+    describe: Callable[[Mapping[str, Any]], str] | None = None
 
 
 def _bearer(value: str) -> dict[str, str]:
@@ -191,8 +197,9 @@ PROBES: Mapping[str, Probe] = {
         method="GET",
         url="https://api.plivo.com/v1/Account/{plivo_auth_id}/",
         headers=lambda value: _basic(str(get_settings().plivo_auth_id), value),
-        source="Plivo API (GET /v1/Account/{auth_id}/, Basic auth), read 2 Dec 2026",
+        source="Plivo API (GET /v1/Account/{auth_id}/, Basic auth), read 11 Dec 2026",
         verified=False,
+        describe=account_note,
     ),
     # Exotel checks the key and the token as a pair, so each is tried with the other as saved:
     # the list of our own numbers (`own-loop-findings/2026-12-02/exotel/
@@ -297,6 +304,17 @@ class ProbeResult:
     source: str | None
 
 
+def _described(probe: Probe, response: httpx.Response) -> str | None:
+    assert probe.describe is not None
+    try:
+        body = response.json()
+        return probe.describe(body) if isinstance(body, dict) else None
+    except Exception as exc:
+        # The credential was still accepted: only the note about the account is lost.
+        log.warning("secret_probe_body_unread", extra={"error": type(exc).__name__})
+        return None
+
+
 async def probe_credential(key: str, candidate: str) -> ProbeResult:
     """Ask the vendor. Never raises, never logs the candidate, never stores it.
 
@@ -368,6 +386,8 @@ async def probe_credential(key: str, candidate: str) -> ProbeResult:
             "The vendor accepted this credential for one authenticated read. That does "
             "not prove it has every scope this platform uses, only that it authenticates."
         )
+        if probe.describe is not None and (said := _described(probe, response)):
+            detail = f"{detail} {said}"
     else:
         outcome = "unreachable"
         detail = (

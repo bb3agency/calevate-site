@@ -251,6 +251,22 @@ async def read_route(ref: EngineAgentRef, session: AsyncSession | None = None) -
 # --- calls ------------------------------------------------------------------------------
 
 
+class ChargedFacts(BaseModel):
+    """What the phone company says it charged for the call, as it stated it: the raw vendor
+    figure kept beside our attested cost and never used as one (hard rule 7)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    amount: str
+    rate: str | None = None
+    billed_s: int | None = None
+    #: `callback` (the hangup notice), `record` (the call record alone) or `whole` (the record
+    #: and the call's streams).
+    source: str = "callback"
+    #: The call's audio streams, billed apart from it; None until read.
+    streams: str | None = None
+
+
 class CallFacts(BaseModel):
     """What one call needs to know about the person on it. Sealed at rest."""
 
@@ -282,6 +298,8 @@ class CallFacts(BaseModel):
     #: When the business's own phone was rung, because our loop lost them and could not have them
     #: back. Nothing after it is an agent's time.
     phoned_at: datetime | None = None
+    #: The phone company's own charge for the call, once it said.
+    charged: ChargedFacts | None = None
 
     @property
     def transfers(self) -> int:
@@ -585,6 +603,7 @@ __all__ = [
     "AgentRoute",
     "CallFacts",
     "CallRow",
+    "ChargedFacts",
     "HeldAgent",
     "absent",
     "agent_ref",

@@ -43,6 +43,7 @@ from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.api.reliability.untaken_callers import why_untaken
 from apps.api.worker.voice_service import answering, queue_ingest, record_inbound_call
+from apps.workers import carrier_charges
 from apps.workers.storage import object_exists, recording_key
 
 log = get_logger(__name__)
@@ -252,6 +253,7 @@ async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> st
             ),
             {"id": call_id, "ccid": event.carrier_call_id, "seconds": event.duration_s or None},
         )
+        await carrier_charges.on_call_over(session, row, event)
         if row.settled_at is not None:
             return "already_settled"
         if row.handed_over_at is not None and (event.person_status or event.person_s):

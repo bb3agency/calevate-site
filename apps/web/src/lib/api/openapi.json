@@ -16031,6 +16031,120 @@
         "title": "CapturedFieldsOut",
         "type": "object"
       },
+      "CarrierBalanceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "billing_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Mode"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "critical": {
+            "title": "Critical",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "standing": {
+            "enum": [
+              "unread",
+              "ok",
+              "low",
+              "critical"
+            ],
+            "title": "Standing",
+            "type": "string"
+          },
+          "tried_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tried At"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "balance",
+          "currency",
+          "account_type",
+          "billing_mode",
+          "read_at",
+          "tried_at",
+          "failures",
+          "standing",
+          "warning",
+          "critical"
+        ],
+        "title": "CarrierBalanceOut",
+        "type": "object"
+      },
       "CarrierGuideOut": {
         "additionalProperties": false,
         "properties": {
@@ -119199,6 +119313,51 @@
           }
         },
         "summary": "The address the phone carrier is given by hand (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/carrier-balance": {
+      "get": {
+        "description": "Reads what the five-minute watch kept. Asks the carrier nothing.",
+        "operationId": "carrier_balance_v1_ops_engine_setup__engine__carrier_balance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierBalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Our phone carrier balance as last read, for our own call loop",
         "tags": [
           "ops"
         ],

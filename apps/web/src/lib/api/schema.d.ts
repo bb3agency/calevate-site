@@ -14984,6 +14984,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/engine-setup/{engine}/carrier-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Our phone carrier balance as last read, for our own call loop
+         * @description Reads what the five-minute watch kept. Asks the carrier nothing.
+         */
+        get: operations["carrier_balance_v1_ops_engine_setup__engine__carrier_balance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/engine-setup/{engine}/check": {
         parameters: {
             query?: never;
@@ -22575,6 +22595,34 @@ export interface components {
         CapturedFieldsOut: {
             /** Fields */
             fields: components["schemas"]["CapturedFieldOut"][];
+        };
+        /** CarrierBalanceOut */
+        CarrierBalanceOut: {
+            /** Account Type */
+            account_type: string | null;
+            /** Balance */
+            balance: string | null;
+            /** Billing Mode */
+            billing_mode: string | null;
+            /** Configured */
+            configured: boolean;
+            /** Critical */
+            critical: number;
+            /** Currency */
+            currency: string | null;
+            /** Failures */
+            failures: number;
+            /** Read At */
+            read_at: string | null;
+            /**
+             * Standing
+             * @enum {string}
+             */
+            standing: "unread" | "ok" | "low" | "critical";
+            /** Tried At */
+            tried_at: string | null;
+            /** Warning */
+            warning: number;
         };
         /** CarrierGuideOut */
         CarrierGuideOut: {
@@ -73534,6 +73582,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    carrier_balance_v1_ops_engine_setup__engine__carrier_balance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierBalanceOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

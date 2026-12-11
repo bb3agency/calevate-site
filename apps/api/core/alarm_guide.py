@@ -78,6 +78,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Calls are hearing a busy line",
         "Every client on our own call service: no call can start until its address is set.",
     ),
+    "carrier_balance_critical": _s(
+        "Our phone carrier balance is nearly gone",
+        "Every client on our own call service: at nothing no call can be placed or answered.",
+    ),
     "voice_loop_did_not_answer": _s(
         "Our call service is not picking up",
         "Every client on our own call service: people are connected to silence.",

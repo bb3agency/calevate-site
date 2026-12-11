@@ -159,7 +159,16 @@ def _named(fields: Sequence[str]) -> str | None:
 
 #: What each carrier's step is made of. The carrier itself is chosen first.
 _CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
-    "plivo": (("plivo_auth_token",), ("carrier", "plivo_auth_id")),
+    "plivo": (
+        ("plivo_auth_token",),
+        (
+            "carrier",
+            "plivo_auth_id",
+            "plivo_balance_warning",
+            "plivo_balance_critical",
+            "carrier_charge_tolerance_pct",
+        ),
+    ),
     "exotel": (
         ("exotel_api_key", "exotel_api_token"),
         (
