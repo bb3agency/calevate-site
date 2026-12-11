@@ -125,6 +125,10 @@ class FakeCarrier(carriers.PlivoCarrier):
     async def left_our_stream(self, carrier_call_id: str) -> bool:
         return self.off_stream
 
+    async def number_record(self, e164: str) -> tuple[str | None, str | None]:
+        """Every number here is on our main account, so calls are never moved to a sub-account."""
+        return None, None
+
     async def call(self, carrier_call_id: str) -> carriers.CarrierEvent | None:
         return self.said.get(carrier_call_id)
 

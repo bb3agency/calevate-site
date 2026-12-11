@@ -201,6 +201,8 @@ class PlivoReseller(SubaccountRoutes):
         self.sold = f"9180{uuid.uuid4().int % 10**8:08d}"
         #: Call records each sub-account holds, by call id: reached only acting as it.
         self.sub_calls: dict[str, dict[str, dict[str, Any]]] = {}
+        #: The bodies of the calls each sub-account was asked to place (Make a Call).
+        self.sub_dials: dict[str, list[dict[str, Any]]] = {}
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(
@@ -213,9 +215,14 @@ class PlivoReseller(SubaccountRoutes):
         return ref
 
     def answer(self, request: httpx.Request) -> httpx.Response:
-        for sub, calls in self.sub_calls.items():
+        for sub in self.subaccounts:
             prefix = f"/v1/Account/{sub}/Call/"
+            if request.url.path == prefix and request.method == "POST":
+                self.sub_dials.setdefault(sub, []).append(json.loads(request.content))
+                made = f"r-{len(self.sub_dials[sub])}"
+                return httpx.Response(201, json={"message": "call fired", "request_uuid": made})
             if request.url.path.startswith(prefix):
+                calls = self.sub_calls.get(sub, {})
                 found = calls.get(request.url.path.removeprefix(prefix).strip("/"))
                 return httpx.Response(200, json=found) if found else _error(404, "not found")
         root = f"/v1/Account/{MAIN_AUTH}"

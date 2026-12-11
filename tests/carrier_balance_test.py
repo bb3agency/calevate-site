@@ -97,6 +97,10 @@ def plivo() -> Iterator[Callable[[Any], None]]:
 @pytest_asyncio.fixture
 async def fresh_balance() -> AsyncIterator[None]:
     await get_redis().delete(kept.KEY)
+    # Failures other tests recorded in the last few minutes count toward the engine's error
+    # spike, which an unreachable read here would then tip over.
+    async with untenanted_session() as session:
+        await session.execute(text("DELETE FROM platform_engine_health WHERE engine = 'pipecat'"))
     yield
     await get_redis().delete(kept.KEY)
 
@@ -794,7 +798,7 @@ async def test_a_call_to_a_clients_number_is_charged_as_read_from_its_sub_accoun
 ) -> None:
     """D-1126: a call on a client's number is its sub-account's; our account may not hold it."""
     held = await _a_call()
-    sub = "SA2025RK4E639VJFZAMM"
+    sub = f"SA{uuid.uuid4().hex[:18].upper()}"
     async with tenant_session(held.tenant_id) as session:
         await session.execute(
             text(

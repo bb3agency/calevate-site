@@ -136,13 +136,16 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       **Sub Account**); its id is on the client's New numbers page.
     - Every check of Plivo's account also reads each client's sub-account: the live, queued and
       daily call checks, the number and application check, Plivo-held recordings and UCC complaints
-      (each taken once if Plivo lists it in both). A call to a client's number is read, charged,
-      put through to a person and ended as that client's sub-account. One sub-account that cannot be
-      read is counted in the check's own alarm and does not stop the rest.
-    - **To prove on the real account (gate E-7):** that a call placed with our main keys from a
-      client's number on its sub-account goes out (else Plivo refuses with "not associated with your
-      account", `carrier_number_not_on_account`), and which of our main account's lists already
-      include the sub-accounts' calls, recordings and complaints. Plivo's pages do not say.
+      (each taken once if Plivo lists it in both). Any call on a client's number, either way, is
+      placed, read, charged, put through to a person and ended acting as the sub-account that holds
+      the number (`carriers.line_of_number`): Plivo documents neither main-account control of a
+      sub-account's calls nor a sub-account's number as our caller ID. A number on our main account
+      (the trial shared number) stays on it. One sub-account that cannot be read is counted in the
+      check's own alarm and does not stop the rest.
+    - **To prove on the real account (gate E-7):** that a call placed by a client's sub-account rings
+      out and its answer and hang-up callbacks reach us signed (Ma-V3 with our main token), and which
+      of our main account's lists already include the sub-accounts' calls, recordings and
+      complaints. Plivo's pages do not say.
 
 ### Recordings at Plivo
 

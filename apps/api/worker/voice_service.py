@@ -74,7 +74,7 @@ from apps.api.db.session import dialled_number_session, tenant_session
 from apps.api.engine import plivo_mpc
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
-from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, plus
+from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
 from apps.api.engine.own_stack import call_variables
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -1134,7 +1134,7 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
             return _UNAVAILABLE
         return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
     facts = begun.row.facts()
-    line = await _line_of_call(begun.line, begun.row, facts.ours)
+    line = await line_of_number(begun.line, facts.ours)
     try:
         if isinstance(line, PlivoCarrier) and warm_for(tenant_id):
             await plivo_mpc.put_through(
@@ -1169,20 +1169,6 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
     finally:
         await _clear_asking(call_id)
     return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
-
-
-async def _line_of_call(line: Carrier, row: CallRow, ours: str) -> Carrier:
-    """The account a live call is moved through. A call to a client's number is its own
-    sub-account's (D-1126), so it is moved acting as that sub-account; a call we placed is our
-    account's. Unreadable, our own account is asked, as before sub-accounts."""
-    if not isinstance(line, PlivoCarrier) or row.direction != "inbound" or not ours:
-        return line
-    try:
-        _application, owner = await line.number_record(ours)
-        return await line.acting_as(owner) if owner else line
-    except ProblemError as exc:
-        log.warning("voice_hand_over_account_unread", extra={"code": exc.code})
-        return line
 
 
 async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:

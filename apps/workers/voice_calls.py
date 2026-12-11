@@ -37,7 +37,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
-from apps.api.engine.carriers import CarrierEvent, carrier, read_event
+from apps.api.engine.carriers import CarrierEvent, carrier, line_of_number, read_event
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
@@ -466,19 +466,14 @@ async def sweep_voice_calls(ctx: dict[str, Any]) -> str:
 
 
 async def _settle_silent(row: CallRow, now: datetime) -> str:
-    stated = await carrier(row.carrier).call(row.carrier_call_id) if row.carrier_call_id else None
-    if stated is None and row.carrier == "plivo" and row.carrier_call_id:
-        # A call to a client's number is its own sub-account's (D-1126).
-        from apps.api.campaigns.carrier_accounts import subaccount_of
-        from apps.api.engine.carriers import read_plivo_call
-
-        if (sub := await subaccount_of(row.tenant_id)) is not None:
-            stated = await read_plivo_call(row.carrier_call_id, subaccount=sub)
+    # A call on a client's number is its own sub-account's (D-1126), read and ended as that.
+    line = await line_of_number(carrier(row.carrier), row.facts().ours)
+    stated = await line.call(row.carrier_call_id) if row.carrier_call_id else None
     if stated is not None and not stated.terminal:
         if row.opened_at is not None and row.handed_over_at is None and row.carrier_call_id:
             # Past the agent's own limit and nobody has taken the caller: the loop has hung, and
             # the phone company's limit leaves room for a transfer, so it would not end this.
-            await carrier(row.carrier).hang_up(row.carrier_call_id)
+            await line.hang_up(row.carrier_call_id)
             log.warning("voice_call_hung_up_overrun", extra={"call_id": str(row.id)})
         return "open"
     if stated is None and now - row.created_at < GIVE_UP_AFTER:

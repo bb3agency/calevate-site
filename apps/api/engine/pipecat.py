@@ -86,6 +86,7 @@ from apps.api.engine.carriers import (
     Carrier,
     carrier,
     carriers_holding_numbers,
+    line_of_number,
     lines_were_full,
     number_at,
     number_handle,
@@ -687,6 +688,7 @@ class PipecatEngine:
         self._ready_to_dial(agent.config, line)
         if line.name == "plivo" and (held := await papers_hold(tenant_id, ctx.from_e164)):
             raise held
+        line = await line_of_number(line, ctx.from_e164, strict=True)
         opening = fill_spoken_line(
             ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
         )
@@ -765,7 +767,8 @@ class PipecatEngine:
         if row.over or row.opened_at is not None or row.status == "in_progress":
             return RecallOutcome.ALREADY_RUNNING
         if row.carrier_call_id is not None:
-            await carrier(row.carrier).hang_up(row.carrier_call_id)
+            line = await line_of_number(carrier(row.carrier), row.facts().ours)
+            await line.hang_up(row.carrier_call_id)
         return RecallOutcome.UNKNOWN
 
     async def can_end_call(self, call_id: str) -> bool:
@@ -782,9 +785,9 @@ class PipecatEngine:
         row = await records.read_call(handle)
         if row.over:
             return
-        ended = row.carrier_call_id is not None and await carrier(row.carrier).hang_up(
-            row.carrier_call_id
-        )
+        ended = row.carrier_call_id is not None and await (
+            await line_of_number(carrier(row.carrier), row.facts().ours)
+        ).hang_up(row.carrier_call_id)
         if not ended:
             log.warning("engine_call_not_hung_up", extra={"call_id": str(row.id)})
 

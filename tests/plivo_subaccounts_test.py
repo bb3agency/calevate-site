@@ -31,7 +31,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import carrier_hold
 from apps.api.engine.carrier_refusals import plivo_papers_refusal
-from apps.api.engine.carriers import PlivoCarrier, install_carrier
+from apps.api.engine.carriers import PlivoCarrier, install_carrier, line_of_number
 from apps.api.engine.plivo_subaccounts import subaccount_of
 from apps.api.ops import trial_number
 from apps.workers import carrier_accounts as carrier_jobs
@@ -527,34 +527,50 @@ async def test_papers_are_filed_and_read_for_the_clients_sub_account() -> None:
 # --- calls on a client's number -------------------------------------------------------------
 
 
-async def test_a_call_to_a_clients_number_is_read_and_moved_acting_as_its_sub_account(
+async def test_a_call_on_a_clients_number_is_handled_acting_as_its_sub_account(
     plivo: PlivoReseller,
 ) -> None:
-    from types import SimpleNamespace
-
-    from apps.api.engine.carriers import read_plivo_call
-    from apps.api.worker.voice_service import _line_of_call
-
     sub = plivo.make_subaccount("calevate-x")
     plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
     plivo.numbers["918011112222"] = {"number": "918011112222", "subaccount": None}
     plivo.sub_calls[sub] = {
-        "c-1": {"call_uuid": "c-1", "call_duration": "30", "call_direction": "inbound"}
+        "c-1": {"call_uuid": "c-1", "call_duration": "30", "call_direction": "outbound"}
     }
-    stated = await read_plivo_call("c-1", subaccount=sub)
-    assert stated is not None and stated.duration_s == 30
     main = PlivoCarrier(plivo.client())
-    inbound, outbound = SimpleNamespace(direction="inbound"), SimpleNamespace(direction="outbound")
-    moved = await _line_of_call(main, inbound, f"+{plivo.sold}")  # type: ignore[arg-type]
+    moved = await line_of_number(main, f"+{plivo.sold}")
     assert isinstance(moved, PlivoCarrier) and moved.subaccount == sub
-    assert (await _line_of_call(main, outbound, f"+{plivo.sold}")) is main  # type: ignore[arg-type]
-    ours = await _line_of_call(main, inbound, "+918011112222")  # type: ignore[arg-type]
-    assert ours is main
-    gone = await _line_of_call(main, inbound, "+918099999999")  # type: ignore[arg-type]
-    assert gone is main
+    stated = await moved.call("c-1")
+    assert stated is not None and stated.duration_s == 30
+    # Already acting as it, or no number to go by: the line is used as it is.
+    assert await line_of_number(moved, f"+{plivo.sold}") is moved
+    assert await line_of_number(main, None) is main
+    # Our main account's number (the trial shared line) stays on our account.
+    assert await line_of_number(main, "+918011112222") is main
     with pytest.raises(TypeError):
         await moved.acting_as(sub)
     assert await moved.every_account() == ([moved], 0)
+
+
+async def test_a_number_nobody_holds_falls_back_to_our_account_except_for_a_dial(
+    plivo: PlivoReseller,
+) -> None:
+    main = PlivoCarrier(plivo.client())
+    assert await line_of_number(main, "+918099999999") is main
+    with pytest.raises(ProblemError):
+        await line_of_number(main, "+918099999999", strict=True)
+
+
+async def test_a_dial_from_a_clients_number_is_placed_by_its_sub_account(
+    plivo: PlivoReseller,
+) -> None:
+    sub = plivo.make_subaccount("calevate-x")
+    plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
+    line = await line_of_number(PlivoCarrier(plivo.client()), f"+{plivo.sold}", strict=True)
+    placed = await line.dial(
+        to="+919000000001", caller_id=f"+{plivo.sold}", ref="r", time_limit_s=60, movable=False
+    )
+    assert placed == "r-1"
+    assert plivo.sub_dials[sub][0]["from"] == plivo.sold
 
 
 async def test_every_account_skips_and_counts_a_sub_account_it_cannot_act_as(

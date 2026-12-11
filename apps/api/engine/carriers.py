@@ -499,10 +499,26 @@ async def read_plivo_charge(
     return await plivo.charge(carrier_call_id)
 
 
-async def read_plivo_call(carrier_call_id: str, *, subaccount: str) -> CarrierEvent | None:
-    """A call's record read as a client's sub-account (D-1126): a call to a client's number is
-    that sub-account's, and whether our account can read it is not documented."""
-    return await (await _plivo().acting_as(subaccount)).call(carrier_call_id)
+async def line_of_number(line: Carrier, ours: str | None, *, strict: bool = False) -> Carrier:
+    """The account that holds `ours`, for placing, moving, ending or reading a call on it. A
+    client's number is in its own sub-account (D-1126), and acting as that sub-account is the
+    documented way to use it: Plivo documents no main-account control of a sub-account's calls
+    nor a sub-account's number as the main account's caller ID. Every other line, and a number
+    on our main account (the trial shared number), is returned as it is.
+
+    `strict` (a dial) raises when the account cannot be read, so nobody is rung from an account
+    that may not hold the number. Otherwise our own account is asked and the miss is logged: a
+    call already ringing must still be ended or settled when its number has since gone."""
+    if not isinstance(line, PlivoCarrier) or line.subaccount is not None or not ours:
+        return line
+    try:
+        _application, owner = await line.number_record(ours)
+        return await line.acting_as(owner) if owner else line
+    except ProblemError as exc:
+        if strict:
+            raise
+        log.warning("carrier_number_account_unread", extra={"code": exc.code})
+        return line
 
 
 class PlivoCarrier:
@@ -1332,6 +1348,7 @@ __all__ = [
     "carrier",
     "carriers_holding_numbers",
     "install_carrier",
+    "line_of_number",
     "lines_were_full",
     "number_at",
     "number_handle",
