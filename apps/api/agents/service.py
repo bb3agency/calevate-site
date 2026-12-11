@@ -258,6 +258,7 @@ from apps.api.engine import (
 )
 from apps.api.engine.acting import handle_pattern, moving_engine, on_engine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED, ENGINE_COMPLIANCE_FLOOR_ABSENT
+from apps.api.engine.carrier_refusals import SETUP_REFUSAL_CODES
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.dial_lines import (
     CARRIER_LINES_LOCK_KEY,
@@ -383,6 +384,10 @@ DIAL_NOT_PLACED_CODES = frozenset(
         TRIAL_LINE_BUSY_RULE,
         PAID_TEST_DAILY_CAP_RULE,
         TRIAL_STUDIO_MINUTES_USED_RULE,
+        # The phone company refused the dial for our set-up there (a caller id not on the
+        # account, its papers not accepted or suspended), or the business's papers are held
+        # (`engine/carrier_refusals.py`). Nothing rang, and it is not the person's doing.
+        *SETUP_REFUSAL_CODES,
     }
 )
 

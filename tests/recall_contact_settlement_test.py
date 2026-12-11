@@ -194,6 +194,34 @@ async def test_a_dial_the_platform_took_and_then_refused_for_our_account_spends_
     assert await _state(tenant_id, campaign_id) == ("failed", "pending", 0, False)
 
 
+async def test_a_dial_the_carrier_dropped_for_full_lines_waits_a_minute_and_spends_nothing() -> (
+    None
+):
+    """Plivo queues a dial and drops it at its turn when every line is in use (hang-up 5030)."""
+    tenant_id, campaign_id, call_id, _ecid = await _dialled("9876670010")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'failed', not_placed_reason = 'lines_full'")
+        )
+        settled = await campaign_dispatch.resolve_campaign_contact(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            call_status="failed",
+            not_placed="lines_full",
+        )
+        due_in = await session.scalar(
+            text(
+                "SELECT EXTRACT(EPOCH FROM next_attempt_at - now()) FROM campaign_contacts "
+                "WHERE campaign_id = :c"
+            ),
+            {"c": campaign_id},
+        )
+    assert settled == "pending"
+    assert await _state(tenant_id, campaign_id) == ("failed", "pending", 0, False)
+    assert 0 < float(due_in) <= 60
+
+
 @pytest.mark.parametrize("outcome", [RecallOutcome.UNKNOWN, RecallOutcome.ALREADY_RUNNING])
 async def test_a_stop_that_may_have_rung_changes_nothing_on_the_dnc_path(
     monkeypatch: pytest.MonkeyPatch, outcome: RecallOutcome

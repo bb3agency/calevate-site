@@ -961,6 +961,13 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-1117: a client's way to its new number.
     "new_number_notice_no_address": "attention",
     "number_application_turned_down": "attention",
+    "number_application_suspension_lifted": "attention",
+    # Plivo refused a dial for our set-up there (`engine/carrier_refusals`): every dial from that
+    # number fails the same way until an operator acts. A suspension is UCC complaints against
+    # the business, whose second strike is a year's blacklisting, so it pages.
+    "carrier_number_not_on_account": "attention",
+    "carrier_number_papers_not_accepted": "attention",
+    "carrier_number_papers_suspended": "page",
     # The DigiLocker provider refused or did not answer a client's start or return (D-692).
     # The client sees the refusal and can retry or upload documents instead; nothing is
     # lost, so attention rather than a page.

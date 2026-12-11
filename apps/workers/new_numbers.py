@@ -262,7 +262,7 @@ class _Tally:
 async def _read_each(tenant_id: UUID, due: Sequence[Any], tally: _Tally) -> None:
     for account, before in due:
         try:
-            state = await check_papers(tenant_id, account=account)
+            state = await check_papers(tenant_id, account=account, keep_suspension=True)
         except ProblemError as exc:
             tally.failed += 1
             log.warning(
@@ -272,6 +272,21 @@ async def _read_each(tenant_id: UUID, due: Sequence[Any], tally: _Tally) -> None
             continue
         tally.read += 1
         if state is None or state.status == before:
+            continue
+        if before == "suspended":
+            # Not recorded (`keep_suspension`): the business stays held until an operator
+            # clears it.
+            alert(
+                "CORE_LOGIC",
+                "number_application_suspension_lifted",
+                detail=(
+                    "the phone company no longer lists a client's business documents as "
+                    "suspended, but its outbound calls stay held. Once its complaints are "
+                    "answered, press Check on its New numbers page to let it call again."
+                ),
+                tenant_id=str(tenant_id),
+                account=str(account),
+            )
             continue
         tally.moved += 1
         if state.status in _TURNED_DOWN:

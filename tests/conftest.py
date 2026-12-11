@@ -742,6 +742,23 @@ def _own_rate_limit_buckets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
 
 
+@pytest.fixture(autouse=True)
+def _own_dial_pace(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Every test spaces its Plivo dials on ITS OWN schedule, at the setting's ceiling.
+
+    The schedule is shared through Redis exactly as `_own_rate_limit_buckets` argues for the
+    limiter, so a neighbouring test's dials would otherwise make this one wait or refuse. The
+    rate is raised because a test that dials a list back to back would spend half a second per
+    call at the production default; `tests/plivo_limits_test.py` sets its own rate to assert
+    the spacing itself.
+    """
+    from apps.api.engine import dial_pace
+
+    monkeypatch.setattr(dial_pace, "KEY_PREFIX", f"{dial_pace.KEY_PREFIX}:t{uuid.uuid4().hex}")
+    monkeypatch.setattr(get_settings(), "plivo_calls_per_second", 100)
+    yield
+
+
 #: Credentials a library will silently find on the machine — botocore searches the
 #: environment and `~/.aws`, and pydantic reads `.env`. A test that needs one must SAY
 #: so; see `_no_ambient_credentials`.

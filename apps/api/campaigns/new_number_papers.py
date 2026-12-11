@@ -355,10 +355,17 @@ def _engine_of(account: PapersAccount) -> EngineName:
     return "bolna" if account == "bolna" else "pipecat"
 
 
-async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersState | None:
+async def check_papers(
+    tenant_id: UUID, *, account: PapersAccount, keep_suspension: bool = False
+) -> PapersState | None:
     """Read this client's application where it was filed, and record it. None when nothing is
     filed there, that account answers no request, or a filing under way says more than this
     reading could.
+
+    `keep_suspension`: a recorded suspension stays recorded whatever the account now says, and
+    the reading is returned unrecorded. A suspension holds the business's outbound calls
+    (`engine/carrier_refusals`), and only an operator lifts it, once the complaints behind it are
+    answered; the poller asks with this set.
 
     An account that matches the business itself (`NumberPapers.matches_business`) is asked for
     the business's own application each time rather than the one id recorded, so one refiled in
@@ -410,6 +417,8 @@ async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersStat
         ):
             # Filed or recorded while this was being read, so this answer is the older one.
             return None
+        if keep_suspension and now.status == "suspended" and state.status != "suspended":
+            return state
         if application.status != "accepted":
             await _link_held(session, account=account, state=state)
         await _store(
@@ -460,7 +469,7 @@ async def refresh_unaccepted(tenant_id: UUID, *, engine: EngineName) -> None:
     async with tenant_session(tenant_id) as session:
         application = await read_application(session, tenant_id=tenant_id, account=account)
     if application is None or application.status != "accepted":
-        await check_papers(tenant_id, account=account)
+        await check_papers(tenant_id, account=account, keep_suspension=True)
 
 
 async def application_for(

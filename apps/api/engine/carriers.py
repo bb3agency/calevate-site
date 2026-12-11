@@ -47,6 +47,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.engine.carrier_refusals import plivo_dial_refusal
+from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 from apps.api.reliability.call_claims import (
@@ -168,6 +170,27 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
 }
 
 
+#: Causes of a call dropped before it rang because every line the account may hold was in use:
+#: 1020 "Canceled (Simultaneous dial limit reached)" and 5030 "Concurrency Limit Breached", the
+#: second sent for a queued dial that met the limit when its turn came (VERIFIED-VENDOR-DOCS,
+#: read 11 Dec 2026: `https://www.plivo.com/docs/voice/troubleshooting/hangup-causes.md`,
+#: `voice/concepts/account-limits.md`). Our capacity, never the person's: a campaign dials them
+#: again as soon as a line frees, with the attempt given back (`lines_full`).
+_PLIVO_LINES_FULL_CAUSES: Final = frozenset(
+    {"canceled (simultaneous dial limit reached)", "concurrency limit breached"}
+)
+#: `HangupCauseCode` for those, read when the name is not sent.
+_PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
+    "1020": "Canceled (Simultaneous dial limit reached)",
+    "5030": "Concurrency Limit Breached",
+}
+
+
+def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> bool:
+    """Did the carrier drop this call before it rang because the account's lines were full?"""
+    return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_LINES_FULL_CAUSES
+
+
 def _plivo_unanswered(cause: str, stated: CallStatus) -> CallStatus:
     """Plivo ends every call as `completed`, the unanswered ones too, and says what happened
     in the cause."""
@@ -191,7 +214,11 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
         call_id = str(fields.get("CallUUID") or fields.get("RequestUUID") or "")
         status = _STATUSES.get(str(fields.get("CallStatus") or "").lower())
         duration = _seconds(fields.get("Duration")) or _seconds(fields.get("BillDuration"))
-        cause = str(fields.get("HangupCauseName") or fields.get("HangupCause") or "")
+        cause = str(
+            fields.get("HangupCauseName")
+            or fields.get("HangupCause")
+            or _PLIVO_CAUSE_CODES.get(str(fields.get("HangupCauseCode") or "").strip(), "")
+        )
         if status in _OVER and not duration and not fields.get("AnswerTime"):
             status = _plivo_unanswered(cause, status)
         ended = None
@@ -370,11 +397,14 @@ class PlivoCarrier:
     async def dial(
         self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
     ) -> str:
-        base = get_settings().webhook_base_url
+        settings = get_settings()
+        base = settings.webhook_base_url
+        await take_dial_slot(self.name, settings.plivo_calls_per_second)
         answered = await self.request(
             "POST",
             "/Call/",
             route="/Call/",
+            refusal=plivo_dial_refusal,
             json={
                 "from": _digits(caller_id),
                 "to": _digits(to),
@@ -382,6 +412,10 @@ class PlivoCarrier:
                 "answer_method": "POST",
                 "hangup_url": callback_address(base, "plivo", "hangup", ref=ref),
                 "hangup_method": "POST",
+                # Asked when `answer_url` fails after 3 retries or 60 s (`voice/api/calls.md`, read
+                # 11 Dec 2026), so a person who picked up is not left in silence.
+                "fallback_url": callback_address(base, "plivo", "answer-fallback", ref=ref),
+                "fallback_method": "POST",
                 "ring_timeout": get_settings().own_loop_ring_seconds,
                 "time_limit": time_limit_s,
             },
@@ -984,6 +1018,7 @@ __all__ = [
     "carrier",
     "carriers_holding_numbers",
     "install_carrier",
+    "lines_were_full",
     "number_at",
     "number_handle",
     "plus",

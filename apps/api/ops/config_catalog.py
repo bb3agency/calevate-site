@@ -533,6 +533,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "The Auth ID on Plivo's console home page.",
         _OWN_LOOP,
     ),
+    "plivo_calls_per_second": _m(
+        "voice-engine",
+        "own-loop",
+        "Plivo calls started per second",
+        "Set to your Plivo plan's CPS. Our calls out on Plivo are spaced to it.",
+        _OWN_LOOP,
+        details="Above it Plivo queues a call and rings it late. 2 on an India Professional "
+        "account; Enterprise accounts have the figure in their contract. Calls in are not "
+        "affected.",
+    ),
     "exotel_account_sid": _m(
         "voice-engine",
         "own-loop",
@@ -2354,6 +2364,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
+    "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
     "own_loop_opening_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."

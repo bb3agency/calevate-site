@@ -44,6 +44,32 @@ request.
 8. **Changing the Auth Token.** Make the new token at Plivo, put it in as `plivo_auth_token` and save, wait
    two minutes, then delete the old token at Plivo. While both are active Plivo signs with each, and the old
    one is still accepted here for an hour after it is replaced, so no call is refused on the way.
+8. **Calls a second.** Set **Plivo calls started per second** (Platform configuration, Our own call loop)
+   to the account's CPS: Console, Organization settings, Account limits. An India Professional account
+   has 2; Enterprise is by contract. Our calls out on Plivo are spaced to it across every worker (one
+   start every 1/CPS seconds, `engine/dial_pace.py`), because above it Plivo queues the call and rings it
+   late (plivo.com/docs/voice/concepts/account-limits, read 11 Dec 2026). A call that would wait more
+   than 5 seconds for its turn is not placed and is tried again shortly. Calls in are not paced.
+9. **Calls at once.** Set **Simultaneous calls on our call loop** to the account's concurrency limit (50 by
+   default on Professional), and lower, not higher, if the 140/160 series have a smaller pool of their
+   own. Over it Plivo refuses the call (`403 Concurrency Limit Breached`, or `Series Concurrency Limit
+   Breached for 91140/91160`) or drops a queued one with hang-up cause 5030; both are `carrier_lines_busy`
+   to us: nothing rang, and a campaign contact is tried again within a minute without spending an
+   attempt. Plivo emails the account owner at most once a day when it happens.
+10. **Plivo refuses calls from a number** (`400`) for three reasons, each its own alarm, and none spends
+    a campaign contact's attempt:
+    - `carrier_number_not_on_account`: the caller id is not rented on our Plivo account. Rent it again or
+      give the agent or campaign another number.
+    - `carrier_number_papers_not_accepted`: the number's compliance application is not accepted. See
+      Numbers in each client's name.
+    - `carrier_number_papers_suspended` (pages): the business's compliance application is suspended after
+      UCC complaints. From then on **every call out from that client's own numbers on Plivo is held** here
+      too: its application on New numbers is marked suspended, and the daily reading does not lift it even
+      when Plivo does (it raises `number_application_suspension_lifted` instead). Answer the complaints in
+      Plivo's UCC dashboard and remove the complainants, tell the client, and once Plivo has lifted it
+      press **Check** on the client's New numbers page; that clears the hold. If the client had no
+      application recorded, record it by hand there with its id and status accepted. A second suspension
+      is TRAI blacklisting of every number for a year.
 
 ## Exotel
 
@@ -110,7 +136,8 @@ Because Exotel rents nothing in the client's own name, use it only when Plivo ca
 certificate, a blurred or cropped file, a lapsed registration. *Ask the client for a certificate* opens an
 upload on its Phone numbers page, for that one paper, without opening its verification again. Then send
 again: a rejected application is corrected, a lapsed one replaced. A **suspended** one is lifted at Plivo
-(complaints about calls), never by filing again.
+(complaints about calls), never by filing again, and holds the client's calls out until you press
+**Check** after Plivo lifts it (Plivo, step 10).
 
 **Sent, and no answer came.** *Check now* looks for our application there and goes on from it. If there is
 none it can be sent again; it is never filed twice.
@@ -133,7 +160,8 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 | Nothing is dialled; "not set up" names a key | A credential is missing for the carrier that holds the calling number, which may not be the one new numbers are rented on | Keys and secrets, then `/healthz/ready` |
 | Plivo ends a call with hang-up cause 2070, Violates Media Anchoring (4590 on SIP trunking; plivo.com/docs/voice/concepts/india-calling, read 10 Dec 2026) | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
 | Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
-| Calls are refused when busy | The account's limit on calls at once or calls a second | Lower **Simultaneous calls on our call loop**, or ask the carrier to raise it |
+| Calls are refused when busy (`carrier_lines_busy`) | The account's limit on calls at once | Lower **Simultaneous calls on our call loop** to the carrier's limit (Plivo, step 9), or ask the carrier to raise it |
+| Calls out ring a few seconds late, or `dial_pace_backlog` in the logs | More calls a second than the account allows | Check **Plivo calls started per second** matches the account (Plivo, step 8); ask Plivo for a higher CPS |
 | A call finished but has no transcript | The loop died before it reported | The call is closed from the carrier's own record after a grace period and is marked as having no transcript. See `voice-worker.md` |
 
 ## Changing carriers

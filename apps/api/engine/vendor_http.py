@@ -91,7 +91,9 @@ REQUEST_TIMEOUT_S = 10.0
 #   it is not retried at all: it is raised at once as `carrier_lines_busy` (transient, and a
 #   dial that provably seized no line). The dial gate in `agents.service.dispatch_call`
 #   counts lines before dialling (`engine/dial_lines.py`); this is the vendor's own word
-#   for the case that count missed.
+#   for the case that count missed. A carrier that refuses for its line limit with another
+#   status (Plivo answers `403 Concurrency Limit Breached`) names it through the call site's
+#   `RefusalReader`, and it becomes the same `carrier_lines_busy`.
 #
 # Any named limit other than `cps` is read as the line limit (`is_line_limit`): a limit that
 # is not per-second does not clear inside this ladder either way.
@@ -153,6 +155,14 @@ CPS_LIMIT_TYPE = "cps"
 def is_line_limit(limit_type: str | None) -> bool:
     """Is this 429 over a limit that frees only when a call ends? Any named limit but `cps`."""
     return limit_type is not None and limit_type != CPS_LIMIT_TYPE
+
+
+#: An adapter's reader of a refusal it can name: given the status and the error envelope (or
+#: None), the error to raise instead of `engine_rejected`, or None to leave the refusal generic.
+#: It is how a vendor's own wording for one refusal (a carrier's line limit on a `403`, a
+#: number it will not dial from on a `400`) reaches our vocabulary without this module
+#: knowing any vendor's sentences.
+RefusalReader = Callable[[int, dict[str, Any] | None], ProblemError | None]
 
 
 #: The code a request is reported under when the voice platform gave no answer at all.
@@ -647,6 +657,7 @@ async def _vendor_response(
     absent_is_success: bool,
     extra_refused_statuses: frozenset[int],
     max_bytes: int = VENDOR_RESPONSE_MAX_BYTES,
+    refusal: RefusalReader | None = None,
     **kwargs: Any,
 ) -> httpx.Response | None:
     """The throttle ladder and every refusal rung of `vendor_request`, shared with
@@ -792,6 +803,18 @@ async def _vendor_response(
         # `tests/vendor_error_message_test.py` reads it precisely because an assertion
         # that only held after formatting would pass on a raw `log.warning` here.
         envelope = _error_envelope(response)
+        named = refusal(response.status_code, envelope) if refusal is not None else None
+        if named is not None:
+            log.warning(
+                "engine_refusal_named",
+                extra={
+                    "engine": engine,
+                    "route": route,
+                    "status": response.status_code,
+                    "code": named.code,
+                },
+            )
+            raise named
         vendor_error = _vendor_error_code(envelope)
         vendor_code = _vendor_error_name(envelope)
         log.warning(
@@ -835,6 +858,7 @@ async def vendor_request(
     absent_is_success: bool = False,
     extra_refused_statuses: frozenset[int] = frozenset(),
     parse_float: Callable[[str], Any] | None = None,
+    refusal: RefusalReader | None = None,
     **kwargs: Any,
 ) -> dict[str, Any]:
     """One vendor round trip, with the throttle ladder and the error normalization.
@@ -851,6 +875,9 @@ async def vendor_request(
     with a status that vendor's own documentation defines as a refusal of that request.
     The default set is unchanged
     for every other caller.
+
+    `refusal` names a refusal this one call site knows the vendor's words for
+    (`RefusalReader`); a refusal it does not name stays `engine_rejected`.
 
     `parse_float` is handed to `json.loads` for the success body, so a caller reading money
     can take every JSON number as `Decimal` and never pass it through a binary float.
@@ -875,6 +902,7 @@ async def vendor_request(
         route=route,
         absent_is_success=absent_is_success,
         extra_refused_statuses=extra_refused_statuses,
+        refusal=refusal,
         **kwargs,
     )
     if response is None:
@@ -967,6 +995,7 @@ __all__ = [
     "VENDOR_RESPONSE_MAX_BYTES",
     "EngineRateLimitedError",
     "EngineRejectedError",
+    "RefusalReader",
     "assert_safe_vendor_path",
     "lines_busy_error",
     "request_never_sent",

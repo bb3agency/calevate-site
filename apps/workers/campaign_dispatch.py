@@ -1614,6 +1614,9 @@ async def resolve_campaign_contact(
     label the dispatcher writes optimistically. `completed` → connected; anything else
     (no_answer, busy, failed) → the retry ladder, which may exhaust into `failed`.
 
+    `not_placed` `lines_full` is a dial the carrier queued and then dropped because every line
+    was in use; it waits a minute for a line instead of thirty.
+
     `not_placed` `refused` is a platform that takes every dial first and refuses it
     afterwards for our account (no balance there, a number it does not hold). It is what
     `_refused_on_our_side` is about a refusal at the dial itself, so the attempt is given
@@ -1624,6 +1627,12 @@ async def resolve_campaign_contact(
     """
     if not_placed == "refused":
         return await settle_recalled_contact(session, call_id=call_id, person_refused=False)
+    if not_placed == "lines_full":
+        # Dropped by the carrier before it rang because every line was in use: dialled again as
+        # soon as one frees, attempt given back, as a dial refused for it at the request is.
+        return await settle_recalled_contact(
+            session, call_id=call_id, person_refused=False, line_wait=True
+        )
     row = (
         await session.execute(
             text(
@@ -1803,7 +1812,7 @@ class PriorTry(NamedTuple):
 
 
 async def settle_recalled_contact(
-    session: AsyncSession, *, call_id: UUID, person_refused: bool
+    session: AsyncSession, *, call_id: UUID, person_refused: bool, line_wait: bool = False
 ) -> str | None:
     """Settle the contact of a dial the platform confirmed it stopped before ringing.
 
@@ -1822,7 +1831,13 @@ async def settle_recalled_contact(
     contact settled here is invisible to them; that is also the CAS against an erasure or
     a pipeline that settled it first. Returns the status written, or None.
     """
-    settle = _SETTLE_PERSON_REFUSED if person_refused else _SETTLE_REFUNDED
+    settle = (
+        _SETTLE_PERSON_REFUSED
+        if person_refused
+        else _SETTLE_LINE_WAIT
+        if line_wait
+        else _SETTLE_REFUNDED
+    )
     row = (
         await session.execute(
             text(
