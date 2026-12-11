@@ -97,9 +97,8 @@ Related: `outpero-onboarding-2026-10-22.md`, `onboarding-vs-outpero-2026-10-23.m
 7. **No per-trade writer skeleton.** Starters are static per trade, and the AI writer (`script_assist`)
    works from a brief plus five owner questions with no trade-specific step shape. D-855 is wiring
    brief → script now.
-8. **Branches are not native on ThinnestAI.** They exist in our data, but ThinnestAI's `steps` take
-   free-text `branches {when, action}` (`thinnest-findings/.../update-agent.md:1122-1158`), so jumps
-   are sentences the model may or may not follow. This is the same for Outpero as far as we know:
+8. **Branches were not native on the engine of the time.** They exist in our data, but the engine
+   took them as free-text conditions, so jumps were sentences the model may or may not follow. This is the same for Outpero as far as we know:
    their edges are plain-language conditions too.
 
 **Measured, not guessed.** On our production prompt, 36% of Telugu replies contain a textbook word,
@@ -112,7 +111,7 @@ was not scored with our textbook-word matcher.**
 | # | Hypothesis | How to test it cheaply |
 |---|---|---|
 | H1 | Their script is better (per-trade skeleton, an explicit example line per step, "one thing at a time" rules) | Import their exact exported script into a Calevate agent (our v2 holds every part of it) and run practice tests and a register evaluation against our own script for the same business |
-| H2 | Their in-call model writes Telugu better than ours (`gemini-3.1-flash-lite` on ThinnestAI) | Same script, different model, on the register evaluation. Which models ThinnestAI's own-model mode accepts must be read from their docs first |
+| H2 | Their in-call model writes Telugu better than ours (`gemini-3.1-flash-lite`) | Same script, different model, on the register evaluation. Which models the engine accepts must be read from its docs first |
 | H3 | Our composed prompt is too big or busy for a "lite" model (many platform layers) | `register_chat_eval` variants with leaner layers; the D-837 tooling exists |
 | H4 | Their voice stack smooths the words (a TTS that reads loanwords well) | Not testable from our side without their stack; note only |
 

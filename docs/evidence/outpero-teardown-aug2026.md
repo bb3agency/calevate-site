@@ -282,7 +282,7 @@ outbound use case, with **penalties and number suspension expressly the client's
 - **Data residency.** Privacy §4: *"Some of these providers may process data on servers located
   outside India."* Our stack is India-resident by design (D-13/DEPLOYMENT).
 - **Liability & SLA — the sharpest sales wedge.** Terms §11 caps total liability at **the fees
-  paid in the preceding 3 months** — *the exact cap that helped disqualify ThinnestAI (D-31)* —
+  paid in the preceding 3 months**
   and Terms §9 states they **"do not guarantee the Service will be uninterrupted, error-free, or
   available at all times."** That **directly contradicts the "99.9% Uptime SLA guarantee"
   advertised on their `/ai-employee` page.** Marketing promises an SLA the contract withholds.

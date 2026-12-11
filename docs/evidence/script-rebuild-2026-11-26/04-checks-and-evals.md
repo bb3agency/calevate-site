@@ -7,8 +7,9 @@ Read-only research, 26 Nov 2026. Code: `D:\Agency\calevate\.claude\worktrees\age
 `c20a54dc` (the call_sim feature), `01d9deb9` (the lean prompt), `d95ec1ab` (writerfix), `8a49f9d4`
 (finish_written), `1d6ff902` (D-1031 refine), `f368c630` (D-1022 stalled), `f23a4b51` (wave-5 C1),
 `4c8af4fc` (latency and tokens of 23 Oct calls), `fad8a72f` / `cea94c7c` (Gemini prices), `f4ecc712`
-(ThinnestAI Test Chat runs the saved agent), `62444536` / `f50ad0ba` (judge calibration still pending)
-and `b932f2c2` (register_eval).
+(the engine's Test Chat runs the saved agent), `62444536` / `f50ad0ba` (judge calibration still pending)
+and `b932f2c2` (register_eval). "The production engine" below is the hosted engine of 26 Nov,
+since retired (D-1124).
 
 **Probe.** I ran the detectors on reconstructed 26 Nov reply shapes, in Docker on an export of this
 tree, with no model calls. The real transcript is only in the prod DB, so these are stand-ins written
@@ -147,7 +148,7 @@ H (heal), C (after the call) and S (sim).
 | 3 | Several actions per turn | The writer asks for ONE `sounds_like` per stage; the model copies it over the [STEP BY STEP] list | `stacked_actions` / `several_action_problems`: **English only**, and on `instruction` or English lines. The review `several_asks` reads any language, but it is an LLM, nondeterministic and capped by the repair passes | None (no `several_actions` kind in turn_checks) | `several_actions`, but crudely: it counts Indic sentences, not actions (probe item 5) |
 | 4 | Asked "done?" too early, or moved on after "Emayyaaka cheppaali" | HOW TO SPEAK: '"OK" after one: the next' | `_asked_done_too_soon` reads only one line, so it cannot see the conversation | `moved_on_unconfirmed` only through the step_progress judge (LLM), and only if the judge marks the move. `asked_again` fired in the probe (the same "…చెప్తారా?" after "సరే") | `moved_on_unclear` **misses**: the line reads as clear and as done (probe item 4). `done_without_signal` would accept it as done |
 | 5 | Permission re-asked 3× | The writer's first stage "confirms right person". OPENING_CONTINUES_RULE (D-864) is not enforced in the writer | `opening_redone_problems` reads English instructions (`_REDOES_OPENING`). `opening_redone_line_problems` partly covers Telugu (not verified here) | **`opened_again` YES** (`asked_opening_again` caught a paraphrase in the probe). SOUND kind, LESSONS row | YES |
-| 6 | English "Hmm... I see" | Ear acknowledgements with `acknowledgementWords []` (the vendor picks them) and/or thinkingLines | No script cause | `symbols` only (the ellipsis). `wrong_language`: no. Whether ThinnestAI writes an Ear acknowledgement into the transcript is **UNKNOWN** | **Cannot reproduce**: the sim has no Ear and no fillers (`simulate.py:15`) |
+| 6 | English "Hmm... I see" | Ear acknowledgements with `acknowledgementWords []` (the vendor picks them) and/or thinkingLines | No script cause | `symbols` only (the ellipsis). `wrong_language`: no. Whether the engine wrote an Ear acknowledgement into the transcript is **UNKNOWN** | **Cannot reproduce**: the sim has no Ear and no fillers (`simulate.py:15`) |
 | 7 | Wrong name ("Srinivas J") | `trial_calls._tester_name` used the tester's `users.name` | No check reads which name was dialled | None | None. The sim uses the fixture's `contact_name`. Fixed in data by `e5907ce43` (`contact_details.known_name`) |
 
 **What this means.** Even a perfect replay of this call through the sim plus `turn_checks` would flag
@@ -180,7 +181,7 @@ says `first_words` (the composed opening); then up to `MAX_CALLER_TURNS = 12` ca
   `for persona in personas`, `:155`).
 - The budget check `--max-inr` (default ₹30, `:61`) runs *between* personas.
 
-**Models.** The agent is `Settings.thinnest_own_model_default`, which is `gemini-3.1-flash-lite`
+**Models.** The agent is the in-call model default setting of the time, `gemini-3.1-flash-lite`
 (`engine.py:1294`, `config.py:518`), on our Google key through the OpenAI-compat leg (`google_ask`).
 The caller is the same model unless `--caller-model` is given. Both run with **no temperature and no
 `reasoning_effort`** (`simulate.py:79-87`; `chat.complete` adds `reasoning_effort` only when it is
@@ -190,10 +191,9 @@ passed, `chat.py:466`). Production calls send thinking minimal or none (VENDOR-S
 **The agent's prompt is the real compiled prompt** (`agent.py:72-76`):
 
 - `compose_engine_prompt(cfg)`;
-- plus `render_steps(cfg.script_steps)`, a STAND-IN for ThinnestAI's native step merge, which is
-  unpublished;
-- plus `register_eval.vendor_rules()`, ThinnestAI's speaking rules (VENDOR-STATED,
-  `docs/vendor/thinnest-speaking-rules-2026-10-18.md`).
+- plus `render_steps(cfg.script_steps)`, a STAND-IN for the production engine's native step merge,
+  which was unpublished;
+- plus `register_eval.vendor_rules()`, that engine's speaking rules (VENDOR-STATED).
 
 `cfg` comes from `agents/service.campaign_config` / `line_config` for `--holder`, or from a fixture.
 `holder_agent(..., script=…)` takes a script override (`agent.py:249-286`, `stored = script or saved`),
@@ -272,7 +272,7 @@ hand-written (`c20a54dc`). Current recorded score: **1030/1500**
 
 ### 3d. Owner practice tests: `agent_test_*`, `agents/test_conversations.py`
 
-- They talk to the **live saved agent through ThinnestAI Test Chat**
+- They talk to the **live saved agent through the engine's Test Chat**
   (`workers/agent_test_conversations.py:1-25`). So it is the real engine with its real merge.
 - `MAX_TURNS = 4` (`test_conversations.py:174`), `TRIALS = 3` (`trial_results.py:42`), and a
   `PAUSE_S = 4.0` pause between messages (`agent_test_conversations.py:131`).
@@ -289,9 +289,9 @@ hand-written (`c20a54dc`). Current recorded score: **1030/1500**
 
 | | Production | Sim |
 |---|---|---|
-| Model | `gemini-3.1-flash-lite` on our key, through ThinnestAI (`4c8af4fc`: "the in-call model stays gemini-3.1-flash-lite") | the same id |
+| Model | `gemini-3.1-flash-lite` on our key, through the production engine (`4c8af4fc`: "the in-call model stays gemini-3.1-flash-lite") | the same id |
 | Thinking | minimal or none (vendor) | the model's default, so **it differs** |
-| Steps | ThinnestAI's native step merge | `render_steps` text |
+| Steps | the engine's native step merge | `render_steps` text |
 | Ear, acknowledgements, fillers, STT errors | present | **absent** |
 
 ---
@@ -370,7 +370,7 @@ runs today, it is about 3-4 min. Google rate limits for our project are UNKNOWN.
 
 ### 4e. Risks
 
-1. **Fidelity.** The sim is not ThinnestAI: no Ear, acknowledgements, fillers, STT or native step
+1. **Fidelity.** The sim is not the production engine: no Ear, acknowledgements, fillers, STT or native step
    merge, and different thinking. Failure #6 cannot appear. A green sim can still give a bad call,
    which `d980cc9b` #1 and #6 show.
 2. **The detectors are blind to Telugu shapes** (section 1c). The gate would pass the 26 Nov call on

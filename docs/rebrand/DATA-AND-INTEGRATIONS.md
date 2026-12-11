@@ -111,8 +111,7 @@ gap and whether old and new processes overlap during a deploy.
 
 ## 7. The voice engine
 
-ThinnestAI, which this section covered, was removed by D-1124; nothing of ours is held there any
-more. Bolna and the phone carriers of our own loop are sent addresses under `webhook_base_url`,
+Bolna and the phone carriers of our own loop are sent addresses under `webhook_base_url`,
 each carrying a secret (`engine/bolna.py`, `engine/carriers.py`); a new host needs every agent
 republished, and the old host kept serving voice-runtime until then. Bolna's own stored names
 were not part of this read.

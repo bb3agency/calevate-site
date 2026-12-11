@@ -12,8 +12,6 @@ read date. All reads are 15 Oct 2026 unless marked otherwise. The classes, per
 `docs/RESEARCH-DISCIPLINE.md`, are:
 
 - **VERIFIED-VENDOR-DOCS**: read this session on the vendor's own page.
-- **VENDOR-PUBLISHED (mirror)**: read in the hash-pinned ThinnestAI mirror at
-  `thinnest-findings/mirror/snapshots/2026-10-13/pages/`.
 - **REPORTED**: third-party or secondary. It is a lead, never evidence.
 - **UNKNOWN**: not established.
 
@@ -67,17 +65,6 @@ as `wa-docs/`.
    Meta's pages describe app-only install and multi-partner solutions. Neither says whether a
    WABA on another partner's credit line can be added.
 
-**Through ThinnestAI (VENDOR-PUBLISHED mirror)**
-
-ThinnestAI already runs Embedded Signup inside its console. It offers two cards: "Apply for a
-WhatsApp Business Account" and "Connect an account you already have"
-(`channels/whatsapp.md:15-25`). It also has built-in "Send the customer a WhatsApp" tools
-(`agent/actions.md:99`, `agent/after-the-call.md:24`). But WhatsApp "is connected in the
-console, because Meta's sign-up runs in the business owner's own browser"
-(`api-reference/channels/connect-telegram-bot.md:50-53`). So for our API-created customer
-workspaces there is no API path. A client would need to sit in ThinnestAI's console, which
-D-679 rules out for clients.
-
 ---
 
 ## 2. What our code does today
@@ -93,7 +80,6 @@ D-679 rules out for clients.
 | Test button | Sends only to the client's own business contacts | `apps/api/actions/whatsapp.py:139-163` |
 | Calevate's own WABA (separate) | Hot-lead alerts, missed-call follow-up `calevate_missed_call_follow_up_v1` (names the CLIENT's business, sent from CALEVATE's WABA), save-our-number `calevate_save_our_number_v1`. Never run against a live WABA. | `apps/workers/whatsapp.py:811-827`; `apps/workers/whatsapp_cloud.py:190`; `apps/api/forwarding/save_number.py:50`; OPERATIONS H-1, F-8 |
 | Meta webhook receiver | Lead Ads only: `X-Hub-Signature-256` with the app secret, plus the `hub.challenge` handshake. No WhatsApp fields. | `apps/api/ingest/meta.py:1-40` |
-| ThinnestAI built-ins | `send_whatsapp` is pinned **false** on every publish | D-690; `engine/thinnest.built_in_tools_body` |
 | Gates | A-5 (WhatsApp shapes not printed), A-7 (every action live), A-9 (counsel: client's processors) | `docs/OPERATIONS.md:258-262` |
 
 **Defects found while reading.** These need code changes; none was made here.
@@ -109,9 +95,7 @@ D-679 rules out for clients.
    (interakt.shop/resource-center/how-to-send-whatsapp-templates-using-apis-webhooks,
    VERIFIED-VENDOR-DOCS). It is only a comment, but under rule 11 it is a wrong vendor figure.
 3. **The `apps/workers/whatsapp_cloud.py` docstring may be wrong about in-window pricing.** It
-   says the free in-window utility carve-out "closes on 1 October 2026". ThinnestAI's page says
-   the same: "free inside an open window, until 1 October 2026" (`meta/windows-and-pricing.md`).
-   But Meta's pricing page, read today, still says "Utility templates delivered within an open
+   says the free in-window utility carve-out "closes on 1 October 2026". But Meta's pricing page, read today, still says "Utility templates delivered within an open
    customer service window are free" and states no closure (`wa-docs/pricing.md`).
    **UNKNOWN which is current.** Treat the docstring as REPORTED until Meta's 1 Oct 2026 rate
    card is read.
@@ -168,25 +152,22 @@ D-679 rules out for clients.
 | 1 | Log in to Facebook (or Meta Business credentials) in Meta's popup on our page | **Client** | No. Meta requires the business owner's own login. | `embedded-signup/overview.md` |
 | 2 | Accept Meta's terms; grant our app access | **Client** | No | same |
 | 3 | Pick or create a business portfolio and a WABA | **Client**, inside the popup | Partly. Fields can be pre-filled (`embedded-signup/pre-filled-data.md`, not read this session). | same |
-| 4 | Enter the number; receive and type the 6-digit code (SMS or voice) | **Client** | No | same; ThinnestAI `channels/whatsapp.md:64-70` |
+| 4 | Enter the number; receive and type the 6-digit code (SMS or voice) | **Client** | No | same |
 | 5 | Enter the display name | **Client** | Pre-fill only | same |
 | 6 | Exchange the code for a business token: `GET https://graph.facebook.com/v21.0/oauth/access_token?client_id&client_secret&code` | **Calevate** server, within 30 s | Yes | `embedded-signup/onboarding-customers-as-a-tech-provider.md` |
 | 7 | Subscribe our app to the WABA's webhooks: `POST /<WABA_ID>/subscribed_apps` | Calevate | Yes | same |
 | 8 | Register the number: `POST /<PHONE_NUMBER_ID>/register {messaging_product: "whatsapp", pin}`. The 6-digit PIN becomes the number's two-step verification PIN. | Calevate | Yes | same |
 | 9 | Create templates: `POST /<WABA_ID>/message_templates`. Review "can take up to 24 hours"; status arrives on the `message_template_status_update` webhook. | Calevate | Yes | `wa-docs/templates/overview.md`; webhooks overview |
 | 10 | **Add a payment method in Meta** (WhatsApp Manager > Overview > Add payment method) | **Client** | No. "Once this is done, the customer is fully onboarded." | `onboarding-customers-as-a-tech-provider.md` (Step 5) |
-| 11 | Business verification of the client's portfolio. It raises the 250 limit and unlocks OTP templates; India documents are typically GST, COI or a utility bill. | **Client** in Meta Business Settings | No for us. Partner-led verification exists, but "is currently only available to approved **Select Solution** and **Premier** Solution Partners". | `wa-docs/messaging-limits.md`; `solution-providers/partner-led-business-verification.md`; ThinnestAI `meta/verification.md` (India documents, VENDOR-PUBLISHED) |
+| 11 | Business verification of the client's portfolio. It raises the 250 limit and unlocks OTP templates; India documents are typically GST, COI or a utility bill. | **Client** in Meta Business Settings | No for us. Partner-led verification exists, but "is currently only available to approved **Select Solution** and **Premier** Solution Partners". | `wa-docs/messaging-limits.md`; `solution-providers/partner-led-business-verification.md` |
 | 12 | Display name review. "You can change a display name 10 times per 30-day period"; an approved name must be re-registered within 14 days. | Meta reviews; client or Calevate can submit | Yes, by API | `wa-docs/display-names.md` |
 
 **Can we do it without the client ever logging in to Facebook? No.** Steps 1, 2, 4 and 10 are
 the client's by Meta's design. Step 10 happens in Meta Business, not in our product.
 
-**Using the client's Calevate-rented number.** The flow accepts "one you have provided". Our
-ThinnestAI numbers cannot take SMS. ThinnestAI states that Meta's verification **call** does
-reach them, and that its own agent can answer that call and read the code back
-(`channels/whatsapp.md:68-101`, VENDOR-PUBLISHED). Doing the same on our side is not built. It
-is **UNKNOWN** whether ThinnestAI's auto-read would act on a number in a customer workspace
-whose WhatsApp is connected through *our* app.
+**Using the client's Calevate-rented number.** The flow accepts "one you have provided". Whether
+a rented voice number can take Meta's SMS code is **UNKNOWN**; Meta also offers a verification
+**call**, and answering that call and reading the code back is not built on our side.
 
 ### 3.3 Messaging limits a new client starts with (VERIFIED-VENDOR-DOCS, `wa-docs/messaging-limits.md`)
 
@@ -242,11 +223,6 @@ disagree:
 - Chakra (a seller of the feature) says India was in the May 2025 beta and that "all
   countries" are supported as of June 2026.
 
-ThinnestAI's docs also disagree with each other. `channels/whatsapp.md:109` says the number
-"cannot already be active on WhatsApp or the WhatsApp Business app". `:335` says "If your
-number also runs on the WhatsApp Business app, change the name in the app". **The first real
-onboarding attempt closes this.**
-
 **What it means for us.** Coexistence is the right default for the typical owner, who already
 answers customers on the Business app. But it brings obligations we do not have today:
 
@@ -290,7 +266,7 @@ All VERIFIED-VENDOR-DOCS unless marked otherwise.
 | Step | Detail | Time stated by a source |
 |---|---|---|
 | Meta app with the WhatsApp use case, connected to Calevate's business portfolio | Prerequisite (`solution-providers/get-started-for-tech-providers.md`) | none stated |
-| **Business verification of Calevate** | Name, address, phone, email, website; documents if Meta cannot find the business. "Your business must be verified before you can start the app review process." | Meta: none stated. ThinnestAI: "Days, occasionally longer" (VENDOR-PUBLISHED, `meta/verification.md`) |
+| **Business verification of Calevate** | Name, address, phone, email, website; documents if Meta cannot find the business. "Your business must be verified before you can start the app review process." | Meta: none stated. |
 | **App Review**, advanced access | `whatsapp_business_messaging` ("required to send messages on behalf of your clients") and `whatsapp_business_management` ("required to access your clients' WABAs"). Plus an app icon, privacy policy, category, and **two videos**: a message sent from our app arriving in WhatsApp, and our app creating a template. v4 may auto-select more permissions, each needing advanced access (`version-4`). | none stated |
 | **Access Verification** | Named as the third condition for the 10 → 200 weekly onboarding limit (`embedded-signup/overview.md`). Its procedure was not read: UNKNOWN. | UNKNOWN |
 | Facebook Login for Business configuration (Embedded Signup v4) | `config_id`; allowed domains `app.calevate.tech` (HTTPS) | none |
@@ -308,9 +284,8 @@ All VERIFIED-VENDOR-DOCS unless marked otherwise.
   (`wa-docs/pricing.md`). Whether that changed on 1 Oct 2026 is UNKNOWN (§2, item 3).
 - **Who pays Meta.** With Calevate as a Tech Provider, **the client pays Meta** on a card in
   their own Meta business portfolio. Without a working card, "Meta blocks the conversations
-  you start: templates and broadcasts" (ThinnestAI `whatsapp/payment-method.md`,
-  VENDOR-PUBLISHED; Meta's own Tech Provider page says the customer "must add a payment
-  method"). For Calevate to pay, it would have to be a Solution Partner with a line of credit
+  you start: templates and broadcasts" (REPORTED; Meta's own Tech Provider page says the
+  customer "must add a payment method"). For Calevate to pay, it would have to be a Solution Partner with a line of credit
   (`embedded-signup/overview.md`, Billing).
 - **India currency deadline.** "Eligible customers must ensure all WABAs in their business
   portfolio are migrated to INR by December 31, 2026", and from 1 Jan 2027 "Meta will no
@@ -388,14 +363,13 @@ the claim was then read via secondary sources. One Meta receiver should serve bo
 5. **Template category.** Utility must be "non-promotional" and "clearly related to their
    order, account, services, or transactions" (`templates/template-categorization.md`). A
    booking confirmation or payment link after a caller asked for one fits. A "thanks for
-   calling, here is our offer" does not, and Meta re-categorises. ThinnestAI refuses
-   marketing templates for after-call sends (`agent/after-the-call.md:69`, VENDOR-PUBLISHED).
+   calling, here is our offer" does not, and Meta re-categorises.
 6. **Per-user marketing caps** are adaptive, not a fixed number. Error 131049 means a send was
    withheld, with a 24-hour back-off advised (REPORTED via search summary of
    `wa-docs/templates/marketing-templates/per-user-limits.md`; the page itself was not opened
    this session). This is irrelevant if we send utility only.
-7. **Token blast radius.** Business tokens are per client, which ThinnestAI and Meta both
-   prefer over system tokens (`app-only-install.md`: "scopes access to the customer's assets
+7. **Token blast radius.** Business tokens are per client, which Meta prefers over
+   system tokens (`app-only-install.md`: "scopes access to the customer's assets
    rather than relying on system tokens"). Seal them like any tenant credential and never log
    them (hard rule 6).
 8. **Two-step verification PIN.** Registering sets it. If we set it, the client needs it to
@@ -432,7 +406,7 @@ the claim was then read via secondary sources. One Meta receiver should serve bo
 | G-3 | No code exchange, register, subscribe or token storage for a business token | none | Server route that exchanges within 30 s, seals the token in `tenant_credentials` (kind `meta_cloud`, `non_secret` = waba_id, phone_number_id, business_id), subscribes, registers |
 | G-4 | Templates are typed by name and never checked | `apps/api/actions/whatsapp.py:33-37`; `schema.py:151-155` | List templates via `GET /<WABA>/message_templates`; Calevate-authored utility templates created by API in te, hi and en; status shown |
 | G-5 | No WhatsApp webhooks | `apps/api/ingest/meta.py` (Lead Ads only) | One Meta receiver, with the fields in §8 |
-| G-6 | No payment-method or account-health check | none | Read account status and alarm on blocked sending. The exact Graph field is UNKNOWN; ThinnestAI surfaces it (`channels/whatsapp.md:231-250`). |
+| G-6 | No payment-method or account-health check | none | Read account status and alarm on blocked sending. The exact Graph field is UNKNOWN. |
 | G-7 | No in-call opt-in capture | consent written only by `compliance/consent_routes.py:185` | Founder and counsel decision (§9.2); if yes, an engine action recording `messaging` consent with the call id |
 | G-8 | AiSensy `userName` = "Calevate" | `apps/api/actions/whatsapp.py:201` | Caller's name or number |
 | G-9 | Gupshup, WATI, Twilio, 360dialog not supported except through "custom" REST | `models.py:85-91` | Only on client demand (decision 4) |
@@ -457,8 +431,7 @@ the claim was then read via secondary sources. One Meta receiver should serve bo
    - exchanges the code immediately, since its TTL is 30 s;
    - seals the token with `actions/credentials.create_credential`, kind `meta_cloud`;
    - subscribes the app to the WABA's webhooks;
-   - registers the number with a random 6-digit PIN (shown once to the owner, never stored,
-     the same choice ThinnestAI made at `channels/whatsapp.md:273-279`);
+   - registers the number with a random 6-digit PIN (shown once to the owner, never stored);
    - submits the standard templates;
    - returns a checklist.
 
@@ -510,15 +483,9 @@ needed** to say WhatsApp, Meta and Facebook.
 ## 13. Decisions for the founder
 
 1. **Become a Meta Tech Provider and host Embedded Signup?**
-   - Options: (a) yes; (b) keep paste-a-key only; (c) use ThinnestAI's WhatsApp channel
-     instead.
+   - Options: (a) yes; (b) keep paste-a-key only.
    - **Recommend (a).** (b) leaves every client without a BSP stuck at the system-user-token
-     step. (c) has no API connect path for customer workspaces
-     (`connect-telegram-bot.md:50-53`) and would put the client in a vendor console against
-     D-679.
-   - Ask ThinnestAI in the pending email (§13 of `docs/vendor/thinnest-replies-2026-10-12.md`)
-     whether a hosted connect link for customer workspaces exists, before ruling (c) out
-     finally.
+     step.
 2. **Who pays Meta?**
    - Options: (a) the client's own card in Meta (the Tech Provider model); (b) Calevate pays,
      which needs Solution Partner status and a credit line.
@@ -554,7 +521,7 @@ needed** to say WhatsApp, Meta and Facebook.
      built); (b) require a SIM mobile number.
    - **Recommend (b) first.** (a) is a later convenience.
 9. **Mark-up.** Options: (a) none, since the client pays Meta directly; (b) a per-message
-   platform fee as ThinnestAI does (10%, `whatsapp/payment-method.md`).
+   platform fee.
    **Recommend (a)** at launch.
 
 ---
@@ -570,7 +537,7 @@ needed** to say WhatsApp, Meta and Facebook.
    durations (Meta states none).
 5. Meta India INR rates in force (rate card effective 1 Jul 2026; the figures were not
    readable). Whether in-window utility became chargeable on 1 Oct 2026 (Meta's page says
-   free; ThinnestAI and our code say not after 1 Oct).
+   free; our code says not after 1 Oct).
 6. Whether Embedded Signup can be completed with Meta Business credentials and no Facebook
    account.
 7. TCCCPR/DLT non-applicability to WhatsApp at primary level (TRAI text not read).
@@ -579,6 +546,3 @@ needed** to say WhatsApp, Meta and Facebook.
 10. Whether the register step applies to Coexistence numbers.
 11. WATI's send API on WATI's own pages (only REPORTED copies were read); 360dialog's auth
     header.
-12. ThinnestAI: whether a customer workspace can connect WhatsApp without the console, and
-    the contradiction between `customers.md:233-234` ("a person you invite into it") and
-    `:238` ("Your customers have no members of their own").

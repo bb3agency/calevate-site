@@ -21,7 +21,7 @@ one, the VPS command to settle it is given.
 
 | What | Where | What it is for |
 |---|---|---|
-| `POST /…/{engine}` receiver | `apps/voice-runtime/webhook_routes.py:621` `engine_webhook` → `_receive_signed` :782 | Admit a ThinnestAI delivery, ack under 500 ms |
+| `POST /…/{engine}` receiver | `apps/voice-runtime/webhook_routes.py:621` `engine_webhook` → `_receive_signed` :782 | Admit a signed engine delivery, ack under 500 ms |
 | Signature / freshness / keying | `apps/voice-runtime/signed_intake.py` (`delivery_signature_matches`, `delivery_is_fresh`, `keyed_event`) | v2 HMAC over `<delivered-at>.<body>`, 5 min window, dedupe on body `id` |
 | Event → job routing | `signed_intake.py` `SIGNED_INTAKES` | `call.completed`/`call.analysed` → `ingest_engine_event`; `contact.opted_out` → `ingest_engine_opt_out`; `lead.captured`/`conversation.escalated` → `ingest_engine_notice`; `call.problem` → `ingest_engine_problem`; `contact.erased`/`byok.changed` → `ingest_engine_workspace_event` |
 | Fast-path dedupe (Redis) | `webhook_routes.py:437` `_fast_path_seen`, :491 `_remember_fast_path` | Skip Postgres for a body already settled |

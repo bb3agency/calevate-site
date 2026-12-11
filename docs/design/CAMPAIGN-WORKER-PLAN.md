@@ -11,15 +11,12 @@ Build it following the campaign page that already exists (main task, materials, 
 
 The research behind this plan is in rememory `5e127481`. Every file reference below comes from it.
 
-## 1. Engine facts the design rests on (ThinnestAI, docs mirror 2026-11-12)
+## 1. What the design rests on
 
-| Fact | Source | Consequence |
-| --- | --- | --- |
-| One set of instructions per engine agent (20,000 chars) | `snapshots/2026-10-07/pages/api-reference/agents/update-agent.md:426-431` | A campaign with its own script needs its own engine agent. |
-| A per-call override is 4,000 chars and replaces the built-in call rules | `calls/place-call.md:1283-1289`, `channels/voice.md:359-364` | Too small for a campaign script plus speech rules. Not used for scripts. |
-| A number is answered by at most one engine agent; the greeting belongs to the agent | `channels/phone-numbers.md:543-550, 724`; `update-phone-number.md:144, 625-627`; `voice.md:366-371` | An inbound line with its own greeting needs its own engine agent. |
-| A number can be lent to one agent to call out on | `phone-numbers.md:748-766` | A campaign agent dials by borrowing a number, even the voice agent's own. |
-| Agents per client workspace on pay-as-you-go: 2, raised on request | `docs/vendor/thinnest-relationship-2026-10-23.md:82, 101, 140-142` (VENDOR-STATED) | The founder asks ThinnestAI for a raise. We count before Start and retire a campaign's engine agent when it ends. |
+An engine agent carries one set of instructions, and a number is answered by one engine agent
+whose greeting it speaks. So a campaign with its own script, or an inbound line with its own
+greeting, gets its own engine agent (an engine holder, below), and a campaign's engine agent is
+retired when the campaign ends.
 
 ## 2. The shape
 
@@ -74,7 +71,7 @@ Every new tenant table ships with its RLS policy and a cross-tenant zero-rows te
 
 ### Phase 2: Campaign engine agents (built, D-1003)
 Hazards to fix first:
-- `thinnest._name_tag` includes the holder id. Today a second holder with the same agent id would overwrite the agent's engine agent.
+- The engine adapter's agent name tag includes the holder id. Today a second holder with the same agent id would overwrite the agent's engine agent.
 - Drift and settings repair become holder-aware: `publishing.engine_drift_for`, `engine_reconciliation:431`.
 
 Then:
@@ -96,7 +93,7 @@ Founder answers: the section is called "Inbound"; several numbers may share one 
 Build, in slices that each ship green:
 
 1. **Engine holders.**
-   - `AgentConfig.holder` (excluded from dumps) joins `thinnest._name_tag` and the fake's stable id, so a line's engine agent never overwrites its agent's own.
+   - `AgentConfig.holder` (excluded from dumps) joins the engine adapter's agent name tag and the fake's stable id, so a line's engine agent never overwrites its agent's own.
    - `engine_agent_routes.inbound_line_id` and `calls.inbound_line_id` are added.
    - Intake stamps the call's line from the route.
 2. **Lines.**

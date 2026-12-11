@@ -93,14 +93,14 @@ keys (fallback models, keywords, pronunciation, interruptible goodbye).
    a key in the console, through the outbox. `sarvam_voices.py`, `cartesia_voices.py`:
    `list_clear_voices()`, `list_studio_voices()`, `speak(*, voice_id, text, language, tuning=None)`.
 2. The door: `ACTION_ENGINES`/`LOOKUP_ENGINES` include both new engines through
-   `in_call_client(engine)`; a call on the engine being left keeps its tools; ThinnestAI-only checks run
-   only for it. A new platform tool that looks up the business's knowledge in our own store
+   `in_call_client(engine)`; a call on the engine being left keeps its tools; checks that belong to one
+   engine run only for it. A new platform tool that looks up the business's knowledge in our own store
    (`retrieval/service.get_retriever`), offered where `capabilities.knowledge_base` is False and there
    is something to search, answering in about a second with lexical fallback. Limits per engine in
    `engine/hosted_platform.py` (yours). Intake tests for `shared_secret` and for an unselected engine.
 3. Conformance: a `bolna` subject over a documented-behaviour mock (port from
    `git show 5246f1556^:packages/shared/tests/engine_conformance/conftest.py`); one line registers
-   lane B's subject. Green for fake, fake-restricted, fake-deployed, thinnest, bolna.
+   lane B's subject. Green for fake, fake-restricted, fake-deployed, bolna.
 
 ## D. The switch (`ol-d-switch`, `ol/d-switch`, db d, redis 14)
 
@@ -134,7 +134,7 @@ switching back is as easy.
    plain words, short lines, a button per problem).
 6. Outage behaviour: if the selected engine is down, existing alarms fire and the screen offers the ready
    alternative. No automatic switch.
-7. Features only ThinnestAI had (workspaces, trial line, forwarding tests, own-key workspaces, test chat)
+7. Features only the engine being left had (workspaces, trial line, forwarding tests, own-key workspaces, test chat)
    must degrade plainly on the new engines, and test chat must work on them through our own Gemini with the
    composed prompt (`engine/test_chat.py`), since owners rehearse agents there every day.
 8. Tests: switch in both directions mid-call, mid-publish, mid-campaign, with a failing new engine, and
@@ -143,7 +143,7 @@ switching back is as easy.
 ## E. Money, settings, law and guards (`ol-e-money`, `ol/e-money`, db e, redis 15)
 
 1. Rates: both new engines bill by an operator-attested minute per rung (`platform_engine_minute_prices`,
-   rate keys as for ThinnestAI's Clear and Studio), plus our Gemini tokens and Cartesia characters metered
+   rate keys per Clear and Studio rung), plus our Gemini tokens and Cartesia characters metered
    as today. Extend `PULSE_SECONDS`, `BAND_SOLD_ENGINES`, `client_rungs`, floors, own-model wiring
    (`agents/own_model.own_model_on` true for both), cost screens. Bolna: the platform fee per minute and the
    phone line rounded to minutes (`pricing/call-pricing.md`); our loop: carrier 30-second pulse, Sarvam
@@ -152,9 +152,9 @@ switching back is as easy.
    what to attest, with the vendor's published parts listed.
 2. Settings: every new field in `calevate_shared/config.py` gets its console section, label, help, applies
    rule, bounds, high-risk marking, secret probe (`GET https://api.bolna.ai/user/me`, Plivo account, Exotel
-   account, Cartesia, Sarvam), `.env.example` row and readiness check; the ThinnestAI-only readiness checks
-   stay ThinnestAI-only; `engine_intake_kek`, `webhook_base_url` and `engine_actions_base_url` are needed by
-   all three. Copy that says "ThinnestAI" for a shared knob becomes neutral.
+   account, Cartesia, Sarvam), `.env.example` row and readiness check; readiness checks specific to the engine
+   being left stay scoped to it; `engine_intake_kek`, `webhook_base_url` and `engine_actions_base_url` are needed by
+   all three. Copy that names one vendor for a shared knob becomes neutral.
 3. Migrations you need: `platform_voice_catalog.provider` admits `sarvam`; cost-attestation subjects.
    Use revision ids of your own on head `d1f8a3c6e2b9`; the integrator linearises them.
 4. Law: subprocessors, DPA and privacy drafts naming Bolna, Plivo, Exotel, Sarvam as hearing and voice,

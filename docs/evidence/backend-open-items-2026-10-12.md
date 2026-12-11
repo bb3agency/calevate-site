@@ -32,7 +32,7 @@ withdrawn-route rule, so it is a decision, not a fix.
 
 ## 2. A late-billed minute uses the agent's current rate key
 
-**Where.** `apps/api/billing/engine_minutes.py`, the minute cost for a ThinnestAI call. It
+**Where.** `apps/api/billing/engine_minutes.py`, the minute cost for an engine call. It
 reads `engine_agent_routes.engine_rate_key` through a join on the agent
 (`ORDER BY r.active DESC, r.updated_at DESC LIMIT 1`), not a key recorded on the call.
 

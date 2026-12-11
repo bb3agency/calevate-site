@@ -1,12 +1,12 @@
 # Textbook Telugu in agent replies: what instructions can do, and the word-swap approach
 
 21 Oct 2026. Measurements by the founder on production; research from public docs and papers.
-Follows `telugu-register-chat-eval-plan-2026-10-20.md` (D-837).
+Follows D-837.
 
 ## 1. What we measured
 
 `scripts/register_eval` on production: our real composed prompt for a reference retail shop,
-ThinnestAI's speaking rules after it (`scripts/fixtures/vendor/thinnest-speaking-rules-2026-10-18.txt`),
+the hosted engine's own speaking rules after it (that engine was retired by D-1124),
 `gemini-3.1-flash-lite` on our Google key, Telugu, 5 runs per caller line, 100 replies per
 version, scored by `agents/turn_checks` (`formal_words` is a reply holding at least one word
 from `spoken_style.json`'s Telugu list).
@@ -47,8 +47,7 @@ reading (10-11 Oct 2026, older prompt and model) was about 45% of agent turns.
   list the English loanwords people use, write in the native script, add everyday fillers:
   [Bolti](https://bolti.co.in/blog/multilingual-voice-ai-india),
   [Mirai Minds](https://docs.miraiminds.co/v2/prompting-guide),
-  [Bolna](https://www.bolna.ai/docs/guides/writing-prompts-in-non-english-languages),
-  ThinnestAI's own [Hindi guide](https://www.thinnest.ai/blog/build-hindi-voice-ai-agent).
+  [Bolna](https://www.bolna.ai/docs/guides/writing-prompts-in-non-english-languages).
   No vendor publishes how often its agents still use formal words.
 - **The models lean formal by construction.** LLM code-switched output is "stylistically more
   refined than real informal usage" ([arXiv 2601.07153](https://arxiv.org/pdf/2601.07153));
@@ -67,7 +66,6 @@ reading (10-11 Oct 2026, older prompt and model) was about 45% of agent turns.
 | ElevenLabs Agents | pronunciation dictionary alias tags "substitute spellings or phrases" ([docs](https://elevenlabs.io/docs/eleven-agents/customization/voice/pronunciation-dictionary)) |
 | Smallest.ai, Voice.ai | dictionaries with text-replacement rules ([Smallest](https://atoms-docs.smallest.ai/deep-dive/voice-config/pronunciation-dictionaries), [Voice.ai](https://voice.ai/guides/text-to-speech/pronunciation-dictionaries.md)) |
 | Retell | English agents only ([docs](https://docs.retellai.com/build/add-pronunciation)) |
-| ThinnestAI | none found in its docs; Cartesia's `pronunciation_dict_id` is not passed (our question of 10 Oct 2026, unanswered) |
 
 Evidence class: VENDOR-PUBLISHED docs, read 21 Oct 2026.
 
@@ -75,21 +73,15 @@ Evidence class: VENDOR-PUBLISHED docs, read 21 Oct 2026.
 
 A deterministic word swap applied to the agent's text before it is spoken:
 మరియు → ఇంకా (or dropped), వివరాలు → details, and any further pair the measurements show the
-prompt cannot hold. Three places it could live, in order of preference:
+prompt cannot hold. Two places it could live, in order of preference:
 
-1. **ThinnestAI text-replacement rules on an agent.** A per-agent or per-workspace list applied
-   before TTS, on every voice band (Clear and Studio). Nothing on our side but sending the list
-   from `spoken_style.json`. Needs ThinnestAI to build it; to be asked in the next email.
+1. **A text transformer on our own loop's TTS service.** Pipecat's `add_text_transformer()`
+   (table above) applies a list from `spoken_style.json` before TTS, on every voice band. Adding
+   it reverses the founder's 11 Oct ("not now") and 19 Oct 2026 (prompt approach only)
+   decisions, so it is the founder's call.
 2. **Cartesia pronunciation dictionary.** Cartesia applies a dictionary as search-and-replace
    on the transcript before synthesis, per request (`pronunciation_dict_id`). Studio only;
-   Telugu is not stated in Cartesia's docs (test in play.cartesia.ai first); needs ThinnestAI
-   to pass the id.
-3. **Our own word-swap service on the model leg.** ThinnestAI's BYOK takes any
-   OpenAI-compatible URL; a small streaming service of ours would forward to Gemini and replace
-   the words in the reply stream. Guarantees the listed words go to zero on every voice band.
-   Costs a new deployable (a decision-log entry, `docs/ROADMAP.md` §6), a hop on every model
-   turn (latency UNMEASURED), and a new way for calls to fail. Reverses the founder's 11 Oct
-   ("not now") and 19 Oct 2026 (prompt approach only) decisions, so it is the founder's call.
+   Telugu is not stated in Cartesia's docs (test in play.cartesia.ai first).
 
 Still worth measuring alongside: the same `register_eval` on a larger Gemini model (about ₹7 at
 n=100), to separate what model size explains from what only a swap can fix.

@@ -21,7 +21,7 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=600]
-        # The vendor mirror's single-file corpus (llms-full.txt, ~3.4 MB) is evidence that
-        # must be committed byte-exact; see thinnest-findings/mirror/README.md.
-        exclude: ^thinnest-findings/mirror/
+        # The vendor mirror's single-file corpus (llms-full.txt, ~1.3 MB) is evidence that
+        # must be committed byte-exact (hash-pinned in bolna-findings/mirror/MANIFEST.json).
+        exclude: ^bolna-findings/mirror/
       - id: detect-private-key

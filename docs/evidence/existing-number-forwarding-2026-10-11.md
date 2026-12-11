@@ -24,9 +24,7 @@ Porting is not available, so forwarding is the only route.
 - **Fixed-line portability does not exist in India yet.** TRAI recommended a numbering scheme
   that would enable it (PR 09/2025, Feb 2025); no source found says DoT has implemented it.
   Web, secondary.
-- **ThinnestAI "bring your number"** imports only numbers held on our own Plivo, Vobiz,
-  Twilio or Telnyx account (`docs/evidence/thinnest-ai-evaluation.md`, phone-numbers row).
-  A SIM or a landline cannot be imported. VERIFIED-VENDOR-DOCS.
+- A SIM or a landline cannot be imported into a calling platform.
 
 Forwarding is the clinic's carrier feature, set on the clinic's own phone. It needs no code
 on our side.
@@ -56,8 +54,8 @@ told to dial codes daily (section 9 on why the conditional forwards survive an a
 
 **Cost to the client:** the forwarded leg is billed by the client's carrier as an outgoing call
 from the client's plan. UNKNOWN whether Indian unlimited plans cover it; no source states the
-charge. On our side, the forwarded call is billed by ThinnestAI as a normal inbound minute on
-the Calevate number.
+charge. On our side, the forwarded call is billed as a normal inbound minute on the Calevate
+number.
 
 ## 3. What still works on the existing number
 
@@ -79,14 +77,13 @@ the caller to staff. The number never becomes unusable.
 - **A plain single landline** normally carries one call at a time. Whether the exchange
   forwards several callers at once is UNKNOWN. A multi-line system (EPABX or PRI) forwards
   each line.
-- **On our side, one agent handles parallel calls.** The ceiling is ThinnestAI's concurrency
-  limit: 10 on Pro, raised free on request (VENDOR-STATED, Ashutosh's email of 11 Oct 2026).
+- **On our side, one agent handles parallel calls.** The ceiling is the engine's concurrency
+  limit.
 
 ## 5. Handing a caller to a person: never back to the same number
 
 If the existing number forwards to Calevate, a hand-off to that same number is forwarded
-straight back to the AI: a loop. ThinnestAI refuses loops it can see inside its own system
-(`forward_loop`); a loop created by the client's carrier is outside its view.
+straight back to the AI: a loop. A loop created by the client's carrier is outside our view.
 "No answer" and "busy" forwarding loop the same way, because the staff line is busy or
 unanswered at the moment of the hand-off.
 
@@ -94,8 +91,7 @@ The working pattern is the one competitors use:
 1. Existing number → forward → Calevate number → agent answers.
 2. The agent books, answers from knowledge and takes messages.
 3. When it needs a person, it hands off to a **separate staff phone** with no forwarding.
-   ThinnestAI's `handOver {mode: call}` works on numbers rented from ThinnestAI
-   (THINNEST-INTEGRATION §2, D-690). The destination is fixed at publish.
+   The destination is fixed at publish.
 4. If staff do not answer, the agent records the request for a call-back (already built).
 
 ### What competitors do (web, secondary)
@@ -120,8 +116,7 @@ No source found addresses the loop case directly.
 - **SIM gateways.** Routing AI calls through the clinic's SIM in a gateway ("SIM box") is
   treated as illegal and is regularly prosecuted. Web, secondary (news of police raids); the
   exact licence clause was not found.
-- **ThinnestAI.** An outbound call's `from` must be one of the agent's own numbers, rented or
-  lent (OPERATIONS T-row on the trial number, `calls/place-call`). VERIFIED-VENDOR-DOCS.
+- An outbound call's caller number must be one of the agent's own numbers.
 
 So the AI calls from the client's Calevate number. Ways to make it read as the clinic:
 1. Call-backs to the Calevate number reach the same agent (already true).
@@ -134,7 +129,7 @@ So the AI calls from the client's Calevate number. Ways to make it read as the c
 4. **Truecaller for Business** shows a verified name and logo today. It is paid, on the
    client's side.
 5. **Airtel Business Name Display** works only on Airtel enterprise numbers, so it does not
-   apply to ThinnestAI numbers.
+   apply to numbers rented through a calling platform.
 6. The clinic tells patients to save the reminder number, for example in a message sent at
    booking.
 
@@ -144,8 +139,7 @@ Staff calling by hand keep using the existing number. Nothing new needs to be bo
 
 1. **Which caller number the agent sees on a forwarded call:** the patient's, or the clinic's
    own. If it is the clinic's, every lead gets the clinic's number as the patient's, and every
-   call-back rings the clinic. UNKNOWN. It is item 21 of the 10 Oct ThinnestAI email; ThinnestAI
-   offered test calls on Airtel, Jio, Vi and BSNL. A quick self-test: forward a SIM to a
+   call-back rings the clinic. UNKNOWN. A quick self-test: forward a SIM to a
    Calevate number, ring it from another phone, read the call record.
 2. **Which number the staff phone shows on a hand-off.** UNKNOWN.
 3. **How many simultaneous forwards each carrier allows** (section 4). UNKNOWN.

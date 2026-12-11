@@ -64,7 +64,7 @@ competitor for chat, but not for voice.
   - One guide says Meta Business Agent payments are "only for select businesses in India and Brazil" (from WhatsApp Help Center, not verified). — [SleekFlow](https://phrase-marketing.sleekflow.io/blog/whatsapp-pay-india)
 
 ### Inferences
-- A WhatsApp voice channel is now practical. Because inbound calls are free to the business, adding a "Call us on WhatsApp" button plus a SIP bridge into the voice engine gives clients a free inbound line with no telecom numbering, DLT or spam-tag exposure. Whether ThinnestAI accepts SIP from Meta is not established here.
+- A WhatsApp voice channel is now practical. Because inbound calls are free to the business, adding a "Call us on WhatsApp" button plus a SIP bridge into the voice engine gives clients a free inbound line with no telecom numbering, DLT or spam-tag exposure. Whether our telephony accepts SIP from Meta is not established here.
 - Business-initiated WhatsApp calls depend on the user's opt-in permission and on pickup health, so they suit warm follow-ups rather than cold outbound.
 - The 1 Oct 2026 service-message charge raises the running cost of a WhatsApp inbox. Each number's 1,000 free messages per month makes this small for SMBs. The 2,000-recipient tier needed for calling may exclude brand-new numbers.
 - Meta Business Agent is first-party chat AI inside WhatsApp at about 4–5 cents per message. A text-only "AI on WhatsApp" proposition now competes with Meta itself. Voice plus CRM extraction is the differentiator.
@@ -201,7 +201,7 @@ enter and leave the PSTN through licensed operators. Primary DoT text on SIP tru
 
 ### Inferences
 - An SMB's outbound promotional AI calls (campaigns) belong on 140-series numbers, and service follow-ups to existing customers may qualify for 1600 numbers if those become available to non-BFSI entities. The fact that 1600 calls cannot be tagged or blocked is a strong answer-rate lever. Whether SMBs outside BFSI can obtain 1600 numbers is not established.
-- Calevate's ThinnestAI-hosted numbers sit under ThinnestAI's licensing. Which number classes (10-digit, 140, 1600) ThinnestAI can provision is a vendor question, not answered here.
+- Calevate's numbers sit under the carrier's licensing. Which number classes (10-digit, 140, 1600) the carrier can provision is a vendor question, not answered here.
 
 ### Gaps
 - Whether 1600 numbers are available to non-BFSI SMBs, and how: UNKNOWN.

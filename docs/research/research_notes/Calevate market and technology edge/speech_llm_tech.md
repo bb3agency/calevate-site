@@ -89,7 +89,6 @@ The only independent multi-system Telugu comparison found is IISc's SraVaani pap
 - No independent Telugu code-mix (Tenglish) benchmark found.
 - No 8 kHz/μ-law telephony Telugu evaluation found.
 - OpenAI transcribe pricing not read (403).
-- ThinnestAI's own STT model and accuracy are UNKNOWN from public sources.
 
 ## 2. TTS: Telugu naturalness, latency, price, cloning
 
@@ -219,7 +218,7 @@ Gemini Live models are priced per minute and are cheap: about $0.005/min audio i
 - **OpenAI GPT Realtime 2 / 1.5:** named in third-party comparisons ([mindstudio](https://www.mindstudio.ai/blog/openai-gpt-realtime-2-vs-google-gemini-tts)). Pricing was not read (403).
 
 ### Inferences
-At about $0.0115/min for 50/50 talk (≈ ₹1.1), Gemini Live is cheaper than the cascaded stack with Cartesia. Adopting it would mean bypassing ThinnestAI's STT/TTS cascade, which conflicts with the current engine architecture (D-678..). Telugu voice quality and function-calling reliability are UNKNOWN.
+At about $0.0115/min for 50/50 talk (≈ ₹1.1), Gemini Live is cheaper than the cascaded stack with Cartesia. Adopting it would mean replacing the cascaded STT/LLM/TTS loop the engine runs. Telugu voice quality and function-calling reliability are UNKNOWN.
 
 ### Gaps
 - No independent Telugu S2S evaluation.
@@ -245,7 +244,6 @@ Semantic turn detectors officially cover Hindi only among Indic languages. Telug
 ### Gaps
 - No Telugu semantic turn detector found.
 - Krisp, backchannel, voicemail/IVR detection and 8 kHz codec effects were not researched within this budget.
-- ThinnestAI's own turn-taking implementation is UNKNOWN from public sources.
 
 ## 6. End-to-end latency budget and Indian regions; cost floor
 
@@ -270,7 +268,6 @@ Illustrative floor using the assumptions above:
 | **Total (excluding telephony and engine fees)** | | **≈ ₹1.24** |
 
 - Swapping Cartesia in for Bulbul V4 Flash adds about ₹3.1/min.
-- Calevate's ThinnestAI band rates (₹1.00–2.50/min, repo-internal, VENDOR-PUBLISHED per CLAUDE.md) bundle telephony. They are not directly comparable.
 
 ### Gaps
 - No independent India PSTN mouth-to-ear measurement.

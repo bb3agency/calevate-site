@@ -15,10 +15,10 @@ Read-only analysis. Nothing in the code was changed.
   are cited at each point. Decision IDs come from rememory. A decision memory is a claim
   about the past, so it is used only where the code agrees with it or where it is labelled.
 - **Labels used below:** CODE (read in this tree), FIRST-HAND (the 28 Nov LOG),
-  VENDOR-PUBLISHED (Outpero's pages), VENDOR-STATED (ThinnestAI by email, relayed),
+  VENDOR-PUBLISHED (Outpero's pages), VENDOR-STATED (a vendor by email, relayed),
   DECISION (a founder decision row, value not read from production), UNKNOWN.
 - **What was not verified:** the production `platform_config` values, in particular the
-  attested number price, the console `thinnest_max_concurrent_calls`, and the trial
+  attested number price, the console concurrent-call ceiling, and the trial
   settings in force. Wherever these appear they are marked UNKNOWN or DECISION.
 
 ---
@@ -76,13 +76,12 @@ live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx
 - Effort: S (half a day).
 
 **P-2 (RECOMMENDATION). Keep ₹4.50 and ₹6.00. Do not cut to match the ₹3.5 "custom" tier.**
-- The Clear floor in memory 204797e4 is ₹3.0708: a ₹3.00/min Studio band (VENDOR-STATED,
-  ThinnestAI email of 7 Oct 2026) plus the 2.36% top-up fee (D-754). That leaves 31.8% before
-  fixed costs at ₹4.50.
-- A matching ₹3.50 would leave 12.3% ((3.50 − 3.0708) / 3.50), below `card_refusals`' 20%
-  warning line (`credit_packs.py:205`).
-- The vendor rate's recheck date has passed (memory 66aaedec, recheck 22 Nov). Re-read it
-  before any price change.
+- The Clear floor in memory 204797e4 was ₹3.0708, built on the engine of the time
+  (ThinnestAI, since retired, D-1124): a ₹3.00/min band plus the 2.36% top-up fee (D-754).
+  That left 31.8% before fixed costs at ₹4.50, and a matching ₹3.50 would have left 12.3%,
+  below `card_refusals`' 20% warning line (`credit_packs.py:205`).
+- That floor no longer applies; re-derive it from the current engine's attested rates before
+  any price change.
 - If a volume rung is wanted, the founder's own D-728 condition (Studio towards ₹5 only once
   volume fills a Cartesia plan) is the honest trigger. Today nothing qualifies.
 
@@ -115,7 +114,7 @@ live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx
 - Acceptance:
   - the Phone number screen offers "Add a line (up to 4)";
   - the raise applies through `sync_engine_call_lines` and is read back;
-  - a pool at 80% of `thinnest_max_concurrent_calls` refuses the self-serve raise with a
+  - a pool at 80% of the platform's concurrent-call ceiling refuses the self-serve raise with a
     plain sentence.
 - Effort: M.
 
@@ -207,7 +206,7 @@ Move: none in product. Marketing should say it plainly (G-2).
 
 | | Outpero | Calevate | Verdict |
 |---|---|---|---|
-| Memory | "Smart follow-ups", one switch that both remembers callers and books call-backs. A "Remembered callers" table per employee, cleared there | Per-agent `caller_memory_enabled` drives ThinnestAI `pastConversations` recap or fresh. It needs the owner's accepted statement (version 3, D-971; `MEMORY_ON_SQL`, D-900) and refuses sensitive-data accounts. Our own store was removed (D-973) | PARITY on ability. **WEAKER** on visibility: we have no "who is remembered" table, because the memory lives in the engine |
+| Memory | "Smart follow-ups", one switch that both remembers callers and books call-backs. A "Remembered callers" table per employee, cleared there | Per-agent `caller_memory_enabled` switches caller memory on or off. It needs the owner's accepted statement (version 3, D-971; `MEMORY_ON_SQL`, D-900) and refuses sensitive-data accounts. Our own store was removed (D-973) | PARITY on ability. **WEAKER** on visibility: we have no "who is remembered" table, because the memory lives in the engine |
 | Known defect | – | Recap on a placed call resumed the last call and asserted its outcome ("we installed the app"), memory 45ac22b9. A founder decision on (a), (b) or (c) is pending | Open |
 | Call-back at a time asked | Auto-reschedule, off by default | `CALL_BACK_TIME_RULE` when `callbacks_offered` (D-969); `callbacks/` module | PARITY |
 | Missed-caller call-back | On by default, once, inside hours, never DNC | `missed_call_callback` starter (`follow_ups/starters.py`), not on by default | PARITY on ability. Theirs is on by default |

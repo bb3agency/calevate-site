@@ -18,7 +18,7 @@ takes the caller's state as given.
 | ZWNJ after a virama asks the renderer to stop the conjunct, leaving a visible virama; how a shaper treats it differs by engine | en.wikipedia.org/wiki/Zero-width_non-joiner; HarfBuzz commit "Disable automatic ZWNJ handling for Indic features" | 3P |
 | A Telugu loanword corpus standardised loanword spelling but says morpheme joining "is expected to vary" | catalog.ldc.upenn.edu/docs/LDC2018S16/LSP_303_final.pdf (search snippet) | 3P, not read in full |
 | Standard Hindi writes a case marker apart from a noun and joined to a pronoun ("कारक चिह्न सभी प्रकार के संज्ञा शब्दों में प्रातिपदिक से पृथक् लिखे जाएँ") | Central Hindi Directorate rule as reproduced at bharatdiscovery.org/india/वर्तनी_(हिंदी); the Directorate's own PDF (chd.education.gov.in, devanagarilipiandhindivartanikamankikaran.pdf) is over 10 MB and was not read | REPORTED (secondary copy of a primary rule) |
-| How Cartesia or ThinnestAI read U+200C | No Cartesia or ThinnestAI page mentions it | UNKNOWN |
+| How Cartesia or the engine read U+200C | No Cartesia or engine page mentions it | UNKNOWN |
 | Ask a question before relying on its answer: "Don't ask the user a question if you're not prepared to handle their answer"; "Prompt the user with only a single question at a time" | developers.google.com/assistant/conversation-design/questions | VVD (Google's guide) |
 | Conversation rests on the cooperative principle; the maxim of Quality is "the truth of what we say" | developers.google.com/assistant/conversation-design/learn-about-conversation | VVD |
 | "Use what your customer has already said in the conversation at hand" | developer.amazon.com/en-US/alexa/alexa-haus/design-principles/be-natural (search snippet) | 3P, snippet only |
@@ -56,7 +56,7 @@ founder-approved data (AUDIT.md §4: "సిక్స్ కి" in `spoken_styl
 written-form rule has no Telugu example (`written_form` is "").
 
 **(a)'s stray "a"** is UNVERIFIED. Our code adds no Latin letter to a spoken line:
-`engine/thinnest.parse_transcript` stores ThinnestAI's text stripped and unprefixed. Since
+the engine adapter stores the engine's transcript text stripped and unprefixed. Since
 d904f2acf, `script_assist.language_problems` refuses a Latin word in every spoken field that
 a writer produces, but a line written before that is not re-checked. Two causes remain open:
 
@@ -133,8 +133,8 @@ How to read the results:
    readiness card never checked an owner's existing lines, and no practice check looked for
    English letters inside a Telugu reply (`turn_checks._foreign_letter` checks other Indian
    and non-Indian scripts, not Latin).
-4. **The same reaction every turn.** `thinnest_call_instructions` is on in production (founder,
-   9 Nov 2026), so the engine's default call rules are not read. The causes are ours:
+4. **The same reaction every turn.** Our own call rules replaced the engine's default call
+   rules in production (founder, 9 Nov 2026). The causes are ours:
    - every te-IN prompt says "Fillers, lightly: సరే అండి, హా, అవునా, కదా"
      (`spoken_style.register_guidance`, `spoken_style.json:603`, `PROMPT_FILLERS = 4`), and
      the first filler named is the repeated opener;
@@ -143,10 +143,9 @@ How to read the results:
      Pip-written step lines open alike, which 3c's `line_opens_*` answers;
    - "never the same way twice" can be read as "not twice in a row".
 
-   ThinnestAI's always-added speaking rules (about 1,876 characters, D-850) are not shared,
-   so whether they ask for an acknowledgement is UNKNOWN.
-5. **Long turns.** HOW TO SPEAK already says "one or two short sentences, then wait", and
-   ThinnestAI's guide says "Two sentences is plenty" (`how-your-agent-sounds.md:59-72`).
+   The hosted engine's always-added speaking rules (D-850; that engine was retired by D-1124)
+   were not shared, so whether they asked for an acknowledgement is UNKNOWN.
+5. **Long turns.** HOW TO SPEAK already says "one or two short sentences, then wait".
    - Turn 4 was long because step 1 bundled a greeting, an introduction, why and a question
      (cause 1).
    - Turn 10 was long because of the spelled address (cause 2).

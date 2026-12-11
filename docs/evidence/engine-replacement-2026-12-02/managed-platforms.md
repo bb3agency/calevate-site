@@ -1,8 +1,8 @@
 # Engine replacement: managed voice-agent platforms (research, 2 Dec 2026)
 
-**Trigger.** ThinnestAI shuts down on 31 Dec 2026, per its dashboard banner on 2 Dec 2026 (founder-relayed). Sign-ups, subscriptions, renewals and top-ups have already stopped.
+**Trigger.** The engine of the time, ThinnestAI, announced on 2 Dec 2026 that it would shut down on 31 Dec 2026 (dashboard banner, founder-relayed); it was retired by D-1124.
 
-**Scope.** This covers managed platforms that could replace ThinnestAI before 31 Dec. Vobiz is excluded (D-950). The research was done on 2 Dec 2026, and every source was read that day unless a row says otherwise.
+**Scope.** This covers managed platforms that could replace that engine before 31 Dec. Vobiz is excluded (D-950). The research was done on 2 Dec 2026, and every source was read that day unless a row says otherwise.
 
 **Evidence classes** (hard rule 11):
 - **VERIFIED-VENDOR-DOCS**: read on the vendor's own page.
@@ -11,7 +11,7 @@
 
 **FX.** USD figures are converted at ₹95/$. That is the repo's D-768 planning rate, not a market rate, so re-convert before any money decision. All figures exclude GST.
 
-**What we are matching.** ThinnestAI's attested costs were:
+**What we are matching.** The outgoing engine's attested costs were:
 - Clear: ₹2.00/min (Premium band) to ₹2.50/min (Studio band), covering STT, telephony and the vendor's voice.
 - Studio: ₹1.00/min flat, using our own Cartesia and Gemini keys.
 
@@ -52,7 +52,7 @@ The price column shows the vendor's per-minute rate plus Plivo India telephony. 
 | — | Vapi | $0.05 plus pass-through | — | **Not supported for Indian numbers** (Plivo doc) | — | — | — | — | Excluded |
 | — | Gnani.ai (Inya), Synthflow, Bland, Ozonetel, Knowlarity, Tata Smartflo | No public per-minute price (Gnani, Synthflow, Ozonetel listed "quote only" in the dataset). Bland $0.11 to $0.14 plus a $499/month platform fee (REPORTED) | UNVERIFIED | Ozonetel and Smartflo are telephony; Bland and Synthflow are US-first | UNVERIFIED | UNVERIFIED | UNVERIFIED | — | Not viable in 4 weeks without a sales cycle |
 
-None of these matches ThinnestAI's ₹1.00/min Studio rate except Bolna's BYOK path. That path is reported at a $0.02 platform fee plus telephony, and the fee is **REPORTED**, so get it confirmed in writing. On a like-for-like Clear basis (vendor STT, vendor voice, telephony), Sarvam (≈₹3.88) and Plivo AI Agents (≈₹3.38) are the cheapest verified all-in managed options. Both are roughly 1.5 to 2 times ThinnestAI.
+None of these matches the outgoing engine's ₹1.00/min Studio rate except Bolna's BYOK path. That path is reported at a $0.02 platform fee plus telephony, and the fee is **REPORTED**, so get it confirmed in writing. On a like-for-like Clear basis (vendor STT, vendor voice, telephony), Sarvam (≈₹3.88) and Plivo AI Agents (≈₹3.38) are the cheapest verified all-in managed options. Both are roughly 1.5 to 2 times the outgoing engine.
 
 ## 2. Evidence by vendor
 
@@ -167,7 +167,7 @@ Under this weighting, keeping the Clear/Studio BYOK model is a preference, not a
 - that client's KYC on its own sub-account;
 - the agent platform reached over BYO Plivo or SIP.
 
-This replaces ThinnestAI's "numbers in the client's business name" with a documented reseller flow. It satisfies TRAI anchoring on the carrier side. Because we are not live, we can build it this way from day one, and any future engine change then only re-points SIP. Exotel is the alternative carrier: profitable FY25 (REPORTED), but no public price.
+This gives "numbers in the client's business name" a documented reseller flow. It satisfies TRAI anchoring on the carrier side. Because we are not live, we can build it this way from day one, and any future engine change then only re-points SIP. Exotel is the alternative carrier: profitable FY25 (REPORTED), but no public price.
 
 ### 1. Bolna: the closest feature match to what Calevate is built against
 - **Why:**
@@ -178,7 +178,7 @@ This replaces ThinnestAI's "numbers in the client's business name" with a docume
   - Price: ₹3.83 to ₹5.52 bundled; enterprise "as low as ₹1.5"; BYOK reported at a $0.02 platform fee plus telephony.
 - **Risks:**
   - **Seed stage** ($6.3M, Jan 2026): the "burned twice" risk is real.
-  - Webhooks and tool calls are **unsigned** (IP allowlist only), which is a step down from ThinnestAI's v2 HMAC. Our voice-runtime `signed_intake.py` would need an IP-allowlist mode plus payload-as-hint with poller as truth (TRD §5 already describes this pattern for unsigned engines).
+  - Webhooks and tool calls are **unsigned** (IP allowlist only), which is a step down from a signed (HMAC) intake. Our voice-runtime `signed_intake.py` would need an IP-allowlist mode plus payload-as-hint with poller as truth (TRD §5 already describes this pattern for unsigned engines).
   - Sub-accounts and India residency are Enterprise-only.
   - Numbers are not isolated per sub-account.
   - **BYO keys force US routing**, so TRAI and residency need an answer.

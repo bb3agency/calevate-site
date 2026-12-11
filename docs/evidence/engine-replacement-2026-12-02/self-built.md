@@ -1,9 +1,10 @@
 # Engine replacement, option B: run the call loop ourselves (2 Dec 2026)
 
-ThinnestAI shuts down on 31 Dec 2026, so this file costs out running the call loop ourselves.
-**Figures to beat:** Clear costs ₹2.00 (Premium band) to ₹2.50 (Studio band) per minute for
-STT, telephony and voice. Studio, where we bring our own keys, costs ₹1.00 per minute plus
-Cartesia's charge. Our Gemini is billed on top of both.
+Written when the engine of the time, ThinnestAI (since retired, D-1124), was closing on 31 Dec
+2026; this file costs out running the call loop ourselves, which D-1125 chose.
+**Figures to beat (the outgoing engine's rates):** Clear ₹2.00 to ₹2.50 per minute for STT,
+telephony and voice; Studio, on our own keys, ₹1.00 per minute plus Cartesia's charge. Our
+Gemini was billed on top of both.
 
 **Evidence classes.**
 - VENDOR-PUBLISHED: a vendor page read in this session, with its URL and the read date, 2 Dec 2026.
@@ -31,8 +32,8 @@ Plivo account can hold numbers KYC-ed in each client's own business name, throug
 sub-accounts or compliance applications, is **UNVERIFIED** and is the first question for
 Plivo. If it cannot, D-693's "numbers in their own business name" lapses until it is solved.
 
-**Carrying ThinnestAI numbers across.** Whether ThinnestAI's numbers can be ported to Plivo
-is UNKNOWN. That is a question for ThinnestAI and Plivo.
+**Carrying the outgoing engine's numbers across.** Whether they could be ported to Plivo was
+UNKNOWN.
 
 ## 2. STT (streaming, Telugu)
 
@@ -118,7 +119,7 @@ Telugu, so the end of a turn is silence-based. Sarvam's guide shows 1.31 s from 
 to end of turn at 500 ms silence, and that is before LLM and TTS. A realistic first-audio
 budget is 1.3 s (turn) + 0.3–0.6 s (flash-lite) + 0.25 s (Bulbul) ≈ **1.9–2.2 s** (ESTIMATE).
 - Lowering `silence_duration_ms` trades that time against cutting callers off.
-- ThinnestAI's current latency is not on file here (UNVERIFIED), so no comparison is claimed.
+- The outgoing engine's latency is not on file here (UNVERIFIED), so no comparison is claimed.
 
 **Bulbul vs Cartesia.** Bulbul states under 250 ms; Cartesia publishes no figure.
 
@@ -144,11 +145,11 @@ Read with `git show`/`ls-tree`; the working tree was never checked out.
 - **Live traffic.** Commit `eff2d79f2` (21 Sep 2026) says "nothing is deployed", and no production call on this loop is recorded.
 
 **What it would take on today's base** (2,088 commits later):
-- `EngineName` is `Literal["fake","thinnest"]` (`packages/shared/src/calevate_shared/config.py:214`). `pipecat` has to be re-added, plus its settings, which are listed in `RETIRED_ENV_KEYS` as "D-763".
+- `EngineName` did not include `pipecat` (`packages/shared/src/calevate_shared/config.py:214`). `pipecat` has to be re-added, plus its settings, which are listed in `RETIRED_ENV_KEYS` as "D-763".
 - Tables `pipecat_agents`, `agent_config_attestations` and `pipecat_kb_objects` still exist (`apps/api/db/registry.py`).
 - Migration `b5e1d7c3a906` (D-950) **dropped** `calls.carrier`, the carrier recording columns and `phone_numbers.carrier_binding_id`. A Plivo leg needs a new forward migration rather than a revert.
 - The adapter must pass `packages/shared/tests/engine_conformance/contract_test.py` (3,169 lines, 67 tests).
-- Since the tag, these were built ThinnestAI-shaped and need a pipecat path:
+- Since the tag, these were built for the outgoing engine and need a pipecat path:
   - D-971 opening notices in the agent's own line, plus `join_first_words`;
   - company training (D-995);
   - Clear/Studio rates in `billing/rates.py` (engine-aware floors);
@@ -170,7 +171,7 @@ Read with `git show`/`ls-tree`; the working tree was never checked out.
 **External gates, outside our control:**
 - Plivo KYC approval for Calevate.
 - An answer on per-client-name numbers.
-- Number porting from ThinnestAI.
+- Number porting from the outgoing engine.
 - A Sarvam or Deepgram account at production concurrency.
 - Cartesia Scale for more than 15 simultaneous TTS streams.
 
@@ -178,7 +179,7 @@ Read with `git show`/`ls-tree`; the working tree was never checked out.
 
 Founder update, relayed by the coordinator on 2 Dec 2026: "we are not live yet so it is okay
 to restructure everything". The fair comparison is therefore a clean engine layer, not a
-restore that bends around ThinnestAI-shaped code. No client numbers, calls or ledgers have
+restore that bends around code shaped for the outgoing engine. No client numbers, calls or ledgers have
 to be carried across, which also removes the porting question in §1 for anyone not yet
 onboarded.
 
@@ -196,12 +197,12 @@ onboarded.
    - `selfhosted.py`, the VoiceEngine adapter (publish = store a versioned config; `get_agent` answers from the worker's attestation of the prompt hash);
    - `plivo.py`, the only module that knows Plivo: numbers, dial, hang-up, transfer, signature check;
    - `speech.py`, the vendor ids and credentials.
-   - Delete the ThinnestAI customer-workspace layer (D-693 `tenancy/engine_workspace`, `thinnest_*` modules, BYOK `byok` states, voice-band settings). Per-client isolation becomes ours: RLS plus a per-tenant Plivo sub-account or application. Whether Plivo supports per-subaccount KYC is UNVERIFIED.
+   - Delete the outgoing engine's customer-workspace layer (D-693 `tenancy/engine_workspace`, its adapter modules, BYOK `byok` states, voice-band settings). Per-client isolation becomes ours: RLS plus a per-tenant Plivo sub-account or application. Whether Plivo supports per-subaccount KYC is UNVERIFIED.
 3. **Clear / Studio become our own two voice choices.**
    - Clear is Bulbul V4 Flash; Studio is Cartesia.
    - Each leg is metered per call as `usage_events` rows: telephony_s, stt_s, tts_chars, llm_ktok.
    - Each row carries an attested `unit_cost_paid` (hard rule 7).
-   - This replaces the engine-minute band pricing and wallet-fee machinery built for ThinnestAI.
+   - This replaces the engine-minute band pricing and wallet-fee machinery built for the outgoing engine.
 4. **Turn-taking and barge-in.**
    - Sarvam server VAD drives `ExternalUserTurnStart/StopStrategy`.
    - Silence threshold and minimum speech are per-agent console settings, not constants.
@@ -219,11 +220,11 @@ onboarded.
 7. **Conformance.**
    - Rewrite `engine_conformance` around the new adapter.
    - Keep the clauses that test our guarantees: prompt attestation, refusal on an unstated voice, notices, DNC.
-   - Drop the clauses that only defended ThinnestAI's behaviour.
+   - Drop the clauses that only defended the outgoing engine's behaviour.
 
 **Effort for the clean build (ESTIMATE):** about 16–24 engineer-days serial, or 9–12
 calendar days in lanes. The tag's worker is used as a parts bin (pipeline, knowledge, meter,
-call tools) rather than restored wholesale. Deleting the ThinnestAI layer takes about 2–3 of
+call tools) rather than restored wholesale. Deleting the outgoing engine's layer takes about 2–3 of
 those days but removes the two-shape problem in §7. Saved against §7:
 - no forward-migration gymnastics; one clean migration chain is enough;
 - no engine-aware floors in `billing/rates.py`.

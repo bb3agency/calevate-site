@@ -417,7 +417,7 @@ to get it. "Waiting for you" = call-backs and messages the caller left for the o
 Acceptance: the switch reads back the follow-up's real state; DNC numbers are never called back
 (gate unchanged); calls outside opening hours are called back inside them; counts are IST days.
 Dependencies: whether the engine reports a caller who hung up before the agent spoke as a call
-event is UNVERIFIED (check the ThinnestAI webhook docs in the snapshot before building).
+event is UNVERIFIED (check the engine's own event model before building).
 
 ### P-06 Lead "desk" view (L-2) — NEW, M
 
@@ -524,10 +524,9 @@ script, and shows actions as plain lines ("It would book Tue 10 AM", "It would s
 
 Acceptance: it never places a call or runs an action; a reply that would have run an action says
 so; it is labelled as a text rehearsal; it costs the owner nothing on the trial.
-Dependencies: the engine's test chat runs only the published agent (VENDOR-STATED, cited in
-`TryChat.tsx`); a draft rehearsal needs either an engine draft endpoint (ask ThinnestAI) or our
-own simulation on our Gemini over the compiled draft prompt (D-834 key). Choose after reading the
-vendor reply; not buildable on a guess.
+Dependencies: the engine's test chat ran only the published agent; a draft rehearsal needs either
+an engine draft path or our own simulation on our Gemini over the compiled draft prompt (D-834
+key). Not buildable on a guess.
 
 ### P-15 A voice shelf worth choosing from (E-10) — NEW, M + operator
 
@@ -710,9 +709,9 @@ tap-to-answer questions (P-22), account tour (P-17), brief card on home (P-19), 
 * Whether `AgentStats` carries today and interested counts (P-03), whether the leads search
   matches partial digits (P-02), which analytics endpoints take agent or job filters (P-24),
   whether a server "minutes left" figure exists (P-29).
-* Engine questions (ThinnestAI): a draft test chat (P-14), a fixed-message agent (P-25), a
+* Engine questions: a draft test chat (P-14), a fixed-message agent (P-25), a
   "caller hung up before the agent spoke" event (P-05), rendering arbitrary script text in an
-  agent's voice (P-01). Each must be answered from the vendor docs snapshot or by the vendor
-  before its proposal is built.
+  agent's voice (P-01). Each must be answered from the engine's docs or code before its
+  proposal is built.
 * Whether the number catalogue offers landlines (U-2).
 * Outpero's data screens with real data: their account was empty.

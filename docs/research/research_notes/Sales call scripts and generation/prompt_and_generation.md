@@ -98,7 +98,7 @@ The vendors agree to a striking degree. Use a sectioned prompt (identity/persona
 
 ### Inferences
 - INFERENCE: Calevate's composition is already generator content plus server-enforced blocks (truthful answers, confidentiality, no markdown, digit-by-digit numbers). That matches the vendor consensus that hard rules belong in a dedicated guardrails block and in server-side enforcement, not only in the prompt.
-- INFERENCE: The budget is the real risk. ThinnestAI's speaking rules are about 4,700 characters, roughly 1,200 tokens if English-like at about 4 characters per token. That figure is from the brief and was not re-measured here. The generator therefore has very little room before ElevenLabs' 2,000-token warning or Retell's 1,000-word threshold. The generator should target a hard token cap and drop repetition, since Retell cut 970 words to 300 by deleting repeats.
+- INFERENCE: The budget is the real risk. The platform's fixed speaking rules already take a large share of the prompt, so the generator has very little room before ElevenLabs' 2,000-token warning or Retell's 1,000-word threshold. The generator should target a hard token cap and drop repetition, since Retell cut 970 words to 300 by deleting repeats.
 - INFERENCE: Prefer "describe what done means, plus tool-gated confirmation" over banlists for promise-safety. An example would be "a booking exists only after the booking action returns success; before that you may only say you will note the request". Pair it with a deterministic post-generation lint (section 3).
 - INFERENCE: The per-trade step plans should be declarative goals with collect/confirm lists, as Sarvam advises, not verbatim lines. The opening line is the one place where a fixed script is defensible.
 
@@ -174,7 +174,7 @@ No public end-to-end "website → voice script → self-critique → ship" produ
 - Vapi: inject runtime data (date/time, caller and company info) as variables into a Context section. Long banlists prime the banned phrases. Source: [Vapi](https://docs.vapi.ai/prompting-guide).
 
 ### Inferences
-- INFERENCE: The in-call prompt is assembled by ThinnestAI, with its rules plus ours, so whether the call LLM gets a prefix-cache hit depends on ThinnestAI's request layout and on whether the prompt reaches the model's minimum token count. Whether Flash-Lite is listed was not checked (see Gaps). In our own composition, keep the compliance blocks and language pack byte-stable and first, the generated business section next, and per-call variables (today's date and weekday in IST, caller name) last.
+- INFERENCE: Whether the call LLM gets a prefix-cache hit depends on the request layout the engine sends and on whether the prompt reaches the model's minimum token count. Whether Flash-Lite is listed was not checked (see Gaps). In our own composition, keep the compliance blocks and language pack byte-stable and first, the generated business section next, and per-call variables (today's date and weekday in IST, caller name) last.
 - INFERENCE: A defensible generator pipeline:
   1. Extract structured business facts (services, hours, prices only if the client stated them) into a typed schema.
   2. Fill a per-trade template: goal, collect/confirm list, value line, two-choice close, objection handlers.
@@ -194,7 +194,6 @@ No public end-to-end "website → voice script → self-critique → ship" produ
 ### Gaps
 - No published success rates for website-to-voice-script generators: UNKNOWN.
 - Whether Gemini Flash-Lite variants are covered by implicit caching, and their minimum token count, was not on the parts of the page read: UNKNOWN.
-- Whether ThinnestAI's request layout preserves a stable prefix: UNKNOWN. This is a vendor question.
 
 ## 4. Evaluation (simulated callers, judge rubrics, regression, A/B, metrics tied to booking)
 
@@ -304,7 +303,7 @@ Each common failure has a documented mitigation:
 - Named-entity errors: a single misheard character, as in a confirmation code, can end the conversation. Use spell-back read-backs for exact data only, not for soft data like intent or interest. Sources: [EVA](https://huggingface.co/blog/ServiceNow-AI/eva); [Vapi](https://docs.vapi.ai/prompting-guide).
 
 ### Inferences
-- INFERENCE: For Calevate, inject a per-call IST date table: today's date and weekday, plus resolved "tomorrow", "this <weekday>" and "next <weekday>" for the next 7–14 days, computed in `Asia/Kolkata` by our code. Place it at the end of the prompt (per-call variable, after the cacheable prefix). Where the engine supports a custom function, expose a `resolve_date` action, with the agent required to read back the absolute date and weekday before confirming. The two are complementary. Whether ThinnestAI supports per-call variable injection or custom functions needs checking against its docs snapshot in `snapshots/`. That was not checked here.
+- INFERENCE: For Calevate, inject a per-call IST date table: today's date and weekday, plus resolved "tomorrow", "this <weekday>" and "next <weekday>" for the next 7–14 days, computed in `Asia/Kolkata` by our code. Place it at the end of the prompt (per-call variable, after the cacheable prefix). Where the engine supports a custom function, expose a `resolve_date` action, with the agent required to read back the absolute date and weekday before confirming. The two are complementary.
 - INFERENCE: Name the persona once, from one configured field, in the identity section. The generator must never emit a name in example lines; the lint rejects any capitalised name not equal to the configured one.
 
 ### Gaps

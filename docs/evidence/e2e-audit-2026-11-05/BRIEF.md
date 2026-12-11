@@ -29,7 +29,7 @@ Every one was found by the founder, not by us. Your job is to find the rest firs
    knowledge, capability profile `GeneratedCopy.capabilities`, `caller_words`, AI-written copy).
 2. **Never hand-write Telugu or Hindi** in code. Spoken words come from the founder
    (`spoken_style.json` and similar data files) or from the model at runtime.
-3. **No provider names on client screens** (ThinnestAI, Gemini, Sarvam, Cartesia, Azure…).
+3. **No provider names on client screens** (Gemini, Sarvam, Cartesia, Azure…).
 4. **Plain language for non-technical owners.** Short lines (~60 chars), buttons not
    paragraphs, explanations behind a "Why?" tap. No internal ids, field keys, backticks, codes.
 5. **Nothing chopped off at desktop width; mobile-optimised everywhere (375px).**
