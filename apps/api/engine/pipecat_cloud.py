@@ -666,8 +666,8 @@ async def push_loop_secrets(
             code="pipecat_cloud_api_address_missing",
             title="Our API's public address is not saved",
             detail="The call loop on Pipecat Cloud reaches our API at ENGINE_ACTIONS_BASE_URL, "
-            "which is not an https address.",
-            remediation="Save our API's public https address, then sync again.",
+            "which is not a secure web address.",
+            remediation="Save our API's public secure address, then sync again.",
         )
     name = cfg.pipecat_cloud_env_set
     await cloud.upsert_secret_set(

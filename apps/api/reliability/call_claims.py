@@ -299,9 +299,9 @@ def stream_address(
             kind="dependency",
             code="voice_worker_not_configured",
             title="Our call service has no name",
-            detail="The call loop runs on Pipecat Cloud and its agent name is not saved, so the "
-            "gateway would start nothing.",
-            remediation="Set the Pipecat Cloud name on the engine's set-up page.",
+            detail="Our call service is set to run hosted and its name there is not saved, so "
+            "a call's audio would reach nothing.",
+            remediation="Save the call service's hosted name on the engine's set-up page.",
         )
     query: dict[str, str] = {}
     if carrier == "exotel":

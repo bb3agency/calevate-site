@@ -22,7 +22,7 @@ import asyncio
 import hmac
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Final, Literal
 from uuid import UUID
 
@@ -1079,7 +1079,7 @@ def _count_gaps(ours: CallSpend, theirs: CallSpend, tolerance_pct: int) -> dict[
             continue
         gap = abs(provider - Decimal(str(getattr(ours, name)))) / provider * 100
         if gap > tolerance_pct:
-            gaps[name] = gap.quantize(Decimal("0.1"))
+            gaps[name] = gap.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
     return gaps
 
 
