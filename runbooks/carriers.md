@@ -12,6 +12,8 @@ request.
 
 ## Plivo
 
+The steps only a person can take are gathered in `plivo-founder-checklist.md`.
+
 1. **Make the account in the India data region.** Indian numbers are rented only to an organisation in
    that region, and the region cannot be changed later (`plivo/numbers_rent-india-numbers.md`). The wrong
    choice means a new account.
