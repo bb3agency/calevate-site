@@ -1,0 +1,135 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# OpenAI Image Generation
+
+> OpenAIImageGenService generates images with OpenAI's image generation models from text prompts in Pipecat pipelines.
+
+## Overview
+
+`OpenAIImageGenService` provides high-quality image generation capabilities using OpenAI's image generation models. It transforms text prompts into images with various size options and model configurations, offering both artistic and photorealistic image creation capabilities.
+
+> [card] [OpenAI Image Gen API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.openai.image.html)
+>
+> Pipecat's API methods for OpenAI image generation integration
+
+> [card] [OpenAI Documentation](https://platform.openai.com/docs/guides/images)
+>
+> Official OpenAI image generation API documentation and guides
+
+> [card] [OpenAI Platform](https://platform.openai.com/)
+>
+> Access image generation models and manage API keys
+
+## Installation
+
+To use OpenAI image generation services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[openai]"
+```
+
+## Prerequisites
+
+### OpenAI Account Setup
+
+Before using OpenAI image generation services, you need:
+
+1. **OpenAI Account**: Sign up at [OpenAI Platform](https://platform.openai.com/)
+2. **API Key**: Generate an OpenAI API key from your account dashboard
+3. **Model Access**: Ensure access to image generation models
+4. **HTTP Session**: Configure aiohttp session for image downloading
+
+### Required Environment Variables
+
+* `OPENAI_API_KEY`: Your OpenAI API key for authentication
+
+## Configuration
+
+**api\_key** `str` *required*
+
+OpenAI API key for authentication.
+
+**aiohttp\_session** `aiohttp.ClientSession` *required*
+
+HTTP session for downloading generated images. You must create and manage this
+yourself.
+
+**image\_size** `Literal['256x256', '512x512', '1024x1024', '1792x1024', '1024x1792']` *deprecated*
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=OpenAIImageGenService.Settings(image_size=...)` instead.
+
+**base\_url** `str` (default: None)
+
+Custom base URL for OpenAI API. If `None`, uses the default OpenAI endpoint.
+
+**model** `str` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=OpenAIImageGenService.Settings(model=...)` instead.
+
+**settings** `OpenAIImageGenService.Settings` (default: None)
+
+Runtime-configurable generation settings. See [Settings](#settings) below.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `OpenAIImageGenService.Settings(...)`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"gpt-image-2.5-flare"` | Image generation model identifier. *(Inherited from base settings.)* |
+| `image_size` | `str \| None` | `None` | Target size for generated images. |
+| `quality` | `str \| None` | `None` | Rendering quality. Accepts the tiers the chosen model supports (`low`, `medium`, `high`, and `xhigh`/`max` on the GPT Image 2.5 models). Lower tiers generate faster at the cost of detail. `None` lets OpenAI pick the quality for the model. |
+| `moderation` | `str \| None` | `None` | Content-moderation level OpenAI applies to generated images: `"low"` for less restrictive filtering, or `"auto"`. `None` leaves OpenAI's default in place. |
+| `complexity` | `str \| None` | `None` | How much the model plans before rendering: `"low"`, `"medium"`, or `"high"`. Higher levels help with dense text and complex layouts at the cost of latency. Only the GPT Image 2.6 models accept it; earlier models reject the request. `None` leaves the model's default in place. |
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+
+import aiohttp
+from pipecat.services.openai.image import OpenAIImageGenService
+
+async with aiohttp.ClientSession() as session:
+    image_gen = OpenAIImageGenService(
+        api_key=os.getenv("OPENAI_API_KEY"),
+        aiohttp_session=session,
+        settings=OpenAIImageGenService.Settings(image_size="1024x1024"),
+    )
+```
+
+### With Settings
+
+```python theme={null}
+image_gen = OpenAIImageGenService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    aiohttp_session=session,
+    settings=OpenAIImageGenService.Settings(
+        model="gpt-image-2.5-flare",
+        image_size="1792x1024",
+        quality="low",
+    ),
+)
+```
+
+## Notes
+
+* **HTTP session required**: You must provide an `aiohttp.ClientSession` for downloading the generated images from OpenAI's URLs.
+* **Image sizes vary by model**: see OpenAI's [image generation guide](https://platform.openai.com/docs/guides/images) for the sizes each model accepts.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

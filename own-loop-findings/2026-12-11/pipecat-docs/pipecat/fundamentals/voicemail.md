@@ -1,0 +1,195 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Voicemail Detection
+
+> Classify outbound calls as conversation or voicemail with VoicemailDetector and a classifier, and leave a message when voicemail answers.
+
+## Overview
+
+When a bot places an outbound call, it needs to know who picked up. A person expects a quick, natural reply. A voicemail greeting should be listened to in full, and then the bot should leave a message after the beep.
+
+`VoicemailDetector` makes that call. It listens to what the other side says and asks a [classifier](https://docs.pipecat.ai/pipecat/learn/classifiers.md) whether it's a person or a voicemail. Meanwhile the bot's reply is generated as usual but held back, so a person hears it as soon as the verdict is in, and a voicemail greeting is never talked over.
+
+## How It Works
+
+The detector is two processors: the detector itself, after the STT service, and a gate, right after the TTS service.
+
+1. **Listen.** After each transcription, the detector asks its classifier whether the transcript so far sounds like a person or a voicemail. The classifier runs in the background, so frames keep flowing.
+2. **Hold.** While the decision is pending, the gate buffers the bot's speech. The LLM and TTS run as normal, so the reply is ready the moment the verdict arrives.
+3. **Wait for silence.** No answer is acted on while the caller is speaking. "Hi, this is Sam" is what a person says when they pick up, and also how a greeting starts. Only what follows tells them apart: a greeting keeps going after its pauses, while a person stops and waits. Once the caller has been quiet for `decision_timeout`, the latest answer becomes the verdict.
+4. **Act.** For a conversation, the gate releases the held speech and the call goes on. For a voicemail, the held speech is dropped, and once the greeting has been quiet for `voicemail_response_delay`, `on_voicemail_detected` fires so you can leave a message.
+
+## Basic Setup
+
+### 1. Create the Detector
+
+Pass the detector a classifier. `JevClassifier` answers in about a tenth of a second, which matters here: every bit of classification time is time a person waits in silence after saying "hello?".
+
+```python theme={null}
+import os
+
+from pipecat.classifiers.typesafe.jev.classifier import JevClassifier
+from pipecat.extensions.voicemail.voicemail_detector import VoicemailDetector
+
+voicemail_detector = VoicemailDetector(
+    classifier=JevClassifier(api_key=os.getenv("TYPESAFE_API_KEY")),
+)
+```
+
+`JevClassifier` needs the `typesafe` extra (`uv add "pipecat-ai[typesafe]"`) and a TypeSafe API key. To classify with an LLM you already use instead, see [Using an LLM Classifier](#using-an-llm-classifier).
+
+### 2. Configure the Pipeline
+
+The detector needs two components in your pipeline:
+
+* `detector()`: between the STT service and the user context aggregator
+* `gate()`: immediately after the TTS service
+
+```python theme={null}
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    voicemail_detector.detector(),    # Between STT and user context aggregator
+    context_aggregator.user(),
+    llm,
+    tts,
+    voicemail_detector.gate(),        # Immediately after TTS service
+    transport.output(),
+    context_aggregator.assistant(),
+])
+```
+
+### 3. Leave a Message
+
+When the call reaches voicemail, `on_voicemail_detected` fires once the greeting has finished. The handler receives the detector, which is a frame processor, so you can push frames through it. For example, speak a message and then end the call:
+
+```python theme={null}
+from pipecat.frames.frames import EndWorkerFrame, TTSSpeakFrame
+
+
+@voicemail_detector.event_handler("on_voicemail_detected")
+async def on_voicemail_detected(detector):
+    logger.info("Voicemail detected! Leaving a message...")
+
+    await detector.push_frame(
+        TTSSpeakFrame(
+            "Hello, this is Alex calling about your appointment. "
+            "Please call me back at 555-0123 when you get this."
+        )
+    )
+
+    # The message is left, so the call is over. EndWorkerFrame travels
+    # downstream behind the message, so the message finishes playing first.
+    await detector.push_frame(EndWorkerFrame())
+```
+
+After a voicemail verdict, the detector stops passing the other side's speech to the rest of the pipeline, so your conversation LLM never replies to the greeting. The handler fires once: a beep or a prompt heard while the message plays doesn't trigger it again.
+
+## Detecting a Conversation
+
+When a person answers, there's nothing to do: the gate releases the bot's held reply and the conversation continues. If you want to react, for example to log the outcome or start a timer, handle `on_conversation_detected`:
+
+```python theme={null}
+@voicemail_detector.event_handler("on_conversation_detected")
+async def on_conversation_detected(detector):
+    logger.info("A person answered")
+```
+
+If the classifier can't answer at all, because it failed or timed out, the detector assumes a conversation once the caller goes quiet. A person is never left waiting for a bot that won't speak.
+
+## Configuration Options
+
+### Response Timing
+
+Two parameters control the timing. Tune them against the greetings your calls actually reach.
+
+**`decision_timeout`** (default 1 second) is how long the caller must be quiet before the latest answer decides. Raise it if greetings with long pauses get classified as conversations. Lower it to answer people faster.
+
+```python theme={null}
+voicemail_detector = VoicemailDetector(
+    classifier=classifier,
+    decision_timeout=1.5,
+)
+```
+
+**`voicemail_response_delay`** (default 2 seconds) is how long the greeting must be quiet after a voicemail verdict before `on_voicemail_detected` fires. It ensures the greeting has finished and the recording has started before you speak.
+
+```python theme={null}
+voicemail_detector = VoicemailDetector(
+    classifier=classifier,
+    voicemail_response_delay=3.0,
+)
+```
+
+### Using an LLM Classifier
+
+To classify with an LLM service instead of Jev, wrap it in an `LLMClassifier`. Any service that supports `run_inference()` works, and a small, fast model is usually enough. It doesn't need to be the LLM in your pipeline:
+
+```python theme={null}
+from pipecat.classifiers.llm.classifier import LLMClassifier
+from pipecat.services.openai.llm import OpenAILLMService
+
+classifier_llm = OpenAILLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAILLMService.Settings(model="gpt-4o-mini"),
+)
+
+voicemail_detector = VoicemailDetector(classifier=LLMClassifier(llm=classifier_llm))
+```
+
+An LLM request takes longer than a Jev call, and that time adds to the silence a person hears before the bot replies.
+
+## Migrating from the `llm` Parameter
+
+Before 1.12.0, the detector took an `llm` and an optional `custom_system_prompt`. Both are deprecated and will be removed in 2.0.0. Until then, an `llm` is wrapped in an `LLMClassifier` for you.
+
+```python theme={null}
+# Before
+voicemail_detector = VoicemailDetector(llm=classifier_llm)
+
+# After
+voicemail_detector = VoicemailDetector(classifier=JevClassifier(api_key=...))
+
+# Or, to keep using the same LLM
+voicemail_detector = VoicemailDetector(classifier=LLMClassifier(llm=classifier_llm))
+```
+
+A `custom_system_prompt` no longer needs to ask for a `CONVERSATION` or `VOICEMAIL` reply; that constant, `CLASSIFIER_RESPONSE_INSTRUCTION`, has been removed. If you customized the prompt, move your guidance into an `LLMClassifier`'s `instructions`, and keep its default instructions for the reply format:
+
+```python theme={null}
+from pipecat.classifiers.llm.classifier import DEFAULT_INSTRUCTIONS, LLMClassifier
+
+classifier = LLMClassifier(
+    llm=classifier_llm,
+    instructions=f"Calls go to businesses after hours.\n\n{DEFAULT_INSTRUCTIONS}",
+)
+```
+
+The event handlers now receive the detector itself rather than an internal processor. Code that pushes frames from a handler keeps working.
+
+## Next Steps
+
+> [card] [Try the Voicemail Detection Example](https://github.com/pipecat-ai/pipecat/blob/main/examples/features/features-voicemail-detection.py)
+>
+> A complete bot that detects voicemail, leaves a message, and ends the call.
+
+> [card] [VoicemailDetector Reference](https://docs.pipecat.ai/api-reference/server/extensions/voicemail.md)
+>
+> Parameters, events, and how the decision is made
+
+> [card] [Pipecat Classifiers](https://docs.pipecat.ai/pipecat/learn/classifiers.md)
+>
+> How classifiers work and how to choose one
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

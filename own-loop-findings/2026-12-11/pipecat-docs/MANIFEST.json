@@ -1,0 +1,4337 @@
+{
+ "fetched_at": "2026-12-11T17:41:29+00:00",
+ "source_index": "https://docs.pipecat.ai/llms.txt",
+ "pages": [
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/auth.md",
+   "path": "api-reference/cli/cloud/auth.md",
+   "status": 200,
+   "bytes": 3990,
+   "sha256": "c5c5757d476f699651cedc127e71c0b8e74c0d3cbb787c5b6b96d04fc6c032c0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/build.md",
+   "path": "api-reference/cli/cloud/build.md",
+   "status": 200,
+   "bytes": 3686,
+   "sha256": "1acf8d601fc071152f8156d7752e33cbf77d6f878235f06737ae52a3bacffbe4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/deploy.md",
+   "path": "api-reference/cli/cloud/deploy.md",
+   "status": 200,
+   "bytes": 21171,
+   "sha256": "e5271d978212de95e7550e2c822a04829be32d01609cc217ff215e87325e1792"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/docker.md",
+   "path": "api-reference/cli/cloud/docker.md",
+   "status": 200,
+   "bytes": 6272,
+   "sha256": "067bff745cedbe17c146daf31d293e35f34df77f37307e697c8ebf88074c3c3e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/github.md",
+   "path": "api-reference/cli/cloud/github.md",
+   "status": 200,
+   "bytes": 6759,
+   "sha256": "525e591138b6f191d8c8398dea6942ce869f68721ad95764cfc223725107cf52"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/organizations.md",
+   "path": "api-reference/cli/cloud/organizations.md",
+   "status": 200,
+   "bytes": 9805,
+   "sha256": "334def2f020724aabad332d4efb243fafc467dd2ff9b78314ecd39b7acfebce6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/output.md",
+   "path": "api-reference/cli/cloud/output.md",
+   "status": 200,
+   "bytes": 5043,
+   "sha256": "b124b2ce51cdd64224651acb1f6e94610db1e11a9aad182f66ea85f59cbd1e02"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/project.md",
+   "path": "api-reference/cli/cloud/project.md",
+   "status": 200,
+   "bytes": 28542,
+   "sha256": "8fd5ce7699bd1142eb9d9efe9db7820cdda3d073107aab8d7ac776ff9fbcd982"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/regions.md",
+   "path": "api-reference/cli/cloud/regions.md",
+   "status": 200,
+   "bytes": 8409,
+   "sha256": "d720b2264a731def06ab12ca225fe4754df2b267d2716dd48ce8178f7ff960ca"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/secrets.md",
+   "path": "api-reference/cli/cloud/secrets.md",
+   "status": 200,
+   "bytes": 11834,
+   "sha256": "9007e74a33a4de6d74c43b31c3a75cdf13dd32bcda1c5cd7b519897411fd10a1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/cloud/spend-limit.md",
+   "path": "api-reference/cli/cloud/spend-limit.md",
+   "status": 200,
+   "bytes": 3744,
+   "sha256": "1a890471df7e07667a8b5b0cd8b9dc0446dc0146471194d3a762376f0385e9e4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/context-hub.md",
+   "path": "api-reference/cli/context-hub.md",
+   "status": 200,
+   "bytes": 10847,
+   "sha256": "0e8c5f1712e840e7c62738001a93c38c75cd817fe6dd14f94861300fddcef9a5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/eval.md",
+   "path": "api-reference/cli/eval.md",
+   "status": 200,
+   "bytes": 9964,
+   "sha256": "246f3b48e9fba2a2c064090a99cbe5d4694fb432ee13c61e4631acb1f8a2de23"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/init.md",
+   "path": "api-reference/cli/init.md",
+   "status": 200,
+   "bytes": 14922,
+   "sha256": "b8fcdb8e2c2997d16b6ac109ae7d11b444d9005ffba1ddd845ca856c251455d0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/cli/overview.md",
+   "path": "api-reference/cli/overview.md",
+   "status": 200,
+   "bytes": 4022,
+   "sha256": "aa401a1318ef6c6b64bdf34095b362a9798fb6d2bb0c679f32f88fbdfd112b20"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/android/api-reference.md",
+   "path": "api-reference/client/android/api-reference.md",
+   "status": 200,
+   "bytes": 7215,
+   "sha256": "7a3413d0d387e8ed60a5ee2b74e6a5f222d06d05e9c127920739eea58e671120"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/android/overview.md",
+   "path": "api-reference/client/android/overview.md",
+   "status": 200,
+   "bytes": 2379,
+   "sha256": "8636b083863a1149eabf63f4a1d3c6a4b4535459154a90f3cc56d5c65cc481b3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/android/transports/daily.md",
+   "path": "api-reference/client/android/transports/daily.md",
+   "status": 200,
+   "bytes": 3107,
+   "sha256": "5d397168ea0775526266a2becdcfb6db139671c0c9343f92073824e7fde08bcd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/android/transports/gemini-websocket.md",
+   "path": "api-reference/client/android/transports/gemini-websocket.md",
+   "status": 200,
+   "bytes": 4470,
+   "sha256": "b45edc1dd5648d29e0cc55581a941858ef7e1a8e7196cbc958706e95cd5b75d2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/android/transports/openai-webrtc.md",
+   "path": "api-reference/client/android/transports/openai-webrtc.md",
+   "status": 200,
+   "bytes": 4889,
+   "sha256": "8a881898d548ea9f75c588f11fc0eca23cdfbbbbedff5f2a473dee9e41add1f0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/android/transports/small-webrtc.md",
+   "path": "api-reference/client/android/transports/small-webrtc.md",
+   "status": 200,
+   "bytes": 4471,
+   "sha256": "0e4ceb90c942b7e69afa91306ca6d8d5c5755d232ec254d2add023d5d6342007"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/cpp/api-reference.md",
+   "path": "api-reference/client/cpp/api-reference.md",
+   "status": 200,
+   "bytes": 30455,
+   "sha256": "5d5affc8a1dcc857405f0dd87dac7d5b7c302bd9bd0841fe5d65303d129de048"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/cpp/overview.md",
+   "path": "api-reference/client/cpp/overview.md",
+   "status": 200,
+   "bytes": 9006,
+   "sha256": "a34fa922830fdd13c5ac537ec80d879f2456b6c47d24bdfb26e8c3cce67e3332"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/cpp/transports/daily.md",
+   "path": "api-reference/client/cpp/transports/daily.md",
+   "status": 200,
+   "bytes": 5489,
+   "sha256": "514f05c6c555a0227edb7f9909fa297fb3e86995defe34cc0d2e266e737e3018"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/cpp/transports/websocket.md",
+   "path": "api-reference/client/cpp/transports/websocket.md",
+   "status": 200,
+   "bytes": 5921,
+   "sha256": "4d5d8b9be7c3779977228a46bbbefa8e502dbf1f14679f912d1307db6cbbdd9c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/ios/api-reference.md",
+   "path": "api-reference/client/ios/api-reference.md",
+   "status": 200,
+   "bytes": 1355,
+   "sha256": "7fbee80ce7183d4b1ca74bb1293daff09116cd720dec75e2f0b94037a3dbfd33"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/ios/overview.md",
+   "path": "api-reference/client/ios/overview.md",
+   "status": 200,
+   "bytes": 2934,
+   "sha256": "324f02131a7d73d2420e27fc6cc9ad39eff2a374e757cd295fc24552c02a307c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/ios/transports/daily.md",
+   "path": "api-reference/client/ios/transports/daily.md",
+   "status": 200,
+   "bytes": 2743,
+   "sha256": "2001cfb64e23d89238abcf338e81288e4e6d3987a2adab88ccac7602f141dfa8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/ios/transports/gemini-websocket.md",
+   "path": "api-reference/client/ios/transports/gemini-websocket.md",
+   "status": 200,
+   "bytes": 3334,
+   "sha256": "893a4880d7f2de16d4e178a257a70f38ede0c6a32b96f3fca1a179e5caad47df"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/ios/transports/openai-webrtc.md",
+   "path": "api-reference/client/ios/transports/openai-webrtc.md",
+   "status": 200,
+   "bytes": 3531,
+   "sha256": "beb116267f851936dc8c3f7332e637d98328f6f04ee8db9268be274196e015a8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/ios/transports/small-webrtc.md",
+   "path": "api-reference/client/ios/transports/small-webrtc.md",
+   "status": 200,
+   "bytes": 3012,
+   "sha256": "a1711e1b46ab8a73ac72d11d4773829f1722d65b8651ffc7d3ab0ecbdfe36a6e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/callbacks.md",
+   "path": "api-reference/client/js/callbacks.md",
+   "status": 200,
+   "bytes": 29651,
+   "sha256": "437be4b16c00bec1f8ea49a369e8e37cbd8b778b1efb12284725ba23bc3d1f3e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/client-constructor.md",
+   "path": "api-reference/client/js/client-constructor.md",
+   "status": 200,
+   "bytes": 4835,
+   "sha256": "d02e5ef6aa65e18dae1f74fbb99df3f7f45d47e73ce9cf0fcca8c7d46a09179b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/client-methods.md",
+   "path": "api-reference/client/js/client-methods.md",
+   "status": 200,
+   "bytes": 29098,
+   "sha256": "ea40b3f61315ebc8fc71db4be1ecb8a4d2df6597a085244f42e3438f71f2380e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/errors.md",
+   "path": "api-reference/client/js/errors.md",
+   "status": 200,
+   "bytes": 4999,
+   "sha256": "b1a8992e5ef7f5765de4ff500d82bf0c36f2acec5fadca14cea9e4e7319c108e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/overview.md",
+   "path": "api-reference/client/js/overview.md",
+   "status": 200,
+   "bytes": 3010,
+   "sha256": "9fbeb2bc7fbb0b8eae8faf07c7964d4094c7c26a1b51aac3280933997cb97fad"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/transports/daily.md",
+   "path": "api-reference/client/js/transports/daily.md",
+   "status": 200,
+   "bytes": 8618,
+   "sha256": "6a373737d80e14ac60dd655d446e860e561a66ef110259780a79016659bad765"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/transports/livekit.md",
+   "path": "api-reference/client/js/transports/livekit.md",
+   "status": 200,
+   "bytes": 5825,
+   "sha256": "f2e273fcc8f141b5dd328b233b59ab95759f15691f04b788e42f3e5c8717b9fa"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/transports/moq.md",
+   "path": "api-reference/client/js/transports/moq.md",
+   "status": 200,
+   "bytes": 8825,
+   "sha256": "2ad66ed6b9dc511dfedcf3facb7fff035e2b35a4e9ce5301ae5f6340dc549bc3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/transports/small-webrtc.md",
+   "path": "api-reference/client/js/transports/small-webrtc.md",
+   "status": 200,
+   "bytes": 8884,
+   "sha256": "dcba0d36cadab881532bf5e9c6dcd39dbf8594074e2b9d2e84963859ccf78ca0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/transports/transport.md",
+   "path": "api-reference/client/js/transports/transport.md",
+   "status": 200,
+   "bytes": 5107,
+   "sha256": "cbe763f5113918061d763bb078eecfa2b6484a0e48699902f82e559911a3981d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/js/transports/websocket.md",
+   "path": "api-reference/client/js/transports/websocket.md",
+   "status": 200,
+   "bytes": 9432,
+   "sha256": "4dd28d2cfe67d55d6274822b298a3e92608c1773bdbc6bc69ea9c8e1a3d189c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react-native/api-reference.md",
+   "path": "api-reference/client/react-native/api-reference.md",
+   "status": 200,
+   "bytes": 1175,
+   "sha256": "d343416aa49f7e505b57621db29aca381f4415c9e27fa335efc94237dacf8eeb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react-native/overview.md",
+   "path": "api-reference/client/react-native/overview.md",
+   "status": 200,
+   "bytes": 4454,
+   "sha256": "d344fea8471a2fd4909cfc1ab44664afb5a0b0c1f4ba92663a07ed96d8f04505"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react-native/transports/daily.md",
+   "path": "api-reference/client/react-native/transports/daily.md",
+   "status": 200,
+   "bytes": 3192,
+   "sha256": "1d5e3cc39231b035cebe0d4f2103490fbc032e4a6a0a3282021015ccff06a17f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react-native/transports/small-webrtc.md",
+   "path": "api-reference/client/react-native/transports/small-webrtc.md",
+   "status": 200,
+   "bytes": 2804,
+   "sha256": "647a9c084bc6e68d942ccc7313c1090ab3dc1a29c2045e4c1296f0903ebb650b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react/components.md",
+   "path": "api-reference/client/react/components.md",
+   "status": 200,
+   "bytes": 7678,
+   "sha256": "82b9738b13b7fb997361684fae5979ac2f1523bb7d7697895e80fb4a0312e7a0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react/hooks.md",
+   "path": "api-reference/client/react/hooks.md",
+   "status": 200,
+   "bytes": 22134,
+   "sha256": "6835d2207152c8e2d021ea008f7f25fd9487ba1e45f16ab174bdb9be82e1f6a2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/client/react/overview.md",
+   "path": "api-reference/client/react/overview.md",
+   "status": 200,
+   "bytes": 3707,
+   "sha256": "718a2ac6ce2f2ad4dfc6bbe3e184d44760490ba23f8d3edb0bf470572c8b7438"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/context-hub/chatgpt-plugin.md",
+   "path": "api-reference/context-hub/chatgpt-plugin.md",
+   "status": 200,
+   "bytes": 5831,
+   "sha256": "2550e45cb66233841276c9ea894700b4b84b74e71a26db62485eb734100144c8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/context-hub/overview.md",
+   "path": "api-reference/context-hub/overview.md",
+   "status": 200,
+   "bytes": 11699,
+   "sha256": "72e8b8bdb952f4a3e57275ca180804e8e00a9ce3cf7f92f16e7b9250f3561dd0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/index.md",
+   "path": "api-reference/index.md",
+   "status": 200,
+   "bytes": 4826,
+   "sha256": "f79dbe38f3c8bd1121b5126153a0608d1b6cd1a5cb9306f6a863747b5acd5b92"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-create.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-create.md",
+   "status": 200,
+   "bytes": 24589,
+   "sha256": "9ae69f580714b7001ee23fdbdf28255958e3fad24bf86793ff1ff504e338507a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-delete.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-delete.md",
+   "status": 200,
+   "bytes": 3636,
+   "sha256": "7d2efa89426138deee7e8e26bba8fe6384b21a89099038b33099af45a73852f9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-get-logs.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-get-logs.md",
+   "status": 200,
+   "bytes": 7452,
+   "sha256": "911b7fe33e73cc849329e0043cfe1bfeb3a9ca5eaf774cd6c7c6381bc10884e0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-get-session.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-get-session.md",
+   "status": 200,
+   "bytes": 10217,
+   "sha256": "a52a2ea65d6651a3e0ffec972f6717c2f75acc9b008bc31d14b861285bab1988"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-get-sessions.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-get-sessions.md",
+   "status": 200,
+   "bytes": 11108,
+   "sha256": "5e1091bc54d66a05f9e468b3b9bc7bf2e7bb118ca1e4b607bab7e1e485b35fb7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-link-environment.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-link-environment.md",
+   "status": 200,
+   "bytes": 6670,
+   "sha256": "4364eda300c8a66ed391444c63d5895dcef89380ea34b975fa6cdcae21b51687"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-list-all.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-list-all.md",
+   "status": 200,
+   "bytes": 6966,
+   "sha256": "730adec61c43904af9d80491a53cc42719bc14fb3f6a6faf5589b6ca01d0cb30"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-list-one.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-list-one.md",
+   "status": 200,
+   "bytes": 15619,
+   "sha256": "9730918f241b71acc9f65bbb59217f86c172386305ac3079795cd69e341c6d34"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-previews.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-previews.md",
+   "status": 200,
+   "bytes": 6849,
+   "sha256": "1e4a5a42f75a5712ba217656d44baeae50b31a4a6b59c2bef1f693d7cb2f9ccb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-unlink-environment.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-unlink-environment.md",
+   "status": 200,
+   "bytes": 4872,
+   "sha256": "e031c3a56cdb7bedcc06de4ce713ff516bf33d04fc75f353e4a1ecc9ede65b45"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-update.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-update.md",
+   "status": 200,
+   "bytes": 24489,
+   "sha256": "3dbe9cba69d99bbb17fafe6d64eadbae831e01b48c5e93b16f83c22c90cb4006"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-watch-paths.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/agent-watch-paths.md",
+   "status": 200,
+   "bytes": 6063,
+   "sha256": "692721db4d4d00419fe2feb31a39e3eeae4d1837b19f6c4382aae7305a93da96"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/build-create.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/build-create.md",
+   "status": 200,
+   "bytes": 9783,
+   "sha256": "525622a9a24c6a632609ba4eac1405b81f2a6d382c353a603b3714bdc43c93dc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/build-get-logs.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/build-get-logs.md",
+   "status": 200,
+   "bytes": 6116,
+   "sha256": "a84da173a1efb94ffc6655739c68dea0a30c1428ae4bd0c696e7c230027cb0f0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/build-get.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/build-get.md",
+   "status": 200,
+   "bytes": 7503,
+   "sha256": "9692d00ff081c56724050a8427f33f13406f0da217f1c6adc78e4781acb6f4ac"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/build-list.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/build-list.md",
+   "status": 200,
+   "bytes": 7476,
+   "sha256": "4fb96b2e9ac634b038aa602df76e4ad9f731b81d6072d14d1f36ec1789f41f10"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/build-upload-url.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/build-upload-url.md",
+   "status": 200,
+   "bytes": 6990,
+   "sha256": "9e8987f9b3d45cf7627680754dcae21d46c5e949fbf8855a334d6c69e4054637"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/properties-get.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/properties-get.md",
+   "status": 200,
+   "bytes": 3956,
+   "sha256": "c1464292a99ffe7244ae736f991af404438865d6bb3ffb1e2a8b40c88dd30b62"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/properties-update.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/properties-update.md",
+   "status": 200,
+   "bytes": 6994,
+   "sha256": "3770df4042051dff0bb67b771455f359b9da0d2963236ad04c66ff6ce65eabd5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/regions-list.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/regions-list.md",
+   "status": 200,
+   "bytes": 5890,
+   "sha256": "6a17ef95d030ddec754340c30b331f790d46784c450c03db374bd59f5f170544"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/secret-create-update.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/secret-create-update.md",
+   "status": 200,
+   "bytes": 9564,
+   "sha256": "b21de9c11b4c595875dcaa6d1a6e0de63bb7e13c293a8c4d613987cf9dab999c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/secret-delete-secret-set.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/secret-delete-secret-set.md",
+   "status": 200,
+   "bytes": 4866,
+   "sha256": "7a77c667a0fb561a0cb45fd063f56d4ff8a47d1aafb9e73ccccd9ef52b0e9099"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/secret-delete-specific-secret.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/secret-delete-specific-secret.md",
+   "status": 200,
+   "bytes": 4188,
+   "sha256": "26871584143e1911e904c6c5db8dc36025681f601e8d6a220517c2db13aad4cd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/secret-list-all.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/secret-list-all.md",
+   "status": 200,
+   "bytes": 5080,
+   "sha256": "252e5ba6118921a1f10fa4df14fbf650e0a1b40041031db728965bcf30ab8a73"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/secret-list-one.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/secret-list-one.md",
+   "status": 200,
+   "bytes": 6312,
+   "sha256": "5c1abb1a8498ebab6ce32ff73a023ef518b6ff04106e4ebdff25006763bec469"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/session-proxy.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/session-proxy.md",
+   "status": 200,
+   "bytes": 10488,
+   "sha256": "4247b1d23f2c1fd06a2f0b2fc25796320d1fac3c54f14137c30463aa88c790c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/start.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/start.md",
+   "status": 200,
+   "bytes": 12053,
+   "sha256": "a30dbfda3592263395c2f4cf4dd026582102baae8ea9072f64bcc5cf77b51a38"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/stop.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/endpoint/stop.md",
+   "status": 200,
+   "bytes": 4234,
+   "sha256": "fe483f6ad309728c59c9d638517def749667948dc0d6f623e7f1dcc87c14e330"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/overview.md",
+   "path": "api-reference/pipecat-cloud/rest-reference/overview.md",
+   "status": 200,
+   "bytes": 2336,
+   "sha256": "103a5380be41eea6c6ed5fa5487ba8036612046aba84126529bfe119b3d71c59"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/sdk-reference/examples.md",
+   "path": "api-reference/pipecat-cloud/sdk-reference/examples.md",
+   "status": 200,
+   "bytes": 4539,
+   "sha256": "433520eb4dcc2930404c684b24e0975d1cf5a03726bed3fe320cbe23e6faff6e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/sdk-reference/exceptions.md",
+   "path": "api-reference/pipecat-cloud/sdk-reference/exceptions.md",
+   "status": 200,
+   "bytes": 4633,
+   "sha256": "8df509303beb28649d0cc40ac60c0a9c9541f4f830d967e92964a76820e05756"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/sdk-reference/overview.md",
+   "path": "api-reference/pipecat-cloud/sdk-reference/overview.md",
+   "status": 200,
+   "bytes": 3286,
+   "sha256": "170c8015512f9c7e4ad489d92c610fad973faefb212867535c90b363e7127ca6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/sdk-reference/session-arguments.md",
+   "path": "api-reference/pipecat-cloud/sdk-reference/session-arguments.md",
+   "status": 200,
+   "bytes": 5502,
+   "sha256": "a800fbcff8bfaf5b1f452daab7a965ed226774fbf7b13220eea62961b134a4ba"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/sdk-reference/sessions.md",
+   "path": "api-reference/pipecat-cloud/sdk-reference/sessions.md",
+   "status": 200,
+   "bytes": 3945,
+   "sha256": "ef682c3c5dfcc0c2506b0add6da94243847eb783ed30db65e11335c3bb8f1147"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-flows/exceptions.md",
+   "path": "api-reference/pipecat-flows/exceptions.md",
+   "status": 200,
+   "bytes": 5258,
+   "sha256": "6ae4df95c07a17ffacd70401f75077159044fca2c0c8928bad85fee9f71eb474"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-flows/flow-config.md",
+   "path": "api-reference/pipecat-flows/flow-config.md",
+   "status": 200,
+   "bytes": 11885,
+   "sha256": "6b8108f2dee50e18acbdb67c02fc4d47b6b1cab592fc85f22f57fc79f2933d4a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-flows/flow-manager.md",
+   "path": "api-reference/pipecat-flows/flow-manager.md",
+   "status": 200,
+   "bytes": 11861,
+   "sha256": "cbbf9d3cd6d3c2a1593b6bff1924c776cd4eb8d02d84687b4a84d2dec67b3309"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-flows/flow.md",
+   "path": "api-reference/pipecat-flows/flow.md",
+   "status": 200,
+   "bytes": 5190,
+   "sha256": "81bafa54e275e44f54cac158b127572b6fbcfe3f520361cdb005b9d62b310f8f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-flows/overview.md",
+   "path": "api-reference/pipecat-flows/overview.md",
+   "status": 200,
+   "bytes": 4322,
+   "sha256": "cea6bd6ce56f0339240f5c199eede566fefadb0487afda879f8c780a767b8669"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/pipecat-flows/types.md",
+   "path": "api-reference/pipecat-flows/types.md",
+   "status": 200,
+   "bytes": 19592,
+   "sha256": "4e38bd503e7e3429900ec000eb90e62d89971488a783ac3f1fa164a87d3bd8f4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/bus/bus.md",
+   "path": "api-reference/server/bus/bus.md",
+   "status": 200,
+   "bytes": 10193,
+   "sha256": "304c460ef6bec16e1adb29aa3a4a549c3506864a77a1aaa8ff0ecfb70328f7d9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/bus/messages.md",
+   "path": "api-reference/server/bus/messages.md",
+   "status": 200,
+   "bytes": 13737,
+   "sha256": "db1b7b1fb1a8fa68932466429fb9a0f60f34e213fd54abbfd9c911eedc93bde1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/bus/proxy.md",
+   "path": "api-reference/server/bus/proxy.md",
+   "status": 200,
+   "bytes": 5997,
+   "sha256": "623a18b77fc3fb134c640c46aa3aa14dc52760f471c0e2d0c18659170977804d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/bus/serializers.md",
+   "path": "api-reference/server/bus/serializers.md",
+   "status": 200,
+   "bytes": 4081,
+   "sha256": "21e6947cacc243e2acfd1fa0473581e1cc286f0da6c0ffda0510a4e903b46724"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/clef.md",
+   "path": "api-reference/server/classifiers/clef.md",
+   "status": 200,
+   "bytes": 8239,
+   "sha256": "05488ff5e973011d6441526a75198454d7716644a7f603e1867568ca0f3d08a9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/google.md",
+   "path": "api-reference/server/classifiers/google.md",
+   "status": 200,
+   "bytes": 8773,
+   "sha256": "5045bb905fb76555a0490f0984c737cf58152b2e08914b6cf02ab667f0c0d289"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/hume-audio.md",
+   "path": "api-reference/server/classifiers/hume-audio.md",
+   "status": 200,
+   "bytes": 7686,
+   "sha256": "dd0b7fbd0fad57718dd897257ccb6a86a821bef13540d75e73a04252eca325b8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/jev.md",
+   "path": "api-reference/server/classifiers/jev.md",
+   "status": 200,
+   "bytes": 7905,
+   "sha256": "4109677a6cf1182c9a3cd06e15ae08d76be62ae8c6a147196915e7ebadafe24e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/llm.md",
+   "path": "api-reference/server/classifiers/llm.md",
+   "status": 200,
+   "bytes": 6139,
+   "sha256": "fe0db1a5d3f05e67dbaf151e143e64ae35b2f45c10382fa9a6c9329e38e4c71e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/openai-decisions.md",
+   "path": "api-reference/server/classifiers/openai-decisions.md",
+   "status": 200,
+   "bytes": 8494,
+   "sha256": "daaccba038ad73959e006068f627534fa4f8118af1430cd42755cd19204756c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/overview.md",
+   "path": "api-reference/server/classifiers/overview.md",
+   "status": 200,
+   "bytes": 15881,
+   "sha256": "565c408b98d9c4c541df93882149b66fa981e47881463e6e9013a73ce087f90b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/classifiers/zoom-decisions.md",
+   "path": "api-reference/server/classifiers/zoom-decisions.md",
+   "status": 200,
+   "bytes": 8967,
+   "sha256": "409c66af9a42f8aaa9024637d17f720a271c0cdcfcbfdb0cf8e3a8ed885b7170"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/composite-services/llm-switcher.md",
+   "path": "api-reference/server/composite-services/llm-switcher.md",
+   "status": 200,
+   "bytes": 6721,
+   "sha256": "5ee699cca5b368a45ff47a7ffcf6e8e2db0e36ee534d7741697620ff5e191474"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/composite-services/llm-with-backend.md",
+   "path": "api-reference/server/composite-services/llm-with-backend.md",
+   "status": 200,
+   "bytes": 12782,
+   "sha256": "6435aae957b5a837a0944a36d4cd89f184d17b6bf153ea3990e76254ae8c91d4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/composite-services/service-switcher.md",
+   "path": "api-reference/server/composite-services/service-switcher.md",
+   "status": 200,
+   "bytes": 7241,
+   "sha256": "75614860094b9bd322519ad546590e642df777638730ab94d50059fb003ad815"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/events/frame-processor-events.md",
+   "path": "api-reference/server/events/frame-processor-events.md",
+   "status": 200,
+   "bytes": 7318,
+   "sha256": "5d67b006e54f367422927530cf82d6e45b19c780f413e47d9a6ea632c46ddcc1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/events/overview.md",
+   "path": "api-reference/server/events/overview.md",
+   "status": 200,
+   "bytes": 14144,
+   "sha256": "46debda2523c8aef2c8da6e75c2a783fd889513157910019c0ba5e1e4d2c60d0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/events/service-events.md",
+   "path": "api-reference/server/events/service-events.md",
+   "status": 200,
+   "bytes": 7126,
+   "sha256": "9a061ac74767b672e7b99a6d7673d4433ebc6a81b971ea6e46de9c1acad9648b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/expressive/behavioral-signals.md",
+   "path": "api-reference/server/expressive/behavioral-signals.md",
+   "status": 200,
+   "bytes": 5599,
+   "sha256": "af82461f169a2d9d17ac7833790117c9798d2ca188ca66ece997c117850e9575"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/expressive/overview.md",
+   "path": "api-reference/server/expressive/overview.md",
+   "status": 200,
+   "bytes": 15689,
+   "sha256": "2209990393f27e9b0f53c0e0f41d0a994d94365e7f7a8186bd33a3a4503e272e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/expressive/pipecat-tone.md",
+   "path": "api-reference/server/expressive/pipecat-tone.md",
+   "status": 200,
+   "bytes": 9067,
+   "sha256": "7a0014f17e40ce9f07aeab0b6bce418f0b70ff9e104917d29e379cc80c88a35f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/expressive/pipecat-voice.md",
+   "path": "api-reference/server/expressive/pipecat-voice.md",
+   "status": 200,
+   "bytes": 8511,
+   "sha256": "f3ed25398bdc86a462a147d035879fd3fcf4d619f76178083a54bb365e3738fd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/expressive/tts-services.md",
+   "path": "api-reference/server/expressive/tts-services.md",
+   "status": 200,
+   "bytes": 8544,
+   "sha256": "4d3101979ecb34e1d0608e56b45db737136bc0019acdd630ca5e5fb3cdfd00af"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/ivr.md",
+   "path": "api-reference/server/extensions/ivr.md",
+   "status": 200,
+   "bytes": 7492,
+   "sha256": "9d20a080bf08f28fc6420d88eff6c43ebc175960ac4f2f98d3b19810c3cb2818"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/pipecat-backchannel.md",
+   "path": "api-reference/server/extensions/pipecat-backchannel.md",
+   "status": 200,
+   "bytes": 6827,
+   "sha256": "5c36d1cee9703d4d0f5ad71586fb63f9581b19921bdcdf72cb361df5069f8df0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/pipecat-duplexjev.md",
+   "path": "api-reference/server/extensions/pipecat-duplexjev.md",
+   "status": 200,
+   "bytes": 5109,
+   "sha256": "12a7653bc177c4a7f33a569d4e5633a9f414694a5c6e1b2651f195743fc074b2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/pipecat-guardrails.md",
+   "path": "api-reference/server/extensions/pipecat-guardrails.md",
+   "status": 200,
+   "bytes": 7065,
+   "sha256": "d9bb8c7d36ad8c8bd6e4eb39fcc6d2bab718add917377752349282c4f164fd56"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/pipecat-rabel.md",
+   "path": "api-reference/server/extensions/pipecat-rabel.md",
+   "status": 200,
+   "bytes": 8809,
+   "sha256": "810dc1d295c2080f55565c19992e9ae4c3e0cf04e55965812f873044230b86ac"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/pipecat-turn-blend.md",
+   "path": "api-reference/server/extensions/pipecat-turn-blend.md",
+   "status": 200,
+   "bytes": 6156,
+   "sha256": "bc4ca197b3466c838a058992cbf4446040e54eb30559dea9400212bbb262cf52"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/extensions/voicemail.md",
+   "path": "api-reference/server/extensions/voicemail.md",
+   "status": 200,
+   "bytes": 6767,
+   "sha256": "265d2197d7e432362da999d7ee24cef08f4e8f264927686f940ebd8d7ef721fe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/frames/control-frames.md",
+   "path": "api-reference/server/frames/control-frames.md",
+   "status": 200,
+   "bytes": 16219,
+   "sha256": "c8ffdc99b2765de941c76b4c02a432ba050c79066ef157afd6e1daa097815848"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/frames/data-frames.md",
+   "path": "api-reference/server/frames/data-frames.md",
+   "status": 200,
+   "bytes": 21620,
+   "sha256": "ba62e1a8f6077f182cf6b1d596c3de70202db4637793a55904bf08512a29eda8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/frames/llm-frames.md",
+   "path": "api-reference/server/frames/llm-frames.md",
+   "status": 200,
+   "bytes": 4415,
+   "sha256": "4bced88f5dd38d5bf57a55c020b42185d81dfc2d4e9d5b7920477807a467a894"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/frames/overview.md",
+   "path": "api-reference/server/frames/overview.md",
+   "status": 200,
+   "bytes": 14537,
+   "sha256": "0292d2131086371dcf588950d24ef29520c05dac14b97d9e92a4e7d16304aabd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/frames/system-frames.md",
+   "path": "api-reference/server/frames/system-frames.md",
+   "status": 200,
+   "bytes": 26599,
+   "sha256": "e55bab4250bf085f1bbb95c75f04be0d4a691c5f967f2fa509d1fb004d8ff7c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/introduction.md",
+   "path": "api-reference/server/introduction.md",
+   "status": 200,
+   "bytes": 2267,
+   "sha256": "f446e006c508244f56ca8ccea0f00efd33bea1be71b98e9e49d6e31783f6c1dd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/pipeline/heartbeats.md",
+   "path": "api-reference/server/pipeline/heartbeats.md",
+   "status": 200,
+   "bytes": 2680,
+   "sha256": "4110444815bfa4a5a4f1500495f49508ccaea1568e1ddc7e4698ed320557f182"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/pipeline/parallel-pipeline.md",
+   "path": "api-reference/server/pipeline/parallel-pipeline.md",
+   "status": 200,
+   "bytes": 4089,
+   "sha256": "e27c8d5b20aaa1b888e5d645065c1ed2c98e962bc8f4ce01614d5fdd45a9ce3d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/pipeline/pipeline-idle-detection.md",
+   "path": "api-reference/server/pipeline/pipeline-idle-detection.md",
+   "status": 200,
+   "bytes": 4744,
+   "sha256": "07d922ba7902ce72daa1f2ef7e93c76cd79529aabe1449001bf59f8c46a97375"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/pipeline/pipeline-params.md",
+   "path": "api-reference/server/pipeline/pipeline-params.md",
+   "status": 200,
+   "bytes": 6006,
+   "sha256": "2c291ceec0e192f84f9a8bc97c2e090992bb49a05698ca6ba6a3d540998112c2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/pipeline/pipeline-worker.md",
+   "path": "api-reference/server/pipeline/pipeline-worker.md",
+   "status": 200,
+   "bytes": 24618,
+   "sha256": "45ae095e2d62dfd3bb91382f4e74d9cf36191f2fa1b1d3c74c20089237c06b5f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/rtvi/google-rtvi-observer.md",
+   "path": "api-reference/server/rtvi/google-rtvi-observer.md",
+   "status": 200,
+   "bytes": 5390,
+   "sha256": "7a2907a8b8769009cbce18e2c7e1052a2d3b2ab9fcd2de3f8a6d92b43cc2801a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/rtvi/introduction.md",
+   "path": "api-reference/server/rtvi/introduction.md",
+   "status": 200,
+   "bytes": 5369,
+   "sha256": "f80c56cf34ac71fdadfcf2a8425557eb47f3af9cbf47d6ed1bbec4ffb0c59c96"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/rtvi/rtvi-observer.md",
+   "path": "api-reference/server/rtvi/rtvi-observer.md",
+   "status": 200,
+   "bytes": 14005,
+   "sha256": "69bff086631138796af7aa1ccd904ef6d9364ac28df579dd86b9b76b28cfe045"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/rtvi/rtvi-processor.md",
+   "path": "api-reference/server/rtvi/rtvi-processor.md",
+   "status": 200,
+   "bytes": 12014,
+   "sha256": "5f579263ebc50f65799a3b002511fe86b21c103f796cd0f2f001ce01d63e3f4a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/agents/openclaw.md",
+   "path": "api-reference/server/services/agents/openclaw.md",
+   "status": 200,
+   "bytes": 5905,
+   "sha256": "229e62a966482d02c3fb18d6079d379ea55e5c77b02adcf06070498a03851478"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/finchvox.md",
+   "path": "api-reference/server/services/analytics/finchvox.md",
+   "status": 200,
+   "bytes": 5384,
+   "sha256": "ef3a9e1d01a54883c06937b6f9b4c493a708c06c6059f16e63813225b020a337"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/floe.md",
+   "path": "api-reference/server/services/analytics/floe.md",
+   "status": 200,
+   "bytes": 5827,
+   "sha256": "25de11a22f8f1d7131372659cb0c50f9b2d4c6485b4f79eef1ea93c2270ab5c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/future-agi.md",
+   "path": "api-reference/server/services/analytics/future-agi.md",
+   "status": 200,
+   "bytes": 4548,
+   "sha256": "29381a1b1048b8ab70b277a5d63831695c7b11211ef71bc60b099e59e5f57e94"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/mlflow.md",
+   "path": "api-reference/server/services/analytics/mlflow.md",
+   "status": 200,
+   "bytes": 7762,
+   "sha256": "9e41228e415ef9b1b311f2743076b3ccd777d429a07678b99de4b625a4b43133"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/noveum-trace.md",
+   "path": "api-reference/server/services/analytics/noveum-trace.md",
+   "status": 200,
+   "bytes": 3590,
+   "sha256": "94fc1d9af2bc2abce3e253e2ea18a1ca5fc524fe50a8c5a11e8fc650b6597247"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/openinference.md",
+   "path": "api-reference/server/services/analytics/openinference.md",
+   "status": 200,
+   "bytes": 5272,
+   "sha256": "c20788c2a00eebfe420a41ce7f988611bb347f5f9813a2aaaf29ce5b478a459b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/roark.md",
+   "path": "api-reference/server/services/analytics/roark.md",
+   "status": 200,
+   "bytes": 5352,
+   "sha256": "f5331d7ce04bcdc38b7d5814b65e1ba648c56e19dcd3f63e151a1a0d02f0c186"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/analytics/sentry.md",
+   "path": "api-reference/server/services/analytics/sentry.md",
+   "status": 200,
+   "bytes": 4600,
+   "sha256": "fcd4a7fed2908c8334d91e0e5b377e9b3d3bb6185f5c1e1e6865305271af4487"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/aic-filter.md",
+   "path": "api-reference/server/services/audio-filters/aic-filter.md",
+   "status": 200,
+   "bytes": 11050,
+   "sha256": "9517acc9ab4c32ff2a611773aec3b426f5d2a44f25d7cae50f08bb881e321816"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/alkove.md",
+   "path": "api-reference/server/services/audio-filters/alkove.md",
+   "status": 200,
+   "bytes": 5439,
+   "sha256": "4b469ed4ac15df9bb9c05096bd6a1846b1a3539c5744f0a8b832eec8d0de1da3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/arctan.md",
+   "path": "api-reference/server/services/audio-filters/arctan.md",
+   "status": 200,
+   "bytes": 5376,
+   "sha256": "ab7e6532ca616b83b456e5fc5f05f21b80427b5badf6d25355a2b92bb991fd5f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/hecttor.md",
+   "path": "api-reference/server/services/audio-filters/hecttor.md",
+   "status": 200,
+   "bytes": 7864,
+   "sha256": "cec88c6bb365bb248553649412691a7561b3af1e157edc02c239d6c825e63a67"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/koala-filter.md",
+   "path": "api-reference/server/services/audio-filters/koala-filter.md",
+   "status": 200,
+   "bytes": 2825,
+   "sha256": "81dd83f435ad1ab3b374b9d6bf6fce2d3a6a3761dcf0bbfca2fc3d5aa6499a8d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/krisp-viva-filter.md",
+   "path": "api-reference/server/services/audio-filters/krisp-viva-filter.md",
+   "status": 200,
+   "bytes": 6206,
+   "sha256": "ced57743aa6de42acd946acbada73262916d9637761cfffdfbb715e940efb81f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/pipecat-effects.md",
+   "path": "api-reference/server/services/audio-filters/pipecat-effects.md",
+   "status": 200,
+   "bytes": 3546,
+   "sha256": "1b7c4440bd91ff4349681182f2c8fbcec8c6c7d55adb210f0d9a38dc412e246e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/rnnoise-filter.md",
+   "path": "api-reference/server/services/audio-filters/rnnoise-filter.md",
+   "status": 200,
+   "bytes": 2654,
+   "sha256": "ebf2a939b1a2660a036a0d3f1c18a08e3d18de3db4f24c760cc5e78876031a55"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/audio-filters/voxlock.md",
+   "path": "api-reference/server/services/audio-filters/voxlock.md",
+   "status": 200,
+   "bytes": 6536,
+   "sha256": "3f373bc8cff3a631cb59fbafa838aa7d514a384d69b106aa737bcbe5bf6f953e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/community-integrations.md",
+   "path": "api-reference/server/services/community-integrations.md",
+   "status": 200,
+   "bytes": 2441,
+   "sha256": "90c874f332f69f5803002833e258dc86119c842d570d2bca113222e9fd5da141"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/image-generation/azure.md",
+   "path": "api-reference/server/services/image-generation/azure.md",
+   "status": 200,
+   "bytes": 4870,
+   "sha256": "70e1be264028eb2cbccc2459bde7a5c543ec6c0a89a1266636da208c07fcbff5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/image-generation/fal.md",
+   "path": "api-reference/server/services/image-generation/fal.md",
+   "status": 200,
+   "bytes": 5392,
+   "sha256": "8447051f082142e5943add1a95788175ea8518284ce0ee527caabd4ffe309278"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/image-generation/google.md",
+   "path": "api-reference/server/services/image-generation/google.md",
+   "status": 200,
+   "bytes": 4995,
+   "sha256": "020a876aee78081ac07c320eebe1582b9d222d39fd55811522dd05a2af5d2c9c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/image-generation/openai.md",
+   "path": "api-reference/server/services/image-generation/openai.md",
+   "status": 200,
+   "bytes": 5332,
+   "sha256": "65c5ee2c97bd8da9ca9b17bd1c1dfc2e8a13790e401ab1998dc285859e8a38c4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/image-generation/replicate.md",
+   "path": "api-reference/server/services/image-generation/replicate.md",
+   "status": 200,
+   "bytes": 5450,
+   "sha256": "02921660324071a62ab269ea6fd9fe55774845108e6b0d642b77bb8cdb3356e6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/knowledge-retrieval/keenable.md",
+   "path": "api-reference/server/services/knowledge-retrieval/keenable.md",
+   "status": 200,
+   "bytes": 6582,
+   "sha256": "f8cc13f6090f8760a4087298043519a16c4cef67744f92d3ad426f656c16e447"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/knowledge-retrieval/moss.md",
+   "path": "api-reference/server/services/knowledge-retrieval/moss.md",
+   "status": 200,
+   "bytes": 5082,
+   "sha256": "0dd5c4ac53a681f9f400de092e1e563ea6e633b6247334dbedc6330cb524dd23"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/anannas.md",
+   "path": "api-reference/server/services/llm/anannas.md",
+   "status": 200,
+   "bytes": 4095,
+   "sha256": "dfc87aa4f8c3a80c3a16a971324c5d28c127e9e83927e79f97dd6407122bf5c2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/anthropic.md",
+   "path": "api-reference/server/services/llm/anthropic.md",
+   "status": 200,
+   "bytes": 12716,
+   "sha256": "2e3eeaca7d8b6231f2436be986830de395fbb902024c509072447b8af655b716"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/aws.md",
+   "path": "api-reference/server/services/llm/aws.md",
+   "status": 200,
+   "bytes": 10071,
+   "sha256": "2d4e911d892c2cdfa0ded9141064a441b06a1fb0842bf3dea41aa6f89d1ffa48"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/azure.md",
+   "path": "api-reference/server/services/llm/azure.md",
+   "status": 200,
+   "bytes": 8146,
+   "sha256": "434f60a749a56f47e461181587cc2dfaf5c42b868419297161ae3ba1025087cf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/baseten.md",
+   "path": "api-reference/server/services/llm/baseten.md",
+   "status": 200,
+   "bytes": 5616,
+   "sha256": "e93ef18f668282a7fd836bbdea12f48d440d1fea5659827809488d06078c422f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/cerebras.md",
+   "path": "api-reference/server/services/llm/cerebras.md",
+   "status": 200,
+   "bytes": 4315,
+   "sha256": "e24c6f5099eae40644198cfd8bcbb6a0c7e66c1d04640c1b881843c7ee9e92f7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/crusoe.md",
+   "path": "api-reference/server/services/llm/crusoe.md",
+   "status": 200,
+   "bytes": 6307,
+   "sha256": "10754055f6459aa9cb05c854f6dd13f36161465cf6107cd44fccd0d5e93c1940"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/deapi.md",
+   "path": "api-reference/server/services/llm/deapi.md",
+   "status": 200,
+   "bytes": 4047,
+   "sha256": "56e613eda3a5b615cb02ebe100d037ddc629a1c74e2a1bd4eff994899889b76d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/deepgram.md",
+   "path": "api-reference/server/services/llm/deepgram.md",
+   "status": 200,
+   "bytes": 4616,
+   "sha256": "61abb05ef1dcf88607932f51af29fb4695cae7f0e7c8f9d67fe7cf5bfc0ae9a2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/deepseek.md",
+   "path": "api-reference/server/services/llm/deepseek.md",
+   "status": 200,
+   "bytes": 5202,
+   "sha256": "fb34734900eaed98032906b7beb22f4237ffef62948e44e55853466a01e69f97"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/fireworks.md",
+   "path": "api-reference/server/services/llm/fireworks.md",
+   "status": 200,
+   "bytes": 4330,
+   "sha256": "bcd19acf6882e7f33c4d8b702f6d11c10de25c8678a53d4e94c5fdb80b6f13b4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/floe.md",
+   "path": "api-reference/server/services/llm/floe.md",
+   "status": 200,
+   "bytes": 5143,
+   "sha256": "928bbe0d76a0bf4a47389279602036adcd1a71c8b07338835750f2bb5b0ff3c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/gmicloud.md",
+   "path": "api-reference/server/services/llm/gmicloud.md",
+   "status": 200,
+   "bytes": 6220,
+   "sha256": "855ea4b814c2bf739c8867647045a24e25a745ca5e46c7ca07df388a50fbd442"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/google-interactions.md",
+   "path": "api-reference/server/services/llm/google-interactions.md",
+   "status": 200,
+   "bytes": 6188,
+   "sha256": "c47b82e49af83bf17b297c4489e9aec483c8a6a650724bfd88261446556a8edd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/google-vertex.md",
+   "path": "api-reference/server/services/llm/google-vertex.md",
+   "status": 200,
+   "bytes": 8223,
+   "sha256": "ea21f7ff498dea48dbd30101a7d969c660ad0babdc46d626087967713689b8a7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/google.md",
+   "path": "api-reference/server/services/llm/google.md",
+   "status": 200,
+   "bytes": 14817,
+   "sha256": "f7581fd09dc62507fa612bab4baba1ce3f1e911422889f7cce60faac708fe3cf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/grok.md",
+   "path": "api-reference/server/services/llm/grok.md",
+   "status": 200,
+   "bytes": 4805,
+   "sha256": "bf894945ec3bf8076216b96bf0732a770ecee7f0344853b1ce47f10c0c52a6ee"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/groq.md",
+   "path": "api-reference/server/services/llm/groq.md",
+   "status": 200,
+   "bytes": 4809,
+   "sha256": "4405fb477eeffed9f212bfc4a1d2e9cea7ad863e460f349fd4e22435f5c34d70"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/inception.md",
+   "path": "api-reference/server/services/llm/inception.md",
+   "status": 200,
+   "bytes": 5589,
+   "sha256": "a4eb4d3e2072f8637c019477d59f09edf491ee83ea88d8fddff99428db5080ff"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/mistral.md",
+   "path": "api-reference/server/services/llm/mistral.md",
+   "status": 200,
+   "bytes": 4788,
+   "sha256": "d3856c137d621226305aa65516e337c2bc99e649be67e69cc63bce2fc39529f1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/nebius.md",
+   "path": "api-reference/server/services/llm/nebius.md",
+   "status": 200,
+   "bytes": 6336,
+   "sha256": "c6de386f3d2d49d32d15a0c23284983a0626dbcd17055997d22b06dc46f4afec"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/novita.md",
+   "path": "api-reference/server/services/llm/novita.md",
+   "status": 200,
+   "bytes": 4732,
+   "sha256": "bbb25dbbe11f93b8b2170c0c584dc07dbecacbb95eefd96cb59886dedb956501"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/nvidia-omni.md",
+   "path": "api-reference/server/services/llm/nvidia-omni.md",
+   "status": 200,
+   "bytes": 8926,
+   "sha256": "f54811dcfc86869ac579a046b8ceadc16ea8208130837b563ca4050c16ff6384"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/nvidia.md",
+   "path": "api-reference/server/services/llm/nvidia.md",
+   "status": 200,
+   "bytes": 5471,
+   "sha256": "ef29e2ee1f0211fcb040a8ecb53665c266c2809743fca0f1612013f951d42d28"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/ollama.md",
+   "path": "api-reference/server/services/llm/ollama.md",
+   "status": 200,
+   "bytes": 5058,
+   "sha256": "e4fcb6a7400c13970e2c95663ca7a18478a18ea61d897f0d77f26ee21cd59dd4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/openai-responses.md",
+   "path": "api-reference/server/services/llm/openai-responses.md",
+   "status": 200,
+   "bytes": 16075,
+   "sha256": "1377ba09cc960420c4340741bbfbea265673dde7dda128b8a0fb1d35abd87d1b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/openai.md",
+   "path": "api-reference/server/services/llm/openai.md",
+   "status": 200,
+   "bytes": 7725,
+   "sha256": "cdf5ba105fd92c380855bebf0aa76fcf5817880c962583fcfb8855b35135a997"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/openrouter.md",
+   "path": "api-reference/server/services/llm/openrouter.md",
+   "status": 200,
+   "bytes": 8539,
+   "sha256": "78b6e14463e1d1842300ec9278ec5e8818894315ef0e694d1e8e0beb0bdb0254"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/perplexity.md",
+   "path": "api-reference/server/services/llm/perplexity.md",
+   "status": 200,
+   "bytes": 5622,
+   "sha256": "797bd2f050eb0d6c3669f97e73507e8ec8ffc20822f9ba403b1c1b98d20ef849"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/qwen.md",
+   "path": "api-reference/server/services/llm/qwen.md",
+   "status": 200,
+   "bytes": 4336,
+   "sha256": "4a188f44757303707d69a018754e6d0748cf01561cca82cb3beaff52c941b525"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/sambanova.md",
+   "path": "api-reference/server/services/llm/sambanova.md",
+   "status": 200,
+   "bytes": 4840,
+   "sha256": "4ebf12ce906d02497e0ce97d399bdbbf5d59b9ca363ec67c54eda07bd5decdcd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/sarvam.md",
+   "path": "api-reference/server/services/llm/sarvam.md",
+   "status": 200,
+   "bytes": 8644,
+   "sha256": "3be729ed27720c7179a5d4f56e893592c1a56ddf4a94258929c68b29add52d6e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/simplismart.md",
+   "path": "api-reference/server/services/llm/simplismart.md",
+   "status": 200,
+   "bytes": 3701,
+   "sha256": "7979943d3ace6b5747af8275a8fe3e87425f76decf71dc27c5cfc7e49a533b28"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/smallest.md",
+   "path": "api-reference/server/services/llm/smallest.md",
+   "status": 200,
+   "bytes": 3974,
+   "sha256": "6803b28743415f3e0f289dae9256f037962bb1fe933789ca6d2435dacf3b6fa1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/sprag.md",
+   "path": "api-reference/server/services/llm/sprag.md",
+   "status": 200,
+   "bytes": 3381,
+   "sha256": "2ee61fdf7cc37f0a3c39fd9e7721afe70037635dcb98a5b686abd7b5f6c0c24b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/llm/together.md",
+   "path": "api-reference/server/services/llm/together.md",
+   "status": 200,
+   "bytes": 5426,
+   "sha256": "703dfe76a2f7effc520b9e6ceb5b2b5faeaa25c94230c843530fcb397cfc9452"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/memory/harny.md",
+   "path": "api-reference/server/services/memory/harny.md",
+   "status": 200,
+   "bytes": 4342,
+   "sha256": "61a04db589366fde7cdf9053663b6f3e9049164248f655accff737bc563ec594"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/memory/mem0.md",
+   "path": "api-reference/server/services/memory/mem0.md",
+   "status": 200,
+   "bytes": 7059,
+   "sha256": "2a4b0adea66b1c751787aa088f242a3ea9ccd0de6d545b26bd4fa14767eb2b87"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/memory/memcode.md",
+   "path": "api-reference/server/services/memory/memcode.md",
+   "status": 200,
+   "bytes": 6112,
+   "sha256": "ed34fecbaaa4a2e7ae68f2debf2f91b1270ae2a3236e73e560c468173bd6a446"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/memory/memorysync.md",
+   "path": "api-reference/server/services/memory/memorysync.md",
+   "status": 200,
+   "bytes": 5496,
+   "sha256": "bf926b075f4dea996d3c7f15ef655c54b304b1e09fd87705f9bf26d24e28b4a9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/memory/ormem.md",
+   "path": "api-reference/server/services/memory/ormem.md",
+   "status": 200,
+   "bytes": 5718,
+   "sha256": "f4fb4e19822b92a0b1f08609b70f989e0d7b62baa59302bdf1d3e10f0c883658"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/memory/synap.md",
+   "path": "api-reference/server/services/memory/synap.md",
+   "status": 200,
+   "bytes": 5914,
+   "sha256": "de6ccd6ece006454caae291efc53fd30e9f6946ec5c7234e48246128350b5253"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/agione-realtime.md",
+   "path": "api-reference/server/services/s2s/agione-realtime.md",
+   "status": 200,
+   "bytes": 3799,
+   "sha256": "382bb949cff88fea3c9f41d1eb082518e7f36c64e1ac1953c5b0f2b77b3bba71"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/aws.md",
+   "path": "api-reference/server/services/s2s/aws.md",
+   "status": 200,
+   "bytes": 13378,
+   "sha256": "b0dff2cfe745331803f09a18db7c5d5ec77e0807872c308e2078eb3eb6e6f696"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/azure-voice-live.md",
+   "path": "api-reference/server/services/s2s/azure-voice-live.md",
+   "status": 200,
+   "bytes": 12401,
+   "sha256": "d4bf6f2e8041b442521175e3857162404066def2689f93f70b4f9a3bd69903e3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/boson.md",
+   "path": "api-reference/server/services/s2s/boson.md",
+   "status": 200,
+   "bytes": 4733,
+   "sha256": "29909b30292a100c2b0ae7dbb88c38fd8749599ea291c0efc13e1ae8813116ad"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/gemini-live-vertex.md",
+   "path": "api-reference/server/services/s2s/gemini-live-vertex.md",
+   "status": 200,
+   "bytes": 9705,
+   "sha256": "3162b576b49953e22c185b5c96c1f786fe46e272c327543ad0edeabe9a0850bd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/gemini-live.md",
+   "path": "api-reference/server/services/s2s/gemini-live.md",
+   "status": 200,
+   "bytes": 18235,
+   "sha256": "d3960ae487483dc86e31b313d10f4c96d5f353d38d34cf5c0bae4c92c4ad5f70"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/grok.md",
+   "path": "api-reference/server/services/s2s/grok.md",
+   "status": 200,
+   "bytes": 15788,
+   "sha256": "410a04934b9a5fe0e5827985c6478328b3a4b85ef90a4765162977a2f2c75af6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/inworld.md",
+   "path": "api-reference/server/services/s2s/inworld.md",
+   "status": 200,
+   "bytes": 17447,
+   "sha256": "34fe896de875db2d4bfbe3a7d7a769dbec50c0b5728767ba2371d223afc84021"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/openai-live.md",
+   "path": "api-reference/server/services/s2s/openai-live.md",
+   "status": 200,
+   "bytes": 20436,
+   "sha256": "2300bf11a114204572673b155a7bb255e44d2406e6c052dae021f88f3cb3e8b0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/openai.md",
+   "path": "api-reference/server/services/s2s/openai.md",
+   "status": 200,
+   "bytes": 19653,
+   "sha256": "8b3129b1e52d2d1319a371169298bab67648502b27c34c5948b2585a03ed1eb6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/polyai.md",
+   "path": "api-reference/server/services/s2s/polyai.md",
+   "status": 200,
+   "bytes": 5114,
+   "sha256": "9636c620a7ddb5140b9b19ee3f205308cb63163f8c9e38d04c3f30de62e82110"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/rime.md",
+   "path": "api-reference/server/services/s2s/rime.md",
+   "status": 200,
+   "bytes": 8681,
+   "sha256": "093827bf390e7e2e28a0926fab8c0cde15f9da5e269a00db3463ee5dfeddd262"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/sophon-realtime.md",
+   "path": "api-reference/server/services/s2s/sophon-realtime.md",
+   "status": 200,
+   "bytes": 5722,
+   "sha256": "f39540a219f9850846e0165f346a4ce921f63f7bf709bddca6e6ede4dee2b622"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/thunderphone.md",
+   "path": "api-reference/server/services/s2s/thunderphone.md",
+   "status": 200,
+   "bytes": 6689,
+   "sha256": "3e4e5f9623df41bd7e749513bb4edf79ac81c702985b09212a8192de56b61da4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/ultravox.md",
+   "path": "api-reference/server/services/s2s/ultravox.md",
+   "status": 200,
+   "bytes": 11441,
+   "sha256": "8fad7d202cc8f442390b3faa0a112ae89c197543a9504747954d69eaa736ec86"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/s2s/zoom-ai.md",
+   "path": "api-reference/server/services/s2s/zoom-ai.md",
+   "status": 200,
+   "bytes": 11813,
+   "sha256": "d9d731820447f9c1c3b88ab3a742b3a245565f8ed253f12d924de4be7926f182"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/acefone.md",
+   "path": "api-reference/server/services/serializers/acefone.md",
+   "status": 200,
+   "bytes": 6188,
+   "sha256": "ceae53a59a9759fdf2629062ad4a0194327298ea0a0ee5b7704ba98f5977bf41"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/asterisk.md",
+   "path": "api-reference/server/services/serializers/asterisk.md",
+   "status": 200,
+   "bytes": 5343,
+   "sha256": "3997edc2f753c1cb1792269bf400a68ff499e82913fee383ba2bbc039aad87f2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/awaazai.md",
+   "path": "api-reference/server/services/serializers/awaazai.md",
+   "status": 200,
+   "bytes": 4802,
+   "sha256": "2628cf689e9be671c6f9f6701ae07f0243183b48c380e06cc131db3c7a6e7f48"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/bandwidth.md",
+   "path": "api-reference/server/services/serializers/bandwidth.md",
+   "status": 200,
+   "bytes": 6970,
+   "sha256": "1e5e85920dae238e32ba2898f9b9d15b475034e9dfa1919265cf74e2901dcaca"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/didlogic.md",
+   "path": "api-reference/server/services/serializers/didlogic.md",
+   "status": 200,
+   "bytes": 8015,
+   "sha256": "9f68bcf8d8e729f983095a33b2e512be13ba0f01c8cd8ef67a9878a4e97a2f91"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/exotel.md",
+   "path": "api-reference/server/services/serializers/exotel.md",
+   "status": 200,
+   "bytes": 4709,
+   "sha256": "6db3c3560be22ff5df6034315ea1357e12e14d9e968dd524599e77e898fea65b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/freeswitch.md",
+   "path": "api-reference/server/services/serializers/freeswitch.md",
+   "status": 200,
+   "bytes": 8818,
+   "sha256": "740fdd200c1d39d4e21853d51585c31f88c750eec1e72ccd207322cba374ce10"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/genesys.md",
+   "path": "api-reference/server/services/serializers/genesys.md",
+   "status": 200,
+   "bytes": 11922,
+   "sha256": "2c28e383125e33da652cb6c907535293fdc04ddef9e6c8138c94d983e914fa10"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/introduction.md",
+   "path": "api-reference/server/services/serializers/introduction.md",
+   "status": 200,
+   "bytes": 3050,
+   "sha256": "08a3bd4555ed94f9964fc53d4ab0bc361635aa9f95fee203459a04507afc44b9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/jambonz.md",
+   "path": "api-reference/server/services/serializers/jambonz.md",
+   "status": 200,
+   "bytes": 5196,
+   "sha256": "41517eba51fcf583cb8989b1410d9725994bf87d6342f0b6d6012d6ba2824efb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/plivo.md",
+   "path": "api-reference/server/services/serializers/plivo.md",
+   "status": 200,
+   "bytes": 5646,
+   "sha256": "869f1043a031ae57101346c56dc7a51c7503543120b51f996c072134a3d587a3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/siphon.md",
+   "path": "api-reference/server/services/serializers/siphon.md",
+   "status": 200,
+   "bytes": 9136,
+   "sha256": "4520b68d3095af895ec89b31d2eabfed984d211dd719dff2d95771b20e377514"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/telnyx.md",
+   "path": "api-reference/server/services/serializers/telnyx.md",
+   "status": 200,
+   "bytes": 6218,
+   "sha256": "2cc9caeb773b0a7454ce7951a4810d536ab270e5dd0c2bf6affb6fddacd49d7d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/twilio.md",
+   "path": "api-reference/server/services/serializers/twilio.md",
+   "status": 200,
+   "bytes": 7261,
+   "sha256": "efe0ba79fd35fb771d6e79d507b15ed462adfa5d3524ec22723f865d1ba95246"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/vobiz.md",
+   "path": "api-reference/server/services/serializers/vobiz.md",
+   "status": 200,
+   "bytes": 6276,
+   "sha256": "c16f2b26c72370cb3dd6901585d9397e952edecec0e08e48868dc194843abc85"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/vonage.md",
+   "path": "api-reference/server/services/serializers/vonage.md",
+   "status": 200,
+   "bytes": 5712,
+   "sha256": "8125b6529dc9358a825802e34010a8f6cdfc638709fef521d95bbbef4fd9dfc9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/serializers/wavix.md",
+   "path": "api-reference/server/services/serializers/wavix.md",
+   "status": 200,
+   "bytes": 5308,
+   "sha256": "2c25ea4d8f26202ec63462df14bf881dedb9d608d46162440f4ffac7ed6e7c7f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/aircaps.md",
+   "path": "api-reference/server/services/stt/aircaps.md",
+   "status": 200,
+   "bytes": 7707,
+   "sha256": "ae8c18a6c020777f640cba1369e184edf198ab8d8889ad7d72133c652cdefa06"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/assemblyai.md",
+   "path": "api-reference/server/services/stt/assemblyai.md",
+   "status": 200,
+   "bytes": 31963,
+   "sha256": "a46824d642a5aded6fa64b1e02425aa1c9194a2b08925e1e91ac5150199dc7c0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/aws.md",
+   "path": "api-reference/server/services/stt/aws.md",
+   "status": 200,
+   "bytes": 8811,
+   "sha256": "f34feb08da811d83b203397db16eec36bb989e7c6a5d2d09e4a2cef4d830ed25"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/azure.md",
+   "path": "api-reference/server/services/stt/azure.md",
+   "status": 200,
+   "bytes": 8051,
+   "sha256": "3405ad7dbd8487669a5f242df5f71281c241adbb1797afd69c79030541af83f5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/bodhan.md",
+   "path": "api-reference/server/services/stt/bodhan.md",
+   "status": 200,
+   "bytes": 5700,
+   "sha256": "bb392d18744a59ea5206bbd2ae8deb7c36e9fce3591c2b172f1700e4b8e6b297"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/cartesia.md",
+   "path": "api-reference/server/services/stt/cartesia.md",
+   "status": 200,
+   "bytes": 21082,
+   "sha256": "7d938e0841baa240200cd06b8193ba712358967ca30f23cbcd7529a4945056f5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/chariot.md",
+   "path": "api-reference/server/services/stt/chariot.md",
+   "status": 200,
+   "bytes": 5040,
+   "sha256": "9df71811ef85ae276c9187e35f6b2c38be32e15ee9c0d16536c5e61a50a215a6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/convozen.md",
+   "path": "api-reference/server/services/stt/convozen.md",
+   "status": 200,
+   "bytes": 7013,
+   "sha256": "172d6b00949032fa75940f6ad48ba42246a71a9b8604c900246a4bebdefd5210"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/deapi.md",
+   "path": "api-reference/server/services/stt/deapi.md",
+   "status": 200,
+   "bytes": 4130,
+   "sha256": "e9ddcd2336c2579879e164dfabdc04d360dfe7626da3be7ba463c3d1491f7a4e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/deepdub.md",
+   "path": "api-reference/server/services/stt/deepdub.md",
+   "status": 200,
+   "bytes": 5952,
+   "sha256": "3c6cf0453098d4f12e1a6045cf8dacec72b457a2efff1a7fe7e87739d31450cb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/deepgram.md",
+   "path": "api-reference/server/services/stt/deepgram.md",
+   "status": 200,
+   "bytes": 44286,
+   "sha256": "b04569f6d77678f3a24ef8d721d27d74b4751569266a1035b0f9555822bdfcdb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/dotwave.md",
+   "path": "api-reference/server/services/stt/dotwave.md",
+   "status": 200,
+   "bytes": 8982,
+   "sha256": "63c35d7d15429efe23e6c979ccb0db1815b3866d2ee0a29410e449fbde381dbb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/elevenlabs.md",
+   "path": "api-reference/server/services/stt/elevenlabs.md",
+   "status": 200,
+   "bytes": 11989,
+   "sha256": "4214ce5e077b44a8d4b868bce36c36d265500f64118f82fde60aaa6df71fd7b2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/fal.md",
+   "path": "api-reference/server/services/stt/fal.md",
+   "status": 200,
+   "bytes": 5226,
+   "sha256": "ade14a88e345b8eb7d640375409c72c142eaa60daf7bc6e987c4b0aed4a26f1b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/floe.md",
+   "path": "api-reference/server/services/stt/floe.md",
+   "status": 200,
+   "bytes": 4837,
+   "sha256": "1d705592737b57d9ea57279dfc21bb9855784dfe279c5d64863b7438fcdb7057"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/funasr.md",
+   "path": "api-reference/server/services/stt/funasr.md",
+   "status": 200,
+   "bytes": 6474,
+   "sha256": "96164b6d1a0b0762210c1c60817e019a26c447c495098493381cec9ac72a1a00"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/giggy.md",
+   "path": "api-reference/server/services/stt/giggy.md",
+   "status": 200,
+   "bytes": 6392,
+   "sha256": "7f2a00a827915d847b44443efd2c9a4dca2b91e6becebbfffed39eb5f00df7c7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/gladia.md",
+   "path": "api-reference/server/services/stt/gladia.md",
+   "status": 200,
+   "bytes": 8621,
+   "sha256": "d58cd4067fa6fb058f17ea4140e9f58b3b1980bcedc19ba71fc95742cf10b6fc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/gnani.md",
+   "path": "api-reference/server/services/stt/gnani.md",
+   "status": 200,
+   "bytes": 10242,
+   "sha256": "92738663c348752c8e6c3a0aaa2503a3d08c0e1f67d3f99aaa801801bd7a5f80"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/google.md",
+   "path": "api-reference/server/services/stt/google.md",
+   "status": 200,
+   "bytes": 17738,
+   "sha256": "2c0723992527c6e1bb5509a9825eea21f944d6532e63b43c3bf440ff0eb4a84b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/gradium.md",
+   "path": "api-reference/server/services/stt/gradium.md",
+   "status": 200,
+   "bytes": 9885,
+   "sha256": "d0b9da782e68008a960a7b4a84576a5741a592be37d68e6b946562433ef3959f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/groq.md",
+   "path": "api-reference/server/services/stt/groq.md",
+   "status": 200,
+   "bytes": 7148,
+   "sha256": "7e1c55d79f04f64b3c18b2f1b1b162be59f97349c0002684e29be43b6cef6bfe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/hakim.md",
+   "path": "api-reference/server/services/stt/hakim.md",
+   "status": 200,
+   "bytes": 5439,
+   "sha256": "b007e3b920d0b431f188d827e567a7168915f0229868c268785801c074c5379c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/lokutor.md",
+   "path": "api-reference/server/services/stt/lokutor.md",
+   "status": 200,
+   "bytes": 4496,
+   "sha256": "4c512ddfe8c4248de45c01ef7badf4306a5ffecda0d8a92fc75b51b38e49c4cf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/meta.md",
+   "path": "api-reference/server/services/stt/meta.md",
+   "status": 200,
+   "bytes": 7956,
+   "sha256": "01fc0dd805ce348aea52684fcb36e717dabba3f5564f4f561524acea899f0db4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/mistral.md",
+   "path": "api-reference/server/services/stt/mistral.md",
+   "status": 200,
+   "bytes": 5781,
+   "sha256": "967a65861c53870dc74617d53bb89ba4f6a4b72cdb44b4830f44443c9f9372f8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/moonshine.md",
+   "path": "api-reference/server/services/stt/moonshine.md",
+   "status": 200,
+   "bytes": 6656,
+   "sha256": "602dd9a8d7bc2eb8001f90642d7551d0643a2f7472fc536f914f929aab5d39f3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/nvidia.md",
+   "path": "api-reference/server/services/stt/nvidia.md",
+   "status": 200,
+   "bytes": 16803,
+   "sha256": "bd3bcb76bfd877450d1377c51a58546bdd75796e87f84d328b08fb2a850314d2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/openai.md",
+   "path": "api-reference/server/services/stt/openai.md",
+   "status": 200,
+   "bytes": 13864,
+   "sha256": "c9d56a3583f86d1c96e206f07247ba8df336737388315b46c839256081780c59"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/oruk.md",
+   "path": "api-reference/server/services/stt/oruk.md",
+   "status": 200,
+   "bytes": 8455,
+   "sha256": "36b3b4f282c09c74486e86b6188e602e17289594cb73abdffa2e788448ce8b08"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/p99lab.md",
+   "path": "api-reference/server/services/stt/p99lab.md",
+   "status": 200,
+   "bytes": 5798,
+   "sha256": "c564f7475f9b51943c0e0a009db6cf56aaa64dfaff01a429e770a80553be02b5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/pyai.md",
+   "path": "api-reference/server/services/stt/pyai.md",
+   "status": 200,
+   "bytes": 4402,
+   "sha256": "4d67253c7040a27b30bae4a251d146ab576741a866e29ff3fc852507e8131c36"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/quickdial.md",
+   "path": "api-reference/server/services/stt/quickdial.md",
+   "status": 200,
+   "bytes": 3356,
+   "sha256": "581f1cedd179eabfcbaedfec23ab003000db98e9c87abdda2fdd95ca8874cbfc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/rime.md",
+   "path": "api-reference/server/services/stt/rime.md",
+   "status": 200,
+   "bytes": 5527,
+   "sha256": "82e57fcd55f8e27a712b3d1b45283ebfdfaeb544e0fb6fc6b28fba2e1f358d81"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/ringg.md",
+   "path": "api-reference/server/services/stt/ringg.md",
+   "status": 200,
+   "bytes": 5774,
+   "sha256": "e3e9efd385b1f38493a6f808ef3d7ac4429ce8c427677c4c2e00498b6dc4aeb3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/rtzr.md",
+   "path": "api-reference/server/services/stt/rtzr.md",
+   "status": 200,
+   "bytes": 6904,
+   "sha256": "ef4852c63c535c55005f299a312787b06194e400348ebf1121e44d60fa5eeaa6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/saidwire.md",
+   "path": "api-reference/server/services/stt/saidwire.md",
+   "status": 200,
+   "bytes": 6324,
+   "sha256": "47a68d0b5251b8a523c1fda6ebb616c944dcc92c5009a0fc409a07da3d0af413"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/sarvam.md",
+   "path": "api-reference/server/services/stt/sarvam.md",
+   "status": 200,
+   "bytes": 20454,
+   "sha256": "b8a9bead80766f20754a2aaad383f6f6311b1c4b589edfe49b6dfe034eebfdcf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/simplismart.md",
+   "path": "api-reference/server/services/stt/simplismart.md",
+   "status": 200,
+   "bytes": 4991,
+   "sha256": "7a71a32bba86b2e7e512090a941fba821d4d3fd359da0a311cdd39b506db5f60"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/slng.md",
+   "path": "api-reference/server/services/stt/slng.md",
+   "status": 200,
+   "bytes": 5628,
+   "sha256": "8482ebfebe5164ab6953f050d93022dea1e122417e9ef43b4c0535e8ca637e27"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/smallest.md",
+   "path": "api-reference/server/services/stt/smallest.md",
+   "status": 200,
+   "bytes": 9021,
+   "sha256": "eed80bc9fd43b18ffe5112b89d5396ee8a429c64335fe599c0f8927d9956db38"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/soniox.md",
+   "path": "api-reference/server/services/stt/soniox.md",
+   "status": 200,
+   "bytes": 13662,
+   "sha256": "ddca32be61ec2e70dd4eeab3b9785612dcc9167045c78e7b530119912b49bbf7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/speechmatics.md",
+   "path": "api-reference/server/services/stt/speechmatics.md",
+   "status": 200,
+   "bytes": 17995,
+   "sha256": "f7176b53a07b7d39d2be03d6872961cfb3ce406b7030b4b9153f44487817c1b7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/sprag.md",
+   "path": "api-reference/server/services/stt/sprag.md",
+   "status": 200,
+   "bytes": 3338,
+   "sha256": "34bdde0cc4e89339f288891500baa751bbfd9eaabe008934e3ef3aec6e2a0368"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/together.md",
+   "path": "api-reference/server/services/stt/together.md",
+   "status": 200,
+   "bytes": 4883,
+   "sha256": "38e2fcd0b5aecb0fb11633e12752b2f381a188b9e5bfafebb7a63000df2e8b27"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/upliftai.md",
+   "path": "api-reference/server/services/stt/upliftai.md",
+   "status": 200,
+   "bytes": 5245,
+   "sha256": "1e9ba795396ad14ce6f701db3a168d2c4ae094d17e967e251501cbdbf196d934"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/whisper.md",
+   "path": "api-reference/server/services/stt/whisper.md",
+   "status": 200,
+   "bytes": 10093,
+   "sha256": "978b9db6c788a842426fca629de7c3a7142c971f6b4e778e86b87d6c1b88701a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/xai.md",
+   "path": "api-reference/server/services/stt/xai.md",
+   "status": 200,
+   "bytes": 8587,
+   "sha256": "342004ae7c0732d49efffca2d2739aa81a0d9cae62311fc68dd7656cefe38750"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/stt/zoom-ai.md",
+   "path": "api-reference/server/services/stt/zoom-ai.md",
+   "status": 200,
+   "bytes": 12365,
+   "sha256": "d82677ed849c3d582e6459cd0147368e8f7881ce6c924b7b04af2565d7efe3cf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/supported-services.md",
+   "path": "api-reference/server/services/supported-services.md",
+   "status": 200,
+   "bytes": 41833,
+   "sha256": "27c0d44a53e67673b2ddac30fd6cf7bad49166a1dfccc52faed5bcb1fa5ee394"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/translation/pinch.md",
+   "path": "api-reference/server/services/translation/pinch.md",
+   "status": 200,
+   "bytes": 4602,
+   "sha256": "d8835adfdbe8de0e3eac6631e66a474884bd48a94e4425b3aef27b85cf3c6984"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/beyond-presence.md",
+   "path": "api-reference/server/services/transport/beyond-presence.md",
+   "status": 200,
+   "bytes": 5982,
+   "sha256": "4c52711f88539abd0de5f40198df4cfdc1e6eeeae152b60eb35d733bd6b0ecaf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/daily.md",
+   "path": "api-reference/server/services/transport/daily.md",
+   "status": 200,
+   "bytes": 36649,
+   "sha256": "170af8b88d38d098fa0a6cbacb2598a03516da3c4539ffbcecf2ac1101f142d9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/fastapi-websocket.md",
+   "path": "api-reference/server/services/transport/fastapi-websocket.md",
+   "status": 200,
+   "bytes": 8486,
+   "sha256": "792ba43b9374acd7ea4729b0956434d557e391f1ab458f62455b48df737de9ed"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/heygen.md",
+   "path": "api-reference/server/services/transport/heygen.md",
+   "status": 200,
+   "bytes": 6836,
+   "sha256": "169ccdd8a76ed78c2d538b8522d3aa14b87c9e9cf20a641feef2cc2c8527112e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/lemonslice.md",
+   "path": "api-reference/server/services/transport/lemonslice.md",
+   "status": 200,
+   "bytes": 10663,
+   "sha256": "fc9823a97c9efc14cb094c2374160edc63e3cbd90b9ac0012895c78872f67692"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/livekit.md",
+   "path": "api-reference/server/services/transport/livekit.md",
+   "status": 200,
+   "bytes": 19321,
+   "sha256": "33dc50ed72d27132003975c5180c3dbc6e51f3ca8f7f8f0c9864312a711df693"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/mcp.md",
+   "path": "api-reference/server/services/transport/mcp.md",
+   "status": 200,
+   "bytes": 5707,
+   "sha256": "794077e2fe2cbb382645b64216463161e28bc5578acda52fa06f23e5b37e8702"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/moq.md",
+   "path": "api-reference/server/services/transport/moq.md",
+   "status": 200,
+   "bytes": 16901,
+   "sha256": "f812a3e199e5c733e216a83cce5772af66672911e34ab3c51f75369ff243f453"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/sip.md",
+   "path": "api-reference/server/services/transport/sip.md",
+   "status": 200,
+   "bytes": 28847,
+   "sha256": "291c48b8b0e23d80662b3c88611d8f4c1699eb461419b26b53f62a1db7e6a215"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/small-webrtc.md",
+   "path": "api-reference/server/services/transport/small-webrtc.md",
+   "status": 200,
+   "bytes": 11817,
+   "sha256": "0c36839f61bde923a1c9155dd204f465d229ca3a50eaacb7e6e8d91f2fb4819a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/tavus.md",
+   "path": "api-reference/server/services/transport/tavus.md",
+   "status": 200,
+   "bytes": 10038,
+   "sha256": "13ba887429a364ee42aacdc715b03ab7dcc6ded6fd53665133209d1d3b10196c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/transport-params.md",
+   "path": "api-reference/server/services/transport/transport-params.md",
+   "status": 200,
+   "bytes": 10807,
+   "sha256": "19dd205cd2b11c8c5be10b18272b3e4c15a67ede34722a2b696d1cd8074470a1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/vonage.md",
+   "path": "api-reference/server/services/transport/vonage.md",
+   "status": 200,
+   "bytes": 16900,
+   "sha256": "1a11ba224d6a1b68081b882310e06c7a14feb8cce80cc5651be0ee8a33cf7d95"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/websocket-server.md",
+   "path": "api-reference/server/services/transport/websocket-server.md",
+   "status": 200,
+   "bytes": 10016,
+   "sha256": "27cabe22786fec38de4522d330c3d2b29595682a4e505e0f8da753b9f0b5abd3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/transport/whatsapp.md",
+   "path": "api-reference/server/services/transport/whatsapp.md",
+   "status": 200,
+   "bytes": 9046,
+   "sha256": "e3550a891c2e226d83a63c1b794c79544c93f2c7b39d266af415faa8af9306e6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/assemblyai.md",
+   "path": "api-reference/server/services/tts/assemblyai.md",
+   "status": 200,
+   "bytes": 5176,
+   "sha256": "f43afcdf9dc7d15bf459e09b6200970ffeb19c650ceb9532ff137e5e9bb712b9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/asyncai.md",
+   "path": "api-reference/server/services/tts/asyncai.md",
+   "status": 200,
+   "bytes": 6653,
+   "sha256": "c0de860ef4cbb4c36dbd57eb3dad1fc1fcfa3fef0a2da8e5ce997405d4bd6f08"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/aws.md",
+   "path": "api-reference/server/services/tts/aws.md",
+   "status": 200,
+   "bytes": 6271,
+   "sha256": "97a95cd44cbfb3628abf3734d51489095a5ed6298957be3d9da352e5595422fd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/azure.md",
+   "path": "api-reference/server/services/tts/azure.md",
+   "status": 200,
+   "bytes": 9436,
+   "sha256": "c708eba4c045e84d921ef9c9a65ede6cbfe63beae1ad8bab448434d039b67daf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/bland.md",
+   "path": "api-reference/server/services/tts/bland.md",
+   "status": 200,
+   "bytes": 9561,
+   "sha256": "af2360bf0cd7b8dec7d239014b3abfcaca89a51a3f1d4990859f2006616605c5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/bodhan.md",
+   "path": "api-reference/server/services/tts/bodhan.md",
+   "status": 200,
+   "bytes": 5828,
+   "sha256": "f40fa5310b7c7fe8edc6c1025fdd77a4dfbddc894d03506fa3e6f4743e1ea80e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/camb.md",
+   "path": "api-reference/server/services/tts/camb.md",
+   "status": 200,
+   "bytes": 5228,
+   "sha256": "4ec46fcc7e20e77bb09a372b8341cf83fcab1dabd3ab089409292480c77d8abc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/cartesia.md",
+   "path": "api-reference/server/services/tts/cartesia.md",
+   "status": 200,
+   "bytes": 15305,
+   "sha256": "77f79e5fe5b07fd121667f5221fb3b94dadc0e2e323a42b133b396b1a876884a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/chariot.md",
+   "path": "api-reference/server/services/tts/chariot.md",
+   "status": 200,
+   "bytes": 4623,
+   "sha256": "1f2b89a930dcf4249e3287c17f0350c963f052a2637e921071b04436428bd01e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/convozen.md",
+   "path": "api-reference/server/services/tts/convozen.md",
+   "status": 200,
+   "bytes": 5921,
+   "sha256": "710ecea3310596afbe2998c35712d169cdc203cec435dc9477b3dcc794bea7fe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/deapi.md",
+   "path": "api-reference/server/services/tts/deapi.md",
+   "status": 200,
+   "bytes": 4122,
+   "sha256": "a779f2d1aa42affac0f293e8a1e77d923a0ee4c923644302e002e5cccea68050"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/deepdub.md",
+   "path": "api-reference/server/services/tts/deepdub.md",
+   "status": 200,
+   "bytes": 5600,
+   "sha256": "e38e35ca713512a67a32cfda697e69dc25ce503644c7ad3bfe01b75a6050d458"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/deepgram.md",
+   "path": "api-reference/server/services/tts/deepgram.md",
+   "status": 200,
+   "bytes": 25472,
+   "sha256": "cd5f4d7b6a458f2d54c8972c3aaa9e94f35716e94279d4e4cf231b6e771538a6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/elevenlabs.md",
+   "path": "api-reference/server/services/tts/elevenlabs.md",
+   "status": 200,
+   "bytes": 17876,
+   "sha256": "ab6cfb2bcfa5dc6e552ae91c28b94eb5708dd5533fd42b8727b0d076362ae228"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/fish.md",
+   "path": "api-reference/server/services/tts/fish.md",
+   "status": 200,
+   "bytes": 6361,
+   "sha256": "6a98d2420abcebd6a2e451b06e98d2437487f82dbda77f75df97a7069b75d0ce"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/floe.md",
+   "path": "api-reference/server/services/tts/floe.md",
+   "status": 200,
+   "bytes": 5263,
+   "sha256": "9b8801dac212697fdfd67d464e0de1d61f2a1c73fc9087d7f29e335a576c4d15"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/gandr.md",
+   "path": "api-reference/server/services/tts/gandr.md",
+   "status": 200,
+   "bytes": 6893,
+   "sha256": "fa3feb43cdf5f359c0e0d4ca96d237b05bedce2fb50fa75c44ae6fca16ba354a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/giggy.md",
+   "path": "api-reference/server/services/tts/giggy.md",
+   "status": 200,
+   "bytes": 4983,
+   "sha256": "f1c11f08ab43ee96333bdc4c06f6f42105e718bf99fa37337738543cfe284dbe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/gmicloud.md",
+   "path": "api-reference/server/services/tts/gmicloud.md",
+   "status": 200,
+   "bytes": 5283,
+   "sha256": "c0c41010fd74f68a3a1891785df8b57a92065c60dbd49559245a171bbc336bba"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/gnani.md",
+   "path": "api-reference/server/services/tts/gnani.md",
+   "status": 200,
+   "bytes": 8992,
+   "sha256": "0376ec63505b1419844f29197d777a3a924b85831fb766b5bb4a49edf22af321"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/google.md",
+   "path": "api-reference/server/services/tts/google.md",
+   "status": 200,
+   "bytes": 15251,
+   "sha256": "1b43c490144341ff320f1afcdb4d29af436f9f3418e2ee9dc9b3d8eae02408dd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/gradium.md",
+   "path": "api-reference/server/services/tts/gradium.md",
+   "status": 200,
+   "bytes": 5565,
+   "sha256": "196cb8d83d9a980d1cc1a7e85e37048fdecbd028884f3485b6108f3a039c9e88"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/groq.md",
+   "path": "api-reference/server/services/tts/groq.md",
+   "status": 200,
+   "bytes": 4347,
+   "sha256": "02a626ae7b78a78efc63eac460d6c3b9002194f5dbaa2484d9e899c6ecdce9f8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/hakim.md",
+   "path": "api-reference/server/services/tts/hakim.md",
+   "status": 200,
+   "bytes": 5422,
+   "sha256": "355ffb44d6c804e4a63cf54e2f51fddaec47a24692e32df79051263a8089c8ef"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/heygen.md",
+   "path": "api-reference/server/services/tts/heygen.md",
+   "status": 200,
+   "bytes": 8483,
+   "sha256": "be40ec08600c3b3f5f578960454bf689243f1af8504536942bbe9bcdb36a81e5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/inworld.md",
+   "path": "api-reference/server/services/tts/inworld.md",
+   "status": 200,
+   "bytes": 11143,
+   "sha256": "98bd626984bf0da34e9820a1d233f46ba403623e9c2c3f04759ad785aa52e65e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/kalpa.md",
+   "path": "api-reference/server/services/tts/kalpa.md",
+   "status": 200,
+   "bytes": 6432,
+   "sha256": "4767ed248fd36fd86a564c957202aed31e14a2ad17fa95d90f410a7179c45e47"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/kokoro.md",
+   "path": "api-reference/server/services/tts/kokoro.md",
+   "status": 200,
+   "bytes": 7029,
+   "sha256": "8ab37a3aacba93295fc2d8f1a30580520f7508dd8b39d55ccd916a8bbe578c4d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/lokutor.md",
+   "path": "api-reference/server/services/tts/lokutor.md",
+   "status": 200,
+   "bytes": 4841,
+   "sha256": "85722f7208daa7f71a98a2fdf63431a04caea95f47df1df55ee450358a1e0856"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/maya.md",
+   "path": "api-reference/server/services/tts/maya.md",
+   "status": 200,
+   "bytes": 7390,
+   "sha256": "de81dfe40aef070c0d5dbb48d91ea8333b9e3b08b98f0ea4bc9e62980105020c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/minimax.md",
+   "path": "api-reference/server/services/tts/minimax.md",
+   "status": 200,
+   "bytes": 7322,
+   "sha256": "389420477be4363bbe60d948c3230fab664faba6acf26dc1dab1b974d943c92d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/mirai.md",
+   "path": "api-reference/server/services/tts/mirai.md",
+   "status": 200,
+   "bytes": 4484,
+   "sha256": "139c28581c5582026fec692385c82865e31f08fa54a3df7f086ae7bccf499f0b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/mistral.md",
+   "path": "api-reference/server/services/tts/mistral.md",
+   "status": 200,
+   "bytes": 6652,
+   "sha256": "70ffe7a83cc0540f404b3288825347b7cd4fc8bd5d499c31bacd52bc2feb4f55"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/murf.md",
+   "path": "api-reference/server/services/tts/murf.md",
+   "status": 200,
+   "bytes": 5081,
+   "sha256": "f3a1f74d828fa06c5f90ef8eed1a8e8f8ccfe930fe24480f9c4fd0f44b6e4d2a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/neuphonic.md",
+   "path": "api-reference/server/services/tts/neuphonic.md",
+   "status": 200,
+   "bytes": 7789,
+   "sha256": "3746d69a0b1994a406db08dba2fbce82ff2039fcdfdcb0d918b38f808b275383"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/nvidia.md",
+   "path": "api-reference/server/services/tts/nvidia.md",
+   "status": 200,
+   "bytes": 14858,
+   "sha256": "22c5ba89227e1de6d58c6bfbf6256f4a0ce6dc6d7684f391ae909dee2a9200ca"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/openai.md",
+   "path": "api-reference/server/services/tts/openai.md",
+   "status": 200,
+   "bytes": 9322,
+   "sha256": "da974ebd488a96f5f08bba27179a6050d9116f4c71a0a24d02f7b744fd716dc0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/piper.md",
+   "path": "api-reference/server/services/tts/piper.md",
+   "status": 200,
+   "bytes": 9409,
+   "sha256": "02886ed9568caaa867618af32d32270e9d94c6ce5cbc0f07a185e51c54bd01d3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/plivo.md",
+   "path": "api-reference/server/services/tts/plivo.md",
+   "status": 200,
+   "bytes": 7545,
+   "sha256": "00c2434e48c3330cf60d72f23d42ef2a5ff239f2e879cf2a3df9f364abe657a8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/pocket-tts.md",
+   "path": "api-reference/server/services/tts/pocket-tts.md",
+   "status": 200,
+   "bytes": 6215,
+   "sha256": "09eefa6f1dbf33dc6f15df51d01e565d3dbfb1adc45c6c3e431c5f94243b5039"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/pyai.md",
+   "path": "api-reference/server/services/tts/pyai.md",
+   "status": 200,
+   "bytes": 4523,
+   "sha256": "3bfa8d791b23a19230b2dbb34ad28516fcac7f2aad4bad391e2bd690438f6390"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/quickdial.md",
+   "path": "api-reference/server/services/tts/quickdial.md",
+   "status": 200,
+   "bytes": 3328,
+   "sha256": "1c832a995af696b517a8b686076075a180de7fedc067f5c9059c6ac6916d264b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/readaloud.md",
+   "path": "api-reference/server/services/tts/readaloud.md",
+   "status": 200,
+   "bytes": 4494,
+   "sha256": "7e2ce72aac006456661c1729d4af4ce754091fb2cd5f6d7c4ec04beb64eeecee"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/resembleai.md",
+   "path": "api-reference/server/services/tts/resembleai.md",
+   "status": 200,
+   "bytes": 6078,
+   "sha256": "734cdaa8f486d71299a249ec3240bcbd8ad15f8187fb12a115db918f39f8c16a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/respeecher.md",
+   "path": "api-reference/server/services/tts/respeecher.md",
+   "status": 200,
+   "bytes": 4669,
+   "sha256": "c659a75a09900d03f60b93826e9d02de5421de5593955c38d0251a94b31c288d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/rime.md",
+   "path": "api-reference/server/services/tts/rime.md",
+   "status": 200,
+   "bytes": 18436,
+   "sha256": "4da7417650ee1bf39c7a884233d103c714ff4c7a99df200117b03d232fd121f2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/rumik.md",
+   "path": "api-reference/server/services/tts/rumik.md",
+   "status": 200,
+   "bytes": 6636,
+   "sha256": "8c0d91a56ffc360d8dad9454c63acda28c2dcf5a3d987905786bfd9c3b83bfb3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/sarvam.md",
+   "path": "api-reference/server/services/tts/sarvam.md",
+   "status": 200,
+   "bytes": 11660,
+   "sha256": "676927518b75f8cbf0367142dd1f8e592fd3b2b7d6c41ddaadca4e7461919ea8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/silma.md",
+   "path": "api-reference/server/services/tts/silma.md",
+   "status": 200,
+   "bytes": 8175,
+   "sha256": "01d8b76f7f95d1dc4916f1f8b20b0e8314dfe7388898c0946ad487bea809defa"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/simplismart.md",
+   "path": "api-reference/server/services/tts/simplismart.md",
+   "status": 200,
+   "bytes": 4670,
+   "sha256": "fc0b16e6e5be9397edd7feae409eb86c47f785b87c5a701267405a3118c6a6c6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/slng.md",
+   "path": "api-reference/server/services/tts/slng.md",
+   "status": 200,
+   "bytes": 6925,
+   "sha256": "a78871f5a0046a5d652bc3d65a909fd9144502f1bcc7e691580a4c329244677c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/smallest.md",
+   "path": "api-reference/server/services/tts/smallest.md",
+   "status": 200,
+   "bytes": 8099,
+   "sha256": "0aad6d6cced64369b6781cae76e053bd78da79544a16d88694b32166c07da9b0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/sonex.md",
+   "path": "api-reference/server/services/tts/sonex.md",
+   "status": 200,
+   "bytes": 3152,
+   "sha256": "9535402d8072fb81b0ad94d506231ad25f5fbdd2afb62ad96b86066e87f37e4d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/soniox.md",
+   "path": "api-reference/server/services/tts/soniox.md",
+   "status": 200,
+   "bytes": 7561,
+   "sha256": "bf0497031bde5f5d7c711476315361b557c0f7e3eecf5edf3d44360d5eb403ec"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/speechify.md",
+   "path": "api-reference/server/services/tts/speechify.md",
+   "status": 200,
+   "bytes": 7456,
+   "sha256": "4d4c59083516360f0299659babd1f2bfb86e6cbe722060f95eefe191f2c9b7e4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/speechmatics.md",
+   "path": "api-reference/server/services/tts/speechmatics.md",
+   "status": 200,
+   "bytes": 5507,
+   "sha256": "8d2c49a3a48102e82309f5fe64363f0ca19d1826e09540d50d94a201b50db8a4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/sprag.md",
+   "path": "api-reference/server/services/tts/sprag.md",
+   "status": 200,
+   "bytes": 3404,
+   "sha256": "bc2b30ec71d41d67c1d206aa8554e7dac3d3ade1d038ad894aef50a7c724ddbb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/supertonic.md",
+   "path": "api-reference/server/services/tts/supertonic.md",
+   "status": 200,
+   "bytes": 5259,
+   "sha256": "37a97e8900a43347a6e6f314c14acaa1d087cd18ab134b66cf485c684c5dc3be"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/together.md",
+   "path": "api-reference/server/services/tts/together.md",
+   "status": 200,
+   "bytes": 5267,
+   "sha256": "ff3cd143f3eaa938f5864591c126f397817a51d35ca764d746240f5dce499e6a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/tts-cache.md",
+   "path": "api-reference/server/services/tts/tts-cache.md",
+   "status": 200,
+   "bytes": 7315,
+   "sha256": "ccbaf3aa52bf9d7b17423932c23c5a591c09484e7199cdf1ad8e2e531e386ecd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/typecast.md",
+   "path": "api-reference/server/services/tts/typecast.md",
+   "status": 200,
+   "bytes": 6494,
+   "sha256": "e23c879ad05e3e5b827f2e86a5048954a42ba5dad6fca1f74d7cdf9e43398488"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/upliftai.md",
+   "path": "api-reference/server/services/tts/upliftai.md",
+   "status": 200,
+   "bytes": 5642,
+   "sha256": "bdab2398f51bcef41bdcaa84e5e1a9652554c9a0d2aae8385176528d0923c9c8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/vakyam.md",
+   "path": "api-reference/server/services/tts/vakyam.md",
+   "status": 200,
+   "bytes": 5269,
+   "sha256": "c54a3814d5fc7987af2c449d9f47d04339f8227290329cb9115dcfde590f0904"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/vartaloop.md",
+   "path": "api-reference/server/services/tts/vartaloop.md",
+   "status": 200,
+   "bytes": 5845,
+   "sha256": "da6949f4fbcefe12037761a4435e9095dbe7e70ed3ff514825d889faacb01b69"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/voiceai.md",
+   "path": "api-reference/server/services/tts/voiceai.md",
+   "status": 200,
+   "bytes": 5098,
+   "sha256": "e06b3e224da8957de7404286b79a01aa18974d74c1300aa224fc37ab285f49cf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/xai.md",
+   "path": "api-reference/server/services/tts/xai.md",
+   "status": 200,
+   "bytes": 10929,
+   "sha256": "6a29a5cc069d71f12583d66eb83dd79c9915ccd719880aa8a08c202684367f0d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/xtts-vllm.md",
+   "path": "api-reference/server/services/tts/xtts-vllm.md",
+   "status": 200,
+   "bytes": 6111,
+   "sha256": "f39aebea2cc05fe30d7b409985f7067d91e47b41b92eea025b13a4b3b5bb5854"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/xtts.md",
+   "path": "api-reference/server/services/tts/xtts.md",
+   "status": 200,
+   "bytes": 6147,
+   "sha256": "7ced6f7102b70c8d147446be0c809b4f3196f3605dc30eeee7895257e8923fac"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/tts/zoom-ai.md",
+   "path": "api-reference/server/services/tts/zoom-ai.md",
+   "status": 200,
+   "bytes": 5241,
+   "sha256": "9a417e5f0ae79df279226ff07ef677e97e77a0a5af3afe56ed5d727cbac14f7a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vad/aic-quail-vad-analyzer.md",
+   "path": "api-reference/server/services/vad/aic-quail-vad-analyzer.md",
+   "status": 200,
+   "bytes": 8906,
+   "sha256": "e08529a24be69d104ea2d78bf955d447a3d2a802735fa181a0815aa7394cc30c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vad/alkove-vad.md",
+   "path": "api-reference/server/services/vad/alkove-vad.md",
+   "status": 200,
+   "bytes": 4012,
+   "sha256": "b5bcc8a12bec9c6ad30e8e6de6f771a6f69587cff6ab8868590cc67bfc92c8ec"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vad/fire-vad.md",
+   "path": "api-reference/server/services/vad/fire-vad.md",
+   "status": 200,
+   "bytes": 6842,
+   "sha256": "14e9b5f05800427bb28df2c631167f9a800c87597021ca3b231fa54a56dd4ffe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vad/krisp-viva-vad-analyzer.md",
+   "path": "api-reference/server/services/vad/krisp-viva-vad-analyzer.md",
+   "status": 200,
+   "bytes": 3859,
+   "sha256": "d9a7d5e4325408a48d35c72c1b3f64a4facb71af929269d751b1e5ff2ea981a2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vad/silero-vad-analyzer.md",
+   "path": "api-reference/server/services/vad/silero-vad-analyzer.md",
+   "status": 200,
+   "bytes": 3283,
+   "sha256": "58b032daf4a9554109c24b292c91e8827b01c4b6fbe26026ada3dfd58b02ac3c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vad/ten-vad.md",
+   "path": "api-reference/server/services/vad/ten-vad.md",
+   "status": 200,
+   "bytes": 4402,
+   "sha256": "938fa21e62fec1452087494d1db40378aca753b77ba45b7f88a4ef951a2355b7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/akapulu.md",
+   "path": "api-reference/server/services/video/akapulu.md",
+   "status": 200,
+   "bytes": 9567,
+   "sha256": "f903ad050119aec0ff1786d1d3f5f4b40b6a92f0ca3c89e8dc872c4cd16010a4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/anam.md",
+   "path": "api-reference/server/services/video/anam.md",
+   "status": 200,
+   "bytes": 5011,
+   "sha256": "43b92c9b5612440c935f29d6d0f102736288c4335db7a2a2128b95b3237428e7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/bithuman.md",
+   "path": "api-reference/server/services/video/bithuman.md",
+   "status": 200,
+   "bytes": 4198,
+   "sha256": "95a246167381f1041ce0dac425048a792ac16eb5d17530b134fe2178dabb6461"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/chatfx.md",
+   "path": "api-reference/server/services/video/chatfx.md",
+   "status": 200,
+   "bytes": 6890,
+   "sha256": "3d2fb05758afabc73b8bfcbe18cc1e18a1394e9a4e5c5a12ccde14d1b994949f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/heygen.md",
+   "path": "api-reference/server/services/video/heygen.md",
+   "status": 200,
+   "bytes": 6210,
+   "sha256": "479e8b32b3a3177586a7bde2d4802f9940b4981df0ed44ac568ee57ebb9c1021"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/meshlite.md",
+   "path": "api-reference/server/services/video/meshlite.md",
+   "status": 200,
+   "bytes": 6719,
+   "sha256": "89c7200d104945fa5952f63b5fb36ee1eb32cd8a5f55ce72ffe11f72511dc697"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/ojin.md",
+   "path": "api-reference/server/services/video/ojin.md",
+   "status": 200,
+   "bytes": 4035,
+   "sha256": "036b46a5dd622afc7a8865c082befea06af5c3faffcf068dbcf1146fa2bcfabe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/protoface.md",
+   "path": "api-reference/server/services/video/protoface.md",
+   "status": 200,
+   "bytes": 4929,
+   "sha256": "836b7133a815b460149d7f09ab205ed81346025f534ef1b68138afe7ddcebdcd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/simli.md",
+   "path": "api-reference/server/services/video/simli.md",
+   "status": 200,
+   "bytes": 7542,
+   "sha256": "6b9e55bad7b44df77e071716e0d3edf59120c90fb2d1e123a02712a38fe59278"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/spatialreal.md",
+   "path": "api-reference/server/services/video/spatialreal.md",
+   "status": 200,
+   "bytes": 6238,
+   "sha256": "1f8eee99de1cbbbdebac4882cb8d900f379a3ec646843afc21acc985be71adca"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/stork.md",
+   "path": "api-reference/server/services/video/stork.md",
+   "status": 200,
+   "bytes": 5812,
+   "sha256": "aa71b01137b2fc4883b344c5824bb07f9c59da71ff42e42a53416e9a7beeb97b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/talksign.md",
+   "path": "api-reference/server/services/video/talksign.md",
+   "status": 200,
+   "bytes": 4760,
+   "sha256": "d2850ff9fd52ea62c027f1ad972c087fc99b6e1b42b0fa2eb86980f5da7c2ce9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/video/tavus.md",
+   "path": "api-reference/server/services/video/tavus.md",
+   "status": 200,
+   "bytes": 5102,
+   "sha256": "659486744793469bac7c35d2d4171182b3e7bb34267b35bb459a5a3b4f9a4ec2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vision/moondream.md",
+   "path": "api-reference/server/services/vision/moondream.md",
+   "status": 200,
+   "bytes": 5047,
+   "sha256": "9171ba598410fdcad2713379dbfecdd7e105a5ac21da171bcf529772f5f0e4aa"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/services/vision/smolvlm.md",
+   "path": "api-reference/server/services/vision/smolvlm.md",
+   "status": 200,
+   "bytes": 5298,
+   "sha256": "1b30a9e8aa1e3090b109a97ea9ec6de6404b8d7c567d15a46e0c67bab82f77a0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/audio/audio-buffer-processor.md",
+   "path": "api-reference/server/utilities/audio/audio-buffer-processor.md",
+   "status": 200,
+   "bytes": 10939,
+   "sha256": "edbfd0645511bd35fbf466318a5b61b7626940aa05ef9cd5f469509ff2aa9824"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/audio/soundfile-mixer.md",
+   "path": "api-reference/server/utilities/audio/soundfile-mixer.md",
+   "status": 200,
+   "bytes": 4105,
+   "sha256": "b6566ff947e856dd5fac881cae25211a7df9d293b7e5a898eeb85ca55e4bbfa7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/context-summarization.md",
+   "path": "api-reference/server/utilities/context-summarization.md",
+   "status": 200,
+   "bytes": 10379,
+   "sha256": "0c1472007a392fb12bc6d04e8adba59ecf49f8ef7f1012497588c17d71fbe774"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/daily/rest-helper.md",
+   "path": "api-reference/server/utilities/daily/rest-helper.md",
+   "status": 200,
+   "bytes": 16104,
+   "sha256": "f9368f1c60f9e0ebb208adfd273945794b7c1fec5b154e0c277b5acb12e6bde5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/dtmf-aggregator.md",
+   "path": "api-reference/server/utilities/dtmf-aggregator.md",
+   "status": 200,
+   "bytes": 5905,
+   "sha256": "ba2fa351d8358d98811f62c31fd6f26debe0f34002e5eb515bf37a7ebb0ede04"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/file-handling.md",
+   "path": "api-reference/server/utilities/file-handling.md",
+   "status": 200,
+   "bytes": 10162,
+   "sha256": "4dccb1a7db3d4ca43c9d83218bfd0846ba3128410447bba56ed1b04d044280d6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/filters/frame-filter.md",
+   "path": "api-reference/server/utilities/filters/frame-filter.md",
+   "status": 200,
+   "bytes": 2630,
+   "sha256": "cb916443968231524af21b063e4b151a32da1e432921e269ca60f06ba217b907"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/filters/function-filter.md",
+   "path": "api-reference/server/utilities/filters/function-filter.md",
+   "status": 200,
+   "bytes": 3672,
+   "sha256": "b42a397ef6a9010e1806816e7d2d0f9e0091111f4344e8ff00bc6ec6fa847ff1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/filters/identify-filter.md",
+   "path": "api-reference/server/utilities/filters/identify-filter.md",
+   "status": 200,
+   "bytes": 2607,
+   "sha256": "653c17f16b22e8ee09527faf412c2ca69623289a141d5e162c1f1b0fd7860c77"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/filters/null-filter.md",
+   "path": "api-reference/server/utilities/filters/null-filter.md",
+   "status": 200,
+   "bytes": 2647,
+   "sha256": "6c34c08bce5755e328ac0b61b1fc2dc3630881beb4714fc162eb6bd61940dd43"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/filters/wake-check-filter.md",
+   "path": "api-reference/server/utilities/filters/wake-check-filter.md",
+   "status": 200,
+   "bytes": 4137,
+   "sha256": "f5b9dd4746b0919d8ebb8a1ee4559c18b073c157bdc0a85039ac7cf7a0e7c0c6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/filters/wake-notifier-filter.md",
+   "path": "api-reference/server/utilities/filters/wake-notifier-filter.md",
+   "status": 200,
+   "bytes": 3439,
+   "sha256": "cacdc0097d6a308255f27a06d3c2949bb076121bea0a0febff44d9100ddb4a42"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/frame/llm-text-processor.md",
+   "path": "api-reference/server/utilities/frame/llm-text-processor.md",
+   "status": 200,
+   "bytes": 5113,
+   "sha256": "552ea2483a55ff28715f13c9a24fdc54b9ba50d6ec645d4fd888b2101be1d179"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/frame/producer-consumer.md",
+   "path": "api-reference/server/utilities/frame/producer-consumer.md",
+   "status": 200,
+   "bytes": 4387,
+   "sha256": "8c043060e910bb565e8d3cdaae7f70d8febfe320ed814325b532d6d9d7d44d53"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/mcp/mcp.md",
+   "path": "api-reference/server/utilities/mcp/mcp.md",
+   "status": 200,
+   "bytes": 11837,
+   "sha256": "9c238d978060f6e8cf63fe3f5493316fd6a182d79b7cc8f0d78d6c355a0cbd06"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/aic-tyto-observer.md",
+   "path": "api-reference/server/utilities/observers/aic-tyto-observer.md",
+   "status": 200,
+   "bytes": 7360,
+   "sha256": "44ecb7b5e2d2d633f24d5d575418320629f4b1f1833472b45b2302ba7cb723a5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/bot-speech-observer.md",
+   "path": "api-reference/server/utilities/observers/bot-speech-observer.md",
+   "status": 200,
+   "bytes": 2768,
+   "sha256": "938f241d11015c694f8f71c670b439225e6c2fbe2a104e396f8cadf37c2e924d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/debug-observer.md",
+   "path": "api-reference/server/utilities/observers/debug-observer.md",
+   "status": 200,
+   "bytes": 3785,
+   "sha256": "a535ff49da2ece581657b287fc81575c0c63c238445f29bb7d629d957441389e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/error-observer.md",
+   "path": "api-reference/server/utilities/observers/error-observer.md",
+   "status": 200,
+   "bytes": 3388,
+   "sha256": "56891dfcb5172caaa053e82af22430facffd81dae5d15b4dc9fe7e2f21e17ba1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/eval-conversation-observer.md",
+   "path": "api-reference/server/utilities/observers/eval-conversation-observer.md",
+   "status": 200,
+   "bytes": 2970,
+   "sha256": "e674f5c8a3bcf5a91bdd2bde84aa19f065842c409a3452cbbbf0cfc7a9c5a6fd"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/function-call-observer.md",
+   "path": "api-reference/server/utilities/observers/function-call-observer.md",
+   "status": 200,
+   "bytes": 5616,
+   "sha256": "b87ade2e4bb317f3070b8e4e5108fbc86beb477d2087a4db186611fd67e207b5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/llm-observer.md",
+   "path": "api-reference/server/utilities/observers/llm-observer.md",
+   "status": 200,
+   "bytes": 2154,
+   "sha256": "017ee5bab79adf4300a39fdd693a4e26e645c1d8370999eff2df952d7301ac1d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/observer-pattern.md",
+   "path": "api-reference/server/utilities/observers/observer-pattern.md",
+   "status": 200,
+   "bytes": 8225,
+   "sha256": "1316cefbda1766d8a89e828279e7cc055f5128778d4997acd2b69eccda7ca9c0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/service-metrics-observer.md",
+   "path": "api-reference/server/utilities/observers/service-metrics-observer.md",
+   "status": 200,
+   "bytes": 7176,
+   "sha256": "bfc35a30da906f26954c408e7249fccc6fce2ca40aeb836702953a16e6f4dd3f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/speaking-observer.md",
+   "path": "api-reference/server/utilities/observers/speaking-observer.md",
+   "status": 200,
+   "bytes": 5739,
+   "sha256": "29900afe04348f6d61862bcc42aadf72db923d021c0bbec6a1621020bf609e69"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/startup-timing-observer.md",
+   "path": "api-reference/server/utilities/observers/startup-timing-observer.md",
+   "status": 200,
+   "bytes": 6773,
+   "sha256": "6771557cde79578576c941d4ff2df518eb01a951b878ccfc43fc020774eef0a2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/transcription-observer.md",
+   "path": "api-reference/server/utilities/observers/transcription-observer.md",
+   "status": 200,
+   "bytes": 1751,
+   "sha256": "69ef3c3309a67a9b6417ba302fe3b71d08c090be7058d3a36c09fe9eac2ce03a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/turn-tracking-observer.md",
+   "path": "api-reference/server/utilities/observers/turn-tracking-observer.md",
+   "status": 200,
+   "bytes": 4513,
+   "sha256": "d17018ddb159417c79a6ff08c6d476ec746b3cc1e55338a09e8dc24bf40fdc80"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/observers/user-bot-latency-observer.md",
+   "path": "api-reference/server/utilities/observers/user-bot-latency-observer.md",
+   "status": 200,
+   "bytes": 8972,
+   "sha256": "454e3bcde0179fb27ba632d5a648a6bd63e63b1ba17e69dbae4315c978a899c6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/opentelemetry.md",
+   "path": "api-reference/server/utilities/opentelemetry.md",
+   "status": 200,
+   "bytes": 16963,
+   "sha256": "1dc09adcd1e74269c49d94baeb4a7f3161650cd286832813ee9b0aa6cfc6d3dc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/runner/guide.md",
+   "path": "api-reference/server/utilities/runner/guide.md",
+   "status": 200,
+   "bytes": 54350,
+   "sha256": "7f987ef7ffaec960398d97b7032e076309cbd560acc231dac701ddac50163bea"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/runner/transport-utils.md",
+   "path": "api-reference/server/utilities/runner/transport-utils.md",
+   "status": 200,
+   "bytes": 10314,
+   "sha256": "ed5b5c277e0d98ed7e2d0b3b0cd77eff54d1b8e76039bd6ce24bded22000ac46"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/text/markdown-text-filter.md",
+   "path": "api-reference/server/utilities/text/markdown-text-filter.md",
+   "status": 200,
+   "bytes": 4614,
+   "sha256": "fc1fe12d34edf9f8b3447e4592a6c5505d0022a54d817330b47e6e37783837db"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/text/overview.md",
+   "path": "api-reference/server/utilities/text/overview.md",
+   "status": 200,
+   "bytes": 5887,
+   "sha256": "56309048085e896e5b425c0c15a8b36c47284ee52e4aeeb700cfa66055050785"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/text/pattern-pair-aggregator.md",
+   "path": "api-reference/server/utilities/text/pattern-pair-aggregator.md",
+   "status": 200,
+   "bytes": 13235,
+   "sha256": "3263a9b0193816283cfd9798a29c3f7f2ce329137965beba51c0645b9f41d416"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/text/voice-formatter.md",
+   "path": "api-reference/server/utilities/text/voice-formatter.md",
+   "status": 200,
+   "bytes": 10188,
+   "sha256": "a9c6e070af9440314e1fcb211fcf82b23896ce8acc4832b4c76d5922671d8ba0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/alkove-turn.md",
+   "path": "api-reference/server/utilities/turn-detection/alkove-turn.md",
+   "status": 200,
+   "bytes": 5504,
+   "sha256": "62d10cc39ee399bc3bef7897ab5b5208c721d8fde89f91f2a726909c29695306"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/krisp-viva-turn.md",
+   "path": "api-reference/server/utilities/turn-detection/krisp-viva-turn.md",
+   "status": 200,
+   "bytes": 5481,
+   "sha256": "8873e75cabcc6cd1cb1acb049f63432dbcf0af367220c3da63a1ac5144e362e5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/marimba-turn.md",
+   "path": "api-reference/server/utilities/turn-detection/marimba-turn.md",
+   "status": 200,
+   "bytes": 4687,
+   "sha256": "8d28087d1d550d5bfdffd4d1536881258a32be6fa72d2a2afce776ab63d19f6f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/smart-turn-overview.md",
+   "path": "api-reference/server/utilities/turn-detection/smart-turn-overview.md",
+   "status": 200,
+   "bytes": 7811,
+   "sha256": "0d9eacd7993eddee3538a8c20bb0038f5d1f830640810197fd77da71d1c1c68c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/turn-1-mini.md",
+   "path": "api-reference/server/utilities/turn-detection/turn-1-mini.md",
+   "status": 200,
+   "bytes": 4018,
+   "sha256": "f80a90e5676731ca2df11ff71735741f51d31f76fea5d7609bf07a2943b34e0c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/external-turn-management.md",
+   "path": "api-reference/server/utilities/turn-management/external-turn-management.md",
+   "status": 200,
+   "bytes": 13695,
+   "sha256": "7f554cd46289e4b535e98cc9d37040abfbfb951dc91e48c9a2c3dd05cb9c2cca"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/filter-incomplete-turns.md",
+   "path": "api-reference/server/utilities/turn-management/filter-incomplete-turns.md",
+   "status": 200,
+   "bytes": 16133,
+   "sha256": "5b3f3501a72e2f6a112de2cff94672d8952c8832574289173b09c10be47145e9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/transcriptions.md",
+   "path": "api-reference/server/utilities/turn-management/transcriptions.md",
+   "status": 200,
+   "bytes": 4916,
+   "sha256": "d64fc68adfebf6632895a202e73c94b77e768c852d215587144ed2b1df30d51a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/turn-events.md",
+   "path": "api-reference/server/utilities/turn-management/turn-events.md",
+   "status": 200,
+   "bytes": 21124,
+   "sha256": "abbfa958be8fc7c86b33a48366b438095d60b7d830b7b19367b56d6d6f9936ac"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-mute-strategies.md",
+   "path": "api-reference/server/utilities/turn-management/user-mute-strategies.md",
+   "status": 200,
+   "bytes": 8233,
+   "sha256": "3be7c24467f8dadc34c00726421ff5e4663803d8e1a2d895e969350b4ffc5e12"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md",
+   "path": "api-reference/server/utilities/turn-management/user-turn-strategies.md",
+   "status": 200,
+   "bytes": 51547,
+   "sha256": "f65d5ea0f0f782ed5ddd720fbc1c9b81b83f77e7f28d7d586a5ce51e72d9990c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/utilities/turn-management/wait-reassurance.md",
+   "path": "api-reference/server/utilities/turn-management/wait-reassurance.md",
+   "status": 200,
+   "bytes": 4406,
+   "sha256": "a58fad667e649c317bb44e7da8220d617930afc56ccb8bad05581d9c47a7c402"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/backend-llm-worker.md",
+   "path": "api-reference/server/workers/backend-llm-worker.md",
+   "status": 200,
+   "bytes": 6491,
+   "sha256": "b7d8527a0f22fcd7c5a5a74872b450b14c0074a48ae063c99d1ee9d3c24a9746"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/base-ui-worker.md",
+   "path": "api-reference/server/workers/base-ui-worker.md",
+   "status": 200,
+   "bytes": 5424,
+   "sha256": "f0a2ce7a0bc94dcf85a66804c83694496c72cf7a2e288973879c73f0c249cbd5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/base-worker.md",
+   "path": "api-reference/server/workers/base-worker.md",
+   "status": 200,
+   "bytes": 24133,
+   "sha256": "0751f6d5f060b5cad693a5e2d44457cf40b2b723736b54caa4182041dbc4d814"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/exceptions.md",
+   "path": "api-reference/server/workers/exceptions.md",
+   "status": 200,
+   "bytes": 2026,
+   "sha256": "550345aeca18ff731886691bb07e5385cc04f880cdc8ac4749c08c7fd9e8076d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/llm-context-worker.md",
+   "path": "api-reference/server/workers/llm-context-worker.md",
+   "status": 200,
+   "bytes": 2587,
+   "sha256": "96394622c5434e295e426ce4948ca65ebd9ca1d4081df90f300beeac7d2f139b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/llm-worker.md",
+   "path": "api-reference/server/workers/llm-worker.md",
+   "status": 200,
+   "bytes": 10144,
+   "sha256": "0924ac05e89b1188f9d9ec0d7b8b260ecaad65cd537ebf787a714d3425ce4455"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/runner.md",
+   "path": "api-reference/server/workers/runner.md",
+   "status": 200,
+   "bytes": 6662,
+   "sha256": "234310f323cc0b77f3d27acb6852701aa43f92cfa659f98ce87ca46940d627e9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/types.md",
+   "path": "api-reference/server/workers/types.md",
+   "status": 200,
+   "bytes": 12627,
+   "sha256": "e0badb848eda9c172252933705811e1fc92f89612d56962d09caa8a8d2f2e776"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/server/workers/ui-worker.md",
+   "path": "api-reference/server/workers/ui-worker.md",
+   "status": 200,
+   "bytes": 20880,
+   "sha256": "e5ef960ad7b96438677f5f7097b263699729088419d2888162836334f7fc4e86"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/standards/real-time-context-standard.md",
+   "path": "api-reference/standards/real-time-context-standard.md",
+   "status": 200,
+   "bytes": 15579,
+   "sha256": "d16e3d509057f91611e3269493f3a2ed167a788fd1a7f61ca86ab2725ad44af0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/standards/rtvi/2.3.0.md",
+   "path": "api-reference/standards/rtvi/2.3.0.md",
+   "status": 200,
+   "bytes": 49186,
+   "sha256": "3f029e015a8178a42314e2617c9fcaca09e28f6a43fb0ce3764aa0d575ab2e3f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/api-reference/standards/rtvi/2.4.0.md",
+   "path": "api-reference/standards/rtvi/2.4.0.md",
+   "status": 200,
+   "bytes": 51479,
+   "sha256": "9138a73aa542ce5be962a5acbcb65a794cc7ab616aea5aaa58ff82095dda48dc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/concepts/choosing-a-transport.md",
+   "path": "client/concepts/choosing-a-transport.md",
+   "status": 200,
+   "bytes": 10224,
+   "sha256": "3b8baece3221c08959debb11163e284cf0ed9e7352e79de507429131404b1018"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/concepts/events-and-callbacks.md",
+   "path": "client/concepts/events-and-callbacks.md",
+   "status": 200,
+   "bytes": 20528,
+   "sha256": "162a8ffb7fe2fbffd0c6dc0ba2c9783ef90d4ed704b356626816a27db5276054"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/concepts/media-management.md",
+   "path": "client/concepts/media-management.md",
+   "status": 200,
+   "bytes": 26270,
+   "sha256": "01b8045a53422627d2cc0cbe89dedba4ec9da8759dba92e8040cc85e609092ea"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/concepts/session-lifecycle.md",
+   "path": "client/concepts/session-lifecycle.md",
+   "status": 200,
+   "bytes": 20067,
+   "sha256": "595bacd57aaa3ef0b5a0a6a1068fda147f1727f8ad7d2356cb496c52d82afb12"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/get-started/quickstart.md",
+   "path": "client/get-started/quickstart.md",
+   "status": 200,
+   "bytes": 9152,
+   "sha256": "e5169d9e8ccdad8285dc9bff698ac2d52bf14a8ee193d292c393174463c21ca6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/guides/building-a-voice-ui.md",
+   "path": "client/guides/building-a-voice-ui.md",
+   "status": 200,
+   "bytes": 31230,
+   "sha256": "75f9b845ea8da41115a7e423937a9681288099c9ae2a93d08f6022d1277e16d9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/guides/custom-messaging.md",
+   "path": "client/guides/custom-messaging.md",
+   "status": 200,
+   "bytes": 14533,
+   "sha256": "597227104d6a9f95ae37e5d337f255825ea0cf8f6bba87aae01268048f9df572"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/introduction.md",
+   "path": "client/introduction.md",
+   "status": 200,
+   "bytes": 3666,
+   "sha256": "e3564db1e70ffdd3da7e0b54edc3f12d5e8261e92fde6277947945c9d7f45653"
+  },
+  {
+   "url": "https://docs.pipecat.ai/client/pipecat-ui.md",
+   "path": "client/pipecat-ui.md",
+   "status": 200,
+   "bytes": 2823,
+   "sha256": "79e7d3cd3f80c9134b686442090effb8e8cc01968c6b0e2cf60d3868343dbe99"
+  },
+  {
+   "url": "https://docs.pipecat.ai/overview/clients.md",
+   "path": "overview/clients.md",
+   "status": 200,
+   "bytes": 2592,
+   "sha256": "04d042e56d437ca982e94ab491d1f2ba7cbac4ebac438034cbc3bc666887f109"
+  },
+  {
+   "url": "https://docs.pipecat.ai/overview/cloud.md",
+   "path": "overview/cloud.md",
+   "status": 200,
+   "bytes": 1623,
+   "sha256": "1b1e1a6b48162404b4a835ad8f9cb1b341c9a6fb0f8a73070524d1b16ec65bfe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/overview/introduction.md",
+   "path": "overview/introduction.md",
+   "status": 200,
+   "bytes": 3754,
+   "sha256": "0d4f992c1214e28b80c0d9258dfee75659333beec5286ab42b5630fcb2beb434"
+  },
+  {
+   "url": "https://docs.pipecat.ai/overview/pipecat.md",
+   "path": "overview/pipecat.md",
+   "status": 200,
+   "bytes": 5092,
+   "sha256": "13a3ef3b88af99c6ebfdeb95c8facdde5de8b86cb3f89988ac8105141ea66566"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/architecture.md",
+   "path": "pipecat-cloud/enterprise/architecture.md",
+   "status": 200,
+   "bytes": 8098,
+   "sha256": "5e4fee7368fd2f97976e026a5ccea82049bd89bbb7c4188138f106393f1d6bcf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/configuration.md",
+   "path": "pipecat-cloud/enterprise/configuration.md",
+   "status": 200,
+   "bytes": 12546,
+   "sha256": "7bbfde31724ad9c2070918c25ca851060c65e5609883d03391452453d56e621e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/diagnostics.md",
+   "path": "pipecat-cloud/enterprise/diagnostics.md",
+   "status": 200,
+   "bytes": 7661,
+   "sha256": "648f4e8b785f71e389ea296480aedb5f4e2eaccf798eb04f83912bad5cbbdd4c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/logs.md",
+   "path": "pipecat-cloud/enterprise/logs.md",
+   "status": 200,
+   "bytes": 6193,
+   "sha256": "413af8225bf99d503ea4bded5c63de536d705adb47299e2cdac5239ef215f055"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/operations.md",
+   "path": "pipecat-cloud/enterprise/operations.md",
+   "status": 200,
+   "bytes": 7906,
+   "sha256": "a98984d6c0f9a7f1b7ff66332e0aab205a2c7202d90cac4710f2c31ef31dcb57"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/overview.md",
+   "path": "pipecat-cloud/enterprise/overview.md",
+   "status": 200,
+   "bytes": 6013,
+   "sha256": "f2b27c5b4762c18b4ad3959a0a3cc1ddd18e29e74229051793388bf987346e40"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/reference/aws-eks.md",
+   "path": "pipecat-cloud/enterprise/reference/aws-eks.md",
+   "status": 200,
+   "bytes": 6807,
+   "sha256": "639d38f97dc8bbc226d8bb3be72f3136dedb3f8097766d4ae037225e572f3366"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/reference/oci-oke.md",
+   "path": "pipecat-cloud/enterprise/reference/oci-oke.md",
+   "status": 200,
+   "bytes": 5331,
+   "sha256": "811cb76ebd4967f2f735b65a312cabb11928bbf5b04fcd058ebdd4b327a3e9f3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/requirements.md",
+   "path": "pipecat-cloud/enterprise/requirements.md",
+   "status": 200,
+   "bytes": 6095,
+   "sha256": "85a6c6f2eec33610487ead00857970ddc762b6224bd5a4372bbf35fa5126d5ac"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/secrets.md",
+   "path": "pipecat-cloud/enterprise/secrets.md",
+   "status": 200,
+   "bytes": 6183,
+   "sha256": "680406fe9ba51589a25d1f91755c0551583f21be7cded2b7572691b64c0c456b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/setup.md",
+   "path": "pipecat-cloud/enterprise/setup.md",
+   "status": 200,
+   "bytes": 8665,
+   "sha256": "6cfec2978b2d0cff231349ea6fa14d34f65e94527764b2aecadb759d8e9ddb34"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/sizing.md",
+   "path": "pipecat-cloud/enterprise/sizing.md",
+   "status": 200,
+   "bytes": 5995,
+   "sha256": "6b079a1ecc015a76765842f6086fa585c9fc6c8a363e6a73d642a3e5ae1c2495"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/websockets.md",
+   "path": "pipecat-cloud/enterprise/websockets.md",
+   "status": 200,
+   "bytes": 9189,
+   "sha256": "a5e853b1094e851e73071e599b37dd1838d6a7be9a6c7acadf3af87905abdb55"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/enterprise/what-daily-can-see.md",
+   "path": "pipecat-cloud/enterprise/what-daily-can-see.md",
+   "status": 200,
+   "bytes": 6391,
+   "sha256": "95f82615ea65b5760f0b5a3b18e0abcba7ab3396403c30b495c5189f5838b502"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/accounts-and-organizations.md",
+   "path": "pipecat-cloud/fundamentals/accounts-and-organizations.md",
+   "status": 200,
+   "bytes": 5603,
+   "sha256": "daaf98526f19db5fd0dfb8b280f8fd07b3f01977b13d58c1e24419080383e47f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/active-sessions.md",
+   "path": "pipecat-cloud/fundamentals/active-sessions.md",
+   "status": 200,
+   "bytes": 16441,
+   "sha256": "0a61dbe1280e29bb7fdc9bec71419423e1a1a1f2c7f09502a7dc705584614fa5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/agent-images.md",
+   "path": "pipecat-cloud/fundamentals/agent-images.md",
+   "status": 200,
+   "bytes": 15789,
+   "sha256": "9e41e18ec8e0330325a41c309ecd04f0c2412bc40e67812305d367db63d64179"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/deploy.md",
+   "path": "pipecat-cloud/fundamentals/deploy.md",
+   "status": 200,
+   "bytes": 10128,
+   "sha256": "14587f032d5077eba92facc63eec2a0305a6de511a61537f4fbac011d620bc30"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/error-codes.md",
+   "path": "pipecat-cloud/fundamentals/error-codes.md",
+   "status": 200,
+   "bytes": 7057,
+   "sha256": "30cb8fb36dbf6420af97c9de48b7b0953ef540746e08a3b53302129e22bd3fc7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/health-checks.md",
+   "path": "pipecat-cloud/fundamentals/health-checks.md",
+   "status": 200,
+   "bytes": 3480,
+   "sha256": "026348f8f96913566b1f79d43d0e72e2ea1d1784e60d7fdbd5e77aee05c26087"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/logging.md",
+   "path": "pipecat-cloud/fundamentals/logging.md",
+   "status": 200,
+   "bytes": 5254,
+   "sha256": "35e6d212b6e2ad2324f2d993ca54245b92b6c42b83325adfd9fbb07a670b8125"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/projects-and-environments.md",
+   "path": "pipecat-cloud/fundamentals/projects-and-environments.md",
+   "status": 200,
+   "bytes": 7632,
+   "sha256": "255300c6115290555651ce23224520c43fdab04561b943fb8a00637bfcf668e2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/scaling.md",
+   "path": "pipecat-cloud/fundamentals/scaling.md",
+   "status": 200,
+   "bytes": 17754,
+   "sha256": "7eeb2bc86a9a43550ad3e3d8e7b1d4c3976fa1204805a99ad31fd7a9fe451646"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/fundamentals/secrets.md",
+   "path": "pipecat-cloud/fundamentals/secrets.md",
+   "status": 200,
+   "bytes": 13752,
+   "sha256": "028cdd812330d3b3d476acd0a5623edb9a966c456b3211b7ba3041ec83dc71a1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/capacity-planning.md",
+   "path": "pipecat-cloud/guides/capacity-planning.md",
+   "status": 200,
+   "bytes": 9300,
+   "sha256": "cc879ea939c4faa3e940c7dd55bcd6614c243bf3084120ad4b71f1c044442cdf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/ci-with-github-actions.md",
+   "path": "pipecat-cloud/guides/ci-with-github-actions.md",
+   "status": 200,
+   "bytes": 7394,
+   "sha256": "997b8c86d97ad3fa5d4b1ce774670dcbdd710f81fe55a22d7f1c4d3d94d7aa5a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/cloud-builds.md",
+   "path": "pipecat-cloud/guides/cloud-builds.md",
+   "status": 200,
+   "bytes": 7564,
+   "sha256": "119827d0ed1a1a64301cfa53ea355a4bf6533c278d1ff32ca90c2034e667d7fc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/aws-ecr.md",
+   "path": "pipecat-cloud/guides/container-registries/aws-ecr.md",
+   "status": 200,
+   "bytes": 4420,
+   "sha256": "954b24403f71353347bdabc3df675b82ca5100a904bae65b454957fc91918267"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/docker-hub.md",
+   "path": "pipecat-cloud/guides/container-registries/docker-hub.md",
+   "status": 200,
+   "bytes": 3666,
+   "sha256": "0b5345e4c6f2c8d6e987707e4d3cebb7ea30cbb5b9371c7d02b46e3c07aff7df"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/gcp-artifact-registry.md",
+   "path": "pipecat-cloud/guides/container-registries/gcp-artifact-registry.md",
+   "status": 200,
+   "bytes": 2899,
+   "sha256": "ef5e3090e423d9ac8c2cf476c4aa4e9ad1fa85740b3781fabba4cb3fdf5ede62"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/overview.md",
+   "path": "pipecat-cloud/guides/container-registries/overview.md",
+   "status": 200,
+   "bytes": 3886,
+   "sha256": "bb033393372de016b02fc45b4e7f0fb511293121819075bf89cac0dcc3618cfb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/daily-webrtc.md",
+   "path": "pipecat-cloud/guides/daily-webrtc.md",
+   "status": 200,
+   "bytes": 9346,
+   "sha256": "6eddd6744c8f1053b12163821915ab057f81538fc19028b51a73335238d9ba9b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/deploy-from-github.md",
+   "path": "pipecat-cloud/guides/deploy-from-github.md",
+   "status": 200,
+   "bytes": 19826,
+   "sha256": "9b6c08965fd92012a0fe90eb31e2280a4a2df5761e9b71b9c365c3625f27aa10"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/generic-websocket.md",
+   "path": "pipecat-cloud/guides/generic-websocket.md",
+   "status": 200,
+   "bytes": 7184,
+   "sha256": "a68243a9a55fc0361d0c3302239eeffd45415cb2796836158c792ac1e91461fe"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/krisp-viva.md",
+   "path": "pipecat-cloud/guides/krisp-viva.md",
+   "status": 200,
+   "bytes": 5900,
+   "sha256": "308218a60d2e764faa73455e905fd135749d039218a7caa8dbcaab12526658d7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/moq.md",
+   "path": "pipecat-cloud/guides/moq.md",
+   "status": 200,
+   "bytes": 7852,
+   "sha256": "3ca333cc7de78e8454281d4626f507ac7d1868f13dcae5882ff2effdcbd0ac59"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/personal-access-tokens.md",
+   "path": "pipecat-cloud/guides/personal-access-tokens.md",
+   "status": 200,
+   "bytes": 5684,
+   "sha256": "48c46c1068f842153707d9746fdd8d7c2874f005412cd18e9eb7f8a683a8a301"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/pr-previews.md",
+   "path": "pipecat-cloud/guides/pr-previews.md",
+   "status": 200,
+   "bytes": 8154,
+   "sha256": "cb7c58f3cc8c6ae11640ecc1c1fe2eb7c4ffcaf8d6b9ba77895a2a596615dea7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/regions.md",
+   "path": "pipecat-cloud/guides/regions.md",
+   "status": 200,
+   "bytes": 6237,
+   "sha256": "5a13c1ed96de085d529b5774e6931228b8a8d36be0150c8f680d8b202842cf2d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/session-api.md",
+   "path": "pipecat-cloud/guides/session-api.md",
+   "status": 200,
+   "bytes": 9154,
+   "sha256": "63050c4a9e51538df03c19fe25394f1d87f1058e3ee57b7955ec13c1db9da6b4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/smart-turn.md",
+   "path": "pipecat-cloud/guides/smart-turn.md",
+   "status": 200,
+   "bytes": 4637,
+   "sha256": "d60c5ea194434624a027fb4f83227b58244781e8b4371df879c0d28a7738186b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/daily-dial-in.md",
+   "path": "pipecat-cloud/guides/telephony/daily-dial-in.md",
+   "status": 200,
+   "bytes": 5009,
+   "sha256": "a1ef0700bbc9748f96a6a8e98646190aa115ea885c20e5fcf3e48d9232779f28"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/daily-dial-out.md",
+   "path": "pipecat-cloud/guides/telephony/daily-dial-out.md",
+   "status": 200,
+   "bytes": 5792,
+   "sha256": "bb065f56df016d237d8483ebdb9c677c34d43eae16fbe99e58009259d5531a81"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/exotel-websocket.md",
+   "path": "pipecat-cloud/guides/telephony/exotel-websocket.md",
+   "status": 200,
+   "bytes": 5938,
+   "sha256": "d315f78b67feb33b7d35e9d4e2574a79ba4dafd93139b7f3fa0742c916c3b1f5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/overview.md",
+   "path": "pipecat-cloud/guides/telephony/overview.md",
+   "status": 200,
+   "bytes": 3635,
+   "sha256": "cbe2db6cca98899f55f7e9377867d0f1085eee42479e0eae5f91a7a76e675e5b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/plivo-websocket.md",
+   "path": "pipecat-cloud/guides/telephony/plivo-websocket.md",
+   "status": 200,
+   "bytes": 6774,
+   "sha256": "98e39efe35218189700ef87af985042154b8bb08f8e7d442cc054e2301437c89"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/telnyx-websocket.md",
+   "path": "pipecat-cloud/guides/telephony/telnyx-websocket.md",
+   "status": 200,
+   "bytes": 5772,
+   "sha256": "2c477b68a2899c5e7e31441df819e355466bf223fc7af2a698c9a1cdd0b993f8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/telephony/twilio-websocket.md",
+   "path": "pipecat-cloud/guides/telephony/twilio-websocket.md",
+   "status": 200,
+   "bytes": 5688,
+   "sha256": "edce7435719734e2950dbdf1df6aed474582f91aeae48d4ac06a3c082cf4f81e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/using-datadog.md",
+   "path": "pipecat-cloud/guides/using-datadog.md",
+   "status": 200,
+   "bytes": 8665,
+   "sha256": "7e5f53f12f6e87a73b17bf3e8a36f0ae99ea309ba4c842439165f54c01057d63"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/webhook-events.md",
+   "path": "pipecat-cloud/guides/webhook-events.md",
+   "status": 200,
+   "bytes": 12223,
+   "sha256": "98767fba13e664490658011c3eb56eeecbb615ad0edc2d4780ed66ef3dc856a2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/webhooks.md",
+   "path": "pipecat-cloud/guides/webhooks.md",
+   "status": 200,
+   "bytes": 13385,
+   "sha256": "dcd5305d6945d437af9f829222129b4dbdb77ac5321d69d705d6abfc5f8d38a5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/websocket-authentication.md",
+   "path": "pipecat-cloud/guides/websocket-authentication.md",
+   "status": 200,
+   "bytes": 5468,
+   "sha256": "573e673cc1e2340e52ec5bfdf36fd67a48015af78fa4ad7eb08b73c2f223139f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/guides/whatsapp.md",
+   "path": "pipecat-cloud/guides/whatsapp.md",
+   "status": 200,
+   "bytes": 4026,
+   "sha256": "96f0474127ef7c6df6a5af6b8417877f121740b8b46e8f52a4862eef395ad0ba"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/introduction.md",
+   "path": "pipecat-cloud/introduction.md",
+   "status": 200,
+   "bytes": 6109,
+   "sha256": "4602a023a0ffe89ed0657d968d37ea6df0d04f925cd5494db0279e17322bcb4e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/security/hipaa.md",
+   "path": "pipecat-cloud/security/hipaa.md",
+   "status": 200,
+   "bytes": 2045,
+   "sha256": "b84cd0b2f8b7c790cd572f99a4676c1a837366286a4b4c0d4803cb9896e451b9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/security/security-and-compliance.md",
+   "path": "pipecat-cloud/security/security-and-compliance.md",
+   "status": 200,
+   "bytes": 11400,
+   "sha256": "313e8dee727e1fa066922b2709bade1b1d16fc1e353085aee706b568513bf022"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-cloud/support.md",
+   "path": "pipecat-cloud/support.md",
+   "status": 200,
+   "bytes": 2123,
+   "sha256": "6552aae3fc99ba347ef7905abd680e60d899ab3879ebb427d6d4671fce402aa8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat-flows/introduction.md",
+   "path": "pipecat-flows/introduction.md",
+   "status": 200,
+   "bytes": 5623,
+   "sha256": "fcd35ccf8cd4ee31f16f5161f11a6596dc6c5501edd1dedc1e7bbf1de3a5587b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/overview.md",
+   "path": "pipecat/deployment/overview.md",
+   "status": 200,
+   "bytes": 5835,
+   "sha256": "7ea5897f882782a35179130b7c9b27ca728162a86fd46a460e67e499bef011b3"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/patterns/managed-runtime.md",
+   "path": "pipecat/deployment/patterns/managed-runtime.md",
+   "status": 200,
+   "bytes": 4860,
+   "sha256": "fa690befeb9b82f620ce17e8b32a7cca6cc14d7314b7f49184a98ae03bb2c86e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/patterns/vm-per-session.md",
+   "path": "pipecat/deployment/patterns/vm-per-session.md",
+   "status": 200,
+   "bytes": 4537,
+   "sha256": "8e59065bad9a1decfbfdedbb6f3e4fca04b6d15a18f870aaef9fd314fa422c7b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/patterns/warm-pool-subprocess.md",
+   "path": "pipecat/deployment/patterns/warm-pool-subprocess.md",
+   "status": 200,
+   "bytes": 4769,
+   "sha256": "2aef4945b3217ac2697562412f91fe37ec2ae34dec0484dece8316ebb9b4fc73"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/platforms/cerebrium.md",
+   "path": "pipecat/deployment/platforms/cerebrium.md",
+   "status": 200,
+   "bytes": 10807,
+   "sha256": "673a9b0443da442da023db8c9a938752eb2a96be977ec5e6af707ea20ec28b6d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/platforms/fly.md",
+   "path": "pipecat/deployment/platforms/fly.md",
+   "status": 200,
+   "bytes": 10619,
+   "sha256": "b21016c4ea0822d86d8a5ca60fa3d1aaa20db1ed7c3e3110f3bd25a3c2316d8d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/platforms/modal.md",
+   "path": "pipecat/deployment/platforms/modal.md",
+   "status": 200,
+   "bytes": 6438,
+   "sha256": "eb34bc57773e96cb5a3b81c656601d82c5cee08b8e00531e6ab4b2ecfb450ec9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/running-bots-in-production.md",
+   "path": "pipecat/deployment/running-bots-in-production.md",
+   "status": 200,
+   "bytes": 15017,
+   "sha256": "9f971f9a717dc47aaa08917c84e4a0e72a84b8f768594a7329e15c4545c30ac4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/running-bots-locally.md",
+   "path": "pipecat/deployment/running-bots-locally.md",
+   "status": 200,
+   "bytes": 8327,
+   "sha256": "3b58337f5c334f2721933031d2f95fc95a03aa158137b20e5a127ed5b29e30b2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/deployment/telephony-in-production.md",
+   "path": "pipecat/deployment/telephony-in-production.md",
+   "status": 200,
+   "bytes": 7258,
+   "sha256": "3c86efc29279802a2677b3e022e552138cced5a04c80225db34cf716125a8361"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/library.md",
+   "path": "pipecat/evals/library.md",
+   "status": 200,
+   "bytes": 31431,
+   "sha256": "7af39914b372f3357c609d21653250cbf0ce5ee28efc294398281797a86d84b7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/lifecycle.md",
+   "path": "pipecat/evals/lifecycle.md",
+   "status": 200,
+   "bytes": 13141,
+   "sha256": "901469c64a2e34ebc292c36450b70d97bcf59a66b50d379b1a45106c873af35b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/overview.md",
+   "path": "pipecat/evals/overview.md",
+   "status": 200,
+   "bytes": 15714,
+   "sha256": "4788b06d45bec15a5475933d106c93c7dc8597f48e2691b34057e6e7475c7f16"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/platforms/agnost.md",
+   "path": "pipecat/evals/platforms/agnost.md",
+   "status": 200,
+   "bytes": 4732,
+   "sha256": "cd9d6a4c8078eecbd6c7c47adb1af599508e372e18aef11bca00e6e28210c48c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/platforms/arize.md",
+   "path": "pipecat/evals/platforms/arize.md",
+   "status": 200,
+   "bytes": 7630,
+   "sha256": "6b9a6d21c4e4ede251728202d8106fc544ee91c8f2f5cd1a815bb5f6e459df2f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/platforms/bluejay.md",
+   "path": "pipecat/evals/platforms/bluejay.md",
+   "status": 200,
+   "bytes": 6342,
+   "sha256": "1b3652d49ec6c0cb2700f5537c5f5e5f07b8d006b7a2f96d9892daac1d22e6f8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/platforms/cekura.md",
+   "path": "pipecat/evals/platforms/cekura.md",
+   "status": 200,
+   "bytes": 11007,
+   "sha256": "a5ff3437b26e4403fd994552f4e693d4481b9854e3c50d538a9fa7e213f35e42"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/platforms/coval.md",
+   "path": "pipecat/evals/platforms/coval.md",
+   "status": 200,
+   "bytes": 9200,
+   "sha256": "6604d8b528940661c540bbcf22523a2dc423af1729e315229312a6ea1ff4989f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/platforms/roark.md",
+   "path": "pipecat/evals/platforms/roark.md",
+   "status": 200,
+   "bytes": 12555,
+   "sha256": "2d63d58d1a9db95862133c1a0af6db6cfacb49f51363b4504675838b4742ee4f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/quickstart.md",
+   "path": "pipecat/evals/quickstart.md",
+   "status": 200,
+   "bytes": 9257,
+   "sha256": "f35c54e0e53426738f04abf8a3fbbd769e2f252e057b4f9ab1ba1e5db0848f8c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md",
+   "path": "pipecat/evals/scenario-configuration.md",
+   "status": 200,
+   "bytes": 23613,
+   "sha256": "ea8226cc855af9158382c02582816bb9a21f8c96890f01bb933a0972ad89145d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md",
+   "path": "pipecat/evals/scripted-scenarios.md",
+   "status": 200,
+   "bytes": 35271,
+   "sha256": "3000fa9784a14222e9e04893a0744858e04cf23fa6dd81a7f42c4fbd45f09c5b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md",
+   "path": "pipecat/evals/simulated-scenarios.md",
+   "status": 200,
+   "bytes": 29485,
+   "sha256": "954367a13151550716fc7fa5d4a708d2c831cc303336b4eb021b29af31500c17"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/suites.md",
+   "path": "pipecat/evals/suites.md",
+   "status": 200,
+   "bytes": 13841,
+   "sha256": "c4d23c04636826f5ac612c07a2604ca3031d0c8c61105c8f3684056b774c85d5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/evals/the-eval-loop.md",
+   "path": "pipecat/evals/the-eval-loop.md",
+   "status": 200,
+   "bytes": 7896,
+   "sha256": "2102b0db5e5fa9540cedf27aef15930fecab4163a8b529a11902b67c98e5940e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/examples/overview.md",
+   "path": "pipecat/examples/overview.md",
+   "status": 200,
+   "bytes": 11477,
+   "sha256": "6d9631caa432ace64239087f19deb50f51f6dffa78a8c6ef1f63019360d05f65"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/examples/recipes.md",
+   "path": "pipecat/examples/recipes.md",
+   "status": 200,
+   "bytes": 12633,
+   "sha256": "5cf7043772becfcc6e65dd3fdaf1ebfe194acddc47abe6ea94473cb62873645f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/features/expressive-conversation.md",
+   "path": "pipecat/features/expressive-conversation.md",
+   "status": 200,
+   "bytes": 10035,
+   "sha256": "f9a6ded15c4ac93b9062f2c06d1bc935ec7a83a26d49f43fd0c17226f50380fb"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/features/gemini-live.md",
+   "path": "pipecat/features/gemini-live.md",
+   "status": 200,
+   "bytes": 5477,
+   "sha256": "ede455ba1bcfb47596d6233e6b4c2f06e3a3dd43b2d86d107904b9d808aeec8a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/features/krisp-viva.md",
+   "path": "pipecat/features/krisp-viva.md",
+   "status": 200,
+   "bytes": 10562,
+   "sha256": "d890a8096d6fe8dcb7fc851ea48d57a8934084d9f15e62b2f1eee2f9f7b7886e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/features/openai-audio-models-and-apis.md",
+   "path": "pipecat/features/openai-audio-models-and-apis.md",
+   "status": 200,
+   "bytes": 6966,
+   "sha256": "bd7c40480b539620a62df98ade4f4bff6143e6ade281263ecf379de9e47ae30f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/features/whatsapp.md",
+   "path": "pipecat/features/whatsapp.md",
+   "status": 200,
+   "bytes": 9645,
+   "sha256": "01177508a8f003caf04a9fcd75b5473fc8a9e1b8a8c72e473518f871aa9111b9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/actions.md",
+   "path": "pipecat/flows/actions.md",
+   "status": 200,
+   "bytes": 6249,
+   "sha256": "b5b572dd9caf6be21e619cfc056898f1c092e3cdc7926c8e1fc42847ef13ad13"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/context-strategies.md",
+   "path": "pipecat/flows/context-strategies.md",
+   "status": 200,
+   "bytes": 2646,
+   "sha256": "e559ec260b7e95755f9eece947d922f821706e61bf133338060a0d6fdfd8ea14"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/examples.md",
+   "path": "pipecat/flows/examples.md",
+   "status": 200,
+   "bytes": 4879,
+   "sha256": "8c95bc99cb91c9be0e1fe364e8cbc6956dafb12a9f423030a1f72f69d0a40c27"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/flow-configs.md",
+   "path": "pipecat/flows/flow-configs.md",
+   "status": 200,
+   "bytes": 14646,
+   "sha256": "3c48a1c5edc52aca63784b65c99a35d24e5bf7221d7262fcb534e37d330d0a96"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/functions.md",
+   "path": "pipecat/flows/functions.md",
+   "status": 200,
+   "bytes": 11701,
+   "sha256": "a9d81a7a20821201e9e29159ba363bbbc2380848e73744ec85201ad4b99c34ec"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/introduction.md",
+   "path": "pipecat/flows/introduction.md",
+   "status": 200,
+   "bytes": 5623,
+   "sha256": "fcd35ccf8cd4ee31f16f5161f11a6596dc6c5501edd1dedc1e7bbf1de3a5587b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/nodes-and-messages.md",
+   "path": "pipecat/flows/nodes-and-messages.md",
+   "status": 200,
+   "bytes": 6458,
+   "sha256": "856ff296cb77e96cfbb7fa79db5749899da7915116e630e6fb4f396ec726c0cf"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/quickstart.md",
+   "path": "pipecat/flows/quickstart.md",
+   "status": 200,
+   "bytes": 8225,
+   "sha256": "a50fdc3e5369c16f414bb40ddfe2f68c21c1a63c2d6f0dac5263bfd26a6951f7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/flows/state-management.md",
+   "path": "pipecat/flows/state-management.md",
+   "status": 200,
+   "bytes": 6755,
+   "sha256": "5c66206e9459f37822c2d83932bcb0b297e4c1dae916814760ce73e73dbd9fa6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/agent-bus.md",
+   "path": "pipecat/fundamentals/agent-bus.md",
+   "status": 200,
+   "bytes": 5102,
+   "sha256": "9e29404c5bbb6704b8a0ee4b960d18f75f098ba409abc4d810325ab00bb931be"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/agent-registry-and-discovery.md",
+   "path": "pipecat/fundamentals/agent-registry-and-discovery.md",
+   "status": 200,
+   "bytes": 4090,
+   "sha256": "72eb1ea5a339e238a24d99f7f60252544cc0859979978a3515cfd8ca9bf3546f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/context-summarization.md",
+   "path": "pipecat/fundamentals/context-summarization.md",
+   "status": 200,
+   "bytes": 9920,
+   "sha256": "dda8818c521f5ebdf9948af91349b6691b6fcebde637ea08157d3f54a8511100"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/custom-frame-processor.md",
+   "path": "pipecat/fundamentals/custom-frame-processor.md",
+   "status": 200,
+   "bytes": 10716,
+   "sha256": "cfa4b71823226dee9f255f98b1997d46fe9e5fff5e470e1148392dc6550d37d7"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/detecting-user-idle.md",
+   "path": "pipecat/fundamentals/detecting-user-idle.md",
+   "status": 200,
+   "bytes": 8709,
+   "sha256": "3b8e2c0c1cb0b0c3adeb74c961a3c914f1e3989106a10f2b96cc68a246e59b70"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/error-handling.md",
+   "path": "pipecat/fundamentals/error-handling.md",
+   "status": 200,
+   "bytes": 8946,
+   "sha256": "8fba67af3809f47fb75c6f78225320b584de30b064c0f4b878b767ecc6313820"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/interruptions.md",
+   "path": "pipecat/fundamentals/interruptions.md",
+   "status": 200,
+   "bytes": 10148,
+   "sha256": "975f8c69542327a8feb120350647bd2c93d687b07a87a955548942e46128bd06"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/ivr.md",
+   "path": "pipecat/fundamentals/ivr.md",
+   "status": 200,
+   "bytes": 9347,
+   "sha256": "d27d375bf1b957ee48b806988dc253f17aed92024eaf9185055efbfb3386e232"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/metrics.md",
+   "path": "pipecat/fundamentals/metrics.md",
+   "status": 200,
+   "bytes": 16918,
+   "sha256": "329823146243ad248c1be39875084c11ef38abe178b70d94aa621c88bd1603e5"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/recording-audio.md",
+   "path": "pipecat/fundamentals/recording-audio.md",
+   "status": 200,
+   "bytes": 10006,
+   "sha256": "654ed6ac566864ee968a1d2346658218fb9d6d55bd250d532fdad4cd202f8cc2"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/saving-transcripts.md",
+   "path": "pipecat/fundamentals/saving-transcripts.md",
+   "status": 200,
+   "bytes": 4157,
+   "sha256": "d93a0cda9b0e8dbb15afe604b568db9b50723d0998d13ac0baf3db49265e3507"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md",
+   "path": "pipecat/fundamentals/service-settings.md",
+   "status": 200,
+   "bytes": 9309,
+   "sha256": "cae6a856bba89fcfbe2e00654e8b62a747d24ce452464e288aa79d328d6aa393"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/stt-latency-tuning.md",
+   "path": "pipecat/fundamentals/stt-latency-tuning.md",
+   "status": 200,
+   "bytes": 6170,
+   "sha256": "b7635287ea99d7a7f49cbb25cb00daa4f3056fd30882aedee9b3a10f646bd44c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/understanding-the-bus-bridge.md",
+   "path": "pipecat/fundamentals/understanding-the-bus-bridge.md",
+   "status": 200,
+   "bytes": 5293,
+   "sha256": "2523d77234bae0da8aca5ea2b4cc5aa9700a13c4d42ac2707ecc93e3c4a98e32"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/user-input-muting.md",
+   "path": "pipecat/fundamentals/user-input-muting.md",
+   "status": 200,
+   "bytes": 12331,
+   "sha256": "3d85c5c9b4a0eda591f8c6143904a91e553af770e6eab7a9a12602b1d68559b9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/fundamentals/voicemail.md",
+   "path": "pipecat/fundamentals/voicemail.md",
+   "status": 200,
+   "bytes": 9023,
+   "sha256": "c963dc4b5762e763f56c8e7f755397c70d5917452d285020851646f152a77fee"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/get-started/build-your-next-bot.md",
+   "path": "pipecat/get-started/build-your-next-bot.md",
+   "status": 200,
+   "bytes": 5965,
+   "sha256": "a6816f6a1bcf81229c9b9ef732728d805546e56df247e7bedf95fb67ba593fc9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/get-started/introduction.md",
+   "path": "pipecat/get-started/introduction.md",
+   "status": 200,
+   "bytes": 5576,
+   "sha256": "be7eed9d6c699d6b5d9bca072fe26cf86a6e1f63aacca18e0f1631c2c46bd8e4"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/get-started/next-steps.md",
+   "path": "pipecat/get-started/next-steps.md",
+   "status": 200,
+   "bytes": 3679,
+   "sha256": "488ba03224fd1d0253d5ecb5668532124554ec1c444912626d61e1798466d074"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/get-started/quickstart.md",
+   "path": "pipecat/get-started/quickstart.md",
+   "status": 200,
+   "bytes": 15403,
+   "sha256": "20f2c56a8f3e3992d955693b5c88a1b382218b946315140761247d13ddb7f8dc"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/agent-handoff.md",
+   "path": "pipecat/learn/agent-handoff.md",
+   "status": 200,
+   "bytes": 8450,
+   "sha256": "5614d94247fcdb117402f700c6ba18e48ebe3c6ccfbbab8b6f94447e2134a5a8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/classifiers.md",
+   "path": "pipecat/learn/classifiers.md",
+   "status": 200,
+   "bytes": 15190,
+   "sha256": "1fc99e2367b21ccfb98850f6af33691b08dfa46970faacbfe48785733b3a3d4f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/context-management.md",
+   "path": "pipecat/learn/context-management.md",
+   "status": 200,
+   "bytes": 16318,
+   "sha256": "2a2d27e91c01069b02bd740bec23059f51ca3e9d3bab16cae3ee733c41ca91a1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/distributed-agents.md",
+   "path": "pipecat/learn/distributed-agents.md",
+   "status": 200,
+   "bytes": 10470,
+   "sha256": "5e035eb3804cf49bc67999898d07ff0505f4b2ee5c2ecdaa465aa5e21fcf7050"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/function-calling.md",
+   "path": "pipecat/learn/function-calling.md",
+   "status": 200,
+   "bytes": 31332,
+   "sha256": "2cc54f9ed05b3d3315ef8a1c7a502eb955cfdc9d71d1a391370594638e3d729c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/job-coordination.md",
+   "path": "pipecat/learn/job-coordination.md",
+   "status": 200,
+   "bytes": 13038,
+   "sha256": "3b020e17ca2a509cd0794a3967e5f727693067d4abca8b25155251a560a905aa"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/llm-with-backend.md",
+   "path": "pipecat/learn/llm-with-backend.md",
+   "status": 200,
+   "bytes": 12853,
+   "sha256": "42a8197c4e7839df7fda189d2e4570e051577f216e3c71183b555861d7593a9c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/llm.md",
+   "path": "pipecat/learn/llm.md",
+   "status": 200,
+   "bytes": 13047,
+   "sha256": "bd8e51602073dff2086847163cc7609fbb469ad006adb8fa37f86d35a18bffb9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/multiple-llm-agents.md",
+   "path": "pipecat/learn/multiple-llm-agents.md",
+   "status": 200,
+   "bytes": 8685,
+   "sha256": "cd3f76c486c821a8637019204494607bbcfaa8d0043406b2586a8d4413b20ab1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/overview.md",
+   "path": "pipecat/learn/overview.md",
+   "status": 200,
+   "bytes": 6267,
+   "sha256": "a46a05674d3fdb9f6355e2fb5ef62d48822df3671c5b32da6ea937ff1adfd831"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/pipeline-termination.md",
+   "path": "pipecat/learn/pipeline-termination.md",
+   "status": 200,
+   "bytes": 15287,
+   "sha256": "9c517d3af8c0779c5ea4d5dc85a3d781117dbefa45fdce2090b362049ccf36b6"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/pipeline.md",
+   "path": "pipecat/learn/pipeline.md",
+   "status": 200,
+   "bytes": 10670,
+   "sha256": "e851f865c895b0d9a0998abd001a2b9e9d5046d151b9569a7f418eea1ab28456"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/proxy-agents.md",
+   "path": "pipecat/learn/proxy-agents.md",
+   "status": 200,
+   "bytes": 7815,
+   "sha256": "3c758c4f4db29eb83cce734afa32d2f0e3c812c2fb590717526db42373e44e2d"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/session-initialization.md",
+   "path": "pipecat/learn/session-initialization.md",
+   "status": 200,
+   "bytes": 9315,
+   "sha256": "c91dde9765abe09979594eaf3a9adb1001189a62f0f79805a5e3be193d24dd4b"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/speech-input.md",
+   "path": "pipecat/learn/speech-input.md",
+   "status": 200,
+   "bytes": 13007,
+   "sha256": "1c2ae351971d9fe75cc23dfe298a46a5491db583e2f3a70378467adf070faaa0"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/speech-to-text.md",
+   "path": "pipecat/learn/speech-to-text.md",
+   "status": 200,
+   "bytes": 15350,
+   "sha256": "c8dcbc0e9f86f33917874b9d851cd13c8ac13de077324814ca0396e4060fc2af"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/text-to-speech.md",
+   "path": "pipecat/learn/text-to-speech.md",
+   "status": 200,
+   "bytes": 22280,
+   "sha256": "24ce0affdbc8b81c397c74bf48cf2e80fb8c854e5fce4ee16be3c95ca58bbd4c"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/transports.md",
+   "path": "pipecat/learn/transports.md",
+   "status": 200,
+   "bytes": 11323,
+   "sha256": "a10cc4af6f78ae6da61c9809889cff8b066387a3ebe04e872d96961aac35ea98"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/ui-worker.md",
+   "path": "pipecat/learn/ui-worker.md",
+   "status": 200,
+   "bytes": 17744,
+   "sha256": "54300a9f71b1b7cb4b9a564b7d18d1f95f78499bcd9c690421d393c938884e0e"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/whats-next.md",
+   "path": "pipecat/learn/whats-next.md",
+   "status": 200,
+   "bytes": 2236,
+   "sha256": "84dc5d0fc34a67800c9a57f00a744dfb287a67d8cb269636da122ff588e4abd1"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/learn/your-first-agent.md",
+   "path": "pipecat/learn/your-first-agent.md",
+   "status": 200,
+   "bytes": 7466,
+   "sha256": "12b5b38b6125068a8b319b8699590fc31fd68eeb1135a9dfac6a44369551bab9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/migration/flows.md",
+   "path": "pipecat/migration/flows.md",
+   "status": 200,
+   "bytes": 10439,
+   "sha256": "86e8e36ceb30802c48a287791f9b991b4d31460cc515bf271f9cc6fdfc7fb969"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/migration/migration-1.0.md",
+   "path": "pipecat/migration/migration-1.0.md",
+   "status": 200,
+   "bytes": 16477,
+   "sha256": "c66a6551f7fa750d708edd394ca827c07f902c57675893872f24fd7d1b42e1c8"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/daily-phone-numbers.md",
+   "path": "pipecat/telephony/daily-phone-numbers.md",
+   "status": 200,
+   "bytes": 4940,
+   "sha256": "3982e9e6fba78451f4c14e0337848cc7cc401a896a6fc85c005a792d2209706f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/daily-pstn.md",
+   "path": "pipecat/telephony/daily-pstn.md",
+   "status": 200,
+   "bytes": 17989,
+   "sha256": "1f6c6e913444d6b05704f4569530002a667e439f497b56927a59b2e67c3f142a"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/daily-sip.md",
+   "path": "pipecat/telephony/daily-sip.md",
+   "status": 200,
+   "bytes": 11440,
+   "sha256": "d127593940b144c308398228264d8cd850b060de4128d6c252a6946353352423"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/exotel-websockets.md",
+   "path": "pipecat/telephony/exotel-websockets.md",
+   "status": 200,
+   "bytes": 11936,
+   "sha256": "78da9d1daaa04ab64045c11abf64eca4bf769649a30516863628d74a39da98b9"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/overview.md",
+   "path": "pipecat/telephony/overview.md",
+   "status": 200,
+   "bytes": 5239,
+   "sha256": "8dfc675727204b1418126be393871cf0f6c15f0fc24fd067032594addf505a40"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/plivo-websockets.md",
+   "path": "pipecat/telephony/plivo-websockets.md",
+   "status": 200,
+   "bytes": 13779,
+   "sha256": "98eb9d646d169ef088e989d85afaa9e7826c80fe4144f6a51554350f2475391f"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/telnyx-websockets.md",
+   "path": "pipecat/telephony/telnyx-websockets.md",
+   "status": 200,
+   "bytes": 14631,
+   "sha256": "96f869edc5a279cb2297b931bcc416cb84fa688abee1c33d59bb532810150833"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/twilio-daily-sip.md",
+   "path": "pipecat/telephony/twilio-daily-sip.md",
+   "status": 200,
+   "bytes": 14094,
+   "sha256": "63b38284f0c1243d9b641c891b5ac2e659103e7304b2ba967818b0924e1f4205"
+  },
+  {
+   "url": "https://docs.pipecat.ai/pipecat/telephony/twilio-websockets.md",
+   "path": "pipecat/telephony/twilio-websockets.md",
+   "status": 200,
+   "bytes": 12279,
+   "sha256": "0e73125508497810282cdb589e381e761c17e1e61791fe6f65b06f7845224a16"
+  }
+ ],
+ "openapi": {
+  "url": "https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/openapi.json",
+  "sha256": "62282bd0736aa3001c6fc0b0609d67691f042c6a47b8b53ef10bed7944a6911e",
+  "bytes": 191311
+ }
+}

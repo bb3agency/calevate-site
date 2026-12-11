@@ -1,0 +1,199 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Plivo Text-to-Speech
+
+> TTS with PlivoTTSService (Realtime API over WebSocket, with word timestamps) and PlivoHttpTTSService (Batch API) using Plivo's Koyal model.
+
+## Overview
+
+Plivo provides text-to-speech with [Koyal](https://www.plivo.com/docs/models/text-to-speech/overview), its TTS model, through two service implementations: `PlivoTTSService` streams over Plivo's Realtime API on one WebSocket, with one context per turn and word timestamps, and `PlivoHttpTTSService` sends one Batch API request per sentence. `PlivoTTSService` is recommended for interactive applications requiring low latency.
+
+> [card] [Plivo TTS API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.plivo.tts.html)
+>
+> Pipecat's API methods for Plivo TTS integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-plivo.py)
+>
+> Complete example with WebSocket streaming
+
+> [card] [Plivo Documentation](https://www.plivo.com/docs/models/text-to-speech/overview)
+>
+> Official Plivo text-to-speech documentation
+
+## Installation
+
+```bash theme={null}
+uv add "pipecat-ai[plivo]"
+```
+
+## Prerequisites
+
+### Plivo Account Setup
+
+Before using Plivo TTS services, you need:
+
+1. **Plivo Account**: Sign up at [Plivo](https://www.plivo.com/)
+2. **Auth ID and Auth Token**: Get them from your Plivo console
+3. **Voice Selection** (optional): Choose a voice ID for the Koyal model. If you don't, the service uses the default voice, Hailey (US English)
+
+### Required Environment Variables
+
+* `PLIVO_AUTH_ID`: Your Plivo auth ID
+* `PLIVO_AUTH_TOKEN`: Your Plivo auth token
+
+## Configuration
+
+### PlivoTTSService
+
+**auth\_id** `str` *required*
+
+Plivo auth ID.
+
+**auth\_token** `str` *required*
+
+Plivo auth token.
+
+**url** `str` (default: wss\://api.plivo.com)
+
+Base URL of the Realtime API.
+
+**client\_ref** `str` (default: None)
+
+Label of 1 to 64 letters, digits, `_` or `-`. The API ID of each request
+starts with it.
+
+**sample\_rate** `int` (default: None)
+
+Output audio sample rate in Hz: 8000, 16000, 22050, 24000, 32000, 44100 or
+48000\. If `None`, uses the pipeline default.
+
+**settings** `PlivoTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings) below.
+
+**text\_aggregation\_mode** `TextAggregationMode` (default: TextAggregationMode.TOKEN)
+
+How incoming text is aggregated before synthesis. `TOKEN` sends the text as it
+arrives and the model cuts the sentences. `SENTENCE` has Pipecat cut them, and
+the model speaks each one as it arrives. Import from
+`pipecat.services.tts_service`.
+
+### PlivoHttpTTSService
+
+**auth\_id** `str` *required*
+
+Plivo auth ID.
+
+**auth\_token** `str` *required*
+
+Plivo auth token.
+
+**aiohttp\_session** `aiohttp.ClientSession` *required*
+
+An aiohttp session for HTTP requests. Its timeout applies to each request.
+
+**base\_url** `str` (default: [https://api.plivo.com](https://api.plivo.com))
+
+Base URL of the Batch API.
+
+**client\_ref** `str` (default: None)
+
+Label of 1 to 64 letters, digits, `_` or `-`. The API ID of each request
+starts with it.
+
+**sample\_rate** `int` (default: None)
+
+Output audio sample rate in Hz: 8000, 16000, 22050, 24000, 32000, 44100 or
+48000\. If `None`, uses the pipeline default.
+
+**settings** `PlivoHttpTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings) below.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `PlivoTTSService.Settings(...)` (or `PlivoHttpTTSService.Settings(...)`). These can be updated mid-conversation with `TTSUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `None` | TTS model. When unset, uses `"koyal-v1"`. *(Inherited.)* |
+| `voice` | `str` | `"lC7qzMoRE7SSjaNCVeff"` | Voice ID. Defaults to Hailey, a US English voice. *(Inherited.)* |
+| `language` | `Language \| str` | `None` | Language of the text. For English, the region (`EN_IN`, `EN_US`, `EN_GB` or `EN_AU`) sets how numbers and dates are normalized. When unset, the model finds the language of each sentence. *(Inherited.)* |
+| `speed` | `float` | `None` | Speaking rate, from 0.7 to 1.2. Plivo's default is `1.0`. |
+| `volume` | `float` | `None` | Volume of the speech, from 0.5 to 2.0. Plivo's default is `1.0`. |
+| `pronunciation_dictionary_id` | `str` | `None` | ID of a pronunciation dictionary whose rules set the pronunciation of a word in IPA, ARPAbet or as a respelling. |
+| `seed` | `int` | `None` | Seed of the speech, from 0 to 2\*\*53 - 1. Defaults to the voice's default seed. |
+| `continuation` | `bool` | `None` | Whether the speech of a context continues from the previous context's. Realtime API only. Plivo's default is `True`. |
+| `text_normalization` | `bool` | `None` | Whether the model spells out numbers, dates and similar text before speech. Plivo's default is `True`. |
+
+With `PlivoTTSService`, a new model, voice or language during a turn applies to the rest of the turn, and any other setting applies from the next context. With `PlivoHttpTTSService`, an update applies from the next request.
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+
+from pipecat.services.plivo.tts import PlivoTTSService
+
+tts = PlivoTTSService(
+    auth_id=os.environ["PLIVO_AUTH_ID"],
+    auth_token=os.environ["PLIVO_AUTH_TOKEN"],
+    settings=PlivoTTSService.Settings(
+        voice="lC7qzMoRE7SSjaNCVeff",
+    ),
+)
+```
+
+### HTTP Service
+
+```python theme={null}
+import aiohttp
+
+from pipecat.services.plivo.tts import PlivoHttpTTSService
+
+async with aiohttp.ClientSession() as session:
+    tts = PlivoHttpTTSService(
+        auth_id=os.environ["PLIVO_AUTH_ID"],
+        auth_token=os.environ["PLIVO_AUTH_TOKEN"],
+        aiohttp_session=session,
+        settings=PlivoHttpTTSService.Settings(
+            voice="lC7qzMoRE7SSjaNCVeff",
+        ),
+    )
+```
+
+## Notes
+
+* **Word timestamps**: `PlivoTTSService` builds its text frames from the per-character timestamps the Realtime API returns, so word tracking follows the audio.
+* **Pronunciations**: Phoneme spans between braces, such as `{ˈpliːvoʊ}`, take IPA or ARPAbet. Pipecat renders them for pronunciation rules. Alternatively, apply `text_transforms` find-and-replace rules before the text reaches Plivo.
+
+## Event Handlers
+
+`PlivoTTSService` supports the standard [service connection events](https://docs.pipecat.ai/api-reference/server/events/service-events.md):
+
+| Event | Description |
+| - | - |
+| `on_connected` | Connected to Plivo WebSocket |
+| `on_disconnected` | Disconnected from Plivo WebSocket |
+| `on_connection_error` | WebSocket connection error occurred |
+
+```python theme={null}
+@tts.event_handler("on_connected")
+async def on_connected(service):
+    print("Connected to Plivo")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

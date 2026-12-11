@@ -1,0 +1,329 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Cloud Secrets
+
+> Store API keys and sensitive configuration in Pipecat Cloud secret sets, and expose them to your agents as environment variables.
+
+Most agents will require access to sensitive information, such as API keys, passwords, and other secrets.
+To keep this information secure, we recommend using Pipecat Cloud's secret management feature.
+
+Secrets are created as "sets" of key-value pairs, and defined at the user / organization level.
+This means that secrets can be shared across all agent deployments within the same user workspace or organization.
+
+To access secrets, your deployment must specify the secret set to use.
+
+## Secret Value Access
+
+The Pipecat Cloud API receives your values over HTTPS when you create or update a managed secret set. For sets using the sealed backend, values are sealed to an organization-specific key held in the target region; the control plane cannot decrypt stored ciphertext with the keys it holds. Legacy managed sets stored in Vault do not have this regional-key guarantee. The public `source` field does not identify a managed set's storage backend; [ask Daily](https://docs.pipecat.ai/pipecat-cloud/support.md) to identify the backend for your set before relying on the sealed-storage guarantee. Code running in a compromised API could capture values submitted during that compromise.
+
+The control plane also authorizes agent deployments. A compromised control plane could deploy code that reads secrets already attached to an agent, including values materialized before the compromise.
+
+Agents receive the values through Kubernetes Secrets and environment variables. Daily personnel with cluster-administrator access to the hosted region can read those Secrets. For sealed sets in a Daily-hosted region, Daily holds the regional wrapping key and the operator role; separate organization keys share a [regional custody boundary](https://docs.pipecat.ai/pipecat-cloud/enterprise/what-daily-can-see.md#sealed-storage-and-regional-keys). To keep self-hosted secret values out of the managed-secret write path, create them in your cluster and [reference them](https://docs.pipecat.ai/pipecat-cloud/enterprise/secrets.md).
+
+## Working with secrets
+
+Secrets can be managed via either the CLI or the [Dashboard ](https://pipecat.daily.co).
+
+### Creating a secret set and adding secrets
+
+```bash theme={null}
+pipecat cloud secrets set my-secrets SECRET_NAME=secret-value SECRET_NAME_2=secret-value-2
+```
+
+This command will create or modify the secret set with the name `my-secrets`, and add or update the key-value pairs `SECRET_NAME` and `SECRET_NAME_2`.
+
+You can add additional secrets to the set by specifying more key-value pairs.
+
+```bash theme={null}
+pipecat cloud secrets set my-secrets SECRET_NAME_3=secret-value-3
+```
+
+Or load them from a file of `KEY=value` lines with `--file` (`-f`):
+
+```bash theme={null}
+pipecat cloud secrets set my-secrets --file .env
+```
+
+> [!NOTE]
+>
+> Whenever a secret is added or updated in an existing set, any deployments
+> using that set will need to be redeployed to access the new values. A plain
+> `pipecat cloud deploy` looks like no change here, so use `pipecat cloud deploy   --force`
+> ([why](https://docs.pipecat.ai/pipecat-cloud/fundamentals/deploy.md#when-a-deploy-does-not-replace-running-agents)).
+
+#### Provisioning and readiness
+
+Creating or updating a secret set is **asynchronous**. The CLI/API returns
+immediately (HTTP `202 Accepted`) once your values have been stored, but the
+set is then provisioned into the target region in the background. Provisioning
+typically completes within a few seconds.
+
+Each secret set has one of four readiness states:
+
+| Status | Meaning |
+| - | - |
+| `pending` | The secret has been accepted but is not yet provisioned in the target region. |
+| `ready` | The secret is fully provisioned and safe to bind to a deployment. |
+| `failed` | Provisioning could not complete. Re-create the secret or [contact support](mailto:help@daily.co) if the problem persists. |
+| `unknown` | Readiness could not be verified because the region was unreachable. Applies to [referenced secrets](https://docs.pipecat.ai/pipecat-cloud/enterprise/secrets.md) in self-hosted regions; retry shortly. |
+
+Readiness is included in `GET /v1/secrets` (list) and `GET /v1/secrets/{setName}`
+(single) responses on the [REST API](https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/secret-list-all.md).
+Deploys, updates, and any other operation that binds a secret set to an agent
+are gated on the `ready` state — a request to deploy with a set in any other
+state is rejected with HTTP `409 Conflict` rather than failing later when the
+agent starts.
+
+Secret set responses also carry a `source` field: `managed` for sets whose
+values Pipecat Cloud stores, and `referenced` for sets that point at a Secret
+in a [self-hosted region](https://docs.pipecat.ai/pipecat-cloud/enterprise/secrets.md).
+
+> [!TIP]
+>
+> In an automated pipeline that creates a secret immediately before deploying
+> (e.g., CI), poll `GET /v1/secrets/{setName}` until `status` is `ready` before
+> triggering the deploy. The window is usually only a few seconds, but guarding
+> the deploy avoids a transient `409`.
+
+#### Regions
+
+Secret sets are created in a specific region. Without `--region`, a set is created in your organization's default region, which is `us-west` unless you've changed it with `pipecat cloud organizations default-region`.
+
+```bash theme={null}
+pipecat cloud secrets set my-secrets SECRET_NAME=secret-value --region us-east
+```
+
+> [!WARNING]
+>
+> Secret set names are globally unique, but each secret set exists in only one
+> region. Secrets must be in the same region as the agents that use them. For
+> multi-region deployments, create separate secret sets for each region (e.g.,
+> `my-secrets-us-west`, `my-secrets-us-east`).
+
+> [!NOTE]
+>
+> Managed secret sets are available in Daily-hosted regions. In a self-hosted
+> region, secret values stay in your cluster: create a Kubernetes Secret and
+> [reference it](https://docs.pipecat.ai/pipecat-cloud/enterprise/secrets.md) instead.
+
+#### Special characters
+
+There are several ways to specify key-value pairs:
+
+1. **Simple values** (no spaces or special characters):
+
+   ```bash theme={null}
+   pipecat cloud secrets set my-secrets KEY1=simple KEY2=value
+   ```
+
+2. **Values with spaces**:
+
+   ```bash theme={null}
+   pipecat cloud secrets set my-secrets KEY1="value with spaces"
+   # or
+   pipecat cloud secrets set my-secrets "KEY1=value with spaces"
+   ```
+
+3. **Values containing equals signs**:
+
+   ```bash theme={null}
+   pipecat cloud secrets set my-secrets KEY1="value=with=equals"
+   ```
+
+   Only the first `=` separates the key from the value, so the rest of the
+   value is passed through untouched.
+
+4. **Values containing quotes**:
+
+   ```bash theme={null}
+   pipecat cloud secrets set my-secrets KEY1="value with \"quotes\""
+   # or
+   pipecat cloud secrets set my-secrets 'KEY1=value with "quotes"'
+   ```
+
+5. **Values containing backslashes**:
+   ```bash theme={null}
+   pipecat cloud secrets set my-secrets 'KEY1=value with \backslashes'
+   # or
+   pipecat cloud secrets set my-secrets "KEY1=value with \\backslashes"
+   ```
+
+#### Important Notes
+
+* Keys must contain only alphanumeric characters, underscores, and hyphens (`[a-zA-Z0-9_-]`)
+* Keys must not exceed 64 characters in length
+* Values are preserved exactly as entered, including any spaces, quotes, or special characters
+* If a value contains spaces, you must either:
+  * Enclose the value in quotes: `KEY="value with spaces"`
+  * Enclose the entire key-value pair in quotes: `"KEY=value with spaces"`
+* When using quotes within values, you can either:
+  * Use single quotes around the pair containing double quotes: `'KEY=value "quoted" here'`
+  * Use escaped double quotes: `KEY="value \"quoted\" here"`
+
+### List secret sets
+
+You can view a list of available secret sets in your currently selected workspace or organization.
+
+```bash theme={null}
+pipecat cloud secrets list
+```
+
+You can pass an optional secret set name to view the secret keys within that set. Values are not displayed.
+
+```bash theme={null}
+pipecat cloud secrets list my-secrets
+```
+
+### Removing a secret
+
+To remove a secret from a set, use the `unset` command.
+
+```bash theme={null}
+pipecat cloud secrets unset my-secrets SECRET_NAME
+```
+
+To remove a secret-set entirely, use the `delete` command:
+
+```bash theme={null}
+pipecat cloud secrets delete my-secrets
+```
+
+A secret set that an agent uses can't be deleted, because the agent's next
+start would fail without it. This includes a set used as an agent's image pull
+secret, and agents that are suspended or scaled to zero. The delete is refused
+with an error that names the agents using the set. To free the set, do one of
+these, then delete it:
+
+* Deploy those agents with a different secret set.
+* Remove the set from those agents with the
+  [Update an Agent](https://docs.pipecat.ai/api-reference/pipecat-cloud/rest-reference/endpoint/agent-update.md)
+  endpoint, by setting `secretSet` (or `imagePullSecretSet` for an image pull
+  secret) to `null`.
+* Delete those agents.
+
+Removing secrets from a set with `unset` is always allowed, even the last one:
+the set stays, with no secrets in it.
+
+### Secret sets for PR previews
+
+A [PR preview](https://docs.pipecat.ai/pipecat-cloud/guides/pr-previews.md) mounts only the secret set
+chosen for previews on its project, never the project's own sets. Keep a set of
+its own for previews, with the keys your agent reads pointing at test
+credentials or a sandbox project, so turning previews on cannot put production
+keys in front of a pull request.
+
+The set has to be in the project's region, and the dashboard lists the projects
+and environments using a set on the set's own page.
+
+### Image pull secrets
+
+> [!NOTE]
+>
+> Image pull secrets are only needed when deploying from your own container
+> registry. If you're using [cloud builds](https://docs.pipecat.ai/pipecat-cloud/guides/cloud-builds.md),
+> you can skip this section.
+
+Image pull secrets are used to authenticate with private container registries when deploying agents. Create one with the CLI:
+
+```bash theme={null}
+pipecat cloud secrets image-pull-secret <secret-name> <registry-url>
+```
+
+Running this command will prompt you for account credentials.
+The CLI accepts credentials as `username:token` and base64-encodes them before
+storing the image pull secret. If you create an image pull secret through the
+dashboard or API, the auth value must already be base64-encoded.
+
+Like regular secret sets, image pull secrets are region-specific. Specify the region with the `--region` flag:
+
+```bash theme={null}
+pipecat cloud secrets image-pull-secret <secret-name> <registry-url> --region us-east
+```
+
+Then reference the secret in your `pcc-deploy.toml`:
+
+```toml theme={null}
+agent_name = "my-agent"
+image = "<registry-url>/my-agent:0.1"
+image_credentials = "<secret-name>"
+```
+
+> [!NOTE]
+>
+> To update an image pull secret's credentials, simply re-run the
+> `image-pull-secret` command with the same name. Image pull secrets must be in
+> the same region as the agents that use them.
+
+For registry-specific setup instructions, see our [Container Registry guides](https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/overview.md).
+
+## Accessing secrets in your agent code
+
+Secrets are mounted as environment variables in your agent process.
+
+For example, if you define a secret with the key MY\_SECRET, you can access it in your agent code like so:
+
+```python theme={null}
+import os
+
+secret_value = os.environ.get('MY_SECRET')
+```
+
+When deploying, you have two options to specify which secret set to use:
+
+1. Specify a secret set as part of your deploy command:
+
+```bash theme={null}
+pipecat cloud deploy --secrets my-secrets
+```
+
+2. Specify a `secret_set` key in your `pcc-deploy.toml` file:
+
+```toml theme={null}
+agent_name = "my-first-agent"
+secret_set = "my-secrets"
+```
+
+With either approach, the CLI will automatically inject the secrets from the specified set into your agent deployment as environment variables.
+
+## Other methods
+
+If you prefer to manage secrets outside of Pipecat Cloud, you can use environment variables or other secret management tools.
+
+You could, for example, set environment variables in your Dockerfile:
+
+```dockerfile theme={null}
+FROM dailyco/pipecat-base:latest-py3.14
+
+# Enable bytecode compilation
+ENV UV_COMPILE_BYTECODE=1
+
+# Copy from the cache instead of linking since it's a mounted volume
+ENV UV_LINK_MODE=copy
+
+# Set the secret as an environment variable
+ENV MY_SECRET=secret-value
+
+# Install the project's dependencies using the lockfile and settings
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv sync --locked --no-install-project --no-dev
+
+# Copy the application code
+COPY ./bot.py bot.py
+```
+
+We recommend using Pipecat Cloud's built-in management for the most secure and versatile method of managing secrets.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

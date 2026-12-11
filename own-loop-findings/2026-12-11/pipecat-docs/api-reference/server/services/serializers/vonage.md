@@ -1,0 +1,135 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Vonage Frame Serializer
+
+> VonageFrameSerializer integrates Pipecat with the Vonage Video API Audio Connector WebSocket protocol.
+
+## Overview
+
+`VonageFrameSerializer` enables integration with the Vonage Video API Audio Connector WebSocket protocol, allowing Pipecat applications to process real-time audio streams from active Vonage video sessions.
+
+> [card] [Vonage Serializer API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.serializers.vonage.html)
+>
+> Pipecat's API methods for Vonage Audio Connector Streams integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat-examples/tree/main/vonage-audio-bot)
+>
+> End-to-end Pipecat example using Vonage Audio Connector
+
+> [card] [Vonage Audio Connector Documentation](https://developer.vonage.com/en/video/guides/audio-connector)
+>
+> Official Vonage Video API Audio Connector documentation
+
+> [card] [Vonage Video API Console](https://tokbox.com/account/)
+>
+> Manage Vonage Video API projects
+
+## Installation
+
+The `VonageFrameSerializer` does not require any additional dependencies beyond the core Pipecat library:
+
+```bash theme={null}
+uv add "pipecat-ai"
+```
+
+## Prerequisites
+
+### Vonage Video API Account Setup
+
+Before using VonageFrameSerializer, you need:
+
+1. **Vonage (TokBox) Account**: Sign up at [Vonage Video API Console](https://tokbox.com/account/)
+2. **Vonage Video API Project**: Create a project to obtain Project API Key and Project Secret
+3. **Existing Vonage Video Session**: A Vonage session must already exist. Sessions can be created using TokBox Playground or Vonage Video API SDKs
+
+### Required Environment Variables
+
+* `VONAGE_API_KEY`: Your Vonage Video API project key
+* `VONAGE_API_SECRET`: Your Vonage Video API project secret
+* `VONAGE_SESSION_ID`: The existing routed session ID
+* `WS_URI`: Public WebSocket endpoint URI of the server application running Pipecat (e.g. via ngrok)
+
+### Required Configuration
+
+* **WebSocket Endpoint (/ws)**: A WebSocket server application (e.g. FastAPI) running Pipecat that accepts raw PCM audio frames.
+* **Audio Connector /connect Request**: Triggers Vonage to open a WebSocket connection to your server and begin streaming audio from the active session.
+
+### Key Features
+
+* **Bidirectional Audio**: Convert between Pipecat and Vonage Audio Connector formats
+* **Real-Time AI Pipelines**: Stream live audio into Pipecat and process it through any real-time pipeline configuration supported by the framework
+* **Session Control Events**: Handle Vonage Audio Connector JSON events
+* **Linear PCM Audio**: Handle raw 16-bit linear PCM audio streams used by the Vonage Video API Audio Connector
+
+## Configuration
+
+**params** `InputParams` (default: None)
+
+Configuration parameters for audio settings. See [InputParams](#inputparams)
+below.
+
+### InputParams
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `audio_in_sample_rate` | `int` | `16000` | Sample rate of the audio Vonage sends (Hz). Incoming audio is converted to the pipeline's input rate. |
+| `audio_out_sample_rate` | `int` | `16000` | Sample rate of the audio sent to Vonage (Hz). |
+| `vonage_sample_rate` | `int \| None` | `None` | *Deprecated since 1.16.0.* Use `audio_in_sample_rate` and `audio_out_sample_rate` instead. Removed in 2.0.0. |
+| `sample_rate` | `int \| None` | `None` | *Deprecated since 1.16.0.* Has no effect: incoming audio is converted to `PipelineParams.audio_in_sample_rate`. Removed in 2.0.0. |
+| `ignore_rtvi_messages` | `bool` | `True` | Whether to ignore RTVI protocol messages during serialization. |
+| `resampler_clear_after_secs` | `float \| None` | `0.2` | *Deprecated since 1.16.0.* Has no effect. No replacement. Removed in 2.0.0. |
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+from pipecat.serializers.vonage import VonageFrameSerializer
+from pipecat.transports.websocket.fastapi import (
+    FastAPIWebsocketParams,
+    FastAPIWebsocketTransport,
+)
+
+serializer = VonageFrameSerializer()
+
+transport = FastAPIWebsocketTransport(
+    websocket=websocket,
+    params=FastAPIWebsocketParams(
+        audio_in_enabled=True,
+        audio_out_enabled=True,
+        add_wav_header=False,
+        serializer=serializer,
+    )
+)
+```
+
+### With Custom Sample Rate
+
+```python theme={null}
+serializer = VonageFrameSerializer(
+    params=VonageFrameSerializer.InputParams(
+        audio_in_sample_rate=8000,
+        audio_out_sample_rate=8000,
+    ),
+)
+```
+
+## Notes
+
+* **Linear PCM audio**: Unlike Twilio and Plivo, Vonage uses raw 16-bit linear PCM audio (not mu-law encoded). Audio data is sent as binary WebSocket messages rather than base64-encoded JSON.
+* **No auto hang-up**: The Vonage serializer does not include automatic call termination. Session lifecycle is managed through the Vonage Video API.
+* **Event handling**: The serializer handles Vonage-specific WebSocket events including `websocket:connected`, `websocket:cleared`, `websocket:notify`, and `websocket:dtmf`.
+* **DTMF support**: Touch-tone digit events are converted to `InputDTMFFrame` objects.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

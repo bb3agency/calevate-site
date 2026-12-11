@@ -1,0 +1,206 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Cloud Deployments
+
+> Deploy agents with the pipecat cloud deploy CLI command: cloud image builds from your Dockerfile and deployment configuration.
+
+## Choosing a deployment method
+
+Pipecat Cloud gives you four ways to ship an agent. The first three build the image for you from a `Dockerfile` in your project; the fourth deploys an image you built and pushed yourself.
+
+| Method | Best for |
+| - | - |
+| **CLI cloud builds** (`pipecat cloud deploy`) | Deploying from your laptop, or from a script that already has the CLI. See [Cloud Builds](https://docs.pipecat.ai/pipecat-cloud/guides/cloud-builds.md). |
+| **GitHub integration** | Push-to-deploy with no CI setup and no API key to manage. See [Deploy from GitHub](https://docs.pipecat.ai/pipecat-cloud/guides/deploy-from-github.md). |
+| **GitHub Actions** | Pipelines that need tests, approvals, or custom steps before a deploy. See [CI with GitHub Actions](https://docs.pipecat.ai/pipecat-cloud/guides/ci-with-github-actions.md). |
+| **Your own container registry** | Reusing an image your existing build pipeline already produces. See [Container Registries](https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/overview.md). |
+
+You can mix them. An agent connected to a GitHub repository can still be deployed with the CLI, though the next push to the connected branch will deploy over it.
+
+Whichever you use, an agent can have [environments](https://docs.pipecat.ai/pipecat-cloud/fundamentals/projects-and-environments.md): agents linked beneath it, each deploying its own branch or image, with promotion to move code from one onto the agent itself.
+
+## Deploying an agent
+
+Deploy your agent to Pipecat Cloud with a single command:
+
+```bash theme={null}
+pipecat cloud deploy
+```
+
+The CLI builds your image in the cloud from your project's Dockerfile and deploys it - no container registry setup needed. For more details on how cloud builds work, see the [Cloud Builds guide](https://docs.pipecat.ai/pipecat-cloud/guides/cloud-builds.md).
+
+### Deploying to a specific region
+
+Agents deploy to your organization's default region, which is `us-west` by default. You can deploy to a specific region to reduce latency or meet data residency requirements:
+
+```bash theme={null}
+pipecat cloud deploy --region us-east
+```
+
+> [!NOTE]
+>
+> Agent names are globally unique across all regions. For multi-region
+> deployments, deploy uniquely named agents to each target region (e.g.,
+> `my-agent-us-west`, `my-agent-us-east`). An environment is an agent too, so it
+> needs a name of its own; `my-agent-staging` keeps the pair readable together.
+
+Once the deployment completes, you will be able to run your agent on-demand.
+
+For a complete list of deployment configuration options, see the [CLI deploy reference](https://docs.pipecat.ai/api-reference/cli/cloud/deploy.md).
+
+### Deploying with a custom image
+
+If you prefer to build and push images to your own container registry, you can specify an image directly, along with the [image pull secret](https://docs.pipecat.ai/pipecat-cloud/fundamentals/secrets.md#image-pull-secrets) Pipecat Cloud uses to pull it:
+
+```bash theme={null}
+pipecat cloud deploy my-agent my-image:0.1 --credentials my-pull-secret
+```
+
+For a public image, pass `--no-credentials` instead.
+
+> [!NOTE]
+>
+> Using a private container registry? See our [Container Registry
+> guides](https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/overview.md) for setup instructions for
+> GCP Artifact Registry, AWS ECR, and other private registries.
+
+You will be asked to confirm your deployment configuration before proceeding.
+
+### Deployment status
+
+Once complete, Pipecat Cloud will return the status of your deployment or any errors that occurred during the deployment process.
+
+### Using pcc-deploy.toml
+
+To support shareable deployment configurations, you can create a `pcc-deploy.toml` file in the root of your project (adjacent to where you run your CLI commands.)
+
+The CLI will automatically detect this file and use it to populate the deployment configuration. Any CLI arguments you provide will override the values in the `pcc-deploy.toml` file.
+
+An example `pcc-deploy.toml` file might look like this:
+
+```toml theme={null}
+agent_name = "my-agent"
+secret_set = "my-agent-secrets"
+agent_profile = "agent-1x"
+region = "us-west"
+
+[scaling]
+    min_agents = 1
+```
+
+You can optionally enable WebSocket authentication by adding `websocket_auth = "token"` to require HMAC token authentication on the [generic WebSocket endpoint](https://docs.pipecat.ai/pipecat-cloud/guides/generic-websocket.md). Defaults to `"none"` (no authentication required). See the [WebSocket Authentication guide](https://docs.pipecat.ai/pipecat-cloud/guides/websocket-authentication.md) for details.
+
+If you're deploying with a custom image, add the `image` field (and `image_credentials` for private registries):
+
+```toml theme={null}
+agent_name = "my-agent"
+image = "your-docker-repository/my-agent:0.1"
+image_credentials = "dockerhub-access"
+secret_set = "my-agent-secrets"
+```
+
+> [!TIP]
+>
+> For a complete reference of all configuration options, see the [deploy command
+> documentation](https://docs.pipecat.ai/api-reference/cli/cloud/deploy.md#configuration-file-pcc-deploy-toml).
+
+### Agent Profiles
+
+Agent profiles determine the CPU and memory resources allocated to your deployed agents. Choose the profile that best matches your agent's requirements:
+
+* **`agent-1x`** (default): 0.5 vCPU and 1 GB of memory. Best for voice agents.
+* **`agent-2x`**: 1 vCPU and 2 GB of memory. Well suited for voice and video agents or voice agents requiring extra processing.
+* **`agent-3x`**: 1.5 vCPU and 3 GB of memory. Best for voice and video agents requiring extra processing or multiple video inputs.
+
+You can specify the agent profile in your deployment:
+
+**Via CLI:**
+
+```bash theme={null}
+pipecat cloud deploy --profile agent-2x
+```
+
+**Via pcc-deploy.toml:**
+
+```toml theme={null}
+agent_profile = "agent-2x"
+```
+
+> [!NOTE]
+>
+> Agent profiles affect resource allocation and impact your usage costs. Choose
+> the smallest profile that meets your agent's performance requirements.
+
+In a [self-hosted region](https://docs.pipecat.ai/pipecat-cloud/enterprise/overview.md), you can instead state CPU and memory explicitly (`--resources cpu=1,memory=2Gi`) or define your organization's own profiles, and choose the CPU architecture the agent runs on. See [Pipecat Enterprise Agent Sizing](https://docs.pipecat.ai/pipecat-cloud/enterprise/sizing.md).
+
+### Checking status of a deployment
+
+You can check the status of a deployment using the CLI:
+
+```bash theme={null}
+pipecat cloud project status my-first-agent
+```
+
+If a deployment was successful and ready to be started, you should see a `ready` status.
+
+## Modifying a deployment
+
+Agents are referenced as a mutable manifest in Pipecat Cloud.
+Pushing a new image or configuration to the same agent name will update your agent manifest and be used for any new requests.
+
+```bash theme={null}
+pipecat cloud deploy --min-agents 2
+```
+
+This command will update the deployment to set the minimum number of instances to 2.
+
+To avoid interruption of any active sessions, any running agent instances will continue on the old image until the session concludes. Once those sessions end, the instances running the old image are discarded and will not be returned to the pool.
+
+> [!NOTE]
+>
+> When there is no new deployment, instances are returned to the pool after a
+> session ends and remain available to serve new sessions during a cooldown
+> period. A new deployment changes this behavior: instances running the prior
+> image are terminated once their sessions conclude, rather than being recycled.
+
+Idle agent instances in your agent pool will be replaced with the new configuration according to the Pipecat Cloud auto-scaling strategy.
+New agent requests may, therefore, start with prior deployment configuration if updates are not fully propagated. This ensures on-demand availability
+remains consistent and avoids potential cold starts.
+
+### When a deploy does not replace running agents
+
+A deploy only replaces your running agent instances when it creates a new version of your agent, so a routine deploy can't cut off a session that is already in progress. Some changes look like no change and keep the current version: a scaling-only change (`min-agents` or `max-agents`), an image tag you already deployed (Pipecat Cloud stores the tag, not the image behind it, so re-pushing to a tag like `:latest` looks identical), and a new value for a secret in a set you already use. If you keep warm instances (`min-agents` set to 1 or higher), they can keep serving your old code while the deploy reports success. Run [`pipecat cloud deploy --force`](https://docs.pipecat.ai/api-reference/cli/cloud/deploy) to force a new version.
+
+### Failed deployments
+
+If a deployment fails (i.e. fails to enter a `ready` state), requests will be routed to any prior deployments in a ready state.
+
+This ensures that your agent remains available to end-users even when a deployment fails.
+
+## Delete a deployment
+
+> [!WARNING]
+>
+> This action is irreversible and will remove all data related to the agent from
+> Pipecat Cloud.
+
+If you no longer need a deployment, you can delete it using the `delete` command:
+
+```bash theme={null}
+pipecat cloud project delete my-first-agent
+```
+
+Any running agent instances will continue to run until they conclude or are stopped.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

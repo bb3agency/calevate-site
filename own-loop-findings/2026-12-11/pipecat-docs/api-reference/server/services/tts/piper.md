@@ -1,0 +1,196 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Piper Text-to-Speech
+
+> PiperTTSService and PiperHttpTTSService synthesize neural TTS from a self-hosted Piper server: private, no external API.
+
+## Overview
+
+`PiperTTSService` runs Piper neural text-to-speech in-process, and `PiperHttpTTSService` connects to a self-hosted Piper HTTP server. Both offer complete privacy and control with no external API dependencies, making them ideal for on-premise deployments and applications requiring data sovereignty.
+
+> [card] [Piper TTS API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.piper.tts.html)
+>
+> Pipecat's API methods for Piper TTS integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/tree/main/examples)
+>
+> Browse examples using Piper TTS
+
+> [card] [Piper Documentation](https://github.com/OHF-Voice/piper1-gpl)
+>
+> Official Piper TTS documentation and setup
+
+> [card] [HTTP Server Setup](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md)
+>
+> Configure Piper HTTP server for Pipecat
+
+## Installation
+
+Both services are imported from `pipecat.services.piper.tts`, which requires the `piper` extra:
+
+```bash theme={null}
+uv add "pipecat-ai[piper]"
+```
+
+## Prerequisites
+
+### Piper Server Setup
+
+Before using `PiperHttpTTSService`, you need:
+
+1. **Piper TTS Server**: Set up a running Piper TTS server following the [HTTP server documentation](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md)
+2. **Voice Models**: Download and configure voice models for your target languages
+3. **Server Configuration**: Configure server endpoint and voice selection
+
+### Required Configuration
+
+* **Server URL**: Configure the Piper server endpoint in your service initialization
+* **Voice Models**: Ensure required voice models are available on the server
+
+> [!TIP]
+>
+> Piper runs entirely locally, providing complete privacy and eliminating API
+> key requirements.
+
+## Configuration
+
+Piper offers two service implementations: `PiperTTSService` for local inference and `PiperHttpTTSService` for HTTP server-based synthesis.
+
+### PiperTTSService
+
+Runs Piper locally, automatically downloading voice models as needed.
+
+**voice\_id** `str` *deprecated* (default: None)
+
+Piper voice model identifier (e.g. `en_US-ryan-high`). *Deprecated in
+v0.0.105. Use `settings=PiperTTSService.Settings(voice=...)` instead.*
+
+**settings** `PiperTTSService.Settings` (default: None)
+
+Service settings. See [PiperTTSService Settings](#piperttsservice-settings)
+below.
+
+**download\_dir** `Path` (default: None)
+
+Directory for storing voice model files. Defaults to Pipecat's cache directory
+(`~/.cache/pipecat/piper`).
+
+**force\_redownload** `bool` (default: False)
+
+Re-download the voice model even if it already exists locally.
+
+**use\_cuda** `bool` (default: False)
+
+Use CUDA for GPU-accelerated inference.
+
+#### PiperTTSService Settings
+
+Settings passed via the `settings` constructor argument using `PiperTTSService.Settings(...)`. The voice model is loaded once when the service is created, so updates to `model`, `voice`, and `language` sent with `TTSUpdateSettingsFrame` are not applied: the service logs a warning and keeps the original voice. Updates to the synthesis settings (`speaker_id`, `length_scale`, `noise_scale`, and `noise_w_scale`) take effect on the next utterance. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `None` | Not sent by this service; reported only as the model name in metrics and traces. *(Inherited.)* |
+| `voice` | `str` | `None` | Piper voice model identifier (e.g. `en_US-ryan-high`). *(Inherited.)* Required: raises `ValueError` when unset. |
+| `language` | `Language \| str` | `None` | Language used to split text into sentences; not sent to Piper. *(Inherited.)* |
+| `speaker_id` | `int \| None` | `None` | Speaker index, from 0 to the voice's speaker count minus one (listed in the voice's `.onnx.json` file), for voices trained on several speakers such as `en_US-libritts_r-medium`. Voices with one speaker ignore it. `None` uses the voice's default. |
+| `length_scale` | `float \| None` | `None` | Phoneme length scale: below 1 speaks faster, above 1 slower. `None` uses the voice's default. |
+| `noise_scale` | `float \| None` | `None` | Amount of generator noise, which varies the audio. `None` uses the voice's default. |
+| `noise_w_scale` | `float \| None` | `None` | Amount of phoneme width noise, which varies the speaking style. `None` uses the voice's default. |
+
+### PiperHttpTTSService
+
+Connects to a running Piper HTTP TTS server.
+
+**base\_url** `str` *required*
+
+URL of the Piper HTTP server's synthesis endpoint, which requests are posted
+to as-is (for example, `http://localhost:5000/synthesize`).
+
+**aiohttp\_session** `aiohttp.ClientSession` *required*
+
+An aiohttp session for HTTP requests.
+
+**voice\_id** `str` *deprecated* (default: None)
+
+Piper voice model identifier (e.g. `en_US-ryan-high`). *Deprecated in
+v0.0.105. Use `settings=PiperHttpTTSService.Settings(voice=...)` instead.*
+
+**settings** `PiperHttpTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [PiperHttpTTSService
+Settings](#piperhttpttsservice-settings) below.
+
+#### PiperHttpTTSService Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `PiperHttpTTSService.Settings(...)`. These can be updated mid-conversation with `TTSUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `None` | Not sent by this service; reported only as the model name in metrics and traces. *(Inherited.)* |
+| `voice` | `str` | `None` | Voice identifier. *(Inherited.)* |
+| `language` | `Language \| str` | `None` | Language used to split text into sentences; not sent to Piper. *(Inherited.)* |
+| `speaker_id` | `int \| None` | `None` | Speaker index, from 0 to the voice's speaker count minus one (listed in the voice's `.onnx.json` file), for voices trained on several speakers such as `en_US-libritts_r-medium`. Voices with one speaker ignore it. `None` omits it from the request, so the server's default applies. |
+| `length_scale` | `float \| None` | `None` | Phoneme length scale: below 1 speaks faster, above 1 slower. `None` omits it from the request, so the server's default applies. |
+| `noise_scale` | `float \| None` | `None` | Amount of generator noise, which varies the audio. `None` omits it from the request, so the server's default applies. |
+| `noise_w_scale` | `float \| None` | `None` | Amount of phoneme width noise, which varies the speaking style. `None` omits it from the request, so the server's default applies. |
+
+## Usage
+
+### Local Inference
+
+```python theme={null}
+from pipecat.services.piper.tts import PiperTTSService
+
+tts = PiperTTSService(
+    settings=PiperTTSService.Settings(
+        voice="en_US-ryan-high",
+    ),
+)
+```
+
+### HTTP Server
+
+Start the Piper HTTP server first:
+
+```bash theme={null}
+uv add "piper-tts[http]"
+uv run python -m piper.http_server -m en_US-ryan-high
+```
+
+Then connect to it:
+
+```python theme={null}
+import aiohttp
+from pipecat.services.piper.tts import PiperHttpTTSService
+
+async with aiohttp.ClientSession() as session:
+    tts = PiperHttpTTSService(
+        base_url="http://localhost:5000/synthesize",
+        aiohttp_session=session,
+        settings=PiperHttpTTSService.Settings(
+            voice="en_US-ryan-high",
+        ),
+    )
+```
+
+## Notes
+
+* **Local execution**: `PiperTTSService` runs inference locally. If the voice model isn't already in `download_dir`, it is downloaded when the service is created.
+* **GPU acceleration**: Set `use_cuda=True` for GPU-accelerated inference with `PiperTTSService` (requires CUDA-compatible hardware).
+* **Audio resampling**: Audio output is automatically resampled to match the pipeline's configured sample rate.
+* **Port 5000 on macOS**: The Piper HTTP server listens on port 5000 by default, which macOS also uses for AirPlay Receiver, so requests to `localhost:5000` reach AirPlay, which answers `403 Forbidden`. On a Mac, start the server with another port (for example, `--port 5055`) and use that port in `base_url`, or turn off AirPlay Receiver in System Settings.
+* **No API key required**: Piper is open-source and runs locally, so no API credentials are needed.
+* **GPL-3.0 license**: Both services import the `piper-tts` package (the `piper` extra), which is GPL-3.0 licensed, and `PiperTTSService` runs it in-process. Distributing an application that includes it may subject the application to the GPL's source-disclosure terms.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

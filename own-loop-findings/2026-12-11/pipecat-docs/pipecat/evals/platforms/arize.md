@@ -1,0 +1,136 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Arize
+
+> Observability and online evaluation for Pipecat voice agents, powered by OpenInference auto-instrumentation and OpenTelemetry.
+
+## Overview
+
+[Arize AI](https://arize.com/?utm_source=pipecat-docs\&utm_medium=partner\&utm_campaign=partner-docs\&utm_content=evals-arize) provides AI observability and evaluation for agents in development and production. Use [Arize AX](https://arize.com/products/ax/) for the full-featured platform built for production teams, AI-native companies, and enterprises, available as managed cloud or enterprise self-hosted deployment. Use [Arize Phoenix](https://arize.com/phoenix/) when you need an open-source path for local development, experimentation, or single-container self-hosting.
+
+Arize maintains a Pipecat instrumentor, [`openinference-instrumentation-pipecat`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-pipecat), that auto-traces a running pipeline. It's built on [OpenInference](https://github.com/Arize-ai/openinference), a set of OpenTelemetry-compatible semantic conventions for AI, so spans land in Arize AX, Arize Phoenix, or any OpenTelemetry backend, complementing Pipecat's built-in [OpenTelemetry tracing](https://docs.pipecat.ai/api-reference/server/utilities/opentelemetry.md). See the [Pipecat tracing guide](https://arize.com/docs/ax/integrations/python-agent-frameworks/pipecat/pipecat-tracing) for the full integration.
+
+![Pipecat conversation traces in Arize AX, with per-turn input/output, latency, and helpfulness evaluations](https://mintcdn.com/daily/5u-O42FIhnJmQjby/images/arize/trace-light.png?fit=max\&auto=format\&n=5u-O42FIhnJmQjby\&q=85\&s=39686cbe4eb6ed8fe951b85ef2a9a3dd)
+
+With Arize, you can:
+
+* Auto-instrument a Pipecat agent with a few lines at startup, no manual span code required
+* Trace every turn, with STT, LLM, TTS, and tool spans grouped by conversation
+* Align transcripts, tool calls, and per-stage latency in a single timeline to find bottlenecks
+* Run LLM-as-a-judge evaluations (hallucination, correctness, relevance, task completion) over live traffic
+* Track quality over time with dashboards and monitors, and alert on drift or regressions
+
+## Connect your Pipecat agent
+
+Install the instrumentor plus the OTel SDK for your backend (`arize-otel` for Arize AX, or `arize-phoenix-otel` for Phoenix):
+
+```bash theme={null}
+# Arize AX
+pip install openinference-instrumentation-pipecat pipecat-ai arize-otel
+
+# Phoenix (open source)
+pip install openinference-instrumentation-pipecat pipecat-ai arize-phoenix-otel
+```
+
+Register a tracer provider and instrument Pipecat once at application startup, before you build your pipeline. Pass a `conversation_id` to `PipelineWorker` so spans are grouped per session.
+
+```python Arize AX theme={null}
+import os
+
+from arize.otel import register
+from openinference.instrumentation.pipecat import PipecatInstrumentor
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineWorker
+
+# Send traces to Arize AX
+tracer_provider = register(
+    space_id=os.environ["ARIZE_SPACE_ID"],
+    api_key=os.environ["ARIZE_API_KEY"],
+    project_name="my-voice-agent",
+)
+PipecatInstrumentor().instrument(tracer_provider=tracer_provider)
+
+# Build your pipeline as usual; spans now export to Arize AX.
+pipeline = Pipeline(...)
+worker = PipelineWorker(pipeline, conversation_id=conversation_id)
+```
+
+```python Phoenix (open source) theme={null}
+from phoenix.otel import register
+from openinference.instrumentation.pipecat import PipecatInstrumentor
+
+# Send traces to Phoenix (local or self-hosted)
+tracer_provider = register(project_name="my-voice-agent")
+PipecatInstrumentor().instrument(tracer_provider=tracer_provider)
+
+pipeline = Pipeline(...)
+worker = PipelineWorker(pipeline, conversation_id=conversation_id)
+```
+
+That's it. Run your agent and conversations show up in your Arize project. Because the instrumentor speaks OpenTelemetry, you can also point it at any other OTel-compatible collector by configuring the tracer provider accordingly.
+
+> [!NOTE]
+>
+> The instrumentor requires `pipecat-ai>=1.3` and Python 3.11 to 3.14. Instrument
+> before the pipeline is constructed so worker spans are captured from the
+> first turn.
+
+## What gets traced
+
+The instrumentor converts Pipecat's pipeline activity into OpenInference spans, so each conversation becomes a structured trace in Arize. As described in the [Pipecat tracing guide](https://arize.com/docs/ax/integrations/python-agent-frameworks/pipecat/pipecat-tracing), it captures:
+
+* **Conversation sessions**, grouping all turns that share a `conversation_id`
+* **Turn boundaries**, with each user-to-assistant exchange as a parent span
+* **LLM calls** with prompts, responses, token counts, and model metadata
+* **Speech-to-text and text-to-speech** spans with their input/output and latency
+* **Tool and function calls** with inputs, outputs, and duration
+* **End-to-end and per-stage latency**, with failures surfaced as span errors
+
+## Online evaluation
+
+Beyond tracing, Arize runs evaluations on the traces it collects, the "evals" part of the workflow. You define an LLM-as-judge (a prompt plus an output label), and Arize scores spans automatically as traffic flows in:
+
+* Pre-built and custom judges for hallucination, correctness, relevance, and task completion
+* Continuous evaluation of live traffic, with scores attached back to the originating spans
+* Dashboards and monitors that track eval scores over time and alert on quality drift
+
+![An LLM-as-judge helpfulness score on a Pipecat turn in Arize AX, with a label, score, and written explanation](https://mintcdn.com/daily/5u-O42FIhnJmQjby/images/arize/eval-light.png?fit=max\&auto=format\&n=5u-O42FIhnJmQjby\&q=85\&s=d685651b0b46fb1dca1ebd3c389056d8)
+
+This complements Pipecat Evals: use Pipecat Evals for fast, scripted, pre-merge behavioral checks, and Arize for production-scale observability and online scoring of real conversations.
+
+For a broader production workflow, see Arize's [agent evaluation guide](https://arize.com/ai-agents/agent-evaluation/) and [LLM evaluation guide](https://arize.com/resources/llm-evaluation/) for examples of turning traces into regression checks and continuous quality signals.
+
+## Next steps
+
+> [card] [Pipecat Tracing Guide](https://arize.com/docs/ax/integrations/python-agent-frameworks/pipecat/pipecat-tracing)
+>
+> Arize's official guide to tracing a Pipecat agent, including setup and what
+> gets captured.
+
+> [card] [Arize AX Docs](https://arize.com/products/ax/)
+>
+> Set up AX projects, tracing, online evals, dashboards, and monitors for
+> production deployments.
+
+> [card] [Phoenix (Open Source)](https://arize.com/phoenix/)
+>
+> Self-host the open-source version for local tracing and evaluation of your
+> Pipecat agent.
+
+> [card] [OpenInference](https://github.com/Arize-ai/openinference)
+>
+> The OpenTelemetry-compatible semantic conventions behind Arize's
+> instrumentation.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

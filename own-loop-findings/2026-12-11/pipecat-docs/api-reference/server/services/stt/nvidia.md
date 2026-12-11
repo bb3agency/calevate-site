@@ -1,0 +1,332 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# NVIDIA Nemotron Speech-to-Text
+
+> Real-time STT with NvidiaSTTService, NvidiaSegmentedSTTService, and a SageMaker variant, running NVIDIA Nemotron Speech models.
+
+## Overview
+
+NVIDIA Nemotron Speech provides three STT service implementations:
+
+* **`NvidiaSTTService`** -- Real-time streaming transcription using Nemotron ASR Streaming models with interim results and continuous audio processing.
+* **`NvidiaSegmentedSTTService`** -- Segmented transcription using offline models, multilingual Parakeet by default, with advanced language support, word boosting, and enterprise-grade accuracy.
+* **`NvidiaSageMakerSTTService`** -- Streaming transcription using NVIDIA Nemotron ASR via an AWS SageMaker bidirectional-stream endpoint with automatic reconnection on error.
+
+> [card] [NVIDIA Nemotron Speech STT API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.nvidia.stt.html)
+>
+> Pipecat's API methods for NVIDIA Nemotron Speech STT integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-nvidia.py)
+>
+> Complete example with NVIDIA services integration
+
+> [card] [NVIDIA ASR NIM Documentation](https://docs.nvidia.com/nim/speech/latest/asr/)
+>
+> Official NVIDIA ASR NIM documentation
+
+> [card] [NVIDIA Developer Portal](https://developer.nvidia.com)
+>
+> Access API keys and Nemotron Speech services
+
+## Installation
+
+To use NVIDIA Nemotron Speech services, install the required dependency:
+
+```bash theme={null}
+uv add "pipecat-ai[nvidia]"
+```
+
+## Prerequisites
+
+### NVIDIA Nemotron Speech Setup
+
+Before using NVIDIA Nemotron Speech STT services, you need:
+
+1. **NVIDIA Developer Account** (for cloud deployments): Sign up at [NVIDIA Developer Portal](https://developer.nvidia.com)
+2. **API Key** (for cloud deployments): Generate an NVIDIA API key for Nemotron Speech services
+3. **Model Selection**: Choose between Nemotron ASR Streaming (streaming) and multilingual Parakeet (segmented) models
+
+For local deployments, you can run NVIDIA ASR NIM locally without an API key. See the [NVIDIA ASR NIM documentation](https://docs.nvidia.com/nim/speech/latest/asr/) for deployment instructions.
+
+### Environment Variables
+
+* `NVIDIA_API_KEY`: Your NVIDIA API key for authentication (required for cloud endpoint, not needed for local deployments)
+
+## NvidiaSTTService
+
+Real-time streaming transcription using NVIDIA Nemotron Speech's streaming ASR models.
+
+**api\_key** `str | None` (default: None)
+
+NVIDIA API key for authentication. Required when using the cloud endpoint. Not
+needed for local deployments.
+
+**server** `str` (default: grpc.nvcf.nvidia.com:443)
+
+NVIDIA Nemotron Speech server address. For local deployments, pass the local
+address (e.g. `localhost:50051`).
+
+**model\_function\_map** `Mapping[str, str]` (default: \{"function\_id": "bb0837de-8c7b-481f-9ec8-ef5663e9c1fa", "model\_name": "nemotron-asr-streaming"})
+
+Mapping containing `function_id` and `model_name` for the ASR model.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate.
+
+**params** `NvidiaSTTService.InputParams` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=NvidiaSTTService.Settings(...)` instead.
+
+**settings** `NvidiaSTTService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings) below.
+
+**use\_ssl** `bool` (default: True)
+
+Whether to use SSL for the gRPC connection. Defaults to `True` for the NVIDIA
+cloud endpoint. Set to `False` for local deployments.
+
+**audio\_channel\_count** `int` (default: 1)
+
+Number of audio channels.
+
+**start\_history** `int` (default: -1)
+
+VAD start history in frames. Use `-1` for Nemotron Speech default.
+
+**start\_threshold** `float` (default: -1.0)
+
+VAD start threshold. Use `-1.0` for Nemotron Speech default.
+
+**stop\_history** `int` (default: 320)
+
+VAD stop history in frames. Use `-1` for Nemotron Speech default.
+
+**stop\_threshold** `float` (default: -1.0)
+
+VAD stop threshold. Use `-1.0` for Nemotron Speech default.
+
+**stop\_history\_eou** `int` (default: -1)
+
+End-of-utterance stop history in frames. Use `-1` for Nemotron Speech default.
+
+**stop\_threshold\_eou** `float` (default: -1.0)
+
+End-of-utterance stop threshold. Use `-1.0` for Nemotron Speech default.
+
+**custom\_configuration** `str` (default: "")
+
+Custom Nemotron Speech configuration string (e.g.
+`"enable_vad_endpointing:true,neural_vad.onset:0.65"`).
+
+**ttfs\_p99\_latency** `float | None` (default: NVIDIA\_TTFS\_P99)
+
+P99 latency from speech end to final transcript in seconds. Override for your
+deployment. See [stt-benchmark](https://github.com/pipecat-ai/stt-benchmark).
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `NvidiaSTTService.Settings(...)`. These can be updated mid-conversation with `STTUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"nemotron-asr-streaming"` | STT model identifier, taken from `model_function_map`. *(Inherited from base STT settings.)* |
+| `language` | `Language \| str` | `Language.EN_US` | Target language for transcription. *(Inherited from base STT settings.)* |
+| `profanity_filter` | `bool` | `False` | Whether to filter profanity from results. |
+| `automatic_punctuation` | `bool` | `True` | Whether to add automatic punctuation. |
+| `verbatim_transcripts` | `bool` | `True` | Whether to return verbatim transcripts. |
+| `boosted_lm_words` | `list[str]` | `None` | List of words to boost in the language model. |
+| `boosted_lm_score` | `float` | `4.0` | Score boost for specified words. |
+| `max_alternatives` | `int` | `1` | Maximum number of recognition alternatives. |
+| `interim_results` | `bool` | `True` | Whether to return interim (partial) results. |
+| `word_time_offsets` | `bool` | `False` | Whether to include word-level time offsets. |
+| `speaker_diarization` | `bool` | `False` | Whether to enable speaker diarization. Each contiguous speaker run of a final result is pushed as its own frame, with NVIDIA's speaker tag (numbered from `1`) in `speaker.label`. A result with an untagged word, no word information, or words that can't be located in its transcript is pushed whole, with no `speaker`. |
+| `max_speakers` | `int` | `0` | Maximum number of speakers for diarization. |
+| `diarization_max_speakers` | `int` | `None` | *Deprecated since 1.16.0, removed in 2.0.0.* Use `max_speakers` instead. |
+| `speaker_format` | `str \| None` | `None` | Format string for diarized speaker runs. Use `{speaker}` for the speaker label, `{speaker_number}` for the speaker's order of first appearance (`1`, `2`, ...), and `{text}` for the transcript text, e.g. `"{speaker}: {text}"`. If `None`, the text is not modified. Updating it at runtime does not reconnect. |
+
+### Usage
+
+```python theme={null}
+import os
+
+from pipecat.services.nvidia.stt import NvidiaSTTService
+
+stt = NvidiaSTTService(
+    api_key=os.getenv("NVIDIA_API_KEY"),
+)
+```
+
+### Notes
+
+* **Model cannot be changed after initialization**: Use the `model_function_map` parameter in the constructor to specify the model and function ID.
+* **Streaming**: Provides real-time interim and final results through continuous audio streaming.
+* **Automatic reconnection**: The service automatically reconnects if the gRPC stream drops unexpectedly, maintaining continuous transcription.
+* **Speaker diarization**: With `speaker_diarization=True`, each contiguous run of words from one speaker in a final result is pushed as its own transcription frame, with the NVIDIA speaker tag (numbered from `1`) in `speaker.label`. Use `speaker_format`, for example `"Speaker {speaker_number}: {text}"`, to label the text. A final result with an untagged word, no word information, or words that can't be located in its transcript is pushed unsplit and unformatted, with no `speaker`. Interim results are always pushed that way. Changing `speaker_format` at runtime doesn't reconnect the stream.
+* **Metrics support**: This service supports metrics generation (`can_generate_metrics()` returns `True`).
+
+## NvidiaSegmentedSTTService
+
+Batch/segmented transcription using NVIDIA Nemotron Speech's offline models, multilingual Parakeet by default. Processes complete audio segments after VAD detects speech boundaries.
+
+**api\_key** `str | None` (default: None)
+
+NVIDIA API key for authentication. Required when using the cloud endpoint. Not
+needed for local deployments.
+
+**server** `str` (default: grpc.nvcf.nvidia.com:443)
+
+NVIDIA Nemotron Speech server address. For local deployments, pass the local
+address (e.g. `localhost:50051`).
+
+**model\_function\_map** `Mapping[str, str]` (default: \{"function\_id": "71203149-d3b7-4460-8231-1be2543a1fca", "model\_name": "parakeet-1.1b-rnnt-multilingual"})
+
+Mapping containing `function_id` and `model_name` for the ASR model.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate.
+
+**params** `NvidiaSegmentedSTTService.InputParams` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=NvidiaSegmentedSTTService.Settings(...)` instead.
+
+**settings** `NvidiaSegmentedSTTService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings-2) below.
+
+**use\_ssl** `bool` (default: True)
+
+Whether to use SSL for the gRPC connection. Defaults to `True` for the NVIDIA
+cloud endpoint. Set to `False` for local deployments.
+
+**custom\_configuration** `str` (default: "")
+
+Custom Nemotron Speech configuration string (e.g.
+`"enable_vad_endpointing:true,neural_vad.onset:0.65"`).
+
+**ttfs\_p99\_latency** `float | None` (default: NVIDIA\_TTFS\_P99)
+
+P99 latency from speech end to final transcript in seconds. Override for your
+deployment. See [stt-benchmark](https://github.com/pipecat-ai/stt-benchmark).
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `NvidiaSegmentedSTTService.Settings(...)`. These can be updated mid-conversation with `STTUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"parakeet-1.1b-rnnt-multilingual"` | STT model identifier, taken from `model_function_map`. *(Inherited from base STT settings.)* |
+| `language` | `Language \| str` | `Language.EN_US` | Target language for transcription. *(Inherited from base STT settings.)* |
+| `profanity_filter` | `bool` | `False` | Whether to filter profanity from results. |
+| `automatic_punctuation` | `bool` | `True` | Whether to add automatic punctuation. |
+| `verbatim_transcripts` | `bool` | `False` | Whether to return verbatim transcripts. |
+| `boosted_lm_words` | `list[str]` | `None` | List of words to boost in the language model. |
+| `boosted_lm_score` | `float` | `4.0` | Score boost for specified words. |
+| `max_alternatives` | `int` | `1` | Maximum number of recognition alternatives. |
+| `word_time_offsets` | `bool` | `False` | Whether to include word-level time offsets. |
+| `speaker_diarization` | `bool` | `False` | Whether to enable speaker diarization. Each contiguous speaker run of a final result is pushed as its own frame, with NVIDIA's speaker tag (numbered from `1`) in `speaker.label`. A result with an untagged word, no word information, or words that can't be located in its transcript is pushed whole, with no `speaker`. Needs a model that returns words, such as `parakeet-ctc-1.1b-asr`. |
+| `max_speakers` | `int` | `0` | Maximum number of speakers for diarization. |
+| `diarization_max_speakers` | `int` | `None` | *Deprecated since 1.16.0, removed in 2.0.0.* Use `max_speakers` instead. |
+| `speaker_format` | `str \| None` | `None` | Format string for diarized speaker runs. Use `{speaker}` for the speaker label, `{speaker_number}` for the speaker's order of first appearance (`1`, `2`, ...), and `{text}` for the transcript text, e.g. `"{speaker}: {text}"`. If `None`, the text is not modified. |
+
+### Usage
+
+```python theme={null}
+from pipecat.services.nvidia.stt import NvidiaSegmentedSTTService
+from pipecat.transcriptions.language import Language
+
+stt = NvidiaSegmentedSTTService(
+    api_key=os.getenv("NVIDIA_API_KEY"),
+    settings=NvidiaSegmentedSTTService.Settings(
+        language=Language.ES,
+        automatic_punctuation=True,
+        boosted_lm_words=["Pipecat", "NVIDIA"],
+        boosted_lm_score=6.0,
+    ),
+)
+```
+
+### Notes
+
+* **Model cannot be changed after initialization**: Use the `model_function_map` parameter in the constructor to specify the model and function ID.
+* **Segmented processing**: Processes complete audio segments for higher accuracy compared to streaming.
+* **Language support**: See the [NVIDIA ASR NIM documentation](https://docs.nvidia.com/nim/speech/latest/reference/support-matrix/asr.html#supported-languages-by-model-type) for the languages each model supports.
+* **Word boosting**: Use `boosted_lm_words` and `boosted_lm_score` to improve recognition of domain-specific terms.
+
+## NvidiaSageMakerSTTService
+
+Streaming speech recognition using NVIDIA Nemotron ASR via an AWS SageMaker bidirectional-stream endpoint. This service maintains a persistent HTTP/2 bidi-stream connection to a deployed SageMaker endpoint that proxies to NVIDIA NIM's realtime WebSocket API.
+
+**endpoint\_name** `str` *required*
+
+Name of the deployed SageMaker endpoint.
+
+**region** `str` (default: us-west-2)
+
+AWS region where the endpoint is deployed.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate.
+
+**settings** `NvidiaSageMakerSTTService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings-3) below.
+
+**ttfs\_p99\_latency** `float | None` (default: 1.5)
+
+P99 latency from speech end to final transcript in seconds. Override for your
+deployment.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `NvidiaSageMakerSTTService.Settings(...)`. Changes sent with `STTUpdateSettingsFrame` are stored but not applied to the open session. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `cache-aware-parakeet-rnnt-en-US-asr-streaming-sortformer` | STT model identifier. |
+| `language` | `Language \| str` | `en-US` | BCP-47 language code passed to NIM. |
+
+### Usage
+
+```python theme={null}
+from pipecat.services.nvidia.sagemaker.stt import NvidiaSageMakerSTTService
+
+stt = NvidiaSageMakerSTTService(
+    endpoint_name=os.getenv("SAGEMAKER_ASR_ENDPOINT_NAME"),
+    region=os.getenv("AWS_REGION", "us-west-2"),
+    settings=NvidiaSageMakerSTTService.Settings(
+        language="en-US",
+    ),
+)
+```
+
+### Notes
+
+* **AWS SageMaker deployment required**: This service requires a deployed SageMaker endpoint running NVIDIA Nemotron ASR NIM. See the [deployment example](https://github.com/pipecat-ai/pipecat-examples/tree/main/deployment/aws-sagemaker-nvidia) for setup instructions.
+* **AWS credentials**: Requires `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables for SageMaker authentication.
+* **Environment variables**: `SAGEMAKER_ASR_ENDPOINT_NAME` for the endpoint name.
+* **Automatic reconnection**: The service automatically reconnects on error to maintain continuous transcription.
+* **Session start failures**: If the SageMaker session fails to start, the service pushes an `ErrorFrame` categorized as `RATE_LIMIT`, `SERVER`, `CONNECTIVITY`, or `INVALID_REQUEST` and is marked unusable (`is_usable` is `False`).
+* **NIM-driven finalization**: Pushes interim transcripts as NIM returns them and a final transcript when NIM completes an utterance. VAD events don't trigger finalization.
+* **Metrics support**: This service supports metrics generation (`can_generate_metrics()` returns `True`).
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

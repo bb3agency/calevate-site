@@ -1,0 +1,310 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# NVIDIA Nemotron Text-to-Speech
+
+> TTS with NvidiaTTSService plus SageMaker variants, running NVIDIA Nemotron Speech models for real-time synthesis.
+
+## Overview
+
+NVIDIA Nemotron Speech provides three TTS service implementations:
+
+* **`NvidiaTTSService`** -- High-quality TTS using both locally deployed and cloud-based NVIDIA TTS models. Supports multilingual synthesis, configurable quality settings, per-sentence and stitched synthesis modes, and zero-shot voice cloning.
+* **`NvidiaSageMakerHTTPTTSService`** -- Single HTTP invocation to an AWS SageMaker endpoint, streaming raw PCM audio back for each text segment.
+* **`NvidiaSageMakerTTSService`** -- Persistent HTTP/2 bidi-stream to an AWS SageMaker endpoint with full interruption support via `InterruptibleTTSService`.
+
+> [card] [NVIDIA Nemotron Speech TTS API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.nvidia.tts.html)
+>
+> Pipecat's API methods for NVIDIA Nemotron Speech TTS integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-nvidia.py)
+>
+> Complete example with Nemotron Speech NIM
+
+> [card] [NVIDIA TTS NIM Documentation](https://docs.nvidia.com/nim/speech/latest/tts/)
+>
+> Official NVIDIA TTS NIM documentation
+
+> [card] [NVIDIA Developer Portal](https://developer.nvidia.com/)
+>
+> Access API keys and Nemotron Speech services
+
+## Installation
+
+To use NVIDIA Nemotron Speech services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[nvidia]"
+```
+
+## Prerequisites
+
+### NVIDIA Nemotron Speech Setup
+
+Before using Nemotron Speech TTS services, you need:
+
+1. **NVIDIA Developer Account**: Sign up at [NVIDIA Developer Portal](https://developer.nvidia.com/)
+2. **API Key**: Generate an NVIDIA API key for Nemotron Speech services (required for cloud endpoint)
+3. **Nemotron Speech Access**: Ensure access to NVIDIA Nemotron Speech TTS services
+
+For local deployments, see the [NVIDIA TTS NIM documentation](https://docs.nvidia.com/nim/speech/latest/tts/).
+
+### Required Environment Variables
+
+* `NVIDIA_API_KEY`: Your NVIDIA API key for authentication (required for cloud endpoint, not needed for local deployments)
+
+## Configuration
+
+### NvidiaTTSService
+
+**api\_key** `str` (default: None)
+
+NVIDIA API key for authentication. Required when using the cloud endpoint. Not
+needed for local deployments.
+
+**server** `str` (default: grpc.nvcf.nvidia.com:443)
+
+gRPC server endpoint. Defaults to NVIDIA's cloud endpoint. For local
+deployments, pass the local address (e.g. `localhost:50051`).
+
+**voice\_id** `str` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=NvidiaTTSService.Settings(...)` instead.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate.
+
+**model\_function\_map** `Mapping[str, str]` (default: \{"function\_id": "877104f7-e885-42b9-8de8-f6e4c6303969", "model\_name": "magpie-tts-multilingual"})
+
+Dictionary containing `function_id` and `model_name` for the TTS model.
+
+**use\_ssl** `bool` (default: True)
+
+Whether to use SSL for the gRPC connection. Defaults to True for the NVIDIA
+cloud endpoint. Set to False for local deployments.
+
+**custom\_dictionary** `dict` (default: None)
+
+Custom pronunciation dictionary mapping words (graphemes) to IPA phonetic
+representations (phonemes), e.g. `{"NVIDIA": "ɛn.vɪ.diː.ʌ"}`. See [NVIDIA TTS
+NIM phoneme
+support](https://docs.nvidia.com/nim/speech/latest/tts/phoneme-support.html)
+for the list of supported IPA phonemes. Words and pronunciations can't contain
+commas, since the entries are sent as one comma-separated string.
+If this doesn't give the results you want, try `replace_text` rules through
+the `text_transforms` parameter, which Pipecat applies before the text reaches
+the provider.
+
+**zero\_shot\_audio\_prompt\_file** `str | os.PathLike[str]` (default: None)
+
+Optional audio prompt file for Magpie zero-shot voice cloning. NVIDIA
+recommends a 16-bit mono WAV prompt, sample rate 22.05 kHz or higher, and
+duration 3 to 10 seconds. Access to NVIDIA's hosted zero-shot models requires
+approval through [NVIDIA Riva TTS Zero-Shot
+Models](https://developer.nvidia.com/riva-tts-zeroshot-models).
+
+**audio\_prompt\_encoding** `AudioEncoding | None` (default: AudioEncoding.ENCODING\_UNSPECIFIED)
+
+Audio encoding for `zero_shot_audio_prompt_file`. Use this when the server
+expects a specific prompt encoding for Magpie zero-shot voice cloning.
+
+**encoding** `AudioEncoding | None` (default: AudioEncoding.LINEAR\_PCM)
+
+Output audio encoding format. Defaults to `AudioEncoding.LINEAR_PCM`.
+
+**params** `InputParams` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=NvidiaTTSService.Settings(...)` instead.
+
+**settings** `NvidiaTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings) below.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `NvidiaTTSService.Settings(...)`. These can be updated mid-conversation with `TTSUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"magpie-tts-multilingual"` | Model identifier. *(Inherited.)* |
+| `voice` | `str` | `"Magpie-Multilingual.EN-US.Aria"` | Voice identifier. *(Inherited.)* |
+| `language` | `Language \| str` | `Language.EN_US` | Language for synthesis. *(Inherited.)* |
+| `quality` | `int` | `20` | Magpie zero-shot voice cloning quality (NVIDIA expects 1 to 40). Sent only when `zero_shot_audio_prompt_file` is set, so it has no effect otherwise. |
+| `synthesis_mode` | `NvidiaTTSSynthesisMode` | `NvidiaTTSSynthesisMode.PER_SENTENCE` | Whether to synthesize one sentence per request or stitch multiple sentences in one stream. |
+| `custom_configuration` | `dict[str, str] \| None` | `None` | Model-specific key/value parameters forwarded to the synthesizer, e.g. Magpie's `flush`, `chunk_len_threshold` and `max_chunk_threshold` streaming controls, or Chatterbox's `exaggeration_factor`. See [NVIDIA TTS NIM customization](https://docs.nvidia.com/nim/speech/latest/tts/customization.html). |
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+
+from pipecat.services.nvidia.tts import NvidiaTTSService
+
+tts = NvidiaTTSService(
+    api_key=os.getenv("NVIDIA_API_KEY"),
+)
+```
+
+### With Custom Voice and Language
+
+```python theme={null}
+from pipecat.services.nvidia.tts import NvidiaTTSService
+from pipecat.transcriptions.language import Language
+
+tts = NvidiaTTSService(
+    api_key=os.getenv("NVIDIA_API_KEY"),
+    model_function_map={
+        "function_id": "877104f7-e885-42b9-8de8-f6e4c6303969",
+        "model_name": "magpie-tts-multilingual",
+    },
+    settings=NvidiaTTSService.Settings(
+        voice="Magpie-Multilingual.EN-US.Aria",
+        language=Language.EN_US,
+    ),
+)
+```
+
+## Notes
+
+* **gRPC-based**: NVIDIA Nemotron Speech uses gRPC (not HTTP or WebSocket) for communication with the TTS service.
+* **Synthesis modes**: The service supports two synthesis modes via the `synthesis_mode` setting:
+  * `PER_SENTENCE` (default): Opens a separate `SynthesizeOnline` call for each sentence. Compatible with all NVIDIA TTS NIMs, including Chatterbox, Magpie multilingual, and Magpie zero-shot.
+  * `STITCHED`: Reuses one `SynthesizeOnline` stream across multiple sentences within the same LLM response for improved multi-sentence synthesis quality. Only use with models that support cross-sentence stitching, such as Magpie multilingual and Magpie zero-shot v1.7.0 or later.
+* **Zero-shot voice cloning**: Magpie zero-shot models support voice cloning via the `zero_shot_audio_prompt_file` parameter. NVIDIA recommends a 16-bit mono WAV prompt (22.05 kHz or higher, 3-10 seconds duration). Access to hosted zero-shot models requires approval.
+* **Custom configuration**: `custom_configuration` passes model-specific key/value parameters straight through to NVIDIA TTS. Values are sent as strings. Supported keys depend on the model.
+* **Runtime settings updates**: Voice, language, quality, synthesis mode, and custom configuration can be updated mid-conversation with `TTSUpdateSettingsFrame`. New values take effect on the next synthesis turn, not for the current turn's in-flight requests.
+* **Model cannot be changed after initialization**: The model and function ID must be set during construction via `model_function_map`. Changing `model` with `TTSUpdateSettingsFrame` has no effect.
+* **SSL enabled by default**: The service connects to NVIDIA's cloud endpoint with SSL. Set `use_ssl=False` only for local or custom Nemotron Speech deployments.
+* **Metrics generation**: This service supports metric generation via `can_generate_metrics()`. Metrics are automatically stopped when an audio context is interrupted.
+
+## NvidiaSageMakerHTTPTTSService
+
+NVIDIA Magpie TTS service that calls a SageMaker HTTP endpoint for each text segment. Sends JSON to the endpoint's `/invocations` path and streams raw PCM audio back.
+
+### Configuration
+
+**endpoint\_name** `str` *required*
+
+Name of the deployed SageMaker endpoint.
+
+**region** `str` (default: us-west-2)
+
+AWS region where the endpoint is deployed.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate.
+
+**settings** `NvidiaSageMakerHTTPTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings-2) below.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `NvidiaSageMakerHTTPTTSService.Settings(...)`. These can be updated mid-conversation with `TTSUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `magpie` | Not sent by this service; reported only as the model name in metrics and traces. *(Inherited.)* |
+| `voice` | `str` | `Magpie-Multilingual.EN-US.Aria` | Voice identifier. *(Inherited.)* |
+| `language` | `Language \| str` | `en-US` | BCP-47 language code for synthesis. |
+
+### Usage
+
+```python theme={null}
+from pipecat.services.nvidia.sagemaker.tts import NvidiaSageMakerHTTPTTSService
+
+tts = NvidiaSageMakerHTTPTTSService(
+    endpoint_name=os.getenv("SAGEMAKER_MAGPIE_ENDPOINT_NAME"),
+    region=os.getenv("AWS_REGION", "us-west-2"),
+    settings=NvidiaSageMakerHTTPTTSService.Settings(
+        voice="Magpie-Multilingual.EN-US.Aria",
+        language="en-US",
+    ),
+)
+```
+
+### Notes
+
+* **AWS SageMaker deployment required**: This service requires a deployed SageMaker endpoint running NVIDIA Magpie TTS NIM. See the [deployment example](https://github.com/pipecat-ai/pipecat-examples/tree/main/deployment/aws-sagemaker-nvidia) for setup instructions.
+* **AWS credentials**: Requires `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables for SageMaker authentication.
+* **Environment variables**: `SAGEMAKER_MAGPIE_ENDPOINT_NAME` for the endpoint name.
+* **HTTP-based**: Each text segment triggers a new HTTP POST request to the SageMaker endpoint.
+* **Metrics support**: This service supports metrics generation (`can_generate_metrics()` returns `True`).
+
+## NvidiaSageMakerTTSService
+
+NVIDIA Magpie TTS service using SageMaker bidirectional streaming. Maintains a persistent HTTP/2 bidi-stream connection for the lifetime of the pipeline with full interruption support.
+
+### Configuration
+
+**endpoint\_name** `str` *required*
+
+Name of the deployed SageMaker endpoint.
+
+**region** `str` (default: us-west-2)
+
+AWS region where the endpoint is deployed.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate.
+
+**settings** `NvidiaSageMakerTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings-3) below.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `NvidiaSageMakerTTSService.Settings(...)`. These can be updated mid-conversation with `TTSUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `magpie` | Not sent by this service; reported only as the model name in metrics and traces. *(Inherited.)* |
+| `voice` | `str` | `Magpie-Multilingual.EN-US.Aria` | Voice identifier. *(Inherited.)* |
+| `language` | `Language \| str` | `en-US` | BCP-47 language code for synthesis. |
+
+### Usage
+
+```python theme={null}
+from pipecat.services.nvidia.sagemaker.tts import NvidiaSageMakerTTSService
+
+tts = NvidiaSageMakerTTSService(
+    endpoint_name=os.getenv("SAGEMAKER_MAGPIE_ENDPOINT_NAME"),
+    region=os.getenv("AWS_REGION", "us-west-2"),
+    settings=NvidiaSageMakerTTSService.Settings(
+        voice="Magpie-Multilingual.EN-US.Aria",
+        language="en-US",
+    ),
+)
+```
+
+### Notes
+
+* **AWS SageMaker deployment required**: This service requires a deployed SageMaker endpoint running NVIDIA Magpie TTS NIM. See the [deployment example](https://github.com/pipecat-ai/pipecat-examples/tree/main/deployment/aws-sagemaker-nvidia) for setup instructions.
+* **AWS credentials**: Requires `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables for SageMaker authentication.
+* **Environment variables**: `SAGEMAKER_MAGPIE_ENDPOINT_NAME` for the endpoint name.
+* **Persistent connection**: Maintains a single HTTP/2 bidi-stream session for the pipeline's lifetime, reconnecting automatically on error.
+* **Session start failures**: If the SageMaker session fails to start, the service pushes an `ErrorFrame` categorized as `RATE_LIMIT`, `SERVER`, `CONNECTIVITY`, or `INVALID_REQUEST`, stays usable, and starts a new session on the next turn.
+* **Interruption support**: Extends `InterruptibleTTSService` for proper handling of user interruptions.
+* **Metrics support**: This service supports metrics generation (`can_generate_metrics()` returns `True`).
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

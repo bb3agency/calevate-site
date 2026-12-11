@@ -1,0 +1,215 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Voice Formatter
+
+> VoiceFormatter rewrites currency, dates, acronyms, and phone numbers into spoken form before TTS synthesis.
+
+## Overview
+
+TTS services read text literally, which is wrong for anything written to be seen rather than said. Left alone, a service reads:
+
+| Written | Spoken without formatting |
+| - | - |
+| `$42.50` | "dollar sign four two point five zero" |
+| `API` | as one word, rather than "A P I" |
+| `3/15/2025` | "three slash fifteen slash twenty twenty-five" |
+
+`VoiceFormatter` rewrites these before synthesis, so they come out as "forty-two dollars and fifty cents", "A P I", and "March 15th, twenty twenty-five".
+
+It bundles the individual transforms in `pipecat.utils.text.transforms` behind one object, applying them in a deliberate order: structural cleanup first, language expansions second, your own replacements last.
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/features/features-voice-formatter.py)
+>
+> Runnable bot with voice formatting applied
+
+## Usage
+
+Attach it to any TTS service through `text_transforms`. The `"*"` aggregation type runs it on every text frame regardless of how the text was aggregated:
+
+```python theme={null}
+import os
+
+from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.utils.text.transforms import VoiceFormatter
+
+voice_formatter = VoiceFormatter()
+
+tts = CartesiaTTSService(
+    api_key=os.getenv("CARTESIA_API_KEY"),
+    text_transforms=[("*", voice_formatter)],
+)
+```
+
+No extra install: `num2words`, which the number-expanding transforms depend on, is a base dependency.
+
+## Configuration
+
+**strip\_markdown** `bool` (default: True)
+
+Strip Markdown formatting symbols — bold, italic, headers, code spans. Text
+inside inline code is kept as written, so `__init__`, `*args`, and
+`[label](url)` keep their symbols. A backslash-escaped character (`\_`, `\#`,
+`\[`) is kept as plain text without its backslash.
+
+**strip\_urls** `bool` (default: True)
+
+Reduce a Markdown link or image to its label or alt text, so the URL isn't
+spoken. Only used when `strip_markdown=True`.
+
+**expand\_phone\_numbers** `bool` (default: True)
+
+Space out phone number digits so they're pronounced individually.
+
+**normalize\_acronyms** `bool` (default: True)
+
+Space out uppercase acronyms, so `"API"` becomes `"A P I"`.
+
+**expand\_currency** `bool` (default: True)
+
+Expand currency amounts, so `"$42.50"` becomes `"forty two dollars and fifty
+    cents"`. An amount followed by a scale word (`thousand`, `million`, `billion`,
+or `trillion`) or its abbreviation (`k`, `m`/`mn`, `b`/`bn`, `t`/`tn`) is read
+as one number, so `"$2.5 billion"` and `"$2.5bn"` become `"two point five
+    billion dollars"`. Indian scales (`lakh`, `lac`, `crore`, or `cr`) work the
+same way and are always spoken in the singular, so `"₹1.5 crore"` becomes
+`"one point five crore rupees"` and `"₹2 lakh crore"` becomes `"two lakh crore
+    rupees"`. Trailing zeros in the fraction are dropped, so `"$2.50 million"`
+reads the same as `"$2.5 million"`. An amount with only a fraction of a cent,
+such as `"$0.0085"`, is read as a decimal: `"zero point zero zero eight five
+    dollars"`. A minus sign touching the amount is read as "minus", so `"-$5"`
+becomes `"minus five dollars"`. Amounts with Indian lakh/crore digit grouping
+are read as one number, so `"₹1,00,000"` becomes `"one hundred thousand
+    rupees"`. The dash of a range between two amounts is read as "to", so
+`"$10-$20"` becomes `"ten dollars to twenty dollars"`. With an unspaced dash,
+the symbol may be written once, so `"$10-20"` reads the same, and a scale on
+the last amount applies to both, so `"$20-30 million"` becomes `"twenty
+    million dollars to thirty million dollars"`. A spaced dash before a single
+amount, as in `"Latte - $4.50"`, is left as written.
+
+**expand\_percentages** `bool` (default: True)
+
+Expand percentages, so `"50%"` becomes `"fifty percent"`. A leading minus sign
+is read as "minus", so `"-5%"` becomes `"minus five percent"`, and the dash of
+a range is read as "to", so `"5-10%"` becomes `"5 to ten percent"`.
+
+**percentage\_trailing\_zeros** `bool` (default: False)
+
+Read every written fraction digit of a percentage, including trailing zeros,
+so `"1.10%"` becomes `"one point one zero percent"` instead of `"one point one
+    percent"`. Only used when `expand_percentages=True`.
+
+**expand\_units** `bool` (default: True)
+
+Expand unit abbreviations, so `"5km"` becomes `"5 kilometers"`. Plural
+abbreviations (`kgs`, `kms`, `hrs`, `mins`, `secs`) and time units (`sec`,
+`min`, `hr`) are expanded too, so `"30 sec"` becomes `"30 seconds"`. The
+single-letter units `m` and `g` and the unit `in` match only in lowercase, so
+`"5m"` becomes `"5 meters"` but `"5M"` and `"5G"` are left as written. Liters
+match `l` or `L`. Degrees are expanded too, so `"25°C"` becomes `"25 degrees
+    Celsius"` and `"90°"` becomes `"90 degrees"`. The scale letter may be
+lowercase, so `"72°f"` becomes `"72 degrees Fahrenheit"`. A degree sign
+followed by another letter or a digit, as in `"40°N"` or `"40°30′"`, is left
+as written. A unit followed by a slash and a time unit (`h`, `hr`, `s`, `sec`,
+`min`) is read as a rate, so `"100 km/h"` becomes `"100 kilometers per hour"`
+and `"9.8 m/s"` becomes `"9.8 meters per second"`. Spaces around the slash are
+allowed, so `"100 km / h"` reads the same way. The dash of a range is read as
+"to", so `"5-10km"` becomes `"5 to 10 kilometers"` and `"20-25°C"` becomes
+`"20 to 25 degrees Celsius"`. A minus sign in front of a quantity is read as
+"minus", so `"-5°C"` becomes `"minus 5 degrees Celsius"`. A tolerance such as
+`"+/-0.5°C"` is left as written.
+
+**email\_to\_speech** `bool` (default: True)
+
+Rewrite email addresses into spoken form.
+
+**normalize\_dates** `bool` (default: True)
+
+Expand date expressions into spoken form.
+
+**expand\_numbers** `bool` (default: False)
+
+Expand bare numeric digits into words. Off by default, because plenty of
+numbers are clearer read as digits — a room number, a year, a version. A minus
+sign touching the number is read as "minus", so `"-5"` becomes `"minus five"`.
+Indian lakh/crore digit grouping is read as one number, so `"1,00,000"`
+becomes `"one hundred thousand"`. Hyphens in ranges, phone numbers, dates, and
+words such as `"COVID-19"` are left as written, as are dotted sequences such
+as versions (`"1.2.3"`) and IP addresses, and clock times and ratios
+(`"9:05"`, `"3:1"`).
+
+**number\_digit\_cutoff** `int | None` (default: None)
+
+Numbers above this value are read digit by digit instead of as a quantity,
+unless written with digit grouping (`"5,000"` or `"1,00,000"`), which are
+always read as words. Only applies when `expand_numbers=True`. `None` expands
+every number as words.
+
+**custom\_replacements** `list[tuple[str, str]] | None` (default: None)
+
+`(regex_pattern, replacement)` pairs, applied after every other transform.
+
+### Turning pieces off
+
+Every option is independent, so a bundle can be narrowed to what a particular bot needs:
+
+```python theme={null}
+# Expand numbers into words, but leave acronyms alone
+voice_formatter = VoiceFormatter(
+    expand_numbers=True,
+    number_digit_cutoff=2025,   # "42" becomes words, "2026" is read digit by digit
+    normalize_acronyms=False,   # this bot's acronyms are said as words
+    custom_replacements=[(r"\bDr\.", "Doctor")],
+)
+```
+
+`number_digit_cutoff` is the option worth knowing about: with `expand_numbers=True` and no cutoff, an account number is read as a single enormous quantity. Setting a cutoff keeps small numbers as words and switches longer ones to digit-by-digit.
+
+## Using transforms individually
+
+`VoiceFormatter` is a convenience. Each transform is also an async callable you can register on its own:
+
+```python theme={null}
+from pipecat.utils.text.transforms import expand_currency, strip_markdown
+
+tts = CartesiaTTSService(
+    api_key=os.getenv("CARTESIA_API_KEY"),
+    text_transforms=[("*", strip_markdown), ("*", expand_currency)],
+)
+```
+
+`strip_markdown` reduces a Markdown link or image to its label or alt text. To keep link syntax as written, register a `StripMarkdown` instance instead, which takes `strip_urls`:
+
+```python theme={null}
+from pipecat.utils.text.transforms import StripMarkdown
+
+tts = CartesiaTTSService(
+    api_key=os.getenv("CARTESIA_API_KEY"),
+    text_transforms=[("*", StripMarkdown(strip_urls=False))],
+)
+```
+
+Available individually: `strip_markdown`, `normalize_acronyms`, `expand_currency`, `expand_phone_numbers`, `expand_units`, `email_to_speech`, and `normalize_dates`. `expand_numbers`, `expand_percentages`, and `replace_text` take configuration, so call them to get the transform: `expand_numbers(digit_cutoff=2025)`, `expand_percentages(read_trailing_zeros=True)`, and `replace_text([(r"\bDr\.", "Doctor")])`. Passing `expand_percentages` itself as a transform is deprecated; call `expand_percentages()` instead.
+
+A transform is any async callable with this signature, so your own slots in the same way:
+
+```python theme={null}
+async def transform(text: str, text_type: str) -> str: ...
+```
+
+## Notes
+
+* **Order matters.** The bundle applies structural cleanup first, then language expansions, then `custom_replacements`. Registering transforms individually puts that order in your hands — list them in the order you want them applied.
+* **Transforms run before synthesis, not before the context.** What the bundle rewrites is what the TTS service is asked to say; the conversation context keeps the LLM's original text.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

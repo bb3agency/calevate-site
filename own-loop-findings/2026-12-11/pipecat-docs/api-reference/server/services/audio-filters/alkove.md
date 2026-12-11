@@ -1,0 +1,157 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Alkove Audio Filter
+
+> Keeps the user's voice and removes the other voices and the noise before VAD and speech-to-text, on the bot's CPU
+
+> [!NOTE]
+>
+> **Community-maintained integration.** This service is built and
+> maintained by
+> [edbrdi](https://github.com/edbrdi)
+> . Pipecat does not test or officially support it. Please report issues and
+> request changes on the
+> [source repository](https://github.com/alkove-ai/alkove/tree/main/integrations/pipecat)
+> . Learn more about
+> [community integrations](https://docs.pipecat.ai/api-reference/server/services/community-integrations.md)
+> .
+
+## Overview
+
+`AlkoveFilter` is a `BaseAudioFilter` implementation backed by Focus, the
+voice isolation model of [Alkove](https://alkove.ai), an open-source
+(Apache-2.0) voice SDK. You attach it to a transport's `audio_in_filter`, and it
+keeps the user's voice (the closest one, or the voice of a voiceprint) and
+removes the other people talking and the background noise, so VAD and your STT
+service only hear the user. It runs locally on the CPU with Alkove's own
+inference engine: no API key and no network calls after the model download.
+
+The same package has [`AlkoveVADAnalyzer`](https://docs.pipecat.ai/api-reference/server/services/vad/alkove-vad),
+a VAD that hears only the user when it sits behind this filter, and
+[`AlkoveTurnAnalyzer`](https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/alkove-turn),
+an end-of-turn detector.
+
+> [card] [Source Repository](https://github.com/alkove-ai/alkove/tree/main/integrations/pipecat)
+>
+> Code, example and README of the Pipecat plugin
+
+> [card] [PyPI Package](https://pypi.org/project/pipecat-alkove/)
+>
+> The `pipecat-alkove` package on PyPI
+
+## Installation
+
+This is a community-maintained package distributed separately from `pipecat-ai`:
+
+```bash theme={null}
+uv add pipecat-alkove
+```
+
+## Prerequisites
+
+* **No API key.** The models (Focus 2.3 MB with Timbre 0.97 MB, which Focus
+  loads with it, and Cue 1.3 MB) download once into the cache and are checked by
+  their sha256.
+
+## Configuration
+
+**voiceprint** `alkove.Voiceprint | numpy.ndarray | None` (default: None)
+
+Keep this person's voice rather than the closest one, even while someone else
+talks at the same time: an `alkove.Voiceprint`, made with `alkove.Timbre` from
+1.5 s or more of the user's voice, or a few seconds of the user alone at
+16 kHz. Focus takes a sample of that voice from the recording, or from the
+stream by itself.
+
+**strength** `float` (default: 1.0)
+
+Mix between the raw microphone (0) and Focus's output (1).
+
+**normalize** `bool` (default: False)
+
+Bring the kept voice to a steady level.
+
+**models** `alkove.Models | None` (default: None)
+
+Models to use. `None` loads Focus and Cue once per process, shared by every
+session. Pass `alkove.Models.load(["focus", "cue"], dir=...)` to read them
+from your own folder, which then holds `alkove-timbre-1.alk` too.
+
+## Usage
+
+Create one filter per call and pass it to your transport as `audio_in_filter`:
+
+```python theme={null}
+from pipecat.transports.base_transport import TransportParams
+from pipecat_alkove import AlkoveFilter
+
+transport_params = TransportParams(
+    audio_in_enabled=True,
+    audio_in_filter=AlkoveFilter(),
+)
+```
+
+The transport drives the filter lifecycle, so no additional wiring is needed.
+[example.py](https://github.com/alkove-ai/alkove/blob/main/integrations/pipecat/example.py)
+runs the filter and the VAD on your microphone.
+
+### With a voiceprint
+
+```python theme={null}
+from alkove import Models, Timbre
+from pipecat_alkove import AlkoveFilter
+
+models = Models.load(["focus", "cue", "timbre"])
+me = Timbre(models).embed(pcm)  # 16 kHz mono, 1.5 s or more
+audio_filter = AlkoveFilter(models=models, voiceprint=me)  # voiceprint=pcm works too
+```
+
+## Input Frames
+
+**FilterEnableFrame** `Frame`
+
+Toggles the filter at runtime. Disabled, it gives the raw microphone back at
+the same delay.
+
+```python theme={null}
+from pipecat.frames.frames import FilterEnableFrame
+
+await worker.queue_frame(FilterEnableFrame(enable=False))
+```
+
+**FilterUpdateSettingsFrame** `Frame`
+
+Changes `strength` (0 to 1) or `voiceprint` (a print, a 16 kHz recording of
+the user, or `None`) while it runs.
+
+```python theme={null}
+from pipecat.frames.frames import FilterUpdateSettingsFrame
+
+await worker.queue_frame(FilterUpdateSettingsFrame(settings={"strength": 0.5}))
+```
+
+## Audio Requirements
+
+* Input is 16-bit mono PCM at the transport's sample rate; the filter works at
+  that rate.
+* Focus adds 16 ms of delay: the first calls to `filter()` return a little less
+  audio than they get, then about the same size.
+
+## Compatibility
+
+Tested with Pipecat 1.17.0. See the
+[changelog](https://github.com/alkove-ai/alkove/blob/main/CHANGELOG.md) for the
+latest version.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

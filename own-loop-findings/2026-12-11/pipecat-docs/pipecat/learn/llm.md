@@ -1,0 +1,300 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# LLM Inference
+
+> Learn how to configure language models to generate intelligent responses in your voice AI pipeline
+
+**LLM services** are responsible for chat completions and tool calling based on the provided context (conversation history). The LLM responds by streaming tokens via `LLMTextFrame`s, which are used by subsequent processors to create audio output for the bot.
+
+## Pipeline Placement
+
+The LLM instance should be placed after the user context aggregator and before any downstream services that depend on the LLM's output stream:
+
+```python theme={null}
+from pipecat.pipeline.pipeline import Pipeline
+
+pipeline = Pipeline([
+    transport.input(),
+    stt,                           # Creates TranscriptionFrames
+    context_aggregator.user(),     # Processes user context → creates LLMContextFrame
+    llm,                           # Processes context → streams LLMTextFrames
+    tts,                           # Processes LLMTextFrames → creates TTSAudioRawFrames
+    transport.output(),
+    context_aggregator.assistant(),
+])
+```
+
+**Frame flow:**
+
+* **Input**: Receives `LLMContextFrame` containing conversation history
+* **Processing**:
+  * Analyzes context and generates streaming response
+  * Handles function calls if tools are available
+  * Tracks token usage for metrics
+* **Output**:
+  * Denotes the start of the streaming response by pushing an `LLMFullResponseStartFrame`
+  * Streams `LLMTextFrame`s containing response tokens to downstream processors (enables real-time TTS processing)
+  * Ends with an `LLMFullResponseEndFrame` to mark the completion of the response
+  * Output frames can be configured to [skip TTS](https://docs.pipecat.ai/pipecat/learn/text-to-speech.md#skipping-tts-output) via `LLMConfigureOutputFrame(skip_tts=True)`, allowing text to flow through the pipeline without being spoken
+* **Function calls:**
+  * `FunctionCallsStartedFrame`: Indicates function execution beginning
+  * `FunctionCallInProgressFrame`: Indicates a function is currently executing
+  * `FunctionCallResultFrame`: Contains results from executed functions
+
+## Supported LLM Services
+
+Pipecat supports a wide range of LLM providers to fit different needs, performance requirements, and budgets:
+
+### Text-Based LLMs
+
+Most LLM services are built on the OpenAI chat completion specification for compatibility:
+
+> [card] OpenAI
+>
+> GPT models with the original chat completion API
+
+> [card] Anthropic
+>
+> Claude models with advanced reasoning capabilities
+
+> [card] Google Gemini
+>
+> Multimodal capabilities with competitive performance
+
+> [card] AWS Bedrock
+>
+> Enterprise-grade hosting for various foundation models
+
+**Compatible APIs**: Any OpenAI-spec compatible service can be used via the `base_url` parameter.
+
+### Speech-to-Speech Models
+
+For lower latency, some providers offer direct speech-to-speech models:
+
+* **OpenAI Realtime**: Direct speech input/output with GPT models
+* **Gemini Live**: Real-time speech conversations with Gemini
+* **AWS Nova Sonic**: Speech-optimized models on Bedrock
+
+For a complete list of supported LLM services, see the Supported Services page:
+
+> [card] [Supported LLM Services](https://docs.pipecat.ai/api-reference/server/services/supported-services.md#large-language-models)
+>
+> View the complete list of supported language model providers
+
+## LLM Service Architecture
+
+### BaseOpenAILLMService
+
+Many LLM services use the OpenAI chat completion specification. Pipecat provides a `BaseOpenAILLMService` that most providers extend, enabling easy switching between compatible services:
+
+```python theme={null}
+from pipecat.services.openai.llm import OpenAILLMService
+
+# Native OpenAI
+llm = OpenAILLMService(api_key=os.getenv("OPENAI_API_KEY"))
+
+# OpenAI-compatible service via base_url
+llm = OpenAILLMService(
+    api_key=os.getenv("OTHER_API_KEY"),
+    base_url="https://api.other-provider.com/v1"  # Custom endpoint
+)
+```
+
+This architecture allows you to quickly plug in different LLM services without changing your pipeline code.
+
+## LLM Configuration
+
+### Service-Specific Configuration
+
+Each LLM service has its own configuration options. For example, configuring OpenAI with various parameters:
+
+```python theme={null}
+from pipecat.services.openai.llm import OpenAILLMService
+
+llm = OpenAILLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAILLMService.Settings(
+        model="gpt-4.1",
+        system_instruction="You are a helpful voice assistant.",
+        temperature=0.7,            # Response creativity (0.0-2.0)
+        max_completion_tokens=150,  # Maximum response length
+        frequency_penalty=0.5,      # Reduce repetition (0.0-2.0)
+        presence_penalty=0.5,       # Encourage topic diversity (0.0-2.0)
+    ),
+)
+```
+
+`system_instruction` defines the bot's personality and core behavior. For task-specific instructions (response format constraints, domain rules, workflow steps), use developer messages in context instead. See [Context Management](https://docs.pipecat.ai/pipecat/learn/context-management.md#system-instruction-developer-messages-and-system-messages) for how these interact.
+
+For detailed configuration options specific to each provider:
+
+> [card] [Individual LLM Services](https://docs.pipecat.ai/api-reference/server/services/supported-services.md#large-language-models)
+>
+> Explore configuration options for each supported LLM provider
+
+### Base Class Configuration
+
+All LLM services inherit from the `LLMService` base class with shared configuration options:
+
+```python theme={null}
+llm = YourLLMService(
+    # Service-specific options...
+    run_in_parallel=True,             # Whether function calls run in parallel (default: True)
+    function_call_timeout_secs=None,  # Deadline for a function call
+)
+```
+
+**Key options:**
+
+* **`run_in_parallel`**: Controls whether function calls execute simultaneously or sequentially
+  * `True` (default): Faster execution when multiple functions are called
+  * `False`: Sequential execution for dependent function calls
+* **`group_parallel_tools`** (default `True`): Trigger the LLM exactly once after
+  every call in one LLM response completes, whether the calls run at the same
+  time or one after another. Set to `False` to have each result trigger the LLM
+  independently as it arrives.
+* **`function_call_timeout_secs`** (default `None`): Deadline in seconds for a
+  function call, overridable per tool with `timeout_secs`. A call that runs past
+  it is cancelled — its handler is thrown an `asyncio.CancelledError`, the call
+  settles as cancelled, and inference runs so the LLM can report that it didn't
+  complete. The deadline covers the handler's execution as a whole, so reporting
+  an intermediate result neither clears it nor restarts it. Work the handler
+  spawns into a task of its own isn't cancelled with it.
+* **`file_resolver`** (default `None`): A
+  [`FileResolver`](https://docs.pipecat.ai/api-reference/server/utilities/file-handling) that fetches
+  file URLs in the context (from RTVI `send-file` messages) that the provider
+  can't read itself. URLs the provider can fetch directly, such as public `http(s)` URLs,
+  `s3://` on AWS Bedrock, or `gs://` on Google Vertex, are passed through; others
+  are downloaded once, cached by URL, and inlined. `http(s)` downloads are limited
+  to publicly routable addresses plus any CIDR ranges in `allowed_url_networks`
+  (defaults to the `PIPECAT_ALLOWED_FILE_URL_NETWORKS` environment variable),
+  with redirects refused and a 50 MB cap. Other URL schemes, such as the
+  `pipecat:<id>` URLs minted by runner uploads, are resolved through the
+  resolver's `file_storage`. Share one instance across services that may consume
+  the same files. Without one, the service creates a default resolver.
+
+```python theme={null}
+from pipecat.utils.file_resolver import FileResolver
+
+llm = YourLLMService(
+    file_resolver=FileResolver(file_storage=runner_args.file_storage),
+)
+```
+
+Set the `PIPECAT_LOG_LLM_CONTEXT` environment variable to control how much of the context LLM services include in their DEBUG logs. `full` (the default) logs every message; `off` logs each response without the context. The value is read once, and an unknown value raises `InvalidEnvVarValueError` when an LLM service is created.
+
+```bash theme={null}
+PIPECAT_LOG_LLM_CONTEXT=off python bot.py
+```
+
+Runtime settings are covered in [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md).
+
+## Event Handlers
+
+LLM services provide event handlers for monitoring completion lifecycle:
+
+```python theme={null}
+@llm.event_handler("on_completion_timeout")
+async def on_completion_timeout(service):
+    logger.warning("LLM completion timed out")
+    # Handle timeout (retry, fallback, etc.)
+
+@llm.event_handler("on_function_calls_started")
+async def on_function_calls_started(service, function_calls):
+    logger.info(f"Starting {len(function_calls)} function calls")
+    # Optionally notify user that bot is "thinking"
+    await tts.queue_frame(TTSSpeakFrame("Let me check on that."))
+```
+
+**Available events:**
+
+* **`on_completion_timeout`**: Triggered when LLM requests timeout
+* **`on_function_calls_started`**: Triggered when function calls are initiated
+* **`on_function_calls_cancelled`**: Triggered after one or more in-progress function calls are cancelled
+
+These handlers enable you to provide user feedback and implement error recovery strategies.
+
+## Out-of-Band Inference
+
+Run one-shot LLM inferences outside the pipeline using `run_inference()`:
+
+```python theme={null}
+from pipecat.processors.aggregators.llm_context import LLMContext
+
+context = LLMContext()
+context.add_message({"role": "user", "content": "What is 2+2?"})
+
+response = await llm.run_inference(
+    context=context,
+    max_tokens=100,
+    system_instruction="You are a math tutor.",
+)
+print(response)  # "2 + 2 equals 4."
+```
+
+### Structured Output with Response Schema
+
+Pass a `response_schema` to enforce a JSON structure:
+
+```python theme={null}
+schema = {
+    "type": "object",
+    "properties": {"answer": {"type": "string"}},
+    "required": ["answer"],
+    "additionalProperties": False,
+}
+
+response = await llm.run_inference(context, response_schema=schema)
+# Returns JSON text matching the schema
+```
+
+Providers that can enforce response schemas (OpenAI, Anthropic, Google) return JSON text matching the schema. Providers or models that cannot (AWS Bedrock, DeepSeek, older OpenAI models) ignore it with a warning.
+
+## Function Calling
+
+LLMs can call external functions to access real-time data and perform actions beyond their training data. This enables capabilities like checking weather, querying databases, or controlling external APIs.
+
+Function calls and their results are automatically stored in the conversation context by the context aggregator.
+
+> [card] [Function Calling](https://docs.pipecat.ai/pipecat/learn/function-calling.md)
+>
+> Learn how to enable LLMs to interact with external services and APIs
+
+## Delegating to a Backend LLM
+
+One LLM can talk with the user while another handles the heavy lifting in the background. [`LLMWithBackend`](https://docs.pipecat.ai/pipecat/learn/llm-with-backend) pairs a conversational frontend LLM with a backend LLM that handles work needing tools or careful reasoning: it goes where the LLM goes in your pipeline, runs the backend as an agent of its own, and passes the messages between the two, so there is no bus or job code to write.
+
+> [card] [LLM with a Backend](https://docs.pipecat.ai/pipecat/learn/llm-with-backend.md)
+>
+> Pair a conversational frontend LLM with a backend LLM that handles the heavy
+> lifting
+
+## Key Takeaways
+
+* **Pipeline placement matters** - LLM goes after user context, before TTS
+* **Token streaming enables real-time responses** - no waiting for complete generation
+* **OpenAI compatibility** enables easy provider switching
+* **Function calling extends capabilities** beyond training data
+* **Configuration affects behavior** - tune temperature, penalties, and limits
+* **Services are modular** - swap providers without changing pipeline code
+
+## What's Next
+
+Now that you understand LLM configuration, let's explore how function calling enables your bot to interact with external services and real-time data.
+
+> [card] [Function Calling](https://docs.pipecat.ai/pipecat/learn/function-calling.md)
+>
+> Learn how to enable LLMs to interact with external services and APIs
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

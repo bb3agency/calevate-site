@@ -1,0 +1,135 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Google RTVI Observer
+
+> GoogleRTVIObserver adds support for sending Google search responses to RTVI clients in Pipecat pipelines.
+
+## Overview
+
+The `GoogleRTVIObserver` extends the [base `RTVIObserver` type](./rtvi-observer), to add support for the `bot-llm-search-response` message type and providing clients with the search results from the `GoogleLLMService`.
+
+> [card] [API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.google.rtvi.html)
+>
+> Complete API documentation and method details
+
+> [card] [Gemini Docs](https://ai.google.dev/gemini-api/docs/google-search)
+>
+> Official Google Gemini API documentation and features
+
+## Installation
+
+To use `GoogleRTVIObserver`, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[google]"
+```
+
+You'll also need to follow setup instructions for the [Google LLM Service](https://docs.pipecat.ai/api-reference/server/services/llm/google.md#installation) to ensure the `GoogleLLMService` is properly configured.
+
+## Frame Translation
+
+The observer maps the `LLMSearchResponseFrame` to the `RTVIBotLLMSearchResponseMessage`, sent to the client as a `bot-llm-search-response` message.
+
+## Search Response Message
+
+`bot-llm-search-response` carries the search results from the LLM's knowledge base. Only Google's observer sends it, so it isn't part of the [RTVI](https://docs.pipecat.ai/api-reference/standards/rtvi-standard) specification.
+
+* **type**: `'bot-llm-search-response'`
+* **data**:
+  * **search\_result**: `string` (optional)
+
+    Raw search result text.
+
+  * **rendered\_content**: `string` (optional)
+
+    Formatted version of the search results.
+
+  * **origins**: `Array<Origin Object>`
+
+    Source information and confidence scores for search results. The `Origin Object` follows this structure:
+
+    ```json theme={null}
+    {
+        "site_uri": string (optional),
+        "site_title": string (optional),
+        "results": Array<{
+            "text": string,
+            "confidence": number[]
+        }>
+    }
+    ```
+
+**Example:**
+
+```json theme={null}
+{
+  "label": "rtvi-ai",
+  "type": "bot-llm-search-response",
+  "data": {
+    "origins": [
+      {
+        "results": [
+          {
+            "confidence": [0.9881149530410768],
+            "text": "* Juneteenth: A Freedom Celebration is scheduled for June 18th from 12:00 pm to 2:00 pm."
+          },
+          {
+            "confidence": [0.9692034721374512],
+            "text": "* A Juneteenth celebration at Fort Negley Park will take place on June 19th from 5:00 pm to 9:30 pm."
+          }
+        ],
+        "site_title": "vanderbilt.edu",
+        "site_uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHwif83VK9KAzrbMSGSBsKwL8vWfSfC9pgEWYKmStHyqiRoV1oe8j1S0nbwRg_iWgqAr9wUkiegu3ATC8Ll-cuE-vpzwElRHiJ2KgRYcqnOQMoOeokVpWqi"
+      },
+      {
+        "results": [
+          {
+            "confidence": [0.6554043292999268],
+            "text": "In addition to these events, Vanderbilt University is a large research institution with ongoing activities across many fields."
+          }
+        ],
+        "site_title": "wikipedia.org",
+        "site_uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQESbF-ijx78QbaglrhflHCUWdPTD4M6tYOQigW5hgsHNctRlAHu9ktfPmJx7DfoP5QicE0y-OQY1cRl9w4Id0btiFgLYSKIm2-SPtOHXeNrAlgA7mBnclaGrD7rgnLIbrjl8DgUEJrrvT0CKzuo"
+      }
+    ],
+    "rendered_content": "<style>\n.container ... </div>\n</div>\n",
+    "search_result": "Several events are happening at Vanderbilt University:\n\n* Juneteenth: A Freedom Celebration is scheduled for June 18th from 12:00 pm to 2:00 pm.\n* A Juneteenth celebration at Fort Negley Park will take place on June 19th from 5:00 pm to 9:30 pm.\n\n  In addition to these events, Vanderbilt University is a large research institution with ongoing activities across many fields.  For the most recent news, you should check Vanderbilt's official news website.\n"
+  }
+}
+```
+
+The `RTVIObserverParams` you pass to `GoogleRTVIProcessor.create_rtvi_observer()` are given to the `GoogleRTVIObserver` it creates, so you can choose which messages the observer sends. `GoogleRTVIObserver` also accepts `params` directly.
+
+## Usage Example
+
+To use `GoogleRTVIObserver`, pass a `GoogleRTVIProcessor` to your `PipelineWorker`. This automatically creates and attaches the Google-specific observer:
+
+```python theme={null}
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineWorker
+from pipecat.services.google.rtvi import GoogleRTVIProcessor
+
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    # Other processors...
+])
+
+worker = PipelineWorker(
+    pipeline,
+    rtvi_processor=GoogleRTVIProcessor(),
+)
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

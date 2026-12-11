@@ -1,0 +1,84 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Text Aggregators and Filters
+
+> An overview of text aggregators and filters available in the server utilities
+
+## Overview
+
+The terms "aggregators" and "filters" are overloaded in Pipecat and can refer to different components depending on the context. This document provides a high-level overview of the low-level text utilities often used by various pipeline services, like the TTS. These utilities operate on streaming text, allowing for dynamic processing, transformation, and aggregation of text data as it flows through the system. They are essentially text in -> text out (but maybe with some metadata about the text too).
+
+## Aggregators
+
+Aggregators are components that collect and combine text data over time, often buffering input until certain conditions are met (like sentence boundaries or specific patterns). They can modify, enhance, or restructure the text before passing it along. Examples include:
+
+* SimpleTextAggregator: Buffers text until sentence boundaries are detected. This is the default aggregator used by most TTS services.
+* SkipTagsAggregator: Buffers text until sentence boundaries, while skipping over specified tags so that sentences are not prematurely detected due to characters in between those tags. This is the default aggregator used by Cartesia and Rime in order to skip over custom spell tags.
+* [PatternPairAggregator](https://docs.pipecat.ai/api-reference/server/utilities/text/pattern-pair-aggregator.md): Buffers text until either a sentence boundary is detected or a complete pattern pair (like XML tags or custom delimiters) is found. Patterns found can either be removed, left in but trigger a registered callback, or aggregated separately. Useful for voice switching, structured content processing, and extracting metadata from LLM outputs.
+
+### Usage Pattern
+
+After initial setup, aggregators are used by repeatedly calling their `aggregate()` method with incoming text chunks. The aggregator processes the text according to its logic and yields aggregated text when appropriate. `aggregate()` is an async generator: it yields nothing until an aggregation is complete, then yields an `Aggregation` object containing the aggregated text along with a `type` string meant to convey the nature of the aggregation (e.g., "sentence", "xml", etc.).
+
+```python theme={null}
+from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
+aggregator = SimpleTextAggregator()
+while streaming_text:
+    chunk = get_next_text_chunk()
+    async for aggregation in aggregator.aggregate(chunk):
+        process_aggregated_text(aggregation.text, aggregation.type)
+# Text still buffered at the end of the stream is returned by flush()
+remaining = await aggregator.flush()
+if remaining:
+    process_aggregated_text(remaining.text, remaining.type)
+```
+
+### Custom Aggregators
+
+You can create custom aggregators by subclassing the `BaseTextAggregator` class and implementing your own aggregation logic in the `aggregate()` method. This allows for tailored text processing to meet specific application needs.
+
+## Filters
+
+> [!WARNING]
+>
+> *Deprecated since 1.14.0, removed in 2.0.0.* Text filters and `BaseTextFilter`
+> are replaced by [transforms](#transforms).
+
+Filters are components that process text data in a streaming fashion, transforming or modifying it as it passes through. Unlike aggregators, filters typically do not buffer text but instead operate on each chunk of text individually. Currently, the only built-in filter is the [`MarkdownTextFilter`](./markdown-text-filter), which processes markdown syntax in streaming text, converting it into TTS-friendly plain text.
+
+### Usage Pattern
+
+Filters are used by calling their `filter()` method with incoming text chunks. The filter processes the text and returns the transformed text immediately.
+
+```python theme={null}
+filter = MyTextFilter()  # a BaseTextFilter subclass
+while streaming_text:
+    chunk = get_next_text_chunk()
+    filtered_text = await filter.filter(chunk)
+    process_filtered_text(filtered_text)
+```
+
+### Custom Filters
+
+You can create custom filters by subclassing the `BaseTextFilter` class and implementing your own filtering logic in the `filter()` method. This allows for specialized text transformations to suit your application's requirements.
+
+## Transforms
+
+Transforms rewrite text on its way to a TTS service, so that what a bot says matches how the text should be heard rather than how it was written — currency amounts, dates, acronyms, phone numbers. They attach to a TTS service through `text_transforms` and don't touch the conversation context, which keeps the LLM's original text. To rewrite text for everything downstream, including the context and the client, attach them to an [`LLMTextProcessor`](https://docs.pipecat.ai/api-reference/server/utilities/frame/llm-text-processor) instead. An STT service also accepts `text_transforms`, which rewrite what the user said before anything else sees it; see [Speech to Text](https://docs.pipecat.ai/pipecat/learn/speech-to-text.md#rewriting-transcripts).
+
+> [card] [Voice Formatter](https://docs.pipecat.ai/api-reference/server/utilities/text/voice-formatter.md)
+>
+> Bundle the built-in transforms, or register them individually
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

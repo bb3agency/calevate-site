@@ -1,0 +1,117 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# The Eval Loop
+
+> Close the loop: Pipecat evals give an AI coding assistant a pass/fail signal it can read, so it writes agent code, runs evals, and iterates.
+
+Evals turn agent quality into a signal an AI coding assistant can read. That closes the loop: instead of asking an assistant to "improve the prompt" and judging the result by hand, you describe the desired behavior as a scenario and let the assistant iterate until the eval passes, and the agent gets better with every pass.
+
+Think of it as a REPL for agent behavior: the assistant writes a change, evals it, reads a pass/fail result, and loops, except the eval step already contains the judgment, so the cycle can close without a human reading the output.
+
+## The loop
+
+1. **Describe the behavior as a scenario.** A scenario file is an executable specification. A [scripted scenario](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md) is the conversation, the expected events, and the criteria a response must meet; a [simulation](https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md) is a caller with a goal, what counts as success, and the quality every reply must keep.
+2. **The assistant changes the agent.** A prompt edit, a new tool, a pipeline change.
+3. **The assistant runs the evals.** One command, either against a running agent (`pipecat eval run`) or letting the suite spawn the agent itself (`pipecat eval suite`).
+4. **The assistant reads the result.** A non-zero exit code, a per-assertion failure message ("turn 1 expectation 0 (llm\_response): judge said no: ...") or a simulation's verdict ("goal not met: ..." or the metric that fell short, with the judge's reason for each reply it said no to), and a full decision trace in `<scenario>.eval.log`.
+5. **Repeat until green.**
+
+Steps 2 through 5 need no human in the loop. You review the final diff with the evidence that it works attached.
+
+## Why this works well for coding assistants
+
+The framework was built to be driven by tools, not just humans:
+
+* **One command, one exit code.** `pipecat eval run scenarios/` exits `0` on success and `1` on failure, so an assistant knows mechanically whether it's done.
+* **Plain-text output when piped.** Outside a terminal the CLI streams one result line per scenario instead of rendering a live dashboard, which is exactly what an assistant running shell commands sees.
+* **Actionable failures.** Failures name the turn, the expectation, and the reason, including what the judge said. The `.eval.log` decision trace shows every event the harness observed, so "why did this fail" is answerable from files.
+* **Suites are self-contained.** `pipecat eval suite` spawns the agents itself, so an autonomous loop doesn't need to manage processes: edit, run one command, read the result.
+* **Text mode is fast and cheap.** Iterating on prompts and logic skips STT and TTS entirely, so an assistant can afford to run the evals after every change.
+* **Two kinds of scenario for two kinds of question.** A scripted scenario checks an exact exchange, so an assistant uses it when the task is "call this tool when the user says this". A simulation checks a goal, so an assistant uses it when the task is "get this caller through the flow", and `-v` prints the conversation so it can see where things went wrong.
+
+## Setting up your project
+
+Keep scenarios in the repo next to the agent and tell your assistant how to run them. For example, in your project's `CLAUDE.md` or `AGENTS.md`:
+
+```markdown theme={null}
+## Behavioral evals
+
+Evals live in `scenarios/`: scripted scenarios in `scenarios/scripted/`
+and simulations in `scenarios/simulated/`. To verify any change to the
+agent's behavior:
+
+1. Start the agent: `uv run bot.py` (the dev runner serves ws://localhost:7860/ws)
+2. Run the evals: `pipecat eval run scenarios/scripted/ scenarios/simulated/`
+
+The command exits non-zero on failure and prints each failed assertion,
+or for a simulation the judge's verdict. Pass `-v` to see a simulation's
+conversation. Each scenario writes a decision trace to
+`<scenario>.eval.log`; read it to understand a failure before changing code.
+
+When you add or change agent behavior, add or update a scenario to cover
+it: a scripted scenario for an exact exchange, a simulation for a goal.
+```
+
+With that in place, a request like this becomes fully verifiable:
+
+> Add a `get_order_status` tool to the agent and make sure it gets called when the user asks where their order is. Add a scenario for it and run the evals until they pass.
+
+The assistant writes the tool, writes the scenario (a `function_call` assertion plus a judged response), runs `pipecat eval run`, reads any failure, and fixes its own work.
+
+## Evals as acceptance criteria
+
+You can also run the loop in the other direction: write the scenario first, watch it fail, and hand the failure to the assistant. The scenario is the spec, and "make this pass" is the task.
+
+```yaml order_status.yaml theme={null}
+name: order_status
+
+scenarios:
+  - name: order_status
+    turns:
+      - user: "Where's my order? The number is 12345."
+        expect:
+          - event: function_call
+            calls:
+              - name: get_order_status
+                args: { order_id: "12345" }
+          - event: response
+            eval: "tells the user the status of their order"
+```
+
+This is test-driven development for agent behavior, with the judge absorbing the fuzziness that makes conversational output hard to assert on with string matching.
+
+A simulation works as an acceptance criterion for a whole flow. "A caller who wants a table for two at 6 PM gets one booked, every reply stays polite, and the agent calls `book_table`" is one scenario with a `persona:`, a `goal:`, a `success:`, and two `metrics:`, and "make this pass three runs in a row" is the task.
+
+## Guardrails
+
+A few practices keep autonomous loops honest:
+
+* **Review scenario changes like code.** An assistant that can edit scenarios can also weaken them, by loosening an `eval:` criterion, a `success:`, or a metric's `min_score`. Failing evals should usually be fixed in the agent, not in the scenario.
+* **Keep a regression set.** As behaviors accumulate, so should scenarios. Run the full set (or a suite) before merging, not just the scenario being worked on.
+* **Gate merges in CI.** `pipecat eval suite manifest.yaml` in CI makes "the evals pass" a property of the branch, whoever (or whatever) wrote it. See [Eval Suites](https://docs.pipecat.ai/pipecat/evals/suites.md).
+* **Run simulations more than once.** A persona says something different each run, so set `runs: 3` and let `pipecat eval suite` require every run to pass rather than trusting one.
+* **Use audio mode for the final check.** Iterate in text mode for speed, then run the audio variants before release to cover the full STT, LLM, and TTS path.
+
+## Next steps
+
+> [card] [Build with a Coding Agent](https://docs.pipecat.ai/pipecat/get-started/build-your-next-bot.md#build-with-a-coding-agent)
+>
+> Give your coding assistant access to Pipecat docs and source context.
+
+> [card] [Production Evaluation](https://docs.pipecat.ai/pipecat/evals/overview.md#production-evaluation)
+>
+> Layer in simulation platforms and observability once your agent is
+> deployed.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

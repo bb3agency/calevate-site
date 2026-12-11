@@ -1,0 +1,430 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Quickstart
+
+> Build and run your first Pipecat voice AI bot in under 5 minutes: a simple conversational agent you can talk to in a browser.
+
+This quickstart guide will help you build and deploy your first Pipecat voice AI bot. You'll create a simple conversational agent that you can talk to in real-time, then deploy it to production on Pipecat Cloud.
+
+The [Pipecat CLI](https://docs.pipecat.ai/api-reference/cli/overview.md) is the recommended way to start any Pipecat project, and this guide uses it throughout: `pipecat init` scaffolds the bot, and `pipecat cloud deploy` ships it.
+
+**Two steps**: Local Development (5 min) → Production Deployment (5 min)
+
+## Step 1: Local Development
+
+### Prerequisites
+
+**Environment**
+
+* Python 3.11 to 3.14
+* [Install the uv package manager](https://docs.astral.sh/uv/getting-started/installation/)
+
+> [!TIP]
+>
+> Adding Pipecat to an existing project instead of scaffolding a new one? See
+> [Installation](https://docs.pipecat.ai/pipecat/get-started/introduction.md#installation) for manual
+> setup.
+
+**AI Service API Keys**
+
+This quickstart uses three AI services working together in a pipeline. You'll need API keys from each service:
+
+> [card] [Deepgram (STT)](https://console.deepgram.com/signup?jump=keys)
+>
+> Create an account and generate your API key for real-time
+> speech recognition.
+
+> [card] [OpenAI (LLM)](https://auth.openai.com/create-account)
+>
+> Create an account and generate an API key for intelligent conversation
+> responses.
+
+> [card] [Cartesia (TTS)](https://play.cartesia.ai/sign-up)
+>
+> Sign up and generate your API key for natural voice
+> synthesis.
+
+Have these API keys ready. You'll add them to your environment file in the next section.
+
+### Setup
+
+1. Install the Pipecat CLI and scaffold the quickstart project
+
+```bash theme={null}
+# Install the Pipecat CLI
+uv tool install "pipecat-ai[cli]"
+
+# Scaffold the quickstart project (also writes AGENTS.md + CLAUDE.md)
+pipecat init quickstart
+
+# Change to the project directory
+cd pipecat-quickstart
+```
+
+> [!TIP]
+>
+> Planning to build with a coding agent? Set up the [Pipecat Context
+> Hub](https://docs.pipecat.ai/api-reference/context-hub/overview.md) with `pipecat context-hub install`,
+> so your agent queries current Pipecat APIs instead of its training data. It
+> ships with the CLI, so there's nothing extra to install — but `pipecat init
+>     quickstart` deliberately skips the setup to stay a short path to a running
+> bot, so run `install` yourself. Building its index takes a few minutes and
+> about 900 MB.
+
+2. Configure your API keys
+
+Create your environment file:
+
+```bash theme={null}
+cp .env.example .env
+```
+
+Open the `.env` file in your text editor and add your API keys:
+
+```ini theme={null}
+DEEPGRAM_API_KEY=your_deepgram_api_key
+OPENAI_API_KEY=your_openai_api_key
+CARTESIA_API_KEY=your_cartesia_api_key
+```
+
+3. Set up virtual environment and install dependencies
+
+```bash theme={null}
+uv sync
+```
+
+### Run your bot locally
+
+Now you're ready to run your bot! Start it with
+
+```bash theme={null}
+uv run bot.py
+```
+
+You should see output similar to this:
+
+```
+🚀 WebRTC server starting at http://localhost:7860/client
+   Open this URL in your browser to connect!
+```
+
+Open [http://localhost:7860/client](http://localhost:7860/client) in your browser and click **Connect** to start talking to your bot.
+
+> [!NOTE]
+>
+> **First run note**: The initial startup may take \~20 seconds as Pipecat
+> downloads required models and imports. Subsequent runs will be much faster.
+
+🎉 **Success!** Your bot is running locally. Now let's deploy it to production so others can use it.
+
+***
+
+## Step 2: Deploy to Production
+
+Transform your local bot into a production-ready service. Pipecat Cloud handles scaling, monitoring, and global deployment.
+
+### Prerequisites
+
+1. Sign up for Pipecat Cloud
+
+[Create your Pipecat Cloud account](https://pipecat.daily.co/sign-up) to deploy and manage your bots.
+
+2. Add a payment method or a trial code
+
+Your organization needs a payment method, or a trial code, before it can deploy. Add either one in the billing settings of the [Pipecat Cloud dashboard](https://pipecat.daily.co/).
+
+3. Pipecat CLI
+
+Add the Pipecat Cloud plugin to the CLI you installed in Step 1:
+
+```bash theme={null}
+uv tool install "pipecat-ai[cli]" --with pipecatcloud
+```
+
+Then log in to Pipecat Cloud:
+
+```bash theme={null}
+pipecat cloud auth login
+```
+
+Select `Allow` to authenticate your CLI session in the browser page that opens.
+
+### Your deployment configuration
+
+The `pcc-deploy.toml` file tells Pipecat Cloud how to build and deploy your bot:
+
+```toml theme={null}
+agent_name = "pipecat-quickstart"
+secret_set = "pipecat-quickstart-secrets"
+
+[scaling]
+  min_agents = 1
+```
+
+**Understanding the configuration:**
+
+* `agent_name`: Your bot's name in Pipecat Cloud
+* `secret_set`: Where your API keys are stored securely
+* `min_agents`: Number of bot instances to keep ready (1 = instant start)
+
+### Configure secrets
+
+Upload your API keys to Pipecat Cloud's secure storage:
+
+```bash theme={null}
+pipecat cloud secrets set pipecat-quickstart-secrets --file .env
+```
+
+This creates a secret set called `pipecat-quickstart-secrets` (matching your TOML file) and uploads all your API keys from `.env`.
+
+### Build and Deploy
+
+Build and deploy your bot to Pipecat Cloud:
+
+```bash theme={null}
+pipecat cloud deploy
+```
+
+The CLI automatically builds your image using the pcc-deploy.toml file and Dockerfile in your project and deploys it to Pipecat Cloud — no container registry needed.
+
+> [!NOTE]
+>
+> Want to use your own container registry? See the [container registries
+> guide](https://docs.pipecat.ai/pipecat-cloud/guides/container-registries/overview.md) for advanced
+> deployment options.
+
+### Connect to your agent
+
+1. Open your [Pipecat Cloud dashboard](https://pipecat.daily.co/)
+2. Select your `pipecat-quickstart` agent → **Sandbox**
+3. Allow microphone access and click **Connect**
+
+🎉 **Your bot is now live in production!**
+
+> [card] [Ready to scale?](https://docs.pipecat.ai/pipecat-cloud/introduction.md)
+>
+> Explore advanced Pipecat Cloud features like scaling, monitoring, secrets
+> management, and production best practices.
+
+***
+
+## Understanding the Quickstart Bot
+
+Let's walk through the generated `bot.py` to understand what's happening. When you speak to your bot, here's the real-time pipeline that processes your conversation:
+
+1. **Audio Capture**: Your browser captures microphone audio and sends it via WebRTC
+2. **Voice Activity Detection**: Silero VAD detects when you start and stop speaking
+3. **Speech Recognition**: Deepgram converts your speech to text in real-time
+4. **Language Processing**: OpenAI's GPT model generates an intelligent response
+5. **Speech Synthesis**: Cartesia converts the response text back to natural speech
+6. **Audio Playback**: The generated audio streams back to your browser
+
+Each step happens with minimal latency, typically completing the full round-trip in under one second.
+
+### AI Services
+
+Your bot uses three AI services, each configured with API keys from your `.env` file:
+
+```python theme={null}
+# Create AI Services
+import os
+
+from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.services.deepgram.stt import DeepgramSTTService
+from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
+
+stt = DeepgramSTTService(api_key=os.getenv("DEEPGRAM_API_KEY"))
+tts = CartesiaTTSService(
+    api_key=os.getenv("CARTESIA_API_KEY"),
+    settings=CartesiaTTSService.Settings(
+        voice=os.getenv("CARTESIA_VOICE_ID", "86e30c1d-714b-4074-a1f2-1cb6b552fb49"),
+    ),
+)
+llm = OpenAIResponsesLLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAIResponsesLLMService.Settings(
+        model=os.getenv("OPENAI_MODEL", "gpt-4.1"),
+        system_instruction="You are a helpful assistant in a voice conversation. Your responses will be spoken aloud, so avoid emojis, bullet points, or other formatting that can't be spoken. Respond to what the user said in a creative, helpful, and brief way.",
+    ),
+)
+```
+
+Pipecat supports many different AI services. You can swap out Deepgram for Soniox, OpenAI for Anthropic, or Cartesia for ElevenLabs without changing the rest of your code.
+
+See the [supported services documentation](https://docs.pipecat.ai/api-reference/server/services/supported-services.md) for all available options.
+
+### Context and Messages
+
+Your bot maintains conversation history using a context object, enabling multi-turn interactions where the bot remembers what was said earlier.
+
+The context is initialized and used to store the conversation history by the context aggregators:
+
+```python theme={null}
+context = LLMContext()
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(
+        vad_analyzer=SileroVADAnalyzer(),
+    ),
+)
+```
+
+### RTVI Protocol
+
+When building web or mobile clients, you can use [Pipecat's client SDKs](https://docs.pipecat.ai/client/introduction.md) that communicate with your bot via the [RTVI (Real-Time Voice Interaction) protocol](https://docs.pipecat.ai/api-reference/standards/rtvi-standard). Pipecat comes with RTVI enabled by default, allowing your the Pipecat server and client to exchange messages and events in real-time.
+
+### Pipeline Configuration
+
+The core of your bot is a Pipeline that processes data through a series of processors:
+
+```python theme={null}
+# Create the pipeline with the processors
+pipeline = Pipeline([
+    transport.input(),     # Receive audio from browser
+    stt,                   # Speech-to-text (Deepgram)
+    user_aggregator,       # Add user message to context
+    llm,                   # Language model (OpenAI)
+    tts,                   # Text-to-speech (Cartesia)
+    transport.output(),    # Send audio back to browser
+    assistant_aggregator,  # Add bot response to context
+])
+```
+
+Data flows through the pipeline as "frames", objects containing audio, text, or other data types. The ordering is crucial: audio must be transcribed before it can be processed by the LLM, and text must be synthesized before it can be played back.
+
+The pipeline is managed by a PipelineWorker:
+
+```python theme={null}
+# Create a PipelineWorker to manage the pipeline execution
+worker = PipelineWorker(
+    pipeline,
+    params=PipelineParams(
+        enable_metrics=True,
+        enable_usage_metrics=True,
+    ),
+)
+```
+
+The worker handles pipeline execution, collects metrics, and manages RTVI events through [observers](https://docs.pipecat.ai/api-reference/server/utilities/observers/observer-pattern.md).
+
+### Event Handlers
+
+Event handlers manage the bot's lifecycle and user interactions:
+
+```python theme={null}
+# Create a WorkerRunner to run the worker
+runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+
+# Add the worker and run it
+# This will start the pipeline and begin processing frames
+await runner.add_workers(worker)
+
+# Kick off the conversation when the client signals it's ready
+@worker.rtvi.event_handler("on_client_ready")
+async def on_client_ready(rtvi):
+    context.add_message({"role": "developer", "content": "Start by concisely introducing yourself."})
+    await worker.queue_frames([LLMRunFrame()])
+
+# Event handler for when a client connects
+@transport.event_handler("on_client_connected")
+async def on_client_connected(transport, client):
+    logger.info("Client connected")
+
+# Event handler for when a client disconnects
+@transport.event_handler("on_client_disconnected")
+async def on_client_disconnected(transport, client):
+    logger.info("Client disconnected")
+    # Cancel the runner when the client disconnects
+    # This stops the pipeline and all processors, cleaning up resources
+    await runner.cancel()
+```
+
+When the client signals it's ready over the RTVI protocol, the bot adds a greeting instruction and queues an `LLMRunFrame` to start the conversation. When the client disconnects, the runner is cancelled to clean up resources.
+
+### Running the Pipeline
+
+Finally, the pipeline is executed by a WorkerRunner.
+
+```python theme={null}
+await runner.run()
+```
+
+The runner manages the pipeline's execution lifecycle. Note that `handle_sigint=False` because the main runner handles system signals.
+
+### Bot Entry Point
+
+The quickstart uses Pipecat's runner system:
+
+```python theme={null}
+async def bot(runner_args: RunnerArguments):
+    """Main bot entry point."""
+
+    # Configure transport parameters for different environments
+    transport_params = {
+        "daily": lambda: DailyParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+        ),
+        "webrtc": lambda: TransportParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+        ),
+    }
+
+    transport = await create_transport(runner_args, transport_params)
+    await run_bot(transport, runner_args)
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+    main()
+```
+
+This runner automatically handles WebRTC connection setup and management, making it easy to get started with minimal configuration. The same code works for both local development and production deployment.
+
+> [!TIP]
+>
+> **Production ready**: This bot pattern is fully compatible with Pipecat Cloud,
+> meaning you can deploy your bot without any code changes.
+
+## Troubleshooting
+
+* **Browser permissions**: Make sure to allow microphone access when prompted by your browser.
+* **Connection issues**: If the WebRTC connection fails, first try a different browser. If that fails, make sure you don't have a VPN or firewall rules blocking traffic. WebRTC uses UDP to communicate.
+* **Audio issues**: Check that your microphone and speakers are working and not muted.
+
+## Next Steps
+
+Congratulations! You've built and deployed your first Pipecat bot. Here's what to do next based on your goals:
+
+### 🚀 Ready to Build Your Own Application?
+
+The quickstart gave you a working example, but the Pipecat CLI helps you scaffold production-ready projects with your choice of platform (phone vs web/mobile), transport providers, and AI services—all tailored to your specific use case.
+
+> [card] [Build Your Next Bot](https://docs.pipecat.ai/pipecat/get-started/build-your-next-bot.md)
+>
+> Use the CLI to scaffold phone or web/mobile projects customized for your needs
+
+### 🧠 Want to Understand How It Works?
+
+Dive deeper into Pipecat's architecture and learn how to build custom solutions.
+
+> [card] [Learn Core Concepts](https://docs.pipecat.ai/pipecat/learn/overview.md)
+>
+> Master pipelines, processors, transports, and context management
+
+> [card] [Browse Examples](https://github.com/pipecat-ai/pipecat-examples)
+>
+> 30+ production-ready examples for inspiration
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

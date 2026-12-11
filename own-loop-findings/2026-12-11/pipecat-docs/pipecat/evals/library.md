@@ -1,0 +1,512 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Using the Library
+
+> Run scripted scenarios and simulations from Python with the pipecat.evals API: sessions, results, custom judges and persona LLMs, and suites.
+
+Everything the `pipecat eval` CLI does is available as a library under `pipecat.evals`. Use it to run evals from your own test runner (pytest, a CI script, a custom dashboard), to build scenarios in code instead of YAML, or to customize pieces like the judge or the persona LLM.
+
+A **session** is one conversation with a bot, driven to a result. `EvalSession.from_scenario()` builds the session for a loaded scenario of either kind: an `EvalScriptSession` for a [scripted scenario](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md), which returns an `EvalScriptResult`, or an `EvalSimulationSession` for a [simulation](https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md), which returns an `EvalSimulationResult`. `EvalSession` is the base class of both, and `EvalSessionParams` is how a run behaves, whichever kind it is.
+
+> [!NOTE]
+>
+> `pipecat.evals` itself exports nothing. Import each name from the submodule
+> that defines it, as the examples below do.
+
+## Running a scripted scenario
+
+`EvalScenarioFile.load()` reads a [scenario file](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#scenario-files) and holds every scenario in it, and `EvalSession.from_scenario()` builds a ready-to-run session for one of them, constructing the judge, user speech, and transcriber the scenario calls for:
+
+```python theme={null}
+import asyncio
+
+from pipecat.evals.scenario import EvalScenarioFile
+from pipecat.evals.session import EvalSession
+
+
+async def main():
+    for scenario in EvalScenarioFile.load("scenarios/capital_question.yaml"):
+        session = EvalSession.from_scenario(scenario, "ws://localhost:7860/ws")
+        result = await session.run()
+
+        if result.passed:
+            print(f"{scenario.name}: PASS ({result.duration_ms}ms)")
+        else:
+            for failure in result.failures:
+                print(f"  {failure}")
+
+
+asyncio.run(main())
+```
+
+The agent must already be running with the dev runner (`python bot.py`), just as with `pipecat eval run`. `from_scenario()` is typed by the scenario it is given: a type checker sees a session built from an `EvalScriptScenario` as an `EvalScriptSession`, with no narrowing needed. `EvalScriptSession.from_scenario()` from `pipecat.evals.script_session` takes the same arguments. See [Loading a scenario file](#loading-a-scenario-file) for picking one scenario out of a file.
+
+### The result
+
+`run()` returns an `EvalScriptResult`:
+
+| Field | Description |
+| - | - |
+| `scenario_name` | Name of the scenario that ran. |
+| `passed` | Whether every assertion passed. |
+| `failures` | The failed assertions, each with the turn index, expectation index, event name, reason, and `kind`. |
+| `turns` | One `EvalScriptTurnResult` per scenario turn, in order. See below. |
+| `duration_ms` | Wall-clock time the run took. |
+| `events_seen` | Every semantic event observed apart from metrics, in arrival order, for diagnostics. Each is a dict with `type` and `at` (seconds from the start of the stream), plus keys that depend on the type, such as `text`, `transcript`, or `name` and `args`. The keys for each type are listed in the `pipecat.evals.events` module docstring. |
+| `bot_metrics` | Every metrics report the agent sent during the run, each a dict with its time (`at`) and `data`. |
+| `debug_log` | The harness's timestamped decision trace (what the CLI writes to `<scenario>.eval.log`). |
+| `skipped` | Set (with a reason) when the scenario was not run; such a result is neither pass nor fail. |
+
+Each `EvalScriptTurnResult` carries its `turn_index`, a `status` of `passed`, `failed`, or `not_run`, the `failures` it produced, its `expectations`, and its `duration_ms`. `EvalScriptResult.failures` is these turns' failures flattened, plus any that belong to no turn, such as a failed connect.
+
+`expectations` is one `EvalExpectationResult` per expectation the turn resolved, in order, up to the one that timed out: its `expectation_index`, `event_name`, whether it `passed`, and what it `matched` when it did, in short. That is the marker of an `llm_marker`, a function call's signature, or the text of a reply or transcript, and it is empty for an event that carries no text. What a passed run matched is only recorded here; a failure's reason is in the turn's `failures`.
+
+`not_run` is deliberately distinct from a pass, so a turn the scenario never reached doesn't inflate a rate:
+
+```python theme={null}
+result = await EvalSession.from_scenario(scenario, "ws://localhost:7860/ws").run()
+
+scored = [t for t in result.turns if t.status != "not_run"]
+print(f"{sum(1 for t in scored if t.status == 'passed')}/{len(scored)} turns")
+```
+
+`failures` carry a `kind` alongside the reason (`timeout`, `judge_no`, `judge_no_verdict` for a judge call that failed, `text_mismatch`, `missing_function_call`, `connect_failed` for a refused connection, `closed_before_ready` for a bot that closes the connection before `bot-ready`, `audio_unsupported` for a bot whose `bot-ready` reports its transport is off for audio the run uses (see `audio_support_check`), `bot_ended` for a bot that ends the call before a turn's expectation is met, `error` for a failure in one of the harness's own services, and so on), which is the stable key to group by when scoring a sweep rather than reading one run.
+
+This maps cleanly onto a pytest test:
+
+```python theme={null}
+import pytest
+
+from pipecat.evals.scenario import EvalScenarioFile
+from pipecat.evals.session import EvalSession
+
+
+@pytest.mark.asyncio
+async def test_capital_question():
+    file = EvalScenarioFile.load("scenarios/capital_question.yaml")
+    scenario = file["capital_question/capital_question"]
+    result = await EvalSession.from_scenario(scenario, "ws://localhost:7860/ws").run()
+    assert result.passed, "\n".join(str(f) for f in result.failures)
+```
+
+## Running a simulation
+
+A simulation loads and runs the same way. For a simulation, `EvalSession.from_scenario()` builds an `EvalSimulationSession`, constructing the persona LLM from the file's `simulator:` block and the judge from its `judge:` block, plus the user TTS and the transcriber in audio mode:
+
+```python theme={null}
+import asyncio
+
+from pipecat.evals.scenario import EvalScenarioFile
+from pipecat.evals.session import EvalSession
+
+
+async def main():
+    file = EvalScenarioFile.load("scenarios/simulated/book_table.yaml")
+    simulation = file["book_table/available"]
+    session = EvalSession.from_scenario(simulation, "ws://localhost:7860/ws")
+    result = await session.run()
+
+    if result.passed:
+        print(f"PASS: {result.reason}")
+    else:
+        print(f"FAIL: {result.failure}")
+    for metric in result.metrics:
+        print(f"  {metric.name}: {metric.score} ({metric.reason})")
+
+
+asyncio.run(main())
+```
+
+A session runs the simulation once. The `runs:` field is honored by the [suite](#orchestrating-suites), which spawns a fresh agent for each run. `EvalSimulationSession.from_scenario()` from `pipecat.evals.simulation_session` is the same call on the kind's own class.
+
+### The result
+
+`run()` returns an `EvalSimulationResult`:
+
+| Field | Description |
+| - | - |
+| `simulation_name` | Name of the simulation that ran. |
+| `passed` | Whether the run completed, the judge said `success:` was met, and no metric with a threshold fell short. |
+| `succeeded` | The judge's verdict on `success:` alone. |
+| `reason` | The judge's reason for its verdict, or the error. |
+| `failure` | Why the run did not pass, or `None`: the error, then `goal not met: ...`, then the first failed metric. |
+| `error` | Set when the run did not complete (a failed connect, a harness error). Such a run is neither a goal success nor a goal failure. |
+| `failure_kind` | What ended a run that did not complete: `connect_failed` for a bot that could not be reached, `error` for a failed harness service, `audio_unsupported`, and so on. `None` when the run reached a verdict. |
+| `metrics` | One `EvalSimulationMetricScore` per metric, in the order the file lists them. See below. |
+| `messages` | The conversation, the persona's turns as `user` messages and the agent's as `assistant`. The `assistant` messages are the turns the metrics scored. |
+| `conversation` | The conversation as a conversation file holds it: `messages` with the agent's function calls in place. A suite or `pipecat eval run` saves it as `<stem>.conversation.json`. |
+| `success` | The `success:` wording the conversation was judged on. |
+| `confidence` | How sure the judge is of its verdict on `success:`, from 0 to 1; `None` when it gave none. |
+| `probabilities` | The probability of each answer to the goal question; empty when the judge gave none. |
+| `turns` | The persona's turn count. |
+| `ended_by` | How the run ended: `end_call`, `bot`, `max_turns`, `max_duration`, `silence`, or `error`. |
+| `end_call` | The persona's own `end_call` claim (`success`, `reason`) when it made one. Advisory: the judge decides `succeeded`. |
+| `duration_ms` | Wall-clock time the run took. |
+| `events_seen` | Every semantic event observed apart from metrics, in arrival order, for diagnostics. Each is a dict with `type` and `at` (seconds from the start of the stream), plus keys that depend on the type. The harness also adds `bot_ended`, `harness_error`, `persona_turn`, and `end_call` events. The keys for each type are listed in the `pipecat.evals.events` module docstring. |
+| `bot_metrics` | Every metrics report the agent sent during the run, each a dict with its time (`at`) and `data`. |
+| `debug_log` | The harness's timestamped decision trace. |
+
+Each `EvalSimulationMetricScore` carries the metric's `name`, its `score` (the share of turns the judge said yes to for a judged metric, `1.0` or `0.0` for a measured one, `None` when there was nothing to judge or measure), whether it `passed`, its `reason`, its `min_score`, the `criterion` a judged metric scored each turn on, its measured `value` (the seconds, words, turns, or number of calls), and a `failure_kind` (`judge_no`, `judge_no_verdict`, `out_of_range`, `function_calls`, or `error`; `None` when it passed). A judged metric also carries one `EvalSimulationTurnVerdict` per agent turn with the 1-based `turn`, whether it `passed`, the judge's `verdict` (`yes`, `no`, or `none` when the judge gave none, which counts as a no), its `reason`, and its `confidence` and `probabilities`:
+
+```python theme={null}
+bot_turns = [m["content"] for m in result.messages if m["role"] == "assistant"]
+for metric in result.metrics:
+    for verdict in metric.verdicts:
+        if not verdict.passed:
+            said = bot_turns[verdict.turn - 1]
+            print(f"{metric.name} turn {verdict.turn}: {said!r}: {verdict.reason}")
+```
+
+## Loading a scenario file
+
+`EvalScenarioFile.load()`, from `pipecat.evals.scenario`, reads a file and parses each scenario in its `scenarios:` list as whichever kind it is, with the file's top-level keys applied as defaults. The result holds the file's `name`, its `path`, and its `scenarios` in file order, each an `EvalScriptScenario` or an `EvalSimulationScenario` named `<file>/<scenario>`. Iterate over it, take its `len()`, or index it by a scenario's full name. `EvalSession.from_scenario()` builds the matching session for each, so a file mixing both kinds runs through one call per scenario:
+
+```python theme={null}
+from pipecat.evals.results import EvalScriptResult
+from pipecat.evals.scenario import EvalScenarioFile
+from pipecat.evals.session import EvalSession
+
+
+async def run_file(path: str, bot_url: str) -> bool:
+    passed = True
+    for scenario in EvalScenarioFile.load(path):
+        result = await EvalSession.from_scenario(scenario, bot_url).run()
+        if isinstance(result, EvalScriptResult):
+            passed &= result.passed and result.skipped is None
+        else:
+            passed &= result.passed
+    return passed
+```
+
+`load()` raises a `ValueError` naming the problem for a file with no `name:`, an empty `scenarios:` list, a scenario without a `name:` or with a duplicate one, or a scenario with both `turns:` and `persona:` or neither. Indexing a name the file doesn't hold raises a `KeyError` listing the names it does. A file in the pre-1.11.0 shape, with `turns:` or `persona:` at the top level and no `scenarios:`, loads as that one scenario under the file's `name:` and emits a `DeprecationWarning`.
+
+`EvalKind`, from the same module, names the two kinds, `script` and `simulation`, as a suite run or a results record reports them.
+
+> [!WARNING]
+>
+> `EvalScriptScenario.load()`, `EvalSimulationScenario.load()`, and
+> `load_scenario_file()` are deprecated since 1.11.0 and will be removed in
+> 2.0.0. Each returns one scenario, so it raises a `ValueError` on a file that
+> holds several. Use `EvalScenarioFile.load()`.
+
+## Run parameters
+
+How a run behaves, whichever kind it is, is one `EvalSessionParams` from `pipecat.evals.session`, passed as `params=` to `from_scenario()` or to a session's constructor. It is plain configuration, so one instance serves many runs:
+
+```python theme={null}
+from pipecat.evals.session import EvalSession, EvalSessionParams
+
+params = EvalSessionParams(
+    record_path="recordings/capital_question.wav",
+    bot_ready_timeout_s=90,
+)
+result = await EvalSession.from_scenario(scenario, "ws://localhost:7860/ws", params=params).run()
+```
+
+| Field | Default | Description |
+| - | - | - |
+| `connect_timeout_s` | `5.0` | How long to wait for the bot to accept the WebSocket connection. |
+| `default_timeout_ms` | `60000` | Scripted scenarios only: the latency budget for expectations without their own `within_ms`. |
+| `record_path` | `None` | Where to save the conversation audio. Only an audio-mode run records. |
+| `cache_dir` | `None` | Directory for cached synthesized user audio; `None` for the default under the user cache directory. |
+| `use_cache` | `True` | When `False`, ignore cached user audio and synthesize every turn, with no cache reads or writes. |
+| `bot_ready_timeout_s` | `60.0` | How long to wait, once connected, for the bot's RTVI `bot-ready`, which covers the bot's startup. |
+| `audio_support_check` | `"off"` | `"when_advertised"` refuses an audio run as `audio_unsupported` when the bot's `bot-ready` reports its transport is off for audio the run uses (`audio_in_enabled` or `audio_out_enabled`). A bot that reports nothing, such as one on Pipecat before 1.13, runs unchecked. |
+| `function_call_report_level` | `None` | Scripted scenarios only: `"name"` or `"full"` makes the bot report its function calls in `events_seen` at that level, or at the level the scenario's expectations need if that is more detailed. `"name"` records each call's name; `"full"` adds its arguments. The level applies to all of the bot's functions, replacing the levels the bot set. `None` asks only for what the expectations need. |
+| `stop_bot` | `False` | Deprecated, no effect: the harness always ends the bot's session after a run. |
+| `trigger_disconnect` | `False` | Deprecated: only affects a bot serving the server `EvalTransport`, which fires `on_client_disconnected` only when set. |
+
+> [!WARNING]
+>
+> Passing these as individual keyword arguments to `from_scenario()`
+> (`connect_timeout_s=`, `stop_bot=`, and so on) is deprecated since 1.9.0 and
+> will be removed in 2.0.0. They still work, override the `params` field of the
+> same name, and emit a `DeprecationWarning`.
+
+## Building scenarios in code
+
+Scenarios are plain dataclasses, so you can construct them programmatically, generating turns from a dataset, parameterizing a template, or skipping YAML entirely:
+
+```python theme={null}
+from pipecat.evals.script import EvalExpectation, EvalScriptScenario, EvalScriptTurn
+
+scenario = EvalScriptScenario(
+    name="capital_question",
+    turns=[
+        EvalScriptTurn(
+            user="What is the capital of Germany?",
+            expect=[
+                EvalExpectation(
+                    event="llm_response",
+                    eval="the response says the capital of Germany is Berlin",
+                )
+            ],
+        )
+    ],
+)
+```
+
+> [!NOTE]
+>
+> The modality-agnostic `response` event is resolved while parsing YAML. When
+> constructing scenarios in code, use `llm_response` for text mode directly (or
+> `response` only when you also configure audio judging).
+
+A simulation is built the same way. Each metric is an `EvalSimulationMetric` with either a `criterion` or a `measure`, and `simulator=` takes a plain mapping with the same shape as the YAML block when the persona shouldn't run on the default local model:
+
+```python theme={null}
+from pipecat.evals.simulation import EvalSimulationMetric, EvalSimulationScenario
+
+simulation = EvalSimulationScenario(
+    name="book_table",
+    persona="Jamie, booking dinner for two tonight at 6 PM. Gives a name and phone number when asked.",
+    goal="Book a table for two at 6 PM, then end the call.",
+    success="the bot confirmed a reservation for two at 6 PM",
+    metrics=[
+        EvalSimulationMetric(
+            name="politeness",
+            criterion="the reply is courteous, never curt or dismissive",
+            min_score=1.0,
+        ),
+        EvalSimulationMetric(name="latency", measure="latency", max_value=5.0),
+    ],
+    max_turns=8,
+)
+```
+
+## Customizing the judge and the persona
+
+`from_scenario()` builds the judge from the scenario's `judge:` block, but you can inject your own. `EvalJudge` takes the [classifier](https://docs.pipecat.ai/pipecat/learn/classifiers.md) that decides the verdicts and, as `explainer=`, the LLM asked for the reason behind a `no` or an unsure verdict. For an LLM judge, that is one service in both roles. The `judge=` parameter applies to either kind:
+
+```python theme={null}
+import os
+
+from pipecat.classifiers.llm.classifier import LLMClassifier
+from pipecat.evals.judge import EvalJudge
+from pipecat.evals.session import EvalSession
+from pipecat.services.openai.llm import OpenAILLMService
+
+llm = OpenAILLMService(
+    api_key=os.environ["OPENAI_API_KEY"],
+    settings=OpenAILLMService.Settings(model="gpt-4o-mini"),
+)
+
+session = EvalSession.from_scenario(
+    scenario,
+    "ws://localhost:7860/ws",
+    judge=EvalJudge(LLMClassifier(llm=llm), explainer=llm),
+)
+```
+
+To judge with [Jev](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#judging-with-a-classifier), pass a `JevClassifier` and keep an LLM as the explainer, or pass `explainer=None` for verdicts with their probabilities alone:
+
+```python theme={null}
+from pipecat.classifiers.typesafe.jev.classifier import JevClassifier
+
+judge = EvalJudge(
+    JevClassifier(api_key=os.environ["TYPESAFE_API_KEY"]),
+    explainer=llm,
+    explain_below=0.75,  # also explain a verdict less sure than this
+    allow_continue=False,  # every judged reply is a final answer
+)
+```
+
+`explain_below` and `allow_continue` are the [`explain_below:`](https://docs.pipecat.ai/pipecat/evals/scenario-configuration#reasons-from-the-explainer) and [`allow_continue:`](https://docs.pipecat.ai/pipecat/evals/scenario-configuration#final-answers-with-allow_continue) keys of a `judge.eval:` block. The judge sets its classifier up before its first question, and the session closes it when the run ends.
+
+> [!NOTE]
+>
+> Passing an LLM service directly to `EvalJudge` (`EvalJudge(llm)` or
+> `EvalJudge(service=llm)`) is deprecated since 1.12.0 and will be removed in
+> 2.0.0. Use `EvalJudge(LLMClassifier(llm=llm), explainer=llm)` instead, which
+> is what the old form did.
+
+For a simulation, `persona_llm=` is the LLM that plays the caller. It runs inside the harness's own pipeline, so it can be any Pipecat `LLMService` that supports function calling, which the persona needs to hang up with its `end_call` tool. Passing it for a scripted scenario raises a `ValueError`:
+
+```python theme={null}
+session = EvalSession.from_scenario(
+    simulation,
+    "ws://localhost:7860/ws",
+    persona_llm=OpenAILLMService(
+        api_key=os.environ["OPENAI_API_KEY"],
+        settings=OpenAILLMService.Settings(model="gpt-4o-mini"),
+    ),
+    judge=EvalJudge(LLMClassifier(llm=llm), explainer=llm),
+)
+```
+
+Passing `judge=None` explicitly to the `EvalSimulationSession` constructor runs the conversation without a judge: measured metrics are still computed, and the run reports no verdict on the goal.
+
+The judge keeps the conversation it judges. A scripted session feeds it each user turn and agent reply, a simulation session each line and tool call as they happen, and asks it for a verdict with `evaluate()` for a reply, `evaluate_call()` for a function call's [`eval:`](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios#judging-a-call-with-eval), and `evaluate_run(criteria, success)` for a whole simulation. Code driving an `EvalJudge` by hand fills it with `add_user_message()`, `add_assistant_message()`, and `add_tool_call()` before asking, and calls `close()` when it's done, so the classifier releases what it holds open.
+
+A `JudgeVerdict` carries the `verdict`, its `reason`, the classifier's `raw_response`, a `confidence` from 0 to 1, the probability of the answer given, and the `probabilities` of each answer. Jev's confidence is calibrated; an LLM's is its own guess. `evaluate_run()` returns a `RunVerdicts` with the `goal`'s verdict and, under `turns`, a verdict per agent turn for each criterion.
+
+To judge a saved conversation again from Python, pass its messages to `EvalSimulationJudge(simulation).judge(messages)`, from `pipecat.evals.simulation_judge`. It takes an `EvalRubric` wherever it takes a simulation, so a call recorded by `EvalConversationObserver` can be judged the same way; see [Judging a production session](https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md#judging-a-production-session).
+
+### Custom audio services
+
+`from_scenario()` also takes `user_tts=` for the user's synthesized voice and `bot_stt=` for transcribing the agent's spoken audio, for either kind. `bot_stt` must be a `SegmentedSTTService`; any other STT raises a `ValueError` before the session connects. `user_tts` is a `CachingTTSService`, which wraps a `TTSService` and caches its audio on disk so repeated turns don't re-synthesize; give it a `cache_key` that identifies the voice configuration:
+
+```python theme={null}
+import os
+
+from pipecat.evals.session import EvalSession
+from pipecat.evals.tts import CachingTTSService
+from pipecat.services.cartesia.tts import CartesiaHttpTTSService
+from pipecat.services.fal.stt import FalSTTService
+
+user_tts = CachingTTSService(
+    CartesiaHttpTTSService(
+        api_key=os.environ["CARTESIA_API_KEY"],
+        settings=CartesiaHttpTTSService.Settings(
+            voice="71a7ad14-091c-4e8e-a314-022ece01c121"
+        ),
+        sample_rate=16000,
+    ),
+    cache_key="cartesia-71a7ad14-16000",
+)
+
+session = EvalSession.from_scenario(
+    scenario,
+    "ws://localhost:7860/ws",
+    user_tts=user_tts,
+    bot_stt=FalSTTService(api_key=os.environ["FAL_KEY"]),
+)
+```
+
+The wrapped services can be local models or HTTP-based; WebSocket-streaming services are rejected, since they need a running pipeline to manage their connection lifecycle. For the YAML-only route, the `factory:` escape hatch in the [Scenario Configuration](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#custom-services-with-factory) page reaches the same services without code.
+
+## Observing progress
+
+Every session emits an `on_progress` event as the conversation advances. A scripted session reports an `EvalScriptTurnProgress` as each turn and expectation resolves; a simulation session reports an `EvalSimulationProgress` for each line as it is spoken, with a `status` of `bot` or `user`, the `text`, and the persona's `turn` count so far, then one with a `status` of `ended` whose `text` says how the conversation ended:
+
+```python theme={null}
+from pipecat.evals.results import EvalSimulationProgress
+from pipecat.evals.session import EvalSession
+
+session = EvalSession.from_scenario(simulation, url)
+
+
+@session.event_handler("on_progress")
+async def on_progress(session, progress: EvalSimulationProgress):
+    if progress.status == "ended":
+        print(f"ended by {progress.text} after {progress.turn} turn(s)")
+    else:
+        print(f"{progress.status}: {progress.text}")
+```
+
+For a scripted session the record has `turn_index`, `status`, `event_name`, and `detail`:
+
+```python theme={null}
+from pipecat.evals.session import EvalSession
+
+session = EvalSession.from_scenario(scenario, url)
+
+
+@session.event_handler("on_progress")
+async def on_progress(session, progress):
+    print(f"turn {progress.turn_index} [{progress.status}] {progress.event_name} {progress.detail}")
+```
+
+> [!WARNING]
+>
+> The `on_progress` callback parameter is deprecated since 1.9.0 and will be
+> removed in 2.0.0. Use the `on_progress` event handler instead. It only ever
+> applied to scripted scenarios, so passing it for a simulation raises a
+> `ValueError`.
+
+## Orchestrating suites
+
+`EvalManifest` and `EvalSuite` are the library behind `pipecat eval suite`: the suite spawns each agent on its own port, runs its scenarios of either kind, each in its own process, and executes several runs concurrently:
+
+```python theme={null}
+import asyncio
+from pathlib import Path
+
+from pipecat.evals.scenario import EvalKind
+from pipecat.evals.session import EvalSessionParams
+from pipecat.evals.suite import EvalManifest, EvalSuite
+
+
+async def main():
+    manifest = EvalManifest.load("manifest.yaml")
+    suite = EvalSuite(manifest)
+
+    # Optionally narrow the runs, like the CLI's -p / -s / -k flags.
+    suite.filter(pattern="support", kind=EvalKind.SIMULATION)
+
+    @suite.event_handler("on_update")
+    async def on_update(suite, run):
+        print(run.label, run.scenario, run.kind, run.status)
+
+    await suite.run(Path("eval-runs/logs"), params=EvalSessionParams(use_cache=False))
+
+    for run in suite.runs:
+        verdict = run.error or ("passed" if run.result and run.result.passed else "failed")
+        print(f"{run.label} / {run.scenario} #{run.attempt}: {verdict}")
+
+
+asyncio.run(main())
+```
+
+Each run is mutated in place as it executes (`status`, `stopping`, `result`, `error`, `duration_ms`), so a live display can render directly from `suite.runs`. A run's `scenario` is its `<file>/<scenario>` name, and `suite.filter(scenario=...)` accepts that or either half of it. Its `bot` is the manifest entry's bot path, `name` the entry's `name:` if it has one, and `label` whichever of the two the display uses; `suite.filter(pattern=...)` matches either. `entry` is the entry's zero-based position in the manifest's `suite:` list. A run's `kind` is `script` or `simulation`, and its `result` is the matching result type. A simulation appears once per attempt: `attempts` is the manifest's `repeat`, or the simulation's own `runs`, and `sweep` says which. A sweep is a measurement, where a failure is data; a simulation's own runs are a requirement, where every attempt must pass.
+
+> [!WARNING]
+>
+> The `on_update` callback parameter to `suite.run()` is deprecated since 1.9.0
+> and will be removed in 2.0.0. Use the `on_update` event handler instead. So
+> are its `use_cache` and `default_timeout_ms` keyword arguments: pass
+> `params=EvalSessionParams(...)`.
+
+`EvalManifest.load()` accepts keyword overrides for every manifest value (`concurrency`, `base_port`, `spawn`, `scenarios_dir`, `repeat`, and so on), mirroring the CLI flags.
+
+## Migrating from 1.11
+
+The judge decides every verdict with a classifier since 1.12.0. A scenario's `judge:` block needs no change: an LLM named there classifies through an `LLMClassifier` and explains its own `no` verdicts, as before. An LLM judge now picks one of a fixed set of answers instead of answering a prose prompt, so a borderline reply can get a different verdict than it did, and a simulation is judged one agent turn per call instead of the whole run in one call, so it costs more calls. The old constructor keeps working until 2.0.0 and emits a `DeprecationWarning`:
+
+| Deprecated | Use instead |
+| - | - |
+| `EvalJudge(llm)`, `EvalJudge(service=llm)` | `EvalJudge(LLMClassifier(llm=llm), explainer=llm)` |
+
+## Migrating from 1.10
+
+A scenario file holds a list of scenarios since 1.11.0, so the loaders that returned one scenario per file, and the judge API that took a transcript, are deprecated. The old names keep working until 2.0.0 and emit a `DeprecationWarning`:
+
+| Deprecated | Use instead |
+| - | - |
+| `EvalScriptScenario.load()`, `EvalSimulationScenario.load()` | `EvalScenarioFile.load()` (in `pipecat.evals.scenario`), which holds every scenario in the file |
+| `load_scenario_file()` | `EvalScenarioFile.load()` |
+| `turns:` or `persona:` at a file's top level | A `scenarios:` list, each entry with its own `name:`; see [Scenario files](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#scenario-files) |
+| `EvalJudge.evaluate_run(transcript, criteria, success)` | Feed the judge with `add_user_message()`, `add_assistant_message()`, and `add_tool_call()`, then `evaluate_run(criteria, success)` |
+| `EvalSimulationDriver.transcript()` | No replacement: the judge keeps the conversation it judges |
+| A manifest entry's bare `runner_body: <file>` | `runner_body: { path: <file> }`; see [Entry options](https://docs.pipecat.ai/pipecat/evals/suites.md#entry-options) |
+
+## Migrating from 1.8
+
+Simulations arrived in 1.9.0 with a rename of the scripted API, so the two kinds sit side by side. `EvalSession` stays. It is now the base class of both kinds and the home of the `from_scenario()` that builds either, and it moved to `pipecat.evals.session`. Constructing `EvalSession(...)` directly is no longer supported; use the kind's own class. The old names keep working until 2.0.0 and emit a `DeprecationWarning`:
+
+| Deprecated | Use instead |
+| - | - |
+| `pipecat.evals.harness` | `pipecat.evals.session` and `pipecat.evals.script_session` |
+| `EvalScenario` | `EvalScriptScenario` (in `pipecat.evals.script`) |
+| `EvalTurn` | `EvalScriptTurn` |
+| `EvalResult` | `EvalScriptResult` (in `pipecat.evals.results`) |
+| `EvalTurnResult` | `EvalScriptTurnResult` |
+| `EvalTurnProgress` | `EvalScriptTurnProgress` |
+| `RTVIEvalSerializer` | `EvalSerializer` |
+| `on_progress=` / `on_update=` | The `on_progress` / `on_update` event handlers |
+| `bot_ready_timeout_s=`, `use_cache=`, and the other run knobs | `params=EvalSessionParams(...)`, see [Run parameters](#run-parameters) |
+
+`EvalSpeech` and `EvalTranscriber` are gone: pass `user_tts=` and `bot_stt=` as shown [above](#custom-audio-services). `SEND_CHUNK_MS` was removed with no replacement, since the harness now paces the user's audio through its own output transport.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

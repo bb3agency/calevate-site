@@ -1,0 +1,365 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# BaseClassifier
+
+> Reference for BaseClassifier, its YesNoQuestion, ChoiceQuestion and ScoreQuestion types, typed results, and ClassifierError.
+
+## Overview
+
+A classifier answers typed questions about some state. The state is plain text or structured data, such as a transcript with speaker labels or a screen snapshot. A question is a `YesNoQuestion`, a `ChoiceQuestion` among options, or a `ScoreQuestion` on a scale. Questions are asked by name, several about one state at once, and each gets a typed result with probabilities.
+
+A classifier is a plain object, not a frame processor. Whoever needs answers creates one, keeps it, and calls it. Nothing is added to a pipeline and no frames flow into it. Pipecat components that make small decisions take one as a `classifier` argument, such as [`VoicemailDetector`](https://docs.pipecat.ai/api-reference/server/extensions/voicemail), [`ClassifierUserTurnStrategies`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies#classifieruserturnstrategies), [`UIWorker`](https://docs.pipecat.ai/api-reference/server/workers/ui-worker), and the [eval judge](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#judging-with-a-classifier).
+
+For a walkthrough, see [Pipecat Classifiers](https://docs.pipecat.ai/pipecat/learn/classifiers.md).
+
+> [card] [JevClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/jev.md)
+>
+> Answers through Jev, TypeSafe's hosted classification model, with calibrated
+> probabilities.
+
+> [card] [ClefClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/clef.md)
+>
+> Answers through Cloudflare's Clef model on Workers AI.
+
+> [card] [GoogleDecisionsClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/google.md)
+>
+> Answers through Google's Decisions API, about images, audio and files too.
+
+> [card] [HumeAudioClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/hume-audio.md)
+>
+> Answers questions about a clip of audio through Hume's Audio Decisions API.
+
+> [card] [OpenAIDecisionsClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/openai-decisions.md)
+>
+> Answers through OpenAI's Decisions API.
+
+> [card] [ZoomDecisionsClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/zoom-decisions.md)
+>
+> Answers through Zoom's Decisions API, about images too.
+
+> [card] [LLMClassifier](https://docs.pipecat.ai/api-reference/server/classifiers/llm.md)
+>
+> Answers through any Pipecat LLM service that supports `run_inference()`.
+
+> [card] [PipecatToneClassifier](https://docs.pipecat.ai/api-reference/server/expressive/pipecat-tone.md#pipecattoneclassifier)
+>
+> Answers Pipecat Tone's own emotion, move, sarcasm and backchannel questions
+> on the CPU.
+
+> [card] [PipecatVoiceClassifier](https://docs.pipecat.ai/api-reference/server/expressive/pipecat-voice.md#pipecatvoiceclassifier)
+>
+> Answers Pipecat Voice Reader's own tone, sarcasm, laughter and speech rate
+> questions about a clip of audio on the CPU.
+
+```python theme={null}
+from pipecat.classifiers.base_classifier import (
+    BaseClassifier,
+    ChoiceQuestion,
+    ChoiceResult,
+    ClassifierAudio,
+    ClassifierError,
+    ClassifierFile,
+    ClassifierImage,
+    ScoreQuestion,
+    ScoreResult,
+    YesNoQuestion,
+    YesNoResult,
+)
+```
+
+## Questions
+
+Every field that describes something (`instructions`, `yes`, `no`, an option, a level) takes text, or structured data such as a dict holding the question in one field and what it refers to in others.
+
+### YesNoQuestion
+
+Whether the state meets a condition.
+
+**instructions** `str | dict[str, Any] | list[Any]` *required*
+
+What is being checked for, as a yes or no question.
+
+**yes** `str | dict[str, Any] | list[Any] | None` (default: None)
+
+What counts as a yes, when the question alone leaves it open.
+
+**no** `str | dict[str, Any] | list[Any] | None` (default: None)
+
+What counts as a no.
+
+### ChoiceQuestion
+
+Which of several options fits the state.
+
+**instructions** `str | dict[str, Any] | list[Any]` *required*
+
+What is being decided.
+
+**options** `dict[str, str | dict[str, Any] | list[Any] | None]` *required*
+
+The options to choose from, each mapped to a description of when it applies,
+or `None` when the option's name says enough.
+
+### ScoreQuestion
+
+Where the state falls on an ordered scale.
+
+**instructions** `str | dict[str, Any] | list[Any]` *required*
+
+What is being rated.
+
+**levels** `list[str | dict[str, Any] | list[Any]]` *required*
+
+The levels of the scale in order, lowest first, each described in a few words
+or as structured data. At least two.
+
+## Images
+
+A classifier that can see images takes them alongside the state, in the `inputs` argument of `ask()`, `yes_no()`, `choice()` and `score()`. Check `supports_images` to find out whether a classifier can: `ClefClassifier`, `GoogleDecisionsClassifier`, `JevClassifier`, `OpenAIDecisionsClassifier`, `ZoomDecisionsClassifier` and `LLMClassifier` can.
+
+### ClassifierImage
+
+An encoded image the questions can look at.
+
+**data** `bytes` *required*
+
+The encoded image: PNG, JPEG or WebP.
+
+**content\_type** `str` (default: read from data)
+
+The image's MIME type: `image/png`, `image/jpeg` or `image/webp`. Read from
+`data` when not given. A `ValueError` is raised if `data` is not one of these
+image types.
+
+`await ClassifierImage.from_frame(frame)` builds an image from an `ImageRawFrame`, such as a frame from the user's camera. Raw pixels are encoded as a JPEG, and a frame whose format is already a MIME type keeps its bytes.
+
+```python theme={null}
+image = await ClassifierImage.from_frame(frame)
+results = await classifier.yes_no(
+    "A frame from the user's camera.",
+    {"person": YesNoQuestion(instructions="Is there a person in the frame?")},
+    inputs=[image],
+)
+```
+
+## Audio
+
+A classifier that can hear takes clips of audio alongside the state, in the `inputs` argument of `ask()`, `yes_no()`, `choice()` and `score()`. Check `supports_audio` to find out whether a classifier can. Each classifier declares the clips it accepts with `min_audio_secs`, `max_audio_secs` and `audio_sample_rate`, and the length it answers best with, `preferred_audio_secs`. A clip outside the accepted length raises `ClassifierError`, and a clip is resampled to `audio_sample_rate` before the classifier gets it.
+
+### ClassifierAudio
+
+A clip of audio the questions can hear.
+
+**audio** `bytes` *required*
+
+The clip, as 16-bit mono PCM.
+
+**sample\_rate** `int` *required*
+
+The clip's sample rate in Hz.
+
+`duration_secs` returns how long the clip is, in seconds.
+
+```python theme={null}
+clip = ClassifierAudio(audio=pcm_bytes, sample_rate=16000)
+results = await classifier.yes_no(
+    "A caller on the phone.",
+    {"angry": YesNoQuestion(instructions="Does the caller sound angry?")},
+    inputs=[clip],
+)
+```
+
+## Files
+
+A classifier that takes files, such as a PDF or a video, accepts them alongside the state in `inputs`. Its `file_types` property lists the MIME types it takes, and a file of any other type raises `ClassifierError`. `GoogleDecisionsClassifier` takes PDFs, videos, images and audio; none of the other classifiers Pipecat includes takes files.
+
+### ClassifierFile
+
+An encoded file the questions can look at. One of `data` and `url` is required.
+
+**content\_type** `str` *required*
+
+The file's MIME type, such as `application/pdf` or `video/mp4`.
+
+**data** `bytes | None` (default: None)
+
+The file's bytes.
+
+**url** `str | None` (default: None)
+
+Where the file can be fetched from, for a classifier whose provider fetches
+files itself.
+
+A `ValueError` is raised if both or neither of `data` and `url` is given. `ClassifierFile.from_frame(frame)` builds a file from a `FileRawFrame`, such as a file the user sent, from its base64 data or its URL.
+
+## Results
+
+### YesNoResult
+
+The answer to a `YesNoQuestion`.
+
+| Field | Type | Description |
+| - | - | - |
+| `probability` | `float` | How likely the answer is yes, from 0 to 1. |
+| `is_yes` | `bool` | Whether yes is the likelier answer (`probability >= 0.5`). For more certainty, compare `probability` with your own threshold. |
+
+### ChoiceResult
+
+The answer to a `ChoiceQuestion`.
+
+| Field | Type | Description |
+| - | - | - |
+| `choice` | `str` | The option that fits best. |
+| `probabilities` | `dict[str, float]` | How likely each option is, keyed by option. |
+| `confidence` | `float` | How sure the classifier is of `choice`, 0 to 1. |
+
+### ScoreResult
+
+The answer to a `ScoreQuestion`.
+
+| Field | Type | Description |
+| - | - | - |
+| `score` | `float` | Where the state falls on the scale, from 0 (the first level) to one less than the number of levels. It is the probability-weighted position, so it can fall between two levels. |
+| `levels` | `list[ScoreLevel]` | How likely each level is, in the question's order. Each `ScoreLevel` has the `level` as the question gave it and its `probability`. |
+| `confidence` | `float` | How sure the classifier is of `score`, from 0 to 1. |
+
+`ScoreResult.probability(level)` returns the probability of one level, given as the question gave it, and raises `KeyError` if the scale has no such level:
+
+```python theme={null}
+result = (await classifier.score(transcript, {"mood": question}))["mood"]
+result.probability("angry")  # 0.12
+```
+
+### ClassifierError
+
+Raised when a classifier cannot answer: the backend failed or did not reply in time, its reply could not be turned into results, it was given an input of a kind it does not take (images it cannot see, audio it cannot hear, or a file of a type not in `file_types`), or a clip of audio whose length it does not accept. Every classifier answers or raises within a time bound of its own, so a caller waiting on one is never left hanging.
+
+## BaseClassifier
+
+The base class every classifier extends. It is a `BaseObject`, so it takes an optional `name` and supports event handlers.
+
+### Methods
+
+#### ask
+
+```python theme={null}
+async def ask(
+    state: str | dict[str, Any] | list[Any],
+    questions: Mapping[str, ClassifierQuestion],
+    *,
+    inputs: Sequence[ClassifierImage | ClassifierAudio | ClassifierFile] | None = None,
+    images: Sequence[ClassifierImage] | None = None,
+) -> dict[str, ClassifierResult]
+```
+
+Answers several questions about one state, in one call. `questions` can mix kinds. Returns one result per question, under the same names, each of the type its question calls for. `inputs` are the images, clips of audio and files that come with the state, of the kinds the classifier takes: [images](#images), [audio](#audio) and [files](#files). A classifier raises `ClassifierError` when given an input of a kind it does not take, or a clip whose length it does not accept.
+
+**images** `Sequence[ClassifierImage] | None` (default: None)
+
+Images the questions can look at.
+
+*Deprecated since 1.16.0, removed in 2.0.0.* Pass the images in `inputs`
+instead.
+
+#### yes\_no, choice, score
+
+```python theme={null}
+async def yes_no(state, questions: Mapping[str, YesNoQuestion], *, inputs=None, images=None) -> dict[str, YesNoResult]
+async def choice(state, questions: Mapping[str, ChoiceQuestion], *, inputs=None, images=None) -> dict[str, ChoiceResult]
+async def score(state, questions: Mapping[str, ScoreQuestion], *, inputs=None, images=None) -> dict[str, ScoreResult]
+```
+
+Typed versions of `ask()` for questions of one kind, taking the same `inputs` and `images`. They return results already typed, so no `isinstance` check is needed.
+
+All four raise `ClassifierError` when the answers could not be produced.
+
+#### setup
+
+```python theme={null}
+async def setup(task_manager: BaseTaskManager)
+```
+
+An owner that runs inside an agent calls this with its task manager before the first question. `JevClassifier`, `ClefClassifier`, `GoogleDecisionsClassifier`, `HumeAudioClassifier`, `OpenAIDecisionsClassifier`, and `ZoomDecisionsClassifier` also open their connection here, so the first question does not pay for it.
+
+#### cleanup
+
+```python theme={null}
+async def cleanup()
+```
+
+Releases the classifier's resources. Call it when you are done asking.
+
+### Properties
+
+| Property | Type | Description |
+| - | - | - |
+| `model` | `str \| None` | The model that answers, as named in the metrics. |
+| `supports_images` | `bool` | Whether questions can come with images. `False` unless the classifier says otherwise. |
+| `supports_audio` | `bool` | Whether questions can come with a clip of audio. `False` unless the classifier says otherwise. |
+| `min_audio_secs` | `float` | The shortest clip the classifier accepts, in seconds. `0.0` by default. |
+| `max_audio_secs` | `float \| None` | The longest clip the classifier accepts, in seconds, or `None` for no limit. |
+| `preferred_audio_secs` | `float` | How long a clip the classifier answers best, in seconds. `min_audio_secs` by default. |
+| `audio_sample_rate` | `int \| None` | The sample rate clips are resampled to, or `None` to keep their own. |
+| `file_types` | `frozenset[str]` | The MIME types of the files questions can come with. Empty by default. |
+
+### Event Handlers
+
+#### on\_metrics
+
+Called after every call with its metrics: a `ProcessingMetricsData` with the time the call took and, when the classifier knows it, an `LLMUsageMetricsData` with the tokens it used.
+
+```python theme={null}
+@classifier.event_handler("on_metrics")
+async def on_metrics(classifier, data: list[MetricsData]):
+    ...
+```
+
+A classifier cannot push frames. When its owner is a frame processor, the owner puts the data in a `MetricsFrame` so it reaches the pipeline's observers like any other metrics:
+
+```python theme={null}
+class MyProcessor(FrameProcessor):
+    def __init__(self, classifier: BaseClassifier):
+        super().__init__()
+        self._classifier = classifier
+        self._classifier.add_event_handler("on_metrics", self._on_classifier_metrics)
+
+    async def setup(self, setup: FrameProcessorSetup):
+        await super().setup(setup)
+        await self._classifier.setup(self.task_manager)
+
+    async def cleanup(self):
+        await super().cleanup()
+        await self._classifier.cleanup()
+
+    async def _on_classifier_metrics(self, classifier, data):
+        await self.push_frame(MetricsFrame(data=data))
+```
+
+## Writing a Classifier
+
+To back classifiers with another model or service, subclass `BaseClassifier` and implement `_ask()`. It receives the state, the questions and `inputs`, which holds only the kinds the classifier takes, and returns the results by name, plus the tokens the call used when that is known (or `None`). A classifier overrides `supports_images`, `supports_audio` or `file_types` to take those kinds. A classifier that hears also declares the clips it accepts, and the clips in `inputs` are of an accepted length at `audio_sample_rate`. Raise `ClassifierError` when the backend fails. The public methods, typing and metrics are handled by the base class.
+
+```python theme={null}
+from pipecat.classifiers.base_classifier import BaseClassifier, ClassifierError
+
+
+class MyClassifier(BaseClassifier):
+    async def _ask(self, state, questions, inputs=()):
+        results = {}
+        for name, question in questions.items():
+            results[name] = ...  # a YesNoResult, ChoiceResult or ScoreResult
+        return results, None
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

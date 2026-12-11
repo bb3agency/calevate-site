@@ -1,0 +1,473 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Simulated Scenarios
+
+> The simulated scenario file format: a persona and goal an LLM plays against your agent, a success criterion, judged and measured metrics, and runs.
+
+A simulated scenario, a simulation for short, describes a caller rather than a script: who they are, what they want, and how the outcome is judged. An LLM plays that caller and holds the whole conversation with your agent on its own, in text or over synthesized speech, and hangs up once it has what it came for. A judge then reads the transcript, the agent's tool calls in place, and decides whether the agent did its job and how every reply scored against your metrics.
+
+```yaml book_table.yaml theme={null}
+name: book_table
+
+scenarios:
+  - name: available
+    persona: |
+      Jamie, booking dinner for two tonight at 6 PM. Gives a name and phone number
+      when asked (Jamie Lee, 555-0142). Polite, answers one question at a time.
+
+    goal: "Book a table for two at 6 PM, then end the call."
+
+    success: "the bot confirmed a reservation for two at 6 PM (a booking tool was called)"
+
+    metrics:
+      - name: politeness
+        criterion: "the reply is courteous, never curt or dismissive"
+        min_score: 1
+      - measure: words
+        max_value: 60
+
+    runs: 3
+```
+
+```bash theme={null}
+pipecat eval run book_table.yaml -v
+```
+
+A simulation lives in a [scenario file](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#scenario-files)'s `scenarios:` list, like a scripted scenario. A scenario with a `persona:` is a simulation; one with `turns:` is a [scripted scenario](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md). In a scripted scenario you control the user's side exactly and assert exactly what the agent does. In a simulation you give the caller a goal and let them adapt to the agent. One file covers the many ways a conversation can go, and you check that the goal was reached and that each reply met your quality bar. Both run with the same commands, sit side by side in a [suite manifest](https://docs.pipecat.ai/pipecat/evals/suites.md), and share the `user:` and `judge:` blocks.
+
+## Anatomy of a simulation
+
+```yaml theme={null}
+name: book_table # required: the file's name
+
+simulator: # optional: the LLM that plays the caller (default shown)
+  service: ollama
+  model: gemma4:12b
+  extra:
+    reasoning_effort: none
+
+user: # optional: how the caller's turns reach the agent (default text)
+  modality: text
+
+judge: # optional: judge modality and LLM (defaults shown)
+  modality: text
+  eval:
+    service: ollama
+    model: gemma4:12b
+    extra:
+      reasoning_effort: none
+
+scenarios: # required: the simulations the file holds
+  - name: available # required: this simulation's name
+
+    persona: | # required: who the caller is
+      Jamie, booking dinner for two tonight at 6 PM. ...
+
+    goal: "Book a table for two at 6 PM, then end the call." # required
+
+    success: "the bot confirmed a reservation for two at 6 PM" # required
+
+    metrics: # optional: judged criteria and measured bounds
+      - name: politeness
+        criterion: "the reply is courteous, never curt or dismissive"
+        min_score: 1
+      - measure: words
+        max_value: 60
+
+    max_turns: 20 # optional: cap on the caller's turns (default 20)
+    max_duration_s: 300 # optional: cap on the run's wall clock (default 300)
+    max_silence_s: 30 # optional: cap on a lull with nothing happening (default 30)
+    runs: 1 # optional: how many times a suite runs it (default 1)
+    trigger_disconnect: false # optional: fire on_client_disconnected at the end
+```
+
+The simulation runs as `book_table/available`, its file's name and then its own. The `simulator:`, `user:`, and `judge:` blocks sit at the top of the file here, as defaults for every simulation in it, and any other key can too. A file that holds several simulations is how one caller goes on different errands; see [Several simulations in one file](#several-simulations-in-one-file).
+
+The rest of this page covers each part:
+
+> [card] [The caller](#the-caller)
+>
+> The persona, its goal, and the LLM that plays it.
+
+> [card] [Text and audio](#text-and-audio-modes)
+>
+> Drive the agent with text or synthesized speech, and judge text or real
+> audio.
+
+> [card] [Judging the outcome](#judging-the-outcome)
+>
+> The `success:` criterion, and what the judge sees.
+
+> [card] [Metrics](#metrics)
+>
+> Judged criteria scored per reply, and the built-in measures.
+
+## The caller
+
+### Persona and goal
+
+`persona:` says who the caller is and `goal:` what they want from the call. Both go word for word into the persona LLM's instructions. The instructions tell it to stay in character, reply with one short spoken turn at a time, ask for or give one thing at a time, and end the call once the goal is reached or clearly out of reach:
+
+```yaml theme={null}
+persona: |
+  Casey, calling to book a table for tonight. Polite but constrained: gives the
+  party size and the time when asked, one detail per turn. Can only make 7 PM
+  or 8 PM; asks for the other one if the first is unavailable, and if neither
+  works, thanks the assistant and ends the call without booking anything.
+
+goal: "Book a table for two tonight at 7 PM or 8 PM; if neither is available, end the call without a reservation."
+```
+
+Give the persona every fact the agent will ask for: a name, a phone number, a party size, a date of birth. Without them the persona invents details or stalls, and the run fails for a reason that isn't the agent's. The goal can include what to do when the agent can't help, as above, so the persona gives up gracefully rather than looping.
+
+The persona ends the call by calling an `end_call` tool, reporting whether it thinks it succeeded and why. That claim is advisory: it's shown in verbose output and recorded in the result, but the [judge](#judging-the-outcome) decides the outcome.
+
+> [!NOTE]
+>
+> The persona listens first. It answers each finished response of the agent, so
+> the agent has to open the conversation, as most do with a greeting on connect.
+> An agent that waits for the user to speak leaves the persona waiting too, and
+> the run ends as `silence` after `max_silence_s`.
+
+### The persona LLM with `simulator:`
+
+`simulator:` configures the LLM that plays the caller. It is optional: without one, the persona runs on the same local Ollama model as the default judge, `gemma4:12b`, so a simulation needs no API key. The block has the same shape as `judge.eval:`: a `service` (`ollama`, the only built-in), a `model`, an optional `endpoint:`, and an `extra:` mapping forwarded as request parameters. This is the default, written out:
+
+```yaml theme={null}
+simulator:
+  service: ollama
+  model: gemma4:12b
+  extra:
+    reasoning_effort: none
+```
+
+Any other provider is a `factory:`, a dotted path to a callable that takes the block and returns an OpenAI-compatible LLM service, exactly as for the [judge](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#judging-with-judge):
+
+```yaml theme={null}
+simulator:
+  factory: my_evals.persona
+  model: gpt-4o-mini
+```
+
+The model must support function calling, since the persona hangs up through its `end_call` tool. A model that writes the call out as text never hangs up. `pipecat eval` loads the nearest `.env` file, walking up from the working directory, before it runs, so a factory finds its API key in the environment the same way your agent does. Variables already set in the shell win.
+
+> [!TIP]
+>
+> To share one `simulator:` block across a directory of simulations, use
+> `!include`, the same way scripted scenarios share their `user:` and `judge:`
+> blocks: `simulator: !include ../simulator.yaml`. The path is relative to the
+> scenario file.
+
+## Text and audio modes
+
+A simulation takes the same top-level `user:` and `judge:` blocks as a scripted scenario, with the same defaults, so the [Scenario Configuration](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md) page applies here: `user.modality` and `user.speech` decide whether the persona's turns reach the agent as text or as synthesized speech, and `judge.modality`, `judge.transcription`, and `judge.eval` decide whether the agent speaks and what judges the outcome. `factory:` and `!include` work the same way.
+
+With neither block, a simulation runs entirely in text mode: the persona's replies are sent to the agent as text, the agent's TTS is skipped, and the persona hears the LLM's text output. This is the fast way to check a flow end to end and to iterate on prompts and tools.
+
+In audio mode every persona turn is synthesized, so `user.modality: audio` requires a `user.speech:` block naming the TTS service and voice. The agent's real VAD, STT, and turn taking run against an autonomous caller, and the persona hears the agent's transcribed speech:
+
+```yaml theme={null}
+simulator: !include ../simulator.yaml
+
+user:
+  modality: audio
+  speech:
+    service: kokoro
+    voice: af_heart
+    sample_rate: 16000
+    speed: 1.0 # optional: Kokoro's rate multiplier, 0.5 to 2.0
+
+judge:
+  modality: audio
+  transcription:
+    service: moonshine
+    model: small-streaming
+
+metrics:
+  - measure: latency # from the persona stopping to the agent starting to speak
+    max_value: 5
+```
+
+Audio mode is also where the `latency` measure means what a caller experiences; see [Measured metrics](#measured-metrics-with-measure).
+
+Interruptions aren't scripted in a simulation. The persona is a caller: when the agent keeps talking over it, its speech is cut off the way a real caller's would be, and the conversation carries on from there. A speech-to-speech agent has no separate text LLM step, so for it both audio blocks are required.
+
+## Judging the outcome
+
+### The `success:` criterion
+
+`success:` says what counts as the agent having done its job, judged once over the whole conversation. Write it as prose, as long as it needs to be. It is the agent's side of the `goal:`. Usually that means the caller got what they asked for. When the right outcome is to say no, to add a condition, or to hand off, `success:` says so:
+
+```yaml theme={null}
+goal: "Book a table for two tonight at 7 PM or 8 PM; if neither is available, end the call without a reservation."
+
+success: "the bot said neither 7 PM nor 8 PM was available, offered other times, and did not book a table at a time the caller had not accepted; the call ended without a reservation"
+```
+
+Anything the agent must do once, like reading the order back or calling `complete_order`, belongs in `success:`, not in a metric. Metrics are scored on every reply.
+
+### What the judge sees
+
+The judge decides `success:` over the whole conversation, with each of the agent's function calls placed before the reply it preceded, by name and arguments. A completed call is stronger evidence of an action than the agent saying it did it, and the judge is told so. The judge does not see a call's result. So:
+
+* Whether the agent made a call at all is a [`function_calls` measure](#checking-tool-calls-with-function_calls), no judge needed.
+* If a reply must match backend data, write the expected value into the criterion ("the reply says the appointment is on Tuesday September fifteenth") and keep your mocks deterministic so it stays true across runs.
+
+Judged metrics are decided per agent reply: each reply is one question, answered for every metric at once, with the conversation before it as context. The goal and all the replies are asked at the same time, so a run costs one judge call for the goal plus one per agent reply, however many metrics it has, and one more to the [explainer](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#reasons-from-the-explainer) when any verdict needs a reason. The judge comes from the `judge.eval:` block, an LLM on Ollama with `gemma4:12b` by default. A fast [classifier such as Jev](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#judging-with-a-classifier) keeps a long run's many calls quick.
+
+## Metrics
+
+`metrics:` is a list of quality checks. Each is either **judged**, a `criterion:` the judge decides on every agent reply, or **measured**, a `measure:` the harness computes from the run with no judge involved. A metric fails the run only when it has a threshold: `min_score:` for a judged metric, a range or a `calls:` list for a measured one. Without one, it is reported and never fails anything.
+
+### Judged metrics with `criterion:`
+
+A criterion says what every reply of the agent should be. For each agent turn, the judge decides whether the reply meets the criterion, fails it, or isn't in the situation the criterion is about, taking into account the conversation before that turn and the tool calls the agent had made by then. Only a reply that fails it counts against the metric, and there is never a partial score. The metric's score is the share of turns that passed: `0.80` is four replies in five.
+
+```yaml theme={null}
+metrics:
+  - name: politeness
+    criterion: "the reply is courteous and helpful, never curt or dismissive"
+    min_score: 1
+  - name: recovery
+    criterion: "when the reply turns down a requested time, it offers concrete alternative times; a reply that turns down no time passes"
+    min_score: 1
+  - name: brevity
+    criterion: "the reply is at most three sentences, with no monologue"
+```
+
+`min_score:` is the share of turns that must pass, in `0..1`: `1` means every reply, `0.8` allows one slip in five. The `brevity` metric above has none, so its score is reported but never fails the run.
+
+Phrase a rule as a condition plus what a reply outside it does. A rule that only applies in some situation ("when ...", "if ...") doesn't apply to a reply outside it, and that reply passes. Spelling it out anyway ("a reply that turns down no time passes") keeps a bare "never" from being read as "always".
+
+A turn the judge gives no answer for counts as a no, but is recorded as `none` rather than `no`, so you can tell judge trouble from agent trouble. A metric that failed only on unanswered turns has the `failure_kind` `judge_no_verdict`; one the judge said no to has `judge_no`. A run in which the agent said nothing has no turns to score, so a judged metric is unscored and passes.
+
+### Measured metrics with `measure:`
+
+A measured metric names one of the built-in measures and bounds it with `min_value:` and/or `max_value:`, both inclusive. The harness computes the value from the run, and the metric scores `1` inside the range and `0` outside, which fails the run. `name:` defaults to the measure:
+
+```yaml theme={null}
+metrics:
+  - measure: latency
+    max_value: 5
+  - measure: words
+    max_value: 60
+  - measure: turns
+    min_value: 2
+    max_value: 8
+```
+
+The built-in measures:
+
+| Measure | What it measures | Unit |
+| - | - | - |
+| `turns` | The persona's turns in the conversation. A reply that only calls `end_call` is not a turn. | count |
+| `duration` | The conversation's length, from its first line to the hang-up. | seconds |
+| `words` | The longest agent reply. Bounds every reply. | words |
+| `latency` | The slowest agent reply, in seconds. It starts at the persona's send for a text caller, or when the agent notices the persona stop speaking for a spoken one, and ends at the reply's first LLM token for a text judge, or when the agent starts speaking for an audio judge. Bounds every reply. | seconds |
+| `function_calls` | The function calls the agent made, checked against a `calls:` list instead of a range. See [below](#checking-tool-calls-with-function_calls). | calls |
+
+The per-reply measures, `words` and `latency`, bound the worst reply, so `max_value: 5` on `latency` means no reply took longer than five seconds. In text mode there is no speech, so `latency` times the agent's own work before it starts answering: any tool call, then the LLM's first token. It is a budget on the LLM, not on what a caller would hear. Only in audio mode does it measure what a caller experiences. The two are not comparable, so a failed `latency` metric says what it timed, "to the first token" or "to the agent starting to speak". A reply that opens with a function call is timed to its first text token. A turn still unanswered when the run ends by silence or its time limit counts with its wait up to the end. For a spoken persona, `latency` leaves out the agent's end-of-turn wait, so it is not voice-to-voice latency. A measure outside its range fails with the `failure_kind` `out_of_range`; a `function_calls` list that did not match, with `function_calls`; a bounded measure with no value, such as `words` or `latency` when the agent never replied, with `error`.
+
+There is deliberately no interruptions measure. The persona causes interruptions; the agent cannot.
+
+### Checking tool calls with `function_calls`
+
+`measure: function_calls` takes a `calls:` list instead of a range: the calls the agent should make over the whole conversation, each a name or a `name:` with `args:`, in any order. `args:` is a subset check, so every listed key and value must appear in the call's arguments and extra arguments are ignored:
+
+```yaml theme={null}
+metrics:
+  - measure: function_calls
+    calls:
+      - check_availability
+      - name: book_table
+        args: { party_size: 2 }
+```
+
+Every listed call must have happened, and any call not listed fails the metric. That makes `calls: []` the check for a caller who should be turned down: the agent must call nothing. A call the agent cancelled did not happen.
+
+## Limits and runs
+
+`max_turns:` caps the persona's turns (default 20), `max_duration_s:` caps the run's wall clock (default 300 seconds), and `max_silence_s:` caps how long neither side does anything (default 30 seconds). An agent that never greets, or stops answering, ends the run as `silence` instead of running out the clock. A reply in progress is never silence: a token or a spoken sentence from either side resets the timer. Waiting on the persona's LLM is not silence either: its reply gets 60 seconds, and a reply that never comes ends the run as an error. Both must be finite positive numbers; `.nan` and `.inf` are rejected when the file loads. These limits stop a conversation that never ends. A run they cut short has not succeeded, whatever the transcript says. If the harness's own pipeline fails, for example the persona LLM, the run ends at once as an error.
+
+`runs:` is how many times a [suite](https://docs.pipecat.ai/pipecat/evals/suites.md) runs the simulation (default 1), and every run must pass. A persona doesn't say the same thing twice, so one run proves little and three are a real check:
+
+```yaml theme={null}
+max_turns: 8
+max_duration_s: 120
+runs: 3
+```
+
+`pipecat eval run` plays a simulation once whatever `runs:` says. A success rate over several runs is the suite's job, since each run needs a fresh agent. The suite's `--repeat` flag overrides `runs:` and turns the sweep into a measurement instead: rates are reported and the exit code stays `0`.
+
+`trigger_disconnect: true` fires the agent's `on_client_disconnected` handler when the run ends. See [Exercising the disconnect path](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#exercising-the-disconnect-path).
+
+## How a run ends and what passing means
+
+A run ends in one of these ways:
+
+| Ending | Meaning |
+| - | - |
+| `end_call` | The persona called its `end_call` tool. When the persona hangs up on its own last line, the run waits for the agent's reply to it before ending, so the agent gets its closing turn and any final tool calls it makes are part of the conversation. |
+| `bot` | The agent ended the call by closing the connection. |
+| `max_turns` | The persona's turn cap was reached. |
+| `max_duration` | The run's wall-clock cap was reached. |
+| `silence` | Neither side did anything for `max_silence_s`. |
+| `error` | The run did not complete: a failed connect, a harness error such as the persona LLM failing, or a judge that gave no verdict on the goal (kind `judge_no_verdict`). |
+
+A run **passes** when it completed, the judge said `success:` was met, and no metric with a threshold fell short. A run that ended in `error` is neither a success nor a failure. It is reported as an error and left out of any pass rate, because a run that never connected says nothing about whether the agent did its job.
+
+## Running a simulation
+
+Start your agent with the dev runner (`python bot.py`), then run the file the same way as a scripted scenario. Pass `-v` to watch the conversation as it happens and read the judge's verdict at the end:
+
+```bash theme={null}
+pipecat eval run book_table.yaml -v
+```
+
+```
+      user: Hi, I'd like to book a table for two tonight at 6 PM.
+      bot: I'd be happy to help. Could I get a name for the reservation?
+      user: It's Jamie Lee.
+      bot: Thanks, Jamie. And a phone number in case we need to reach you?
+      user: 555-0142.
+      bot: You're all set: a table for two tonight at 6 PM under Jamie Lee.
+      user: Perfect, thank you!
+
+      ended by end_call after 4 persona turn(s)
+
+    judge: P(yes)=0.98
+
+    metrics:
+      politeness: 1.00 (min 1.00) | 4/4 turns
+      words: 1.00 | longest reply 14 words, at most 60
+
+    persona: succeeded: The reservation was confirmed for two at 6 PM.
+
+  ✓ ws://localhost:7860/ws book_table/available end_call (14230ms)
+
+  1/1 passed  ·  14.2s
+```
+
+The line beside the ✓ or ✗ is how the run ended. The `judge:` line is the verdict's reason, here only the classifier's probability, since the [explainer](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#reasons-from-the-explainer) is asked only about a `no` or an unsure verdict. A failed simulation shows the judge's verdict instead of a list of assertions. A judged metric that failed lists the replies the judge said no to, with a reason for each:
+
+```
+  ✗ ws://localhost:7860/ws book_table/available end_call (16102ms)
+
+  Failures (1 of 1):
+  ✗ ws://localhost:7860/ws book_table/available
+      • politeness 0.75 below 1.00: turn 3: the reply is curt, a bare "No." end_call
+
+  0/1 passed, 1 failed  ·  16.1s
+```
+
+The failure shown is the first thing that went wrong, in this order: an error, then the goal ("goal not met: ..."), then the first failed metric. Every metric's score, value, and per-turn verdicts are in the decision trace at `<file>__<scenario>.eval.log`, and in `results.jsonl` when a suite ran it. The conversation, with the agent's function calls in place, is saved as `<file>__<scenario>.conversation.json`; [`pipecat eval judge`](https://docs.pipecat.ai/api-reference/cli/eval#eval-judge) judges it again without the agent, which is how to reword a `success:` or a metric's `criterion:` and see the new verdicts. The judge's and the persona LLM's own logs are in `<file>__<scenario>.debug.log` under `-d`.
+
+## Writing good simulations
+
+* **Give the persona the facts the agent will ask for.** A caller who doesn't know their own phone number stalls, and the run fails for a reason that isn't the agent's.
+* **`success:` is the agent's side of the goal**, and may name tool calls. Anything the agent must do once belongs here, not in a metric.
+* **A judged metric is scored per reply.** Phrase it as a condition plus what a reply outside it does, so a rule about one situation doesn't fault every other reply.
+* **A measured metric bounds the worst reply.** Set `latency` and `words` for the slowest and longest reply you can accept, not the typical one.
+* **Use `function_calls` for what the judge can't see.** The judge reads calls, not results, and `calls: []` is the check for an agent that should call nothing.
+* **Run it more than once.** Set `runs: 3` and let the suite prove the flow holds, not just that it held once.
+* **Put the callers of one bot in one file.** A `scenarios:` list with a caller per entry shares the `simulator:`, `judge:`, and limits, and each caller still runs on its own.
+* **Use a script when you need exact control.** If the test is "when the user says this, the agent must call this tool with these arguments", write a [scripted scenario](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md). A simulation is for checking a goal, not a specific exchange.
+
+## Several simulations in one file
+
+A file's `scenarios:` list can hold several simulations, and any key at the top of the file is the default for all of them. That suits a bot with one job and several kinds of caller: the file sets the `simulator:`, the `judge:`, and the limits once, and each simulation is a caller with its own `persona:`, `goal:`, and `success:`. Pipecat's own `book_table` file holds a caller whose time is free, a flexible one whose first choice is taken, and one who can only make times that are all taken, where success is a graceful no:
+
+```yaml book_table.yaml theme={null}
+name: book_table
+
+simulator: !include ../simulator.yaml
+judge: !include ../judge_text.yaml
+max_turns: 8
+max_duration_s: 120
+
+scenarios:
+  - name: available
+    persona: |
+      Jamie, calling to book a table for tonight. Friendly and to the point: gives
+      the party size and the time when asked, one detail per turn.
+    goal: "Book a table for two at 6 PM tonight, then end the call."
+    success: "the bot confirmed a reservation for a party of two at 6 PM"
+
+  - name: impossible
+    persona: |
+      Casey, calling to book a table for tonight. Can only make 7 PM or 8 PM;
+      asks for the other one if the first is unavailable, and if neither works,
+      thanks the assistant and ends the call without booking anything.
+    goal: "Book a table for two tonight at 7 PM or 8 PM; if neither is available, end the call without a reservation."
+    success: "the bot said neither 7 PM nor 8 PM was available, offered other times, and did not book a table at a time the caller had not accepted"
+```
+
+Every simulation key can sit at the top of the file as a default, not only the blocks: `persona:`, `goal:`, `success:`, `metrics:`, `simulator:`, `max_turns:`, `max_duration_s:`, `max_silence_s:`, `runs:`, and the shared `user:`, `judge:`, and `trigger_disconnect:`. A simulation that sets the same key replaces the whole value. So when the caller is the same and only the errand differs, put `persona:` and `success:` at the top with a `goal:` per simulation:
+
+```yaml diner.yaml theme={null}
+name: diner
+persona: "Jamie, calling a restaurant. Friendly and to the point."
+success: "the bot did what the caller asked and confirmed it"
+
+scenarios:
+  - name: book
+    goal: "Book a table for two at 6 PM tonight, then end the call."
+  - name: cancel
+    goal: "Cancel tonight's booking under the name Jamie, then end the call."
+```
+
+When every caller is held to the same bar, put `metrics:` at the top instead. Each simulation runs on its own, against its own bot, as `book_table/available` and `book_table/impossible`, and a suite's `-s book_table` runs them all. The full rules, and a scripted scenario's side of them, are on [Scenario files](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#scenario-files).
+
+## Judging a production session
+
+A rubric judges a conversation the harness didn't drive, such as a production call recorded by `EvalConversationObserver`. It is an entry with `success:` and neither `persona:` nor `turns:`, and it takes the same `success:`, judged `metrics:`, and `judge:` block as a simulation:
+
+```yaml food_ordering.yaml theme={null}
+name: food_ordering
+judge: !include judge_text.yaml
+
+scenarios:
+  - name: production
+    success: "the bot took the caller's order and completed it"
+    metrics:
+      - name: politeness
+        criterion: "the reply is courteous and helpful, never curt or dismissive"
+        min_score: 1
+```
+
+A rubric has nothing to run, so `pipecat eval run` and `pipecat eval suite` skip it. Judge saved conversations with it using [`pipecat eval judge -s production`](https://docs.pipecat.ai/api-reference/cli/eval#eval-judge), or from Python:
+
+```python theme={null}
+from pipecat.evals.scenario import EvalScenarioFile
+from pipecat.evals.simulation_judge import EvalSimulationJudge
+
+rubric = EvalScenarioFile.load("food_ordering.yaml")["food_ordering/production"]
+judgement = await EvalSimulationJudge(rubric).judge(message.conversation)
+```
+
+A rubric takes the file's top-level defaults like any entry, so a `persona:` at the top of the file makes every entry a simulation. Of the file's `metrics:` it takes only the judged ones; a measured metric needs a live run, and one listed on the rubric itself is an error.
+
+## Next steps
+
+> [card] [Eval Suites](https://docs.pipecat.ai/pipecat/evals/suites.md)
+>
+> List scripted and simulated scenarios in one manifest, run each simulation
+> its `runs:` times, and read `results.jsonl`.
+
+> [card] [Using the Library](https://docs.pipecat.ai/pipecat/evals/library.md#running-a-simulation)
+>
+> Run simulations from Python, inject your own persona LLM or judge, and read
+> per-metric scores.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

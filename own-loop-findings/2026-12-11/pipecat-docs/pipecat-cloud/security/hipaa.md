@@ -1,0 +1,56 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Cloud HIPAA Compliance
+
+> Run HIPAA-compliant voice agents on Pipecat Cloud: Business Associate Agreements, PHI handling, and compliance controls.
+
+Pipecat Cloud provides HIPAA-compliant infrastructure for healthcare applications that need to process Protected Health Information (PHI).
+
+## Infrastructure Compliance
+
+Pipecat Cloud's infrastructure meets HIPAA controls for:
+
+* Data processing
+* Data transmission
+* Secure handling of PHI
+
+## Data Logging with HIPAA Controls
+
+When HIPAA controls are enabled for your account:
+
+**No application data is logged** - This includes conversation history and any PHI that may be contained in your application logs.
+
+**Rationale**: Pipecat follows the HIPAA "minimum necessary" rule by logging only what's essential to run the service, rather than storing your PHI data.
+
+**Alternative logging**: Configure an independent logging solution to route your application logs to your own secure log storage system.
+
+## Business Associate Agreement (BAA)
+
+Daily can sign a Business Associate Agreement covering:
+
+* Pipecat Cloud
+* Daily WebRTC infrastructure
+* Daily transcription services
+
+A single BAA covers all these services.
+
+## Getting Started
+
+Contact us at [help@daily.co](mailto:help@daily.co) to:
+
+* Enable HIPAA controls for your account
+* Sign a Business Associate Agreement
+* Learn more about HIPAA compliance features
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

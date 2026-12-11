@@ -1,0 +1,259 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Ultravox Realtime
+
+> UltravoxRealtimeLLMService provides real-time conversational AI with Ultravox Realtime, with agent and one-shot input modes.
+
+## Overview
+
+`UltravoxRealtimeLLMService` provides real-time conversational AI capabilities using Ultravox's Realtime API. It supports both text and audio modalities with voice transcription, streaming responses, and tool usage for creating interactive AI experiences.
+
+> [card] [Ultravox Realtime API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.ultravox.llm.html)
+>
+> Pipecat's API methods for Ultravox Realtime integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/realtime/realtime-ultravox.py)
+>
+> Complete Ultravox Realtime conversation example
+
+> [card] [Async Tool Example](https://github.com/pipecat-ai/pipecat/blob/main/examples/realtime/realtime-ultravox-async-tool.py)
+>
+> Ultravox with async function calling (cancel\_on\_interruption=False)
+
+> [card] [Ultravox Documentation](https://docs.ultravox.ai/overview)
+>
+> Official Ultravox API documentation
+
+> [card] [Ultravox Console](https://app.ultravox.ai/)
+>
+> Access Ultravox models and manage API keys
+
+## Installation
+
+To use Ultravox Realtime services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[ultravox]"
+```
+
+## Prerequisites
+
+### Ultravox Account Setup
+
+Before using Ultravox Realtime services, you need:
+
+1. **Ultravox Account**: Sign up at [Ultravox Console](https://app.ultravox.ai/)
+2. **API Key**: Generate an Ultravox API key from your account dashboard
+3. **Model Access**: Ensure access to Ultravox Realtime models
+4. **Usage Limits**: Configure appropriate usage limits and billing
+
+### Required Environment Variables
+
+* `ULTRAVOX_API_KEY`: Your Ultravox API key for authentication
+
+### Key Features
+
+* **Audio-Native Model**: Ultravox is an audio-native model for natural voice interactions
+* **Real-time Streaming**: Low-latency audio processing and streaming responses
+* **Multiple Input Modes**: Support for Agent, One-Shot, and Join URL input parameters
+* **Voice Transcription**: Built-in transcription with streaming output
+* **Function Calling**: Support for tool integration and API calling
+* **Configurable Duration**: Set maximum call duration limits
+
+## Configuration
+
+### UltravoxRealtimeLLMService
+
+**params** `AgentInputParams | OneShotInputParams | JoinUrlInputParams` *required*
+
+Configuration parameters for connecting to Ultravox. One of three input
+parameter types must be provided. See [Input Parameter
+Types](#input-parameter-types) below.
+
+**one\_shot\_selected\_tools** `ToolsSchema | List[FunctionSchema | DirectFunction]` (default: None)
+
+Tools to use with a one-shot call: a `ToolsSchema`, or a plain list of direct
+functions and/or `FunctionSchema` objects. May only be set when using
+`OneShotInputParams`.
+
+**settings** `UltravoxRealtimeLLMService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings) below.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `UltravoxRealtimeLLMService.Settings(...)`. These can be updated mid-conversation with `LLMUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `None` | Not used: set the model with `OneShotInputParams.model`. *(Inherited from base settings.)* |
+| `output_medium` | `str` | `None` | Output medium: `"voice"` for audio or `"text"` for text output. Applied only by a runtime update; set the initial medium with the input params' `output_medium`. |
+
+> [!NOTE]
+>
+> `NOT_GIVEN` and `None` values are omitted, letting the service use its own
+> defaults. Only parameters that are explicitly set are included.
+
+### Input Parameter Types
+
+Ultravox supports three different ways to create or join a call:
+
+#### AgentInputParams
+
+Use a pre-configured Ultravox Agent to handle calls consistently.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `api_key` | `str` | required | Ultravox API key for authentication. |
+| `agent_id` | `UUID` | required | The ID of the Ultravox agent. Create and edit agents in the [Ultravox Console](https://app.ultravox.ai/agents). |
+| `template_context` | `Dict[str, Any]` | `{}` | Context variables for agent template instantiation. |
+| `metadata` | `Dict[str, str]` | `{}` | Metadata to attach to the call. |
+| `output_medium` | `Literal["text", "voice"]` | `None` | Initial output medium. `None` uses the agent's default. |
+| `max_duration` | `timedelta` | `None` | Maximum call duration (10s to 1h). `None` uses the agent's default. |
+| `extra` | `Dict[str, Any]` | `{}` | Extra parameters for the [agent call creation request](https://docs.ultravox.ai/api-reference/agents/agents-calls-post). |
+
+#### OneShotInputParams
+
+Create a one-off call with inline configuration.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `api_key` | `str` | required | Ultravox API key for authentication. |
+| `system_prompt` | `str` | `None` | System prompt to guide the model's behavior. |
+| `temperature` | `float` | `0.0` | Sampling temperature for response generation (0.0-1.0). |
+| `model` | `str` | `None` | Model identifier to use (e.g., `"ultravox-v0.7"`). `None` lets Ultravox pick its current default model. |
+| `voice` | `UUID` | `None` | Voice identifier for speech generation. |
+| `metadata` | `Dict[str, str]` | `{}` | Metadata to attach to the call. |
+| `output_medium` | `Literal["text", "voice"]` | `None` | Initial output medium. `None` uses Ultravox's default. |
+| `max_duration` | `timedelta` | `1 hour` | Maximum call duration (10s to 1h). |
+| `extra` | `Dict[str, Any]` | `{}` | Extra parameters for the [call creation request](https://docs.ultravox.ai/api-reference/calls/calls-post). |
+
+#### JoinUrlInputParams
+
+Join an existing Ultravox call using a join URL.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `join_url` | `str` | required | The join URL for the existing Ultravox Realtime call. |
+
+## Usage
+
+### Basic Setup with Agent
+
+```python theme={null}
+import os
+import uuid
+from pipecat.services.ultravox.llm import UltravoxRealtimeLLMService, AgentInputParams
+
+llm = UltravoxRealtimeLLMService(
+    params=AgentInputParams(
+        api_key=os.getenv("ULTRAVOX_API_KEY"),
+        agent_id=uuid.UUID("your-agent-id-here"),
+    ),
+)
+```
+
+### One-Shot Call
+
+```python theme={null}
+from pipecat.services.ultravox.llm import UltravoxRealtimeLLMService, OneShotInputParams
+
+llm = UltravoxRealtimeLLMService(
+    params=OneShotInputParams(
+        api_key=os.getenv("ULTRAVOX_API_KEY"),
+        system_prompt="You are a helpful assistant.",
+        temperature=0.3,
+        model="ultravox-v0.7",
+    ),
+)
+```
+
+### One-Shot with Tools
+
+```python theme={null}
+from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
+from pipecat.services.llm_service import FunctionCallParams
+from pipecat.services.ultravox.llm import UltravoxRealtimeLLMService, OneShotInputParams
+
+async def get_weather(params: FunctionCallParams):
+    location = params.arguments.get("location", "unknown")
+    await params.result_callback({"temperature": 72, "condition": "sunny", "location": location})
+
+weather_function = FunctionSchema(
+    name="get_weather",
+    description="Get the current weather for a location",
+    properties={"location": {"type": "string", "description": "City name"}},
+    required=["location"],
+    handler=get_weather,
+)
+
+llm = UltravoxRealtimeLLMService(
+    params=OneShotInputParams(
+        api_key=os.getenv("ULTRAVOX_API_KEY"),
+        system_prompt="You are a helpful assistant that can check the weather.",
+    ),
+    one_shot_selected_tools=[weather_function],
+)
+```
+
+### Join Existing Call
+
+```python theme={null}
+from pipecat.services.ultravox.llm import UltravoxRealtimeLLMService, JoinUrlInputParams
+
+llm = UltravoxRealtimeLLMService(
+    params=JoinUrlInputParams(
+        join_url="wss://your-ultravox-join-url",
+    ),
+)
+```
+
+### Switching Output Medium at Runtime
+
+```python theme={null}
+from pipecat.frames.frames import LLMUpdateSettingsFrame
+from pipecat.services.ultravox.llm import UltravoxRealtimeLLMService
+
+# Switch to text-only output
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=UltravoxRealtimeLLMService.Settings(
+            output_medium="text",
+        )
+    )
+)
+
+# Switch back to voice output
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=UltravoxRealtimeLLMService.Settings(
+            output_medium="voice",
+        )
+    )
+)
+```
+
+## Notes
+
+* **Connection failure**: A connection that fails leaves the service unable to do its job rather than cancelling the pipeline outright. What happens next follows the pipeline's [`processor_unusable_policy`](https://docs.pipecat.ai/pipecat/fundamentals/error-handling#deciding-what-the-pipeline-does); pass `ProcessorUnusablePolicy.CANCEL` to keep the pipeline stopping on it.
+* **Audio-native model**: Ultravox processes audio directly rather than relying on a separate STT step. Voice transcriptions are provided for reference but may not always align with the model's understanding of user input.
+* **Server-side context management**: Ultravox handles conversation context server-side. The LLM context in Pipecat is only used for passing function call results back to the service.
+* **Audio sample rate**: The service uses a 48kHz sample rate. Input audio at different sample rates is automatically resampled.
+* **Output medium**: The service supports both `"voice"` and `"text"` output modes, switchable at runtime using `LLMUpdateSettingsFrame`.
+* **Call duration limits**: When using `AgentInputParams` or `OneShotInputParams`, you can set a maximum call duration between 10 seconds and 1 hour.
+* **Tools with agents**: When using `AgentInputParams`, tools are configured on the agent itself. Use `one_shot_selected_tools` only with `OneShotInputParams`.
+* **Async tool support**: Functions registered with `cancel_on_interruption=False` are supported. When an async function is invoked, Ultravox ships a placeholder `client_tool_result` immediately to unfreeze the conversation (since Ultravox's API freezes between tool invocation and result). The actual result is injected as user-side text once the tool completes. Intermediate results (`is_final=False`) are injected as user-side text too.
+* **No user turn frames**: The service emits no `UserStartedSpeakingFrame` or `UserStoppedSpeakingFrame`, so processors that depend on them (RTVI user speech events, `UserIdleController`, user mute strategies) don't activate unless you add a `vad_analyzer` to `LLMUserAggregatorParams`.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

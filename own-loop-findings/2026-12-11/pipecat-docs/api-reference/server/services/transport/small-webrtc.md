@@ -1,0 +1,283 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Small WebRTC Transport
+
+> SmallWebRTCTransport makes serverless peer-to-peer WebRTC connections between a client and your Pipecat bot, no provider needed.
+
+## Overview
+
+`SmallWebRTCTransport` enables peer-to-peer ("serverless") WebRTC connections between clients and your Pipecat application. It implements bidirectional audio, video and data channels using WebRTC for real-time communication. This transport is open source and self-contained, with no dependencies on any other infrastructure.
+
+> [!TIP]
+>
+> For detailed notes on how to decide between using the SmallWebRTCTransport or
+> other WebRTC transports like the DailyTransport, see [this
+> post](https://www.daily.co/blog/you-dont-need-a-webrtc-server-for-your-voice-agents/).
+
+> [card] [SmallWebRTC Transport API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.transports.smallwebrtc.transport.html)
+>
+> Transport methods and configuration options
+
+> [card] [SmallWebRTC Connection API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.transports.smallwebrtc.connection.html)
+>
+> Connection management and signaling methods
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat-examples/tree/main/p2p-webrtc/pipecat-cloud)
+>
+> Complete peer-to-peer voice agent example
+
+> [card] [WebRTC Documentation](https://webrtc.org/getting-started/overview)
+>
+> Official WebRTC protocol documentation
+
+## Installation
+
+To use SmallWebRTCTransport, install the required dependencies:
+
+```bash theme={null}
+# For audio-only pipelines
+uv add "pipecat-ai[webrtc]"
+
+# For pipelines with video support
+uv add "pipecat-ai[webrtc-video]"
+```
+
+> [!NOTE]
+>
+> The `webrtc` extra installs `aiortc` and `opencv-python-headless`. The
+> `webrtc-video` extra installs the same packages. Use it for video pipelines:
+> OpenCV will be removed from the `webrtc` extra in 2.0.0, and receiving non-RGB
+> video without it raises `ImportError`.
+
+## Prerequisites
+
+### WebRTC Application Setup
+
+Before using SmallWebRTCTransport, you need:
+
+1. **Signaling Server**: Implement WebRTC offer/answer exchange (required)
+2. **Client Implementation**: Set up WebRTC client for browser or application use
+3. **ICE Configuration**: Configure STUN/TURN servers for NAT traversal (optional for local networks) — see [ICE Servers Configuration](#ice-servers-configuration)
+4. **Development Runner**: Use Pipecat's development runner for quick setup (recommended)
+
+> [!TIP]
+>
+> No API keys are required since this is a peer-to-peer transport
+> implementation. For production deployments across different networks, you may
+> need to configure STUN/TURN servers for NAT traversal.
+
+### Configuration Options
+
+* **Development Runner**: Automatic server infrastructure and web interface (recommended)
+* **Manual Implementation**: Custom signaling server for advanced use cases
+* **ICE Servers**: STUN/TURN configuration for network traversal
+* **Media Configuration**: Audio/video parameters and format handling
+
+### Key Features
+
+* **Serverless Architecture**: Direct peer-to-peer connections with no intermediate servers
+* **Production Ready**: Heavily tested and used in Pipecat examples
+* **Bidirectional Media**: Full-duplex audio and video streaming
+* **Data Channels**: Application messaging and signaling support
+* **Development Tools**: Built-in development runner with web interface
+
+## Configuration
+
+### SmallWebRTCTransport
+
+**webrtc\_connection** `SmallWebRTCConnection` *required*
+
+The underlying WebRTC connection handler that manages signaling and peer
+connections.
+
+**params** `TransportParams` *required*
+
+Transport configuration parameters for audio, video, and VAD settings.
+
+**input\_name** `str` (default: None)
+
+Optional name for the input transport processor.
+
+**output\_name** `str` (default: None)
+
+Optional name for the output transport processor.
+
+## Usage
+
+SmallWebRTCTransport requires both a signaling server for WebRTC handshake and your Pipecat bot implementation. The easiest approach is using Pipecat's development runner which handles all server infrastructure automatically.
+
+See the [complete examples](https://github.com/pipecat-ai/pipecat-examples/tree/main/p2p-webrtc) for full implementations including:
+
+* Development runner setup with automatic web interface
+* Manual signaling server implementation
+* WebRTC client integration
+* ICE server configuration for production deployment
+
+## Event Handlers
+
+SmallWebRTCTransport provides event handlers for client connection lifecycle and application messaging. Register handlers using the `@event_handler` decorator on the transport instance.
+
+### Events Summary
+
+| Event | Description |
+| - | - |
+| `on_client_connected` | Client WebRTC connection established |
+| `on_client_disconnected` | Client WebRTC connection closed |
+| `on_app_message` | App message received from client |
+
+### Connection Lifecycle
+
+#### on\_client\_connected
+
+Fired when a client establishes a WebRTC peer connection.
+
+```python theme={null}
+@transport.event_handler("on_client_connected")
+async def on_client_connected(transport, webrtc_connection):
+    print("Client connected")
+```
+
+**Parameters:**
+
+| Parameter | Type | Description |
+| - | - | - |
+| `transport` | `SmallWebRTCTransport` | The transport instance |
+| `webrtc_connection` | `SmallWebRTCConnection` | The WebRTC connection object |
+
+#### on\_client\_disconnected
+
+Fired when a client's WebRTC peer connection is closed. It doesn't fire when the bot closes the connection itself.
+
+```python theme={null}
+@transport.event_handler("on_client_disconnected")
+async def on_client_disconnected(transport, webrtc_connection):
+    print("Client disconnected")
+```
+
+**Parameters:**
+
+| Parameter | Type | Description |
+| - | - | - |
+| `transport` | `SmallWebRTCTransport` | The transport instance |
+| `webrtc_connection` | `SmallWebRTCConnection` | The WebRTC connection object |
+
+### Messaging
+
+#### on\_app\_message
+
+Fired when an application message is received from a client through the WebRTC data channel.
+
+```python theme={null}
+@transport.event_handler("on_app_message")
+async def on_app_message(transport, message, sender):
+    print(f"Message from {sender}: {message}")
+```
+
+**Parameters:**
+
+| Parameter | Type | Description |
+| - | - | - |
+| `transport` | `SmallWebRTCTransport` | The transport instance |
+| `message` | `Any` | The message, parsed from JSON |
+| `sender` | `str` | The sender's peer connection ID |
+
+## ICE Servers Configuration
+
+WebRTC uses ICE (Interactive Connectivity Establishment) to find the best network path between two peers. ICE relies on two types of helper servers:
+
+* **STUN** (Session Traversal Utilities for NAT) — Helps a client discover its public IP address and port when it's behind a NAT device. WebRTC uses this information to attempt a direct peer-to-peer connection.
+* **TURN** (Traversal Using Relays around NAT) — A relay fallback used when a direct connection isn't possible due to strict NATs or firewalls. All media traffic is routed through the TURN server in this case.
+
+ICE servers are **optional for local network development** but become important as soon as peers are on different networks.
+
+### When do you need ICE servers?
+
+| Scenario | STUN needed | TURN needed |
+| - | - | - |
+| Both peers on the same local network | No | No |
+| Peers on different networks (Linux) | Yes | Usually not |
+| Peers on different networks (macOS / strict NAT) | Yes | Yes |
+| Docker on macOS (no `--network=host`) | Yes | Yes |
+| Production deployment | Yes | Recommended |
+
+### Server-side configuration
+
+Pass ICE servers when creating `SmallWebRTCConnection`. You can provide simple URL strings or full `IceServer` objects (an alias for aiortc's `RTCIceServer`), but not a mix of both, which raises `TypeError`:
+
+```python theme={null}
+from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection, IceServer
+
+webrtc_connection = SmallWebRTCConnection(
+    ice_servers=[
+        IceServer(urls=["stun:stun.l.google.com:19302"]),
+        IceServer(
+            urls=["turn:your-turn-server.example.com:3478"],
+            username="your-username",
+            credential="your-password",
+        ),
+    ]
+)
+```
+
+### Using ICE servers with the development runner
+
+If you start your bot with the [development runner](https://docs.pipecat.ai/api-reference/server/utilities/runner/guide.md) (`from pipecat.runner.run import main`), the runner builds the `SmallWebRTCConnection` for you. Name the servers when you start the bot instead of passing `ice_servers` from your `bot()` function:
+
+```bash theme={null}
+python bot.py -t webrtc \
+  --ice-servers stun:stun.l.google.com:19302 \
+  '{"urls": "turn:turn.example.com:3478", "username": "user", "credential": "pass"}'
+```
+
+Each entry is a bare STUN or TURN URL, or a JSON object with `urls` and, for a TURN server that needs them, `username` and `credential`. The same values can come from the `PIPECAT_ICE_SERVERS` environment variable, which takes them comma-separated or as a JSON array.
+
+The runner uses these for its own candidate gathering and hands them to the client in the `/start` response, so both ends of the connection use the same servers. They take precedence over the `enableDefaultIceServers` flag in the client's `/start` request, which gives the client Google's public STUN server and nothing else. The bot's own connection uses only the servers the runner was started with: without them, the bot gathers host candidates only.
+
+> [!NOTE]
+>
+> In production, WebRTC applications must run over HTTPS. Browsers block WebRTC
+> access to microphone and camera on insecure origins.
+
+## Advanced Configuration
+
+### PIPECAT\_SCTP\_MAX\_CHUNK\_SIZE
+
+Controls the maximum SCTP DATA-chunk payload size (in bytes) used by aiortc's data channel. The default is `1100`.
+
+```bash theme={null}
+PIPECAT_SCTP_MAX_CHUNK_SIZE=1100
+```
+
+> [!NOTE]
+>
+> This is a process-global setting: all SmallWebRTC connections in the same
+> process share the same value. It is read once, when
+> `pipecat.transports.smallwebrtc.connection` is first imported, so set it
+> before that import.
+
+**When to lower it**
+
+Lower this value if the data channel silently stalls on your network. Each chunk carries roughly 105 bytes of SCTP + DTLS + UDP + IP overhead, so the default of 1100 produces \~1205-byte datagrams, which fit any path with MTU ≥ 1210. On a path with a smaller MTU the kernel drops larger datagrams with `EMSGSIZE`, aiortc retransmits at the same size, and the channel stalls indefinitely.
+
+**When to raise it**
+
+Only raise it if you are on a controlled LAN with MTU 1500 and are sending large data-channel messages where extra fragmentation matters. Values above about 1175 exceed the 1280-byte MTU common on IPv6 paths, Tailscale overlays, and many consumer VPNs.
+
+## Additional Resources
+
+* [Events Overview](https://docs.pipecat.ai/api-reference/server/events/overview.md) - Overview of all events in Pipecat
+* [Pipecat Development Runner's Transport Utilities](https://docs.pipecat.ai/api-reference/server/utilities/runner/transport-utils.md)
+* [Client SDK Integration](https://docs.pipecat.ai/api-reference/client/js/transports/small-webrtc.md)
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

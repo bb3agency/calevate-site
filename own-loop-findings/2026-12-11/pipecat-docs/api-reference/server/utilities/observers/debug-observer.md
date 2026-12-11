@@ -1,0 +1,118 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Debug Log Observer
+
+> DebugLogObserver logs every frame flowing through a Pipecat pipeline with configurable filtering by frame type.
+
+The `DebugLogObserver` provides detailed logging of frame activity in your Pipecat pipeline, with full visibility into frame content and flexible filtering options.
+
+## Features
+
+* Log all frame types and their content
+* Filter by specific frame types
+* Filter by source or destination components
+* Automatic formatting of frame fields
+* Special handling for complex data structures
+
+## Usage
+
+### Log All Frames
+
+Log all frames passing through the pipeline:
+
+```python theme={null}
+from pipecat.observers.loggers.debug_log_observer import DebugLogObserver
+from pipecat.pipeline.worker import PipelineWorker
+
+worker = PipelineWorker(
+    pipeline,
+    observers=[DebugLogObserver()],
+)
+```
+
+### Filter by Frame Types
+
+Log only specific frame types:
+
+```python theme={null}
+from pipecat.frames.frames import TranscriptionFrame, InterimTranscriptionFrame
+from pipecat.observers.loggers.debug_log_observer import DebugLogObserver
+
+worker = PipelineWorker(
+    pipeline,
+    observers=[
+        DebugLogObserver(frame_types=(
+            TranscriptionFrame,
+            InterimTranscriptionFrame
+        ))
+    ],
+)
+```
+
+### Advanced Source/Destination Filtering
+
+Filter frames based on their type and source/destination:
+
+```python theme={null}
+from pipecat.frames.frames import InterruptionFrame, UserStartedSpeakingFrame, LLMTextFrame
+from pipecat.observers.loggers.debug_log_observer import DebugLogObserver, FrameEndpoint
+from pipecat.transports.base_output import BaseOutputTransport
+from pipecat.services.stt_service import STTService
+
+worker = PipelineWorker(
+    pipeline,
+    observers=[
+        DebugLogObserver(frame_types={
+            # Only log InterruptionFrame when source is BaseOutputTransport
+            InterruptionFrame: (BaseOutputTransport, FrameEndpoint.SOURCE),
+
+            # Only log UserStartedSpeakingFrame when destination is STTService
+            UserStartedSpeakingFrame: (STTService, FrameEndpoint.DESTINATION),
+
+            # Log LLMTextFrame regardless of source or destination
+            LLMTextFrame: None
+        })
+    ],
+)
+```
+
+## Log Output Format
+
+The observer logs each frame with its complete details:
+
+```
+[Source] → [Destination]: [FrameType] [field1: value1, field2: value2, ...] at [timestamp]s
+```
+
+For example:
+
+```
+OpenAILLMService#0 → DailyTransport#0: LLMTextFrame text: 'Hello, how can I help you today?' at 1.24s
+```
+
+## Configuration Options
+
+| Parameter | Type | Description |
+| - | - | - |
+| `frame_types` | `tuple[type[Frame], ...] \| dict[type[Frame], tuple[type, FrameEndpoint] \| None] \| None` | Frame types to log, with optional source/destination filtering. `None` (the default) logs all frames |
+| `exclude_fields` | `set[str] \| None` | Field names to exclude from logging (defaults to binary fields) |
+
+## FrameEndpoint Enum
+
+The `FrameEndpoint` enum is used for source/destination filtering:
+
+* `FrameEndpoint.SOURCE`: Filter by source component
+* `FrameEndpoint.DESTINATION`: Filter by destination component
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

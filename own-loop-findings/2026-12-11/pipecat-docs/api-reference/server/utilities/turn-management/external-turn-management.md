@@ -1,0 +1,248 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# External Turn Management
+
+> Handle turn detection externally using UserTurnProcessor or external services
+
+## Overview
+
+In some scenarios, turn detection happens externally, either through a dedicated processor or an external service. Pipecat provides `ExternalUserTurnStrategies`, a [user turn strategy](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md) that defers turn handling to these external sources.
+
+External turn management might be needed when:
+
+* **Multiple context aggregators**: Parallel pipelines with multiple LLMs need a single, shared source of turn events
+* **External services with turn detection**: Services like [Deepgram Flux](https://docs.pipecat.ai/api-reference/server/services/stt/deepgram.md) or [Speechmatics](https://docs.pipecat.ai/api-reference/server/services/stt/speechmatics.md) provide their own turn detection
+
+In both cases, `ExternalUserTurnStrategies` on the context aggregators is what defers turn handling to the external source. A service with built-in turn detection asks for them itself; a `UserTurnProcessor` pipeline configures them explicitly.
+
+## External Services
+
+Some speech-to-text services provide built-in turn detection. These services do not push the turn frames themselves. They propose each turn boundary with a `ProposedUserStartedSpeakingFrame` or `ProposedUserStoppedSpeakingFrame`, and `ExternalUserTurnStrategies` resolves the proposal into the real `UserStartedSpeakingFrame` or `UserStoppedSpeakingFrame` and broadcasts the interruption.
+
+That means the strategies, not the service, own barge-in. Most services expose this as a `should_interrupt` constructor argument and pass it straight through to the strategies they recommend, so `should_interrupt=False` is the usual way to stop the bot being interrupted. Only reach for `ExternalUserTurnStrategies(enable_interruptions=False)` if you are pinning the strategies yourself.
+
+You do not normally need to configure anything: a turn-detecting service recommends `ExternalUserTurnStrategies` on its own. To add strategies to the service's, such as `FilterIncompleteUserTurnStrategies`, set `stop_merge_mode=MergeMode.EXTEND` on [`UserTurnStrategiesParams`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies#userturnstrategiesparams). Pass `ExternalUserTurnStrategies` explicitly only when you want to override the recommendation:
+
+```python theme={null}
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
+
+# Configure aggregator to use external turn strategies
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(
+        user_turn_strategies=ExternalUserTurnStrategies()
+    ),
+)
+```
+
+> [!NOTE]
+>
+> When the STT service is driving turn detection, a VAD on the user aggregator
+> (`vad_analyzer=SileroVADAnalyzer()` in `LLMUserAggregatorParams`) is optional.
+> It's not needed for core turn management, but including one enables useful STT
+> metrics. Drop it if you don't care about those metrics.
+
+## Realtime (Speech-to-Speech) Services
+
+Realtime (speech-to-speech) LLM services (OpenAI Realtime, Azure Realtime, Grok/xAI Realtime, Inworld, Gemini Live, AWS Nova Sonic, and Ultravox) consume user audio directly and manage their own conversation flow. `LLMContextAggregatorPair` switches to realtime mode on its own when one of these services starts, so it needs no configuration. Its `realtime_service_mode` argument overrides that: `False` keeps the cascade behavior, and `True` turns realtime mode on for a third-party realtime service that doesn't announce itself.
+
+Realtime mode adapts the pair's behavior in three ways:
+
+1. **Context writes are decoupled from `UserStoppedSpeakingFrame`.** Instead, the assistant response start triggers the user message write. This keeps the context correct even when the realtime service provides no turn frames and local turn detection (VAD) is disabled.
+2. **`UserStoppedSpeakingFrame` can fire without waiting for transcripts.** When local turn detection drives the conversation, this frame triggers the assistant response — letting it fire earlier reduces latency. The pair flips `wait_for_transcript=False` on the [stop strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md#stop-strategies) that support it.
+3. **Appended messages go straight to the realtime service.** An `LLMMessagesAppendFrame` queued ahead of the user aggregator, such as an RTVI `send-text` message, passes through it to the realtime service. Services that support it take the messages into their session as the frame passes, so the model has them straight away. The assistant aggregator then adds them to the context and decides when the model answers them, waiting for the bot and the user to stop talking.
+
+Separately from realtime mode, services that propose turn boundaries from server-side VAD (OpenAI Realtime, Azure Realtime, Grok, Inworld) replace the default turn strategies with `ExternalUserTurnStrategies`, which resolve those proposals into `UserStartedSpeakingFrame` / `UserStoppedSpeakingFrame` and drive `on_user_turn_started` / `on_user_turn_stopped`. Services that propose nothing, either because they never do (Gemini Live, Nova Sonic, Ultravox) or because server-side turn detection was disabled at runtime (e.g. OpenAI Realtime with `turn_detection=False`), keep the defaults so locally-driven turn detection (e.g. local VAD) can fire the events. Passing custom `user_turn_strategies` opts out of this swap, unless `UserTurnStrategiesParams` extends a list.
+
+> [!NOTE]
+>
+> In realtime mode, subscribe to
+> [`on_user_turn_message_added`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/turn-events#on_user_turn_message_added)
+> to receive the finalized user message. `on_user_turn_stopped` still fires but
+> its `UserTurnStoppedMessage.content` is `None`, since the message isn't
+> finalized until the assistant response starts.
+
+## UserTurnProcessor
+
+`UserTurnProcessor` is a frame processor for managing user turn lifecycle when you need a single source of turn events shared across multiple context aggregators. It emits `UserStartedSpeakingFrame` and `UserStoppedSpeakingFrame` frames and handles interruptions.
+
+> [!NOTE]
+>
+> `UserTurnProcessor` only manages user turn start and end events. It does not
+> handle transcription aggregation, that remains the responsibility of the
+> context aggregators.
+
+### Constructor Parameters
+
+**user\_turn\_strategies** `UserTurnStrategies` (default: UserTurnStrategies())
+
+Configured strategies for starting and stopping user turns. See [User Turn
+Strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md)
+for available options.
+
+**user\_turn\_strategies\_params** `UserTurnStrategiesParams | None` (default: None)
+
+How the strategies decide. `None` uses `UserTurnStrategiesParams()`. See
+[`UserTurnStrategiesParams`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies#userturnstrategiesparams).
+
+**user\_turn\_stop\_timeout** `float` (default: 5.0)
+
+Seconds of inactivity after which an active user turn stops. The timer runs
+while the user isn't speaking and resets on each VAD event and transcript. It
+waits while a stop strategy has a decision of its own scheduled.
+
+**user\_idle\_timeout** `float` (default: 0)
+
+Timeout in seconds for detecting user idle state. The processor will emit an
+`on_user_turn_idle` event when the user has been idle (not speaking) for this
+duration after the bot finishes speaking. Set to `0` to disable idle
+detection. The timer doesn't run while background work is in progress. See
+[Detecting Idle Users](https://docs.pipecat.ai/pipecat/fundamentals/detecting-user-idle.md) for details.
+
+**user\_waiting\_timeout** `float` (default: 0)
+
+Timeout in seconds for detecting a waiting user: how long the conversation
+stays quiet, with background work in progress, before the processor emits an
+`on_user_waiting` event. Set to `0` to disable. See [Detecting Idle
+Users](https://docs.pipecat.ai/pipecat/fundamentals/detecting-user-idle.md) for details.
+
+**user\_waiting\_timeout** `float` (default: 0)
+
+Seconds of quiet, while background work is in progress (such as an
+asynchronous function call), before the processor emits an `on_user_waiting`
+event. Set to `0` to disable waiting detection.
+
+### Event Handlers
+
+`UserTurnProcessor` provides event handlers for turn lifecycle events:
+
+```python theme={null}
+@user_turn_processor.event_handler("on_user_turn_started")
+async def on_user_turn_started(processor, strategy):
+    # Called when a user turn starts
+    pass
+
+@user_turn_processor.event_handler("on_user_turn_inference_triggered")
+async def on_user_turn_inference_triggered(processor, strategy):
+    # Called when there is enough signal to start LLM inference
+    pass
+
+@user_turn_processor.event_handler("on_user_turn_stopped")
+async def on_user_turn_stopped(processor, strategy):
+    # Called when a user turn stops
+    pass
+
+@user_turn_processor.event_handler("on_user_turn_resumed")
+async def on_user_turn_resumed(processor, params):
+    # Called when the user starts speaking again in an open turn.
+    # params.inference_triggered says whether the turn's inference had started.
+    pass
+
+@user_turn_processor.event_handler("on_user_turn_stop_timeout")
+async def on_user_turn_stop_timeout(processor):
+    # Called when a user turn stops after user_turn_stop_timeout of inactivity
+    pass
+
+@user_turn_processor.event_handler("on_user_waiting")
+async def on_user_waiting(processor):
+    # Called when the user has waited quietly on background work for
+    # user_waiting_timeout
+    pass
+```
+
+### Usage with Parallel Pipelines
+
+When using parallel pipelines with multiple context aggregators, place `UserTurnProcessor` before the parallel pipeline and configure each context aggregator with `ExternalUserTurnStrategies`. `UserTurnProcessor` has no VAD of its own, so put a `VADProcessor` ahead of it to supply the speech events its strategies need:
+
+```python theme={null}
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.pipeline.parallel_pipeline import ParallelPipeline
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.processors.audio.vad_processor import VADProcessor
+from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
+from pipecat.turns.user_turn_processor import UserTurnProcessor
+from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies, UserTurnStrategies
+
+vad_processor = VADProcessor(vad_analyzer=SileroVADAnalyzer())
+
+# Create the external user turn processor with your preferred strategies
+user_turn_processor = UserTurnProcessor(
+    user_turn_strategies=UserTurnStrategies(
+        stop=[
+            TurnAnalyzerUserTurnStopStrategy(
+                turn_analyzer=LocalSmartTurnAnalyzerV3()
+            )
+        ]
+    ),
+)
+
+# Create contexts for each LLM
+openai_context = LLMContext(openai_messages)
+groq_context = LLMContext(groq_messages)
+
+# Configure aggregators to use external turn strategies
+openai_context_aggregator = LLMContextAggregatorPair(
+    openai_context,
+    user_params=LLMUserAggregatorParams(
+        user_turn_strategies=ExternalUserTurnStrategies()
+    ),
+)
+groq_context_aggregator = LLMContextAggregatorPair(
+    groq_context,
+    user_params=LLMUserAggregatorParams(
+        user_turn_strategies=ExternalUserTurnStrategies()
+    ),
+)
+
+# Build the pipeline with UserTurnProcessor before the parallel branches
+pipeline = Pipeline(
+    [
+        transport.input(),
+        stt,
+        vad_processor,
+        user_turn_processor,  # Handles turn management for all branches
+        ParallelPipeline(
+            [
+                openai_context_aggregator.user(),
+                openai_llm,
+                transport.output(),
+                openai_context_aggregator.assistant(),
+            ],
+            [
+                groq_context_aggregator.user(),
+                groq_llm,
+                groq_context_aggregator.assistant(),
+            ],
+        ),
+    ]
+)
+```
+
+## Related
+
+* [User Turn Strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md) - Configure turn detection strategies
+* [Parallel Pipeline](https://docs.pipecat.ai/api-reference/server/pipeline/parallel-pipeline.md) - Run multiple pipeline branches concurrently
+* [Turn Events](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/turn-events.md) - Handle turn lifecycle events
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

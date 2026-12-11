@@ -1,0 +1,158 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Speechify Text-to-Speech
+
+> HTTP-based TTS with SpeechifyHttpTTSService: word-level timestamps via Server-Sent Events using the simba-3.5 model.
+
+## Overview
+
+`SpeechifyHttpTTSService` streams PCM audio and word-level speech marks over Server-Sent Events from Speechify's `/v1/audio/stream/with-timestamps` endpoint. Audio and timestamps arrive together, enabling word-by-word conversation context attribution and accurate interruption handling.
+
+Requests pin Speechify's API version to `2026-09-30` rather than using the workspace default, ensuring consistent behavior across accounts.
+
+> [card] [Speechify API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.speechify.tts.html)
+>
+> Pipecat's API methods for Speechify TTS integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-speechify-http.py)
+>
+> Complete example with Deepgram STT and OpenAI LLM
+
+> [card] [Update Settings Example](https://github.com/pipecat-ai/pipecat/blob/main/examples/update-settings/tts/tts-speechify-http.py)
+>
+> Changing voice mid-conversation with TTSUpdateSettingsFrame
+
+## Installation
+
+```bash theme={null}
+uv add "pipecat-ai[speechify]"
+```
+
+## Prerequisites
+
+Before using `SpeechifyHttpTTSService`, you need:
+
+1. **Speechify Account**: Sign up for API access
+2. **API Key**: Obtain an API key for authentication
+3. **Voice Selection**: Choose from available Speechify voice models
+
+### Required Environment Variables
+
+* `SPEECHIFY_API_KEY`: Your Speechify API key for authentication
+* `SPEECHIFY_VOICE_ID` (optional): Default voice identifier to use
+
+## Configuration
+
+**api\_key** `str` *required*
+
+Speechify API key for authentication.
+
+**aiohttp\_session** `aiohttp.ClientSession` *required*
+
+An aiohttp session for HTTP requests. You must create and manage this
+yourself.
+
+**base\_url** `str` (default: [https://api.speechify.ai](https://api.speechify.ai))
+
+Base URL for the Speechify API.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate. Must be one of: 8000, 16000, 22050, 24000, 44100, 48000. If the
+requested rate is not supported, the service synthesizes at 24000 Hz and the
+output transport will resample.
+
+**settings** `SpeechifyHttpTTSService.Settings` (default: None)
+
+Runtime-configurable settings. See [SpeechifyHttpTTSService
+Settings](#speechifyhttpttsservice-settings) below.
+
+**text\_aggregation\_mode** `TextAggregationMode` (default: None)
+
+How to aggregate incoming text before synthesis. Controls whether text is
+buffered into sentences or sent immediately.
+
+### SpeechifyHttpTTSService Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `SpeechifyHttpTTSService.Settings(...)`. These can be updated mid-conversation with `TTSUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `voice` | `str` | `geffen_32` | Voice identifier (e.g., `geffen_32`, `beatrice_32`). |
+| `model` | `str` | `simba-3.5` | Model identifier. `simba-3.5` covers 48 languages, English included. |
+| `language` | `Language \| str` | `None` | Language for synthesis. Supported: DE, EN, ES, FR, IT, PT. *(Inherited.)* |
+| `loudness_normalization` | `bool \| None` | `None` | Whether to normalize audio loudness to a standard level. Adds latency. |
+| `text_normalization` | `bool \| None` | `None` | Whether to spell out numbers, dates, and similar tokens before synthesis. Adds latency. |
+| `safety_identifier` | `str \| None` | `None` | Stable, opaque end-user identifier (1 to 64 characters of letters, digits, and `. _ - : \| + / =`) so Speechify can rate-limit or block one user instead of the whole workspace. Use a keyed hash of an internal user id, never personal data such as an email address, which Speechify rejects. |
+| `pronunciations` | `list[dict] \| None` | `None` | How specific words should be spoken, up to 200 entries. Each entry has the `text` to match and exactly one of `ipa` (phones from the request language's set, for a single word) or `alias` (replacement text), plus an optional `case_sensitive`. Applied on `simba-3.5` in the languages Speechify lists under `pronunciation_languages` in `GET /v1/audio/models`, English included; other models or languages return `pronunciations_unsupported`. If this doesn't give the results you want, try `replace_text` rules through the `text_transforms` parameter, which Pipecat applies before the text reaches the provider. |
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+import aiohttp
+from pipecat.services.speechify.tts import SpeechifyHttpTTSService
+
+async with aiohttp.ClientSession() as session:
+    tts = SpeechifyHttpTTSService(
+        api_key=os.getenv("SPEECHIFY_API_KEY"),
+        aiohttp_session=session,
+        settings=SpeechifyHttpTTSService.Settings(
+            voice="geffen_32",
+            model="simba-3.5",
+        ),
+    )
+```
+
+### Multilingual Setup
+
+For languages other than English, set `language` on the default `simba-3.5` model:
+
+```python theme={null}
+from pipecat.transcriptions.language import Language
+
+tts = SpeechifyHttpTTSService(
+    api_key=os.getenv("SPEECHIFY_API_KEY"),
+    aiohttp_session=session,
+    settings=SpeechifyHttpTTSService.Settings(
+        voice="your_voice_id",
+        language=Language.ES,
+    ),
+)
+```
+
+### Changing Voice Mid-Conversation
+
+```python theme={null}
+from pipecat.frames.frames import TTSUpdateSettingsFrame
+
+# Update to a different voice during the conversation
+await worker.queue_frame(
+    TTSUpdateSettingsFrame(
+        delta=SpeechifyHttpTTSService.Settings(voice="beatrice_32")
+    )
+)
+```
+
+## Notes
+
+* **Speech marks requirement**: Word-level timestamps are only produced by the streaming-native `simba-3.x` models, such as `simba-3.5`. The legacy `simba-english` and `simba-multilingual` models are retired at the pinned API version (`2026-09-30`) and return a `model_retired` error.
+* **Sample rate validation**: If the requested sample rate is not one of the supported values (8000, 16000, 22050, 24000, 44100, 48000 Hz), the service synthesizes at 24000 Hz by default and logs a warning. The output transport will handle any necessary resampling.
+* **Supported languages**: The service supports German (DE), English (EN), Spanish (ES), French (FR), Italian (IT), and Portuguese (PT). Languages outside this set fall back to their BCP-47 tag value with a warning.
+* **HTTP-based service**: Unlike WebSocket-based TTS services, `SpeechifyHttpTTSService` processes each synthesis request over HTTP with Server-Sent Events streaming. The service handles interruptions by tracking word-level timestamps.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

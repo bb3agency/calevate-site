@@ -1,0 +1,107 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# FunctionFilter
+
+> FunctionFilter filters frames in a Pipecat pipeline using a custom filter function for flexible frame control.
+
+## Overview
+
+`FunctionFilter` is a flexible processor that uses a custom async function to determine which frames to pass through. This allows for complex, dynamic filtering logic beyond simple type checking.
+
+## Constructor Parameters
+
+**filter** `Callable[[Frame], Awaitable[bool]]` *required*
+
+Async function that examines each frame and returns True to allow it or False
+to filter it out
+
+**direction** `FrameDirection | None` (default: FrameDirection.DOWNSTREAM)
+
+Which direction of frames to filter (DOWNSTREAM or UPSTREAM). `None` filters
+frames in both directions.
+
+**filter\_system\_frames** `bool` (default: False)
+
+Whether system frames go through the filter function. Lifecycle frames
+(`StartFrame`, `EndFrame`, `CancelFrame`) always pass through.
+
+## Functionality
+
+When a frame passes through the processor:
+
+1. Lifecycle frames are always passed through, and so are other system frames unless `filter_system_frames` is `True`
+2. Frames moving in a different direction than specified are always passed through
+3. Other frames are passed to the filter function
+4. If the filter function returns True, the frame is passed through
+
+## Output Frames
+
+The processor conditionally passes through frames based on:
+
+* Frame type (lifecycle frames always pass, and system frames pass unless `filter_system_frames` is `True`)
+* Frame direction (only filters in the specified direction)
+* Result of the custom filter function
+
+## Usage Example
+
+```python theme={null}
+from pipecat.frames.frames import TextFrame, Frame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.filters.function_filter import FunctionFilter
+from pipecat.processors.frame_processor import FrameDirection
+
+# Create filter that only allows TextFrames with more than 10 characters
+async def long_text_filter(frame: Frame) -> bool:
+    if isinstance(frame, TextFrame):
+        return len(frame.text) > 10
+    return False
+
+# Apply filter to downstream frames only
+text_length_filter = FunctionFilter(
+    filter=long_text_filter,
+    direction=FrameDirection.DOWNSTREAM
+)
+
+# Add to pipeline
+pipeline = Pipeline([
+    source,
+    text_length_filter,  # Filters out short text frames
+    destination
+])
+```
+
+## Frame Flow
+
+```mermaid theme={null}
+graph TD
+    A[Input Frames] --> B[FunctionFilter]
+    B --> C{System/End Frame?}
+    C -->|Yes| F[Output Frame]
+    C -->|No| D{Correct Direction?}
+    D -->|No| F
+    D -->|Yes| E{Filter Function}
+    E -->|Returns True| F
+    E -->|Returns False| G[Dropped]
+```
+
+## Notes
+
+* Provides maximum flexibility for complex filtering logic
+* Can incorporate dynamic conditions that change at runtime
+* Only filters frames moving in the specified direction
+* Always passes through system frames for proper pipeline operation
+* Can be used to create sophisticated content-based filters
+* Supports async filter functions for complex processing
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

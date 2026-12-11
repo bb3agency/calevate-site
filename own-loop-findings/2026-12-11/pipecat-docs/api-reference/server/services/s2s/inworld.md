@@ -1,0 +1,373 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Inworld Realtime
+
+> InworldRealtimeLLMService provides real-time multimodal conversation using Inworld's Realtime API for voice agents.
+
+## Overview
+
+`InworldRealtimeLLMService` provides real-time, multimodal conversation capabilities using Inworld's Realtime API. It operates as a cascade STT/LLM/TTS pipeline under the hood with built-in semantic voice activity detection (VAD) for turn management, offering low-latency speech-to-speech interactions with integrated LLM processing and function calling.
+
+Speech synthesis defaults to **Realtime TTS-2** (`inworld-tts-2`). Realtime TTS-1.5-Max (`inworld-tts-1.5-max`) and Realtime TTS-1.5-Mini (`inworld-tts-1.5-mini`) remain available via the `tts_model` parameter.
+
+> [card] [Inworld Realtime API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.inworld.realtime.llm.html)
+>
+> Pipecat's API methods for Inworld Realtime integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/realtime/realtime-inworld.py)
+>
+> Complete Inworld Realtime conversation example
+
+> [card] [Inworld Realtime Documentation](https://docs.inworld.ai/api-reference/realtimeAPI/realtime/realtime-websocket)
+>
+> Official Inworld Realtime API documentation
+
+> [card] [Inworld Console](https://studio.inworld.ai/)
+>
+> Access Inworld models and manage API keys
+
+## Installation
+
+To use Inworld Realtime services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[inworld]"
+```
+
+## Prerequisites
+
+### Inworld Account Setup
+
+Before using Inworld Realtime services, you need:
+
+1. **Inworld Account**: Sign up at [Inworld Studio](https://studio.inworld.ai/)
+2. **API Key**: Generate an Inworld API key from your account dashboard
+3. **Model Access**: Ensure access to Inworld Realtime models
+4. **Usage Limits**: Configure appropriate usage limits and billing
+
+### Required Environment Variables
+
+* `INWORLD_API_KEY`: Your Inworld API key for authentication
+
+### Key Features
+
+* **Real-time Speech-to-Speech**: Direct audio processing with low latency
+* **Cascade Pipeline**: Integrated STT → LLM → TTS processing
+* **Semantic VAD**: Advanced semantic voice activity detection for natural turn-taking
+* **Multilingual Support**: Support for multiple languages via STT model selection
+* **Function Calling**: Seamless support for external functions and tool integration
+* **Multiple Voice Options**: Various voice personalities available
+* **WebSocket Support**: Real-time bidirectional audio streaming
+* **Streaming Transcription**: Real-time user speech transcription
+
+## Configuration
+
+### InworldRealtimeLLMService
+
+**api\_key** `str` *required*
+
+Inworld API key for authentication.
+
+**llm\_model** `str` (default: openai/gpt-4.1-mini)
+
+LLM model to use (e.g. "openai/gpt-4.1-mini"). Can be any supported model or
+an [Inworld Router](https://docs.inworld.ai/router/introduction). Shorthand
+for `session_properties.model`.
+
+**voice** `str` (default: Clive)
+
+Voice ID for TTS output (e.g. "Sarah", "Clive"). Shorthand for
+`session_properties.audio.output.voice`.
+
+**tts\_model** `str` (default: inworld-tts-2)
+
+TTS model to use. Defaults to Realtime TTS-2 (`inworld-tts-2`). Other options:
+Realtime TTS-1.5-Max (`inworld-tts-1.5-max`), Realtime TTS-1.5-Mini
+(`inworld-tts-1.5-mini`). Shorthand for
+`session_properties.audio.output.model`.
+
+**stt\_model** `str` (default: inworld/inworld-stt-1)
+
+STT model for input transcription (e.g. "inworld/inworld-stt-1"). Defaults to
+`"inworld/inworld-stt-1"`; pass `stt_model=` to override. Shorthand for
+`session_properties.audio.input.transcription.model`.
+
+**base\_url** `str` (default: wss\://api.inworld.ai/api/v1/realtime/session)
+
+WebSocket base URL for the Inworld Realtime API. Override for custom
+deployments.
+
+**auth\_type** `Literal['basic', 'bearer']` (default: basic)
+
+Authentication type. `"basic"` for server-side API key auth, `"bearer"` for
+client-side JWT auth.
+
+**settings** `InworldRealtimeLLMService.Settings` (default: None)
+
+Runtime-configurable settings. See [Settings](#settings) below.
+
+**start\_audio\_paused** `bool` (default: False)
+
+Whether to start with audio input paused.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `InworldRealtimeLLMService.Settings(...)`. `model`, `system_instruction`, and `session_properties` can be updated mid-conversation with `LLMUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"openai/gpt-4.1-mini"` | Model identifier. *(Inherited from base settings.)* |
+| `system_instruction` | `str` | `None` | System instruction/prompt. *(Inherited from base settings.)* |
+| `temperature` | `float` | `None` | Temperature for response generation. *(Inherited from base settings.)* |
+| `session_properties` | `SessionProperties` | `SessionProperties(...)` | Session-level configuration (voice, audio config, tools, etc.). Pipecat's default uses semantic VAD turn detection, `inworld/inworld-stt-1` transcription, `inworld-tts-2` with voice `Clive`, and PCM audio at the pipeline's sample rates. |
+
+> [!NOTE]
+>
+> `NOT_GIVEN` and `None` values are omitted, letting the service use its own
+> defaults. Only parameters that are explicitly set are included.
+
+### SessionProperties
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `None` | LLM model to use (e.g. "openai/gpt-4.1-mini"). |
+| `instructions` | `str` | `None` | System instructions for the assistant. |
+| `temperature` | `float` | `None` | Temperature for response generation. |
+| `output_modalities` | `list[Literal["text", "audio"]]` | `None` | Output modalities for the assistant. `None` requests both text and audio. |
+| `audio` | `AudioConfiguration` | `None` | Configuration for input and output audio formats. |
+| `tools` | `ToolsSchema \| list[FunctionSchema \| DirectFunction] \| list[InworldTool] \| None` | `None` | Available custom function tools. |
+| `max_output_tokens` | `int \| Literal["inf"]` | `None` | Ceiling on the tokens a response may contain, from 1 to 4096, or `"inf"` for the model's own limit. |
+| `tool_choice` | `Literal["none", "auto", "required"] \| dict` | `None` | How the model picks a tool: `"none"`, `"auto"`, `"required"`, or an object naming a specific function or MCP server. |
+| `truncation` | `Literal["auto", "disabled"] \| dict` | `None` | How the conversation is trimmed to fit the context window: `"auto"`, `"disabled"`, or an object pinning a retention ratio. |
+| `text_generation_config` | `TextGenerationConfig` | `None` | LLM generation parameters, including reasoning controls. See [TextGenerationConfig](#textgenerationconfig). |
+
+### TextGenerationConfig
+
+The `text_generation_config` field in `SessionProperties` accepts a `TextGenerationConfig`:
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `reasoning` | `ReasoningConfig` | `None` | Reasoning controls. |
+| `temperature` | `float` | `None` | Sampling temperature. |
+| `top_p` | `float` | `None` | Nucleus sampling probability. |
+| `max_new_tokens` | `int` | `None` | Maximum tokens the model generates per response. |
+| `frequency_penalty` | `float` | `None` | Frequency penalty. |
+| `presence_penalty` | `float` | `None` | Presence penalty. |
+
+**ReasoningConfig** (`text_generation_config.reasoning`):
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `effort` | `Literal["NONE", "MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH"]` | `None` | How much reasoning the model does. Inworld applies `"MEDIUM"` when a reasoning object is present without an effort. |
+| `max_tokens` | `int` | `None` | Ceiling on reasoning tokens. |
+| `exclude` | `bool` | `None` | Whether reasoning tokens are generated but left out of the response text. |
+
+### AudioConfiguration
+
+The `audio` field in `SessionProperties` accepts an `AudioConfiguration` with `input` and `output` sub-configurations:
+
+**AudioInput** (`audio.input`):
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `format` | `AudioFormat` | `None` | Input audio format. Supports `PCMAudioFormat` (configurable rate), `PCMUAudioFormat` (8kHz), or `PCMAAudioFormat` (8kHz). |
+| `transcription` | `InputTranscription` | `None` | Configuration for input audio transcription. `InputTranscription` takes `model` (STT model), `language` (BCP-47 code such as `"en"`; auto-detected when omitted), and `prompts` (`list[str]` of expected words or phrases, such as names or domain vocabulary). |
+| `turn_detection` | `TurnDetection` | `None` | Turn detection configuration. Supports `"semantic_vad"` and `"server_vad"` types. `None` puts the service in manual turn mode, with turns driven by the pipeline. |
+| `noise_reduction` | `NoiseReduction` | `None` | Noise reduction for input audio, disabled when omitted. `NoiseReduction(type=...)` takes `"near_field"` (headsets and handsets) or `"far_field"` (speakerphones and rooms). |
+
+**AudioOutput** (`audio.output`):
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `format` | `AudioFormat` | `None` | Output audio format. Same format options as input. |
+| `model` | `str` | `None` | TTS model to use (e.g. "inworld-tts-2"). |
+| `voice` | `str` | `None` | Voice ID (e.g. "Sarah", "Clive"). |
+| `speed` | `float` | `None` | Speaking rate, from 0.25 to 1.5. |
+
+Inworld PCM audio supports sample rates: 8000, 16000, 24000, 32000, 44100, and 48000 Hz.
+
+### TurnDetection
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `type` | `Literal["server_vad", "semantic_vad"] \| None` | `"semantic_vad"` | Detection type. "semantic\_vad" for semantic-based, "server\_vad" for standard VAD. |
+| `eagerness` | `str` | `None` | How eagerly to detect end of turn, for "semantic\_vad". Options: "low", "medium", "high". |
+| `create_response` | `bool` | `None` | Whether to automatically create a response on turn end. |
+| `interrupt_response` | `bool` | `None` | Whether user speech interrupts the current response. |
+| `threshold` | `float` | `None` | Speech detection cutoff (0.0-1.0), for "server\_vad". |
+| `prefix_padding_ms` | `int` | `None` | Milliseconds of pre-speech audio retained before an utterance, for "server\_vad". |
+| `silence_duration_ms` | `int` | `None` | Milliseconds of trailing silence required to finalize a turn, for "server\_vad". |
+| `idle_timeout_ms` | `int` | `None` | Milliseconds without detected speech after which the server emits an idle timeout, for "server\_vad". `0` disables it. |
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+from pipecat.services.inworld.realtime.llm import InworldRealtimeLLMService
+
+llm = InworldRealtimeLLMService(
+    api_key=os.getenv("INWORLD_API_KEY"),
+    llm_model="xai/grok-4-1-fast-non-reasoning",
+    voice="Sarah",
+    settings=InworldRealtimeLLMService.Settings(
+        system_instruction=(
+            "You are a helpful and friendly AI assistant powered by Inworld. "
+            "Keep your responses concise and conversational since this is a "
+            "voice interaction."
+        ),
+    ),
+)
+```
+
+### With Model and Voice Configuration
+
+```python theme={null}
+from pipecat.services.inworld.realtime.llm import InworldRealtimeLLMService
+
+llm = InworldRealtimeLLMService(
+    api_key=os.getenv("INWORLD_API_KEY"),
+    llm_model="openai/gpt-4.1-mini",
+    voice="Sarah",
+    tts_model="inworld-tts-2",
+    stt_model="inworld/inworld-stt-1",
+)
+```
+
+### With Full Session Configuration
+
+```python theme={null}
+from pipecat.services.inworld.realtime.llm import InworldRealtimeLLMService
+from pipecat.services.inworld.realtime.events import (
+    SessionProperties,
+    TurnDetection,
+    AudioConfiguration,
+    AudioInput,
+    AudioOutput,
+    PCMAudioFormat,
+    InputTranscription,
+)
+
+session_properties = SessionProperties(
+    model="openai/gpt-4.1-mini",
+    instructions="You are a helpful assistant.",
+    temperature=0.7,
+    audio=AudioConfiguration(
+        input=AudioInput(
+            format=PCMAudioFormat(rate=24000),
+            transcription=InputTranscription(
+                model="inworld/inworld-stt-1"
+            ),
+            turn_detection=TurnDetection(
+                type="semantic_vad",
+                eagerness="low",
+                create_response=True,
+                interrupt_response=True,
+            ),
+        ),
+        output=AudioOutput(
+            format=PCMAudioFormat(rate=24000),
+            model="inworld-tts-2",
+            voice="Sarah",
+        ),
+    ),
+)
+
+llm = InworldRealtimeLLMService(
+    api_key=os.getenv("INWORLD_API_KEY"),
+    settings=InworldRealtimeLLMService.Settings(
+        session_properties=session_properties,
+    ),
+)
+```
+
+### Updating Settings at Runtime
+
+For partial updates, prefer the top-level fields (`model`, `system_instruction`).
+They are synced into `session_properties` automatically, so you don't need to
+resend a full `SessionProperties` config:
+
+```python theme={null}
+from pipecat.frames.frames import LLMUpdateSettingsFrame
+from pipecat.services.inworld.realtime.llm import InworldRealtimeLLMSettings
+
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=InworldRealtimeLLMSettings(
+            system_instruction="Now speak in Spanish.",
+        )
+    )
+)
+```
+
+To change nested fields like `voice`, send a complete `SessionProperties` (it
+replaces the stored config wholesale). Copy the current one and change the fields
+you need:
+
+```python theme={null}
+from pipecat.frames.frames import LLMUpdateSettingsFrame
+from pipecat.services.inworld.realtime.llm import InworldRealtimeLLMSettings
+
+session_properties = llm.settings.session_properties.model_copy(deep=True)
+session_properties.audio.output.voice = "Clive"
+
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=InworldRealtimeLLMSettings(
+            session_properties=session_properties,
+        )
+    )
+)
+```
+
+## Methods
+
+### set\_audio\_input\_paused()
+
+```python theme={null}
+def set_audio_input_paused(paused: bool)
+```
+
+Stops (`True`) or resumes (`False`) sending input audio to the model.
+
+## Notes
+
+* **Audio format auto-configuration**: The service sets PCM input and output rates to the pipeline's sample rates, replacing any configured rate, and uses PCM where no format is set.
+* **Semantic VAD by default**: The service uses semantic VAD (`"semantic_vad"`) by default for more natural turn detection. When VAD is enabled, the server handles speech detection and turn management automatically.
+* **Cascade architecture**: The service operates as an integrated STT → LLM → TTS pipeline on the server side, simplifying client-side implementation.
+* **Audio before setup**: User audio is dropped until the service receives its first context (for example, from an `LLMRunFrame` queued when the client connects) and the session is set up.
+* **G.711 formats**: PCMU and PCMA are fixed at 8000 Hz. The service passes audio through without converting it, and pipeline audio frames are 16-bit PCM, so use `PCMAudioFormat`; for telephony, the transport's serializer converts to and from G.711.
+* **System instruction precedence**: The `system_instruction` from service settings takes precedence over an initial system message in the LLM context. A warning is logged when both are set.
+* **Settings replacement**: When providing `session_properties` in `settings`, it **replaces** all defaults wholesale, so provide a complete `SessionProperties` configuration in that case. `voice`, `tts_model`, and `stt_model` have no effect then. Use the constructor shortcuts (`llm_model`, `voice`, `tts_model`, `stt_model`) for simpler configuration.
+* **Function calling limitations**: Functions registered with `cancel_on_interruption=False` are not reliably supported by Inworld Realtime. The service logs an error and pushes an `ErrorFrame` if async tool messages are detected. Use `cancel_on_interruption=True` (the default) or consider another LLM service if your tool needs async semantics. Streamed intermediate tool results (`FunctionCallResultProperties(is_final=False)`) are also not supported.
+
+## Event Handlers
+
+| Event | Description |
+| - | - |
+| `on_conversation_item_created` | Called when a new conversation item is created in the session |
+| `on_conversation_item_updated` | Called when a conversation item is updated or completed. `item` is `None` when a user transcription completes. |
+
+```python theme={null}
+@llm.event_handler("on_conversation_item_created")
+async def on_item_created(service, item_id, item):
+    print(f"New conversation item: {item_id}")
+
+@llm.event_handler("on_conversation_item_updated")
+async def on_item_updated(service, item_id, item):
+    print(f"Conversation item updated: {item_id}")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

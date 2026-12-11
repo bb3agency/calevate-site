@@ -1,0 +1,240 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Anthropic LLM
+
+> AnthropicLLMService integrates Claude models with streaming responses, function calling, and prompt caching support.
+
+## Overview
+
+`AnthropicLLMService` provides integration with Anthropic's Claude models, supporting streaming responses, function calling, and prompt caching with specialized context handling for Anthropic's message format and advanced reasoning capabilities.
+
+> [card] [Anthropic LLM API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.anthropic.llm.html)
+>
+> Pipecat's API methods for Anthropic Claude integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/function-calling/function-calling-anthropic.py)
+>
+> Complete example with function calling
+
+> [card] [Anthropic Documentation](https://docs.anthropic.com/en/api/messages)
+>
+> Official Anthropic API documentation and features
+
+> [card] [Anthropic Console](https://console.anthropic.com/)
+>
+> Access Claude models and API keys
+
+## Installation
+
+To use Anthropic services, install the required dependency:
+
+```bash theme={null}
+uv add "pipecat-ai[anthropic]"
+```
+
+## Prerequisites
+
+### Anthropic Account Setup
+
+Before using Anthropic LLM services, you need:
+
+1. **Anthropic Account**: Sign up at [Anthropic Console](https://console.anthropic.com/)
+2. **API Key**: Generate an API key from your console dashboard
+3. **Model Selection**: Choose from available Claude models (Claude Sonnet 4.5, Claude Opus 4.6, etc.)
+
+### Required Environment Variables
+
+* `ANTHROPIC_API_KEY`: Your Anthropic API key for authentication
+
+## Configuration
+
+**api\_key** `str` *required*
+
+Anthropic API key for authentication. Required even with a custom `client`,
+which doesn't use it, so pass a placeholder with `AsyncAnthropicBedrock` or
+`AsyncAnthropicVertex`.
+
+**model** `str` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=AnthropicLLMService.Settings(...)` instead.
+
+**settings** `AnthropicLLMService.Settings` (default: None)
+
+Runtime-configurable model settings. See [Settings](#settings) below.
+
+**params** `InputParams` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=AnthropicLLMService.Settings(...)` instead.
+
+**client** `AsyncAnthropic` (default: None)
+
+Optional custom Anthropic client instance. Useful for custom clients like
+`AsyncAnthropicBedrock` or `AsyncAnthropicVertex`. When using
+`AsyncAnthropicBedrock`, you must pass `aws_region=` or set `AWS_REGION` in
+the environment.
+
+**retry\_timeout\_secs** `float` (default: 5.0)
+
+Request timeout in seconds. Used when `retry_on_timeout` is enabled to
+determine when to retry.
+
+**retry\_on\_timeout** `bool` (default: False)
+
+Whether to retry the request once if it times out. The retry attempt has no
+timeout limit.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `AnthropicLLMService.Settings(...)`. These can be updated mid-conversation with `LLMUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"claude-sonnet-4-6"` | Anthropic model identifier. *(Inherited from base settings.)* |
+| `system_instruction` | `str` | `None` | System instruction/prompt for the model. *(Inherited from base settings.)* |
+| `max_tokens` | `int` | `4096` | Maximum tokens to generate. |
+| `temperature` | `float` | `NOT_GIVEN` | Sampling temperature (0.0 to 1.0). Lower values are more focused, higher values more creative. |
+| `top_k` | `int` | `NOT_GIVEN` | Top-k sampling parameter. Limits tokens to the top k most likely. |
+| `top_p` | `float` | `NOT_GIVEN` | Top-p (nucleus) sampling (0.0 to 1.0). Controls diversity of output. |
+| `enable_prompt_caching` | `bool` | `False` | Whether to enable Anthropic's prompt caching feature. Reduces costs for repeated context. |
+| `system_prompt_cache_ttl` | `Literal["5m", "1h"] \| None` | `None` | Lifetime of the system prompt's cache entry when prompt caching is enabled: `"5m"` (Anthropic's default) or `"1h"`. A 1-hour entry keeps a system prompt shared by many conversations cached across gaps between them, at twice the base input price per cache write instead of 1.25 times. Anthropic caches nothing when the tools and system prompt together fall below the model's minimum cacheable prompt length. |
+| `thinking` | `AnthropicThinkingConfig` | `NOT_GIVEN` | Thinking configuration. If neither `thinking` nor `effort` is set, Pipecat sends the lowest thinking setting Anthropic documents for the model and logs what it sent; models Pipecat doesn't list run at Anthropic's default. See [AnthropicThinkingConfig](#anthropicthinkingconfig) below. |
+| `effort` | `"low"`, `"medium"`, `"high"`, `"xhigh"`, or `"max"` | `None` | How much the model spends on its response, thinking included. Sent as `output_config.effort`; `None` uses the model's default unless `thinking` is also unset, when Pipecat may send its own (see `thinking`). Lowering it is Anthropic's recommended way to reduce thinking, and the only way on models whose thinking can't be turned off. |
+| `use_provider_thinking_default` | `bool` | `False` | When `True`, a model with neither `thinking` nor `effort` set runs at Anthropic's default instead of Pipecat's lowest setting. *(Inherited from base settings.)* |
+
+> [!NOTE]
+>
+> `NOT_GIVEN` values are omitted from the API request entirely, letting the
+> Anthropic API use its own defaults.
+
+### AnthropicThinkingConfig
+
+Configuration for Anthropic's thinking feature, which causes the model to spend more time reasoning before responding.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `type` | `"adaptive"`, `"enabled"`, `"disabled"`, or `"between_tools"` | | Thinking mode. `"adaptive"` lets the model decide when and how deeply to think; prefer it. `"enabled"` is legacy manual thinking, sized by `budget_tokens`: Claude 4.7 and later reject it, and Claude 4.5 and earlier accept only it. `"disabled"` turns thinking off on the models that allow it. `"between_tools"` is how Claude Sonnet 5.5, which rejects `"disabled"`, runs without up-front thinking; no other model accepts it. |
+| `budget_tokens` | `int` (optional) | `None` | Maximum number of tokens for thinking. With today's models, the minimum is 1024. Required when type is `"enabled"`, not allowed otherwise. |
+| `display` | `"summarized"` or `"omitted"` (optional) | `None` | How thinking text comes back: `"summarized"` for readable thinking, which is what `LLMThoughtTextFrame` carries, or `"omitted"` for thinking blocks whose text is empty. Claude 4.7 and later default to `"omitted"`, so set `"summarized"` there to keep those frames carrying text. Not allowed when type is `"disabled"`. |
+
+When thinking is enabled, the service emits `LLMThoughtStartFrame`, `LLMThoughtTextFrame`, and `LLMThoughtEndFrame` during response generation.
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+
+from pipecat.services.anthropic.llm import AnthropicLLMService
+
+llm = AnthropicLLMService(
+    api_key=os.getenv("ANTHROPIC_API_KEY"),
+    settings=AnthropicLLMService.Settings(model="claude-sonnet-4-5-20250929"),
+)
+```
+
+### With Custom Settings
+
+```python theme={null}
+from pipecat.services.anthropic.llm import AnthropicLLMService
+
+llm = AnthropicLLMService(
+    api_key=os.getenv("ANTHROPIC_API_KEY"),
+    settings=AnthropicLLMService.Settings(
+        model="claude-sonnet-4-5-20250929",
+        enable_prompt_caching=True,
+        max_tokens=2048,
+        temperature=0.7,
+    ),
+)
+```
+
+### With Thinking
+
+```python theme={null}
+from pipecat.services.anthropic.llm import AnthropicLLMService, AnthropicThinkingConfig
+
+# Adaptive thinking (preferred for Claude 4.7+)
+llm = AnthropicLLMService(
+    api_key=os.getenv("ANTHROPIC_API_KEY"),
+    settings=AnthropicLLMService.Settings(
+        model="claude-opus-4-7",
+        max_tokens=16384,
+        thinking=AnthropicThinkingConfig(
+            type="adaptive",
+            display="summarized",  # Get readable thinking text
+        ),
+    ),
+)
+
+# Legacy manual thinking (for Claude 4.5 and earlier)
+llm = AnthropicLLMService(
+    api_key=os.getenv("ANTHROPIC_API_KEY"),
+    settings=AnthropicLLMService.Settings(
+        model="claude-sonnet-4-5-20250929",
+        max_tokens=16384,
+        thinking=AnthropicThinkingConfig(
+            type="enabled",
+            budget_tokens=10000,
+        ),
+    ),
+)
+```
+
+### Updating Settings at Runtime
+
+Model settings can be changed mid-conversation using `LLMUpdateSettingsFrame`:
+
+```python theme={null}
+from pipecat.frames.frames import LLMUpdateSettingsFrame
+from pipecat.services.anthropic.llm import AnthropicLLMSettings
+
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=AnthropicLLMSettings(
+            temperature=0.3,
+            max_tokens=1024,
+        )
+    )
+)
+```
+
+## Notes
+
+* **Prompt caching**: When `enable_prompt_caching` is enabled, cache control markers are automatically added to the system prompt and the most recent user messages, so tools and system instructions are cached once and reused across conversations. Set `system_prompt_cache_ttl="1h"` to keep a shared system prompt cached across gaps between conversations, at a higher cache-write price (the default is `"5m"`). Caching helps most with large system prompts or long histories.
+* **Thinking**: Enabling thinking increases response quality for complex tasks but adds latency. Use `type="adaptive"` (preferred for Claude 4.7+) to let the model decide when to think, or `type="enabled"` (legacy mode for Claude 4.5 and earlier, requires `budget_tokens` with minimum 1024). Claude 4.7+ models default to `display="omitted"`, so set `display="summarized"` to receive readable thinking text in `LLMThoughtTextFrame`. When neither `thinking` nor `effort` is set, Pipecat sends the lowest thinking setting Anthropic documents for the model to keep latency low for real-time voice: `thinking` disabled (`between_tools` on Sonnet 5.5), or `effort="low"` on Opus 5.5 and Fable models, whose thinking can't be turned off. It logs the setting at INFO, and logs a warning for a Claude model it doesn't list, which runs at Anthropic's default.
+* **Prompt-elicited `<thinking>` tags**: If your system prompt asks the model to reason inside inline tags rather than enabling thinking via the `thinking` parameter, that reasoning is ordinary text and will be spoken by TTS. Prefer the `thinking` parameter; for inline tags you deliberately keep, see [Removing Tagged Content](https://docs.pipecat.ai/api-reference/server/utilities/text/pattern-pair-aggregator.md#removing-tagged-content).
+* **Custom clients**: You can pass custom Anthropic client instances (e.g., `AsyncAnthropicBedrock` or `AsyncAnthropicVertex`) via the `client` parameter to use Anthropic models through other cloud providers. `AsyncAnthropicBedrock` requires an explicit `aws_region=` argument or `AWS_REGION` environment variable.
+* **Retry behavior**: When `retry_on_timeout=True`, the first attempt uses the `retry_timeout_secs` timeout. If it times out, a second attempt is made with no timeout limit.
+* **System instruction precedence**: If both `system_instruction` (from `settings`) and a system message in the context are set, the `settings` value takes precedence and a warning is logged.
+
+## Event Handlers
+
+`AnthropicLLMService` supports the following event handlers, inherited from [LLMService](https://docs.pipecat.ai/api-reference/server/events/service-events.md):
+
+| Event | Description |
+| - | - |
+| `on_completion_timeout` | Called when an LLM completion request times out |
+| `on_function_calls_started` | Called when function calls are received and execution is about to start |
+| `on_function_calls_cancelled` | Called after one or more in-progress function calls are cancelled |
+
+```python theme={null}
+@llm.event_handler("on_completion_timeout")
+async def on_completion_timeout(service):
+    print("LLM completion timed out")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

@@ -1,0 +1,146 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Krisp VIVA Audio Filter
+
+> KrispVivaFilter isolates the user's voice in real-time audio using the Krisp VIVA model in Pipecat pipelines.
+
+## Overview
+
+`KrispVivaFilter` is an audio processor that isolates the user's voice in real-time audio streams using Krisp VIVA SDK. It inherits from `BaseAudioFilter` and processes audio frames to improve audio quality by filtering out background noise and other voices using Krisp's voice isolation algorithms.
+
+Optionally supports TTS detection to delay voice isolation until bot speech playback has stopped, preventing suppression artifacts on subsequent human speech. Enable this feature by providing `tts_model_path` or setting the `KRISP_VIVA_TTS_MODEL_PATH` environment variable.
+
+To use Krisp, you need a Krisp SDK license. Get started at [Krisp.ai](https://krisp.ai/developers/).
+
+## Installation
+
+See the [Krisp guide](https://docs.pipecat.ai/pipecat/features/krisp-viva.md) to learn how to install the Krisp VIVA SDK.
+
+## Environment Variables
+
+You need to provide the path to the Krisp noise cancellation model file (.kef extension). This can either be done by setting the `KRISP_VIVA_FILTER_MODEL_PATH` environment variable or by setting the `model_path` in the constructor.
+
+For SDK v1.6.1+, you also need to provide a Krisp API key via the `api_key` constructor parameter or the `KRISP_VIVA_API_KEY` environment variable.
+
+Optionally, provide a TTS detection model path via `KRISP_VIVA_TTS_MODEL_PATH` or the `tts_model_path` constructor parameter to enable delayed voice isolation.
+
+## Constructor Parameters
+
+**model\_path** `str` (default: None)
+
+Path to the Krisp NC model file (.kef extension).
+
+You can set the `model_path` directly. Alternatively, you can set the `KRISP_VIVA_FILTER_MODEL_PATH` environment variable to the model file path.
+
+If `KRISP_VIVA_FILTER_MODEL_PATH` is not set, the filter falls back to the `KRISP_VIVA_MODEL_PATH` environment variable and emits a `DeprecationWarning`.
+
+> [!WARNING]
+>
+> `KRISP_VIVA_MODEL_PATH` is deprecated since 0.0.99 and will be removed in
+> 2.0.0. Use `KRISP_VIVA_FILTER_MODEL_PATH` instead.
+
+**frame\_duration** `int` (default: 10)
+
+Frame duration in milliseconds: `10`, `15`, `20`, `30`, or `32`. Any other
+value makes the filter fail when it starts.
+
+**noise\_suppression\_level** `float` (default: 100.0)
+
+Voice isolation level for the filter
+
+**api\_key** `str` (default: "")
+
+Krisp SDK API key for licensing (required for SDK v1.6.1+). If empty, falls
+back to the `KRISP_VIVA_API_KEY` environment variable. When multiple Krisp
+components are used in the same process, only the API key from the first
+component initialized is used.
+
+**tts\_model\_path** `str` (default: None)
+
+Path to the Krisp TTS detection model file (.kef extension). If `None`, uses `KRISP_VIVA_TTS_MODEL_PATH` environment variable. When not set, TTS detection is disabled and NC starts immediately.
+
+**tts\_threshold** `float` (default: 0.5)
+
+Probability threshold (0–1) above which a frame is classified as containing TTS. Only used when `tts_model_path` is set.
+
+**tts\_detection\_timeout** `float` (default: 3.0)
+
+Seconds to wait for TTS before starting NC. If no TTS is detected within this window the NC filter activates immediately. Only used when `tts_model_path` is set.
+
+## Supported Sample Rates
+
+The filter supports the following sample rates:
+
+* 8000 Hz
+* 16000 Hz
+* 24000 Hz
+* 32000 Hz
+* 44100 Hz
+* 48000 Hz
+
+## Notes
+
+When TTS detection is enabled (`tts_model_path` is set), the filter passes audio through unmodified until bot speech clears or the timeout expires. This prevents the noise cancellation filter from suppressing real human speech that immediately follows bot TTS playback. Once TTS is no longer detected (or the timeout elapses), noise cancellation activates for the remainder of the session.
+
+The Krisp SDK is initialized once per process on first use and remains active for the process lifetime. If multiple Krisp components (filter, VAD, turn detection) are used in the same process, they share the SDK instance and only the first component's `api_key` is used.
+
+## Input Frames
+
+**FilterEnableFrame** `Frame`
+
+Specific control frame to toggle filtering on/off. Queue the frame into the pipeline to toggle the filter used as `audio_in_filter`:
+
+```python theme={null}
+from pipecat.frames.frames import FilterEnableFrame
+
+# Disable voice isolation
+await worker.queue_frame(FilterEnableFrame(False))
+
+# Re-enable voice isolation
+await worker.queue_frame(FilterEnableFrame(True))
+```
+
+## Usage Example
+
+```python theme={null}
+from pipecat.audio.filters.krisp_viva_filter import KrispVivaFilter
+from pipecat.transports.daily.transport import DailyParams, DailyTransport
+
+transport = DailyTransport(
+    room_url,
+    token,
+    "Respond bot",
+    DailyParams(
+        audio_in_enabled=True,
+        audio_in_filter=KrispVivaFilter(), # Enable Krisp voice isolation
+        audio_out_enabled=True,
+    ),
+)
+```
+
+## Using Krisp only when available
+
+To use Krisp where it is installed and run without it elsewhere, use `krisp_viva_filter_if_available()`. It imports without `krisp_audio` and returns a `KrispVivaFilter` when Krisp is installed and has a model file, or `None` with an info log otherwise. `is_krisp_viva_filter_available()` returns whether Krisp can be used.
+
+```python theme={null}
+from pipecat.audio.filters.krisp_viva_availability import krisp_viva_filter_if_available
+
+params = DailyParams(
+    audio_in_enabled=True,
+    audio_in_filter=krisp_viva_filter_if_available(),
+    audio_out_enabled=True,
+)
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

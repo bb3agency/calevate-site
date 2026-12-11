@@ -1,0 +1,78 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# FrameFilter
+
+> FrameFilter selectively passes only specified frame types through a Pipecat pipeline, dropping the rest.
+
+## Overview
+
+`FrameFilter` is a processor that filters frames based on their types, only passing through frames that match specified types (plus some system frames like `EndFrame` and `SystemFrame`).
+
+## Constructor Parameters
+
+**types** `Tuple[Type[Frame], ...]` *required*
+
+Tuple of frame types that should be passed through the filter
+
+## Functionality
+
+When a frame passes through the filter, it is checked against the provided types. Only frames that match one of the specified types (or are system frames) will be passed downstream. All other frames are dropped.
+
+## Output Frames
+
+The processor always passes through:
+
+* Frames matching any of the specified types
+* `EndFrame` and `SystemFrame` instances (always allowed, so as to not block the pipeline)
+
+## Usage Example
+
+```python theme={null}
+from pipecat.frames.frames import TextFrame, AudioRawFrame, Frame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.filters.frame_filter import FrameFilter
+from typing import Tuple, Type
+
+# Create a filter that only passes TextFrames and AudioRawFrames
+text_and_audio_filter = FrameFilter(
+    types=(TextFrame, AudioRawFrame)
+)
+
+# Add to pipeline
+pipeline = Pipeline([
+    source,
+    text_and_audio_filter,  # Filters out all other frame types
+    destination
+])
+```
+
+## Frame Flow
+
+```mermaid theme={null}
+graph TD
+    A[Input Frames] --> B[FrameFilter]
+    B --> C{Frame Type Check}
+    C -->|Matches Allowed Types| D[Output Frame]
+    C -->|System Frame| D
+    C -->|Other Frame Types| E[Dropped]
+```
+
+## Notes
+
+* Simple but powerful way to restrict which frame types flow through parts of your pipeline
+* Always allows system frames to pass through for proper pipeline operation
+* Can be used to isolate specific parts of your pipeline from certain frame types
+* Efficient implementation with minimal overhead
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

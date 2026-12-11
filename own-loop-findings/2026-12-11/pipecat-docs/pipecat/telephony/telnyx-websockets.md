@@ -1,0 +1,373 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Telnyx WebSocket Integration
+
+> Complete guide to using Telnyx Media Streaming with Pipecat for dial-in and dial-out functionality
+
+## Things you'll need
+
+* An active [Telnyx](https://telnyx.com) account with API credentials
+* One or more Telnyx provisioned phone numbers
+* A public-facing server or tunneling service like [ngrok](https://ngrok.com/) (for dial-out only)
+* API keys for speech-to-text, text-to-speech, and LLM services
+
+> [card] [Telnyx Dial-in Example](https://github.com/pipecat-ai/pipecat-examples/tree/main/telnyx-chatbot/inbound)
+>
+> Complete dial-in implementation using Telnyx Media Streaming over WebSocket
+
+> [card] [Telnyx Dial-out Example](https://github.com/pipecat-ai/pipecat-examples/tree/main/telnyx-chatbot/outbound)
+>
+> Outbound calling using Telnyx Media Streaming with WebSocket transport
+
+## Phone Number Setup
+
+You'll need Telnyx phone numbers for both dial-in and dial-out functionality:
+
+* Visit [telnyx.com](https://telnyx.com) and purchase phone numbers
+* Ensure your numbers support Voice capabilities
+* Configure TeXML applications for dial-in numbers (covered below)
+
+## Environment Setup
+
+Configure your environment variables for Telnyx and AI services:
+
+```shell .env theme={null}
+TELNYX_API_KEY=...
+OPENAI_API_KEY=...
+DEEPGRAM_API_KEY=...
+CARTESIA_API_KEY=...
+```
+
+## Dial-in
+
+Dial-in allows users to call your Telnyx number and connect to your Pipecat bot via WebSocket Media Streaming. Unlike Twilio, Telnyx automatically provides caller information (to/from numbers) in the WebSocket messages, so no custom server is needed for basic dial-in functionality.
+
+### How It Works
+
+Here's the sequence of events when someone calls your Telnyx number:
+
+1. **Telnyx receives an incoming call** to your phone number
+2. **Telnyx executes your TeXML application** which establishes a WebSocket connection
+3. **Telnyx opens a WebSocket** to your server with real-time audio and call metadata
+4. **Your bot processes the audio** using the Pipecat pipeline
+5. **The bot responds with audio** sent back to Telnyx over WebSocket
+6. **Telnyx plays the audio** to the caller in real-time
+
+### Set up your TeXML application
+
+Telnyx uses TeXML (Telnyx Extensible Markup Language) to control call flow. For dial-in, you create a TeXML application that establishes a WebSocket connection directly to your bot:
+
+```xml TeXML for dial-in theme={null}
+<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Connect>
+    <Stream url="wss://your-server.com/ws" bidirectionalMode="rtp"></Stream>
+  </Connect>
+</Response>
+```
+
+The `bidirectionalMode="rtp"` parameter enables real-time audio streaming in both directions.
+
+### Personalizing Your Bot with Caller Information
+
+Telnyx automatically includes caller information (to/from numbers) in the WebSocket messages. You can use the caller's phone number to:
+
+* Look up customer information in your database
+* Personalize greetings and responses based on caller identity
+* Route calls to different bot behaviors (e.g., VIP handling, support vs sales)
+* Implement custom business logic based on the caller
+
+The example bot demonstrates how to extract caller information from Telnyx's WebSocket messages and use it to personalize the conversation.
+
+### Configure your Pipecat bot for dial-in
+
+Your bot receives the WebSocket connection and automatically gets call information from Telnyx's WebSocket messages. The key components are:
+
+**WebSocket Parsing**: Pipecat's built-in parser extracts call data from Telnyx's WebSocket messages:
+
+```python bot.py theme={null}
+from pipecat.runner.utils import parse_telephony_websocket
+
+async def run_bot(websocket: WebSocket):
+    # Parse Telnyx WebSocket data
+    transport_type, call_data = await parse_telephony_websocket(websocket)
+
+    # Extract call information (automatically provided by Telnyx)
+    # Data format: {
+    #     "stream_id": str,
+    #     "call_id": str,  # Telnyx's call_control_id
+    #     "outbound_encoding": str,
+    #     "from": str,
+    #     "to": str,
+    # }
+    stream_id = call_data["stream_id"]
+    call_control_id = call_data["call_id"]
+    outbound_encoding = call_data["outbound_encoding"]
+    from_number = call_data["from"]  # Caller's number
+    to_number = call_data["to"]      # Your Telnyx number
+```
+
+**Transport Creation**: Configure the WebSocket transport with Telnyx serialization:
+
+```python bot.py theme={null}
+# Create Telnyx serializer with call details
+serializer = TelnyxFrameSerializer(
+    stream_id=stream_id,
+    call_control_id=call_control_id,
+    outbound_encoding=outbound_encoding,
+    inbound_encoding="PCMU",
+    api_key=os.getenv("TELNYX_API_KEY"),
+)
+
+# Configure WebSocket transport
+transport = FastAPIWebsocketTransport(
+    websocket=websocket,
+    params=FastAPIWebsocketParams(
+        audio_in_enabled=True,
+        audio_out_enabled=True,
+        add_wav_header=False,
+        serializer=serializer,
+    ),
+)
+
+# Your bot pipeline setup here...
+```
+
+> [card] [Complete Bot Implementation](https://github.com/pipecat-ai/pipecat-examples/blob/main/telnyx-chatbot/inbound/bot.py)
+>
+> See the full bot.py with WebSocket parsing, transport setup, and pipeline
+> configuration
+
+### Set up Telnyx TeXML application
+
+Configure your Telnyx phone number to use your TeXML application:
+
+1. Go to the [Telnyx Portal](https://portal.telnyx.com)
+2. Navigate to Voice → Programmable Voice → TeXML Applications
+3. Create a new TeXML Application with your WebSocket URL
+4. Assign the TeXML Application to your phone number
+
+> [card] [Complete Setup Instructions](https://github.com/pipecat-ai/pipecat-examples/tree/main/telnyx-chatbot/inbound)
+>
+> See the full README with step-by-step setup, TeXML configuration, and testing
+
+## Dial-out
+
+Dial-out allows your bot to initiate calls to phone numbers using Telnyx's outbound calling capabilities with WebSocket Media Streaming.
+
+### How It Works
+
+Here's the sequence of events for dial-out calls:
+
+1. **Your application triggers a dial-out** (via API call or user action)
+2. **Server initiates a Telnyx call** using the Call Control API
+3. **Telnyx establishes the call** and opens a WebSocket connection
+4. **Your bot joins the WebSocket** and sets up the pipeline
+5. **The recipient answers** and is connected to your bot
+6. **The bot handles the conversation** with real-time audio streaming
+
+### Set up your server for dial-out
+
+The dial-out server creates outbound calls and manages WebSocket connections. When you trigger a dial-out call, your server:
+
+1. **Receives the dial-out request** with target phone number and parameters
+2. **Creates a Telnyx call** using the Call Control API with a webhook URL
+3. **Accepts the WebSocket** connection from Telnyx
+4. **Parses call data** including call control information
+5. **Runs the Pipecat bot** with the call information
+
+> [card] [Complete Server Implementation](https://github.com/pipecat-ai/pipecat-examples/blob/main/telnyx-chatbot/outbound/server.py)
+>
+> See the full FastAPI server code with outbound call creation and WebSocket
+> handling
+
+### Passing Custom Data to Your Bot
+
+For dial-out calls, you often need to pass custom data to personalize the conversation—such as user information, campaign details, or context from your application. The dial-out example supports passing a `body` object that becomes available to your bot via `runner_args.body`.
+
+**Triggering a call with custom data:**
+
+```bash theme={null}
+curl -X POST https://your-server.com/start \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phone_number": "+1234567890",
+    "body": {
+      "user": {
+        "id": "user123",
+        "firstName": "John",
+        "lastName": "Doe",
+        "accountType": "premium"
+      },
+      "campaign": "renewal_reminder",
+      "context": "subscription expiring in 3 days"
+    }
+  }'
+```
+
+**How it works:**
+
+1. The `/start` endpoint receives the request with `phone_number` and optional `body`
+2. The `body` is base64-encoded and passed through the TeXML URL chain
+3. When the WebSocket connects, the server decodes the body and passes it to your bot via `runner_args.body`
+4. Your bot accesses the custom data to personalize the conversation
+
+**Accessing custom data in your bot:**
+
+```python bot.py theme={null}
+async def bot(runner_args: RunnerArguments):
+    body_data = runner_args.body or {}
+    first_name = body_data.get("user", {}).get("firstName", "there")
+    # Use first_name to personalize greetings, prompts, etc.
+```
+
+This approach works consistently in both local development and Pipecat Cloud production deployments.
+
+### Configure your Pipecat bot for dial-out
+
+The dial-out bot configuration is similar to dial-in, with Telnyx automatically providing call information.
+
+**Call Information**: Telnyx provides call details in the WebSocket messages:
+
+```python bot.py theme={null}
+# Parse WebSocket data (same as dial-in)
+transport_type, call_data = await parse_telephony_websocket(websocket)
+
+# Extract call information
+stream_id = call_data["stream_id"]
+call_control_id = call_data["call_id"]
+from_number = call_data["from"]  # Your Telnyx number
+to_number = call_data["to"]      # Target number you're calling
+
+# Customize bot behavior for outbound calls
+greeting = f"Hi! This is an automated call from {from_number}. How are you today?"
+```
+
+**Custom Parameters for Dial-out**: You can pass custom data to your bot by adding query parameters to the WebSocket URL in your TeXML:
+
+```python server.py theme={null}
+# When creating the TeXML for outbound calls, include custom parameters
+texml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Connect>
+    <Stream url="wss://your-server.com/ws?campaign_id=summer_sale&user_id={user_id}&priority=high" bidirectionalMode="rtp"></Stream>
+  </Connect>
+</Response>"""
+```
+
+These parameters are accessible in your server code and can be used to customize your bot's behavior based on the specific call context.
+
+> [card] [Complete Bot Implementation](https://github.com/pipecat-ai/pipecat-examples/blob/main/telnyx-chatbot/outbound/bot.py)
+>
+> See the full bot.py with outbound call handling and call information usage
+
+### Run the Example
+
+To test dial-out functionality:
+
+1. **Start your server**: Run your FastAPI server
+2. **Trigger a call**: Make an API request to start an outbound call
+3. **Answer your phone**: The bot will call the specified number
+4. **Talk to your bot**: Have a conversation with your AI agent
+
+> [card] [Complete Setup Instructions](https://github.com/pipecat-ai/pipecat-examples/tree/main/telnyx-chatbot/outbound)
+>
+> See the full README with step-by-step setup, API usage, and outbound call
+> configuration
+
+## Key Features
+
+### Audio Format and Sample Rate
+
+Telnyx Media Streaming uses 8kHz mono audio with 16-bit PCM encoding. Configure your pipeline accordingly:
+
+```python theme={null}
+worker = PipelineWorker(
+    pipeline,
+    params=PipelineParams(
+        audio_in_sample_rate=8000,
+        audio_out_sample_rate=8000,
+    ),
+)
+```
+
+### Automatic Call Termination
+
+`TelnyxFrameSerializer` ends the call when your pipeline ends. This is on by default (`auto_hang_up=True`) and requires both `call_control_id` and a Telnyx API key — the serializer raises a `ValueError` at construction if either is missing:
+
+```python theme={null}
+serializer = TelnyxFrameSerializer(
+    stream_id=stream_id,
+    call_control_id=call_control_id,
+    outbound_encoding=outbound_encoding,
+    inbound_encoding="PCMU",
+    api_key=os.getenv("TELNYX_API_KEY"),
+)
+```
+
+On an `EndFrame` or `CancelFrame`, the serializer calls Telnyx's hangup action for the call, ending the call leg immediately.
+
+If the call needs to outlive your bot — for example, you've transferred the caller to a human agent — disable it:
+
+```python theme={null}
+serializer = TelnyxFrameSerializer(
+    stream_id=stream_id,
+    call_control_id=call_control_id,
+    outbound_encoding=outbound_encoding,
+    inbound_encoding="PCMU",
+    params=TelnyxFrameSerializer.InputParams(auto_hang_up=False),
+)
+```
+
+> [!WARNING]
+>
+> With `auto_hang_up=False`, Pipecat no longer ends the call — your TeXML
+> document does. When the WebSocket closes, `<Connect>` completes and TeXML
+> resumes at the next verb. If the document runs out of verbs, Telnyx ends the
+> call, including a leg you've transferred to a human.
+>
+> Make sure your TeXML keeps the document alive for as long as the call should last. See Telnyx's [`<Connect>` documentation](https://developers.telnyx.com/docs/voice/programmable-voice/texml-verbs/connect) for the `action` attribute and TeXML call flow control.
+
+For the full parameter list, see the [`TelnyxFrameSerializer` reference](https://docs.pipecat.ai/api-reference/server/services/serializers/telnyx).
+
+### Built-in Call Information
+
+Unlike other providers, Telnyx automatically includes caller information (to/from numbers) in the WebSocket messages, eliminating the need for custom webhook servers in basic dial-in scenarios.
+
+## Deployment
+
+### Pipecat Cloud Deployment
+
+For production deployment without managing your own infrastructure, use Pipecat Cloud:
+
+> [card] [Telnyx WebSocket on Pipecat Cloud](https://docs.pipecat.ai/pipecat-cloud/guides/telephony/telnyx-websocket.md)
+>
+> Deploy Telnyx WebSocket bots with automatic scaling and managed infrastructure
+
+### Self-Hosted Production Deployment
+
+For fully self-hosted production deployment, ensure your servers are:
+
+* Publicly accessible with HTTPS
+* Able to handle concurrent WebSocket connections
+* Properly configured with Telnyx API credentials
+* Implementing proper error handling and logging
+
+## Next Steps
+
+* Explore the [complete examples](https://github.com/pipecat-ai/pipecat-examples/tree/main/telnyx-chatbot) for full implementations
+* Learn about [Daily + Twilio SIP integration](https://docs.pipecat.ai/pipecat/telephony/twilio-daily-sip.md) for advanced telephony scenarios
+* Check out [Daily PSTN integration](https://docs.pipecat.ai/pipecat/telephony/daily-pstn.md) for direct phone number provisioning
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

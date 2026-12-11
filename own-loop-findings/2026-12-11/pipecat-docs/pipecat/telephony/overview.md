@@ -1,0 +1,132 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Telephony Overview
+
+> Give Pipecat bots phone capabilities: dial-in and dial-out over PSTN and SIP with Daily, Twilio, Telnyx, Plivo, and Exotel.
+
+## Introduction
+
+You can dial-in to your Pipecat bots, and have them dial-out too, across both PSTN and SIP. The technical implementation will depend on your chosen transport and phone number vendor; each will likely have their own methods and events to consider.
+
+## Key Terms
+
+**PSTN (Public Switched Telephone Network)**: The traditional phone network consisting of physical phone lines, cables, and transmission links. PSTN operates on a one-user-per-line basis.
+
+**SIP (Session Initiation Protocol)**: A signaling protocol used for voice and video calls over IP networks. SIP can handle multiple users per line and enables advanced call control features like transfers, forwarding, and multi-party calls.
+
+## Telephony Connection Options
+
+### WebSocket Connections
+
+**Best for:** Simple telephony workflows and quick prototypes
+
+* **How it works:** Real-time audio streaming over WebSocket connections
+* **Call control:** Basic, managed by the telephony provider
+* **Supported providers:** Twilio, Telnyx, Plivo, Exotel
+* **Limitations:** No advanced call center features like transfers or reconnects
+
+**When to use:**
+
+* Simple inbound/outbound calling
+* Integration with existing Twilio Studio or Flex workflows
+* Quick setup with minimal configuration
+
+### WebRTC Connections
+
+**Best for:** When connecting web clients to telephony systems or for more complex transfer scenarios
+
+* **How it works:** Peer-to-peer real-time communication optimized for varying network conditions
+* **Call control:** Advanced, includes track-level control
+* **Supported providers:** Daily (with PSTN integration)
+* **Benefits:** Designed for scale, handles network variations gracefully
+
+**When to use:**
+
+* When connecting web or mobile clients to telephony systems
+* Applications requiring high-quality audio/video
+* Users on devices with varying network conditions
+
+### SIP Connections
+
+**Best for:** Enterprise telephony and advanced call control scenarios
+
+* **How it works:** Industry-standard protocol for voice/video calls over IP
+* **Call control:** Full control, including transfers, forwarding, multi-party, etc.
+* **Integration:** Works with legacy call centers and telephony systems
+* **Vendor flexibility:** Supports multiple telephony vendors without platform-specific code
+
+**When to use:**
+
+* Multi-agent or multi-party calls
+* Integration with legacy call centers
+* Advanced features: warm transfers, agent assist, call forwarding
+* Enterprise telephony requirements
+
+> [!NOTE]
+>
+> **Multiple providers:** You can configure your Pipecat bots to handle multiple
+> vendors simultaneously. For example, use both Daily and Twilio as phone number
+> providers concurrently.
+
+## Telephony Provider Options
+
+### Daily PSTN (WebRTC)
+
+Direct PSTN connectivity through Daily's platform with WebRTC transport.
+
+* **Setup:** Purchase phone numbers directly through Daily
+* **Transport:** WebRTC for optimal audio quality
+* **Use case:** A range of use cases, from simple to complex including cold and warm transfers
+
+[**Daily PSTN Guide →**](https://docs.pipecat.ai/pipecat/telephony/daily-pstn.md)
+
+### Daily + SIP Integration
+
+Combine Daily's WebRTC transport with SIP-based telephony providers.
+
+* **Setup:** Use existing Twilio numbers with Daily transport
+* **Transport:** WebRTC with SIP forwarding
+* **Use case:** Leverage existing Twilio workflows with Daily's transport benefits
+
+[**Daily + Twilio SIP Guide →**](https://docs.pipecat.ai/pipecat/telephony/twilio-daily-sip.md)
+
+### WebSocket Providers
+
+Direct integration with telephony providers using WebSocket connections.
+
+> [card] [Twilio WebSocket](https://docs.pipecat.ai/pipecat/telephony/twilio-websockets.md)
+>
+> Media Streams integration with Twilio's telephony platform
+
+&#x20;
+
+> [card] [Telnyx WebSocket](https://github.com/pipecat-ai/pipecat-examples/tree/main/telnyx-chatbot)
+>
+> Real-time media streaming with Telnyx services
+
+&#x20;
+
+> [card] [Plivo WebSocket](https://github.com/pipecat-ai/pipecat-examples/tree/main/plivo-chatbot)
+>
+> Voice streaming API integration with Plivo
+
+> [card] [Exotel WebSocket](https://github.com/pipecat-ai/pipecat-examples/tree/main/exotel-chatbot)
+>
+> WebSocket integration with Exotel telephony platform
+
+## Next Steps
+
+Choose the telephony option that best fits your use case and follow the corresponding guide. Each option provides complete setup instructions and example code to get you started quickly.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

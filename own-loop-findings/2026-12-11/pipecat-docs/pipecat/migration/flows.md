@@ -1,0 +1,332 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Migrating from pipecat-ai-flows
+
+> Move a Pipecat Flows app off the standalone pipecat-ai-flows package: new pipecat.flows imports and the deprecated APIs that were removed.
+
+**Pipecat Flows is now part of Pipecat.** As of `pipecat-ai` 1.5.0 it ships in the core package under `pipecat.flows`, so there is no separate `pipecat-ai-flows` package to install or keep version-matched.
+
+Moving off the standalone package means two things: update your imports from `pipecat_flows` to `pipecat.flows`, and drop the APIs that were deprecated during the 0.0.x series. If you were already using the non-deprecated replacements, most of the changes below won't affect you.
+
+> [!WARNING]
+>
+> Uninstall `pipecat-ai-flows`. If the deprecated package is still installed
+> alongside Pipecat, Pipecat logs an error prompting you to remove it.
+
+Before upgrading, search your codebase for the deprecated imports and patterns listed below to identify what needs to change.
+
+> [!NOTE]
+>
+> Pipecat requires **Python 3.11 to 3.14**. If you're also coming from Pipecat
+> 0.0.x, work through the [Pipecat 1.0 migration
+> guide](https://docs.pipecat.ai/pipecat/migration/migration-1.0.md) first. The standalone package's own
+> release history is archived in the [pipecat-flows
+> repository](https://github.com/pipecat-ai/pipecat-flows).
+
+## 1. FlowManager Initialization
+
+The `tts` parameter was removed from `FlowManager.__init__()`. The built-in `tts_say` action now uses Pipecat's `TTSSpeakFrame` directly and no longer needs a reference to your TTS service.
+
+### Before (1.0)
+
+```python theme={null}
+flow_manager = FlowManager(
+    task=task,
+    llm=llm,
+    context_aggregator=context_aggregator,
+    tts=tts,  # No longer accepted
+)
+```
+
+### After (1.0)
+
+```python theme={null}
+flow_manager = FlowManager(
+    task=task,
+    llm=llm,
+    context_aggregator=context_aggregator,
+)
+```
+
+### What was removed
+
+| Removed | Replacement |
+| - | - |
+| `FlowManager(tts=...)` | Remove the parameter; `tts_say` works without it |
+
+## 2. Node Transitions
+
+Three deprecated APIs for controlling node transitions were removed. All three are replaced by **consolidated handlers** that return a `(result, next_node)` tuple, or by `set_node_from_config()` for imperative transitions.
+
+### Before (1.0)
+
+**`transition_to` on FlowsFunctionSchema:**
+
+```python theme={null}
+FlowsFunctionSchema(
+    name="collect_name",
+    description="Collect the user's name",
+    properties={"name": {"type": "string"}},
+    required=["name"],
+    handler=handle_name,
+    transition_to="next_node",  # No longer accepted
+)
+```
+
+**`transition_callback` on FlowsFunctionSchema:**
+
+```python theme={null}
+FlowsFunctionSchema(
+    name="collect_name",
+    description="Collect the user's name",
+    properties={"name": {"type": "string"}},
+    required=["name"],
+    handler=handle_name,
+    transition_callback=decide_next_node,  # No longer accepted
+)
+```
+
+**`set_node()` on FlowManager:**
+
+```python theme={null}
+# In a transition callback or handler
+await flow_manager.set_node("next_node", next_node_config)  # No longer available
+```
+
+### After (1.0)
+
+**Consolidated handler** (preferred) -- return a tuple of `(result, next_node)`:
+
+```python theme={null}
+async def handle_name(args: FlowArgs, flow_manager: FlowManager):
+    name = args["name"]
+    flow_manager.state["name"] = name
+    return {"name": name}, create_next_node()
+
+FlowsFunctionSchema(
+    name="collect_name",
+    description="Collect the user's name",
+    properties={"name": {"type": "string"}},
+    required=["name"],
+    handler=handle_name,
+)
+```
+
+**Direct function** alternative:
+
+```python theme={null}
+async def collect_name(flow_manager: FlowManager, name: str):
+    """Collect the user's name.
+
+    Args:
+        name: The user's name.
+    """
+    flow_manager.state["name"] = name
+    return {"name": name}, create_next_node()
+```
+
+**Imperative transition** with `set_node_from_config()`:
+
+```python theme={null}
+await flow_manager.set_node_from_config(next_node_config)
+```
+
+### What was removed
+
+| Removed | Replacement |
+| - | - |
+| `FlowsFunctionSchema(transition_to=...)` | Return `(result, next_node)` from handler |
+| `FlowsFunctionSchema(transition_callback=...)` | Return `(result, next_node)` from handler |
+| `flow_manager.set_node(id, config)` | `flow_manager.set_node_from_config(config)` |
+
+## 3. Static Flows
+
+The `FlowConfig` type and `flow_config` parameter were removed. Static flows defined all nodes upfront in a dictionary and transitioned by node name. Dynamic flows replaced them. You create `NodeConfig` objects at runtime and return them from handlers.
+
+> [!NOTE]
+>
+> A flow described as data has since returned, in a different shape. Pipecat
+> Flows now ships a [flow config](https://docs.pipecat.ai/pipecat/flows/flow-configs.md): a YAML or JSON
+> document, loaded at runtime and joined to a module of Python handlers. It is
+> the successor to 1.0's static flows and the recommended starting point for a
+> new flow. The `FlowConfig` name is reused, but the format below is not
+> accepted — a config is a Pydantic model with its own schema, and it is passed
+> to `Flow`, not to `FlowManager`.
+
+### Before (1.0)
+
+```python theme={null}
+from pipecat.flows import FlowManager, FlowConfig
+
+flow_config: FlowConfig = {
+    "initial_node": "greeting",
+    "nodes": {
+        "greeting": {
+            "role_messages": [...],
+            "task_messages": [...],
+            "functions": [...]
+        },
+        "collect_info": {
+            "task_messages": [...],
+            "functions": [...]
+        }
+    }
+}
+
+flow_manager = FlowManager(
+    task=task,
+    llm=llm,
+    context_aggregator=context_aggregator,
+    flow_config=flow_config,  # No longer accepted
+)
+await flow_manager.initialize()
+```
+
+### After (1.0)
+
+```python theme={null}
+from pipecat.flows import FlowManager, NodeConfig
+
+def create_greeting_node() -> NodeConfig:
+    return {
+        "role_message": "You are a helpful assistant.",
+        "task_messages": [{"role": "developer", "content": "Greet the user."}],
+        "functions": [collect_info_func],
+    }
+
+flow_manager = FlowManager(
+    task=task,
+    llm=llm,
+    context_aggregator=context_aggregator,
+)
+await flow_manager.initialize(create_greeting_node())
+```
+
+### What was removed
+
+| Removed | Replacement |
+| - | - |
+| `FlowConfig` type | `NodeConfig` returned from functions |
+| `FlowManager(flow_config=...)` | `flow_manager.initialize(initial_node)` |
+| Transition by node name string | Return `NodeConfig` from handler |
+
+## 4. Function Definition Format
+
+Provider-specific function definition dicts (OpenAI, Anthropic, Gemini formats) are no longer accepted in node configs. Use `FlowsFunctionSchema` or direct functions instead.
+
+### Before (1.0)
+
+```python theme={null}
+# OpenAI-style dict format
+node_config = {
+    "task_messages": [...],
+    "functions": [
+        {
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "description": "Get the weather",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "location": {"type": "string"}
+                    },
+                    "required": ["location"]
+                }
+            },
+            "handler": get_weather_handler,
+        }
+    ]
+}
+```
+
+### After (1.0)
+
+**Using `FlowsFunctionSchema`:**
+
+```python theme={null}
+from pipecat.flows import FlowsFunctionSchema
+
+node_config = {
+    "task_messages": [...],
+    "functions": [
+        FlowsFunctionSchema(
+            name="get_weather",
+            description="Get the weather",
+            properties={"location": {"type": "string"}},
+            required=["location"],
+            handler=get_weather_handler,
+        )
+    ]
+}
+```
+
+**Using a direct function:**
+
+```python theme={null}
+async def get_weather(flow_manager: FlowManager, location: str):
+    """Get the weather for a location.
+
+    Args:
+        location: The city to check weather for.
+    """
+    result = await fetch_weather(location)
+    return {"weather": result}, None
+
+node_config = {
+    "task_messages": [...],
+    "functions": [get_weather]
+}
+```
+
+### What was removed
+
+| Removed | Replacement |
+| - | - |
+| OpenAI-style function dicts | `FlowsFunctionSchema` |
+| Anthropic-style function dicts | `FlowsFunctionSchema` |
+| Gemini `function_declarations` dicts | `FlowsFunctionSchema` |
+| Any provider-specific dict format | `FlowsFunctionSchema` or direct functions |
+
+## Still-Active Deprecations
+
+> [!TIP]
+>
+> The following APIs still work in 1.0 but emit deprecation warnings. They will
+> be removed in 2.0.
+
+| Deprecated | Since | Replacement |
+| - | - | - |
+| `role_messages` (list of dicts in `NodeConfig`) | v0.0.24 | `role_message` (plain string) |
+| `RESET_WITH_SUMMARY` context strategy | v0.0.25 | Pipecat's native [`LLMSummarizeContextFrame`](https://docs.pipecat.ai/pipecat/fundamentals/context-summarization) |
+
+**`role_messages`**: Replace the list-of-dicts `role_messages` field with the `role_message` string field. The string is sent as the LLM's system instruction and persists across node transitions until a new node explicitly sets it again.
+
+```python theme={null}
+# Before
+node = {
+    "role_messages": [{"role": "system", "content": "You are a helpful assistant."}],
+    "task_messages": [...]
+}
+
+# After
+node = {
+    "role_message": "You are a helpful assistant.",
+    "task_messages": [...]
+}
+```
+
+**`RESET_WITH_SUMMARY`**: Instead of using the `RESET_WITH_SUMMARY` context strategy, push an `LLMSummarizeContextFrame` in a pre-action to trigger on-demand summarization during a node transition. See the [context summarization guide](https://docs.pipecat.ai/pipecat/fundamentals/context-summarization.md) for details.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

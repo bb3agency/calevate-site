@@ -1,0 +1,387 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Speech to Text
+
+> Learn how to configure speech recognition to convert user audio into text in your Pipecat pipeline
+
+**Speech to Text (STT)** services are responsible for converting user audio into text transcriptions. They receive audio input from users and provide real-time transcriptions that your bot can process and respond to.
+
+## Pipeline Placement
+
+STT processors must be positioned correctly in your pipeline to receive and process audio frames:
+
+```python theme={null}
+from pipecat.pipeline.pipeline import Pipeline
+
+pipeline = Pipeline([
+    transport.input(),             # Creates InputAudioRawFrames
+    stt,                           # Processes audio → creates TranscriptionFrames
+    context_aggregator.user(),     # Uses transcriptions for context
+    llm,
+    tts,
+    transport.output(),
+])
+```
+
+**Placement requirements:**
+
+* **After `transport.input()`**: STT needs `InputAudioRawFrame`s from the transport
+* **Before context processing**: Transcriptions must be available for context aggregation
+* **Before LLM processing**: Text must be ready for language model input
+
+## STT Service Types
+
+Pipecat provides two types of STT services based on how they process audio:
+
+### 1. STTService (Streaming)
+
+**How it works:**
+
+* Establishes a WebSocket connection to the STT provider
+* Continuously streams audio for real-time transcription
+* Lower latency due to persistent connection
+
+### 2. SegmentedSTTService (HTTP-based)
+
+**How it works:**
+
+* Uses local VAD (Voice Activity Detection) to chunk speech
+* Appends silence padding to each segment so models finish the last word
+* Sends audio segments to STT service as wav files
+* Higher latency due to segmentation and HTTP POST requests
+
+> [!NOTE]
+>
+> STT services are modular and can be swapped out with no additional overhead.
+> You can easily switch between streaming and segmented services based on your
+> needs.
+
+## Supported STT Services
+
+Pipecat supports a wide range of STT providers to fit different needs and budgets:
+
+> [card] [Supported STT Services](https://docs.pipecat.ai/api-reference/server/services/supported-services.md#speech-to-text)
+>
+> View the complete list of supported speech-to-text providers
+
+Popular options include:
+
+> [card] [Deepgram](https://docs.pipecat.ai/api-reference/server/services/stt/deepgram.md)
+>
+> Fast, accurate streaming STT with excellent real-time performance
+
+> [card] [Soniox](https://docs.pipecat.ai/api-reference/server/services/stt/soniox.md)
+>
+> Real-time streaming STT with strong multilingual support and language hints
+
+> [card] [AssemblyAI](https://docs.pipecat.ai/api-reference/server/services/stt/assemblyai.md)
+>
+> AI-powered transcription with speaker diarization and sentiment analysis
+
+> [card] [Speechmatics](https://docs.pipecat.ai/api-reference/server/services/stt/speechmatics.md)
+>
+> Advanced speech recognition with strong accent and dialect handling
+
+> [card] [Cartesia](https://docs.pipecat.ai/api-reference/server/services/stt/cartesia.md)
+>
+> Low-latency real-time transcription from the Cartesia voice platform
+
+> [card] [Gradium](https://docs.pipecat.ai/api-reference/server/services/stt/gradium.md)
+>
+> Real-time streaming STT with a low-latency transcription API
+
+## STT Configuration
+
+### Service-Specific Configuration
+
+Each STT service has its own customization options. Refer to specific service documentation for details:
+
+> [card] [Individual STT Services](https://docs.pipecat.ai/api-reference/server/services/supported-services.md#speech-to-text)
+>
+> Explore configuration options for each supported STT provider
+
+For example, let's look at configuring the **DeepgramSTTService**:
+
+```python theme={null}
+from pipecat.services.deepgram.stt import DeepgramSTTService
+from pipecat.transcriptions.language import Language
+
+stt = DeepgramSTTService(
+    api_key=os.getenv("DEEPGRAM_API_KEY"),
+    settings=DeepgramSTTService.Settings(
+        model="nova-2",
+        language=Language.EN_US,
+        interim_results=True,    # Enable interim transcripts
+        punctuate=True,          # Add punctuation
+        profanity_filter=True,   # Filter profanity
+    ),
+)
+```
+
+### STTService Base Class Configuration
+
+All STT services inherit from the STTService base class. The base class has base configuration options which are set with smart defaults:
+
+```python theme={null}
+stt = YourSTTService(
+    # Service-specific options...
+    audio_passthrough=True,      # Pass audio frames downstream (recommended)
+    sample_rate=16000,           # Audio sample rate (better set in PipelineParams)
+    keepalive_timeout=None,      # Silence to hold an idle connection open
+    text_transforms=None,        # Rewrite each transcript before it is pushed
+)
+```
+
+**Key options:**
+
+* **`audio_passthrough=True`**: Allows `InputAudioRawFrame`s (user audio) to continue downstream to other processors. `OutputAudioRawFrame`s (sound effects, recordings) are always passed through regardless of this setting.
+* **`sample_rate`**: Audio sampling rate - best practice is to **set the `audio_in_sample_rate` in `PipelineParams` for consistency**. Input audio at another rate is resampled to `sample_rate`.
+* **`stt_ttfb_timeout`** (default `2.0`): Seconds to wait after the user stops
+  speaking before reporting TTFB, which gives the final transcript time to
+  arrive. STT measures TTFB from end of speech to final transcript rather than
+  from a discrete request, since audio arrives continuously.
+* **`keepalive_timeout`** (default `None`) and **`keepalive_interval`** (default
+  `5.0`): Send silence after `keepalive_timeout` seconds without audio to hold
+  the connection open, checking every `keepalive_interval` seconds. `None`
+  disables it. Useful for services that close idle connections — an inactive
+  service behind a [`ServiceSwitcher`](https://docs.pipecat.ai/api-reference/server/composite-services/service-switcher),
+  for example.
+* **`ttfs_p99_latency`**: P99 latency in seconds from end of speech to final
+  transcript, broadcast at pipeline start so downstream processors such as turn
+  strategies can tune their timing. Each service supplies a measured default;
+  set this to override it for your own deployment.
+* **`text_transforms`**: A list of `(text_type, transform)` pairs that rewrite
+  each transcript before the service pushes it. See
+  [Rewriting Transcripts](#rewriting-transcripts).
+
+Runtime settings are covered in [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md).
+
+> [!WARNING]
+>
+> Setting `audio_passthrough=False` will stop `InputAudioRawFrame`s (user audio)
+> from being passed downstream, which may break audio recording or other
+> audio-dependent processors. `OutputAudioRawFrame`s (sound effects, recordings
+> played into the pipeline) are always passed through regardless of this
+> setting.
+
+### SegmentedSTTService Configuration
+
+Services that use HTTP-based segmentation (such as Whisper, OpenAI STT, Groq STT, and Moonshine STT) inherit from `SegmentedSTTService` and support an additional configuration option:
+
+```python theme={null}
+stt = WhisperSTTService(
+    # Service-specific options...
+    trailing_silence_secs=0.5,  # Silence appended to each segment (default)
+)
+```
+
+**Key option:**
+
+* **`trailing_silence_secs`** (default `0.5`): Seconds of silence appended to each speech segment before transcription. Models tend to drop or garble the final word when audio ends abruptly at the VAD cutoff, so padding lets the model hear the end of speech and finish the last word. The padding is submitted to the provider and counts toward STT usage metrics. Set to `0` to disable, or tune to another value if needed.
+
+### Rewriting Transcripts
+
+Text transforms rewrite each transcript before the STT service pushes it. Everything after the service sees only the rewritten text: the context and observers such as the RTVI client transcript. This keeps text such as a card number a caller reads out of the context and the client.
+
+A transform is an async callable that takes the text and its type and returns the rewritten text. A final transcript has the type `TranscriptionType.FINAL` and an interim one `TranscriptionType.INTERIM`. An eager transcript, which services with `enable_eager_end_of_turn=True` push to predict the final one, also has the type `TranscriptionType.FINAL`. Register a transform for one type, or for both with `"*"`. Transforms run in the order they were added.
+
+```python theme={null}
+import re
+
+from pipecat.services.stt_service import TranscriptionType
+
+async def mask_card_numbers(text: str, text_type: str) -> str:
+    return re.sub(r"\b(?:\d[ -]?){13,16}\b", "[card number]", text)
+
+stt = DeepgramSTTService(
+    api_key=os.getenv("DEEPGRAM_API_KEY"),
+    text_transforms=[("*", mask_card_numbers)],
+)
+
+# Or register and remove them at runtime
+stt.add_text_transformer(mask_card_numbers, TranscriptionType.FINAL)
+stt.remove_text_transformer(mask_card_numbers, TranscriptionType.FINAL)
+```
+
+> [!NOTE]
+>
+> A transcription whose text a transform changed loses its `result`, the
+> provider's response with the text as heard.
+
+### Pipeline-Level Audio Configuration
+
+Instead of setting sample rates on individual services, configure them pipeline-wide:
+
+```python theme={null}
+worker = PipelineWorker(
+    pipeline,
+    params=PipelineParams(
+        audio_in_sample_rate=16000,   # All input processors use this rate
+        audio_out_sample_rate=24000,  # All output processors use this rate
+    ),
+)
+```
+
+This ensures all audio processors use consistent sample rates without manual configuration.
+
+> [!TIP]
+>
+> Always set audio sample rates in `PipelineParams` to avoid mismatches between
+> different audio processors. This simplifies configuration and ensures
+> consistent audio quality across your pipeline.
+
+## Multilingual Transcription
+
+Many STT services in Pipecat default to `Language.EN` (English). If you need to transcribe speech in other languages or let the model auto-detect the spoken language, you can enable multilingual support. However, providers implement this differently:
+
+**`language=None`**: local Whisper (`WhisperSTTService`) and ElevenLabs support automatic language detection when no language is specified; `GroqSTTService` and `OpenAISTTService` require a language:
+
+```python theme={null}
+from pipecat.services.whisper.stt import Model, WhisperSTTService
+
+stt = WhisperSTTService(
+    settings=WhisperSTTService.Settings(
+        model=Model.LARGE_V3_TURBO,  # The default model is English-only
+        language=None,  # Auto-detect language
+    ),
+)
+```
+
+**`language="multi"`** — Deepgram uses a special `"multi"` language code to enable multilingual transcription:
+
+```python theme={null}
+from pipecat.services.deepgram.stt import DeepgramSTTService
+
+stt = DeepgramSTTService(
+    api_key=os.getenv("DEEPGRAM_API_KEY"),
+    settings=DeepgramSTTService.Settings(
+        language="multi",  # Enable multilingual mode
+    ),
+)
+```
+
+**`language="any"`** — Gradium uses `"any"` for language detection (defaults to English otherwise):
+
+```python theme={null}
+from pipecat.services.gradium.stt import GradiumSTTService
+
+stt = GradiumSTTService(
+    api_key=os.getenv("GRADIUM_API_KEY"),
+    settings=GradiumSTTService.Settings(
+        language="any",  # Auto-detect language
+    ),
+)
+```
+
+**Language array** — Google Cloud STT accepts a list of languages for multi-language recognition. See the [Google STT docs](https://docs.pipecat.ai/api-reference/server/services/stt/google.md) for details.
+
+> [!NOTE]
+>
+> Some services have additional multilingual features. For example, Soniox
+> supports language hints, AssemblyAI's Universal-3.6 Pro code-switches natively
+> across 32 languages, and Speechmatics supports bilingual transcription. See
+> individual service docs for details.
+
+## Best Practices
+
+### Enable Interim Results
+
+When available, enable interim transcripts for better user experience:
+
+```python theme={null}
+stt = DeepgramSTTService(
+    api_key=os.getenv("DEEPGRAM_API_KEY"),
+    settings=DeepgramSTTService.Settings(
+        interim_results=True,
+    ),
+)
+```
+
+**Benefits:**
+
+* Notifies context aggregation that more text is coming
+* Prevents premature LLM completions
+* Enables interruption detection
+* Improves conversation flow
+
+### Enable Punctuation and Formatting
+
+Use punctuation when available for better LLM comprehension:
+
+```python theme={null}
+stt = DeepgramSTTService(
+    api_key=os.getenv("DEEPGRAM_API_KEY"),
+    settings=DeepgramSTTService.Settings(
+        punctuate=True,        # Adds punctuation
+        profanity_filter=True, # Optional content filtering
+    ),
+)
+```
+
+**Benefits:**
+
+* Professional-looking transcripts
+* Better LLM comprehension
+* Eliminates post-processing needs
+* Improved context understanding
+
+### Use Local VAD
+
+While many STT services provide Voice Activity Detection, use Pipecat's local Silero VAD for better performance:
+
+```python theme={null}
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+
+# Configure in context aggregator
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(
+        vad_analyzer=SileroVADAnalyzer(),
+    ),
+)
+```
+
+**Advantages:**
+
+* **Up to 150-200ms faster** speech detection (no network round trip)
+* More responsive conversation flow
+* Better interruption handling
+* Reduced latency overall
+
+### Tune STT Latency
+
+Each STT service has a measured P99 latency for delivering final transcripts after the user stops speaking. This value is used by turn stop strategies to decide how long to wait before ending the user's turn. If you notice the bot responding too early (cutting off the user) or too late (long pauses), tuning this value can help.
+
+> [card] [STT Latency Tuning](https://docs.pipecat.ai/pipecat/fundamentals/stt-latency-tuning.md)
+>
+> Learn about TTFS latency, see default values for every STT service, and how to
+> measure and override for your deployment
+
+## Key Takeaways
+
+* **Pipeline placement matters** - STT must come after transport input, before context processing
+* **Service types differ** - streaming services have lower latency than segmented
+* **Services are modular** - easily swap providers without code changes
+* **Best practices improve performance** - use interim results, formatting, and local VAD
+* **Configuration affects quality** - proper setup significantly impacts transcription accuracy
+
+## What's Next
+
+Now that you understand speech recognition, let's explore how to manage conversation context and memory in your voice AI bot.
+
+> [card] [Context Management](https://docs.pipecat.ai/pipecat/learn/context-management.md)
+>
+> Learn how to handle conversation history and context in your pipeline
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

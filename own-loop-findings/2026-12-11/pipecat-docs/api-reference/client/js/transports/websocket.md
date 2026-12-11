@@ -1,0 +1,262 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# WebSocket Transport
+
+> WebSocketTransport for the JavaScript SDK: a lightweight, purely WebSocket-based connection between clients and a Pipecat bot.
+
+`WebSocketTransport` enables a purely WebSocket based connection between clients and your Pipecat application. It implements bidirectional audio streaming using a WebSocket for real-time communication.
+
+This transport is intended for lightweight implementations, particularly for local development and testing. It expects your Pipecat server to include the corresponding [`WebSocketTransport` server-side](https://docs.pipecat.ai/api-reference/server/services/transport/websocket-server) implementation.
+
+> [!WARNING]
+>
+> The `WebSocketTransport` is best suited for server-server applications and prototyping client/server apps.
+>
+> For client/server production applications, we strongly recommend using a WebRTC-based transport for robust network and media handling. For more on WebRTC vs. Websocket communication, check out [this article](https://voiceaiandvoiceagents.com/#websockets-webrtc).
+
+## Usage
+
+### Basic Setup
+
+```javascript theme={null}
+import { PipecatClient } from "@pipecat-ai/client-js";
+import {
+  WebSocketTransport,
+  ProtobufFrameSerializer,
+} from "@pipecat-ai/websocket-transport";
+
+const pcClient = new PipecatClient({
+  transport: new WebSocketTransport({
+    serializer: new ProtobufFrameSerializer(),
+    recorderSampleRate: 8000,
+    playerSampleRate: 8000,
+  }),
+  enableCam: false, // Default camera off
+  enableMic: true, // Default microphone on
+  callbacks: {
+    // Event handlers
+  },
+});
+
+await pcClient.connect({
+  wsUrl: "ws://localhost:7860/ws", // Your WebSocket server URL
+});
+```
+
+## API Reference
+
+### Constructor Options
+
+```typescript theme={null}
+type WebSocketTransportOptions = {
+  /** @deprecated Use wsUrl instead */
+  ws_url?: string;
+  wsUrl?: string;
+  token?: string;
+};
+
+export interface WebSocketTransportConstructorOptions extends WebSocketTransportOptions {
+  mediaManager?: MediaManager;
+  serializer?: WebSocketSerializer;
+  recorderSampleRate?: number;
+  playerSampleRate?: number;
+}
+```
+
+#### Properties
+
+URL of the WebSocket server. This is the endpoint your client will connect to
+for WebSocket communication.
+
+The serializer to use for encoding/decoding messages sent over the WebSocket
+connection. The websocket-transport package provides two serializer options:
+`ProtobufFrameSerializer`, which uses Protocol Buffers, and `TwilioSerializer`,
+which uses Twilio's format so you can test bots built for Twilio without
+making phone calls. To write your own, implement the exported
+`WebSocketSerializer` interface:
+
+```typescript theme={null}
+type DeserializedData =
+  | { type: "audio"; audio: Int16Array }
+  | { type: "message"; message: RTVIMessage }
+  | { type: "interruption" }
+  | { type: "raw"; message: any };
+
+interface WebSocketSerializer {
+  serialize(data: any): any;
+  serializeAudio(
+    data: ArrayBuffer,
+    sampleRate: number,
+    numChannels: number,
+  ): any;
+  serializeMessage(msg: RTVIMessage): any;
+  deserialize(data: any): Promise<DeserializedData>;
+}
+```
+
+Sample rate for which to encode the audio input. Default is `16000`.
+
+Sample rate for which to decode the incoming audio for output. Default is
+`24000`.
+
+The media manager to use for handling local audio and video streams. This
+should not be overridden unless you have a specific reason to use a different
+media manager. The default is `DailyMediaManager`, which is suitable for most
+use cases. Note that the `DailyMediaManager` does not use any of Daily's
+services, it simply takes advantage of vast media support provided by the
+Daily library. The package exports `DailyMediaManager` and `WavMediaManager`.
+
+### TransportConnectionParams
+
+`connect()` accepts `WebSocketTransportOptions`: `wsUrl` (or the deprecated `ws_url`) and `token`. `wsUrl` overrides the value set in the constructor. `token` is appended to the URL as a URL-encoded `token` query parameter; it is read only from `connect()`, so a `token` passed to the constructor is ignored. A `null` `token` is treated as unset, and `sessionId` is ignored. Any other key is ignored and logged at info level, so the serializer, media manager and sample rates are constructor-only.
+
+```typescript client theme={null}
+pcClient.connect({
+  wsUrl: 'ws://localhost:7860/ws'
+});
+// OR...
+pcClient.startBotAndConnect({
+  endpoint: '/api/start', // returns { wsUrl }
+});
+```
+
+```python server theme={null}
+# See
+# https://github.com/pipecat-ai/pipecat-examples/tree/main/websocket
+# for a complete WebSocket client and server example.
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    print("WebSocket connection accepted")
+    try:
+        await run_bot(websocket)
+    except Exception as e:
+        print(f"Exception in run_bot: {e}")
+
+
+@app.post("/api/start")
+async def start(request: Request) -> Dict[Any, Any]:
+    ws_url = "ws://localhost:7860/ws"
+    return {"wsUrl": ws_url}
+```
+
+```python bot theme={null}
+# See
+# https://github.com/pipecat-ai/pipecat-examples/blob/main/websocket/bot.py
+# for a complete example of a bot script using the WebSocketTransport.
+from pipecat.serializers.protobuf import ProtobufFrameSerializer
+from pipecat.transports.websocket.fastapi import (
+    FastAPIWebsocketParams,
+    FastAPIWebsocketTransport,
+)
+
+async def run_bot(websocket_client):
+    ws_transport = FastAPIWebsocketTransport(
+        websocket=websocket_client,
+        params=FastAPIWebsocketParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+            add_wav_header=False,
+            serializer=ProtobufFrameSerializer(),
+        ),
+    )
+
+    llm = ... # Initialize your LLM here, e.g., OpenAI, HuggingFace, etc.
+
+    messages = [{"role": "system", "content": "You are a helpful assistant."}]
+    context = LLMContext(messages)
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(),
+        ),
+    )
+
+    pipeline = Pipeline(
+        [
+            ws_transport.input(),
+            user_aggregator,
+            llm,  # LLM
+            ws_transport.output(),
+            assistant_aggregator,
+        ]
+    )
+
+    worker = PipelineWorker(
+        pipeline,
+        params,
+    )
+    ...
+```
+
+### Methods
+
+For most operations, you will not interact with the transport directly. Most methods have an equivalent in the `PipecatClient` and should be called from the `PipecatClient`. However, there are a few transport-specific methods that you may need to call directly. When doing so, be sure to access your transport via the `transport` property of the `PipecatClient` instance.
+
+**handleUserAudioStream** `method`
+
+Sends an `ArrayBuffer` of user audio to the bot through the serializer,
+queuing it until the transport is `ready`. The transport registers this method
+as the media manager's audio callback, so microphone audio is sent without
+calling it; call it only for audio from another source.
+
+```javascript theme={null}
+transport.handleUserAudioStream(chunk.data);
+```
+
+**sendRawMessage** `method`
+
+Sends a message that is not an RTVI message, encoded with the serializer's
+`serialize()`. Use it to send Twilio media stream events, such as `connected`
+and `start`, with `TwilioSerializer`.
+
+```javascript theme={null}
+transport.sendRawMessage({
+  event: "connected",
+  protocol: "Call",
+  version: "1.0.0",
+});
+```
+
+## Media Support
+
+`WebSocketTransport` carries audio only. `cam`, `screenShare`, and `botVideo` are `false`, and `mic` follows the configured media manager. See [`mediaSupport`](https://docs.pipecat.ai/api-reference/client/js/client-methods#mediasupport).
+
+## Events
+
+The transport implements the various [`PipecatClient` event handlers](https://docs.pipecat.ai/api-reference/client/js/callbacks).
+
+## Reconnection Handling
+
+`WebSocketTransport` does not reconnect. If the WebSocket connection closes unexpectedly, the transport reports a fatal error through [`onError`](https://docs.pipecat.ai/api-reference/client/js/callbacks) and the `PipecatClient` disconnects.
+
+## More Information
+
+> [card] [WebSocket Demo](https://github.com/pipecat-ai/pipecat-examples/tree/main/websocket)
+>
+> Basic Agent example using a WebSocket transport
+
+> [card] [Twilio Demo](https://github.com/pipecat-ai/pipecat-examples/tree/main/twilio-chatbot)
+>
+> Example using a WebSocket transport to simulate a Twilio connection to a bot
+
+> [card] [Source](https://github.com/pipecat-ai/pipecat-client-web-transports/tree/main/transports/websocket-transport)
+>
+> `WebSocketTransport`
+
+> [card] [Package](https://www.npmjs.com/package/@pipecat-ai/websocket-transport)
+>
+> `@pipecat-ai/websocket-transport`
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

@@ -1,0 +1,418 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Speechmatics Speech-to-Text
+
+> SpeechmaticsSTTService delivers real-time STT with partial and final results, speaker diarization, and turn detection via Agent STT API.
+
+## Overview
+
+`SpeechmaticsSTTService` enables real-time speech transcription using Speechmatics' Agent STT WebSocket API with partial and final results, speaker diarization, and server-side or client-side turn detection.
+
+> [!NOTE]
+>
+> Speechmatics provides its own user turn start and end detection. When using
+> `TurnDetectionMode.VAD`, the service runs its own VAD and closes turns itself,
+> automatically requesting `ExternalUserTurnStrategies` at start. The service
+> proposes each turn boundary and those strategies resolve it, so
+> `should_interrupt` is the control for barge-in. See [User Turn
+> Strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md)
+> for more details. A VAD (such as `SileroVADAnalyzer`, set with
+> `LLMUserAggregatorParams(vad_analyzer=...)`) is optional when Speechmatics
+> drives turn detection; include it if you want useful STT metrics.
+
+> [card] [Speechmatics Agent STT Reference](https://docs.speechmatics.com/api-ref/agent-stt-websocket)
+>
+> The Agent STT WebSocket API this service speaks
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-speechmatics.py)
+>
+> Complete example with interruption handling
+
+> [card] [Speechmatics Documentation](https://docs.speechmatics.com/integrations-and-sdks/pipecat/stt)
+>
+> Speechmatics' own guide to this integration
+
+> [card] [Speaker Diarization Guide](https://docs.speechmatics.com/speech-to-text/features/diarization#speaker-diarization)
+>
+> Learn about separating different speakers in audio
+
+## Installation
+
+To use Speechmatics services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[speechmatics]"
+```
+
+## Prerequisites
+
+### Speechmatics Account Setup
+
+Before using Speechmatics STT services, you need:
+
+1. **Speechmatics Account**: Sign up at [Speechmatics](https://www.speechmatics.com/)
+2. **API Key**: Generate an API key from your account dashboard
+3. **Feature Selection**: Configure transcription features like speaker diarization
+
+### Select Endpoint
+
+Speechmatics Agent STT supports the following endpoints (defaults to `EU2`):
+
+| Region | Environment | STT Endpoint |
+| - | - | - |
+| EU | EU2 (Default) | `wss://eu2.rt.speechmatics.com/v2/agent` |
+| All regions | Global | `wss://global.rt.speechmatics.com/v2/agent` |
+| EU | EU1 | `wss://eu.rt.speechmatics.com/v2/agent` |
+| US | US1 | `wss://us.rt.speechmatics.com/v2/agent` |
+| AU | AU1 | `wss://au.rt.speechmatics.com/v2/agent` |
+
+`global.rt.speechmatics.com` routes each connection to the nearest region for lowest latency. It may route to any region, so use a regional endpoint if you have data residency requirements. For the full list, see [Supported endpoints](https://docs.speechmatics.com/get-started/authentication#supported-endpoints).
+
+### Required Environment Variables
+
+* `SPEECHMATICS_API_KEY`: Your Speechmatics API key for authentication
+* `SPEECHMATICS_RT_URL`: Speechmatics endpoint URL (optional, defaults to EU2)
+
+## Configuration
+
+### SpeechmaticsSTTService
+
+**api\_key** `str` (default: None)
+
+Speechmatics API key. Falls back to the `SPEECHMATICS_API_KEY` environment
+variable.
+
+**base\_url** `str` (default: None)
+
+Base URL for the Speechmatics API. Falls back to `SPEECHMATICS_RT_URL`
+environment variable, then defaults to
+`wss://eu2.rt.speechmatics.com/v2/agent`.
+
+**sample\_rate** `int` (default: None)
+
+Audio sample rate in Hz. When `None`, uses the pipeline's configured sample
+rate. Speechmatics accepts 8000 and 16000; any other rate is reported as a
+permanent error when the service connects.
+
+**encoding** `AudioEncoding` (default: AudioEncoding.PCM\_S16LE)
+
+Audio encoding format. Init-only -- not part of runtime-updatable settings.
+
+**params** `SpeechmaticsSTTService.InputParams` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=SpeechmaticsSTTService.Settings(...)` instead.
+
+**settings** `SpeechmaticsSTTService.Settings` (default: None)
+
+Runtime-configurable settings for the STT service. See [Settings](#settings)
+below.
+
+**should\_interrupt** `bool` (default: True)
+
+Whether to interrupt bot output when Speechmatics detects user speech. Only
+applies when `turn_detection_mode` is set to `VAD`. See [User Turn
+Strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md#externaluserturnstrategies)
+if you pass your own `user_turn_strategies`.
+
+**ttfs\_p99\_latency** `float` (default: 0.74)
+
+P99 latency from speech end to final transcript in seconds. Override for your
+deployment. See [stt-benchmark](https://github.com/pipecat-ai/stt-benchmark).
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `SpeechmaticsSTTService.Settings(...)`. These can be updated mid-conversation with `STTUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"linden-1"` | Transcription model to use. `linden-1` is the only model Agent STT accepts. *(Inherited from base STT settings.)* Supersedes `operating_point`. |
+| `language` | `Language \| str` | `Language.EN` | Language code for transcription. *(Inherited from base STT settings.)* |
+| `domain` | `str` | `None` | Domain for Speechmatics API (e.g. for bilingual transcription). |
+| `turn_detection_mode` | `TurnDetectionMode` | `EXTERNAL` | How turns are closed. `EXTERNAL` closes a turn on `VADUserStoppedSpeakingFrame` (e.g. from Pipecat's own VAD); `VAD` lets the STT service run its own VAD and close turns itself. |
+| `speaker_format` | `str \| None` | `None` | Format string for diarized speaker runs. Use `{speaker}` for the speaker label, `{speaker_number}` for the speaker's order of first appearance (`1`, `2`, ...), and `{text}` for the transcript text, e.g. `"{speaker}: {text}"`. If `None`, the text is not modified. Updating it at runtime does not reconnect. |
+| `speaker_active_format` | `str \| None` | `None` | *Deprecated since 1.16.0, removed in 2.0.0.* Use `speaker_format` instead, with `{speaker}` in place of `{speaker_id}`. Formatter with the attributes `{speaker_id}`, `{text}`, `{ts}`, `{lang}`. Takes precedence over `speaker_format`. |
+| `known_speakers` | `list[SpeakerIdentifier]` | `[]` | Known speaker labels and identifiers for speaker attribution. |
+| `additional_vocab` | `list[AdditionalVocabEntry]` | `[]` | Additional vocabulary to boost recognition of specific words. |
+| `operating_point` | `Model \| str` | `None` | *Deprecated since 1.10.0, removed in 2.0.0.* Resolves to `model`, warning when used. If both are given they must name the same value, otherwise a `ValueError` is raised. |
+| `enable_partials` | `bool` | `None` | Emit interim segments as `AddPartialSegment`, updating until the final segment arrives. Agent STT enables partials by default. Set to false to disable partials. |
+| `emit_sentences` | `bool` | `None` | Close a segment at every end of sentence, so each sentence is emitted as its own final transcription. |
+| `punctuation_overrides` | `dict` | `None` | Custom punctuation overrides for the STT engine. |
+| `transcript_filtering_config` | `dict` | `None` | Transcript post-processing, as Speechmatics' `transcript_filtering_config` object. `remove_disfluencies` drops fillers such as "um" and "uh"; `replacements` rewrites matched words. |
+| `enable_diarization` | `bool` | `None` | Enable speaker diarization to attribute words to unique speakers. Transcripts carry the Speechmatics speaker label (e.g. `"S1"`, or the label you assigned in `known_speakers`) in `speaker.label`. |
+| `speaker_sensitivity` | `float` | `None` | Diarization sensitivity. Higher values help distinguish similar voices. |
+| `max_speakers` | `int` | `None` | Maximum number of speakers to detect. Only use when the speaker count is known. |
+| `prefer_current_speaker` | `bool` | `None` | Give extra weight to grouping nearby words as the same speaker. |
+
+## Turn Detection
+
+The Speechmatics Agent STT service supports two turn detection modes:
+
+### External mode (Default)
+
+The default `TurnDetectionMode.EXTERNAL` hands endpointing to the caller. The service does not endpoint on its own; instead, it closes a turn when it receives `VADUserStoppedSpeakingFrame`, typically from Pipecat's own VAD. Use this mode when you want Pipecat's VAD to control turn boundaries.
+
+```python theme={null}
+import os
+
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.services.speechmatics.stt import SpeechmaticsSTTService
+from pipecat.transcriptions.language import Language
+
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),  # Use Pipecat's VAD
+)
+
+...
+
+stt = SpeechmaticsSTTService(
+    api_key=os.getenv("SPEECHMATICS_API_KEY"),
+    settings=SpeechmaticsSTTService.Settings(
+        language=Language.EN,
+        speaker_format="<{speaker}>{text}</{speaker}>",
+    ),
+)
+```
+
+### VAD mode
+
+`TurnDetectionMode.VAD` lets the Speechmatics service run its own VAD and close turns itself. The service emits `StartOfTurn` and `EndOfTurn` events, proposes turn boundaries to Pipecat's turn strategies, and handles endpointing server-side.
+
+```python theme={null}
+stt = SpeechmaticsSTTService(
+    api_key=os.getenv("SPEECHMATICS_API_KEY"),
+    settings=SpeechmaticsSTTService.Settings(
+        language=Language.EN,
+        turn_detection_mode=SpeechmaticsSTTService.TurnDetectionMode.VAD,
+        speaker_format="<{speaker}>{text}</{speaker}>",
+    ),
+)
+```
+
+## Speaker Diarization
+
+Speechmatics STT supports speaker diarization, which separates out different speakers in the audio. With `enable_diarization=True`, the `speaker` attribute of each `TranscriptionFrame` holds the Speechmatics speaker label in `speaker.label`, and `user_id` stays the transport's user ID.
+
+If `speaker_format` is provided, then the text output for the `TranscriptionFrame` is formatted to this specification. Your system context can then be updated to include information about this format to understand which speaker spoke which words.
+
+Examples:
+
+* `<{speaker}>{text}</{speaker}>` → `<S1>Good morning.</S1>`.
+* `@{speaker}: {text}` → `@S1: Good morning.`.
+
+The text is not prefixed with the speaker unless `speaker_format` is set, including when you configure the service with the deprecated `InputParams`.
+
+### Available attributes
+
+| Attribute | Description | Example |
+| - | - | - |
+| `speaker` | The label of the speaker | `S1` |
+| `speaker_number` | The speaker's order of first appearance in the session, starting at `1` | `1` |
+| `text` | The transcribed text | `Good morning.` |
+
+## Language Support
+
+> [!NOTE]
+>
+> Refer to the [Speechmatics
+> docs](https://docs.speechmatics.com/speech-to-text/languages) for more
+> information on supported languages.
+
+Speechmatics STT supports the following languages and regional variants.
+
+Setting a language can be done using the `language` parameter when creating the STT object. The exception to this is English / Mandarin which has the code `cmn_en`.
+
+| Language Code | Description | Locales |
+| - | - | - |
+| `Language.AR` | Arabic | - |
+| `Language.BA` | Bashkir | - |
+| `Language.EU` | Basque | - |
+| `Language.BE` | Belarusian | - |
+| `Language.BG` | Bulgarian | - |
+| `Language.BN` | Bengali | - |
+| `Language.YUE` | Cantonese | - |
+| `Language.CA` | Catalan | - |
+| `Language.HR` | Croatian | - |
+| `Language.CS` | Czech | - |
+| `Language.DA` | Danish | - |
+| `Language.NL` | Dutch | - |
+| `Language.EN` | English | `en-US`, `en-GB`, `en-AU` |
+| `Language.EO` | Esperanto | - |
+| `Language.ET` | Estonian | - |
+| `Language.FA` | Persian | - |
+| `Language.FI` | Finnish | - |
+| `Language.FIL` | Filipino | - |
+| `Language.FR` | French | - |
+| `Language.GL` | Galician | - |
+| `Language.DE` | German | - |
+| `Language.EL` | Greek | - |
+| `Language.HE` | Hebrew | - |
+| `Language.HI` | Hindi | - |
+| `Language.HU` | Hungarian | - |
+| `Language.IT` | Italian | - |
+| `Language.ID` | Indonesian | - |
+| `Language.GA` | Irish | - |
+| `Language.JA` | Japanese | - |
+| `Language.KO` | Korean | - |
+| `Language.LV` | Latvian | - |
+| `Language.LT` | Lithuanian | - |
+| `Language.MS` | Malay | - |
+| `Language.MT` | Maltese | - |
+| `Language.CMN` | Mandarin | - |
+| `Language.MR` | Marathi | - |
+| `Language.MN` | Mongolian | - |
+| `Language.NO` | Norwegian | - |
+| `Language.PL` | Polish | - |
+| `Language.PT` | Portuguese | - |
+| `Language.RO` | Romanian | - |
+| `Language.RU` | Russian | - |
+| `Language.SK` | Slovakian | - |
+| `Language.SL` | Slovenian | - |
+| `Language.ES` | Spanish | - |
+| `Language.SV` | Swedish | - |
+| `Language.SW` | Swahili | - |
+| `Language.TA` | Tamil | - |
+| `Language.TL` | Tagalog | - |
+| `Language.TH` | Thai | - |
+| `Language.TR` | Turkish | - |
+| `Language.UG` | Uyghur | - |
+| `Language.UK` | Ukrainian | - |
+| `Language.UR` | Urdu | - |
+| `Language.VI` | Vietnamese | - |
+| `Language.CY` | Welsh | - |
+
+For bilingual transcription, use the `language` and `domain` parameters as follows:
+
+| Language Code | Description | Domain Options |
+| - | - | - |
+| `cmn_en` | English / Mandarin | - |
+| `en_ms` | English / Malay | - |
+| `Language.ES` | English / Spanish | `bilingual-en` |
+| `en_ta` | English / Tamil | - |
+
+## Usage Examples
+
+Examples are included in the Pipecat project:
+
+* Using Speechmatics STT service -> [voice-speechmatics.py](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-speechmatics.py)
+* Using Speechmatics STT service with VAD -> [voice-speechmatics-vad.py](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-speechmatics-vad.py)
+* Transcribing with Speechmatics STT -> [transcription-speechmatics.py](https://github.com/pipecat-ai/pipecat/blob/main/examples/transcription/transcription-speechmatics.py)
+
+Sample projects:
+
+* Guess Who -> [Guess Who](https://github.com/sam-s10s/pipecat-guess-who)
+* Guess Who Board Game -> [Guess Who](https://github.com/sam-s10s/pipecat-guess-who-irl)
+
+### Basic Configuration
+
+Initialize the `SpeechmaticsSTTService` and use it in a pipeline:
+
+```python theme={null}
+from pipecat.services.speechmatics.stt import SpeechmaticsSTTService
+from pipecat.transcriptions.language import Language
+
+# Configure service
+stt = SpeechmaticsSTTService(
+    api_key="your-api-key",
+    settings=SpeechmaticsSTTService.Settings(
+        language=Language.FR,
+    )
+)
+
+# Use in pipeline
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    context_aggregator.user(),
+    llm,
+    tts,
+    transport.output(),
+    context_aggregator.assistant()
+])
+```
+
+### With Diarization
+
+Enable diarization to attribute transcribed words to unique speakers.
+
+Initialize the `SpeechmaticsSTTService` and use it in a pipeline:
+
+```python theme={null}
+from pipecat.services.speechmatics.stt import SpeechmaticsSTTService
+from pipecat.transcriptions.language import Language
+
+# Configure service
+stt = SpeechmaticsSTTService(
+    api_key="your-api-key",
+    settings=SpeechmaticsSTTService.Settings(
+        language=Language.EN,
+        turn_detection_mode=SpeechmaticsSTTService.TurnDetectionMode.VAD,
+        enable_diarization=True,
+        speaker_format="<{speaker}>{text}</{speaker}>",
+    )
+)
+
+# Use in pipeline
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    context_aggregator.user(),
+    llm,
+    tts,
+    transport.output(),
+    context_aggregator.assistant()
+])
+```
+
+## Methods
+
+### send\_message()
+
+```python theme={null}
+async def send_message(message: ClientMessageType | str, **kwargs: Any) -> None
+```
+
+Sends a client message to the Speechmatics session, with any keyword arguments added to the message payload. Send `ClientMessageType.GET_SPEAKERS` to request the session's speaker data, which arrives in [`on_speakers_result`](#event-handlers). Raises `RuntimeError` if the session isn't connected or the message can't be sent.
+
+```python theme={null}
+from speechmatics.agent_stt import ClientMessageType
+
+await stt.send_message(ClientMessageType.GET_SPEAKERS)
+```
+
+## Additional Notes
+
+* **Connection Management**: Automatically handles WebSocket connections and reconnections with exponential backoff. Transient failures trigger automatic reconnection while audio is buffered; permanent errors (auth rejection, bad configuration) mark the service unusable.
+* **VAD Integration**: Server-side VAD and turn detection are available in `VAD` mode
+
+## Event Handlers
+
+In addition to the [`on_disconnected`](https://docs.pipecat.ai/api-reference/server/events/service-events#on_disconnected) service event, Speechmatics provides:
+
+| Event | Description |
+| - | - |
+| `on_speakers_result` | Speaker identification result received. Fires only if `enable_diarization` was `True` when the session connected. |
+
+```python theme={null}
+@stt.event_handler("on_speakers_result")
+async def on_speakers_result(service, message):
+    print(f"Speaker result: {message}")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

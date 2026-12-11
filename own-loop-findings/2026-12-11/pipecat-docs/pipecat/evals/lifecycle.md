@@ -1,0 +1,272 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Evals Lifecycle
+
+> How local Pipecat Evals fit with platform testing, monitoring, and team-scale evaluation.
+
+Pipecat Evals gives you a durable first layer for agent quality: fast, local,
+repeatable checks for the behavior your agent should preserve as code, prompts,
+models, and tools change: scripted scenarios that check an exact exchange, and
+simulated callers that check a whole goal. As the agent moves toward
+production, the evaluation surface expands: local scenarios stay active, and
+caller populations at scale, audio-signal metrics, trace-backed checks,
+submitted production calls, and review workflows give product, QA, and
+operations teams shared quality signals.
+
+Strong evaluation programs keep both layers active:
+
+* **Pipecat Evals** for executable specifications close to the codebase.
+* **An [evaluation platform](https://docs.pipecat.ai/pipecat/evals/overview.md#production-evaluation)**
+  for production-like conversations, richer voice analysis, dashboards,
+  monitoring, human review, and longitudinal quality trends.
+
+## Lifecycle at a glance
+
+![](https://mintcdn.com/daily/qtXJeDBk1erp4tIo/images/evals-lifecycle.png?fit=max\&auto=format\&n=qtXJeDBk1erp4tIo\&q=85\&s=5557037862a5a63f1e6ebdb927fd38ce)
+
+## Start local
+
+Use Pipecat Evals as soon as the agent has behavior worth preserving.
+This usually starts before deployment, while the agent still runs on a laptop or
+in a pull request.
+
+Good local evals look like small executable specs:
+
+* "The agent greets on connect."
+* "The agent remembers the user's name two turns later."
+* "The agent calls `lookup_order` before answering an order-status question."
+* "The agent recovers when the user interrupts a long answer."
+* "The first response starts within the expected latency budget."
+* "A caller who wants a table for two at 6 PM gets one booked, and every reply
+  stays courteous."
+
+The first five are [scripted scenarios](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md);
+the last is a [simulation](https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md), where an LLM
+plays the caller and a judge reads the whole conversation. This is where
+Pipecat Evals is strongest. Text mode keeps the loop fast and cheap while you
+iterate on prompts, logic, and function calling. Audio mode adds an end-to-end
+check for VAD, STT, TTS, turn-taking, and speech transcription before you merge
+or release.
+
+The [Eval Suites](https://docs.pipecat.ai/pipecat/evals/suites.md) page describes Pipecat's own release
+evals as a manifest with 100+ example agents. The same pass/fail result is also
+useful for coding assistants because it gives them a concrete command to run and
+a clear failure artifact to fix against.
+
+## Put local evals in CI
+
+Once a few scenarios exist, run them on every meaningful change. A small set of
+behavior-critical scenarios gives engineers and coding assistants a clear
+pass/fail signal.
+
+Use Pipecat Evals in CI when:
+
+* The agent is still changing quickly.
+* The question is "did this code or prompt change preserve an expected behavior?"
+* The expected behavior can be expressed as a scripted conversation or as a
+  caller's goal.
+* The failure should block a pull request.
+* The debug artifact should live next to the code as a log or trace file.
+
+As a rule of thumb, local evals should cover the sharp edges that are easy to
+state and expensive to rediscover manually.
+
+## When to add a simulation and evaluation platform
+
+Add a platform when the risk you need to test extends beyond a small local
+scenario. Keep the Pipecat suite in place, then layer on broader coverage,
+shared workflows, and production feedback.
+
+| Signal | Outside Pipecat Evals' scope | What to add |
+| - | - | - |
+| Caller variety at scale matters | A local simulation plays one persona at a time, on your laptop or in CI | Simulated caller populations with varied personas, edge cases, and abuse attempts |
+| Voice behavior is part of the product | Transcripts hide TTS loops, clipping, dropouts, phoneme stretch, timbre drift, and odd pauses | Audio-signal metrics, a Speech Artifact Score, and an audio LLM judge that scores the audio itself |
+| The deployed transport matters | The local eval transport isn't a real WebSocket, Pipecat Cloud, SIP, or telephony path | Tests over the deployed path users actually hit |
+| Volume and concurrency matter | Local suites skip sustained load, burst traffic, queueing, and service limits | Load tests for concurrency, latency, error rates, and saturation |
+| Hidden execution state matters | Transcripts don't show tool success, arguments, downstream errors, or timing | Trace-based checks on tool calls, span attributes, errors, timing, and custom metrics |
+| Product, QA, or Ops need to participate | YAML and CI logs aren't a shared review workspace | Review queues, per-reviewer assignments, annotations, agreement scores, and dashboards |
+| The agent is live with users | Pre-merge checks miss production drift and new real-world failures | Production monitoring that scores live calls and alerts on regressions |
+| Deterministic audio regression | Synthesized audio can't replay the exact call or wording that broke | Exact transcripts and pre-recorded audio as fixed regression cases |
+| Comparing releases, vendors, or configs | Local pass/fail can't do trend analysis or bake-offs | Persisted runs, metrics, recordings, traces, and score distributions |
+
+## Choose the right layer
+
+Think of local evals as **behavioral unit tests for the agent**. Think of an
+evaluation platform as **system testing and quality operations for the agent in
+the world**.
+
+> [card] Use Pipecat Evals for
+>
+> Local development, pull-request gates, coding-assistant loops, scripted
+> behavioral specs, simulated callers with a goal, function-call assertions,
+> latency budgets, per-reply quality metrics, and fast text mode iteration.
+
+> [card] Use an evaluation platform for
+>
+> Caller populations and variation at scale, realistic voice and telephony
+> paths, load, audio-signal metrics, trace metrics, submitted production
+> calls, dashboards, human review, scheduled runs, and agent-native CLI, MCP,
+> or skill-based workflows.
+
+## Example: appointment booking
+
+Suppose your Pipecat agent books appointments. Start with a local scenario that
+protects the core behavior:
+
+```yaml appointment_booking.yaml theme={null}
+name: appointment_booking
+
+scenarios:
+  - name: tuesday_afternoon
+    turns:
+      - user: "Can you book me for Tuesday at 3 PM Pacific?"
+        expect:
+          - event: function_call
+            calls:
+              - name: book_appointment
+                args:
+                  day: "Tuesday"
+                  time: "3 PM"
+                  timezone: "America/Los_Angeles"
+          - event: response
+            eval: "confirms the appointment request with the user"
+```
+
+This is exactly the kind of check you want in your repository. If a prompt edit
+stops the tool call, CI should fail.
+
+The next question is whether the agent gets a real caller through the whole
+flow. A local simulation answers it without leaving the repository:
+
+```yaml book_appointment.yaml theme={null}
+name: book_appointment
+
+scenarios:
+  - name: flexible
+    persona: |
+      Sam, booking a check-up. Asks for Tuesday at 3 PM first; if that's taken,
+      accepts any afternoon slot this week. Gives a name and phone number when asked.
+    goal: "Book an appointment this week, preferably Tuesday at 3 PM, then end the call."
+    success: "the bot booked an appointment at a time the caller accepted, and read the day and time back"
+
+    metrics:
+      - name: recovery
+        criterion: "when the reply turns down a requested time, it offers concrete alternatives; a reply that turns down no time passes"
+        min_score: 1
+      - measure: function_calls
+        calls: [book_appointment]
+
+    runs: 3
+```
+
+Before this agent handles real users, the quality question gets broader still:
+
+* Can the agent handle a hundred different callers, impatient ones included,
+  over a real phone line?
+* Does the agent still work when the caller is in a noisy room?
+* Did the booking API actually succeed, or did the agent only say that it did?
+* Are users getting frustrated when the available slots are limited?
+* Is the booking-success rate drifting after a model or voice-provider change?
+
+Those are platform-level questions. The same booking flow can become a
+platform simulation suite that varies caller populations, voice conditions,
+transport paths, load, and tool outcomes before launch. After launch,
+production conversations can feed monitoring, review, and future regression
+coverage.
+
+## Simulate before launch
+
+Local scripted scenarios are intentionally crisp, and a local simulation plays
+one caller at a time. Platform simulations broaden the same flow across caller
+populations, voice conditions, transport paths, load, abuse attempts, and tool
+behavior.
+
+For regressions that need exact replay, use fixed transcripts, scripted turns,
+or pre-recorded audio. For tool-heavy flows, include traces so evaluation can
+check what happened under the transcript: tool calls, arguments, span
+attributes, errors, timing, and custom numerical metrics from
+[OpenTelemetry](https://docs.pipecat.ai/api-reference/server/utilities/opentelemetry.md).
+
+For the appointment agent, a transcript might show:
+
+> "You're all set for Tuesday at 3 PM."
+
+A simulation can also check that `book_appointment` was called with the
+requested day, time, and timezone, that the tool returned success, and that later
+spans stayed clear of errors, retry failures, and cancellations.
+
+When judgment matters, route selected conversations to human review. Review
+queues, labels, assignments, and agreement scores turn ambiguous calls into
+better metrics, tighter ground truth, and better future cases.
+
+## Monitor production conversations
+
+Once users are live, send completed production conversations to the platform for
+monitoring. Score the same quality signals over time, route ambiguous calls into
+review, and track trends by agent version, transport, scenario, and customer
+segment.
+
+## Feed findings back into tests
+
+Production monitoring and human review should create the next evaluation inputs:
+new local scripted scenarios for crisp regressions, new local simulations for
+the flows that broke, new platform simulation cases for broader user behavior,
+new trace metrics for hidden tool failures, and new monitoring metrics for
+recurring production patterns.
+
+## Practical adoption path
+
+Start small and grow in layers:
+
+1. **Create 5-10 scripted scenarios** for the agent's most important
+   behaviors.
+2. **Run the suite in CI** and require it before merging prompt, model, tool, or
+   pipeline changes.
+3. **Add a simulation for each flow with a job to finish**, a booking, an
+   intake, an order, with `runs: 3` so the flow has to hold more than once.
+4. **Add audio-mode checks** before release for the flows most sensitive to STT,
+   TTS, VAD, and turn-taking.
+5. **Add platform simulations** when you need caller populations at scale,
+   telephony or WebSocket coverage, load testing, trace checks, and
+   audio-signal metrics.
+6. **Instrument traces** for tool-heavy workflows so evaluations can verify what
+   happened under the hood.
+7. **Expose platform controls to your coding assistant** through CLI, MCP, or
+   agent-skill surfaces so the same assistant that fixes local evals can launch
+   simulations, inspect failures, and triage monitoring results.
+8. **Send production calls to monitoring** once users are live, then turn
+   recurring failures into new simulations, metrics, human-review projects, or
+   local scenarios.
+
+## Next steps
+
+> [card] [Pipecat Evals Quickstart](https://docs.pipecat.ai/pipecat/evals/quickstart.md)
+>
+> Write and run the first local scenario against an existing agent.
+
+> [card] [Third-party Platforms](https://docs.pipecat.ai/pipecat/evals/overview.md#production-evaluation)
+>
+> Review the available platform integrations for simulation and monitoring.
+
+> [card] [Scripted and Simulated Scenarios](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md)
+>
+> Learn the YAML formats: turns and expectations for a script, a persona and a
+> goal for a [simulation](https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md).
+
+> [card] [Example Platform Setup](https://docs.pipecat.ai/pipecat/evals/platforms/coval.md)
+>
+> See one concrete setup path for simulations, monitoring, traces, and team
+> review workflows.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

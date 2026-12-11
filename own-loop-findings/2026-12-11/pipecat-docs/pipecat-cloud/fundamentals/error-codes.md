@@ -1,0 +1,129 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Cloud Troubleshooting
+
+> Diagnose Pipecat Cloud deployment failures: common error codes, their causes, and fixes for agents that will not start or scale.
+
+## Error codes
+
+### PCC-1002
+
+> Attempt to start agent without public api key.
+
+Ensure you have provided a valid public API key when starting an agent. [Learn more](https://docs.pipecat.ai/pipecat-cloud/fundamentals/accounts-and-organizations.md#api-keys) about creating and managing API keys.
+
+### PCC-1004
+
+> Billing credentials not set. Please set billing credentials via the Pipecat Cloud dashboard.
+
+In order to deploy or start an agent on Pipecat Cloud, you must have valid billing credentials set up on the namespace or organization you have specified. You can set up these up via the [Pipecat Cloud dashboard](https://pipecat.daily.co/).
+
+### PCC\_IMAGE\_NOT\_FOUND
+
+> The provided image address or tag could not be found.
+
+Check your provided image, tag and host address to ensure they are correct.
+
+### PCC\_IMAGE\_PULL\_UNAUTHORIZED
+
+> Unauthorized to pull image at given address.
+
+If you are using a private repository, ensure you have provided valid credentials to access the repository via [image pull secrets](https://docs.pipecat.ai/pipecat-cloud/fundamentals/secrets.md#image-pull-secrets).
+
+If the deployment status includes an error such as `failed to create keychain`, `failed to create k8schain`, or `unable to decode auth field: illegal base64 data`, the image pull secret auth value is not base64-encoded. Create the image pull secret with the CLI, or base64-encode `username:token` before entering the auth value in the dashboard or API.
+
+### PCC\_IMAGE\_TOO\_LARGE
+
+> Image is too large.
+
+Ensure the image you are attempting to pull is not too large. Currently, Pipecat Cloud has no maximum image size limit, but excessively large images may cause issues when deploying agents.
+
+### PCC\_IMAGE\_PULL\_RATE\_LIMIT
+
+> Remote repository rate limited the pull request.
+
+Check that your image repository is not rate limiting your pull requests. This can be caused by excessive requests to the repository, or by the repository owner setting rate limits.
+
+### PCC\_INVALID\_IMAGE\_PLATFORM
+
+> Image platform is not supported.
+
+The image's architecture has to match what the target region supports. Daily-hosted regions run `linux/arm64`, so an image built for `amd64` is rejected there.
+
+Check what you built with `docker image inspect <image> --format '{{.Architecture}}'`, and rebuild with `--platform linux/arm64` if it doesn't match.
+
+### PCC\_IMAGE\_PULL\_UNKNOWN\_ERROR
+
+> Unknown error occurred when attempting to pull the image.
+
+If you receive this error, please contact support for further assistance.
+
+### PCC\_UNKNOWN\_ERROR
+
+> Unknown error occurred when attempting to start provided image.
+
+Indicates an error in your image that prevent your agent from starting. Typically `pipecat cloud project logs [AGENT_NAME]` will provide more information on the error.
+
+### PCC-AGENT-AT-CAPACITY
+
+> Service maximum instances reached
+
+This error indicates that the maximum active sessions for your deployment have been reached. You can either increase the maximum active sessions for your deployment (`max-agents`), or place the end-user in a queue until a session becomes available.
+
+If you don't set `max-agents`, a deployment can run 10 active sessions at once. You can raise it as high as 50, except in self-hosted regions, which have no cap. If you are already at 50, fill out the [concurrency increase request form](https://docs.google.com/forms/d/e/1FAIpQLSffPYOsJQ_FWun5wh7dHCLbbaSrEjiRCPnfdBe_KefdGWaDqQ/viewform) to raise it.
+
+### Deploy rejected — secret set not ready (HTTP 409)
+
+> `Secret set 'my-agent-secrets' is not yet ready. Retry once it has been provisioned.`
+
+A deploy that binds a secret set or image pull secret is rejected if the
+referenced set is not in the `ready` state. This guards against the deploy
+appearing to succeed and then failing once the agent tries to start.
+
+* **`pending`**: provisioning is still in flight. Wait a few seconds and
+  retry.
+* **`failed`**: provisioning could not complete. Re-create the secret set
+  or [contact support](mailto:help@daily.co).
+
+See
+[Provisioning and readiness](https://docs.pipecat.ai/pipecat-cloud/fundamentals/secrets.md#provisioning-and-readiness) for
+how to inspect the status before deploying.
+
+### Delete rejected — secret set in use (HTTP 409)
+
+> `Secret set 'my-agent-secrets' is used by agent(s) my-agent. Detach it from those agents (deploy with secretSet set to null), point them at another set, or delete them, then retry.`
+
+A secret set can't be deleted while an agent uses it, as its secret set or its
+image pull secret set, including agents that are suspended or scaled to zero.
+See [Removing a secret](https://docs.pipecat.ai/pipecat-cloud/fundamentals/secrets.md#removing-a-secret) for the ways to free it.
+
+## Enabling extra logs
+
+If you wish to print a summary of the features available in the base image, set the environment variable `PCC_LOG_FEATURES_SUMMARY` to `true`.
+This will print all the features enabled in the base image that you can use. For example:
+
+```
+2025-10-22 22:04:41.411 | INFO     | feature_manager:log_features_summary:287 - ============================================================
+2025-10-22 22:04:41.411 | INFO     | feature_manager:log_features_summary:288 - Features available in this base image:
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:289 - ============================================================
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:299 - ✅ Daily Transport: ENABLED
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:299 - ✅ Websocket Transport: ENABLED
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:299 - ✅ SmallWebRTC Session Arguments: ENABLED
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:299 - ✅ SmallWebRTC Transport: ENABLED
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:299 - ✅ SmallWebRTC ICE Candidates: ENABLED
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:299 - ✅ WhatsApp Integration: ENABLED
+2025-10-22 22:04:41.412 | INFO     | feature_manager:log_features_summary:314 - ============================================================
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

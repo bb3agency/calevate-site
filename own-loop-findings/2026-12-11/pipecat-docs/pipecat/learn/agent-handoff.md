@@ -1,0 +1,230 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Agent Handoff
+
+> Transfer control between agents with activation, deactivation, and handoff.
+
+## The activation model
+
+In a multi-agent system, only one agent is **active** at a time (per bridge). The active agent receives frames from the bus. Inactive agents exist but don't process frames.
+
+Every worker has an `active` property. `LLMWorker` defaults to `active=False`, so in a handoff setup the LLM agents start inactive and the main agent activates the first one explicitly.
+
+You control which agent is active with two methods:
+
+| Method | What it does |
+| - | - |
+| `activate_worker(name, args=...)` | Activate another agent |
+| `deactivate_worker(name)` | Deactivate another agent |
+| `activate_worker(name, deactivate_self=True)` | Hand off: deactivate self, activate target |
+
+Passing `deactivate_self=True` to `activate_worker()` is the most common form -- it's a single call that transfers control from the current agent to another.
+
+## Building a handoff system
+
+Let's walk through how the two-agent handoff works. You need three pieces.
+
+### 1. A main agent with a bus bridge
+
+The main agent owns the transport (audio I/O) and places a `BusBridgeProcessor` in its pipeline instead of an LLM. The bridge routes frames to whichever LLM agent is active. The main agent is a `PipelineWorker` wrapping that pipeline:
+
+```python theme={null}
+import os
+
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.bus import BusBridgeProcessor
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
+from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.services.deepgram.stt import DeepgramSTTService
+
+MAIN_NAME = "main"
+
+stt = DeepgramSTTService(api_key=os.getenv("DEEPGRAM_API_KEY"))
+tts = CartesiaTTSService(api_key=os.getenv("CARTESIA_API_KEY"))
+
+context = LLMContext()
+aggregators = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+)
+
+bridge = BusBridgeProcessor(bus=runner.bus, worker_name=MAIN_NAME)
+
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    aggregators.user(),
+    bridge,                  # Where the LLM would go
+    tts,
+    transport.output(),
+    aggregators.assistant(),
+])
+
+main = PipelineWorker(pipeline, name=MAIN_NAME, params=PipelineParams())
+```
+
+> [!NOTE]
+>
+> The `BusBridgeProcessor` is what lets a transport-owning agent delegate its
+> LLM turn to other agents over the bus. For how it routes frames and how to
+> filter by bridge name, see [Understanding the Bus
+> Bridge](https://docs.pipecat.ai/pipecat/fundamentals/understanding-the-bus-bridge.md).
+
+### 2. LLM agents with bridged=()
+
+Each LLM agent is an `LLMWorker` created with `bridged=()` so it receives frames from the bus. Subclass `LLMWorker` to add tools, then instantiate it with its own LLM:
+
+```python theme={null}
+from pipecat.workers.llm import LLMWorker, tool
+
+class AcmeAgent(LLMWorker):
+    # tools defined below
+
+def build_greeter() -> AcmeAgent:
+    llm = OpenAILLMService(
+        api_key=os.getenv("OPENAI_API_KEY"),
+        settings=OpenAILLMService.Settings(
+            system_instruction="You are a friendly greeter. Route product questions to support.",
+        ),
+    )
+    return AcmeAgent("greeter", llm=llm, bridged=())
+```
+
+> [!NOTE]
+>
+> `bridged=()` means the agent receives frames from all bridges. You can filter
+> by bridge name with `bridged=("voice",)` if you have multiple bridges.
+
+### 3. Handoff via tools
+
+The LLM decides when to transfer by calling a tool. The tool calls `activate_worker()` with `deactivate_self=True`:
+
+```python theme={null}
+from pipecat.workers.llm import LLMWorker, LLMWorkerActivationArgs, tool
+
+class AcmeAgent(LLMWorker):
+    @tool(cancel_on_interruption=False)
+    async def transfer_to_agent(self, params: FunctionCallParams, agent: str, reason: str):
+        """Transfer the user to another agent.
+
+        Args:
+            agent (str): The agent to transfer to (e.g. 'support').
+            reason (str): Why the user is being transferred.
+        """
+        await params.result_callback(None)
+        await self.activate_worker(
+            agent,
+            args=LLMWorkerActivationArgs(
+                messages=[{"role": "developer", "content": reason}],
+            ),
+            deactivate_self=True,
+        )
+```
+
+To announce the transfer to the user, deliver a message via `params.result_callback()` before calling `activate_worker()`. The LLM processes the result and speaks the announcement before the handoff completes:
+
+```python theme={null}
+await params.result_callback(f"Transferring you to the {agent} agent.")
+await self.activate_worker(
+    agent,
+    args=LLMWorkerActivationArgs(
+        messages=[{"role": "developer", "content": reason}],
+    ),
+    deactivate_self=True,
+)
+```
+
+When the greeter calls `activate_worker("support", deactivate_self=True, ...)`:
+
+1. The greeter is deactivated -- it stops receiving frames from the bus
+2. The support agent is activated with the provided arguments
+3. The support agent's `on_activated()` fires, injecting the reason message into its LLM context
+4. The support agent starts responding to the user
+
+The transition is seamless -- the user experiences it as a natural conversation flow.
+
+## Activation arguments
+
+When activating an `LLMWorker`, pass `LLMWorkerActivationArgs` via `args=` to give the target agent context about why it was activated:
+
+```python theme={null}
+from pipecat.workers.llm import LLMWorkerActivationArgs
+
+await self.activate_worker(
+    "support",
+    args=LLMWorkerActivationArgs(
+        messages=[{"role": "developer", "content": "The user asked about Rocket Boots."}],
+    ),
+)
+```
+
+The target agent receives these messages in its LLM context and immediately runs the LLM to respond.
+
+## Activating the first agent
+
+Before you can activate an agent, it needs to be ready (its pipeline must be started). The simplest place to kick off the conversation is the transport's `on_client_connected` handler, where you activate the first agent:
+
+```python theme={null}
+@transport.event_handler("on_client_connected")
+async def on_client_connected(transport, client):
+    await main.activate_worker(
+        "greeter",
+        args=LLMWorkerActivationArgs(
+            messages=[{"role": "developer", "content": "Welcome the user."}],
+        ),
+    )
+```
+
+If you need to react to a specific agent registering (for example in a distributed setup), use the `@worker_ready` decorator instead. See [Agent Registry and Discovery](https://docs.pipecat.ai/pipecat/fundamentals/agent-registry-and-discovery.md).
+
+## Putting it all together
+
+Here's the full flow:
+
+**1. Runner starts**
+
+`WorkerRunner` creates the bus. You add every agent (the main agent and
+the LLM agents) with `runner.add_workers(...)`.
+
+**2. Client connects**
+
+The transport's `on_client_connected` handler activates the greeter.
+
+**3. User speaks**
+
+Audio flows: transport -> STT -> BusBridge -> bus -> greeter's LLM -> bus ->
+BusBridge -> TTS -> transport.
+
+**4. LLM decides to transfer**
+
+The greeter's LLM calls `transfer_to_agent`. The tool calls
+`activate_worker("support", deactivate_self=True, ...)`.
+
+**5. Handoff completes**
+
+Greeter deactivates, support activates with context. Audio now flows through
+the support agent.
+
+## What's next
+
+Handoff transfers a conversation between agents. But sometimes you need agents to do work in parallel. Next, let's look at job coordination.
+
+> [card] [Job Coordination](https://docs.pipecat.ai/pipecat/learn/job-coordination.md)
+>
+> Dispatch work to multiple agents in parallel
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

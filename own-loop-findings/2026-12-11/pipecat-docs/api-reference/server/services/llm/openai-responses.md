@@ -1,0 +1,365 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# OpenAI Responses LLM
+
+> OpenAIResponsesLLMService and OpenAIResponsesHttpLLMService bring OpenAI's Responses API to Pipecat voice pipelines.
+
+## Overview
+
+Pipecat provides two variants of the OpenAI Responses API LLM service:
+
+* **`OpenAIResponsesLLMService`** (WebSocket-based, recommended): Maintains a persistent WebSocket connection for lower-latency inference and automatically uses `previous_response_id` to send only incremental context when possible.
+* **`OpenAIResponsesHttpLLMService`** (HTTP-based): Uses server-sent events (SSE) via HTTP streaming. Each request opens a new connection. Use this when WebSocket is not available or preferred.
+
+Both variants support streaming text responses, function calling, usage metrics, and out-of-band inference, and work with the universal `LLMContext` and `LLMContextAggregatorPair`.
+
+> [!NOTE]
+>
+> The Responses API is a newer OpenAI API designed for conversational AI
+> applications. It differs from the Chat Completions API in its request/response
+> structure and streaming format. See [OpenAI Responses API
+> documentation](https://platform.openai.com/docs/api-reference/responses) for
+> more details.
+
+### WebSocket vs HTTP
+
+**Use WebSocket (`OpenAIResponsesLLMService`)** when:
+
+* You need the lowest possible latency for real-time conversations
+* Your workflow involves frequent tool/function calls
+* You want automatic incremental context optimization without server-side storage
+
+**Use HTTP (`OpenAIResponsesHttpLLMService`)** when:
+
+* WebSocket connections are blocked by your infrastructure
+* You prefer stateless request/response patterns
+* You don't need the incremental context optimization
+
+The WebSocket variant's `previous_response_id` optimization works with `store=False` (the default) using a connection-local in-memory cache—no conversations are stored on OpenAI's servers. The HTTP variant does not offer this optimization by default, as it would require `store=True` (30-day OpenAI-side conversation storage).
+
+> [card] [OpenAI Responses API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.openai.responses.llm.html)
+>
+> Pipecat's API methods for OpenAI Responses integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/voice/voice-openai-responses.py)
+>
+> Interruptible conversation example
+
+> [card] [OpenAI Documentation](https://platform.openai.com/docs/api-reference/responses)
+>
+> Official OpenAI Responses API documentation
+
+> [card] [OpenAI Platform](https://platform.openai.com/api-keys)
+>
+> Access models and manage API keys
+
+## Installation
+
+To use OpenAI services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[openai]"
+```
+
+## Prerequisites
+
+### OpenAI Account Setup
+
+Before using OpenAI Responses LLM services, you need:
+
+1. **OpenAI Account**: Sign up at [OpenAI Platform](https://platform.openai.com/)
+2. **API Key**: Generate an API key from your account dashboard
+3. **Model Selection**: Choose from available models (GPT-4.1, GPT-4o, GPT-4o-mini, etc.)
+4. **Usage Limits**: Set up billing and usage limits as needed
+
+### Required Environment Variables
+
+* `OPENAI_API_KEY`: Your OpenAI API key for authentication
+
+## Configuration
+
+### Common Parameters
+
+These parameters are available for both `OpenAIResponsesLLMService` and `OpenAIResponsesHttpLLMService`:
+
+**api\_key** `str` (default: None)
+
+OpenAI API key. If `None`, uses the `OPENAI_API_KEY` environment variable.
+
+**base\_url** `str` (default: None)
+
+Custom base URL for the OpenAI API. Override for proxied or self-hosted
+deployments. The WebSocket variant uses it only for `run_inference()`; set
+`ws_url` for its streaming connection.
+
+**organization** `str` (default: None)
+
+OpenAI organization ID. The WebSocket variant sends it only with
+`run_inference()` requests.
+
+**project** `str` (default: None)
+
+OpenAI project ID. The WebSocket variant sends it only with `run_inference()`
+requests.
+
+**default\_headers** `Mapping[str, str]` (default: None)
+
+Additional HTTP headers to include in every request. The WebSocket variant
+sends them only with `run_inference()` requests.
+
+**service\_tier** `str` (default: None)
+
+Service tier to use: `"auto"`, `"default"`, `"flex"`, `"scale"`, `"fast"`,
+`"priority"` or `"ultrafast"`. `"fast"` is OpenAI's low-latency tier, the name
+that replaced `"priority"`; both values are accepted. `"ultrafast"` is the
+access-controlled Ultrafast Processing tier, which shortens the time between
+output tokens on the models that offer it.
+
+**settings** `OpenAIResponsesLLMSettings` (default: None)
+
+Runtime-configurable model settings. See [Settings](#settings) below.
+
+**retry\_timeout\_secs** `float | None` (default: 5.0)
+
+How long a request may go without producing output before it is abandoned and
+re-issued, when `retry_on_timeout` is set.
+
+**retry\_on\_timeout** `bool | None` (default: False)
+
+Whether to re-issue the request once if it produces no output within
+`retry_timeout_secs`. The retry has no timeout.
+
+### WebSocket-Specific Parameters
+
+The following parameter is only available for `OpenAIResponsesLLMService` (WebSocket variant):
+
+**ws\_url** `str` (default: wss\://api.openai.com/v1/responses)
+
+WebSocket endpoint URL. Override for custom deployments or proxies.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `OpenAIResponsesLLMService.Settings(...)`. These can be updated mid-conversation with `LLMUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"gpt-4.1"` | OpenAI model identifier. *(Inherited from base settings.)* |
+| `system_instruction` | `str` | `None` | System instruction/prompt for the model. *(Inherited from base settings.)* |
+| `temperature` | `float` | `NOT_GIVEN` | Sampling temperature (0.0 to 2.0). Lower values are more focused, higher values are more creative. |
+| `top_p` | `float` | `NOT_GIVEN` | Top-p (nucleus) sampling (0.0 to 1.0). Controls diversity of output. |
+| `frequency_penalty` | `float` | `None` | Penalty for frequent tokens (-2.0 to 2.0). Positive values discourage repetition. Not sent by this service, so it has no effect. |
+| `presence_penalty` | `float` | `None` | Penalty for new topics (-2.0 to 2.0). Positive values encourage the model to talk about new topics. Not sent by this service, so it has no effect. |
+| `seed` | `int` | `None` | Random seed for deterministic outputs. Not sent by this service, so it has no effect. |
+| `max_completion_tokens` | `int` | `NOT_GIVEN` | Maximum completion tokens to generate. |
+| `reasoning` | `OpenAIResponsesReasoningConfig` | `None` | Reasoning configuration for reasoning-capable models. If not provided, Pipecat sends the lowest effort OpenAI documents for the model. See [Reasoning Configuration](#reasoning-configuration). |
+| `use_provider_thinking_default` | `bool` | `False` | When `True`, a model with no `reasoning` configured runs at OpenAI's default instead of Pipecat's lowest effort. *(Inherited from base settings.)* |
+
+> [!NOTE]
+>
+> `NOT_GIVEN` and `None` values are omitted from the API request entirely,
+> letting the OpenAI API use its own defaults.
+
+### Reasoning Configuration
+
+The `reasoning` parameter accepts an `OpenAIResponsesReasoningConfig` object that controls reasoning behavior for reasoning-capable models (GPT-5.x series and o-series models like o3). The default model `gpt-4.1` does not support reasoning.
+
+When `reasoning` is not set, Pipecat sends each listed model the lowest effort OpenAI documents for it (`"none"` on most GPT-5.1 and later models, `"minimal"` on the original GPT-5 models, `"low"` on the o-series, `gpt-6-astra`, `gpt-6.1-sol`, and the GPT-6.2 models, `"medium"` on the GPT-5.2 and later `-pro` models, `"high"` on `gpt-5-pro`) and logs what it sent. A reasoning model it doesn't list runs at OpenAI's default and logs a warning.
+
+Reasoning models use internal reasoning tokens before producing a response. This configuration controls how much reasoning they do and whether a human-readable summary is returned.
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `effort` | `str` | `None` | How much reasoning effort the model applies. `None` uses the model's default. Options: `"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"`. |
+| `summary` | `"auto"` \| `"concise"` \| `"detailed"` | `None` | Verbosity of the reasoning summary to return. `None` requests no summary. Summaries are surfaced via thought frames (the `on_assistant_thought` event). |
+| `mode` | `"standard"` \| `"pro"` | `None` | Reasoning mode for models that offer one, such as the gpt-5.6 series: `"standard"` or the slower, more thorough `"pro"`. `None` uses the model's default. `effort` selects the reasoning intensity within the chosen mode. |
+
+**Effort levels:**
+
+* `"none"`: Disables reasoning for latency-sensitive use
+* `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`: Progressive levels of reasoning effort
+* `"max"`: Applies the model's deepest reasoning
+
+At lower effort levels, the model reasons only when a turn calls for it, so simple prompts may produce no summary.
+
+**Example:**
+
+```python theme={null}
+from pipecat.services.openai.responses.llm import (
+    OpenAIResponsesLLMService,
+    OpenAIResponsesReasoningConfig,
+)
+
+llm = OpenAIResponsesLLMService(
+    settings=OpenAIResponsesLLMService.Settings(
+        model="gpt-5.4",  # Reasoning-capable model
+        reasoning=OpenAIResponsesReasoningConfig(
+            effort="high",
+            summary="concise",
+        ),
+    ),
+)
+```
+
+> [!NOTE]
+>
+> The encrypted reasoning itself is preserved across turns regardless of the
+> `summary` setting. The summary is only for observability and debugging.
+
+## Usage
+
+### Basic Setup
+
+**WebSocket variant (recommended):**
+
+```python theme={null}
+from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
+
+llm = OpenAIResponsesLLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAIResponsesLLMService.Settings(
+        model="gpt-4.1",
+        system_instruction="You are a helpful assistant.",
+    ),
+)
+```
+
+**HTTP variant:**
+
+```python theme={null}
+from pipecat.services.openai.responses.llm import OpenAIResponsesHttpLLMService
+
+llm = OpenAIResponsesHttpLLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAIResponsesHttpLLMService.Settings(
+        model="gpt-4.1",
+        system_instruction="You are a helpful assistant.",
+    ),
+)
+```
+
+### With Custom Settings
+
+```python theme={null}
+from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
+
+llm = OpenAIResponsesLLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAIResponsesLLMService.Settings(
+        model="gpt-4.1",
+        temperature=0.7,
+        max_completion_tokens=1000,
+    ),
+)
+```
+
+> [!NOTE]
+>
+> Both `OpenAIResponsesLLMService.Settings` and
+> `OpenAIResponsesHttpLLMService.Settings` use the same
+> `OpenAIResponsesLLMSettings` class, so settings are identical between
+> variants.
+
+### Updating Settings at Runtime
+
+Model settings can be changed mid-conversation using `LLMUpdateSettingsFrame`:
+
+```python theme={null}
+from pipecat.frames.frames import LLMUpdateSettingsFrame
+
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=OpenAIResponsesLLMService.Settings(
+            temperature=0.3,
+            max_completion_tokens=500,
+        )
+    )
+)
+```
+
+### Out-of-Band Inference
+
+Run a one-shot inference without pushing frames through the pipeline:
+
+```python theme={null}
+from pipecat.processors.aggregators.llm_context import LLMContext
+
+context = LLMContext()
+context.add_message({"role": "user", "content": "What is the capital of France?"})
+
+response = await llm.run_inference(
+    context=context,
+    max_tokens=100,
+    system_instruction="You are a helpful geography assistant.",
+)
+print(response)  # "The capital of France is Paris."
+```
+
+### Structured Output with Response Schema
+
+Pass a `response_schema` to enforce a JSON structure in the reply:
+
+```python theme={null}
+schema = {
+    "type": "object",
+    "properties": {"answer": {"type": "string", "enum": ["yes", "no"]}},
+    "required": ["answer"],
+    "additionalProperties": False,
+}
+
+response = await llm.run_inference(
+    context=context,
+    response_schema=schema,
+)
+# Returns JSON text matching the schema, e.g., '{"answer": "yes"}'
+```
+
+The Responses API enforces the schema on models that support it (gpt-4o-mini and later). Older models (gpt-4-turbo, gpt-3.5, o1-preview, o1-mini) ignore it with a warning.
+
+## Notes
+
+* **Persistent WebSocket connection**: `OpenAIResponsesLLMService` keeps a WebSocket connection open and reconnects automatically when it drops, including at OpenAI's 60-minute connection limit. For HTTP streaming, use `OpenAIResponsesHttpLLMService`.
+* **Incremental context optimization**: The WebSocket variant uses `previous_response_id` to send only incremental context when the conversation prefix hasn't changed, reducing latency and costs. This works with `store=False` (no server-side storage) via a connection-local cache.
+* **Responses API vs Chat Completions API**: The Responses API has a different request/response structure compared to the Chat Completions API. Use `OpenAILLMService` for the Chat Completions API and `OpenAIResponsesLLMService` or `OpenAIResponsesHttpLLMService` for the Responses API.
+* **Universal LLM Context**: Both services work with the universal `LLMContext` and `LLMContextAggregatorPair`, making it easy to switch between different LLM providers.
+* **Function calling**: Supports OpenAI's tool/function calling format. Register function handlers with `llm.register_function()` to handle tool calls automatically.
+* **Usage metrics**: Automatically tracks token usage, including cached tokens and reasoning tokens.
+* **Service tiers**: Supports OpenAI's service tier system for prioritizing requests.
+* **Empty responses**: If a response completes with no text and no function call (for example, only reasoning items or a refusal), the service logs a warning listing the response's output items and pushes a non-fatal `ErrorFrame`. Nothing reaches the TTS, so handle it in `on_pipeline_error`, for example by running the LLM again.
+
+## Event Handlers
+
+`OpenAIResponsesLLMService` and `OpenAIResponsesHttpLLMService` support the following event handlers, inherited from [LLMService](https://docs.pipecat.ai/api-reference/server/events/service-events.md):
+
+| Event | Description |
+| - | - |
+| `on_completion_timeout` | Called when an LLM completion request times out. `OpenAIResponsesHttpLLMService` only. |
+| `on_function_calls_started` | Called when function calls are received and execution is about to start |
+| `on_function_calls_cancelled` | Called after one or more in-progress function calls are cancelled |
+| `on_connection_error` | Called when a WebSocket connection error occurs. `OpenAIResponsesLLMService` only. |
+
+```python theme={null}
+# OpenAIResponsesHttpLLMService
+@llm.event_handler("on_completion_timeout")
+async def on_completion_timeout(service):
+    print("LLM completion timed out")
+
+# OpenAIResponsesLLMService
+@llm.event_handler("on_connection_error")
+async def on_connection_error(service, error):
+    print(f"LLM connection error: {error}")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

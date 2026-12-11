@@ -1,0 +1,342 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# AudioBufferProcessor
+
+> Process and buffer audio frames from conversations with flexible event handling
+
+## Overview
+
+The `AudioBufferProcessor` captures and buffers audio frames from both input (user) and output (bot) sources during conversations. It provides synchronized audio streams with configurable sample rates, supports both mono and stereo output, and offers flexible event handlers for various audio processing workflows.
+
+## Constructor
+
+```python theme={null}
+from pipecat.processors.audio.audio_buffer_processor import AudioBufferProcessor
+
+AudioBufferProcessor(
+    sample_rate=None,
+    num_channels=1,
+    buffer_size=0,
+    enable_turn_audio=False,
+    auto_start_recording=False,
+    **kwargs
+)
+```
+
+### Parameters
+
+**sample\_rate** `int | None` (default: None)
+
+The desired output sample rate in Hz. If `None`, uses the transport's sample
+rate from the pipeline configuration.
+
+**num\_channels** `int` (default: 1)
+
+Number of output audio channels:
+
+* `1`: Mono output (user and bot audio are mixed together)
+* `2`: Stereo output (user audio on left channel, bot audio on right channel)
+
+**buffer\_size** `int` (default: 0)
+
+Buffer size in bytes that triggers audio data events:
+
+* `0`: Events only trigger when recording stops
+* `>0`: Events trigger whenever buffer reaches this size (useful for chunked processing)
+
+**enable\_turn\_audio** `bool` (default: False)
+
+Whether to enable per-turn audio event handlers (`on_user_turn_audio`,
+`on_user_turn_audio_data`, `on_bot_turn_audio`, `on_bot_turn_audio_data`).
+
+**auto\_start\_recording** `bool` (default: False)
+
+Whether to start recording automatically when the pipeline starts, without an
+`AudioBufferStartRecordingFrame`.
+
+## Properties
+
+### sample\_rate
+
+```python theme={null}
+@property
+def sample_rate(self) -> int
+```
+
+The current sample rate of the audio processor in Hz.
+
+### num\_channels
+
+```python theme={null}
+@property
+def num_channels(self) -> int
+```
+
+The number of channels in the audio output (1 for mono, 2 for stereo).
+
+## Methods
+
+### has\_audio()
+
+```python theme={null}
+def has_audio() -> bool
+```
+
+Check if either the user or the bot audio buffer contains data.
+
+**Returns:** `True` if either buffer contains audio data.
+
+## TurnAudioData
+
+The `TurnAudioData` dataclass holds one speaker's audio for a complete conversation turn:
+
+```python theme={null}
+@dataclass
+class TurnAudioData:
+    turn_number: int      # The turn this audio belongs to
+    audio: bytes          # Complete turn audio as raw PCM (pauses removed)
+    sample_rate: int      # Sample rate in Hz
+    num_channels: int     # Number of channels
+```
+
+This dataclass is passed to the `on_user_turn_audio` and `on_bot_turn_audio` event handlers. Unlike the deprecated per-run events, these handlers fire once per turn with the complete audio, and include the turn number for tracking.
+
+## Event Handlers
+
+The processor supports multiple event handlers for different audio processing workflows. Register handlers using the `@processor.event_handler()` decorator.
+
+### on\_audio\_data
+
+Triggered when `buffer_size` is reached or recording stops, providing merged audio.
+
+```python theme={null}
+@audiobuffer.event_handler("on_audio_data")
+async def on_audio_data(buffer, audio: bytes, sample_rate: int, num_channels: int):
+    # Handle merged audio data
+    pass
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+* `audio`: Merged audio data (format depends on `num_channels` setting)
+* `sample_rate`: Sample rate in Hz
+* `num_channels`: Number of channels (1 or 2)
+
+### on\_track\_audio\_data
+
+Triggered alongside `on_audio_data`, providing separate user and bot audio tracks.
+
+```python theme={null}
+@audiobuffer.event_handler("on_track_audio_data")
+async def on_track_audio_data(buffer, user_audio: bytes, bot_audio: bytes,
+                             sample_rate: int, num_channels: int):
+    # Handle separate audio tracks
+    pass
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+* `user_audio`: Raw user audio bytes (always mono)
+* `bot_audio`: Raw bot audio bytes (always mono)
+* `sample_rate`: Sample rate in Hz
+* `num_channels`: The processor's `num_channels` setting, even though each track is mono. Use `1` when writing a track to a file.
+
+### on\_user\_turn\_audio
+
+Triggered when a turn ends, providing everything the user said during it. Requires `enable_turn_audio=True` and `enable_turn_tracking=True` on the PipelineWorker.
+
+```python theme={null}
+@audiobuffer.event_handler("on_user_turn_audio")
+async def on_user_turn_audio(buffer, turn_data: TurnAudioData):
+    # Handle complete user turn audio
+    print(f"Turn {turn_data.turn_number}: {len(turn_data.audio)} bytes")
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+* `turn_data`: A `TurnAudioData` object containing the turn number, complete audio (with pauses removed), sample rate, and number of channels
+
+### on\_bot\_turn\_audio
+
+Triggered when a turn ends, providing everything the bot said during it. Requires `enable_turn_audio=True` and `enable_turn_tracking=True` on the PipelineWorker.
+
+```python theme={null}
+@audiobuffer.event_handler("on_bot_turn_audio")
+async def on_bot_turn_audio(buffer, turn_data: TurnAudioData):
+    # Handle complete bot turn audio
+    print(f"Turn {turn_data.turn_number}: {len(turn_data.audio)} bytes")
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+* `turn_data`: A `TurnAudioData` object containing the turn number, complete audio (with pauses removed), sample rate, and number of channels
+
+### on\_user\_turn\_audio\_data
+
+> [!WARNING]
+>
+> **Deprecated since 1.8.0**. Use `on_user_turn_audio` instead. Will be removed
+> in 2.0.0.
+
+Triggered when the user stops speaking, providing that run of speech. Requires `enable_turn_audio=True`.
+
+```python theme={null}
+@audiobuffer.event_handler("on_user_turn_audio_data")
+async def on_user_turn_audio_data(buffer, audio: bytes, sample_rate: int, num_channels: int):
+    # Handle user turn audio
+    pass
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+* `audio`: Audio data from the user's speaking turn
+* `sample_rate`: Sample rate in Hz
+* `num_channels`: Always 1 (mono)
+
+### on\_bot\_turn\_audio\_data
+
+> [!WARNING]
+>
+> **Deprecated since 1.8.0**. Use `on_bot_turn_audio` instead. Will be removed
+> in 2.0.0.
+
+Triggered when the bot stops speaking, providing that run of speech. Requires `enable_turn_audio=True`.
+
+```python theme={null}
+@audiobuffer.event_handler("on_bot_turn_audio_data")
+async def on_bot_turn_audio_data(buffer, audio: bytes, sample_rate: int, num_channels: int):
+    # Handle bot turn audio
+    pass
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+* `audio`: Audio data from the bot's speaking turn
+* `sample_rate`: Sample rate in Hz
+* `num_channels`: Always 1 (mono)
+
+### on\_recording\_started
+
+Triggered when recording starts (state transitions to active).
+
+```python theme={null}
+@audiobuffer.event_handler("on_recording_started")
+async def on_recording_started(buffer):
+    # Handle recording start
+    pass
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+
+### on\_recording\_stopped
+
+Triggered after recording stops and the final buffered audio has been emitted.
+
+```python theme={null}
+@audiobuffer.event_handler("on_recording_stopped")
+async def on_recording_stopped(buffer):
+    # Handle recording stop
+    pass
+```
+
+**Parameters:**
+
+* `buffer`: The AudioBufferProcessor instance
+
+## Audio Processing Features
+
+* **Automatic resampling**: Converts incoming audio to the specified sample rate
+* **Buffer synchronization**: Aligns user and bot audio streams temporally
+* **Silence insertion**: Fills gaps in non-continuous audio streams to maintain timing
+* **Turn tracking**: Monitors speaking turns when `enable_turn_audio=True`
+
+## Recording Control
+
+Recording can be controlled in two ways:
+
+1. **Automatically on pipeline start**: Set `auto_start_recording=True` in the constructor
+2. **Via control frames**: Push [`AudioBufferStartRecordingFrame`](https://docs.pipecat.ai/api-reference/server/frames/control-frames#audiobufferstartrecordingframe) and [`AudioBufferStopRecordingFrame`](https://docs.pipecat.ai/api-reference/server/frames/control-frames#audiobufferstoprecordingframe) through the pipeline. Starting resets the buffers and fires `on_recording_started`; stopping delivers the remaining buffered audio to the audio handlers, then fires `on_recording_stopped`. Each does nothing when recording is already in that state.
+
+```python theme={null}
+from pipecat.frames.frames import AudioBufferStartRecordingFrame, AudioBufferStopRecordingFrame
+
+# Start recording via frame
+await worker.queue_frames([AudioBufferStartRecordingFrame()])
+
+# Stop recording via frame
+await worker.queue_frames([AudioBufferStopRecordingFrame()])
+```
+
+## Working with Captured Audio
+
+Event handlers receive raw PCM audio as `bytes`. To save or upload this audio, wrap it in a WAV container using `pcm_to_wav()` from `pipecat.audio.utils`:
+
+```python theme={null}
+from pipecat.audio.utils import pcm_to_wav
+
+@audiobuffer.event_handler("on_audio_data")
+async def on_audio_data(buffer, audio: bytes, sample_rate: int, num_channels: int):
+    # Convert PCM to WAV format
+    wav_data = pcm_to_wav(audio, sample_rate, num_channels)
+
+    # Save to file
+    with open("recording.wav", "wb") as f:
+        f.write(wav_data)
+
+    # Or upload to a service
+    # await upload_to_storage(wav_data)
+```
+
+The `pcm_to_wav()` function accepts `bytes`, `bytearray`, or `memoryview`, matching the types used in Pipecat pipelines.
+
+## Integration Notes
+
+### STT Audio Passthrough
+
+If using an STT service in your pipeline, enable audio passthrough to make audio available to the AudioBufferProcessor:
+
+```python theme={null}
+stt = DeepgramSTTService(
+    api_key=os.getenv("DEEPGRAM_API_KEY"),
+    audio_passthrough=True,
+)
+```
+
+> [!NOTE]
+>
+> `audio_passthrough` is enabled by default.
+
+### Pipeline Placement
+
+Add the AudioBufferProcessor after `transport.output()` to capture both user and bot audio:
+
+```python theme={null}
+pipeline = Pipeline([
+    transport.input(),
+    # ... other processors ...
+    transport.output(),
+    audiobuffer,  # Place after audio output
+    # ... remaining processors ...
+])
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

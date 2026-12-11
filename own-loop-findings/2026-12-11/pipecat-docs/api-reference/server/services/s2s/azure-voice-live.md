@@ -1,0 +1,269 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Azure Voice Live
+
+> AzureVoiceLiveLLMService connects Pipecat to Azure's Voice Live API for real-time speech-to-speech conversation with Azure text-to-speech voices.
+
+## Overview
+
+`AzureVoiceLiveLLMService` provides real-time speech-to-speech conversation using Azure's Voice Live API over WebSocket. Voice Live combines speech recognition, a generative model, and Azure text-to-speech behind a single realtime session, and adds noise suppression, echo cancellation, and semantic end-of-turn detection. The service supports function calling, caller transcription, and conversation management.
+
+Voice Live is a separate product from Azure OpenAI Realtime. The two speak different event names and are not interchangeable; Azure OpenAI Realtime deployments are served by `AzureRealtimeLLMService`.
+
+> [card] [Azure Voice Live API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.azure.voice_live.llm.html)
+>
+> Pipecat's API methods for Azure Voice Live integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/realtime/realtime-azure-voice-live.py)
+>
+> Complete Azure Voice Live conversation example
+
+> [card] [Azure Documentation](https://learn.microsoft.com/azure/ai-services/speech-service/voice-live)
+>
+> Official Voice Live documentation
+
+> [card] [Azure AI Foundry](https://ai.azure.com/)
+>
+> Create a Foundry resource and manage API keys
+
+## Installation
+
+To use Azure Voice Live, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[azure]"
+```
+
+## Prerequisites
+
+### Azure Account Setup
+
+Before using Azure Voice Live, you need:
+
+1. **Azure Account**: An Azure subscription
+2. **Foundry Resource**: An Azure AI Foundry resource with Voice Live available
+3. **Credentials**: An API key for the resource, or a Microsoft Entra ID token provider
+
+### Required Environment Variables
+
+* `AZURE_VOICE_LIVE_API_KEY`: API key for the resource
+* `AZURE_VOICE_LIVE_ENDPOINT`: Resource endpoint (for example `https://<resource>.services.ai.azure.com`)
+
+### Key Features
+
+* **Speech-to-Speech**: Audio in and audio out through a single realtime session
+* **Azure Voices**: Standard, custom, personal, and realtime-native voices
+* **Semantic VAD**: Server-side turn detection, including a multilingual variant
+* **Audio Enhancements**: Noise suppression and echo cancellation
+* **Function Calling**: Register functions as for any other LLM service
+* **Caller Transcription**: User turns are added to the context as transcripts
+
+## Configuration
+
+### AzureVoiceLiveLLMService
+
+**endpoint** `str` *required*
+
+Voice Live endpoint for the Foundry resource. Accepts the resource endpoint as
+shown in the Azure portal (`https://<resource>.services.ai.azure.com`) or a
+full WebSocket URL; the scheme and `/voice-live/realtime` path are filled in
+when absent.
+
+**api\_key** `str` (default: None)
+
+API key for the resource. Required unless `token_provider` is given.
+
+**token\_provider** `AzureTokenProvider` (default: None)
+
+Async callable supplying a Microsoft Entra ID bearer token, used instead of
+`api_key` when given. Build one with
+`azure.identity.aio.get_bearer_token_provider` and the
+`https://ai.azure.com/.default` scope.
+
+**api\_version** `str` (default: 2026-07-15)
+
+Voice Live API version to request.
+
+**settings** `AzureVoiceLiveLLMService.Settings` (default: None)
+
+Runtime-updatable settings. See [Settings](#settings) below.
+
+**start\_audio\_paused** `bool` (default: False)
+
+Whether to start with audio input paused.
+
+\*\***kwargs** `Any`
+
+Additional arguments passed to parent LLMService.
+
+> [!NOTE]
+>
+> Either `api_key` or `token_provider` is required; a `ValueError` is raised
+> when both are missing.
+
+### Settings
+
+Settings passed via the `settings` constructor argument using `AzureVoiceLiveLLMService.Settings(...)`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `"gpt-4o-mini"` | Model for the session. Sent as a query parameter on the connection, so it is fixed for the session. *(Inherited from base settings.)* |
+| `system_instruction` | `str` | `None` | System instructions for the model. Kept in sync with `session_properties.instructions`. *(Inherited from base settings.)* |
+| `temperature` | `float` | `None` | Sampling temperature, copied into `session_properties`. *(Inherited from base settings.)* |
+| `session_properties` | `SessionProperties` | see below | Voice Live session configuration: voice, turn detection, transcription, noise reduction, echo cancellation, and tools. Replaces the defaults wholesale when provided. |
+
+The default `session_properties` uses `modalities=["text", "audio"]`, the `en-US-Ava:DragonHDLatestNeural` Azure standard voice, `azure_semantic_vad` turn detection, `azure-speech` input transcription, and input noise reduction. For `azure-realtime` models the default voice is left unset so the model picks one of its own native voices.
+
+> [!NOTE]
+>
+> Because `session_properties` **replaces** all defaults, provide a complete
+> `SessionProperties` when setting it. A change sent with
+> `LLMUpdateSettingsFrame` updates the session, except `model`, which cannot
+> change once connected.
+
+### SessionProperties
+
+`SessionProperties` and the types below are imported from `pipecat.services.azure.voice_live.events`.
+
+| Field | Type | Description |
+| - | - | - |
+| `modalities` | `list["text" \| "audio"]` | Output modalities. |
+| `voice` | `AzureStandardVoice \| AzureCustomVoice \| AzurePersonalVoice \| AzureRealtimeNativeVoice \| OpenAIVoice` | Voice used for speech output. |
+| `turn_detection` | `TurnDetection \| bool \| None` | Server-side turn detection. `None` or `False` disables it (see [Notes](#notes)). |
+| `input_audio_transcription` | `InputAudioTranscription \| None` | Caller transcription. Without it, the caller's turns are missing from the context. |
+| `input_audio_noise_reduction` | `InputAudioNoiseReduction \| None` | Noise suppression: `near_field`, `far_field`, or `azure_deep_noise_suppression`. |
+| `input_audio_echo_cancellation` | `InputAudioEchoCancellation \| None` | Server echo cancellation. |
+| `instructions` | `str` | System instructions; synced with `Settings.system_instruction`. |
+| `temperature` | `float` | Sampling temperature. |
+| `max_response_output_tokens` | `int \| "inf"` | Maximum tokens per response. |
+| `tools` | `ToolsSchema \| list \| None` | Tools the model may call. The context's tools replace them once it has any. |
+| `tool_choice` | `str \| None` | How the model picks among tools. |
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+from pipecat.services.azure.voice_live.llm import AzureVoiceLiveLLMService
+
+llm = AzureVoiceLiveLLMService(
+    api_key=os.getenv("AZURE_VOICE_LIVE_API_KEY"),
+    endpoint=os.getenv("AZURE_VOICE_LIVE_ENDPOINT"),
+    settings=AzureVoiceLiveLLMService.Settings(
+        model="gpt-4o-mini",
+        system_instruction="You are a helpful voice assistant.",
+    ),
+)
+```
+
+### Custom Session Properties
+
+```python theme={null}
+from pipecat.services.azure.voice_live.events import (
+    AzureStandardVoice,
+    InputAudioNoiseReduction,
+    InputAudioTranscription,
+    SessionProperties,
+    TurnDetection,
+)
+
+llm = AzureVoiceLiveLLMService(
+    api_key=os.getenv("AZURE_VOICE_LIVE_API_KEY"),
+    endpoint=os.getenv("AZURE_VOICE_LIVE_ENDPOINT"),
+    settings=AzureVoiceLiveLLMService.Settings(
+        session_properties=SessionProperties(
+            modalities=["text", "audio"],
+            voice=AzureStandardVoice(name="en-US-Ava:DragonHDLatestNeural"),
+            turn_detection=TurnDetection(
+                type="azure_semantic_vad",
+                silence_duration_ms=500,
+                remove_filler_words=True,
+            ),
+            input_audio_transcription=InputAudioTranscription(model="azure-speech"),
+            input_audio_noise_reduction=InputAudioNoiseReduction(),
+        ),
+    ),
+)
+```
+
+### Pipeline
+
+```python theme={null}
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+
+context = LLMContext(
+    [{"role": "user", "content": "Say hello."}],
+)
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
+
+pipeline = Pipeline(
+    [
+        transport.input(),
+        user_aggregator,
+        llm,
+        transport.output(),
+        assistant_aggregator,
+    ]
+)
+```
+
+## Methods
+
+### reset\_conversation()
+
+```python theme={null}
+async def reset_conversation()
+```
+
+Disconnects and reconnects, sending the context's messages to the new session and asking the model to respond. Before the service has received its first context, it only logs a warning.
+
+### set\_audio\_input\_paused()
+
+```python theme={null}
+def set_audio_input_paused(paused: bool)
+```
+
+Stops (`True`) or resumes (`False`) sending input audio to Voice Live.
+
+## Notes
+
+* **Turn taking**: The service proposes turn boundaries from Voice Live's server-side VAD events, which the recommended external user turn strategies resolve into `UserStartedSpeakingFrame` and `UserStoppedSpeakingFrame`. `LLMContextAggregatorPair` detects this realtime service automatically.
+* **Local VAD**: To drive turns from a local VAD (`LLMUserAggregatorParams.vad_analyzer`), pass `turn_detection=None` in `session_properties`. While server-side turn detection is on, the strategies this service recommends replace those the analyzer installs, leaving the analyzer with no say in turn-taking.
+* **Caller transcription**: The caller's turns reach the context as transcripts. If `session_properties` omits `input_audio_transcription`, a warning is logged and those turns are missing from the history, including the history `reset_conversation` sends to a new session. Set it to `None` explicitly to opt out of the warning.
+* **Model selection**: `model` is selected by the connection URL when the service is created, so a runtime change is reported as unsupported and `reset_conversation()` reconnects with the original model.
+* **Context updates**: The first `LLMContextFrame` sends the context's history and starts a response. After that, only a user message appended to the context, such as typed input, reaches Voice Live, as a text item that gets a response; system, developer and assistant messages added later are not sent. Tools changed with `LLMSetToolsFrame` are applied to the live session.
+* **Audio format**: Input audio is sent as 16-bit PCM at the transport's input sample rate, without resampling. Output is 16-bit PCM at the transport's output sample rate when that is 8, 16 or 24 kHz; any other rate logs a warning and the output is 24 kHz. The service sets `input_audio_format`, `input_audio_sampling_rate` and `output_audio_format` itself, so G.711 formats are not supported.
+* **Azure OpenAI Realtime**: Use `AzureRealtimeLLMService` for Azure OpenAI Realtime deployments; Voice Live uses different event names.
+
+## Event Handlers
+
+| Event | Description |
+| - | - |
+| `on_conversation_item_created` | Called with the item ID and item when a conversation item is created |
+| `on_conversation_item_updated` | Called with the item ID and the item as a `dict` when a response finishes, or with `None` when the caller's transcription completes |
+
+```python theme={null}
+@llm.event_handler("on_conversation_item_created")
+async def on_conversation_item_created(service, item_id, item):
+    print(f"Item created: {item_id}")
+
+@llm.event_handler("on_conversation_item_updated")
+async def on_conversation_item_updated(service, item_id, item):
+    print(f"Item updated: {item_id}")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

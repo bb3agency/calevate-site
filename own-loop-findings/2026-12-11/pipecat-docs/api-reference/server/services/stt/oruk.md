@@ -1,0 +1,203 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Oruk Speech-to-Text
+
+> Oruk realtime speech and phrase estimates, plus local CPU transcription with Orukeet and Fourier for completed utterances.
+
+> [!NOTE]
+>
+> **Community-maintained integration.** This service is built and
+> maintained by
+> [Oruk labs](https://github.com/Oruk-AI)
+> . Pipecat does not test or officially support it. Please report issues and
+> request changes on the
+> [source repository](https://github.com/Oruk-AI/pipecat-oruk)
+> . Learn more about
+> [community integrations](https://docs.pipecat.ai/api-reference/server/services/community-integrations.md)
+> .
+
+## Overview
+
+`OrukSTTService` streams audio to Oruk's realtime preview and returns interim
+transcripts, final text, and independent phrase-emotion estimates. It uses
+upstream Pipecat VAD events to commit utterances and can also accept explicitly
+segmented audio. Optional speaker events identify boundaries within a turn.
+
+Phrase estimates describe vocal expression. They are not verified assessments
+of a person's internal emotional state.
+
+## Installation
+
+Install the separately maintained package and pin the release candidate:
+
+```bash theme={null}
+uv add "pipecat-oruk==0.1.0rc3"
+```
+
+For the repository's browser transport examples, use
+`uv add "pipecat-oruk[agent]==0.1.0rc3"`.
+
+## Prerequisites
+
+Create an [Oruk account](https://oruk.ai/signup), obtain an API key from your
+developer portal, and set `ORUK_API_KEY` in the server environment. Keep the key
+on the server; it is used in the authenticated WebSocket upgrade.
+
+## Configuration
+
+### Constructor parameters
+
+**api\_key** `str | None` (default: None)
+
+API key. When omitted, reads `ORUK_API_KEY` from the environment.
+
+**vad** `bool` (default: True)
+
+Commit utterances on upstream VAD stop events. Add a `VADProcessor` before
+this service. For externally segmented audio, set this to `False` and queue
+`OrukCommitFrame()` after each utterance.
+
+**wait\_for\_emotions** `bool` (default: False)
+
+By default, final text is emitted immediately and later phrase estimates
+arrive separately. Set to `True` to wait for clean turn completion and include
+all returned phrase events in the final transcript's metadata. Interim text
+remains immediate.
+
+**options** `RealtimeOptions | None` (default: None)
+
+Initial language, phrase segmentation, diarization, and turn limits. See the
+[integration
+reference](https://github.com/Oruk-AI/pipecat-oruk#configure-and-troubleshoot)
+for configuration and buffer limits.
+
+**settings** `STTSettings | None` (default: None)
+
+Use `OrukSTTService.Settings(language="fr")` to set the language. The model is
+fixed to `oruk-realtime`; language updates are accepted only between turns.
+
+## Usage
+
+This pipeline excerpt assumes your application supplies the transport,
+aggregators, LLM, and TTS. Configure the pipeline's input audio as 16 kHz mono
+PCM16 and avoid adding a second VAD inside the user aggregator.
+
+```python theme={null}
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.processors.audio.vad_processor import VADProcessor
+from pipecat_oruk import OrukSTTService
+
+vad = VADProcessor(
+    vad_analyzer=SileroVADAnalyzer(params=VADParams(start_secs=0.2, stop_secs=0.2))
+)
+stt = OrukSTTService(wait_for_emotions=True)
+
+pipeline = Pipeline([
+    transport.input(),
+    vad,
+    stt,
+    user_aggregator,
+    llm,
+    tts,
+    transport.output(),
+    assistant_aggregator,
+])
+```
+
+The source repository includes a complete
+[browser agent example](https://github.com/Oruk-AI/pipecat-oruk/blob/main/examples/pipecat_agent.py)
+and a [speech-only WebRTC example](https://github.com/Oruk-AI/pipecat-oruk/blob/main/examples/pipecat_browser/README.md)
+that requires only an Oruk key.
+
+### Reading phrase estimates
+
+Phrase estimates are independent of transcript deltas and can arrive after
+final text. Read `OrukPhraseEmotionFrame` or register an `on_phrase_emotion`
+handler. Match results by stream, turn, and phrase identity; do not attach an
+estimate to the nearest transcript delta. Speaker IDs restart with each
+connection. The integration does not provide word alignment or transcript
+confidence scores.
+
+See [result frames and event handlers](https://github.com/Oruk-AI/pipecat-oruk#read-results)
+for the output fields and an event-handler example.
+
+## Local Orukeet transcription
+
+For local CPU recognition, the community package also provides
+`pipecat_oruk.local.OrukeetSTTService`. It transcribes complete VAD utterances
+without an API key or audio upload. Install the local extra from the published
+`0.1.0rc3` release:
+
+```bash theme={null}
+uv add "pipecat-oruk[local]==0.1.0rc3"
+```
+
+Use a 16 kHz mono PCM16 pipeline with `VADProcessor` before the service:
+
+```python theme={null}
+from pipecat_oruk.local import OrukeetSTTService
+
+stt = OrukeetSTTService()
+await stt.prewarm()  # In async setup, before accepting audio.
+# Pipeline([transport.input(), vad, stt, ...])
+```
+
+The [runnable file example](https://github.com/Oruk-AI/pipecat-oruk/blob/fda0c0067bb6b21c1f5490720f3c1e521ea47d85/examples/pipecat_local_file.py)
+uses real Silero VAD and prints final transcripts. The model supports 25
+languages with automatic detection, but this service returns no language code,
+interim text, word timestamps, speaker labels, or phrase-emotion estimates.
+Language forcing is rejected. Recognition runs in a worker thread; one instance
+serializes native inference and pipeline cleanup waits for active work to finish.
+
+The first load acquires the [Orukeet INT8 ONNX export](https://huggingface.co/oruk/orukeet)
+from a pinned Hugging Face revision, checks every runtime file against SHA-256,
+and retains the licenses and notices. The required `config.json` uses ordinary
+Hugging Face model-download accounting. Complete cached loads make no HTTP
+requests. Set `cache_dir` for a custom Hub cache and `local_files_only=True` to
+require cached files. The weights use **CC BY-SA 4.0** with NVIDIA foundation
+attribution; the adapter code is MIT-licensed.
+
+This local path was checked with Pipecat **1.8.1**, Python **3.12** and ONNX
+Runtime **1.24.4** on macOS arm64: repeated English, German, Spanish and French
+recognition, silence, offline reload, and two utterances through the actual VAD
+pipeline. These checks establish integration behavior, not a comparative speed
+or accuracy result. See the [local service reference](https://github.com/Oruk-AI/pipecat-oruk/tree/fda0c0067bb6b21c1f5490720f3c1e521ea47d85#local-orukeet-transcription).
+
+## Local English transcription with Fourier
+
+Oruk’s adapter also supports [Fourier 2B](https://huggingface.co/oruk/oruk-fourier-2b)
+for English dictation on CPU. Place `FourierSTTService` after a `VADProcessor`
+with 16 kHz mono PCM16 input. It emits one finalized text frame per utterance.
+
+The [local installation and WAV example](https://huggingface.co/oruk/oruk-fourier-2b/blob/main/examples/pipecat/README.md)
+uses a pinned Git revision of Oruk’s adapter. The first run downloads 2.19 GB
+of model weights. Subsequent runs can use the cache offline. The weights are
+licensed for local noncommercial use.
+
+## Compatibility
+
+Release candidate `0.1.0rc3` is tested with Pipecat **1.8.1** on Python
+**3.11–3.14**. The package accepts Pipecat 1.8.x; other patch releases have not
+been separately verified. The upstream Oruk realtime API is also in preview.
+
+The [production demonstration](https://github.com/Oruk-AI/pipecat-oruk/blob/main/docs/DEMO.md)
+records real WebRTC transcription, phrase estimates, cancellation, reconnection,
+and metering. It does not establish emotion accuracy or a verified spoken
+LLM/TTS conversation. See the
+[changelog](https://github.com/Oruk-AI/pipecat-oruk/blob/main/CHANGELOG.md)
+for subsequent compatibility checks.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

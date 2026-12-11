@@ -1,0 +1,178 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# PipelineParams
+
+> PipelineParams configures Pipecat pipeline execution: audio rates, metrics, heartbeats, and interruption settings.
+
+## Overview
+
+The `PipelineParams` class provides a structured way to configure various aspects of pipeline execution. These parameters control behaviors like audio settings, metrics collection, heartbeat monitoring, and interruption handling.
+
+## Basic Usage
+
+```python theme={null}
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+
+# Create with default parameters
+params = PipelineParams()
+
+# Or customize specific parameters
+params = PipelineParams(
+    audio_in_sample_rate=16000,
+    enable_metrics=True
+)
+
+# Pass to PipelineWorker
+pipeline = Pipeline([...])
+worker = PipelineWorker(pipeline, params=params)
+```
+
+## Available Parameters
+
+**audio\_in\_sample\_rate** `int` (default: 16000)
+
+Input audio sample rate in Hz.
+
+> [!NOTE]
+>
+> Setting the `audio_in_sample_rate` as a `PipelineParam` sets the input sample
+> rate for all corresponding services in the pipeline.
+
+**audio\_out\_sample\_rate** `int` (default: 24000)
+
+Output audio sample rate in Hz.
+
+> [!NOTE]
+>
+> Setting the `audio_out_sample_rate` as a `PipelineParam` sets the output
+> sample rate for all corresponding services in the pipeline.
+
+**enable\_heartbeats** `bool` (default: False)
+
+Whether to enable heartbeat monitoring to detect pipeline stalls. See
+[Heartbeats](https://docs.pipecat.ai/api-reference/server/pipeline/heartbeats.md) for details.
+
+**heartbeats\_period\_secs** `float` (default: 1.0)
+
+Period between heartbeats in seconds (when heartbeats are enabled).
+
+**heartbeats\_monitor\_secs** `float` (default: 10.0)
+
+Timeout in seconds before warning about missed heartbeats and firing
+`on_heartbeat_timeout`.
+
+**enable\_metrics** `bool` (default: True)
+
+Whether to enable metrics collection for pipeline performance (time to first
+byte and processing time). Pass `False` to turn it off.
+
+**enable\_usage\_metrics** `bool` (default: False)
+
+Whether to enable usage metrics tracking.
+
+**report\_only\_initial\_ttfb** `bool` (default: False)
+
+Whether to report only initial time to first byte metric.
+
+**send\_initial\_empty\_metrics** `bool` (default: True)
+
+Whether to send initial empty metrics frame at pipeline start. Only applies
+when `enable_metrics` is `True`.
+
+**start\_metadata** `Dict[str, Any]` (default: \{})
+
+Additional metadata to include in the StartFrame.
+
+## Common Configurations
+
+### Audio Processing Configuration
+
+You can set the audio input and output sample rates in the `PipelineParams` to set the sample rate for all input and output services in the pipeline. This acts as a convenience to avoid setting the sample rate for each service individually. Note, if services are set individually, they will supersede the values set in `PipelineParams`.
+
+```python theme={null}
+params = PipelineParams(
+    audio_in_sample_rate=8000,   # Lower quality input audio
+    audio_out_sample_rate=8000  # Lower quality output audio
+)
+```
+
+### Performance Monitoring Configuration
+
+Pipeline heartbeats provide a way to monitor the health of your pipeline by sending periodic heartbeat frames through the system. When enabled, the pipeline will send heartbeat frames every `heartbeats_period_secs` and monitor their progress through the pipeline.
+
+```python theme={null}
+params = PipelineParams(
+    enable_heartbeats=True,
+    heartbeats_period_secs=2.0,     # Send heartbeats every 2 seconds
+    heartbeats_monitor_secs=15.0,   # Warn if heartbeat takes more than 15 seconds
+    enable_metrics=True
+)
+```
+
+## How Parameters Are Used
+
+The parameters you set in `PipelineParams` are passed to various components of the pipeline:
+
+1. **Processor setup**: Many parameters reach processors through the `FrameProcessorSetup` passed to `setup()`
+2. **Metrics Collection**: Metrics settings configure what performance data is gathered
+3. **Heartbeat Monitoring**: Controls the pipeline's health monitoring system
+4. **Audio Processing**: Sample rates affect how audio is processed throughout the pipeline
+
+## Complete Example
+
+```python theme={null}
+from pipecat.observers.loggers.metrics_log_observer import MetricsLogObserver
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.workers.runner import WorkerRunner
+
+# Create comprehensive parameters
+params = PipelineParams(
+    audio_in_sample_rate=8000,
+    audio_out_sample_rate=8000,
+    enable_heartbeats=True,
+    enable_metrics=True,
+    enable_usage_metrics=True,
+    heartbeats_period_secs=1.0,
+    report_only_initial_ttfb=False,
+    start_metadata={
+        "conversation_id": "conv-123",
+        "session_data": {
+            "user_id": "user-456",
+            "start_time": "2023-10-25T14:30:00Z"
+        }
+    }
+)
+
+# Create pipeline and worker
+pipeline = Pipeline([...])
+worker = PipelineWorker(
+    pipeline,
+    params=params,
+    observers=[MetricsLogObserver()],
+)
+
+# Run the pipeline
+runner = WorkerRunner()
+await runner.add_workers(worker)
+await runner.run()
+```
+
+## Additional Information
+
+* Set parameters before the worker starts: most are read only at startup
+* Performance metrics are on by default; set `enable_metrics=False` to disable them. Usage metrics stay off unless `enable_usage_metrics=True`
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

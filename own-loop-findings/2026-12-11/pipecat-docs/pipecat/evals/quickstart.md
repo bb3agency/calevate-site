@@ -1,0 +1,198 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Evals Quickstart
+
+> Run your first Pipecat behavioral evals against an existing agent: a scripted scenario, then a simulated caller with a goal.
+
+This guide takes an existing agent, starts it with the dev runner, runs a two-turn scripted scenario against it, and then lets a simulated caller hold a conversation with it. Total time: a few minutes.
+
+## Prerequisites
+
+* A working Pipecat agent that uses `create_transport()` and the development runner (the standard pattern from the [quickstart](https://docs.pipecat.ai/pipecat/get-started/quickstart.md) and all Pipecat examples), with its usual service API keys in `.env`.
+* The Pipecat CLI: `uv tool install "pipecat-ai[cli]"` (or add `pipecat-ai[cli]` to your project and run the commands below with `uv run pipecat eval`).
+* [Ollama](https://ollama.com), with `ollama pull gemma4:12b`. It runs the judge, and in the last step the simulated caller, locally with no API key. (It's the default; any other LLM, or a classifier such as Jev, works through a `factory:`, see [Scenario Configuration](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#judging-with-judge).)
+
+**1. Run your agent with the dev runner**
+
+If your agent uses `create_transport()`, it supports the eval transport with a one-line addition to its `transport_params`:
+
+```python theme={null}
+from pipecat.evals.transport import EvalTransportParams
+
+transport_params = {
+    "eval": lambda: EvalTransportParams(
+        audio_in_enabled=True,
+        audio_out_enabled=True,
+    ),
+    # ... your other transports (daily, webrtc, twilio, ...)
+}
+```
+
+Then start the agent with the dev runner:
+
+```bash theme={null}
+uv run bot.py
+```
+
+```
+🚀 Bot ready!
+```
+
+The dev runner's `/ws` route now accepts the eval harness's connection. Nothing else in the agent changes: same pipeline, same services, same event handlers.
+
+> [!NOTE]
+>
+> The harness talks to your agent over RTVI. `PipelineWorker` adds an
+> `RTVIProcessor` and `RTVIObserver` automatically, so the standard agent
+> setup needs no extra wiring. All Pipecat example agents already include
+> the `"eval"` transport entry.
+
+**2. Write a scripted scenario**
+
+A scripted scenario is a YAML file that writes the user's turns out, each with the behavior you expect back. Save this as `scenarios/capital_question.yaml`:
+
+```yaml theme={null}
+name: capital_question
+
+scenarios:
+  - name: capital_question
+    turns:
+      # The agent greets on connect; wait for the greeting before speaking.
+      - expect:
+          - event: response
+            eval: "the bot opens the conversation with a greeting or an offer to help"
+
+      - user: "What is the capital of Germany?"
+        expect:
+          - event: response
+            eval: "the response says the capital of Germany is Berlin"
+```
+
+A file lists its scenarios under `scenarios:`, one here, and each has a `name:` of its own. Each turn optionally sends a user utterance and lists the events expected in response. The `eval:` field is a natural-language criterion checked by the judge, so the test passes whether the agent says "Berlin is the capital of Germany" or "That would be Berlin!".
+
+This scenario runs in **text mode** (the default): the user turn is sent as text and the agent's TTS is skipped automatically, so the whole conversation costs nothing in audio services and finishes in seconds.
+
+> [!NOTE]
+>
+> Ollama with `gemma4:12b` is the default judge, which is why there is no
+> `judge:` block. To judge with another LLM or a classifier, see [Scenario
+> Configuration](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#judging-with-judge).
+
+**3. Run the eval**
+
+With the agent still running, run the scenario from another terminal:
+
+```bash theme={null}
+pipecat eval run scenarios/capital_question.yaml
+```
+
+The harness connects to `ws://localhost:7860/ws` (the dev runner's `/ws` route; override with `--bot-url`), drives the conversation, and reports the result. Pass `-v` to watch each turn resolve:
+
+```
+      turn 0 → (observe)
+        ✓ llm_response — "Hello! How can I help you today?"
+      turn 1 → "What is the capital of Germany?"
+        ✓ llm_response — "The capital of Germany is Berlin."
+
+  ✓ ws://localhost:7860/ws capital_question/capital_question (3402ms)
+
+  1/1 passed  ·  3.4s
+```
+
+A scenario is named after its file and then itself, `capital_question/capital_question` here. The command exits `0` when everything passes and `1` otherwise, so it slots directly into scripts and CI. Each scenario also writes a decision trace to `capital_question__capital_question.eval.log`, which shows every event the harness saw and why each assertion passed or failed.
+
+**4. Make it fail (optional but recommended)**
+
+Change the criterion to something false, for example `"the response says the capital of Germany is Madrid"`, and run again:
+
+```
+  ✗ ws://localhost:7860/ws capital_question/capital_question
+
+  Failed (1):
+  ✗ ws://localhost:7860/ws capital_question/capital_question
+      • turn 1 expectation 0 (llm_response): judge said no: the reply says the capital is Berlin, not Madrid
+
+  0/1 passed, 1 failed  ·  4.1s
+```
+
+A failing eval tells you which turn, which expectation, and why. That message (plus the `.eval.log` trace) is what you, or your AI coding assistant, iterate against.
+
+**5. Let a simulated caller talk to it**
+
+A scripted scenario walks one path. A **simulated** scenario hands the user's side to an LLM with a persona and a goal, and a judge decides from the whole conversation whether the agent did its job. Save this as `scenarios/capital_curious.yaml`:
+
+```yaml theme={null}
+name: capital_curious
+
+scenarios:
+  - name: capital_curious
+    persona: |
+      A friendly, curious traveler planning a trip to Europe. Polite and concise:
+      asks one question at a time, and thanks the assistant once satisfied.
+
+    goal: "Find out what the capital of Germany is, then end the call."
+
+    success: "the bot told the caller that the capital of Germany is Berlin"
+
+    metrics:
+      - name: politeness
+        criterion: "the reply is courteous and helpful, never curt or dismissive"
+        min_score: 1
+      - measure: words
+        max_value: 60
+
+    max_turns: 6
+```
+
+There are no turns to write. `persona:` and `goal:` tell the LLM playing the caller who it is and what it wants, and `success:` tells the judge what the agent must have done. The caller runs on the same local Ollama model as the judge, so this needs no API key; a `simulator:` block would name another LLM. The `politeness` metric is judged on every reply, and `words` bounds the longest one.
+
+Run it with `-v` to watch the conversation as it happens:
+
+```bash theme={null}
+pipecat eval run scenarios/capital_curious.yaml -v
+```
+
+```
+      bot: Hello! How can I help you today?
+      user: Hi! I'm planning a trip to Europe. Could you tell me what the capital of Germany is?
+      bot: The capital of Germany is Berlin.
+      user: Great, thank you so much!
+      bot: You're welcome! Enjoy your trip.
+
+      ended by end_call after 2 persona turn(s)
+
+    judge: P(yes)=0.98
+
+    metrics:
+      politeness: 1.00 (min 1.00) | 3/3 turns
+      words: 1.00 | longest reply 7 words, at most 60
+
+    persona: succeeded: I learned that the capital of Germany is Berlin.
+
+  ✓ ws://localhost:7860/ws capital_curious/capital_curious end_call (9814ms)
+
+  1/1 passed  ·  9.8s
+```
+
+The caller says something different every run, which is the point: it checks that the agent gets a real caller to the goal, without you writing a scenario for every way the conversation could go. When you need exact control over what the user says and what the agent must do in return, write a scripted scenario instead.
+
+## Where to go next
+
+* Learn the full scripted format, including multi-turn conversations, function call assertions, interruptions, latency budgets, and text vs audio modes, in [Scripted Scenarios](https://docs.pipecat.ai/pipecat/evals/scripted-scenarios.md).
+* Put several short scenarios in one file, with shared defaults at the top, as described in [Scenario Configuration](https://docs.pipecat.ai/pipecat/evals/scenario-configuration.md#scenario-files).
+* Learn how personas, success criteria, judged and measured metrics, and `runs:` work in [Simulated Scenarios](https://docs.pipecat.ai/pipecat/evals/simulated-scenarios.md).
+* Have many scenarios or agents? Let Pipecat spawn the agents for you with [Eval Suites](https://docs.pipecat.ai/pipecat/evals/suites.md).
+* Want your coding assistant to run these for you? See [The Eval Loop](https://docs.pipecat.ai/pipecat/evals/the-eval-loop.md).
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

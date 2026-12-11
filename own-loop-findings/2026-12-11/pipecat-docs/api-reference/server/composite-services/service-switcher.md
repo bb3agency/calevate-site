@@ -1,0 +1,156 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# ServiceSwitcher
+
+> Dynamically switch between different service instances at runtime using configurable strategies
+
+## Overview
+
+`ServiceSwitcher` is a specialized parallel pipeline that enables dynamic switching between multiple service instances at runtime. This is useful when you need to change between different STT providers, TTS providers, or other frame processors based on user preferences, costs, performance requirements, or other runtime conditions.
+
+The switcher uses a strategy pattern to determine which service is active. Two built-in strategies are provided: manual switching for explicit control, and automatic failover for handling service errors.
+
+## How It Works
+
+`ServiceSwitcher` wraps multiple services in a parallel pipeline where only the active service processes frames. Each service is "sandwiched" between two filters that check if it's the currently active service before allowing frames to pass through. When you switch services, the filters update to redirect frame flow to the newly active service.
+
+A `ServiceMetadataFrame` from a service outside the switcher reaches every member, active or not, so a member that reads another service's metadata has it when it becomes active. Only the active service's own metadata leaves the switcher.
+
+## Constructor
+
+```python theme={null}
+from pipecat.pipeline.service_switcher import ServiceSwitcher
+
+# Uses ServiceSwitcherStrategyManual by default
+switcher = ServiceSwitcher(services=[stt_service1, stt_service2])
+
+# Or explicitly specify a strategy
+from pipecat.pipeline.service_switcher import ServiceSwitcherStrategyFailover
+switcher = ServiceSwitcher(
+    services=[stt_service1, stt_service2],
+    strategy_type=ServiceSwitcherStrategyFailover
+)
+```
+
+**services** `List[FrameProcessor]` *required*
+
+List of service instances to switch between. Can be any frame processors (STT,
+TTS, or custom processors).
+
+**strategy\_type** `Type[ServiceSwitcherStrategy]` (default: ServiceSwitcherStrategyManual)
+
+The strategy class to use for switching logic. Pass the class itself, not an
+instance. Defaults to `ServiceSwitcherStrategyManual`.
+
+## Switching Strategies
+
+### ServiceSwitcherStrategyManual
+
+The manual strategy allows explicit control over which service is active by pushing `ManuallySwitchServiceFrame` frames into the pipeline.
+
+**Initial State**: The first service in the list is active by default.
+
+**Switching**: Push a `ManuallySwitchServiceFrame` with the desired service instance.
+
+### ServiceSwitcherStrategyFailover
+
+The failover strategy automatically switches away from the active service once it can no longer do its job. This enables automatic recovery from service failures without manual intervention.
+
+**Initial State**: The first service in the list is active by default.
+
+**Automatic Failover**: An error the active service can carry on from is ignored. When one leaves it unable to work at all — a rejected API key, an unknown model or voice — the strategy switches to the next service in the list that can still do its job, wrapping around from the end. A service that failed to connect during setup is already unusable, so the switch happens before the pipeline starts and every frame reaches a service that connected.
+
+**Recovery**: The failed service remains in the list. Bring it back with [`set_usable(True)`](https://docs.pipecat.ai/api-reference/server/events/frame-processor-events), then switch to it manually or from application logic in the `on_service_switched` event handler.
+
+```python theme={null}
+from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover
+
+switcher = ServiceSwitcher(
+    services=[primary_stt, backup_stt],
+    strategy_type=ServiceSwitcherStrategyFailover
+)
+
+@switcher.strategy.event_handler("on_service_switched")
+async def on_switched(strategy, service):
+    # Application decides when/how to recover the failed service
+    print(f"Switched to: {service.name}")
+```
+
+### Custom Strategies
+
+You can create your own switching strategy by subclassing `ServiceSwitcherStrategy` and implementing the `handle_frame` and/or `handle_error` methods.
+
+* **`handle_frame(frame, direction)`**: Called for control frames (like `ManuallySwitchServiceFrame`). Should return the newly active service if a switch occurred, or `None` otherwise.
+* **`handle_error(error)`**: Called for every error the active service reports, whether or not it can carry on from it. Override this to decide which errors are worth switching away from — `error.processor.is_usable` separates a service that is finished from one having a bad moment, and a strategy is free to switch on either. Should return the newly active service if a switch occurred, or `None` otherwise.
+
+Additionally, if you want to maintain either manual switching or automatic failover as an option when writing a custom strategy, your new strategy should inherit from `ServiceSwitcherStrategyManual` or `ServiceSwitcherStrategyFailover`, respectively.
+
+## Usage Examples
+
+### Switching Between TTS Services
+
+```python theme={null}
+from pipecat.frames.frames import ManuallySwitchServiceFrame
+from pipecat.pipeline.service_switcher import ServiceSwitcher
+from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
+from pipecat.services.cartesia.tts import CartesiaTTSService
+
+# Create TTS services
+elevenlabs = ElevenLabsTTSService(
+    api_key=os.getenv("ELEVENLABS_API_KEY"),
+    settings=ElevenLabsTTSService.Settings(voice=os.getenv("ELEVENLABS_VOICE_ID")),
+)
+cartesia = CartesiaTTSService(
+    api_key=os.getenv("CARTESIA_API_KEY"),
+    settings=CartesiaTTSService.Settings(voice=os.getenv("CARTESIA_VOICE_ID")),
+)
+
+# Create switcher with both services (uses ServiceSwitcherStrategyManual by default)
+tts_switcher = ServiceSwitcher(services=[elevenlabs, cartesia])
+
+# Use in pipeline
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    context_aggregator.user(),
+    llm,
+    tts_switcher,
+    transport.output(),
+    context_aggregator.assistant()
+])
+
+# Later, switch to Cartesia
+await worker.queue_frame(ManuallySwitchServiceFrame(service=cartesia))
+```
+
+## Event Handlers
+
+| Event | Description |
+| - | - |
+| `on_service_switched` | Active service was switched |
+
+```python theme={null}
+@switcher.strategy.event_handler("on_service_switched")
+async def on_service_switched(strategy, service):
+    print(f"Switched to: {service.name}")
+```
+
+**Parameters:**
+
+| Parameter | Type | Description |
+| - | - | - |
+| `strategy` | `ServiceSwitcherStrategy` | The switcher's strategy |
+| `service` | `FrameProcessor` | The newly active service |
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

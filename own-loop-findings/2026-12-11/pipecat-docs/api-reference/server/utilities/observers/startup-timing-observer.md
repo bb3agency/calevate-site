@@ -1,0 +1,158 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Startup Timing Observer
+
+> Measure processor startup times and transport readiness during pipeline initialization
+
+The `StartupTimingObserver` measures what each processor costs to get ready — its `setup()` and its `start()` together — and tracks transport connection timing. This is useful for diagnosing startup slowness and identifying initialization bottlenecks such as WebSocket connections, API authentication, or model loading.
+
+## Features
+
+* Measures per-processor readiness cost, from `setup()` through `StartFrame` propagation
+* Reports total pipeline startup time and per-processor breakdown
+* Tracks transport connection milestones (bot connected, client connected)
+* Emits `on_startup_timing_report` with processor timing data
+* Emits `on_transport_timing_report` with transport connection timing
+* Supports filtering to measure only specific processor types
+* Excludes internal pipeline processors by default
+
+## Usage
+
+### Basic Startup Monitoring
+
+Add startup monitoring to your pipeline and handle the events:
+
+```python theme={null}
+from pipecat.observers.startup_timing_observer import StartupTimingObserver
+from pipecat.pipeline.worker import PipelineWorker
+
+observer = StartupTimingObserver()
+
+@observer.event_handler("on_startup_timing_report")
+async def on_startup_timing_report(observer, report):
+    print(f"Total startup: {report.total_duration_secs:.3f}s")
+    for timing in report.processor_timings:
+        print(f"  {timing.processor_name}: {timing.duration_secs:.3f}s")
+
+@observer.event_handler("on_transport_timing_report")
+async def on_transport_timing_report(observer, report):
+    if report.bot_connected_secs is not None:
+        print(f"Bot connected: {report.bot_connected_secs:.3f}s")
+    print(f"Client connected: {report.client_connected_secs:.3f}s")
+
+worker = PipelineWorker(
+    pipeline,
+    observers=[observer],
+)
+```
+
+### Filtering Processor Types
+
+To measure only specific processor types, pass a `processor_types` tuple:
+
+```python theme={null}
+from pipecat.services.stt_service import STTService
+from pipecat.services.tts_service import TTSService
+
+observer = StartupTimingObserver(
+    processor_types=(STTService, TTSService)
+)
+```
+
+## Configuration
+
+**processor\_types** `Tuple[Type[FrameProcessor], ...] | None` (default: None)
+
+Optional tuple of processor types to measure. If `None`, all non-internal
+processors are measured. Internal pipeline processors (`PipelineSource`,
+`Pipeline`) are always excluded.
+
+## Event Handlers
+
+### on\_startup\_timing\_report
+
+Called once after the pipeline has fully started, with timing data for all measured processors.
+
+```python theme={null}
+@observer.event_handler("on_startup_timing_report")
+async def on_startup_timing_report(observer, report):
+    # report is a StartupTimingReport
+    print(f"Total: {report.total_duration_secs:.3f}s")
+    for timing in report.processor_timings:
+        print(f"  {timing.processor_name}: {timing.duration_secs:.3f}s")
+```
+
+**Report fields (`StartupTimingReport`):**
+
+| Field | Type | Description |
+| - | - | - |
+| `start_time` | `float` | Unix timestamp when the pipeline began setting up |
+| `total_duration_secs` | `float` | Wall-clock time from the pipeline starting to set up until it had started |
+| `setup_phase_secs` | `float` | How long getting every processor ready took. Setup runs concurrently |
+| `start_phase_secs` | `float` | How long the `StartFrame` took to travel the pipeline. It reaches processors one after another |
+| `processor_timings` | `List[ProcessorStartupTiming]` | Per-processor timing data, in pipeline order |
+| `warmup` | `StartupWarmupTiming \| None` | *Deprecated since 1.12.0, removed in 2.0.0.* Always `None`. |
+
+**Processor timing fields (`ProcessorStartupTiming`):**
+
+| Field | Type | Description |
+| - | - | - |
+| `processor_name` | `str` | The name of the processor |
+| `start_offset_secs` | `float` | Offset from the `StartFrame` to when this processor's `start()` began |
+| `duration_secs` | `float` | What the processor cost to get ready: its `setup()` and its `start()` together |
+| `setup_duration_secs` | `float` | How long `setup()` took. Processors are set up concurrently, so this overlaps every other processor's |
+| `start_duration_secs` | `float` | How long the processor spent on the `StartFrame`. The frame reaches processors one after another, so this adds up |
+
+**Warmup timing fields (`StartupWarmupTiming`):**
+
+> [!NOTE]
+>
+> **Deprecated since 1.12.0.** The `StartupWarmupTiming` class and the `warmup`
+> field in `StartupTimingReport` are deprecated and will be removed in 2.0.0.
+> Nothing warms deferred imports at startup, so `warmup` is always `None` and
+> these fields are never populated.
+
+| Field | Type | Description |
+| - | - | - |
+| `duration_secs` | `float` | *Deprecated since 1.12.0, removed in 2.0.0.* No longer used. |
+| `blocking_duration_secs` | `float` | *Deprecated since 1.12.0, removed in 2.0.0.* No longer used. |
+
+### on\_transport\_timing\_report
+
+Called once when the first client connects, with transport connection timing measured from the moment the pipeline began setting up.
+
+```python theme={null}
+@observer.event_handler("on_transport_timing_report")
+async def on_transport_timing_report(observer, report):
+    # report is a TransportTimingReport
+    if report.bot_connected_secs is not None:
+        print(f"Bot connected: {report.bot_connected_secs:.3f}s")
+    print(f"Client connected: {report.client_connected_secs:.3f}s")
+```
+
+**Report fields (`TransportTimingReport`):**
+
+| Field | Type | Description |
+| - | - | - |
+| `start_time` | `float` | Unix timestamp when the pipeline began setting up |
+| `bot_connected_secs` | `Optional[float]` | Seconds from start of setup to `BotConnectedFrame` (SFU transports only) |
+| `client_connected_secs` | `Optional[float]` | Seconds from start of setup to first `ClientConnectedFrame` |
+
+> [!NOTE]
+>
+> `bot_connected_secs` is only set for SFU transports (Daily, LiveKit, HeyGen,
+> Tavus) that emit a `BotConnectedFrame` when the bot joins the room. Non-SFU
+> transports (WebSocket, SmallWebRTC) will have this field set to `None`.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

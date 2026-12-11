@@ -1,0 +1,72 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipeline Heartbeats
+
+> Monitor Pipecat pipeline health with heartbeat frames that verify frames still flow end to end.
+
+## Overview
+
+Pipeline heartbeats provide a way to monitor the health of your pipeline by sending periodic heartbeat frames through the system. When enabled, the pipeline will send heartbeat frames every second and monitor their progress through the pipeline.
+
+## Enabling Heartbeats
+
+Heartbeats can be enabled by setting `enable_heartbeats` to `True` in the `PipelineParams`:
+
+```python theme={null}
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+
+pipeline = Pipeline([...])
+worker = PipelineWorker(pipeline, params=PipelineParams(enable_heartbeats=True))
+```
+
+## How It Works
+
+When heartbeats are enabled:
+
+1. The pipeline sends a `HeartbeatFrame` every second
+2. The frame traverses through all processors in the pipeline, from source to sink
+3. The pipeline monitors how long it takes for heartbeat frames to complete their journey
+4. If a heartbeat frame isn't received within 10 seconds, a warning is logged
+
+## Monitoring Output
+
+The system will log:
+
+* Trace-level logs showing heartbeat processing time
+* Warning messages if heartbeats aren't received within the monitoring window
+
+Example warning message:
+
+```
+WARNING    PipelineWorker#1: heartbeat frame not received for more than 5.0 seconds
+```
+
+## Use Cases
+
+Heartbeat monitoring is useful for:
+
+* Detecting pipeline stalls or blockages
+* Monitoring processing latency through the pipeline
+* Identifying performance issues in specific processors
+* Ensuring the pipeline remains responsive
+
+## Configuration
+
+The heartbeat system uses two timing values:
+
+* **Interval** (default 1.0s) — how often heartbeat frames are sent. Configurable via `heartbeats_period_secs` in `PipelineParams`.
+* **Monitor window** (default 10.0s): how long to wait before logging a warning if no heartbeat is received. Configurable via `heartbeats_monitor_secs` in `PipelineParams`.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

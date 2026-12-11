@@ -1,0 +1,367 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Context Management
+
+> Work with Pipecat's LLM context and context aggregators: how conversation history is built and shared in a pipeline.
+
+## What is Context in Pipecat?
+
+In Pipecat, **context** refers to the conversation history that the LLM uses to generate responses. The context consists of user/assistant messages representing the conversation history, and can also include **developer messages** for task-specific instructions to the LLM.
+
+```python theme={null}
+# Example context structure
+messages = [
+    {"role": "developer", "content": "Keep responses under two sentences."},
+    {"role": "user", "content": "Hello!"},
+    {"role": "assistant", "content": "Hi there! How can I help you?"},
+    # Context aggregators automatically add new messages here
+]
+```
+
+The system prompt is typically set via `system_instruction` in the LLM service's [Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md), not as a message in the context. See [System Instruction, Developer Messages, and System Messages](#system-instruction-developer-messages-and-system-messages) below for details.
+
+Since Pipecat is a real-time voice AI framework, context management happens automatically as the conversation flows, but you can also control it manually when needed.
+
+## How Context Updates During Conversations
+
+Context updates happen automatically as frames flow through your pipeline:
+
+**User Messages:**
+
+1. User speaks → `InputAudioRawFrame` → STT Service → `TranscriptionFrame`
+2. `context_aggregator.user()` receives `TranscriptionFrame` and adds user message to context
+
+**Assistant Messages:**
+
+1. LLM generates response → `LLMTextFrame` → TTS Service → `TTSTextFrame`
+2. `context_aggregator.assistant()` receives `TTSTextFrame` and adds assistant message to context
+
+**Frame types that update context:**
+
+* **`TranscriptionFrame`**: Contains user speech converted to text by STT service
+* **`LLMTextFrame`**: Contains LLM-generated responses
+* **`TTSTextFrame`**: Contains bot responses converted to text by TTS service (represents what was actually spoken)
+
+> [!NOTE]
+>
+> The TTS service processes `LLMTextFrame`s but outputs `TTSTextFrame`s, which
+> represent the actual spoken text returned by the TTS provider. This ensures
+> context matches what users actually hear.
+
+## Setting Up Context Management
+
+Pipecat includes a context aggregator that creates and manages context for both user and assistant messages:
+
+### 1. Create the Context and Context Aggregator
+
+```python theme={null}
+# Create LLM service with system instruction
+llm = OpenAILLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAILLMService.Settings(
+        model="gpt-4o",
+        system_instruction="You are a helpful voice assistant.",
+    ),
+)
+
+# Create context (no system message needed — system_instruction handles it)
+context = LLMContext()
+
+# Create context aggregator instance
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
+```
+
+> [!NOTE]
+>
+> The context aggregator also supports configuring [user turn
+> strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md)
+> and [user mute
+> strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-mute-strategies.md)
+> via `LLMUserAggregatorParams`.
+
+**About LLMContext:**
+
+`LLMContext` is Pipecat's universal context container that stores conversation messages, tool definitions, and tool choice settings. It uses an OpenAI-compatible format that works across all LLM services through automatic adapter translation.
+
+Key properties:
+
+* **`messages`**: List of conversation messages (user, assistant, developer, tool)
+* **`tools`**: Optional available functions — a list of direct functions and/or `FunctionSchema` objects (or a `ToolsSchema`)
+* **`tool_choice`**: Optional strategy for tool selection
+
+### 2. Context with Function Calling
+
+Context can also include [tools](https://docs.pipecat.ai/pipecat/learn/function-calling.md#1-define-a-tool) (function definitions) that the LLM can call during conversations:
+
+```python theme={null}
+from pipecat.services.llm_service import FunctionCallParams
+
+# A direct function: schema is auto-derived from the signature and docstring
+async def get_current_weather(params: FunctionCallParams, location: str, format: str):
+    """Get the current weather.
+
+    Args:
+        location: The city and state, e.g. "San Francisco, CA".
+        format: The temperature unit to use. Must be either "celsius" or "fahrenheit".
+    """
+    await params.result_callback({"conditions": "sunny", "temperature": "75"})
+
+# Create context with both messages and tools
+context = LLMContext(messages, tools=[get_current_weather])
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(context)
+```
+
+Function call results are also automatically stored in the context, maintaining a complete conversation history including tool interactions.
+
+> [!NOTE]
+>
+> We'll cover function calling in detail in an upcoming section. The context
+> aggregator handles function call storage automatically.
+
+### 3. Add Context Aggregators to Your Pipeline
+
+```python theme={null}
+pipeline = Pipeline([
+    transport.input(),
+    stt,
+    context_aggregator.user(),      # User context aggregator
+    llm,
+    tts,
+    transport.output(),
+    context_aggregator.assistant(), # Assistant context aggregator
+])
+```
+
+## System Instruction, Developer Messages, and System Messages
+
+Pipecat provides three ways to give instructions to your LLM, each suited for a different purpose.
+
+### Using `system_instruction` (recommended)
+
+Set the bot's personality and core behavior via the LLM service's Settings. The service automatically prepends it to the context messages on each request:
+
+```python theme={null}
+llm = OpenAILLMService(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    settings=OpenAILLMService.Settings(
+        model="gpt-4o",
+        system_instruction="You are a helpful voice assistant.",
+    ),
+)
+
+# Context only needs conversation messages
+context = LLMContext()
+```
+
+This approach is recommended because:
+
+* **Survives context updates**: The system prompt is always prepended, even after `LLMMessagesUpdateFrame` replaces the context or context summarization compresses older messages.
+* **Shared context**: Multiple LLM services can share a single `LLMContext` while each provides its own system instruction.
+* **Runtime updates**: You can change the system prompt mid-conversation via `LLMUpdateSettingsFrame`.
+
+### Using developer messages in context
+
+**Developer messages** (`"role": "developer"`) are task-specific instructions placed directly in the context. Use them for supplementary guidance that applies to a particular phase of the conversation rather than defining the bot's overall personality.
+
+```python theme={null}
+messages = [
+    {"role": "developer", "content": "Keep responses under two sentences. Use metric units."},
+]
+context = LLMContext(messages)
+```
+
+Key characteristics:
+
+* **Task-specific**: Use for instructions like response format constraints, domain rules, or workflow steps. The bot's personality belongs in `system_instruction`.
+* **Part of normal context flow**: Developer messages participate in context like any other message. They are included in the summarization range and may be compressed or dropped during [context summarization](https://docs.pipecat.ai/pipecat/fundamentals/context-summarization.md).
+* **Cross-provider translation**: Pipecat's adapters automatically convert developer messages for providers that don't support the role natively (for example, Anthropic receives them as user messages).
+
+### Using a context system message (deprecated)
+
+> [!WARNING]
+>
+> Setting the system prompt as an initial `"system"` message in `LLMContext` is
+> deprecated since 1.9.0 and will be removed in 2.0.0. Use `system_instruction`
+> on the LLM service instead.
+
+You can include a system message directly in the context messages:
+
+```python theme={null}
+messages = [
+    {"role": "system", "content": "You are a helpful voice assistant."},
+]
+context = LLMContext(messages)
+```
+
+This pattern has significant limitations: the system message can be lost during full context replacement, and it cannot be shared across multiple LLM services with different system prompts. Context summarization does preserve `messages[0]` when it's a system message, but `system_instruction` is still more reliable because it sits outside the context entirely.
+
+Use `system_instruction` for personality and developer messages for task-specific instructions.
+
+> [!WARNING]
+>
+> If both `system_instruction` and a system message in the context are set,
+> `system_instruction` takes precedence and a warning is logged. Avoid using
+> both at the same time.
+
+## Context Aggregator Placement
+
+The placement of context aggregator instances in your pipeline is **crucial** for proper operation:
+
+### User Context Aggregator
+
+Place the user context aggregator **downstream from the STT service**. Since the user's speech results in `TranscriptionFrame` objects pushed by the STT service, the user aggregator needs to be positioned to collect these frames.
+
+### Assistant Context Aggregator
+
+Place the assistant context aggregator **after `transport.output()`**. This positioning is important because:
+
+* The TTS service outputs `TTSTextFrame`s in addition to audio
+* The assistant aggregator must be downstream to collect those frames
+* It ensures context updates happen word-by-word for specific services (e.g. Cartesia, ElevenLabs, and Rime)
+* Your context stays updated at the word level in case an interruption occurs
+
+> [!TIP]
+>
+> Always place the assistant context aggregator **after** `transport.output()`
+> to ensure proper word-level context updates during interruptions. See
+> [Interruptions](https://docs.pipecat.ai/pipecat/fundamentals/interruptions.md#what-ends-up-in-the-context)
+> for what the context contains when the bot is cut off mid-sentence.
+
+## Manual Context Control
+
+You can programmatically add new messages to the context by pushing or queueing specific frames:
+
+### Adding Messages
+
+* **`LLMMessagesAppendFrame`**: Appends a new message to the existing context
+* **`LLMMessagesUpdateFrame`**: Completely replaces the existing context with new messages
+* **`LLMMessagesTransformFrame`**: Edits the existing context in place using a transform function
+
+```python theme={null}
+# Add a new user message to context and trigger a response
+new_message = {"role": "user", "content": "Tell me about your capabilities."}
+await worker.queue_frames([
+    LLMMessagesAppendFrame([new_message], run_llm=True), # Optionally trigger bot response, too
+])
+```
+
+#### Adding a message silently
+
+All three frames take a `run_llm` argument that controls whether the change also prompts a bot response. Pass `run_llm=True` to respond; the default (`None`, which behaves like `False`) updates the context silently. This is useful when you collect information in the background and don't want the bot to react every time:
+
+```python theme={null}
+# Add a message to context without triggering a bot response
+note = {"role": "user", "content": "Caller's name is Maria. Account verified."}
+await worker.queue_frames([
+    LLMMessagesAppendFrame([note], run_llm=False), # Silent: no response
+])
+```
+
+#### Editing or removing specific messages
+
+To surgically edit or remove individual messages without rebuilding the whole list, push an `LLMMessagesTransformFrame`. It takes a function that receives the current list of messages and returns a modified list. Use it to drop stale instructions, remove an offensive turn, or rewrite content:
+
+```python theme={null}
+from pipecat.frames.frames import LLMMessagesTransformFrame
+
+def remove_language_instructions(messages):
+    # Drop any message that contains a per-turn language instruction
+    return [m for m in messages if "LANGUAGE INSTRUCTION" not in str(m.get("content", ""))]
+
+await worker.queue_frames([
+    LLMMessagesTransformFrame(transform=remove_language_instructions, run_llm=False),
+])
+```
+
+> [!NOTE]
+>
+> To make the bot **speak** specific text and have it recorded in context (for
+> example, a greeting the LLM did not generate), use [`TTSSpeakFrame` with
+> `append_to_context=True`](https://docs.pipecat.ai/pipecat/learn/text-to-speech). That path is for
+> driving speech output; the frames above are for editing the context directly.
+
+### Retrieving Current Context
+
+The context aggregator provides a `context` property for getting the current context:
+
+```python theme={null}
+context = context_aggregator.user().context
+```
+
+## Context Summarization
+
+In long-running conversations, context grows with every exchange, increasing token usage and potentially hitting context window limits. Pipecat includes built-in context summarization that automatically compresses older conversation history while preserving recent messages.
+
+Enable it by setting `enable_auto_context_summarization=True` when creating your context aggregators (default: `False`):
+
+```python theme={null}
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    assistant_params=LLMAssistantAggregatorParams(
+        enable_auto_context_summarization=True,
+    ),
+)
+```
+
+> [card] [Context Summarization Guide](https://docs.pipecat.ai/pipecat/fundamentals/context-summarization.md)
+>
+> Learn how to configure summarization triggers, customize behavior, and control
+> what gets preserved.
+
+## Triggering Bot Responses
+
+You may want to manually trigger the bot to speak in two scenarios:
+
+1. **Starting a pipeline** where the bot should speak first
+2. **After editing the context** using `LLMMessagesAppendFrame` or `LLMMessagesUpdateFrame`
+
+```python theme={null}
+# Example: Bot speaks first when pipeline starts
+@transport.event_handler("on_client_connected")
+async def on_client_connected(transport, client):
+    # Trigger a response
+    await worker.queue_frames([LLMRunFrame()])
+```
+
+```python theme={null}
+# Example: Bot speaks after context is edited
+new_message = {"role": "user", "content": "Tell me a fun fact."}
+await worker.queue_frames([
+    LLMMessagesAppendFrame([new_message], run_llm=True), # Trigger bot response
+])
+```
+
+This gives you fine-grained control over when and how the bot responds during the conversation flow.
+
+## Key Takeaways
+
+* **Context is conversation history** - automatically maintained as users and bots exchange messages
+* **Use `system_instruction` for system prompts** - set it in LLM Settings rather than as a context message for reliability across context updates and summarization
+* **Use developer messages for task instructions** - place task-specific guidance in context with `"role": "developer"` rather than overloading the system prompt
+* **Frame types matter** - `TranscriptionFrame` for users, `TTSTextFrame` for assistants
+* **Placement matters** - user aggregator after STT, assistant aggregator after transport output
+* **Tools are included** - function definitions and results are stored in context
+* **Manual control available** - use frames to append messages or trigger responses when needed
+* **Word-level precision** - proper placement ensures context accuracy during interruptions
+* **Automatic summarization** - enable context summarization to manage long conversations efficiently and reduce token costs
+
+## What's Next
+
+Now that you understand context management, let's explore how to configure the LLM services that process this context to generate intelligent responses.
+
+> [card] [LLM Inference](https://docs.pipecat.ai/pipecat/learn/llm.md)
+>
+> Learn how to configure language models in your voice AI pipeline
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

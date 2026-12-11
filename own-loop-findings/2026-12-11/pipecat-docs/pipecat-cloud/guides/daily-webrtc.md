@@ -1,0 +1,221 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Pipecat Cloud Daily WebRTC
+
+> Use Daily as the WebRTC transport for Pipecat Cloud agents: room creation, tokens, and connecting clients to agent sessions.
+
+[Daily](https://www.daily.co) is a WebRTC platform that provides real-time voice and video capabilities to connect users with voice agents.
+
+Pipecat Cloud offers a first-class integration with Daily, making it straightforward to deploy WebRTC-enabled agents without managing complex infrastructure yourself.
+
+## Using an Integrated Daily API Key
+
+When you create a Pipecat Cloud account, you're automatically provisioned with a Daily API key that's fully integrated with the platform.
+
+The integrated Daily API key provides:
+
+* **Zero configuration**: No need to separately sign up for Daily or manage API keys
+* **Free voice minutes**: Voice minutes for one human participant and one agent are free when using your Pipecat Cloud-provisioned Daily key
+* **Simplified deployment**: Create Daily rooms and launch agents with a single command
+* **Built-in compatibility**: All Pipecat base images work with Daily out of the box
+
+> [!NOTE]
+>
+> Free voice minutes apply only to 1:1 voice sessions running on Pipecat Cloud.
+> Video sessions, WebRTC sessions outside of Pipecat Cloud, and additional Daily
+> features (recording, transcription, PSTN/SIP) are billed according to [Daily's
+> standard pricing](https://www.daily.co/pricing/webrtc-infrastructure/).
+
+## Using Daily with Pipecat Cloud Agents
+
+### Starting an Agent with Daily Transport
+
+When starting a Pipecat Cloud agent, you can specify Daily as the transport using the `--use-daily` flag with the CLI or setting the appropriate parameters in the SDK or REST API calls.
+
+> [tab] CLI
+>
+> ```bash theme={null}
+> # Start an agent instance with a Daily room
+> pipecat cloud project start my-agent-name --use-daily
+>
+> # Start with custom Daily room properties
+> pipecat cloud project start my-agent-name --use-daily --daily-properties '{"enable_recording": "cloud"}'
+> ```
+>
+> This command creates a Daily room and provides a URL you can open in your browser to interact with your agent using voice.
+
+> [tab] Python SDK
+>
+> ```python theme={null}
+> from pipecatcloud import Session, SessionParams
+>
+> # Create and start a session
+> session = Session(
+>     agent_name="my-agent",
+>     api_key="pk_...",
+>     params=SessionParams(
+>         use_daily=True,
+>         # Optionally customize the Daily room
+>         daily_room_properties={
+>             "enable_recording": "cloud"
+>         }
+>     )
+> )
+> response = await session.start()
+>
+> # Access the Daily room URL and token
+> daily_url = f"{response['dailyRoom']}?t={response['dailyToken']}"
+> print(f"Join the call at: {daily_url}")
+> ```
+
+> [tab] REST API
+>
+> ```bash theme={null}
+> curl --location --request POST 'https://api.pipecat.daily.co/v1/public/my-agent-name/start' \
+>   --header 'Authorization: Bearer YOUR_API_KEY' \
+>   --header 'Content-Type: application/json' \
+>   --data-raw '{
+>     "createDailyRoom": true,
+>     "dailyRoomProperties": {
+>       "enable_recording": "cloud"
+>     }
+>   }'
+> ```
+>
+> The response includes `dailyRoom` (URL) and `dailyToken` fields that can be used to join the call.
+
+### Joining an existing Daily room
+
+`createDailyRoom: true` tells Pipecat Cloud to create a room for you and hand the bot the room URL and token automatically. If you already created a room yourself (for example, with the [Daily REST API](https://docs.daily.co/reference/rest-api/rooms) using your own Daily API key), you join it instead by **passing the room URL and token in the `body`** of the start request.
+
+The `/start` endpoint has no top-level parameter for an existing room. `createDailyRoom`, `dailyRoomProperties`, and `dailyMeetingTokenProperties` only apply when the platform creates the room. So for an existing room, leave `createDailyRoom` out (it defaults to `false`) and put the room details in `body`:
+
+> [tab] REST API
+>
+> ```bash theme={null}
+> curl --location --request POST 'https://api.pipecat.daily.co/v1/public/my-agent-name/start' \
+>   --header 'Authorization: Bearer YOUR_API_KEY' \
+>   --header 'Content-Type: application/json' \
+>   --data-raw '{
+>     "body": {
+>       "room_url": "https://your-domain.daily.co/your-room",
+>       "token": "your-meeting-token"
+>     }
+>   }'
+> ```
+
+> [tab] Python SDK
+>
+> ```python theme={null}
+> from pipecatcloud import Session, SessionParams
+>
+> session = Session(
+>     agent_name="my-agent",
+>     api_key="pk_...",
+>     params=SessionParams(
+>         # Don't set use_daily — you're supplying the room yourself
+>         data={
+>             "room_url": "https://your-domain.daily.co/your-room",
+>             "token": "your-meeting-token",
+>         },
+>     ),
+> )
+> response = await session.start()
+> ```
+
+In your `bot.py`, read the room details from `args.body` and build the transport yourself:
+
+```python theme={null}
+from pipecat.runner.types import RunnerArguments
+from pipecat.transports.daily.transport import DailyParams, DailyTransport
+
+async def bot(args: RunnerArguments):
+    room_url = args.body["room_url"]
+    token = args.body["token"]
+
+    transport = DailyTransport(
+        room_url,
+        token,
+        "Voice Bot",
+        DailyParams(audio_in_enabled=True, audio_out_enabled=True),
+    )
+    # ... build and run your pipeline
+```
+
+> [!WARNING]
+>
+> `args.room_url` and `args.token` (on `DailyRunnerArguments`) are populated
+> **only when Pipecat Cloud creates the room** via `createDailyRoom: true`. When
+> you bring your own room, those fields are empty — read the values from
+> `args.body` instead, as shown above.
+
+### Using Your Own Daily API Key
+
+While Pipecat Cloud provides a Daily API key with included 1:1 voice minutes, you can optionally use your own Daily API key if you have specific requirements. When using your own key, all usage will be billed according to your Daily account's pricing plan rather than being included with your Pipecat Cloud subscription.
+
+## WebRTC vs. WebSockets for Voice AI
+
+When building voice AI applications, choosing the right transport technology is crucial:
+
+* **WebRTC** is purpose-built for real-time audio and video communication between browsers and devices:
+  * Optimized for real-time media streaming over unpredictable networks
+  * Uses UDP protocol, prioritizing speed over guaranteed packet delivery
+  * Provides built-in echo cancellation and noise suppression
+  * Intelligently adapts bitrate based on changing network conditions
+  * Handles NAT traversal for connections across different networks
+  * Includes device management for cameras and microphones
+
+* **WebSockets** work well for server-to-server communication because:
+  * They operate in controlled network environments with stable connections
+  * When server-to-server latency is low, packet retransmission doesn't add substantial delay
+  * Server environments don't need device access or media quality enhancements
+  * They're simpler to implement for pure data transmission
+  * Many server platforms have built-in WebSocket support
+
+> [!NOTE]
+>
+> For browser or mobile app voice applications, WebRTC delivers superior
+> performance across varying network conditions. For more details, see [How to
+> Talk to an LLM with Your
+> Voice](https://www.daily.co/blog/how-to-talk-to-an-llm-with-your-voice/#webrtc).
+
+When connecting to telephony systems like Twilio or implementing server-to-server communication where network conditions are controlled and reliable, WebSockets remain an appropriate choice. However, for any user-facing voice or video application, WebRTC offers significant advantages in quality and reliability.
+
+## How it Works
+
+When you start an agent with Daily integration:
+
+1. Pipecat Cloud creates a Daily room using your API key (either the provisioned one or your custom key)
+2. A URL and access token is generated, creating a means to access the Daily room
+3. The agent is started and configured to join the Daily room
+4. Your code (in `bot.py`) receives the room URL and token as parameters
+5. The Pipecat framework automatically connects to the Daily room using these parameters
+
+The basic flow is handled for you, allowing you to focus on building your agent's conversation logic rather than WebRTC infrastructure.
+
+## Next Steps
+
+> [card] [Daily WebRTC docs](https://docs.daily.co)
+>
+> Explore Daily's complete documentation for additional features
+
+> [card] [DailyTransport Pipecat Docs](https://docs.pipecat.ai/api-reference/server/services/transport/daily.md)
+>
+> Explore Pipecat's DailyTransport documentation
+
+> [card] [Pipecat Examples](https://github.com/pipecat-ai/pipecat-examples)
+>
+> View example Pipecat projects using Daily WebRTC
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

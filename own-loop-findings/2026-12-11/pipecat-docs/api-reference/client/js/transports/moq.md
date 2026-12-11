@@ -1,0 +1,179 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# MoQ Transport
+
+> MoqTransport for the JavaScript SDK: Media over QUIC audio and RTVI messaging to a Pipecat bot, over WebTransport.
+
+`MoqTransport` connects a `PipecatClient` to a Pipecat bot over [Media over QUIC](https://quic.video), either through a relay both sides dial, or directly to a bot serving its own socket.
+
+It publishes the microphone as an Opus broadcast and consumes the bot's, discovering codec and sample rate from the bot's catalog at connect time rather than pinning them in code. RTVI messages travel in both directions over a dedicated JSON stream track, so this is a full RTVI transport rather than an audio-only path. The transport automatically deduplicates messages across reconnects, preventing redelivery of messages such as `client-ready` when either side replays its log.
+
+Connection uses WebTransport with a WebSocket fallback (raced by `@moq/net`), and reconnects automatically. Once the session reaches `ready`, relay reconnects happen in the background without changing the state: messages sent during a reconnect are queued and replayed to the bot when it resubscribes.
+
+## Installation
+
+```bash theme={null}
+npm install @pipecat-ai/client-js @pipecat-ai/moq-transport
+```
+
+## Usage
+
+### Basic Setup
+
+```javascript theme={null}
+import { PipecatClient } from "@pipecat-ai/client-js";
+import { MoqTransport } from "@pipecat-ai/moq-transport";
+
+const transport = new MoqTransport({
+  relayUrl: "https://relay.example.com:4080/moq",
+  clientId: "request",
+  botId: "response",
+});
+
+const pcClient = new PipecatClient({ transport });
+
+await pcClient.connect();
+```
+
+### With the Development Runner
+
+The Pipecat development runner returns everything the transport needs from `POST /start`, under a `moq` key: the relay URL, the certificate hash in serve mode, the namespace, the participant ids, and the transcript track. Pass the response straight through to `connect()`, which `startBotAndConnect()` does for you:
+
+```javascript theme={null}
+const pcClient = new PipecatClient({
+  // relayUrl is required by the type; the /start response replaces it
+  transport: new MoqTransport({ relayUrl: "" }),
+});
+
+await pcClient.startBotAndConnect({ endpoint: "/start" });
+```
+
+> [!WARNING]
+>
+> Constructing the transport by hand, take care with `clientId` and `botId`. The
+> defaults here are `client0` and `bot0`, while a Pipecat bot publishes under
+> `response` and listens on `request`. With defaults on both sides the two never
+> find each other, so set `clientId: "request"` and `botId: "response"`, or take
+> the values from `/start` as above.
+
+### Self-Signed Development Relay
+
+A bot in serve mode mints its own certificate and reports the fingerprint. Pin it rather than disabling verification:
+
+```javascript theme={null}
+const transport = new MoqTransport({
+  relayUrl: "https://localhost:4080/moq",
+  serverCertificateHashes: [{ algorithm: "sha-256", value: certHashBytes }],
+});
+```
+
+## API Reference
+
+### Constructor Options
+
+**relayUrl** `string` *required*
+
+Full URL of the MoQ peer, e.g. `https://relay.example.com:4080/moq`.
+
+**clientId** `string` (default: client0)
+
+This client's participant id. The client publishes under
+`<namespace>/<clientId>`.
+
+**botId** `string` (default: bot0)
+
+The bot's participant id. The client subscribes to `<namespace>/<botId>`.
+
+**namespace** `string` (default: pipecat)
+
+Top-level namespace, analogous to a room name.
+
+**serverCertificateHashes** `WebTransportHash[]`
+
+Certificate hashes to pin, for a self-signed development relay. Same shape as
+WebTransport's own `serverCertificateHashes`.
+
+**transcriptTrack** `string` (default: transcript.json.z)
+
+Track name for the bidirectional RTVI message channel. Discovered by
+convention rather than through the catalog, so it has to match the bot's.
+
+**audioLatencyMs** `number` (default: 80)
+
+Jitter buffer floor, in milliseconds. Lower is more interactive and drops more
+on a poor network; higher is smoother at the cost of delay.
+
+**audioBufferMaxMs** `number | 'real-time'` (default: 30000)
+
+Ceiling for buffered playback. A bot writes TTS audio faster than real time
+with future-dated timestamps, and the player buffers it rather than skipping
+ahead; this caps how much may build up. An interruption flushes it early. Pass
+`"real-time"` to collapse the buffer instead, which only makes sense against a
+genuinely live publisher.
+
+**audioSampleRate** `number` (default: 48000)
+
+Rate the client publishes its microphone at. One of Opus's supported rates:
+8000, 12000, 16000, 24000, or 48000. The bot reads this from the catalog and
+resamples, so exact agreement isn't required.
+
+**relayRetryTimeoutMs** `number` (default: 60000)
+
+How long, in milliseconds, the transport keeps trying to reach the relay
+before giving up. It applies to the first connection and to each reconnect
+after the relay is lost. When it runs out, the transport moves to `error` and
+reports a fatal error through `onError`. Must be finite and positive. Behind a
+layer-4 load balancer with source-IP stickiness, the window has to outlast the
+time the balancer takes to remove a lost relay from rotation.
+
+### TransportConnectionParams
+
+`connect()` takes either a `Partial<MoqTransportOptions>`, merged over the constructor options, or the bot's `/start` response `{ moq: {...} }`. For the `/start` response, the transport reads `relayUrl`, `namespace`, `clientId`, `botId`, and `transcriptTrack` from `moq`, and decodes the base64 `certHash` into `serverCertificateHashes`. With no params, `connect()` uses the constructor options.
+
+### Broadcast Paths
+
+Each side publishes on one path and subscribes to the other's:
+
+```
+client publishes   <namespace>/<clientId>
+client subscribes  <namespace>/<botId>
+```
+
+Audio track names within a broadcast come from the bot's catalog, so they aren't configured here. The transcript track is the exception: it's a JSON stream rather than a media rendition, so the catalog doesn't describe it and both sides agree on the name by convention.
+
+### Transcript Records
+
+Each transcript track is a single group that a subscriber reads from its first record, so a reconnect on either side, including the automatic one from `@moq/net`, replays the whole log. Every record the transport sends is the RTVI message plus `seq`, its position in the connection's log, and `epoch`, an id minted per connection. Incoming records at or below the last `seq` accepted for the bot's current `epoch` are dropped, a different `epoch` is a new bot whose count starts over, and both fields are removed before the message reaches `PipecatClient`. A record without `seq` is delivered unchanged, so a bot that predates the fields keeps working. The bot side of the same format is described with the [server transport](https://docs.pipecat.ai/api-reference/server/services/transport/moq.md#transcript-records); `acceptTranscriptRecord(watermark, record)` and the `TranscriptRecord` and `TranscriptWatermark` types are exported for other implementations of the stream.
+
+Each side also sends a `session-ending` marker on its transcript before it leaves. The bot's tracks ending after the marker is a hangup and the transport disconnects. Ending without it may be a relay between the peers failing, which looks the same on the wire, so the origin request stays open and re-resolves when the bot republishes. `disconnect()` sends the marker from this side, so the bot ends the call at once.
+
+## Media Support
+
+`MoqTransport` carries the microphone and bot audio only. `cam`, `screenShare`, and `botVideo` are `false`. See [`mediaSupport`](https://docs.pipecat.ai/api-reference/client/js/client-methods#mediasupport).
+
+## Events
+
+`MoqTransport` reports connection state through the standard [`PipecatClient` callbacks](https://docs.pipecat.ai/api-reference/client/js/callbacks). There are no MoQ-specific events.
+
+## More Information
+
+> [card] [Server-side MoQ transport](https://docs.pipecat.ai/api-reference/server/services/transport/moq.md)
+>
+> The bot half of the pair, including serve and relay modes
+
+> [card] [Choosing a transport](https://docs.pipecat.ai/client/concepts/choosing-a-transport.md)
+>
+> How MoQ compares to the other client transports
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

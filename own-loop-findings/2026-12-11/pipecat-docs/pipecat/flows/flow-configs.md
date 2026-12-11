@@ -1,0 +1,323 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.pipecat.ai/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Flow Configs
+
+> Write a Pipecat Flows conversation as data with FlowConfig: the document format, loading, validation, and joining a config to handlers.
+
+A **flow config** describes a conversation as data: the nodes, what each one says, which tools each node offers, and where each tool leads. It contains no Python. The tools it names live in your code and are resolved when the config is joined to your handlers.
+
+Writing the flow this way puts a seam between the graph and the bot: the handlers ship with the code, and the flow can be loaded per session and changed without a deploy. The [overview](https://docs.pipecat.ai/pipecat/flows/introduction.md#two-ways-to-write-a-flow) explains when to choose it.
+
+## The Document
+
+A config has an `initial_node`, a map of `nodes` keyed by name, an optional list of `global_functions`, and an optional map of `flows` (subflows). Here is the food-ordering example in full:
+
+```yaml flow.yaml theme={null}
+initial_node: initial
+
+nodes:
+  initial:
+    role_message: >
+      You are an order-taking assistant for {{ restaurant_name }}. You must
+      ALWAYS use the available functions to progress the conversation. This is
+      a phone conversation and your responses will be converted to audio. Keep
+      the conversation friendly, casual, and polite.
+    task_messages:
+      - role: developer
+        content: >
+          Greet the caller briefly and ask whether they'd like pizza or sushi,
+          then wait for them to use a function to choose.
+    pre_actions:
+      - type: function
+        handler: check_kitchen_status
+    functions:
+      - name: choose_pizza
+        transition_only: true
+        description: The caller wants to order pizza.
+        transition_to: choose_pizza
+      - name: choose_sushi
+        transition_only: true
+        description: The caller wants to order sushi.
+        transition_to: choose_sushi
+
+  choose_pizza:
+    task_messages:
+      - role: developer
+        content: >
+          Your only job on this step is to get the pizza's size and type and
+          call select_pizza_order with them.
+    functions:
+      - name: select_pizza_order
+        transition_to: confirm
+
+  choose_sushi:
+    task_messages:
+      - role: developer
+        content: >
+          Your only job on this step is to get the roll count and type and
+          call select_sushi_order with them.
+    functions:
+      - name: select_sushi_order
+        transition_to: confirm
+
+  confirm:
+    task_messages:
+      - role: developer
+        content: >
+          Say the order back once with the total and ask if that's right.
+    functions:
+      - name: complete_order
+        transition_only: true
+        description: The caller confirms the order is correct.
+        transition_to: end
+      - name: revise_order
+        transition_only: true
+        description: The caller wants to make changes to their order.
+        transition_to: initial
+
+  end:
+    task_messages:
+      - role: developer
+        content: Thank the caller for the order and say goodbye.
+    post_actions:
+      - type: end_conversation
+
+global_functions:
+  - name: get_delivery_estimate
+```
+
+> [!NOTE]
+>
+> The full example, with its complete prompts and its `handlers.py`, is in
+> [`examples/flows/yaml/food_ordering/`](https://github.com/pipecat-ai/pipecat/tree/main/examples/flows/yaml/food_ordering).
+
+### Keys
+
+At the top level, `initial_node` names the node the flow starts in, `nodes` holds the nodes keyed by name, and `global_functions` lists tools offered at every node. The key under `nodes` is the node's name: it is what `initial_node` and every `transition_to` refer to.
+
+A node has:
+
+* `task_messages` (required unless the node runs a subflow): what the LLM should do at this node, each entry with a `role` and `content`.
+* `role_message`: the bot's role, sent as the LLM's system instruction and kept until another node sets its own.
+* `functions`: the tools the node offers. See [Functions](https://docs.pipecat.ai/pipecat/flows/functions.md).
+* `pre_actions` and `post_actions`: see [Actions](https://docs.pipecat.ai/pipecat/flows/actions.md).
+* `context_strategy`: `append` or `reset`. See [Context Strategies](https://docs.pipecat.ai/pipecat/flows/context-strategies.md).
+* `respond_immediately`: whether the LLM responds as soon as the node is entered. Defaults to true.
+* `metadata`: optional mapping of JSON values the application keeps with the node. Flows never acts on it or sends it to the LLM, but an RTVI client receives it when the node is entered, so keep anything the end user should not see out of it. A function entry takes `metadata` too.
+* `flow` and `return_to`: run a subflow in place of prompting the LLM. See [Sharing Nodes with Subflows](#sharing-nodes-with-subflows).
+
+`role_message` and each task message's `content` may contain `{{ key }}` placeholders, filled from the manager's state each time the node is entered. See [Placeholders](https://docs.pipecat.ai/pipecat/flows/state-management.md#placeholders). Every field, with its validation rules, is in the [`FlowConfig` reference](https://docs.pipecat.ai/api-reference/pipecat-flows/flow-config).
+
+## Loading a Config
+
+| Source | Loader |
+| - | - |
+| A `.yaml`, `.yml`, or `.json` file | `FlowConfig.from_file(path)` |
+| YAML text | `FlowConfig.from_yaml(text)` |
+| JSON text | `FlowConfig.from_json(text)` |
+| An already-parsed dict | `FlowConfig.model_validate(data)` |
+
+```python theme={null}
+from pipecat.flows import FlowConfig
+
+config = FlowConfig.from_file("flow.yaml")
+```
+
+`FlowConfig` is a Pydantic model, so `model_validate` is the loader for a dict you built or fetched yourself.
+
+### Splitting Out Long Prompts
+
+A YAML config loaded with `from_file` can pull text in from another file with `!include`, resolved relative to the config's own directory. An included file's own `!include` paths resolve against that file's directory. This keeps a long prompt out of the graph:
+
+```yaml theme={null}
+nodes:
+  initial:
+    role_message: !include prompts/agent_role.txt
+    task_messages: !include prompts/greeting.yaml
+```
+
+A file that includes itself, directly or through the files it includes, is an error.
+
+`!include` is available with `from_file`, and with `from_yaml` when you pass `base_dir`. It is not available in JSON.
+
+`!include` paths are not confined to the config's directory and can read any file the process can read, so use it only in configs your application ships. For a config from another source, such as a request body, use `from_yaml` without `base_dir`, or `from_json`.
+
+### Sharing Nodes with Subflows
+
+When the same steps are needed from several places, such as verifying a caller before booking and before cancelling, write them once as a subflow under `flows` and run them from any node that names the subflow as its `flow`:
+
+```yaml theme={null}
+initial_node: greet
+
+flows:
+  verification: !include verification.yaml
+
+nodes:
+  greet:
+    # ...
+  verify_to_book:
+    flow: verification
+    return_to: book
+  verify_to_cancel:
+    flow: verification
+    return_to: cancel
+```
+
+A node that runs a subflow has no prompts or functions of its own: it takes `flow`, `return_to`, and `metadata`. Entering it enters the subflow at the subflow's `initial_node`. Inside the subflow, a function's `transition_to` names one of the subflow's own nodes, or is `return`, which leads to the `return_to` of the node running it. To return to two places, run the subflow from two nodes, as above.
+
+Each node that runs a subflow gets its own copy of the subflow's nodes, named `<node>.<subflow node>`, such as `verify_to_book.ask_name` for a subflow node named `ask_name`. That is the name `FlowManager.current_node` reports, and `on_node_entered` gives the running node (`verify_to_book`) as `parent`. A config with subflows therefore cannot have a dot in a node name. A subflow's nodes cannot run subflows, and global functions are offered at them too.
+
+> [!NOTE]
+>
+> The full example is in
+> [`examples/flows/yaml/clinic_appointments/`](https://github.com/pipecat-ai/pipecat/tree/main/examples/flows/yaml/clinic_appointments).
+
+## Validation
+
+A config is checked in two stages.
+
+**On load**, its structure: the top level is a mapping, `initial_node` names a defined node, every `transition_to` names a defined node, tool names are unique within a node and across `global_functions`, a `transition_only` entry has both a `description` and a plain node name to transition to, an ordinary entry has no `description`, every action is well-formed, a node either has `task_messages` or runs a subflow that exists under `flows`, a `return_to` names a defined node, and every subflow is run by some node. A failure raises a Pydantic `ValidationError`.
+
+**When the `Flow` is constructed**, its references into your code: every tool it names exists in the handlers, is callable, and is a valid direct function; every action `handler` it names exists. These are collected and reported together as a single [`FlowReferenceError`](https://docs.pipecat.ai/api-reference/pipecat-flows/exceptions#flowreferenceerror), rather than stopping at the first, so one run surfaces every miss.
+
+```
+flow config has 2 problems:
+- node 'confirm' references tool 'complete_ordr', which is not in the handlers
+- node 'initial' pre_actions references action handler 'check_kitchen', which is not in the handlers
+```
+
+Each problem is also available on the exception as a [`FlowProblem`](https://docs.pipecat.ai/api-reference/pipecat-flows/exceptions#flowproblem) with a stable `code`, so you can handle them programmatically.
+
+> [!TIP]
+>
+> Because both stages run before the first call comes in, starting the bot once
+> is a complete check of the flow.
+
+## Joining a Config to Code
+
+A `Flow` is a config joined to the Python it names:
+
+```python theme={null}
+import handlers
+
+from pipecat.flows import Flow, FlowConfig
+
+config = FlowConfig.from_file("flow.yaml")
+flow = Flow(config, handlers=handlers)
+```
+
+`handlers` can be:
+
+* **A module**, as above — the usual case. Its top-level functions are looked up by name.
+* **A mapping** of names to callables, when you want to build the namespace yourself or expose a tool under a different name than the function has.
+* **A list or tuple** of either, when tools and action handlers live in separate modules.
+
+Only the names the config actually references are looked up, so an unrelated function in the module is ignored. With a list, a name that resolves to *different* callables in more than one entry is an error rather than a silent choice; the same callable reachable through two of them is fine.
+
+The flow then hands three things to the `FlowManager`:
+
+**flow\.initial\_node** `NodeConfig`
+
+The node the flow starts in, ready to pass to `FlowManager.initialize()`.
+
+**flow\.global\_functions** `list`
+
+The config's global functions, ready to pass to
+`FlowManager(global_functions=...)`. A fresh list each time, so you can extend
+it with tools defined in code.
+
+**flow\.node(name)** `NodeConfig`
+
+Any node by name, for the rare case where code needs to jump into the graph
+directly. Raises `FlowError` if the config has no such node.
+
+```python theme={null}
+flow_manager = FlowManager(
+    worker=worker,
+    llm=llm,
+    context_aggregator=context_aggregator,
+    transport=transport,
+    global_functions=flow.global_functions,
+)
+
+await flow_manager.initialize(flow.initial_node)
+```
+
+## Loading a Flow Per Session
+
+Because the config is just a document, the bot doesn't have to ship with it. Fetch the flow a session calls for, seed the facts its prompts refer to, and initialize:
+
+```python theme={null}
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    # ... build the pipeline, worker, and runner ...
+
+    # The flow for this session, fetched at connect time.
+    tenant = runner_args.body["tenant_id"]
+    config = FlowConfig.from_json(await fetch_flow_config(tenant))
+    flow = Flow(config, handlers=handlers)
+
+    flow_manager = FlowManager(
+        worker=worker,
+        llm=llm,
+        context_aggregator=context_aggregator,
+        transport=transport,
+        global_functions=flow.global_functions,
+    )
+
+    # Session facts the config's prompts refer to as {{ key }}.
+    flow_manager.state.update(
+        {
+            "restaurant_name": await fetch_restaurant_name(tenant),
+            "caller_name": runner_args.body.get("caller_name", "there"),
+        }
+    )
+
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, client):
+        await flow_manager.initialize(flow.initial_node)
+```
+
+The handlers stay the same across every flow the bot can run. What changes per session is the document: which nodes exist, what they say, and where each tool leads.
+
+> [!WARNING]
+>
+> A config fetched from outside your codebase can still name a tool your
+> handlers don't have. Construct the `Flow` where you can catch
+> `FlowReferenceError` and fail the session cleanly, rather than mid-call.
+
+## Tooling
+
+The config format's JSON Schema is published in the Pipecat repository at [`src/pipecat/flows/flow_config.schema.json`](https://github.com/pipecat-ai/pipecat/blob/main/src/pipecat/flows/flow_config.schema.json). Point your editor at it for completion and inline validation while writing a config, or vendor it into a tool that generates one.
+
+The [Pipecat Flows Visual Editor](https://flows.pipecat.ai/) lets you design a flow visually rather than by hand.
+
+## Next Steps
+
+> [card] [Functions](https://docs.pipecat.ai/pipecat/flows/functions.md)
+>
+> Tool entries, transition-only functions, and branch tables
+
+> [card] [State Management](https://docs.pipecat.ai/pipecat/flows/state-management.md)
+>
+> Placeholders, cross-node state, and global functions
+
+> [card] [Actions](https://docs.pipecat.ai/pipecat/flows/actions.md)
+>
+> Built-in and custom actions in a config
+
+> [card] [FlowConfig Reference](https://docs.pipecat.ai/api-reference/pipecat-flows/flow-config.md)
+>
+> Every field, loader, and validation rule
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.
