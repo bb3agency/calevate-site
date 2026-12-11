@@ -323,11 +323,14 @@ class Call:
 
     def _machine_check(self, model: Any) -> MachineCheck | None:
         """On a call we placed whose agent hangs up on a mailbox, unless the console turned the
-        hold off."""
+        hold off. Only on the part where the line is first answered: a later one goes on with a
+        person already talking to the agent, whatever an API deployed apart asks for."""
         session, conductor = self._session, self.conductor
         manners = session.manners
         if not (
             session.direction == "outbound"
+            and session.part == 0
+            and session.came_back is None
             and manners.leave_on_voicemail
             and manners.voicemail_hold_opening
         ):
@@ -339,7 +342,7 @@ class Call:
             on_machine=conductor.machine_answered,
             on_greeting_over=conductor.greeting_over,
         )
-        conductor.check_for_machine(machine.nothing_said)
+        conductor.check_for_machine(machine.nothing_said, every_s=machine.nudge_every_s)
         return machine
 
     def _listen(

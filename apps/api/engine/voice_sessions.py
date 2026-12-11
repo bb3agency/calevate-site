@@ -153,7 +153,9 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
     )
 
 
-def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -> CallManners:
+def _manners(
+    agent: HeldAgent, *, direction: CallDirection, time_limit_s: int, first_part: bool
+) -> CallManners:
     cfg = agent.config
     settings = get_settings()
     if agent.override is not None:
@@ -185,7 +187,9 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
         reask_after_ms=cfg.reask_after_ms or None,
         background_sound=cast(_OfficeSound | None, cfg.ambience),
         background_volume_pct=cfg.ambience_volume_pct,
-        leave_on_voicemail=placed and cfg.detect_machines,
+        # Only when the line is first answered: a later part continues a conversation with a
+        # person, where a mailbox check would hold the agent's speech and could hang up on them.
+        leave_on_voicemail=placed and first_part and cfg.detect_machines,
         voicemail_hold_opening=settings.own_loop_voicemail_hold_opening,
         voicemail_quiet_ms=settings.own_loop_voicemail_quiet_ms,
         voicemail_message=settings.own_loop_voicemail_message,
@@ -288,7 +292,12 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         hand_over=HandOver(trigger=call.hand_over.trigger, say_before=call.hand_over.spoken_line)
         if call.hand_over is not None and (agent.override is None or agent.forward is not None)
         else None,
-        manners=_manners(agent, direction=call.direction, time_limit_s=call.time_limit_s),
+        manners=_manners(
+            agent,
+            direction=call.direction,
+            time_limit_s=call.time_limit_s,
+            first_part=call.part == 0 and call.came_back is None,
+        ),
         own_lines={
             tag: voice_lines.lines_for(tag) for tag in (cfg.language_primary, *cfg.languages_extra)
         },

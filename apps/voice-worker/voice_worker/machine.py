@@ -12,7 +12,9 @@ detector took for a person: its verdict is final (`voicemail.md`, "The verdict i
 The detector times its verdict by the turn's start and end (`UserStarted/StoppedSpeakingFrame`).
 Ours are taken only once the opening has been heard, which is what the detector holds back, so
 `Marks` gives it the hearing's own start and end of speech instead, and `Unmarks` takes them out
-again before anything else sees them.
+again before anything else sees them. After a mailbox verdict they still time the message: the
+detector starts its wait over each time the greeting goes quiet again, so a greeting that pauses
+is not spoken over before its tone.
 
 Its `on_voicemail_detected` fires only once a greeting has gone quiet, for a message to be left
 after the tone. The verdict itself is the interruption it sends at once (`voicemail.md`, "the held
@@ -53,6 +55,8 @@ from voice_worker.providers import Thinking
 _CLASSIFY_S: Final = 2.0
 #: Room for the JSON answer and for a model that cannot be told not to think.
 _CLASSIFY_TOKENS: Final = 256
+#: What a nudge waits past the detector's own decision, so the two never meet.
+_NUDGE_SLACK_S: Final = 1.0
 
 Event = Callable[[], Awaitable[None]]
 Verdict = Callable[[], None]
@@ -69,7 +73,11 @@ class _Quiet(UserStoppedSpeakingFrame):
 class _Marks(FrameProcessor):
     def __init__(self) -> None:
         super().__init__(name="machine-marks")
+        #: No verdict yet: the one interruption not from further up is the mailbox's.
         self.deciding = True
+        #: The detector is timing something by the other side's speech: its verdict, or after a
+        #: mailbox verdict the message.
+        self.marking = True
         #: Interruptions that came from further up, which are not the detector's.
         self.passed: set[int] = set()
 
@@ -79,7 +87,7 @@ class _Marks(FrameProcessor):
         if downstream and isinstance(frame, InterruptionFrame):
             self.passed.add(frame.id)
         await self.push_frame(frame, direction)
-        if not self.deciding or not downstream:
+        if not self.marking or not downstream:
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             await self.push_frame(_Speaking())
@@ -164,19 +172,21 @@ class MachineCheck:
         on_greeting_over: Event,
     ) -> None:
         self._marks = _Marks()
+        self._quiet_s = manners.voicemail_quiet_ms / 1000
         self._detector = VoicemailDetector(
             classifier=_OnOurModel(model),
-            decision_timeout=manners.voicemail_quiet_ms / 1000,
+            decision_timeout=self._quiet_s,
             voicemail_response_delay=manners.voicemail_message_wait_ms / 1000,
         )
 
         @self._detector.event_handler("on_conversation_detected")
         async def person(_detector: Any) -> None:
-            self._marks.deciding = False
+            self._marks.deciding = self._marks.marking = False
             await on_person()
 
         @self._detector.event_handler("on_voicemail_detected")
         async def greeting_over(_detector: Any) -> None:
+            self._marks.marking = False
             await on_greeting_over()
 
         self._unmarks = _Unmarks(self._marks, on_machine)
@@ -190,6 +200,13 @@ class MachineCheck:
     def gate(self) -> TTSGate:
         """Right after the voice."""
         return self._detector.gate()
+
+    @property
+    def nudge_every_s(self) -> float:
+        """The least time between two `nothing_said`. Each starts the detector's quiet over, so
+        they must be further apart than its decision takes (the quiet, then one classification
+        at most) or a silent person never gets a verdict and never hears the opening."""
+        return self._quiet_s + _CLASSIFY_S + _NUDGE_SLACK_S
 
     async def nothing_said(self) -> None:
         """Start the detector's quiet without a word from the other side, which it then takes for a
