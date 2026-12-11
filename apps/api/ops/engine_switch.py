@@ -147,14 +147,12 @@ _FIELD_WORDS: Final[dict[str, str]] = {
 
 
 def loop_fields(cfg: Settings) -> tuple[str, ...]:
-    """What the loop cannot take a call without, where the console says it runs."""
+    """What the loop cannot take a call without, where the console says it runs.
+
+    Not Pipecat Cloud's private key: calls run without it, and only the capacity and the ops
+    panel go unread, which `pipecat_cloud_key_missing` reports on its own (DEPLOYMENT.md §4f)."""
     if cfg.voice_worker_runs_on == "pipecat_cloud":
-        return (
-            "voice_worker_stream_url",
-            "voice_worker_api_token",
-            "voice_worker_service_host",
-            "pipecat_cloud_private_key",
-        )
+        return ("voice_worker_stream_url", "voice_worker_api_token", "voice_worker_service_host")
     return ("voice_worker_stream_url", "voice_worker_api_token")
 
 

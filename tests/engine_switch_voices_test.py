@@ -494,6 +494,28 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     )
 
 
+async def test_a_loop_on_pipecat_cloud_is_ready_without_its_private_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Calls run without the key; only the capacity and the ops panel need it
+    (`pipecat_cloud_key_missing`)."""
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "voice_worker_runs_on", "pipecat_cloud")
+    monkeypatch.setattr(cfg, "voice_worker_stream_url", "wss://ap-south.api.pipecat.daily.co")
+    monkeypatch.setattr(cfg, "voice_worker_api_token", "t" * 40)
+    monkeypatch.setattr(cfg, "voice_worker_service_host", "loop.calevate")
+    monkeypatch.setattr(cfg, "pipecat_cloud_private_key", None)
+    async with untenanted_session() as session:
+        ready = await engine_switch.readiness(session, "pipecat")
+    loop = next(check for check in ready.checks if check.code == "stream_address")
+    assert loop.ok, loop.missing
+    monkeypatch.setattr(cfg, "voice_worker_service_host", "")
+    async with untenanted_session() as session:
+        ready = await engine_switch.readiness(session, "pipecat")
+    loop = next(check for check in ready.checks if check.code == "stream_address")
+    assert loop.missing == "Missing the call loop's Pipecat Cloud name."
+
+
 async def test_the_model_calls_answer_with_is_a_step_of_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
