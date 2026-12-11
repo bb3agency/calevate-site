@@ -7,6 +7,7 @@
     POST /v1/ops/engine-setup/{engine}/answer-address  the address our phone carrier is given
                                                        by hand (step-up, audited)
     POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer (audited)
+    GET  /v1/ops/engine-setup/{engine}/carrier-balance our Plivo balance as last read (own loop)
     GET  /v1/ops/engine-setup/{engine}/agents          the agents working on it
     POST /v1/ops/engine-setup/{engine}/agents          move ONE agent to it (step-up, audited)
     GET  /v1/ops/engine-setup/{engine}/left            what our records still say is on it
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Annotated, Final
 from uuid import UUID
 
@@ -60,6 +62,7 @@ from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.loop_health import read_loop_health
 from apps.api.engine.own_stack import KeyHeld, read_bolna_account, read_bolna_keys
 from apps.api.ops import engine_switch as switch
+from apps.api.ops.carrier_balance import BalanceReading, BalanceStanding, kept_balance, standing
 from apps.api.ops.config_service import propagate
 from apps.api.ops.engine_gone import ask_again, close_records, stop_asking, what_is_left
 from apps.api.ops.engine_switch_routes import operator_id
@@ -145,6 +148,24 @@ class SetupProbeOut(_Out):
 
 class SetupCheckOut(_Out):
     results: list[SetupProbeOut]
+
+
+class CarrierBalanceOut(_Out):
+    #: Plivo keys are saved, so the balance is read every five minutes.
+    configured: bool
+    #: The last figure read, exactly as Plivo stated it; null until one was.
+    balance: str | None
+    #: Only where Plivo's answer named one. Its documents say USD; India accounts pay in INR.
+    currency: str | None
+    account_type: str | None
+    billing_mode: str | None
+    read_at: datetime | None
+    tried_at: datetime | None
+    #: Readings in a row that read nothing.
+    failures: int
+    standing: BalanceStanding
+    warning: int
+    critical: int
 
 
 class SetupAgentOut(_Out):
@@ -568,6 +589,42 @@ async def check_engine_setup(
     if engine != "bolna" or not answered.ok:
         return SetupCheckOut(results=[answered, *ours])
     return SetupCheckOut(results=[answered, *await _bolna_account(cfg), await _bolna_keys(), *ours])
+
+
+def _instant(seconds: float | None) -> datetime | None:
+    return None if seconds is None else datetime.fromtimestamp(seconds, UTC)
+
+
+@router.get(
+    "/{engine}/carrier-balance",
+    response_model=CarrierBalanceOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Our phone carrier balance as last read, for our own call loop",
+    description="Reads what the five-minute watch kept. Asks the carrier nothing.",
+)
+async def carrier_balance(_: Operator, engine: EngineId) -> CarrierBalanceOut:
+    if engine != "pipecat":
+        raise ProblemError(
+            kind="not_found",
+            code="carrier_balance_not_kept",
+            title="This engine has no carrier balance here",
+            detail="Only our own call loop runs on a phone carrier account we read.",
+        )
+    cfg = get_settings()
+    held = await kept_balance() or BalanceReading()
+    return CarrierBalanceOut(
+        configured=carrier("plivo").ready(),
+        balance=held.balance,
+        currency=held.currency,
+        account_type=held.account_type,
+        billing_mode=held.billing_mode,
+        read_at=_instant(held.read_at),
+        tried_at=_instant(held.tried_at),
+        failures=held.failures,
+        standing=standing(held, cfg),
+        warning=cfg.plivo_balance_warning,
+        critical=cfg.plivo_balance_critical,
+    )
 
 
 # --- trying one agent -------------------------------------------------------------------

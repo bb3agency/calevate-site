@@ -25,6 +25,7 @@ import {
   PhoneCall,
   PhoneIncoming,
   PhoneOff,
+  ShieldAlert,
   ShieldUser,
   SlidersHorizontal,
   Stethoscope,
@@ -142,6 +143,15 @@ export const ADMIN_NAV: NavGroup[] = [
         icon: BadgeCheck,
         permission: "admin:tenants",
         action: "open the identity review queue",
+      },
+      {
+        // Complaints the phone company forwarded about a client's calls (TRAI's UCC process):
+        // proof is due within five business days.
+        href: "/admin/call-complaints",
+        label: "Call complaints",
+        icon: ShieldAlert,
+        permission: "admin:tenants",
+        action: "answer call complaints",
       },
       {
         // D-1117: every client on the way to its new number, and the one next action for each.

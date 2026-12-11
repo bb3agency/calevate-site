@@ -12,6 +12,8 @@ request.
 
 ## Plivo
 
+The steps only a person can take are gathered in `plivo-founder-checklist.md`.
+
 1. **Make the account in the India data region.** Indian numbers are rented only to an organisation in
    that region, and the region cannot be changed later (`plivo/numbers_rent-india-numbers.md`). The wrong
    choice means a new account.
@@ -70,8 +72,40 @@ request.
       press **Check** on the client's New numbers page; that clears the hold. If the client had no
       application recorded, record it by hand there with its id and status accepted. A second suspension
       is TRAI blacklisting of every number for a year.
+11. **Switch on HTTP Auth on recordings** in Plivo's Voice Settings (cx.plivo.com/voice-settings). We never
+   ask Plivo to record, but a recording it does hold is public to anyone with its link until this is on
+   (plivo.com/docs/voice/api/recordings, read 11 Dec 2026).
 
-11. **Each paying client has its own sub-account (D-1126), made automatically.** Plivo's way for a
+12. **Read what Test with the vendor says about the account** in step 3. It names the account type
+   (`developer` is a free trial) and the data region if Plivo's answer states one. Plivo's documented
+   account answer has no region field (plivo.com/docs/account/api/account, read 11 Dec 2026), so it
+   usually says UNKNOWN: then open the organisation switcher in Plivo's console and confirm the
+   organisation is in the India region before renting any number.
+
+13. **Warm hand-over (off until proven).** Normally a caller put through to a person is a plain
+   transfer: the person hears the caller as soon as they pick up. For a business named in **Accounts
+   whose callers are put through warm** (`warm_hand_over_tenant_ids`, Platform configuration, Our own
+   call loop) the caller waits in a Multiparty Call room instead, and the person hears who is calling
+   and the agent's reason, then presses **Key that takes a warm hand-over** (default 1) to join. Nobody
+   pressing in time (ringing plus **Time to take a warm hand-over**) sends the caller back to the agent.
+   **Music while a caller waits** is an mp3 or wav address; empty is silence. The words are the
+   `whisper` lines in `spoken_lines.json`, spoken in Plivo's English voice. Code:
+   `apps/api/engine/plivo_mpc.py`, routes `/plivo/warm-*`, job `settle_warm_hand_over`.
+   **Prove it on one real call before adding a client**, with our own phones as caller and person:
+   - the caller is moved into the room and hears the music (or silence), not a dead line or a beep;
+   - the person's phone shows our number, they hear the whisper (it is fetched as XML, which Plivo's
+     pages say for `<Dial>` but not for Multiparty Call), and pressing the key joins them to the caller
+     with both hearing each other;
+   - the person declining, letting it ring out, or answering and not pressing: the caller is back with
+     the agent within about the ringing plus the time to take it, and the agent offers a call-back;
+   - the caller hanging up while the person rings: the person's phone stops ringing;
+   - after the person hangs up the call ends, and the call's record shows the person's minutes;
+   - Plivo's call log: the person's leg is rung once (Add Participant counts as a new call against the
+     account's call rate) and nothing is left in the room.
+   If any of these fails, take the business out of the list: every caller goes back to the plain
+   transfer at once.
+
+14. **Each paying client has its own sub-account (D-1126), made automatically.** Plivo's way for a
     reseller is one sub-account per client: the client's papers are filed for it and its numbers bought
     into it, always with our main Auth ID and token (plivo.com/docs/numbers/rent-india-numbers,
     "Using the API with subaccounts", read 11 Dec 2026). Nothing is made by hand:
@@ -100,6 +134,145 @@ request.
       (`carrier_number_tied_to_account`), a sub-account Plivo no longer has (`carrier_account_missing`).
     - Papers filed by hand in Plivo's console must be filed for the client's sub-account (choose it under
       **Sub Account**); its id is on the client's New numbers page.
+
+### Recordings at Plivo
+
+A daily job (`sweep_carrier_recordings`, 06:41) lists what Plivo recorded in the last 29 days, the most
+its API lets one listing span. Any recording pages `plivo_recordings_found` with the count and Plivo's call
+ids, never a link. Then:
+
+1. Check step 11 above is on.
+2. Find what recorded the calls: a `<Record>` in an application, a recording switch in Plivo's console,
+   or a new code path. Plivo's call id finds the call in our calls and in Plivo's call log.
+3. In the ops console, **Carrier recordings** lists each one. Open it, check it is the one you mean, and
+   delete it (step-up, audited). **Deleting is permanent**, so nothing deletes one by itself.
+
+### Plivo's price list
+
+A daily job (`check_carrier_prices`, 06:47) reads Plivo's published India rates and shows them on the
+per-minute rates panel beside the carrier minute and number rent you recorded, labelled as Plivo's list
+price with the time it was read. It never becomes a cost: minutes and rent are metered only at the
+figures you attest.
+
+Plivo's answer does not say which currency it is in. Read it off Plivo's console (billing) and set
+**Currency of Plivo's price list for our account** in Platform configuration. Until it is set, or while
+it is not rupees, nothing is compared and `plivo_price_not_compared` says so; nothing is converted. Once it
+is rupees, a figure further than **How far Plivo's price may move before an alarm** (10%) from yours
+raises `plivo_price_drift`: read the latest invoice and record a new rate if it changed.
+
+### Landline check
+
+Plivo's Lookup can say whether a number is a mobile or a landline, for USD 0.004 a number
+(plivo.com/docs/lookup/overview, read 11 Dec 2026). Whether it answers for Indian numbers on our account
+is not known. **Before switching it on, look up one Indian number in Plivo's console.** If it answers
+with a line type, switch on **Check which campaign numbers are landlines** (off by default). Each number
+uploaded to a campaign is then checked once and remembered for **Days a checked number is remembered**
+(180), and the campaign's people section shows how many are landlines with a button to leave them out.
+
+If Lookup refuses, checking stops by itself and `plivo_lookup_stood_down` says so once. Uploads carry on;
+they are just not checked. To start again, switch the setting off and on.
+
+### Plivo balance
+
+An Indian Plivo account is never topped up automatically, and Plivo sends no balance notice we can
+receive (plivo.com/docs/faq/billing-and-invoices/payments, read 11 Dec 2026). When the balance runs out
+every call stops at once with hangup cause 1010. So the workers read it every five minutes
+(`workers/carrier_balance`) and the own call loop's set-up page shows the last reading in the Phone carrier
+step.
+
+- **Set the two figures** in that step: **Tell us when the Plivo balance is low** (`carrier_balance_low`,
+  default 2000) and **Page us when the Plivo balance is nearly gone** (`carrier_balance_critical`, default
+  500). 0 turns either off.
+- **Check the units once.** Plivo's API documents its balance (`cash_credits`) as dollars and states no
+  currency in the answer; Plivo's console shows our India-region account's balance in rupees (founder's
+  console, read 11 Dec 2026). After the first reading, compare the figure on the set-up page with the
+  console's, and if they differ by the dollar's rate, set the two figures in dollars.
+- `carrier_balance_unread`: two readings in a row failed. Press **Check now**; a refused key is fixed in
+  step 3.
+- **Founder: set Plivo's own balance email alerts as a second line** beside ours. The console offers up
+  to three thresholds of your own (and extra recipients) under Payment Settings; they reach you even if
+  our workers or Redis are down.
+
+### Plivo charges
+
+Our cost of a call is only ever the attested price (hard rule 7). Plivo's own charge for each call is kept
+beside it: the hangup notice's `TotalCost` where Plivo sends one, replaced a few minutes after every
+answered call by the call record's `total_amount` plus the `billed_amount` of each of the call's audio
+streams, which Plivo bills apart from the call (`workers/carrier_charges`). Each morning at 06:22 IST
+yesterday's charges are added up and compared with what the attested **line minute** (the `carrier` price,
+the phone line alone) makes of the same calls at our 30-second step.
+
+- `carrier_charges_unchecked`: no line minute is attested. Attest it on the own call loop's price step.
+- `carrier_charge_variance`: the two differ by more than **How far Plivo's charges may differ from our line
+  price** (default 10%). Plivo names no currency for a call's charge and documents a stream's as dollars,
+  so first check whether its figure is ours in dollars. Otherwise read the calls on Plivo's invoice: India billing is documented both as 30-second and
+  as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
+  attested price, never the comparison.
+- The day's figures live in Redis for eight days; a day lost with Redis is not checked.
+
+9. **The daily account check** (`workers/plivo_hygiene.sweep_plivo_account`, 07:38 IST). For every
+   number of a client on our loop it sets Plivo's **Alias** to our own id for that number (the number's
+   id in our console, never a name or a person's number; a number bought from our console is labelled
+   at once). To find whose number it is, look that id up in our console. It also:
+   - points a number whose agent answers back at `calevate-calls` if something moved it, and pages
+     `plivo_number_reattached`. A number that answers nothing (agent off, held, outbound only) is left
+     pointing nowhere; one of those pointing at an application we did not make raises
+     `plivo_number_foreign_application`;
+   - deletes a `calevate-hold-<digits>` application its number no longer points at (the healer's
+     forwarding left behind), and a second `calevate-calls` no number uses;
+   - raises `plivo_application_unknown`, with the ids, for every other application. It never deletes
+     one. Once you know what an application is for (Bolna connected to this account makes its own),
+     add its id to **Plivo applications we accept** (`plivo_known_applications`, comma separated).
+
+   Each client's own Plivo sub-account is checked per account: a number there is right on
+   that sub-account's `calevate-calls`, is only reported otherwise (never re-pointed or relabelled
+   by the check), and a sub-account's applications are never deleted.
+
+   Rent paid for a number nothing here knows about, and our numbers Plivo no longer lists, are the
+   number reconciliation's alarms (`number_rented_but_unrecorded`, `number_recorded_but_not_held`).
+10. **A client who leaves.** Its numbers are held and then released (D-860). On the first hourly pass
+   after the last one is released, its Plivo business application is deleted
+   (`DELETE /PhoneNumber/Compliance/{id}`; never earlier, because deleting an accepted application
+   unlinks its numbers), the row on New numbers reads as lapsed with the note "Withdrawn when the
+   account closed", and the audit log records `number_papers.withdrawn`. Plivo's delete is soft: it
+   keeps the record, so erasure at Plivo still needs the data processing terms. If it fails,
+   `number_papers_withdrawal_failed` names the tenant and the next pass tries again. A client who
+   reopens later files again from New numbers.
+
+## Plivo's calls against ours
+
+Three worker jobs compare what Plivo holds with our records (`apps/workers/carrier_reconcile.py`,
+`apps/api/engine/plivo_calls.py`; plivo.com/docs/voice/api/calls, read 11 Dec 2026). They run only while
+the Plivo keys are saved, whichever engine is selected.
+
+- **Live calls, every five minutes** (`sweep_plivo_live_calls`). A call Plivo has live holds one of the
+  account's calls at once and is charged. It is hung up when our records closed it at least **Wait before
+  hanging up a call the phone company kept open** ago (default 10 minutes), or when it is on no number of
+  ours and has been seen that long. One on a number of ours with no record of ours gets four hours more, the
+  longest a call can last, because it may be a call our call service never saw. Never hung up: a call our
+  records hold open, any call sharing a number with one (a person a caller was put through to is a second
+  Plivo call), and a call on a number another engine answers. **Hang up calls the phone company kept open**
+  off reports them in `plivo_orphan_call` instead.
+- **Queued dials, every minute** (`sweep_plivo_queued_calls`). Plivo queues dials over the account's calls
+  a second instead of refusing them, so one can ring late. A queued dial is cancelled when it has waited
+  **Longest a dial may wait at the phone company** (default 5 minutes, at most 14, under the 15 after which
+  our records give a dial up), when the person may no longer be called (the compliance gate's person checks:
+  do-not-call, consent withdrawn), when the calling window is closed (the platform's 9am to 9pm IST,
+  narrowed by the campaign's own hours), or when our records already closed its call. The call's reason
+  then starts with queue_cancelled and says which. A queued dial that matches no call of ours is reported and left.
+- **Yesterday's records, each morning** (`reconcile_plivo_calls`, 07:41 to 10:41 IST, each run continuing
+  where the last stopped). Every Plivo call record that ended yesterday (IST) is matched to a call of ours.
+  Plivo keeps records for 90 days, so a day missed is found only by running the job again within that time:
+  `plivo_reconcile_incomplete` says when one was. A call on no number of ours (`plivo_call_from_nowhere`,
+  pages) was not placed by our system: **change the Auth Token at once** (step 7 above) and read Plivo's call
+  log for who placed it. Calls on our numbers with no record of ours (`plivo_call_unrecorded`) usually came
+  in while voice-runtime was unreachable. Answered calls of ours with no Plivo record
+  (`plivo_call_record_missing`) are checked against Plivo's invoice.
+
+What is not known yet, and what it would change: whether a queued call's id is our dial's `request_uuid`
+(dials are also matched by their numbers, so either works); which fields Plivo's v2 live-call list adds (the
+v1 list is used); and in which time zone Plivo reads a record search's times (the search is widened by six
+hours and each record placed by its own stated time).
 
 ## Exotel
 
@@ -175,6 +348,42 @@ none it can be sent again; it is never filed twice.
 **The documents.** They are the encrypted files of Verify your business. Every opening and every sending is
 in the audit log. When an account is erased, **Operations, Deletions to ask for** lists the application for
 the phone company to delete, once the number is gone.
+
+## UCC complaints (Plivo)
+
+Under TRAI's rules a person who got a commercial call they did not agree to complains to their own
+telecom provider, and Plivo forwards it to us (plivo.com/docs/voice/concepts/ucc-management.md and
+plivo.com/docs/numbers/ucc.md, read 11 Dec 2026). What Plivo requires:
+
+- **Proof within 5 business days**: one PDF, PNG or JPEG (at most 10 MB) showing the client's logo,
+  the date the person opted in (within 6 months before the complaint) and the person's number.
+- **The person is taken off calling at once**, whatever becomes of the proof.
+- Escalation is per compliance ID: one complaint with no proof blocks it for 15 days; five different
+  complainants in a rolling 10 days suspend it at once; a second time is a year's blacklisting across
+  every Indian operator.
+
+**Set up once.** In the admin console open **Call complaints** and press **Show the callback
+address** (it asks you to confirm, and the showing is audited: the address carries our callback key).
+In Plivo's console, **Phone Numbers → UCC** (cx.plivo.com/phone-numbers/ucc), set the UCC callback URL
+to that address, which is `<webhook base>/hooks/v1/carrier/plivo/ucc?callback_key=…`. One URL serves
+the whole account. Plivo signs each callback, so the step 6 conditions above apply. After changing the
+intake key (below) show the address again and set it again.
+
+**What happens by itself.** Each complaint is recorded on the client whose call or number it was, the
+complainant goes on that client's do-not-call list (source `regulator`, which the client cannot
+remove), you are paged (`ucc_complaint_received`) and the owner gets a bell item and an email that
+names no provider. A sweep at 06:41 IST reads every complaint Plivo registered in the last 30 days,
+in case a callback was lost; every hour at :23 complaints whose proof is nearly due page
+(`ucc_proof_due_soon`, then `ucc_proof_overdue`). Our deadline counts weekdays in IST and closes as the
+fifth business day begins: public holidays are not known to us, so it is earlier than Plivo's, never
+later. A complaint about a number no client holds puts the person on the platform-wide list and pages
+`ucc_complaint_unowned`: answer that one on Plivo's dashboard.
+
+**Answering one.** On **Call complaints**, open the complaint. It lists the consent we recorded for that
+number at that client, with the date and how it was given; a grant inside the six months is marked.
+Get the client's own record of the opt-in (the form, the message, the page with their logo), make the
+proof from it, and upload it there. We never write a proof. If Plivo turns it down
+(`ucc_proof_rejected`), the reason is on the same page; upload a better one inside the same window.
 
 ## Point our loop at the carrier
 

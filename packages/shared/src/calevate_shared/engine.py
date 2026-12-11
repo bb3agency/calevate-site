@@ -4449,8 +4449,10 @@ class HandoffSpec(BaseModel):
     `apps/api/agents/handoff.py`: rotation between calls, hours enforced by NOT PUBLISHING
     the tool at all outside them, and a callback booked from the leg that failed.
 
-    **NO WHISPER.** Nothing here plays audio to the called party; see
-    `docs/evidence/handoff-warm-transfer.md` for what a real whisper would take.
+    **THE WHISPER IS NOT IN THIS MODEL.** Words to the called party before the bridge need the
+    caller's telephony leg: on our own loop on Plivo a business an operator opts in gets them
+    (`apps/api/engine/plivo_mpc`), on Bolna nobody does
+    (`docs/evidence/handoff-warm-transfer.md`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")

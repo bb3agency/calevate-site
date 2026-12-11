@@ -83,6 +83,15 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Callers on our own call service hear a short apology or are put through to their "
         "business's phone instead of reaching an agent.",
     ),
+    "carrier_balance_critical": _s(
+        "Our phone carrier balance is nearly gone",
+        "Every client on our own call service: at nothing no call can be placed or answered.",
+    ),
+    "plivo_call_from_nowhere": _s(
+        "A call on our phone account was not placed by us",
+        "Possibly every client: someone else may be using our Plivo account and its key, and "
+        "the calls are charged to us.",
+    ),
     "voice_loop_did_not_answer": _s(
         "Our call service is not picking up",
         "Every client on our own call service: people are connected to silence.",
@@ -139,9 +148,37 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A client's number is missing at the voice platform",
         "One client's inbound calls may be going unanswered.",
     ),
+    "ucc_complaint_received": _s(
+        "The phone company forwarded a complaint about a client's call",
+        "That client's calling is blocked for 15 days unless proof is sent within 5 business days.",
+    ),
+    "ucc_complaint_unowned": _s(
+        "A complaint names a number no client holds now",
+        "Nobody will answer it unless we do, on the carrier's dashboard.",
+    ),
+    "ucc_proof_rejected": _s(
+        "The phone company turned down a complaint's proof",
+        "That client's calling is blocked unless better proof is sent inside the window.",
+    ),
+    "ucc_proof_due_soon": _s(
+        "A complaint's proof is due soon and none has been sent",
+        "That client's calling is blocked for 15 days if the deadline passes.",
+    ),
+    "ucc_proof_overdue": _s(
+        "A complaint's proof deadline has passed",
+        "That client's calling may already be blocked; valid proof can still lift it.",
+    ),
+    "ucc_complaints_piling_up": _s(
+        "Several people complained about one client's calls",
+        "At five in ten days that client's calling is suspended at once.",
+    ),
     "carrier_numbers_without_credentials": _s(
         "Clients' numbers are on a phone carrier we no longer hold keys for",
         "Those clients cannot place calls from these numbers, and nothing can give them back.",
+    ),
+    "plivo_recordings_found": _s(
+        "The phone company holds recordings of calls",
+        "Callers whose voices may be reachable by anyone with the link.",
     ),
     "engine_ingest_abandoned": _s(
         "A finished call could not be recorded",

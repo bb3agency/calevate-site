@@ -765,6 +765,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/call-complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every client's call complaints, proof owed first */
+        get: operations["list_complaints_v1_admin_call_complaints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/call-complaints/callback-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The address to set on the phone company's complaints dashboard (step-up, audited)
+         * @description It carries the secret that proves a complaint came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_complaint_address`.
+         */
+        post: operations["show_complaint_address_v1_admin_call_complaints_callback_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/call-complaints/{complaint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One call complaint, with the consent recorded for that number at that business */
+        get: operations["complaint_detail_v1_admin_call_complaints__complaint_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/call-complaints/{complaint_id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the proof of the complainant's opt-in to the phone company (step-up, audited)
+         * @description One PDF, PNG or JPEG of at most 10 MB showing the business's logo, the date the person agreed (within six months before the complaint) and their number. Requires `X-Confirm-Action: complaint_proof:<id>`.
+         */
+        post: operations["send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/call-line-requests": {
         parameters: {
             query?: never;
@@ -7108,6 +7182,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/call-complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints about this business's calls, proof owed first */
+        get: operations["own_complaints_v1_call_complaints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/call-lines": {
         parameters: {
             query?: never;
@@ -7993,6 +8084,43 @@ export interface paths {
         get: operations["campaign_insights_v1_campaigns__campaign_id__insights_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/landlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many numbers on this campaign are landlines */
+        get: operations["count_landlines_v1_campaigns__campaign_id__landlines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/landlines/leave-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave this campaign's landline numbers out of it
+         * @description Leaves out every number the phone company said is a landline, as `left-out` does: only this campaign, put back from the left-out list.
+         */
+        post: operations["leave_out_landlines_v1_campaigns__campaign_id__landlines_leave_out_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14672,6 +14800,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/carrier-recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recordings Plivo holds from the last 29 days (no links, no numbers) */
+        get: operations["list_carrier_recordings_v1_ops_carrier_recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/carrier-recordings/{recording_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One recording Plivo holds, to look at before deleting it */
+        get: operations["read_carrier_recording_v1_ops_carrier_recordings__recording_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one recording at Plivo for good (step-up confirmed, audited)
+         * @description Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.
+         */
+        delete: operations["delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/config": {
         parameters: {
             query?: never;
@@ -14978,6 +15144,26 @@ export interface paths {
          * @description It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.
          */
         post: operations["show_answer_address_v1_ops_engine_setup__engine__answer_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/carrier-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Our phone carrier balance as last read, for our own call loop
+         * @description Reads what the five-minute watch kept. Asks the carrier nothing.
+         */
+        get: operations["carrier_balance_v1_ops_engine_setup__engine__carrier_balance_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17679,6 +17865,57 @@ export interface components {
             updated_at: string | null;
             wording: components["schemas"]["ProfileWording"];
         };
+        /** AdminComplaintDetailOut */
+        AdminComplaintDetailOut: {
+            complaint: components["schemas"]["AdminComplaintOut"];
+            /** Consent */
+            consent: components["schemas"]["ConsentEvidenceOut"][];
+        };
+        /** AdminComplaintOut */
+        AdminComplaintOut: {
+            /** Call Date */
+            call_date: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** Category */
+            category: string | null;
+            /** From Number */
+            from_number: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Proof Due At
+             * Format: date-time
+             */
+            proof_due_at: string;
+            /** Proof Sent At */
+            proof_sent_at: string | null;
+            /** Reference Id */
+            reference_id: string;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string | null;
+            /** Tenant Slug */
+            tenant_slug: string | null;
+            /** To Number */
+            to_number: string;
+        };
         /**
          * AdminCopilotAskIn
          * @description `POST /v1/admin/copilot/ask` — the client body plus WHICH ACCOUNT IS OPEN (D-499).
@@ -19810,6 +20047,11 @@ export interface components {
             statement: string;
             /** Voice Id */
             voice_id: string;
+        };
+        /** Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post */
+        Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post: {
+            /** File */
+            file: string;
         };
         /** Body_teach_upload_v1_kb_teach_upload_post */
         Body_teach_upload_v1_kb_teach_upload_post: {
@@ -22576,6 +22818,34 @@ export interface components {
             /** Fields */
             fields: components["schemas"]["CapturedFieldOut"][];
         };
+        /** CarrierBalanceOut */
+        CarrierBalanceOut: {
+            /** Account Type */
+            account_type: string | null;
+            /** Balance */
+            balance: string | null;
+            /** Billing Mode */
+            billing_mode: string | null;
+            /** Configured */
+            configured: boolean;
+            /** Critical */
+            critical: number;
+            /** Currency */
+            currency: string | null;
+            /** Failures */
+            failures: number;
+            /** Read At */
+            read_at: string | null;
+            /**
+             * Standing
+             * @enum {string}
+             */
+            standing: "unread" | "ok" | "low" | "critical";
+            /** Tried At */
+            tried_at: string | null;
+            /** Warning */
+            warning: number;
+        };
         /** CarrierGuideOut */
         CarrierGuideOut: {
             /** App Path */
@@ -22593,6 +22863,51 @@ export interface components {
             note: string | null;
             /** Unconfirmed */
             unconfirmed: components["schemas"]["CodeSetOut"][];
+        };
+        /**
+         * CarrierListPriceOut
+         * @description Plivo's published India prices as last read (`ops/carrier_list_price`). Shown beside the
+         *     attested carrier minute and number rent; never a cost (hard rule 7).
+         */
+        CarrierListPriceOut: {
+            /** Currency */
+            currency: string | null;
+            /** Currency From */
+            currency_from: string | null;
+            /** Inbound Per Min */
+            inbound_per_min: string | null;
+            /** Number Month */
+            number_month: string | null;
+            /** Outbound Per Min */
+            outbound_per_min: string | null;
+            /** Read At */
+            read_at: string;
+        };
+        /** CarrierRecordingOut */
+        CarrierRecordingOut: {
+            /** Added At */
+            added_at: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** File Format */
+            file_format: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Recording Id */
+            recording_id: string;
+        };
+        /** CarrierRecordingsOut */
+        CarrierRecordingsOut: {
+            /** As Of */
+            as_of: string;
+            /** Connected */
+            connected: boolean;
+            /** Recordings */
+            recordings: components["schemas"]["CarrierRecordingOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * CartesiaLadderPointOut
@@ -23616,6 +23931,41 @@ export interface components {
             /** Total Spend Inr */
             total_spend_inr: string | null;
         };
+        /** ComplaintAddressOut */
+        ComplaintAddressOut: {
+            /** Address */
+            address: string;
+        };
+        /** ComplaintOut */
+        ComplaintOut: {
+            /** Call Date */
+            call_date: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** From Number */
+            from_number: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Proof Due At
+             * Format: date-time
+             */
+            proof_due_at: string;
+            /** Proof Sent At */
+            proof_sent_at: string | null;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /** Status */
+            status: string;
+            /** To Number */
+            to_number: string;
+        };
         /**
          * ComplaintReviewIn
          * @description The client's confirmation that they read the opt-outs. A literal `true`, so the
@@ -23913,6 +24263,26 @@ export interface components {
             hubspot: boolean;
             /** Zoho Crm */
             zoho_crm: boolean;
+        };
+        /** ConsentEvidenceOut */
+        ConsentEvidenceOut: {
+            /** Call Id */
+            call_id: string | null;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** In Window */
+            in_window: boolean;
+            /** Purpose */
+            purpose: string;
+            /** Source */
+            source: string | null;
+            /** Status */
+            status: string;
         };
         /**
          * ConsentProvenanceIn
@@ -27046,6 +27416,7 @@ export interface components {
         EngineMinutePricesOut: {
             /** As Of */
             as_of: string;
+            carrier_list_price?: components["schemas"]["CarrierListPriceOut"] | null;
             /** Costs */
             costs: components["schemas"]["CostAttestationOut"][];
             /** Engine In Use */
@@ -30784,6 +31155,21 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /**
+         * LandlinesOut
+         * @description How many of the people this campaign would call are on landlines, as the phone company
+         *     said when the list was uploaded. Only numbers already checked are counted.
+         */
+        LandlinesOut: {
+            /** Checked */
+            checked: number;
+            /** Checking */
+            checking: boolean;
+            /** Landlines */
+            landlines: number;
+            /** Total */
+            total: number;
         };
         /** LaneOut */
         LaneOut: {
@@ -47031,6 +47417,136 @@ export interface operations {
             };
         };
     };
+    list_complaints_v1_admin_call_complaints_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComplaintOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    show_complaint_address_v1_admin_call_complaints_callback_address_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    complaint_detail_v1_admin_call_complaints__complaint_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComplaintDetailOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComplaintOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_open_call_line_requests_v1_admin_call_line_requests_get: {
         parameters: {
             query?: never;
@@ -58579,6 +59095,37 @@ export interface operations {
             };
         };
     };
+    own_complaints_v1_call_complaints_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_my_call_lines_v1_call_lines_get: {
         parameters: {
             query?: never;
@@ -60397,6 +60944,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignInsightsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    count_landlines_v1_campaigns__campaign_id__landlines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandlinesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    leave_out_landlines_v1_campaigns__campaign_id__landlines_leave_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveOutOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -72945,6 +73554,99 @@ export interface operations {
             };
         };
     };
+    list_carrier_recordings_v1_ops_carrier_recordings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierRecordingsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_carrier_recording_v1_ops_carrier_recordings__recording_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierRecordingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierRecordingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_config_v1_ops_config_get: {
         parameters: {
             query?: never;
@@ -73534,6 +74236,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    carrier_balance_v1_ops_engine_setup__engine__carrier_balance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarrierBalanceOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

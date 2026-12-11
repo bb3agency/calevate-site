@@ -70,7 +70,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.context import principal_var
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
+from apps.api.core.settings import get_settings, tenant_id_list
 
 log = get_logger(__name__)
 
@@ -225,17 +225,10 @@ def staged_language_test_tenants() -> frozenset[UUID]:
     switched on for everyone, so its test call can be made through the ordinary create,
     publish and call path. Empty, the default, means none. A malformed entry is dropped and
     logged (`retrieval/shadow.py`'s reason: a console typo must not fail a request)."""
-    raw = (get_settings().staged_language_test_tenant_ids or "").strip()
-    found: set[UUID] = set()
-    dropped = 0
-    for entry in _chosen(raw):
-        try:
-            found.add(UUID(entry))
-        except ValueError:
-            dropped += 1
-    if dropped:
-        log.error("staged_language_test_tenant_unparseable", extra={"dropped": dropped})
-    return frozenset(found)
+    return tenant_id_list(
+        get_settings().staged_language_test_tenant_ids,
+        unreadable="staged_language_test_tenant_unparseable",
+    )
 
 
 def _acting_tenant() -> UUID | None:

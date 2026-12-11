@@ -8,6 +8,7 @@ import { parsePastedNumbers, type DncSource } from "@/lib/api/dnc";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
+import { Complaints } from "./Complaints";
 import { ConsentPosture } from "./ConsentPosture";
 import { useDncCopilot } from "./copilot";
 import { NumberField } from "./NumberField";
@@ -47,6 +48,9 @@ export default function DoNotCallPage() {
       />
 
       <RestrictionNote reason={write.reason} />
+
+      {/* A complaint has a deadline, so it comes before everything else; it shows only when one exists. */}
+      <Complaints session={session} />
 
       {/* Checking comes first: "did we stop calling this person?" is the question people
           arrive with, and the one thing everyone with access may do. */}

@@ -87,7 +87,7 @@ from calevate_shared.retrieval import (
 )
 
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
+from apps.api.core.settings import get_settings, tenant_id_list
 from apps.api.retrieval.compare import disagreement
 
 log = get_logger(__name__)
@@ -145,22 +145,9 @@ def shadowed_tenants() -> frozenset[UUID]:
     is not PII, but a log line naming every enrolled account on every request is noise the
     operator has to read past to find the one line that matters.
     """
-    raw = (get_settings().retrieval_shadow_tenant_ids or "").strip()
-    if not raw:
-        return frozenset()
-    enrolled: set[UUID] = set()
-    dropped = 0
-    for entry in raw.split(","):
-        candidate = entry.strip()
-        if not candidate:
-            continue
-        try:
-            enrolled.add(UUID(candidate))
-        except ValueError:
-            dropped += 1
-    if dropped:
-        log.error("retrieval_shadow_tenant_unparseable", extra={"dropped": dropped})
-    return frozenset(enrolled)
+    return tenant_id_list(
+        get_settings().retrieval_shadow_tenant_ids, unreadable="retrieval_shadow_tenant_unparseable"
+    )
 
 
 class ShadowReadRetriever:

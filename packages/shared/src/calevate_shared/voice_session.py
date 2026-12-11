@@ -188,6 +188,25 @@ class HandOver(BaseModel):
     say_before: str
 
 
+#: The hand-over tool's one parameter: what the caller wants, for the person who takes the call.
+#: English because the voice that says it to them on a warm hand-over speaks no Indian language.
+HAND_OVER_REASON: Final = "reason"
+HAND_OVER_REASON_ASK: Final = (
+    "One short sentence in English for the person who takes the call: what the caller wants. "
+    "No phone numbers or other numbers the caller gave."
+)
+MAX_HAND_OVER_REASON: Final = 400
+
+
+class HandOverAsk(BaseModel):
+    """What the loop sends when it asks for a caller to be put through. A loop built before the
+    reason sends nothing, which reads as none."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    reason: str = Field(default="", max_length=MAX_HAND_OVER_REASON)
+
+
 class CallManners(BaseModel):
     """How the agent behaves on the line: the client's call settings, in our words."""
 
@@ -365,7 +384,10 @@ class CallReport(BaseModel):
 __all__ = [
     "END_CALL",
     "HAND_OVER",
+    "HAND_OVER_REASON",
+    "HAND_OVER_REASON_ASK",
     "LINE_TOOLS",
+    "MAX_HAND_OVER_REASON",
     "SESSIONS_PATH",
     "VOICEMAIL",
     "CallManners",
@@ -376,6 +398,7 @@ __all__ = [
     "CarrierSignature",
     "EndReason",
     "HandOver",
+    "HandOverAsk",
     "HearingConfig",
     "OpenSession",
     "RefusedSession",

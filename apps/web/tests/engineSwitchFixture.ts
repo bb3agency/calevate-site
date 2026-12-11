@@ -32,7 +32,13 @@ export const ENGINE_SWITCH: EngineSwitch = {
           ok: false,
           missing: "Missing the Plivo token.",
           credentials: ["plivo_auth_token"],
-          settings: ["carrier", "plivo_auth_id"],
+          settings: [
+            "carrier",
+            "plivo_auth_id",
+            "plivo_balance_warning",
+            "plivo_balance_critical",
+            "carrier_charge_tolerance_pct",
+          ],
           panel: null,
           model: null,
           gives_address: false,
@@ -152,3 +158,18 @@ export const SETUP_AGENTS: { agents: SetupAgent[] } = {
 
 /** What the switch left behind: clients with a number another engine holds. */
 export const SWITCH_NUMBERS: ClientsToMove = { clients: 2, without: 1 };
+
+/** `GET /v1/ops/engine-setup/pipecat/carrier-balance`: a reading above both alarms. */
+export const CARRIER_BALANCE = {
+  configured: true,
+  balance: "2500.00000",
+  currency: null,
+  account_type: "standard",
+  billing_mode: "prepaid",
+  read_at: "2026-12-11T04:55:00Z",
+  tried_at: "2026-12-11T04:55:00Z",
+  failures: 0,
+  standing: "ok",
+  warning: 2000,
+  critical: 500,
+} as const;

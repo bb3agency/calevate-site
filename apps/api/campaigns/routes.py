@@ -36,6 +36,7 @@ from apps.api.campaigns import (
     controls,
     engine_numbers,
     estimate,
+    line_types,
     number_holds,
     results,
     scheduling,
@@ -2088,6 +2089,79 @@ async def put_back_people(
             summary={"changed": changed},
         )
     return IncludeContactsOut(changed=changed)
+
+
+class LandlinesOut(Strict):
+    """How many of the people this campaign would call are on landlines, as the phone company
+    said when the list was uploaded. Only numbers already checked are counted."""
+
+    landlines: int
+    #: Numbers the phone company has said something about.
+    checked: int
+    #: Numbers this campaign would call (nobody left out).
+    total: int
+    #: Whether new uploads are being checked now.
+    checking: bool
+
+
+@router.get(
+    "/{campaign_id}/landlines",
+    response_model=LandlinesOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="How many numbers on this campaign are landlines",
+)
+async def count_landlines(
+    campaign_id: UUID,
+    session: Session,
+    principal: Principal = Depends(requires("leads:read")),
+) -> LandlinesOut:
+    assert principal.tenant_id is not None
+    landlines, checked, total = await line_types.campaign_landlines(
+        session, tenant_id=principal.tenant_id, campaign_id=campaign_id
+    )
+    return LandlinesOut(
+        landlines=len(landlines),
+        checked=checked,
+        total=total,
+        checking=await line_types.lookup_switched_on(session),
+    )
+
+
+@router.post(
+    "/{campaign_id}/landlines/leave-out",
+    response_model=LeaveOutOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Leave this campaign's landline numbers out of it",
+    description=(
+        "Leaves out every number the phone company said is a landline, as `left-out` does: "
+        "only this campaign, put back from the left-out list."
+    ),
+)
+async def leave_out_landlines(
+    campaign_id: UUID,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> LeaveOutOut:
+    assert principal.tenant_id is not None
+    landlines, _checked, _total = await line_types.campaign_landlines(
+        session, tenant_id=principal.tenant_id, campaign_id=campaign_id
+    )
+    result = await controls.leave_out(
+        session, tenant_id=principal.tenant_id, campaign_id=campaign_id, phones=landlines
+    )
+    if result["left_out"]:
+        await write_audit(
+            session,
+            action="campaign.contacts_left_out",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="campaign",
+            object_id=str(campaign_id),
+            ip=client_request_ip(request),
+            summary={**result, "landlines": True},
+        )
+    return LeaveOutOut(**result)
 
 
 class CostEstimateOut(Strict):

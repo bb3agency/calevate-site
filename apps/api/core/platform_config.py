@@ -334,13 +334,27 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "hand_over_max_minutes": AppliesRule(LIVE),
     "hand_over_tries": AppliesRule(LIVE),
     "own_loop_ring_seconds": AppliesRule(LIVE),
+    # Read by each lookup job and by the daily price check (`workers/plivo_reads`).
+    "plivo_lookup_on": AppliesRule(LIVE),
+    "plivo_lookup_keep_days": AppliesRule(LIVE),
+    "plivo_price_list_currency": AppliesRule(LIVE),
+    "plivo_price_drift_pct": AppliesRule(LIVE),
     "hand_over_ring_seconds": AppliesRule(LIVE),
+    # Read per hand-over (`worker/voice_service`) and per document (`carrier_routes`).
+    "warm_hand_over_tenant_ids": AppliesRule(LIVE),
+    "warm_hand_over_accept_key": AppliesRule(LIVE),
+    "warm_hand_over_accept_seconds": AppliesRule(LIVE),
+    "warm_hand_over_hold_music_url": AppliesRule(LIVE),
     # Sent with each call when it opens (`engine/voice_sessions`).
     "own_loop_opening_wait_ms": AppliesRule(LIVE),
     "own_loop_goodbye_wait_ms": AppliesRule(LIVE),
     "own_loop_nudge_answer_ms": AppliesRule(LIVE),
     "own_loop_wrap_up_seconds": AppliesRule(LIVE),
     "stopped_agent_call_seconds": AppliesRule(LIVE),
+    # Read on each sweep (`workers/carrier_reconcile`).
+    "plivo_orphan_hang_up": AppliesRule(LIVE),
+    "plivo_orphan_grace_minutes": AppliesRule(LIVE),
+    "plivo_queued_max_minutes": AppliesRule(LIVE),
     "stopped_agent_silence_seconds": AppliesRule(LIVE),
     # Written into each agent's document at publish (`engine/bolna`).
     "bolna_backup_stt_model": AppliesRule(
@@ -370,6 +384,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_auth_token": AppliesRule(LIVE),
     # Read per Plivo dial (`engine/dial_pace`).
     "plivo_calls_per_second": AppliesRule(LIVE),
+    # Read by each balance reading and each day's charge check (`workers/carrier_balance`,
+    # `workers/carrier_charges`) and by the set-up page.
+    "plivo_balance_warning": AppliesRule(LIVE),
+    "plivo_balance_critical": AppliesRule(LIVE),
+    "carrier_charge_tolerance_pct": AppliesRule(LIVE),
+    "plivo_known_applications": AppliesRule(LIVE),  # workers/plivo_hygiene, per sweep
     "exotel_account_sid": AppliesRule(LIVE),
     "exotel_api_key": AppliesRule(LIVE),
     "exotel_api_token": AppliesRule(LIVE),
@@ -583,6 +603,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "keeps the value it read, and the next one (≤30s later) uses the new one",
     ),
     "pe_verification_max_age_days": AppliesRule(LIVE),  # compliance/registration, per check
+    # Read by each run of the complaint jobs (`workers/carrier_complaints`).
+    "ucc_proof_warn_hours": AppliesRule(LIVE),
+    "ucc_complainants_alarm": AppliesRule(LIVE),
     "campaign_delete_started": AppliesRule(LIVE),  # campaigns/archive, per delete
     # Read by every write that is checked against them; what is already saved keeps running.
     "follow_up_max_days": AppliesRule(

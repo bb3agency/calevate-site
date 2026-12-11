@@ -6,7 +6,13 @@ import { useEffect, useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { FIELD, ProblemNotice, Skeleton, formatCount, formatPhone } from "@/components/ui";
-import { useLeaveOut, useLeftOut, usePutBack } from "@/lib/api/campaigns";
+import {
+  useLandlines,
+  useLeaveOut,
+  useLeaveOutLandlines,
+  useLeftOut,
+  usePutBack,
+} from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
 
 import { FoldSection } from "./FoldSection";
@@ -79,6 +85,7 @@ export function LeaveOut({
       tone="people"
       hint="Only this campaign. Your Do-not-call list still applies to every call."
     >
+      <Landlines campaignId={campaignId} disabled={disabled} refusal={refusal} />
       <div className="space-y-3">
         <label className="block text-meta font-medium text-ink">
           Numbers to leave out
@@ -158,5 +165,48 @@ export function LeaveOut({
         )}
       </div>
     </FoldSection>
+  );
+}
+
+/**
+ * Landlines on the list, as the phone company said when it was uploaded. Shown only when there
+ * are some: a landline is where an office menu or a voicemail usually answers.
+ */
+function Landlines({
+  campaignId,
+  disabled,
+  refusal,
+}: {
+  campaignId: string;
+  disabled: boolean;
+  refusal: string | undefined;
+}) {
+  const { session } = useClientRealm();
+  const count = useLandlines(session, campaignId);
+  const leave = useLeaveOutLandlines(session, campaignId);
+  const feedback = useActionFeedback(leave, {
+    errorDisplay: "inline",
+    successToast: (out) => (out.left_out === 1 ? "1 landline left out" : `${formatCount(out.left_out)} landlines left out`),
+  });
+  const landlines = count.data?.landlines ?? 0;
+  if (landlines === 0) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+      <p className="text-body text-ink">
+        {landlines === 1 ? "1 landline on this list" : `${formatCount(landlines)} landlines on this list`}
+      </p>
+      {leave.error != null && <ProblemNotice error={leave.error} />}
+      <ActionButton
+        variant="secondary-sm"
+        title={refusal}
+        disabled={disabled}
+        status={feedback.status}
+        pendingLabel="Leaving out"
+        successLabel="Left out"
+        onClick={() => feedback.run(undefined)}
+      >
+        Leave them out
+      </ActionButton>
+    </div>
   );
 }

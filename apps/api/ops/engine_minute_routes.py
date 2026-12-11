@@ -19,6 +19,7 @@ the gateway fee from the same invoices as the minutes.
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
@@ -66,6 +67,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import HAS_UTC_INSTANT
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.ops.carrier_list_price import ListPriceReading, last_reading
 
 router = APIRouter(prefix="/v1/ops/engine-minute-prices", tags=["ops"])
 cost_router = APIRouter(prefix="/v1/ops/cost-attestations", tags=["ops"])
@@ -147,6 +149,23 @@ class CostAttestationOut(BaseModel):
     source_note: str | None
 
 
+class CarrierListPriceOut(BaseModel):
+    """Plivo's published India prices as last read (`ops/carrier_list_price`). Shown beside the
+    attested carrier minute and number rent; never a cost (hard rule 7)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Decimal strings exactly as Plivo stated them, in `currency`; never converted.
+    inbound_per_min: str | None
+    outbound_per_min: str | None
+    number_month: str | None
+    #: Null while nobody knows: Plivo's answer names no currency.
+    currency: str | None
+    #: `answer` (Plivo said), `console` (an operator set it), or null.
+    currency_from: str | None
+    read_at: str
+
+
 class EngineMinutePricesOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -157,6 +176,8 @@ class EngineMinutePricesOut(BaseModel):
     parts_read_on: str
     #: Every cost input (D-840), attested or not, in `COST_SUBJECTS` order.
     costs: list[CostAttestationOut]
+    #: Plivo's list price for the carrier minute and number rent, or null before a reading.
+    carrier_list_price: CarrierListPriceOut | None = None
     as_of: str
 
 
@@ -319,8 +340,13 @@ async def list_engine_minute_prices(
         engine_in_use=get_settings().engine,
         parts_read_on=READ_ON.isoformat(),
         costs=[_cost_row(subject, costs.get(subject)) for subject in COST_SUBJECTS],
+        carrier_list_price=_list_price(await last_reading()),
         as_of=at.isoformat(),
     )
+
+
+def _list_price(reading: ListPriceReading | None) -> CarrierListPriceOut | None:
+    return None if reading is None else CarrierListPriceOut(**asdict(reading))
 
 
 @router.post(

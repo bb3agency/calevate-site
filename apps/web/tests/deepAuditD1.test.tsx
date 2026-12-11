@@ -297,6 +297,7 @@ describe("D1-09 a view-as operator is not offered the owner's acts on do-not-cal
     await renderClientPage(<DoNotCallPage />, {
       "/v1/me": OPERATOR,
       [OUTBOUND_CONSENT_POLICY_PATH]: { outbound_requires_consent: false },
+      "/v1/call-complaints": [],
       [`/v1/dnc?limit=${DNC_LIST_LIMIT}`]: [
         {
           id: "0192f0aa-4444-7000-8000-0000000000aa",

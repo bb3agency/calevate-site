@@ -314,6 +314,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "erasure opens one per vendor that only a person can ask, and an answered one leaves "
         "after `ANSWERED_SHOWN_DAYS`."
     ),
+    "GET /v1/ops/carrier-recordings": BoundedByConstruction(
+        by="MOST_PAGES (10) pages of PAGE (20) rows in `engine/plivo_reads.list_recordings`; "
+        "the response states Plivo's full count beside them."
+    ),
+    "GET /v1/admin/call-complaints/{complaint_id}": BoundedByConstruction(
+        by="one complaint and LIMIT CONSENT_SHOWN (100) consent rows for its number, in "
+        "`compliance/carrier_complaints.consent_evidence`."
+    ),
     "GET /v1/notifications/preferences": _ALERT_PREFERENCES,
     "PUT /v1/notifications/preferences": _ALERT_PREFERENCES,
     "GET /v1/notifications/push": _PUSH_DEVICES,

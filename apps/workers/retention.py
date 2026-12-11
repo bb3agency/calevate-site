@@ -4025,6 +4025,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM go_live_guides"))
         await session.execute(text("DELETE FROM agent_test_copies"))
         await session.execute(text("DELETE FROM agent_engine_retirements"))
+        # Complaints the phone company forwarded about the account's calls: the complainants'
+        # numbers stay on the do-not-call list, which is what keeps them uncalled.
+        await session.execute(text("DELETE FROM carrier_complaints"))
         # What our own call loop holds for this client (D-1097): the agents with their
         # scripts and the staff number they hand over to, and its call rows.
         await session.execute(text("DELETE FROM voice_calls"))

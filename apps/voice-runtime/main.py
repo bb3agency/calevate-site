@@ -32,6 +32,7 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.core.platform_config import start_config_refresher, stop_config_refresher
 from carrier_routes import router as carrier_router
 from fastapi import FastAPI
+from ucc_routes import router as ucc_router
 from webhook_routes import router as webhook_router
 
 
@@ -97,3 +98,4 @@ app: FastAPI = create_app(
 install_error_handlers(app)
 app.include_router(webhook_router)
 app.include_router(carrier_router)
+app.include_router(ucc_router)

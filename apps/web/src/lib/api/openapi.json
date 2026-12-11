@@ -1290,6 +1290,167 @@
         "title": "AdminBusinessProfileOut",
         "type": "object"
       },
+      "AdminComplaintDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "complaint": {
+            "$ref": "#/components/schemas/AdminComplaintOut"
+          },
+          "consent": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentEvidenceOut"
+            },
+            "title": "Consent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "complaint",
+          "consent"
+        ],
+        "title": "AdminComplaintDetailOut",
+        "type": "object"
+      },
+      "AdminComplaintOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Date"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "from_number": {
+            "title": "From Number",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proof_due_at": {
+            "format": "date-time",
+            "title": "Proof Due At",
+            "type": "string"
+          },
+          "proof_sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof Sent At"
+          },
+          "reference_id": {
+            "title": "Reference Id",
+            "type": "string"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "title": "Registered At",
+            "type": "string"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Name"
+          },
+          "tenant_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Slug"
+          },
+          "to_number": {
+            "title": "To Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "from_number",
+          "to_number",
+          "call_id",
+          "call_date",
+          "registered_at",
+          "proof_due_at",
+          "proof_sent_at",
+          "tenant_id",
+          "tenant_name",
+          "tenant_slug",
+          "reference_id",
+          "category",
+          "rejection_reason"
+        ],
+        "title": "AdminComplaintOut",
+        "type": "object"
+      },
       "AdminCopilotAskIn": {
         "additionalProperties": false,
         "description": "`POST /v1/admin/copilot/ask` \u2014 the client body plus WHICH ACCOUNT IS OPEN (D-499).\n\n`tenant_id` is the account whose admin page the operator is looking at, or null on a\nplatform screen. It scopes three things and nothing else: which tenant the account read\ntools run under, which tenant's live business state is composed, and which memories are\neligible for recall (`copilot/admin_memory.py`).\n\n**IT IS NOT AN AUTHORIZATION INPUT AND IT IS NOT A PAYER.** The payer is always the\nplatform ledger \u2014 an operator never spends a client's allowance (D-499) \u2014 so no body\nfield here can move anyone's bill. And it widens nothing: every route serving this\npermission is admin-realm, and both admin roles hold `admin:tenants`, so an operator\nnaming an account here reaches exactly what the console's own tenant page would show\nthem. It is still validated to be a real, undeleted account before it is used, because\na silently-ignored id would let a screen believe it had scoped the assistant when it\nhad not.\n\n**INSIDE A VIEW-AS SESSION THE HEADER WINS.** `Principal.tenant_id` from an\nimpersonation grant is signed, bound to the operator and audited; this field is a claim\nin a body. The route takes the principal's when there is one and never reconciles the two.",
@@ -5533,7 +5694,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 60,
+            "maxItems": 65,
             "title": "Off",
             "type": "array"
           },
@@ -7780,6 +7941,20 @@
           "consented_on"
         ],
         "title": "Body_record_hosted_clone_consent_v1_ops_voices_hosted_clone_consent_post",
+        "type": "object"
+      },
+      "Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post",
         "type": "object"
       },
       "Body_teach_upload_v1_kb_teach_upload_post": {
@@ -16031,6 +16206,120 @@
         "title": "CapturedFieldsOut",
         "type": "object"
       },
+      "CarrierBalanceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "billing_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Mode"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "critical": {
+            "title": "Critical",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "standing": {
+            "enum": [
+              "unread",
+              "ok",
+              "low",
+              "critical"
+            ],
+            "title": "Standing",
+            "type": "string"
+          },
+          "tried_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tried At"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "balance",
+          "currency",
+          "account_type",
+          "billing_mode",
+          "read_at",
+          "tried_at",
+          "failures",
+          "standing",
+          "warning",
+          "critical"
+        ],
+        "title": "CarrierBalanceOut",
+        "type": "object"
+      },
       "CarrierGuideOut": {
         "additionalProperties": false,
         "properties": {
@@ -16093,6 +16382,187 @@
           "note"
         ],
         "title": "CarrierGuideOut",
+        "type": "object"
+      },
+      "CarrierListPriceOut": {
+        "additionalProperties": false,
+        "description": "Plivo's published India prices as last read (`ops/carrier_list_price`). Shown beside the\nattested carrier minute and number rent; never a cost (hard rule 7).",
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "currency_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency From"
+          },
+          "inbound_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbound Per Min"
+          },
+          "number_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Month"
+          },
+          "outbound_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbound Per Min"
+          },
+          "read_at": {
+            "title": "Read At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inbound_per_min",
+          "outbound_per_min",
+          "number_month",
+          "currency",
+          "currency_from",
+          "read_at"
+        ],
+        "title": "CarrierListPriceOut",
+        "type": "object"
+      },
+      "CarrierRecordingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "added_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added At"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "file_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Format"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "recording_id": {
+            "title": "Recording Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recording_id",
+          "call_id",
+          "added_at",
+          "duration_s",
+          "file_format",
+          "kind"
+        ],
+        "title": "CarrierRecordingOut",
+        "type": "object"
+      },
+      "CarrierRecordingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "recordings": {
+            "items": {
+              "$ref": "#/components/schemas/CarrierRecordingOut"
+            },
+            "title": "Recordings",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "recordings",
+          "total",
+          "as_of"
+        ],
+        "title": "CarrierRecordingsOut",
         "type": "object"
       },
       "CartesiaLadderPointOut": {
@@ -18842,6 +19312,101 @@
         "title": "CompareOut",
         "type": "object"
       },
+      "ComplaintAddressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "ComplaintAddressOut",
+        "type": "object"
+      },
+      "ComplaintOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Date"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "from_number": {
+            "title": "From Number",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proof_due_at": {
+            "format": "date-time",
+            "title": "Proof Due At",
+            "type": "string"
+          },
+          "proof_sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof Sent At"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "title": "Registered At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "to_number": {
+            "title": "To Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "from_number",
+          "to_number",
+          "call_id",
+          "call_date",
+          "registered_at",
+          "proof_due_at",
+          "proof_sent_at"
+        ],
+        "title": "ComplaintOut",
+        "type": "object"
+      },
       "ComplaintReviewIn": {
         "additionalProperties": false,
         "description": "The client's confirmation that they read the opt-outs. A literal `true`, so the\nrequest states the act rather than toggling a flag.",
@@ -19690,6 +20255,74 @@
           "hubspot"
         ],
         "title": "ConnectionsStatusOut",
+        "type": "object"
+      },
+      "ConsentEvidenceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "in_window": {
+            "title": "In Window",
+            "type": "boolean"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "status",
+          "source",
+          "captured_at",
+          "expires_at",
+          "call_id",
+          "in_window"
+        ],
+        "title": "ConsentEvidenceOut",
         "type": "object"
       },
       "ConsentProvenanceIn": {
@@ -27720,6 +28353,16 @@
           "as_of": {
             "title": "As Of",
             "type": "string"
+          },
+          "carrier_list_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierListPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "costs": {
             "items": {
@@ -38319,6 +38962,36 @@
           "submitted_at"
         ],
         "title": "KycReviewItem",
+        "type": "object"
+      },
+      "LandlinesOut": {
+        "additionalProperties": false,
+        "description": "How many of the people this campaign would call are on landlines, as the phone company\nsaid when the list was uploaded. Only numbers already checked are counted.",
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "checking": {
+            "title": "Checking",
+            "type": "boolean"
+          },
+          "landlines": {
+            "title": "Landlines",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "landlines",
+          "checked",
+          "total",
+          "checking"
+        ],
+        "title": "LandlinesOut",
         "type": "object"
       },
       "LaneOut": {
@@ -80741,6 +81414,206 @@
         "x-calevate-permission": "admin:tenants"
       }
     },
+    "/v1/admin/call-complaints": {
+      "get": {
+        "operationId": "list_complaints_v1_admin_call_complaints_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminComplaintOut"
+                  },
+                  "title": "Response List Complaints V1 Admin Call Complaints Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every client's call complaints, proof owed first",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/call-complaints/callback-address": {
+      "post": {
+        "description": "It carries the secret that proves a complaint came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_complaint_address`.",
+        "operationId": "show_complaint_address_v1_admin_call_complaints_callback_address_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The address to set on the phone company's complaints dashboard (step-up, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/call-complaints/{complaint_id}": {
+      "get": {
+        "operationId": "complaint_detail_v1_admin_call_complaints__complaint_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "complaint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Complaint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminComplaintDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One call complaint, with the consent recorded for that number at that business",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/call-complaints/{complaint_id}/proof": {
+      "post": {
+        "description": "One PDF, PNG or JPEG of at most 10 MB showing the business's logo, the date the person agreed (within six months before the complaint) and their number. Requires `X-Confirm-Action: complaint_proof:<id>`.",
+        "operationId": "send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "complaint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Complaint Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminComplaintOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send the proof of the complainant's opt-in to the phone company (step-up, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
     "/v1/admin/call-line-requests": {
       "get": {
         "description": "Every open request for more calls at once. Raising the client's lines, or declining the request on its numbers page, removes it from this list.",
@@ -98440,6 +99313,52 @@
         "x-calevate-permission": "org:manage"
       }
     },
+    "/v1/call-complaints": {
+      "get": {
+        "operationId": "own_complaints_v1_call_complaints_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComplaintOut"
+                  },
+                  "title": "Response Own Complaints V1 Call Complaints Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Complaints about this business's calls, proof owed first",
+        "tags": [
+          "compliance"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
     "/v1/call-lines": {
       "get": {
         "operationId": "get_my_call_lines_v1_call_lines_get",
@@ -101332,6 +102251,87 @@
           "campaigns"
         ],
         "x-calevate-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/landlines": {
+      "get": {
+        "operationId": "count_landlines_v1_campaigns__campaign_id__landlines_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandlinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How many numbers on this campaign are landlines",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/landlines/leave-out": {
+      "post": {
+        "description": "Leaves out every number the phone company said is a landline, as `left-out` does: only this campaign, put back from the left-out list.",
+        "operationId": "leave_out_landlines_v1_campaigns__campaign_id__landlines_leave_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveOutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Leave this campaign's landline numbers out of it",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
       }
     },
     "/v1/campaigns/{campaign_id}/launch": {
@@ -118227,6 +119227,133 @@
         "x-calevate-permission": "ops:manage"
       }
     },
+    "/v1/ops/carrier-recordings": {
+      "get": {
+        "operationId": "list_carrier_recordings_v1_ops_carrier_recordings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierRecordingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Recordings Plivo holds from the last 29 days (no links, no numbers)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/carrier-recordings/{recording_id}": {
+      "delete": {
+        "description": "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.",
+        "operationId": "delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierRecordingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Delete one recording at Plivo for good (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      },
+      "get": {
+        "operationId": "read_carrier_recording_v1_ops_carrier_recordings__recording_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierRecordingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One recording Plivo holds, to look at before deleting it",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
     "/v1/ops/config": {
       "get": {
         "description": "Lists every `Settings` field that can be managed from the console: its current value in the serving process, where that value came from (`env` / `db` / `default`), who set it and when. A key set in the environment is reported `source: env` and `editable: false` \u2014 the environment always wins over the store, so offering to change it here would be a field that does nothing. Credentials are NOT in this list; they live encrypted in platform_secrets.",
@@ -119199,6 +120326,51 @@
           }
         },
         "summary": "The address the phone carrier is given by hand (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/carrier-balance": {
+      "get": {
+        "description": "Reads what the five-minute watch kept. Asks the carrier nothing.",
+        "operationId": "carrier_balance_v1_ops_engine_setup__engine__carrier_balance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierBalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Our phone carrier balance as last read, for our own call loop",
         "tags": [
           "ops"
         ],

@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated, Any, Final
 
-from calevate_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession
+from calevate_shared.voice_session import SESSIONS_PATH, CallReport, HandOverAsk, OpenSession
 from fastapi import APIRouter, Body, Depends, Header, Path, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -119,11 +119,18 @@ async def leaving(
     return JSONResponse({"status": "ok"})
 
 
+def _asked(body: Annotated[dict[str, Any] | None, Body()] = None) -> HandOverAsk:
+    """A loop built before the reason was asked sends no body at all."""
+    return _from_the_loop(HandOverAsk)(body or {})
+
+
 @router.post("/{engine_call_id}/hand-over", include_in_schema=False)
-async def hand_over(engine_call_id: _Ref) -> JSONResponse:
+async def hand_over(
+    engine_call_id: _Ref, asked: Annotated[HandOverAsk, Depends(_asked)]
+) -> JSONResponse:
     """200 once the phone company is moving the caller; 409 when nobody can take them, with what
     the agent says instead."""
-    answer = await service.hand_over(engine_call_id)
+    answer = await service.hand_over(engine_call_id, reason=asked.reason)
     return JSONResponse(
         {"status": answer.status, "say": answer.say, "close": answer.close},
         status_code=200 if answer.status == "connecting" else 409,

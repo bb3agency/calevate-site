@@ -223,6 +223,10 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.compliance.call_purpose_routes import router as call_purpose_router
     from apps.api.compliance.caller_memory_routes import router as caller_memory_router
     from apps.api.compliance.caller_notice_routes import router as caller_notice_router
+    from apps.api.compliance.carrier_complaint_routes import (
+        admin_router as call_complaints_admin_router,
+    )
+    from apps.api.compliance.carrier_complaint_routes import router as call_complaints_router
     from apps.api.compliance.consent_routes import call_router as call_consent_router
     from apps.api.compliance.consent_routes import router as messaging_consent_router
     from apps.api.compliance.deletion_routes import router as deletion_router
@@ -280,6 +284,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.notifications.push_routes import router as push_router
     from apps.api.notifications.routes import router as notifications_router
     from apps.api.ops.call_words_routes import router as ops_call_words_router
+    from apps.api.ops.carrier_recordings_routes import router as ops_carrier_recordings_router
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
     from apps.api.ops.config_routes import router as ops_config_router
     from apps.api.ops.dashboard_data_use_routes import router as ops_data_use_router
@@ -588,6 +593,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(dlt_registration_router)
     application.include_router(kyc_router)
     application.include_router(kyc_admin_router)
+    application.include_router(call_complaints_admin_router)
+    application.include_router(call_complaints_router)
     application.include_router(outbound_pledge_router)
     # The CLIENT's own WhatsApp alert opt-in (FLOWS §6, migration e6b2d94f31a7) and the
     # operator's record of one given during onboarding. Two realms, one ledger: the
@@ -717,6 +724,7 @@ def _mount_routers(application: FastAPI) -> None:
     # The gateway's fee on a client top-up and a rented number's rent (D-840), attested
     # beside it.
     application.include_router(ops_cost_attestations_router)
+    application.include_router(ops_carrier_recordings_router)
     # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
     application.include_router(ops_spoken_style_router)
     application.include_router(ops_call_words_router)

@@ -1,7 +1,7 @@
 """Each client business gets its own sub-account at the phone company (D-1126)
 
 Revision ID: f3a8c1d6b742
-Revises: d4e8b1c6a2f9
+Revises: d49804666cb1
 Create Date: 2026-12-11 12:00:00.000000
 
 * `carrier_accounts`: one client's sub-account at a phone company (Plivo): the id the phone
@@ -24,7 +24,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f3a8c1d6b742"
-down_revision: str | None = "d4e8b1c6a2f9"
+down_revision: str | None = "d49804666cb1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -165,6 +165,43 @@ from apps.workers.campaign_whatsapp_follow_up import write_campaign_whatsapp_fol
 from apps.workers.carrier_accounts import CHECK_HOUR_IST as CARRIER_ACCOUNT_HOUR
 from apps.workers.carrier_accounts import CHECK_MINUTE as CARRIER_ACCOUNT_MINUTE
 from apps.workers.carrier_accounts import check_carrier_accounts, create_carrier_account
+from apps.workers.carrier_balance import BALANCE_MINUTES as CARRIER_BALANCE_MINUTES
+from apps.workers.carrier_balance import BALANCE_SECOND as CARRIER_BALANCE_SECOND
+from apps.workers.carrier_balance import watch_carrier_balance
+from apps.workers.carrier_charges import CHECK_HOUR as CARRIER_CHARGE_HOUR
+from apps.workers.carrier_charges import CHECK_MINUTE as CARRIER_CHARGE_MINUTE
+from apps.workers.carrier_charges import check_carrier_charges, read_carrier_charge
+from apps.workers.carrier_complaints import (
+    DEADLINE_MINUTE as COMPLAINT_DEADLINE_MINUTE,
+)
+from apps.workers.carrier_complaints import (
+    SWEEP_HOUR as COMPLAINT_SWEEP_HOUR,
+)
+from apps.workers.carrier_complaints import (
+    SWEEP_MINUTE as COMPLAINT_SWEEP_MINUTE,
+)
+from apps.workers.carrier_complaints import (
+    check_complaint_deadlines,
+    settle_carrier_complaint,
+    sweep_carrier_complaints,
+)
+from apps.workers.carrier_reconcile import (
+    LIVE_SWEEP_MINUTES as PLIVO_LIVE_SWEEP_MINUTES,
+)
+from apps.workers.carrier_reconcile import (
+    QUEUED_SWEEP_SECOND as PLIVO_QUEUED_SWEEP_SECOND,
+)
+from apps.workers.carrier_reconcile import (
+    RECONCILE_HOURS as PLIVO_RECONCILE_HOURS,
+)
+from apps.workers.carrier_reconcile import (
+    RECONCILE_MINUTE as PLIVO_RECONCILE_MINUTE,
+)
+from apps.workers.carrier_reconcile import (
+    reconcile_plivo_calls,
+    sweep_plivo_live_calls,
+    sweep_plivo_queued_calls,
+)
 from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
 from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
@@ -335,6 +372,12 @@ from apps.workers.pipeline import (
     reconcile_outstanding_calls,
     run_post_call_pipeline,
 )
+from apps.workers.plivo_hygiene import sweep_plivo_account
+from apps.workers.plivo_reads import (
+    check_carrier_prices,
+    look_up_campaign_lines,
+    sweep_carrier_recordings,
+)
 from apps.workers.profile_wording import write_profile_wording
 from apps.workers.push_alerts import send_push, sweep_phone_alerts
 from apps.workers.qa_sampling import draw_qa_samples
@@ -394,6 +437,7 @@ from apps.workers.voice_loop_watch import READ_SECONDS as VOICE_LOOP_READ_SECOND
 from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
 from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
 from apps.workers.wallet_alerts import notify_low_balance
+from apps.workers.warm_hand_over import settle_warm_hand_over
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
     notify_endpoint_paused,
@@ -516,6 +560,8 @@ FUNCTIONS: list[Any] = [
         # A campaign's or line's changed "What it notes" put on its calls after a change
         # that committed with no route to do it (`campaigns/notes_live.queue_put_live`).
         put_job_notes_live,
+        # A campaign upload's landline check, from the outbox (`campaigns/line_types`).
+        look_up_campaign_lines,
         # The teach box (founder decision 9) and saved test cases made from real calls
         # (founder decision 11), both from the outbox (`apps/api/teach/`).
         run_kb_teaching,
@@ -591,6 +637,15 @@ FUNCTIONS: list[Any] = [
         # voice-runtime's carrier callbacks. Unregistered, every call nobody answered
         # would wait for the sweep.
         settle_carrier_event,
+        # A complaint the phone company forwarded, queued by voice-runtime's UCC callback.
+        # Unregistered, the complainant would stay callable until the daily sweep.
+        settle_carrier_complaint,
+        # Plivo's own charge for one call, read from its call record after the call when the
+        # hangup notice did not carry it (`workers/carrier_charges.on_call_over`).
+        read_carrier_charge,
+        # A warm hand-over nobody joined, ended (`engine/plivo_mpc`): queued at its deadline by
+        # the api and when voice-runtime hears the person or the caller leave.
+        settle_warm_hand_over,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,
@@ -805,6 +860,9 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
     settle_carrier_event.__name__: 0,
+    # For `settle_carrier_event`'s reason: a run that gave up marks the inbox row failed, and
+    # the carrier's re-send must be allowed to run.
+    settle_carrier_complaint.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,
@@ -1002,6 +1060,37 @@ CRON_JOBS = [
         walk=bounded("one existence check and one HTTP reading, taken twice when it is down"),
         second=VOICE_LOOP_READ_SECONDS,
     ),
+    # Reads of our Plivo account (`workers/plivo_reads`): a recording Plivo holds is a caller's
+    # voice behind a public link, and its published prices check the attested ones. Daily,
+    # because neither changes faster and each read is one or a few requests.
+    _cron(
+        traced_job(sweep_carrier_recordings),
+        walk=bounded("at most MOST_PAGES pages of one Plivo listing"),
+        hour={6},
+        minute={41},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(check_carrier_prices),
+        walk=bounded("one Plivo read, one Redis write and two attestation reads"),
+        hour={6},
+        minute={47},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Complaints the phone company registered, read once a day in case a callback was lost; and
+    # every hour, the ones whose proof is nearly due (`workers/carrier_complaints`).
+    _cron(
+        traced_job(sweep_carrier_complaints),
+        walk=bounded("one paged carrier listing, then one tenant_session per complaint found"),
+        hour={COMPLAINT_SWEEP_HOUR},
+        minute={COMPLAINT_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(check_complaint_deadlines),
+        walk=bounded("one untenanted read of complaints, a tenant_session per one nearly due"),
+        minute={COMPLAINT_DEADLINE_MINUTE},
+    ),
     # Plivo's signing token for voice-runtime, which checks every Plivo request with it.
     _cron(
         traced_job(keep_carrier_signing),
@@ -1010,11 +1099,53 @@ CRON_JOBS = [
         run_at_startup=True,
         max_tries=WORKER_MAX_TRIES,
     ),
+    # Our Plivo balance, which an India account cannot top up by itself and which stops every
+    # call at nothing; alarmed below the console's two figures and when it cannot be read.
+    _cron(
+        traced_job(watch_carrier_balance),
+        walk=bounded("one vendor GET and one Redis write"),
+        minute=CARRIER_BALANCE_MINUTES,
+        second={CARRIER_BALANCE_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Yesterday's charges from Plivo against our attested line price, once each morning IST.
+    _cron(
+        traced_job(check_carrier_charges),
+        walk=bounded(
+            "one Redis hash of a day's calls and one price read, more only on a day "
+            "the line price changed"
+        ),
+        hour={CARRIER_CHARGE_HOUR},
+        minute={CARRIER_CHARGE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     _cron(
         traced_job(prune_voice_calls),
         walk=bounded("one scan function over settled calls, capped per batch"),
         hour={VOICE_CALL_PRUNE_HOUR},
         minute={VOICE_CALL_PRUNE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Plivo's live calls, queued dials and yesterday's call records against ours: an orphan call
+    # holds one of the account's calls at once and is charged; a late queued dial can ring
+    # outside the calling window or a person on the do-not-call list.
+    _cron(
+        traced_job(sweep_plivo_live_calls),
+        walk=bounded("one vendor listing, then a read per live call no open call of ours names"),
+        minute=PLIVO_LIVE_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(sweep_plivo_queued_calls),
+        walk=bounded("one vendor listing, usually empty, then a read per queued dial"),
+        second={PLIVO_QUEUED_SWEEP_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(reconcile_plivo_calls),
+        walk=bounded("one scan function over a day's calls, then vendor pages under a budget"),
+        hour=set(PLIVO_RECONCILE_HOURS),
+        minute={PLIVO_RECONCILE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE COPILOT'S SEMANTIC DISTILLATION (migration d4a9c17e6b02). Daily at 03:25 IST
@@ -1309,6 +1440,15 @@ CRON_JOBS = [
         walk=bounded("one vendor listing against one read per tenant"),
         hour={7},
         minute={35},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Our Plivo account: client numbers on our application and labelled, no stray
+    # applications. Daily; it repairs only what our own code made (see the job).
+    _cron(
+        traced_job(sweep_plivo_account),
+        walk=bounded("two vendor listings against one read per tenant"),
+        hour={7},
+        minute={38},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-710. An account whose setup was finished by a path that did not move it, or before

@@ -536,6 +536,35 @@ class Settings(BaseSettings):
     #: Calls a second our dials on Plivo are spaced to (`engine/dial_pace`): the account's plan
     #: CPS, 2 by default on an India Professional account. Above it Plivo queues the dial.
     plivo_calls_per_second: int = Field(default=2, ge=1, le=100)
+    #: Whether each newly imported campaign contact is looked up once at Plivo's Lookup API,
+    #: which says whether the number is a landline (`apps/workers/plivo_reads`). Off by default:
+    #: each lookup is charged, and whether Lookup answers for Indian numbers on our account is
+    #: unknown until an operator has tried one in Plivo's console.
+    plivo_lookup_on: bool = False
+    #: Days a looked-up line type is kept, so a number on several lists is paid for once.
+    plivo_lookup_keep_days: int = Field(default=180, ge=7, le=730)
+    #: The currency Plivo's published price list is in for our account, read off its console,
+    #: or None while nobody has read it. The answer itself names none.
+    plivo_price_list_currency: Literal["INR", "USD"] | None = None
+    #: How far Plivo's published India rate or rent may sit from what an operator attested, in
+    #: percent of the attested figure, before the daily check alarms.
+    plivo_price_drift_pct: int = Field(default=10, ge=1, le=100)
+    #: Plivo's balance (`cash_credits`) under which an operator is told, and paged, read every
+    #: five minutes (`workers/carrier_balance`); 0 never tells. An India account cannot top
+    #: itself up and every call stops at nothing. In the figure's own units: Plivo documents
+    #: USD while India accounts pay in INR only. The defaults are rupees: the warning is one
+    #: smallest card top-up (₹2,000), the critical figure a quarter of it.
+    plivo_balance_warning: int = Field(default=2000, ge=0, le=10_000_000)
+    plivo_balance_critical: int = Field(default=500, ge=0, le=10_000_000)
+    #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
+    #: price makes of the same calls before an operator is told (`workers/carrier_charges`).
+    carrier_charge_tolerance_pct: int = Field(default=10, ge=1, le=100)
+    #: Plivo application ids an operator has looked at and accepted on our account, comma
+    #: separated. The daily account sweep (`workers/plivo_hygiene`) alarms on every other
+    #: application that our code did not make; it never deletes one.
+    plivo_known_applications: str = Field(
+        default="", max_length=1024, pattern=r"^([A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*)?$"
+    )
     exotel_account_sid: str | None = Field(default=None, max_length=64)
     exotel_api_key: str | None = Field(default=None, max_length=128)
     exotel_api_token: str | None = Field(default=None, max_length=128)
@@ -565,6 +594,23 @@ class Settings(BaseSettings):
     #: long the person a caller is put through to is rung before the caller comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
     hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
+    #: The businesses whose callers are put through warm on Plivo (`engine/plivo_mpc`): the
+    #: person hears who is calling and why, and takes the call with a key, before the caller is
+    #: joined. Comma-separated account ids; empty means every hand-over is the plain transfer.
+    #: A string for `retrieval_shadow_tenant_ids`' reason; a malformed id is dropped.
+    warm_hand_over_tenant_ids: str | None = Field(default=None, max_length=2000)
+    #: The key the person presses to take a warm hand-over.
+    warm_hand_over_accept_key: Literal[
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#"
+    ] = "1"
+    #: How long past the ringing a warm hand-over waits for the person to hear who is calling
+    #: and press the key, before the caller goes back to the agent.
+    warm_hand_over_accept_seconds: int = Field(default=30, ge=10, le=90)
+    #: An mp3 or wav address the caller hears while the person is rung on a warm hand-over.
+    #: Empty: silence. It must be reachable by the phone company.
+    warm_hand_over_hold_music_url: str | None = Field(
+        default=None, max_length=500, pattern=r"^https://\S+$"
+    )
     #: An opening held for the other person's hello starts after this much silence, where the
     #: client set no wait of their own.
     own_loop_opening_wait_ms: int = Field(default=4000, ge=500, le=10_000, multiple_of=100)
@@ -578,6 +624,18 @@ class Settings(BaseSettings):
     #: the whole call, and the silence after which it closes.
     stopped_agent_call_seconds: int = Field(default=60, ge=30, le=300)
     stopped_agent_silence_seconds: int = Field(default=8, ge=3, le=30)
+    #: Hang up a call Plivo still has live after our records closed it, or that no record of ours
+    #: explains (`workers/carrier_reconcile`). Off, each is only reported.
+    plivo_orphan_hang_up: bool = True
+    #: How long such a call is left first. Our records close a call only after Plivo said it was
+    #: over, and Plivo's own list drops a call within seconds, so ten minutes is two live sweeps:
+    #: one slow reading never cuts a call.
+    plivo_orphan_grace_minutes: int = Field(default=10, ge=5, le=120)
+    #: How long a dial may wait in Plivo's queue (calls over the account's calls a second wait
+    #: there) before it is cancelled. Kept under the 15 minutes after which a dial nothing was
+    #: heard of is closed (`workers/voice_calls.GIVE_UP_AFTER`), so a dial never rings for a call
+    #: our records have already closed.
+    plivo_queued_max_minutes: int = Field(default=5, ge=1, le=14)
     #: Where a phone call's audio is streamed: our call loop's public `wss://` address. On
     #: Pipecat Cloud it is the regional gateway (`wss://ap-south.api.pipecat.daily.co`), on our
     #: own server its own name. Read when a call is answered, so a change moves the next call.
@@ -2076,6 +2134,14 @@ class Settings(BaseSettings):
     # status alone to govern.
     pe_verification_max_age_days: int = Field(default=365, ge=0, le=36_500)
 
+    #: How long before a phone company's complaint must be answered the operator is paged and
+    #: the business told, while no proof has been sent (`workers/carrier_complaints`).
+    ucc_proof_warn_hours: int = Field(default=48, ge=4, le=96)
+    #: Different people complaining about one business inside ten days that page the operator.
+    #: At five the carrier suspends the business's calling at once (plivo.com/docs/voice/
+    #: concepts/ucc-management.md, read 11 Dec 2026), so this pages before that.
+    ucc_complainants_alarm: int = Field(default=3, ge=1, le=5)
+
     #: The first IST day the dial gate refuses an outbound call from a number the client has
     #: not declared (D-941, `compliance/autodialer.py`). The TCCCPR amendment of 18 Sep 2026
     #: makes the declaration a 60-day item, about 17 Nov 2026; the Gazette date is not
@@ -2121,9 +2187,10 @@ class Settings(BaseSettings):
     payment_provider: str | None = Field(default=None, max_length=64)
     # WHICH carrier a client's own connection is held with (Model B). Config rather than an
     # inference from a credential, for the same reason `payment_provider` is: a key is not
-    # a statement that the capability exists. NO ADAPTER EXISTS FOR ANY VALUE — `apps/api/campaigns/
-    # provisioning.py` owns the one selector and `PROVISIONING_IMPLEMENTED` is False —
-    # so this setting currently decides only WHICH refusal an operator sees. A name
+    # a statement that the capability exists. No adapter reaches a CLIENT'S own carrier account
+    # for any value (`apps/api/campaigns/provisioning.py` owns the one selector; our own carrier
+    # accounts are `engine/carriers`), so this setting decides only WHICH refusal an operator
+    # sees. A name
     # outside {exotel, plivo} resolves to `provider_not_implemented` rather than
     # looking configured; that module's comment carries the evidence for each name,
     # including why `twilio` is deliberately not one of them.

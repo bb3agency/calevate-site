@@ -15,6 +15,9 @@ from typing import Any, Final
 from calevate_shared.voice_session import (
     END_CALL,
     HAND_OVER,
+    HAND_OVER_REASON,
+    HAND_OVER_REASON_ASK,
+    MAX_HAND_OVER_REASON,
     VOICEMAIL,
     SessionTool,
     VoiceSession,
@@ -100,7 +103,9 @@ class CallTools:
                 FunctionSchema(
                     name=HAND_OVER,
                     description=self._session.hand_over.trigger,
-                    properties={},
+                    properties={
+                        HAND_OVER_REASON: {"type": "string", "description": HAND_OVER_REASON_ASK}
+                    },
                     required=[],
                 )
             )
@@ -164,17 +169,18 @@ class CallTools:
         if self._session.hand_over is None or not self._conductor.takes_turns():
             return
         self._conductor.handing_over(True)
-        task = asyncio.create_task(self._put_through(self._session.hand_over.say_before))
+        reason = str(params.arguments.get(HAND_OVER_REASON) or "")[:MAX_HAND_OVER_REASON]
+        task = asyncio.create_task(self._put_through(self._session.hand_over.say_before, reason))
         self._late.add(task)
         task.add_done_callback(self._late.discard)
 
-    async def _put_through(self, say_before: str) -> None:
+    async def _put_through(self, say_before: str, reason: str) -> None:
         if say_before.strip():
             await self._conductor.say(say_before, interruptible=False)
             await asyncio.sleep(0.3)
         await self._conductor.quiet(_SAY_BEFORE_S)
         with self._conductor.asking_to_put_through():
-            answer = await self._api.hand_over(self._session.engine_call_id)
+            answer = await self._api.hand_over(self._session.engine_call_id, reason=reason)
             if answer.connecting:
                 self._conductor.put_through()
                 if answer.close:

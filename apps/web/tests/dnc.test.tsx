@@ -57,13 +57,17 @@ const ME: Me = {
 const READ_ONLY_ME: Me = { ...ME, permissions: ["leads:read"], role: "staff" };
 
 const LIST_PATH = `/v1/dnc?limit=${DNC_LIST_LIMIT}`;
+const COMPLAINTS_PATH = "/v1/call-complaints";
 
 /**
  * The consent-posture card's read, answered in every table on this screen. Unanswered, the
  * card raised its own `role="alert"` on every render, and each `findByRole("alert")` below
  * resolved on THAT one — asserting a refusal that was not the one under test.
  */
-const POLICY = { [OUTBOUND_CONSENT_POLICY_PATH]: { outbound_requires_consent: false } };
+const POLICY = {
+  [OUTBOUND_CONSENT_POLICY_PATH]: { outbound_requires_consent: false },
+  [COMPLAINTS_PATH]: [],
+};
 
 function entry(over: Partial<DncEntry> = {}): DncEntry {
   return {
@@ -427,6 +431,7 @@ describe("when the list itself does not load", () => {
     await renderClientPage(<DoNotCallPage />, {
       "/v1/me": ME,
       [LIST_PATH]: [],
+      [COMPLAINTS_PATH]: [],
       [OUTBOUND_CONSENT_POLICY_PATH]: () => {
         reads += 1;
         return reads === 1
@@ -850,5 +855,54 @@ describe("do not call — the compliance notice printed on the screen", () => {
     expect(container.textContent).toContain(
       "Stays on the list. If it was a mistake, restore it later and say why.",
     );
+  });
+});
+
+describe("complaints about the business's calls", () => {
+  const complaint = {
+    id: "0192f0aa-5555-7000-8000-000000000001",
+    status: "open",
+    from_number: "+914049001234",
+    to_number: "+919876543210",
+    call_id: null,
+    call_date: "2026-12-01",
+    registered_at: "2026-12-10T08:00:00Z",
+    proof_due_at: "2026-12-16T18:30:00Z",
+    proof_sent_at: null,
+  };
+
+  it("shows each complaint with its due date and a button to send proof", async () => {
+    await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      [COMPLAINTS_PATH]: [complaint, { ...complaint, id: "c2", status: "accepted", to_number: "+919000000001" }],
+      "/v1/help/contact": { available: true, phone: "+919999900000", hours: "9 to 6" },
+    });
+    expect(await screen.findByText("Complaints about your calls")).toBeTruthy();
+    expect(screen.getByText("Proof needed")).toBeTruthy();
+    expect(screen.getByText("Closed")).toBeTruthy();
+    expect(screen.getByText(/^By /)).toBeTruthy();
+    const send = await screen.findByRole("link", { name: "Send proof" });
+    expect(send.getAttribute("href")).toBe("https://wa.me/919999900000");
+    expect(screen.getAllByRole("link", { name: "Send proof" })).toHaveLength(1);
+  });
+
+  it("says nothing when there is no complaint", async () => {
+    await renderList([]);
+    expect(screen.queryByText("Complaints about your calls")).toBeNull();
+  });
+
+  it("says when the complaints did not load", async () => {
+    await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      [COMPLAINTS_PATH]: problem(503, {
+        title: "Service unavailable",
+        detail: "We could not read your complaints.",
+      }),
+    });
+    expect(await screen.findByText(/could not read your complaints/i)).toBeTruthy();
   });
 });

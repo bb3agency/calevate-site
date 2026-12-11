@@ -335,6 +335,31 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_recorded_but_not_held": "page",
     # Clients' numbers on a carrier whose keys were removed: their dials fail until restored.
     "carrier_numbers_without_credentials": "page",
+    # Callers' voices sit at Plivo behind links that are public unless HTTP Auth is on.
+    "plivo_recordings_found": "page",
+    # A check on an attested figure, never a cost: nothing is metered from Plivo's list.
+    "plivo_price_drift": "attention",
+    "plivo_price_not_compared": "attention",
+    # Landline checking stopped by itself; campaigns still dial, without the count.
+    "plivo_lookup_stood_down": "attention",
+    # A phone company's complaint about a client's call (TRAI's UCC process): a statutory
+    # five-business-day proof window starts, and missing it blocks the client's calling.
+    "ucc_complaint_received": "page",
+    "ucc_complaint_unowned": "page",
+    "ucc_proof_rejected": "page",
+    "ucc_proof_due_soon": "page",
+    "ucc_proof_overdue": "page",
+    # Approaching the carrier's five-complainants-in-ten-days suspension of one client.
+    "ucc_complaints_piling_up": "page",
+    # One sweep stopped short, or one owner not mailed: the bell and the dashboard still hold it.
+    "ucc_sweep_truncated": "attention",
+    "ucc_owner_not_told": "attention",
+    # The daily Plivo account check: each is repaired or needs a look, none is an outage.
+    "plivo_number_reattached": "attention",
+    "plivo_number_foreign_application": "attention",
+    "plivo_application_unknown": "attention",
+    "plivo_account_sweep_incomplete": "attention",
+    "number_papers_withdrawal_failed": "attention",
     # Money, but a CATALOGUE gap rather than a movement: the recurring cost is unpriced
     # until somebody fills it in, and no client is debited wrongly in the meantime.
     "number_rental_price_missing": "attention",
@@ -380,6 +405,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_stream_failed": "attention",
     "voice_recording_lost": "attention",
     "voice_calls_not_settled": "attention",
+    # Plivo's calls against ours (`workers/carrier_reconcile`). A call on our account that no
+    # number or record of ours explains was not placed by us: the account's key may be out.
+    "plivo_call_from_nowhere": "page",
+    "plivo_orphan_call": "attention",
+    "plivo_call_sweep_unreachable": "attention",
+    "plivo_queued_call_cancelled": "attention",
+    "plivo_queued_call_unmatched": "attention",
+    "plivo_call_unrecorded": "attention",
+    "plivo_call_record_missing": "attention",
+    "plivo_reconcile_incomplete": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.
     "engine_ingest_abandoned": "page",
     # Every client's live agent is unwatched, so hard rule 5's "verified against the
@@ -490,6 +525,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Calls still run; with nothing left every one is refused, which pages on its own.
     "bolna_wallet_low": "attention",
     "bolna_call_limit_lower": "attention",
+    # Our Plivo balance (`workers/carrier_balance`). Low is a day's warning; critical pages
+    # because at nothing every call of our own loop stops at once. Unread is two readings
+    # blind: calls still run, and the next reading may close it.
+    "carrier_balance_low": "attention",
+    "carrier_balance_critical": "page",
+    "carrier_balance_unread": "attention",
+    # A day's charges from Plivo against our attested line price (`workers/carrier_charges`).
+    # Nothing a caller hears: what we pay, read a day late.
+    "carrier_charge_variance": "attention",
+    "carrier_charges_unchecked": "attention",
     "bolna_keys_repaired": "attention",
     # No client's call is affected: only what a stranger ringing our test number back hears,
     # or a few minutes of ours paid for while the agent is not removed.

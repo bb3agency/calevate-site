@@ -490,6 +490,31 @@ export function useLeaveOut(session: Session, campaignId: string) {
   });
 }
 
+export type Landlines = Schemas["LandlinesOut"];
+
+/** How many numbers on this campaign the phone company said are landlines. */
+export function useLandlines(session: Session, campaignId: string): UseQueryResult<Landlines> {
+  return useQuery({
+    queryKey: ["campaign", session.orgSlug, campaignId, "landlines"],
+    queryFn: () => apiRequest<Landlines>(session, `/v1/campaigns/${campaignId}/landlines`),
+  });
+}
+
+/** Leave this campaign's landline numbers out of it; put back from the left-out list. */
+export function useLeaveOutLandlines(session: Session, campaignId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<LeaveOutResult>(session, `/v1/campaigns/${campaignId}/landlines/leave-out`, {
+        method: "POST",
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["campaign", session.orgSlug, campaignId] });
+      void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug, campaignId] });
+    },
+  });
+}
+
 /** Put people left out of this campaign back on it. */
 export function usePutBack(session: Session, campaignId: string) {
   const client = useQueryClient();

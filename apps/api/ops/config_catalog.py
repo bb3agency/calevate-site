@@ -429,11 +429,74 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "A call nobody picks up by then is marked as not answered.",
         _OWN_LOOP,
     ),
+    "plivo_lookup_on": _m(
+        "voice-engine",
+        "own-loop",
+        "Check which campaign numbers are landlines",
+        "Asks Plivo once about each uploaded campaign number. Plivo charges per number.",
+        _OWN_LOOP,
+        details="Try one Indian number in Plivo's console first: whether Plivo answers for "
+        "Indian numbers on our account is not known. If Plivo refuses, checking stops by "
+        "itself and an alarm says so; switch this off and on again to start once more.",
+    ),
+    "plivo_lookup_keep_days": _m(
+        "voice-engine",
+        "own-loop",
+        "Days a checked number is remembered",
+        "A number on several lists within this time is checked, and charged, once.",
+        _OWN_LOOP,
+    ),
+    "plivo_price_list_currency": _m(
+        "voice-engine",
+        "own-loop",
+        "Currency of Plivo's price list for our account",
+        "Read it off Plivo's console. Until set, Plivo's prices are shown, not compared.",
+        _OWN_LOOP,
+    ),
+    "plivo_price_drift_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "How far Plivo's price may move before an alarm",
+        "Compared each day with the call rate and number rent you recorded, in percent of "
+        "your figure.",
+        _OWN_LOOP,
+    ),
     "hand_over_ring_seconds": _m(
         "voice-engine",
         "own-loop",
         "How long your team's phone rings",
         "When a caller is put through and nobody picks up by then, they come back to the agent.",
+        _OWN_LOOP,
+    ),
+    "warm_hand_over_tenant_ids": _m(
+        "voice-engine",
+        "own-loop",
+        "Accounts whose callers are put through warm",
+        "Their team member hears who is calling and why before taking the call.",
+        _OWN_LOOP,
+        details="Plivo lines only. Everyone else gets the plain transfer. Turn it on for one "
+        "account and prove it on a real call before adding more. A person who does not press the "
+        "key in time is treated as not answering.",
+    ),
+    "warm_hand_over_accept_key": _m(
+        "voice-engine",
+        "own-loop",
+        "Key that takes a warm hand-over",
+        "The team member presses this after hearing who is calling.",
+        _OWN_LOOP,
+    ),
+    "warm_hand_over_accept_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Time to take a warm hand-over",
+        "Past the ringing, to listen and press the key. Then the caller goes back to the agent.",
+        _OWN_LOOP,
+    ),
+    "warm_hand_over_hold_music_url": _m(
+        "voice-engine",
+        "own-loop",
+        "Music while a caller waits to be put through",
+        "An mp3 or wav address the caller hears on a warm hand-over. Empty is silence.",
         _OWN_LOOP,
     ),
     "own_loop_opening_wait_ms": _m(
@@ -479,6 +542,34 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Silence that closes a stopped agent's call",
         "After its one sentence, the call closes when nobody speaks for this long.",
         _OWN_LOOP,
+    ),
+    "plivo_orphan_hang_up": _m(
+        "voice-engine",
+        "own-loop",
+        "Hang up calls the phone company kept open",
+        "Hangs up a call still live there that our records closed or cannot explain. Off, it is "
+        "reported.",
+        _OWN_LOOP,
+        details="Each such call holds one of the account's calls at once and is charged by the "
+        "minute. A call our records say is still going is never hung up (runbook: carriers).",
+    ),
+    "plivo_orphan_grace_minutes": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait before hanging up a call the phone company kept open",
+        "How long such a call is left, from when our records closed it or it was first seen.",
+        _OWN_LOOP,
+        details="A call on one of our numbers with no record of ours gets four hours on top, the "
+        "longest a call can last, because it may be one our call service never saw.",
+    ),
+    "plivo_queued_max_minutes": _m(
+        "voice-engine",
+        "own-loop",
+        "Longest a dial may wait at the phone company",
+        "A dial still waiting in the phone company's queue after this long is cancelled.",
+        _OWN_LOOP,
+        details="Dials over the account's calls a second wait in that queue and ring late. At most "
+        "14 minutes: our records give a dial up at 15.",
     ),
     "own_loop_turn_detection": _m(
         "voice-engine",
@@ -542,6 +633,44 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Above it Plivo queues a call and rings it late. 2 on an India Professional "
         "account; Enterprise accounts have the figure in their contract. Calls in are not "
         "affected.",
+    ),
+    "plivo_balance_warning": _m(
+        "voice-engine",
+        "own-loop",
+        "Tell us when the Plivo balance is low",
+        "The balance that raises an alarm, read every five minutes. 0 turns it off.",
+        _OWN_LOOP,
+        details="Plivo cannot top up an Indian account by itself, so every call stops when the "
+        "balance runs out. The figure is compared as Plivo's API states it, which names no "
+        "currency; Plivo's console shows our India account's balance in rupees (read 11 Dec "
+        "2026). Plivo's own balance emails are a second line: set them in its console too.",
+    ),
+    "plivo_balance_critical": _m(
+        "voice-engine",
+        "own-loop",
+        "Page us when the Plivo balance is nearly gone",
+        "Below this the alarm is mailed, not only shown. 0 turns it off.",
+        _OWN_LOOP,
+        details="Set it to the calls of a few hours, so there is time to add money in Plivo's "
+        "console. Same units as the low-balance figure.",
+    ),
+    "carrier_charge_tolerance_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "How far Plivo's charges may differ from our line price",
+        "Yesterday's Plivo charges against our attested line price. A bigger gap raises an alarm.",
+        _OWN_LOOP,
+        details="Checked each morning: Plivo's own charges for yesterday's calls are added up and "
+        "compared with what the attested line minute makes of the same calls.",
+    ),
+    "plivo_known_applications": _m(
+        "voice-engine",
+        "own-loop",
+        "Plivo applications we accept",
+        "Plivo applications on our account that we did not make and know about.",
+        _OWN_LOOP,
+        details="The daily check of our Plivo account warns about any other application it "
+        "did not make. Add an application's id here once you know what it is for.",
     ),
     "exotel_account_sid": _m(
         "voice-engine",
@@ -1405,6 +1534,18 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How long a DLT PE verification stays valid",
         "After this, a principal-entity registration must be re-verified. 0 turns the check off.",
     ),
+    "ucc_proof_warn_hours": _m(
+        "compliance",
+        "checks",
+        "Warn this long before a complaint's proof is due",
+        "You are paged, and the business told, this long before unsent proof is due.",
+    ),
+    "ucc_complainants_alarm": _m(
+        "compliance",
+        "checks",
+        "Complaints that page you about one business",
+        "Different people complaining about one business in ten days. At five its calls stop.",
+    ),
     "a2p_declaration_enforced_from": _m(
         "compliance",
         "checks",
@@ -2150,6 +2291,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "retrieval_shadow_tenant_ids": ControlHint(
         kind="entity_picker", source="tenants", multiple=True
     ),
+    "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "default_agent_voice_id": ControlHint(kind="entity_picker", source="client_voices"),
     "default_agent_name": ControlHint(placeholder="Anjali"),
     # Options filled from `healer/playbooks.PLAYBOOKS` by `config_controls`.
@@ -2272,6 +2414,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "engine_recording_keep_days": ControlHint(unit="days"),
     "rate_floor_assumed_prompt_chars": ControlHint(unit="characters"),
     "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
+    "ucc_proof_warn_hours": ControlHint(unit="hours", help="4 to 96."),
+    "ucc_complainants_alarm": ControlHint(unit="people", help="1 to 5."),
     "a2p_declaration_enforced_from": ControlHint(kind="date", help="A day in IST."),
     "self_serve_trial_days": ControlHint(unit="days"),
     "self_serve_trial_free_minutes": ControlHint(unit="minutes"),
@@ -2360,12 +2504,21 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
+    "plivo_balance_warning": ControlHint(help="In the units Plivo states its balance in."),
+    "plivo_balance_critical": ControlHint(help="In the units Plivo states its balance in."),
+    "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
+    "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),
+    "plivo_price_list_currency": ControlHint(
+        options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
+    ),
+    "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
+    "warm_hand_over_accept_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 90."),
     "own_loop_opening_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."
     ),
@@ -2378,6 +2531,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_wrap_up_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 120."),
     "stopped_agent_call_seconds": ControlHint(kind="duration", unit="seconds", help="30 to 300."),
     "stopped_agent_silence_seconds": ControlHint(kind="duration", unit="seconds", help="3 to 30."),
+    "plivo_orphan_grace_minutes": ControlHint(unit="minutes", help="5 to 120."),
+    "plivo_queued_max_minutes": ControlHint(unit="minutes", help="1 to 14."),
     "in_call_knowledge_passages": ControlHint(unit="passages", help="1 to 10."),
     "in_call_knowledge_chars": ControlHint(unit="letters", help="500 to 8,000."),
     "own_loop_turn_detection": ControlHint(
@@ -2452,6 +2607,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
     "closed_engines": ControlHint(help="Comma separated. Empty: none."),
+    "plivo_known_applications": ControlHint(help="Application ids, comma separated."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(placeholder="api.calevate.tech:443", help="host:port"),
