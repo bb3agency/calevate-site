@@ -607,6 +607,18 @@ class Settings(BaseSettings):
     #: the whole call, and the silence after which it closes.
     stopped_agent_call_seconds: int = Field(default=60, ge=30, le=300)
     stopped_agent_silence_seconds: int = Field(default=8, ge=3, le=30)
+    #: Hang up a call Plivo still has live after our records closed it, or that no record of ours
+    #: explains (`workers/carrier_reconcile`). Off, each is only reported.
+    plivo_orphan_hang_up: bool = True
+    #: How long such a call is left first. Our records close a call only after Plivo said it was
+    #: over, and Plivo's own list drops a call within seconds, so ten minutes is two live sweeps:
+    #: one slow reading never cuts a call.
+    plivo_orphan_grace_minutes: int = Field(default=10, ge=5, le=120)
+    #: How long a dial may wait in Plivo's queue (calls over the account's calls a second wait
+    #: there) before it is cancelled. Kept under the 15 minutes after which a dial nothing was
+    #: heard of is closed (`workers/voice_calls.GIVE_UP_AFTER`), so a dial never rings for a call
+    #: our records have already closed.
+    plivo_queued_max_minutes: int = Field(default=5, ge=1, le=14)
     #: Where a phone call's audio is streamed: our call loop's public `wss://` address. On
     #: Pipecat Cloud it is the regional gateway (`wss://ap-south.api.pipecat.daily.co`), on our
     #: own server its own name. Read when a call is answered, so a change moves the next call.

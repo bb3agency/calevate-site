@@ -405,6 +405,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_stream_failed": "attention",
     "voice_recording_lost": "attention",
     "voice_calls_not_settled": "attention",
+    # Plivo's calls against ours (`workers/carrier_reconcile`). A call on our account that no
+    # number or record of ours explains was not placed by us: the account's key may be out.
+    "plivo_call_from_nowhere": "page",
+    "plivo_orphan_call": "attention",
+    "plivo_call_sweep_unreachable": "attention",
+    "plivo_queued_call_cancelled": "attention",
+    "plivo_queued_call_unmatched": "attention",
+    "plivo_call_unrecorded": "attention",
+    "plivo_call_record_missing": "attention",
+    "plivo_reconcile_incomplete": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.
     "engine_ingest_abandoned": "page",
     # Every client's live agent is unwatched, so hard rule 5's "verified against the

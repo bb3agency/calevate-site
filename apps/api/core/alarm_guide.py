@@ -87,6 +87,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our phone carrier balance is nearly gone",
         "Every client on our own call service: at nothing no call can be placed or answered.",
     ),
+    "plivo_call_from_nowhere": _s(
+        "A call on our phone account was not placed by us",
+        "Possibly every client: someone else may be using our Plivo account and its key, and "
+        "the calls are charged to us.",
+    ),
     "voice_loop_did_not_answer": _s(
         "Our call service is not picking up",
         "Every client on our own call service: people are connected to silence.",

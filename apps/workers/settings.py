@@ -182,6 +182,23 @@ from apps.workers.carrier_complaints import (
     settle_carrier_complaint,
     sweep_carrier_complaints,
 )
+from apps.workers.carrier_reconcile import (
+    LIVE_SWEEP_MINUTES as PLIVO_LIVE_SWEEP_MINUTES,
+)
+from apps.workers.carrier_reconcile import (
+    QUEUED_SWEEP_SECOND as PLIVO_QUEUED_SWEEP_SECOND,
+)
+from apps.workers.carrier_reconcile import (
+    RECONCILE_HOURS as PLIVO_RECONCILE_HOURS,
+)
+from apps.workers.carrier_reconcile import (
+    RECONCILE_MINUTE as PLIVO_RECONCILE_MINUTE,
+)
+from apps.workers.carrier_reconcile import (
+    reconcile_plivo_calls,
+    sweep_plivo_live_calls,
+    sweep_plivo_queued_calls,
+)
 from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
 from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
@@ -1097,6 +1114,28 @@ CRON_JOBS = [
         walk=bounded("one scan function over settled calls, capped per batch"),
         hour={VOICE_CALL_PRUNE_HOUR},
         minute={VOICE_CALL_PRUNE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Plivo's live calls, queued dials and yesterday's call records against ours: an orphan call
+    # holds one of the account's calls at once and is charged; a late queued dial can ring
+    # outside the calling window or a person on the do-not-call list.
+    _cron(
+        traced_job(sweep_plivo_live_calls),
+        walk=bounded("one vendor listing, then a read per live call no open call of ours names"),
+        minute=PLIVO_LIVE_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(sweep_plivo_queued_calls),
+        walk=bounded("one vendor listing, usually empty, then a read per queued dial"),
+        second={PLIVO_QUEUED_SWEEP_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(reconcile_plivo_calls),
+        walk=bounded("one scan function over a day's calls, then vendor pages under a budget"),
+        hour=set(PLIVO_RECONCILE_HOURS),
+        minute={PLIVO_RECONCILE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE COPILOT'S SEMANTIC DISTILLATION (migration d4a9c17e6b02). Daily at 03:25 IST
