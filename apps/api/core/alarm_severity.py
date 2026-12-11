@@ -335,6 +335,13 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_recorded_but_not_held": "page",
     # Clients' numbers on a carrier whose keys were removed: their dials fail until restored.
     "carrier_numbers_without_credentials": "page",
+    # Callers' voices sit at Plivo behind links that are public unless HTTP Auth is on.
+    "plivo_recordings_found": "page",
+    # A check on an attested figure, never a cost: nothing is metered from Plivo's list.
+    "plivo_price_drift": "attention",
+    "plivo_price_not_compared": "attention",
+    # Landline checking stopped by itself; campaigns still dial, without the count.
+    "plivo_lookup_stood_down": "attention",
     # Money, but a CATALOGUE gap rather than a movement: the recurring cost is unpriced
     # until somebody fills it in, and no client is debited wrongly in the meantime.
     "number_rental_price_missing": "attention",

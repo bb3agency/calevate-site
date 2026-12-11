@@ -279,3 +279,54 @@ describe("an engine's own settings on the configuration screen", () => {
     expect(elsewhere.unused.map((f) => f.key)).toEqual(["bolna_trial_line_answers"]);
   });
 });
+
+describe("Plivo's list price beside the recorded figures", () => {
+  const carrierRow = row({ engine: "pipecat", rate_key: "carrier" });
+  const rent: CostAttestation = {
+    subject: "carrier_number_month",
+    label: "Phone carrier number rent, per month",
+    unit: "inr_per_month",
+    value: null,
+    effective_from: null,
+    attested_at: null,
+    source_note: null,
+  };
+  const reading = {
+    inbound_per_min: "0.0085",
+    outbound_per_min: "0.0075",
+    number_month: "1.00",
+    currency: null,
+    currency_from: null,
+    read_at: "2026-12-11T01:17:00Z",
+  };
+
+  it("shows Plivo's figures as stated, saying when the currency is not known", async () => {
+    renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
+      [ENGINE_MINUTE_PRICES_PATH]: {
+        prices: [carrierRow],
+        costs: [rent],
+        carrier_list_price: reading,
+        engine_in_use: "pipecat",
+        parts_read_on: "2026-12-02",
+        as_of: "2026-12-11T06:30:00Z",
+      },
+    });
+    expect(await screen.findByText(/0\.0075 a minute out, 0\.0085 a minute in \(currency not known\)/)).toBeTruthy();
+    expect(screen.getByText(/Plivo's list price: 1\.00 a month \(currency not known\)/)).toBeTruthy();
+  });
+
+  it("names the currency once it is known, and shows nothing before a reading", async () => {
+    renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
+      [ENGINE_MINUTE_PRICES_PATH]: {
+        prices: [carrierRow],
+        costs: [rent],
+        carrier_list_price: { ...reading, currency: "INR", number_month: null },
+        engine_in_use: "pipecat",
+        parts_read_on: "2026-12-02",
+        as_of: "2026-12-11T06:30:00Z",
+      },
+    });
+    expect(await screen.findByText(/a minute in \(INR\)/)).toBeTruthy();
+    expect(screen.queryByText(/a month \(INR\)/)).toBeNull();
+  });
+});

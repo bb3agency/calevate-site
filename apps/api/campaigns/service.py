@@ -77,6 +77,7 @@ from apps.api.billing.platform_fee import (
     platform_fee_paused,
 )
 from apps.api.campaigns import engine_agent as campaign_engine_agent
+from apps.api.campaigns import line_types
 from apps.api.campaigns.business_window import day_open, effective_hours_sql, validated_days
 from apps.api.campaigns.models import (
     CAMPAIGN_STATUSES,
@@ -1288,6 +1289,8 @@ async def add_contacts(
         ).all()
         added = sum(1 for row in written if row[0])
         duplicate += len(batch) - added
+    if added:
+        await line_types.queue_lookup(session, tenant_id=tenant_id, campaign_id=campaign_id)
     return {"added": added, "malformed": malformed, "duplicate": duplicate, "foreign": foreign}
 
 

@@ -328,6 +328,11 @@ from apps.workers.pipeline import (
     reconcile_outstanding_calls,
     run_post_call_pipeline,
 )
+from apps.workers.plivo_reads import (
+    check_carrier_prices,
+    look_up_campaign_lines,
+    sweep_carrier_recordings,
+)
 from apps.workers.profile_wording import write_profile_wording
 from apps.workers.push_alerts import send_push, sweep_phone_alerts
 from apps.workers.qa_sampling import draw_qa_samples
@@ -509,6 +514,8 @@ FUNCTIONS: list[Any] = [
         # A campaign's or line's changed "What it notes" put on its calls after a change
         # that committed with no route to do it (`campaigns/notes_live.queue_put_live`).
         put_job_notes_live,
+        # A campaign upload's landline check, from the outbox (`campaigns/line_types`).
+        look_up_campaign_lines,
         # The teach box (founder decision 9) and saved test cases made from real calls
         # (founder decision 11), both from the outbox (`apps/api/teach/`).
         run_kb_teaching,
@@ -987,6 +994,23 @@ CRON_JOBS = [
         traced_job(read_voice_loop),
         walk=bounded("one existence check and one HTTP reading, taken twice when it is down"),
         second=VOICE_LOOP_READ_SECONDS,
+    ),
+    # Reads of our Plivo account (`workers/plivo_reads`): a recording Plivo holds is a caller's
+    # voice behind a public link, and its published prices check the attested ones. Daily,
+    # because neither changes faster and each read is one or a few requests.
+    _cron(
+        traced_job(sweep_carrier_recordings),
+        walk=bounded("at most MOST_PAGES pages of one Plivo listing"),
+        hour={6},
+        minute={41},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(check_carrier_prices),
+        walk=bounded("one Plivo read, one Redis write and two attestation reads"),
+        hour={6},
+        minute={47},
+        max_tries=WORKER_MAX_TRIES,
     ),
     # Plivo's signing token for voice-runtime, which checks every Plivo request with it.
     _cron(

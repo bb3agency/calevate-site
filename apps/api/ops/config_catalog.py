@@ -429,6 +429,38 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "A call nobody picks up by then is marked as not answered.",
         _OWN_LOOP,
     ),
+    "plivo_lookup_on": _m(
+        "voice-engine",
+        "own-loop",
+        "Check which campaign numbers are landlines",
+        "Asks Plivo once about each uploaded campaign number. Plivo charges per number.",
+        _OWN_LOOP,
+        details="Try one Indian number in Plivo's console first: whether Plivo answers for "
+        "Indian numbers on our account is not known. If Plivo refuses, checking stops by "
+        "itself and an alarm says so; switch this off and on again to start once more.",
+    ),
+    "plivo_lookup_keep_days": _m(
+        "voice-engine",
+        "own-loop",
+        "Days a checked number is remembered",
+        "A number on several lists within this time is checked, and charged, once.",
+        _OWN_LOOP,
+    ),
+    "plivo_price_list_currency": _m(
+        "voice-engine",
+        "own-loop",
+        "Currency of Plivo's price list for our account",
+        "Read it off Plivo's console. Until set, Plivo's prices are shown, not compared.",
+        _OWN_LOOP,
+    ),
+    "plivo_price_drift_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "How far Plivo's price may move before an alarm",
+        "Compared each day with the call rate and number rent you recorded, in percent of "
+        "your figure.",
+        _OWN_LOOP,
+    ),
     "hand_over_ring_seconds": _m(
         "voice-engine",
         "own-loop",
@@ -2354,6 +2386,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
+    "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),
+    "plivo_price_list_currency": ControlHint(
+        options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
+    ),
+    "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
     "own_loop_opening_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."

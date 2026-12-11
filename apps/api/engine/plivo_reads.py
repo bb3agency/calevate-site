@@ -1,0 +1,292 @@
+"""Reads of our Plivo account that no call depends on: recordings Plivo holds, its published
+India prices, and what kind of line a number is.
+
+Each answer leaves this module as our own dataclass, never as Plivo's payload (hard rule 2).
+
+* Recordings (https://www.plivo.com/docs/voice/api/recordings, read 11 Dec 2026). We never ask
+  Plivo to record: our loop records into our own store. Plivo's recording URLs are public
+  unless "HTTP Auth on recordings" is switched on in its Voice Settings, so any recording on the
+  account is a copy of a caller's voice we did not mean to leave there. Nothing here returns a
+  recording's URL or its numbers.
+* Pricing (https://www.plivo.com/docs/account/api/pricing, read 11 Dec 2026). The documented
+  answer carries no currency field and its only example is in dollars, so the currency of an
+  India account's answer is UNKNOWN. A figure read here is a check on what an operator
+  attested and never reaches a cost (hard rule 7).
+* Lookup (https://www.plivo.com/docs/lookup/overview, read 11 Dec 2026): `GET
+  https://lookup.plivo.com/v1/Number/{e164}?type=carrier`, USD 0.004 a request, with
+  `carrier.type` one of `fixed`, `mobile`, `voip`, `toll-free`, `unknown`. Whether it answers
+  for +91 numbers on an India account is UNKNOWN.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from functools import cache
+from typing import Any, Final, Literal, get_args
+from urllib.parse import quote
+
+import httpx
+
+from apps.api.core.settings import get_settings
+from apps.api.engine.carriers import PlivoCarrier, carrier
+from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+
+#: Plivo answers at most 20 rows a page ("limit ... Max: 20").
+PAGE: Final = 20
+#: "add_time allows searching within a 30-day window. Exceeding 30 days returns a 400 error."
+#: One day inside it, so a slow clock on either side cannot cross the edge.
+RECORDING_WINDOW_DAYS: Final = 29
+#: Pages one sweep reads. The alarm needs the total, which the first page states; the ids are
+#: for the operator, and 200 of them is more than anyone deletes by hand.
+MOST_PAGES: Final = 10
+
+LineType = Literal["fixed", "mobile", "voip", "toll-free", "unknown"]
+LINE_TYPES: Final[tuple[str, ...]] = get_args(LineType)
+
+
+@dataclass(frozen=True, slots=True)
+class CarrierRecording:
+    """One recording Plivo holds, without its URL or numbers."""
+
+    recording_id: str
+    call_id: str | None
+    added_at: datetime | None
+    duration_s: int | None
+    file_format: str | None
+    kind: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RecordingList:
+    recordings: tuple[CarrierRecording, ...]
+    #: Plivo's own count of every recording in the window, which may exceed the rows read.
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class PriceList:
+    """Plivo's published India voice and number prices, as it states them."""
+
+    inbound_per_min: Decimal | None
+    outbound_per_min: Decimal | None
+    number_month: Decimal | None
+    #: The currency the answer names, or None: the documented answer names none.
+    currency: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class LineLookup:
+    line_type: LineType
+
+
+def _plivo() -> PlivoCarrier:
+    held = carrier("plivo")
+    assert isinstance(held, PlivoCarrier)
+    return held
+
+
+def _instant(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return parsed.astimezone(UTC) if parsed.tzinfo else None
+
+
+def _decimal(value: object) -> Decimal | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        figure = Decimal(str(value).strip())
+    except InvalidOperation:
+        return None
+    return figure if figure.is_finite() else None
+
+
+def _text(value: object) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _recording(row: dict[str, Any]) -> CarrierRecording | None:
+    recording_id = _text(row.get("recording_id"))
+    if recording_id is None:
+        return None
+    ms = _decimal(row.get("recording_duration_ms"))
+    return CarrierRecording(
+        recording_id=recording_id,
+        call_id=_text(row.get("call_uuid")),
+        added_at=_instant(row.get("add_time")),
+        duration_s=None if ms is None else int(ms / 1000),
+        file_format=_text(row.get("recording_format")),
+        kind=_text(row.get("recording_type")),
+    )
+
+
+async def list_recordings(*, now: datetime, client: PlivoCarrier | None = None) -> RecordingList:
+    """Every recording Plivo added in the last `RECORDING_WINDOW_DAYS`, up to `MOST_PAGES`."""
+    plivo = client or _plivo()
+    since = datetime.fromtimestamp(now.timestamp() - RECORDING_WINDOW_DAYS * 86400, UTC)
+    found: list[CarrierRecording] = []
+    total = 0
+    for page in range(MOST_PAGES):
+        answered = await plivo.request(
+            "GET",
+            "/Recording/",
+            route="/Recording/",
+            # "All timestamps must be in UTC."
+            params={
+                "add_time__gte": since.strftime("%Y-%m-%d %H:%M"),
+                "limit": PAGE,
+                "offset": page * PAGE,
+            },
+        )
+        rows = [row for row in answered.get("objects") or () if isinstance(row, dict)]
+        meta = answered.get("meta") if isinstance(answered.get("meta"), dict) else {}
+        stated = meta.get("total_count")
+        total = max(total, stated if isinstance(stated, int) else 0)
+        found.extend(r for row in rows if (r := _recording(row)) is not None)
+        if len(rows) < PAGE:
+            break
+    return RecordingList(recordings=tuple(found), total=max(total, len(found)))
+
+
+def _safe_id(recording_id: str) -> str:
+    safe = quote(recording_id.strip(), safe="")
+    if not safe:
+        # An empty id would address the collection, not one recording.
+        raise ValueError("a recording is named by its id")
+    return safe
+
+
+async def get_recording(
+    recording_id: str, *, client: PlivoCarrier | None = None
+) -> CarrierRecording | None:
+    """One recording, or None when Plivo holds none by that id."""
+    answered = await (client or _plivo()).request(
+        "GET",
+        f"/Recording/{_safe_id(recording_id)}/",
+        route="/Recording/{id}/",
+        absent_is_success=True,
+    )
+    return _recording(answered)
+
+
+async def delete_recording(recording_id: str, *, client: PlivoCarrier | None = None) -> bool:
+    """Delete one recording for good; False when Plivo already held none by that id."""
+    try:
+        await (client or _plivo()).request(
+            "DELETE", f"/Recording/{_safe_id(recording_id)}/", route="/Recording/{id}/"
+        )
+    except EngineRejectedError as exc:
+        if exc.object_absent:
+            return False
+        raise
+    return True
+
+
+def _rate(block: object, *path: str) -> Decimal | None:
+    for name in path:
+        if not isinstance(block, dict):
+            return None
+        block = block.get(name)
+    return _decimal(block)
+
+
+async def india_price_list(*, client: PlivoCarrier | None = None) -> PriceList:
+    """Plivo's published local voice rates and local number rent for India."""
+    answered = await (client or _plivo()).request(
+        "GET",
+        "/Pricing/",
+        route="/Pricing/",
+        params={"country_iso": "IN"},
+        parse_float=Decimal,
+    )
+    voice = answered.get("voice")
+    currency = _text(answered.get("currency"))
+    return PriceList(
+        inbound_per_min=_rate(voice, "inbound", "local", "rate"),
+        outbound_per_min=_rate(voice, "outbound", "local", "rate"),
+        number_month=_rate(answered.get("phone_numbers"), "local", "rate"),
+        currency=None if currency is None else currency.upper(),
+    )
+
+
+class LookupRefusedError(Exception):
+    """Lookup answered, and the answer says it will not serve this number or this account."""
+
+
+class PlivoLookup:
+    """The Lookup host, which is not under `/v1/Account/{auth_id}` like every other route."""
+
+    _BASE: Final = "https://lookup.plivo.com"
+
+    def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        self._given = client
+        self._client: httpx.AsyncClient | None = client
+        self._auth: tuple[str, str] | None = None
+
+    def ready(self) -> bool:
+        return _plivo().ready()
+
+    def _http(self) -> httpx.AsyncClient:
+        if self._given is not None:
+            return self._given
+        cfg = get_settings()
+        auth = (cfg.plivo_auth_id or "", cfg.plivo_auth_token or "")
+        if self._client is None or self._auth != auth:
+            self._client = httpx.AsyncClient(
+                base_url=self._BASE, auth=auth, timeout=REQUEST_TIMEOUT_S
+            )
+            self._auth = auth
+        return self._client
+
+    async def line_type(self, e164: str) -> LineLookup:
+        """What kind of line `e164` is. Raises `LookupRefusedError` on a refusal or on an answer
+        that names no line type; a timeout or a server error raises as the ladder raises it."""
+        if not self.ready():
+            raise LookupRefusedError("no Plivo keys saved")
+        try:
+            answered = await vendor_request(
+                self._http(),
+                "GET",
+                f"/v1/Number/{quote(e164, safe='+')}",
+                engine="pipecat",
+                route="plivo:lookup/v1/Number/{number}",
+                params={"type": "carrier"},
+            )
+        except EngineRejectedError as exc:
+            raise LookupRefusedError(f"status {exc.vendor_status}") from exc
+        stated = answered.get("carrier")
+        kind = stated.get("type") if isinstance(stated, dict) else None
+        if kind not in LINE_TYPES:
+            raise LookupRefusedError("the answer named no line type")
+        return LineLookup(line_type=kind)
+
+
+@cache
+def lookup() -> PlivoLookup:
+    return PlivoLookup()
+
+
+__all__ = [
+    "LINE_TYPES",
+    "MOST_PAGES",
+    "PAGE",
+    "RECORDING_WINDOW_DAYS",
+    "CarrierRecording",
+    "LineLookup",
+    "LineType",
+    "LookupRefusedError",
+    "PlivoLookup",
+    "PriceList",
+    "RecordingList",
+    "delete_recording",
+    "get_recording",
+    "india_price_list",
+    "list_recordings",
+    "lookup",
+]
