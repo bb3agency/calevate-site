@@ -88,6 +88,7 @@ from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
 from apps.api.reliability import held_callers
 from apps.api.reliability.call_claims import CallClaim, read_claim
+from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_untaken
 
@@ -227,7 +228,7 @@ async def _note_refusal(refused: _RefusedError) -> None:
         )
 
 
-def _carrier_signed(request: OpenSession) -> bool:
+async def _carrier_signed(request: OpenSession) -> bool:
     """Did Plivo open this stream? Asked only where the loop could see Plivo's own request
     (`OpenSession.carrier_signature`), and there it is required: our claim says which call the
     address is for, this says the phone company is the one who used it. The address Plivo signs is
@@ -236,26 +237,29 @@ def _carrier_signed(request: OpenSession) -> bool:
     if signed is None or request.carrier != "plivo":
         return True
     cfg = get_settings()
-    if not cfg.plivo_auth_token or not cfg.voice_worker_stream_url:
+    if not cfg.voice_worker_stream_url:
         return False
+    # The token a rotation just replaced is accepted for `carrier_signing.RETIRED_S`, as on
+    # voice-runtime's HTTP routes: Plivo signs with each while both are active, so a stream
+    # opened in that hour must not be refused for the older one.
+    tokens = {cfg.plivo_auth_token} if cfg.plivo_auth_token else set()
+    try:
+        tokens.update(await plivo_tokens())
+    except ProblemError as exc:
+        log.warning("carrier_signing_unread", extra={"error": exc.code})
     url = f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/plivo"
     url += f"?{signed.query}" if signed.query else ""
     # V3 is made with the token of the account the call belongs to, Ma-V3 with the main
     # account's; ours is the main account, which holds every number.
     return any(
-        signed_by(
-            cfg.plivo_auth_token,
-            method="GET",
-            url=url,
-            nonce=signed.nonce,
-            presented=presented,
-        )
+        signed_by(token, method="GET", url=url, nonce=signed.nonce, presented=presented)
+        for token in tokens
         for presented in (signed.signature, signed.main_signature)
     )
 
 
 async def _open(request: OpenSession) -> VoiceSession:
-    if not _carrier_signed(request):
+    if not await _carrier_signed(request):
         raise _RefusedError("carrier_unsigned")
     claim = await _claim(request)
     if claim.engine_call_id:

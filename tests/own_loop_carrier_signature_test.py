@@ -4,11 +4,15 @@ stream that passes it is refused here for its unsigned claim instead."""
 
 from __future__ import annotations
 
+import time
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
 from apps.api.core.alerting import alert_scope
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import placed_claim, stream_address
 from apps.api.worker import voice_service as service
 from calevate_shared.plivo_signature import signature
@@ -23,9 +27,14 @@ PAST_THE_GATE = "claim_not_ours"
 
 
 @pytest.fixture(autouse=True)
-def _loop_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+async def _loop_settings(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     for name, value in LOOP_SETTINGS.items():
         monkeypatch.setattr(get_settings(), name, value)
+    await get_redis().delete(carrier_signing.KEY)
+    carrier_signing.forget()
+    yield
+    await get_redis().delete(carrier_signing.KEY)
+    carrier_signing.forget()
 
 
 def _address() -> str:
@@ -98,6 +107,24 @@ async def test_without_our_plivo_token_nothing_signed_is_taken(
     signed = _sent()
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "")
     assert await _refused_for(signed) == "carrier_unsigned"
+
+
+async def test_a_stream_signed_with_the_token_just_replaced_is_taken_for_an_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Plivo signs with both tokens while both are active; voice-runtime's routes accept the
+    replaced one for `RETIRED_S`, and the stream must too or calls placed in that hour fail."""
+    replaced = _sent()
+    await carrier_signing.keep_plivo_token(TOKEN)
+    await carrier_signing.keep_plivo_token("the-new-token")
+    carrier_signing.forget()
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", "the-new-token")
+    assert await _refused_for(replaced) == PAST_THE_GATE
+
+    later = time.time() + carrier_signing.RETIRED_S + 1
+    monkeypatch.setattr(carrier_signing.time, "time", lambda: later)
+    carrier_signing.forget()
+    assert await _refused_for(replaced) == "carrier_unsigned"
 
 
 async def test_a_loop_that_cannot_see_plivos_request_is_judged_by_our_claim_alone() -> None:

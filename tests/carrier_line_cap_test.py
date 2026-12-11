@@ -3,7 +3,6 @@
 The account's lines, inbound and outbound together, less a reserve kept for callers, are
 what outbound dials may hold. These tests pin the pool arithmetic (three lines leave two
 for outbound) and the refusal a dial gets when the vendor itself says the lines are full.
-The engine-ceiling count is in `tests/thinnest_call_lifecycle_test.py`.
 
 Run: uv run python -m pytest -q tests/carrier_line_cap_test.py
 """

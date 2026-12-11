@@ -582,7 +582,7 @@ class Settings(BaseSettings):
         default=None, max_length=255, pattern=r"^wss://[^\s?]+$"
     )
     #: Pipecat Cloud's name for our deployed loop (`<agent>.<organization>`), sent as
-    #: `_pipecatCloudServiceHost` so the gateway starts it. Empty on our own server.
+    #: `serviceHost` on the stream address so the gateway starts it. Empty on our own server.
     voice_worker_service_host: str = Field(
         default="", max_length=128, pattern=r"^([a-z0-9-]+\.[a-z0-9-]+)?$"
     )
