@@ -24,7 +24,11 @@ request.
    section) with such a copy of the certificate. The clients' follow.
 5. Nothing is set by hand for answering: we make one application in the account, point it at our answer
    address and attach each number to it. If somebody deletes or edits it, it is put right the next time a
-   number is attached.
+   number is attached. The application also carries a **fallback answer address**: when our answer
+   address errors or is too slow, Plivo asks it, and the caller is put through to their business's phone
+   where one is set, or hears the "trouble" line (Ops > Call lines, English) and is hung up on. Every use
+   pages `voice_answer_fallback_used`. An application made before the fallback existed gets it the next
+   time a number is rented or attached; to give it at once, attach any number again.
 6. **Plivo signs every request it sends us**, with the Auth Token (plivo.com/docs/voice/concepts/
    signature-validation, read 10 Dec 2026). voice-runtime refuses a Plivo request without that signature
    as well as one without our key. The workers hand it the token from step 3 within a minute
@@ -32,7 +36,12 @@ request.
    `carrier_signing_unavailable` pages. The signature covers the address exactly as Plivo was given it, so
    **Webhook base URL** (`WEBHOOK_BASE_URL`) must be the scheme and host Plivo calls,
    and nginx must pass the path and query through unchanged.
-7. **Changing the Auth Token.** Make the new token at Plivo, put it in as `plivo_auth_token` and save, wait
+7. **What Plivo tells us besides calls.** Each call's audio stream reports to `/plivo/stream-status`: a
+   stream that never reached our call service, or broke, raises `voice_stream_failed` (the caller is
+   handed on regardless). A client's business application filed from New numbers carries
+   `/plivo/papers` as its callback: when Plivo says its status changed, that client's application is
+   read at once rather than at the next quarter hour. Neither needs setting by hand.
+8. **Changing the Auth Token.** Make the new token at Plivo, put it in as `plivo_auth_token` and save, wait
    two minutes, then delete the old token at Plivo. While both are active Plivo signs with each, and the old
    one is still accepted here for an hour after it is replaced, so no call is refused on the way.
 
@@ -71,7 +80,7 @@ one thing to press. Nothing is sent to a client or a phone company without a pre
    send a certificate, confirm the number, or send its callers to it. *Write to all* takes only the clients
    on the screen that were not told yet.
 2. **Send its documents.** The drawer shows exactly what leaves and to whom. It asks for your code.
-3. Its answer is read every 15 minutes, and once a day after that: an accepted application can be suspended
+3. Its answer is read every 15 minutes (on Plivo also as soon as Plivo says it changed), and once a day after that: an accepted application can be suspended
    later, and its number is then refused every call (`number_application_turned_down`). **Check now** asks at
    once.
 4. **Get its number.** Bought or given on the client's Numbers page, always under its own application. Buying

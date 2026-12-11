@@ -160,6 +160,9 @@ class PlivoAccount:
             if not data.get(field):
                 return self._error(400, f"{field} is required.")
         assert data["end_user"]["type"] == "business" and len(data["alias"]) <= 99
+        callback = data.get("callback_url")
+        if callback is not None and not str(callback).startswith("https://"):
+            return self._error(400, "callback_url must be an HTTPS URL.")
         ref = str(uuid.uuid4())
         self.applications[ref] = {
             "compliance_id": ref,
@@ -170,6 +173,7 @@ class PlivoAccount:
             "number_type": data["number_type"],
             "user_type": "business",
             "name": data["end_user"]["name"],
+            "callback_url": callback,
         }
         if self.lose_next_answer:
             self.lose_next_answer = False
@@ -194,6 +198,7 @@ class PlivoAccount:
         if isinstance(checked, httpx.Response):
             return checked
         assert "type" not in checked[0]["end_user"], "end_user.type cannot be changed"
+        assert "callback_url" not in checked[0], "a correction keeps the application's callback"
         row |= {"status": "submitted", "rejection_reason": None}
         return httpx.Response(200, json={"message": "resubmitted", "compliance": row})
 

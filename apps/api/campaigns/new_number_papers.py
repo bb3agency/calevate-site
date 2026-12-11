@@ -11,6 +11,7 @@ finishes that filing and never makes a second.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -64,6 +65,17 @@ def _marker(tenant_id: UUID, attempt: int) -> str:
     """What an application is filed under, so one of ours is found again by it. Our own id, and
     nothing about the business."""
     return f"calevate-{tenant_id}-{attempt}"
+
+
+_MARKER: Final = re.compile(
+    r"^calevate-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$"
+)
+
+
+def marked_tenant(marker: str) -> UUID | None:
+    """The client an application filed under `marker` is for, or None for one not of ours."""
+    found = _MARKER.match(marker)
+    return UUID(found.group(1)) if found else None
 
 
 async def _papers(tenant_id: UUID) -> BusinessPapers:
@@ -485,6 +497,7 @@ __all__ = [
     "SENDABLE",
     "application_for",
     "check_papers",
+    "marked_tenant",
     "owner_name",
     "put_in_own_name",
     "record_by_hand",
