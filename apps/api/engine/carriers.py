@@ -593,9 +593,9 @@ class PlivoCarrier:
             route="/Call/{id}/",
             json={"legs": "aleg", "aleg_url": address, "aleg_method": "POST"},
         )
-        await self._stop_streams(safe)
+        await self.stop_streams(safe)
 
-    async def _stop_streams(self, safe_call_id: str) -> None:
+    async def stop_streams(self, safe_call_id: str) -> None:
         """Close the call's stream once the caller has been moved. The order is Plivo's: "trigger
         the transfer first, then send" the stream DELETE, because "stopping the stream first lets
         the leg continue to the end of the XML document it is already running", which here is our

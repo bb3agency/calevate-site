@@ -175,7 +175,8 @@ async def test_okay_while_it_looks_does_not_call_the_tool_off(stand: Stand) -> N
 
 async def test_puts_the_caller_through(stand: Stand) -> None:
     key, call = stand.call(
-        Reply(calls=[("transfer_call_to_team", {})]), words=("a person please", "okay thank you")
+        Reply(calls=[("transfer_call_to_team", {"reason": "Wants to move an order to Friday."})]),
+        words=("a person please", "okay thank you"),
     )
     call.session["hand_over"] = {
         "trigger": "When they ask for a person.",
@@ -189,6 +190,8 @@ async def test_puts_the_caller_through(stand: Stand) -> None:
     phone.say(0.8)
     await phone.until_agent_stops(quiet_s=0.8)
     assert call.handed_over == 1
+    # What the person on a warm hand-over hears the caller wants.
+    assert call.hand_over_asks == [{"reason": "Wants to move an order to Friday."}]
     # The carrier takes the call off the stream.
     await phone.hang_up()
     report = await report_of(call)

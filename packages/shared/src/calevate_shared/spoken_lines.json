@@ -18,6 +18,22 @@
         "hi-IN": "Theek hai, main aapko hamari team se jod raha hoon. Kripya thoda intezaar karein."
       }
     },
+    "whisper": {
+      "use": "What the person a caller is put through to hears before they take a warm hand-over, spoken by the phone company's own English voice (it has no Indian-language voice). {about} is whisper.caller and the agent's reason, {key} the key that takes the call.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en-IN": "Your phone assistant is putting a caller through to you. {about}Press {key} to take the call."
+      }
+    },
+    "whisper.caller": {
+      "use": "The caller's name in the warm hand-over whisper, when our records know it.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en-IN": "The caller is {name}. "
+      }
+    },
     "still_there": {
       "said_when": "The caller has gone quiet while following along on a screen.",
       "founder_wrote": ["te-IN"],

@@ -594,6 +594,23 @@ class Settings(BaseSettings):
     #: long the person a caller is put through to is rung before the caller comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
     hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
+    #: The businesses whose callers are put through warm on Plivo (`engine/plivo_mpc`): the
+    #: person hears who is calling and why, and takes the call with a key, before the caller is
+    #: joined. Comma-separated account ids; empty means every hand-over is the plain transfer.
+    #: A string for `retrieval_shadow_tenant_ids`' reason; a malformed id is dropped.
+    warm_hand_over_tenant_ids: str | None = Field(default=None, max_length=2000)
+    #: The key the person presses to take a warm hand-over.
+    warm_hand_over_accept_key: Literal[
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#"
+    ] = "1"
+    #: How long past the ringing a warm hand-over waits for the person to hear who is calling
+    #: and press the key, before the caller goes back to the agent.
+    warm_hand_over_accept_seconds: int = Field(default=30, ge=10, le=90)
+    #: An mp3 or wav address the caller hears while the person is rung on a warm hand-over.
+    #: Empty: silence. It must be reachable by the phone company.
+    warm_hand_over_hold_music_url: str | None = Field(
+        default=None, max_length=500, pattern=r"^https://\S+$"
+    )
     #: An opening held for the other person's hello starts after this much silence, where the
     #: client set no wait of their own.
     own_loop_opening_wait_ms: int = Field(default=4000, ge=500, le=10_000, multiple_of=100)
@@ -2170,9 +2187,10 @@ class Settings(BaseSettings):
     payment_provider: str | None = Field(default=None, max_length=64)
     # WHICH carrier a client's own connection is held with (Model B). Config rather than an
     # inference from a credential, for the same reason `payment_provider` is: a key is not
-    # a statement that the capability exists. NO ADAPTER EXISTS FOR ANY VALUE — `apps/api/campaigns/
-    # provisioning.py` owns the one selector and `PROVISIONING_IMPLEMENTED` is False —
-    # so this setting currently decides only WHICH refusal an operator sees. A name
+    # a statement that the capability exists. No adapter reaches a CLIENT'S own carrier account
+    # for any value (`apps/api/campaigns/provisioning.py` owns the one selector; our own carrier
+    # accounts are `engine/carriers`), so this setting decides only WHICH refusal an operator
+    # sees. A name
     # outside {exotel, plivo} resolves to `provider_not_implemented` rather than
     # looking configured; that module's comment carries the evidence for each name,
     # including why `twilio` is deliberately not one of them.

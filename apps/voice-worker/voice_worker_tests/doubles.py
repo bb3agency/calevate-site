@@ -80,6 +80,8 @@ class CallWorld:
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
     hand_over_wait_s: float = 0.0
+    #: What each hand-over asked for.
+    hand_over_asks: list[dict[str, Any]] = field(default_factory=list)
     #: The carrier moves the caller only once our loop has left.
     hand_over_closes: bool = False
     #: Failures, each consumed as it happens.
@@ -177,9 +179,10 @@ def build(world: World) -> FastAPI:
         return JSONResponse({"status": "recorded"})
 
     @app.post("/v1/worker/voice/{ref}/hand-over")
-    async def hand_over(ref: str) -> Response:
+    async def hand_over(ref: str, request: Request) -> Response:
         call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
         call.handed_over += 1
+        call.hand_over_asks.append(await request.json())
         await asyncio.sleep(call.hand_over_wait_s)
         connecting = call.hand_over_status == 200
         answer = {

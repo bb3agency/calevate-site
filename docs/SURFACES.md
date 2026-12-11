@@ -182,8 +182,9 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   proprietor with no corporate veil (playbook `:249`, stop-list items 1 and 10), so a
   verified account is refused with `number_provisioning_not_configured`, whose remediation
   names the three carriers and asks for the number plus revocable API credentials.
-  `campaigns.provisioning.PROVISIONING_IMPLEMENTED = False` is the greppable constant and
-  flipping it is adopting Model A, not writing an adapter. An operator RECORDS the number
+  That is the client-owned connection; since D-1097 our own loop also rents numbers on our
+  carrier accounts (`campaigns.provisioning.PROVISIONING_IMPLEMENTED = True`, `engine/carriers`).
+  An operator RECORDS the number
   the client bought with `POST /v1/admin/tenants/{tenant_id}/numbers`. Binding a recorded
   number to an agent happens on the engine (`campaigns/engine_numbers.py`,
   `docs/ENGINE-PARITY.md`). **No identity

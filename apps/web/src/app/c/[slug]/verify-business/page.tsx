@@ -34,8 +34,8 @@ import { TRIAL_LOCK_COPY, TrialLockNotice } from "../TrialLockNotice";
  *
  * WHY THERE IS NO "BUY A NUMBER" CONTROL ON THIS PAGE: a number is bought on the
  * phone-number screen, in the business's own name once it is verified (D-693), naming no
- * provider (white label, founder 6 Oct 2026). No legacy self-serve provisioning adapter exists
- * either: `campaigns.provisioning.PROVISIONING_IMPLEMENTED = False`.
+ * provider (white label, founder 6 Oct 2026), and rented by our own carrier adapter, never from
+ * this page: `campaigns.provisioning.PROVISIONING_IMPLEMENTED = True`.
  *
  * That sentence is also load-bearing for a guard. `scripts/check_docs_drift.py` §5
  * compares prose that STATES a capability constant's value against the constant itself,

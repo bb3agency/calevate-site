@@ -119,23 +119,18 @@ NOT_AUTHORIZED_REASON: Final = "number_resale_not_authorized"
 #: KYC blockers on purpose — `assert_holder_verified_for_activation` argues it.
 NOT_ACTIVATED_RULE: Final = "number_not_activated"
 
-# **STILL FALSE, AND D-537 DID NOT FLIP IT — READ WHAT IT MEANS BEFORE ASSUMING IT SHOULD
-# HAVE.** This constant marks whether a CARRIER-DIRECT provisioning adapter exists: a client
-# of Exotel's or Plivo's own API, holding that carrier's auth id and auth token, asking a
-# telecom operator for a number. None exists, none is wanted, and D-537 did not write one —
-# the numbers this product now buys are bought THROUGH THE VOICE ENGINE, on the engine's own
-# carrier account, over `VoiceEngine.provision_number`. So "this repository holds no
-# telephony credential of any kind" stays true and stays load-bearing elsewhere
-# (`agents/handoff.py`'s note on why a whisper is unachievable): both of those rest on the
-# ABSENCE OF A CARRIER CREDENTIAL, which this names, and it is not affected by buying
-# through the engine.
+# Whether this repository holds a CARRIER-DIRECT number adapter: a client of a carrier's own API,
+# holding that carrier's auth id and token, renting numbers from it. True since our own call
+# loop (D-1097): `engine/carriers.PlivoCarrier.search`/`buy` and `ExotelCarrier` rent on our
+# carrier accounts, and `engine/number_papers` files the business's documents. It used to be
+# False and was cited as "this repository holds no telephony credential", which is why the
+# whisper was once called unachievable; holding the carrier account is also what makes the warm
+# hand-over possible (`engine/plivo_mpc`).
 #
-# It is therefore deliberately NOT consulted by `number_provisioning_capability()` any
-# more. Two questions, two answers: "can we call a carrier directly" (no, and no plans)
-# and "can this deployment supply a number at all" (the engine descriptor plus the written
-# authorisation, below). Folding them into one boolean is what made the second question
-# unaskable in the first place.
-PROVISIONING_IMPLEMENTED: Final = False
+# It is NOT consulted by `number_provisioning_capability()`. Two questions, two answers: "do we
+# call a carrier directly" (this) and "may this deployment supply a number now" (the engine
+# descriptor plus the written authorisation, below).
+PROVISIONING_IMPLEMENTED: Final = True
 
 #: The class of number this product buys, and the only one it may claim. 140 and 160 are
 #: Indian DLT classes taken against a registered Principal Entity; nothing read at source

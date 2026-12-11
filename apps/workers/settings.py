@@ -434,6 +434,7 @@ from apps.workers.voice_loop_watch import READ_SECONDS as VOICE_LOOP_READ_SECOND
 from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
 from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
 from apps.workers.wallet_alerts import notify_low_balance
+from apps.workers.warm_hand_over import settle_warm_hand_over
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
     notify_endpoint_paused,
@@ -639,6 +640,9 @@ FUNCTIONS: list[Any] = [
         # Plivo's own charge for one call, read from its call record after the call when the
         # hangup notice did not carry it (`workers/carrier_charges.on_call_over`).
         read_carrier_charge,
+        # A warm hand-over nobody joined, ended (`engine/plivo_mpc`): queued at its deadline by
+        # the api and when voice-runtime hears the person or the caller leave.
+        settle_warm_hand_over,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,

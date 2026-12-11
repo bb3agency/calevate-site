@@ -87,7 +87,7 @@ class TestWiring:
         assert facts["PROVIDER_CREATES_ORDERS"].value is True
         assert facts["PROVIDER_CREATES_ORDERS"].module == "apps/api/billing/payments.py"
         assert facts["LEAD_RETRIEVAL_IMPLEMENTED"].value is True
-        assert facts["PROVISIONING_IMPLEMENTED"].value is False
+        assert facts["PROVISIONING_IMPLEMENTED"].value is True
         assert facts["CLOUD_API_CONFIRMED_AGAINST_LIVE_WABA"].value is False
         assert facts["ENGINE_REPORTS_TTS_MODEL"].value is False
 
@@ -112,7 +112,7 @@ class TestWiring:
         assert (
             "apps/web/src/app/c/[slug]/verify-business/page.tsx",
             "PROVISIONING_IMPLEMENTED",
-            False,
+            True,
         ) in found
         assert len(found) >= 15
 
@@ -154,9 +154,11 @@ class TestDetection:
         symmetric, and a check that only caught understatement would leave the older
         failure mode resting entirely on human review."""
         failures = _findings(
-            ("docs/X.md", "Numbers self-serve: `PROVISIONING_IMPLEMENTED` is True.\n")
+            ("docs/X.md", "WhatsApp is live: `CLOUD_API_CONFIRMED_AGAINST_LIVE_WABA` is True.\n")
         )
-        assert any("states `PROVISIONING_IMPLEMENTED` is True" in f for f in failures), failures
+        assert any(
+            "states `CLOUD_API_CONFIRMED_AGAINST_LIVE_WABA` is True" in f for f in failures
+        ), failures
         assert any("defines it False" in f for f in failures), failures
 
     def test_catches_a_stale_value_in_a_module_docstring(self, tmp_path: Path) -> None:
@@ -177,7 +179,7 @@ class TestDetection:
             "X = 1\n"
             "# the selector lives one module over and\n"
             "# `PROVISIONING_IMPLEMENTED`\n"
-            "# is True\n"
+            "# is False\n"
         )
         module = _module(tmp_path, "apps/w.py", text)
         blocks = list(guard.prose_blocks(docs=[], roots=(module.parent,), web=tmp_path / "none"))
@@ -189,7 +191,7 @@ class TestDetection:
         quoting the constant. A screen that keeps explaining an absence after the thing
         exists is the same defect one layer out."""
         web = tmp_path / "src"
-        _module(web, "app/page.tsx", " * (`PROVISIONING_IMPLEMENTED = True`), so there is a form\n")
+        _module(web, "app/page.tsx", " * (`PROVISIONING_IMPLEMENTED = False`), so no form\n")
         blocks = list(guard.prose_blocks(docs=[], roots=(), web=web))
         failures = guard.capability_drift(claims=guard.value_claims(blocks))
         assert any("PROVISIONING_IMPLEMENTED" in f for f in failures), failures

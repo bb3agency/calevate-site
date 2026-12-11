@@ -54,6 +54,7 @@ from apps.api.agents.handoff import (
     HANDOFF_DEGRADED_SAY,
     handoff_spec,
     on_duty,
+    whisper_words,
 )
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.agents.service import (
@@ -70,9 +71,10 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.base import uuid7
 from apps.api.db.session import dialled_number_session, tenant_session
+from apps.api.engine import plivo_mpc
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
-from apps.api.engine.carriers import Carrier, carrier, plus
+from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, plus
 from apps.api.engine.own_stack import call_variables
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -91,6 +93,7 @@ from apps.api.reliability.call_claims import CallClaim, read_claim
 from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_untaken
+from apps.api.reliability.warm_hand_over import warm_for
 
 log = get_logger(__name__)
 
@@ -1108,9 +1111,10 @@ class _Asking:
     carrier_call_id: str
 
 
-async def hand_over(ref: str) -> HandOverAnswer:
+async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
     """Ring whoever is on duty and move the caller to them. The loop's audio ends when the phone
-    company takes the caller away, so its report follows with `handed_over`.
+    company takes the caller away, so its report follows with `handed_over`. `reason` is the
+    agent's sentence about what the caller wants, which a warm hand-over says to the person.
 
     The hand-over is written before the phone company is asked, so the report and the carrier's
     callbacks that follow it see it, and the row is not held while it is asked: they would wait
@@ -1130,13 +1134,29 @@ async def hand_over(ref: str) -> HandOverAnswer:
         return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
     facts = begun.row.facts()
     try:
-        await begun.line.hand_over(
-            begun.carrier_call_id,
-            ref=begun.row.ref,
-            to=begun.taker.destination_e164,
-            caller_id=facts.ours,
-            number=facts.transfers + 1,
-        )
+        if isinstance(begun.line, PlivoCarrier) and warm_for(tenant_id):
+            await plivo_mpc.put_through(
+                begun.line,
+                begun.carrier_call_id,
+                ref=begun.row.ref,
+                call_id=call_id,
+                to=begun.taker.destination_e164,
+                caller_id=facts.ours,
+                number=facts.transfers + 1,
+                whisper=whisper_words(
+                    name=facts.values.get("name", ""),
+                    reason=reason,
+                    accept_key=get_settings().warm_hand_over_accept_key,
+                ),
+            )
+        else:
+            await begun.line.hand_over(
+                begun.carrier_call_id,
+                ref=begun.row.ref,
+                to=begun.taker.destination_e164,
+                caller_id=facts.ours,
+                number=facts.transfers + 1,
+            )
     except ProblemError as exc:
         log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
         if not _refused(exc) and await _moved(begun.line, begun.carrier_call_id):
