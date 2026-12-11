@@ -342,6 +342,18 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "plivo_price_not_compared": "attention",
     # Landline checking stopped by itself; campaigns still dial, without the count.
     "plivo_lookup_stood_down": "attention",
+    # A phone company's complaint about a client's call (TRAI's UCC process): a statutory
+    # five-business-day proof window starts, and missing it blocks the client's calling.
+    "ucc_complaint_received": "page",
+    "ucc_complaint_unowned": "page",
+    "ucc_proof_rejected": "page",
+    "ucc_proof_due_soon": "page",
+    "ucc_proof_overdue": "page",
+    # Approaching the carrier's five-complainants-in-ten-days suspension of one client.
+    "ucc_complaints_piling_up": "page",
+    # One sweep stopped short, or one owner not mailed: the bell and the dashboard still hold it.
+    "ucc_sweep_truncated": "attention",
+    "ucc_owner_not_told": "attention",
     # Money, but a CATALOGUE gap rather than a movement: the recurring cost is unpriced
     # until somebody fills it in, and no client is debited wrongly in the meantime.
     "number_rental_price_missing": "attention",

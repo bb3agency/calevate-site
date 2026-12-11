@@ -69,6 +69,7 @@ import TenantMembersPage from "@/app/admin/tenants/[tenantId]/members/page";
 import HeldAccountsPage from "@/app/admin/holds/page";
 import AnnouncementsPage from "@/app/admin/announcements/page";
 import KycReviewsPage from "@/app/admin/kyc-reviews/page";
+import CallComplaintsPage from "@/app/admin/call-complaints/page";
 import CallingNumbersPage from "@/app/admin/calling-numbers/page";
 import NewNumbersPage from "@/app/admin/new-numbers/page";
 import NewClientPage from "@/app/admin/new/page";
@@ -3770,6 +3771,20 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/compliance/call-consent/policy": { outbound_requires_consent: false },
       "/v1/me": ME,
+      "/v1/call-complaints": [
+        {
+          id: "0192f0aa-5555-7000-8000-000000000001",
+          status: "open",
+          from_number: "+914049001234",
+          to_number: "+919876543210",
+          call_id: null,
+          call_date: "2026-12-01",
+          registered_at: "2026-12-10T08:00:00Z",
+          proof_due_at: "2026-12-16T18:30:00Z",
+          proof_sent_at: null,
+        },
+      ],
+      "/v1/help/contact": { available: true, phone: "+919999900000", hours: "9 to 6" },
       // A BARE ARRAY, which is what `GET /v1/dnc` actually returns
       // (`DncEntryOut[]`, schema.d.ts::list_entries_v1_dnc_get) and what `useDncList`
       // is typed for. This fixture used to wrap the rows in an `{items, total}`
@@ -4839,6 +4854,32 @@ const ADMIN_SCREENS: Screen[] = [
           submitted_at: "2026-02-01T06:00:00Z",
         },
       ],
+    },
+  },
+  {
+    // Proof owed, refused and closed, so every pill is swept.
+    file: "admin/call-complaints/page.tsx",
+    realm: "admin",
+    element: () => <CallComplaintsPage />,
+    routes: {
+      "/v1/admin/me": { ...ADMIN_ME, permissions: ["org:read", "admin:tenants"] },
+      "/v1/admin/call-complaints": ["open", "rejected", "accepted"].map((status, i) => ({
+        id: `c${i}`,
+        tenant_id: "t1",
+        tenant_name: "Sri Clinic",
+        tenant_slug: "sri-clinic",
+        reference_id: `PUCC-2026-99000005${i}`,
+        status,
+        from_number: "+914049001234",
+        to_number: "+919876543210",
+        call_id: null,
+        call_date: "2026-12-01",
+        category: "Received spam call",
+        rejection_reason: status === "rejected" ? "Logo missing" : null,
+        registered_at: "2026-12-10T08:00:00Z",
+        proof_due_at: "2026-12-16T18:30:00Z",
+        proof_sent_at: null,
+      })),
     },
   },
   {

@@ -497,6 +497,9 @@ export const STATIC_FAMILIES: Record<string, string> = {
   // never a write anybody announces; both reads poll, faster while it is down.
   "client/phone-service": "whether the phone service answers, polled by the calls-paused banner",
   "admin/ops/vendor-deletions": "an operator's own work list, re-read after each of its writes",
+  "admin/call-complaints":
+    "complaints the phone company forwards, written by a worker that announces nothing; re-read after a proof upload",
+  "call-complaints": "complaints about the business's calls, written by a worker that announces nothing",
   "admin/ops/engine-health": "the voice platform's health, polled by the operations screen",
   public: "the public status page, read by people with no session to stream to",
   "voice-preview": "a rendered audio sample; it is fetched once when asked for",

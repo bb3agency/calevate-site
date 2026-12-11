@@ -162,6 +162,20 @@ from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
 from apps.workers.campaign_improve import campaign_improve
 from apps.workers.campaign_script import draft_campaign_script, draft_line_script
 from apps.workers.campaign_whatsapp_follow_up import write_campaign_whatsapp_follow_up
+from apps.workers.carrier_complaints import (
+    DEADLINE_MINUTE as COMPLAINT_DEADLINE_MINUTE,
+)
+from apps.workers.carrier_complaints import (
+    SWEEP_HOUR as COMPLAINT_SWEEP_HOUR,
+)
+from apps.workers.carrier_complaints import (
+    SWEEP_MINUTE as COMPLAINT_SWEEP_MINUTE,
+)
+from apps.workers.carrier_complaints import (
+    check_complaint_deadlines,
+    settle_carrier_complaint,
+    sweep_carrier_complaints,
+)
 from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
 from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
@@ -595,6 +609,9 @@ FUNCTIONS: list[Any] = [
         # voice-runtime's carrier callbacks. Unregistered, every call nobody answered
         # would wait for the sweep.
         settle_carrier_event,
+        # A complaint the phone company forwarded, queued by voice-runtime's UCC callback.
+        # Unregistered, the complainant would stay callable until the daily sweep.
+        settle_carrier_complaint,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,
@@ -806,6 +823,9 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
     settle_carrier_event.__name__: 0,
+    # For `settle_carrier_event`'s reason: a run that gave up marks the inbox row failed, and
+    # the carrier's re-send must be allowed to run.
+    settle_carrier_complaint.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,
@@ -1019,6 +1039,20 @@ CRON_JOBS = [
         hour={6},
         minute={47},
         max_tries=WORKER_MAX_TRIES,
+    ),
+    # Complaints the phone company registered, read once a day in case a callback was lost; and
+    # every hour, the ones whose proof is nearly due (`workers/carrier_complaints`).
+    _cron(
+        traced_job(sweep_carrier_complaints),
+        walk=bounded("one paged carrier listing, then one tenant_session per complaint found"),
+        hour={COMPLAINT_SWEEP_HOUR},
+        minute={COMPLAINT_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(check_complaint_deadlines),
+        walk=bounded("one untenanted read of complaints, a tenant_session per one nearly due"),
+        minute={COMPLAINT_DEADLINE_MINUTE},
     ),
     # Plivo's signing token for voice-runtime, which checks every Plivo request with it.
     _cron(

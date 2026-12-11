@@ -82,7 +82,8 @@ class AlertKind:
 #: kind is really delivered: hot-lead email and WhatsApp (`workers/notifications`), the bell
 #: feed (`notifications/service`), desktop pop-ups (`web lib/desktopAlerts.ts`), phone alerts
 #: (`workers/push_alerts`, D-1054), the low-credit
-#: email (`workers/wallet_alerts`), number and KYC emails (`workers/number_holds`,
+#: email (`workers/wallet_alerts`), number, complaint and KYC emails (`workers/number_holds`,
+#: `workers/carrier_complaints`,
 #: `workers/new_numbers`, `workers/kyc_notices`), and the campaign-finished email
 #: (`workers/notifications`).
 KINDS: Final[tuple[AlertKind, ...]] = (
@@ -122,6 +123,13 @@ KINDS: Final[tuple[AlertKind, ...]] = (
         ("bell", "email"),
         always=True,
         why="A number that lapses stops your calls and can be lost for good.",
+    ),
+    AlertKind(
+        "complaints",
+        "A complaint about your calls",
+        ("bell", "email"),
+        always=True,
+        why="An unanswered complaint can stop your calls.",
     ),
     AlertKind(
         "kyc",

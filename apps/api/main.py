@@ -223,6 +223,10 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.compliance.call_purpose_routes import router as call_purpose_router
     from apps.api.compliance.caller_memory_routes import router as caller_memory_router
     from apps.api.compliance.caller_notice_routes import router as caller_notice_router
+    from apps.api.compliance.carrier_complaint_routes import (
+        admin_router as call_complaints_admin_router,
+    )
+    from apps.api.compliance.carrier_complaint_routes import router as call_complaints_router
     from apps.api.compliance.consent_routes import call_router as call_consent_router
     from apps.api.compliance.consent_routes import router as messaging_consent_router
     from apps.api.compliance.deletion_routes import router as deletion_router
@@ -589,6 +593,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(dlt_registration_router)
     application.include_router(kyc_router)
     application.include_router(kyc_admin_router)
+    application.include_router(call_complaints_admin_router)
+    application.include_router(call_complaints_router)
     application.include_router(outbound_pledge_router)
     # The CLIENT's own WhatsApp alert opt-in (FLOWS §6, migration e6b2d94f31a7) and the
     # operator's record of one given during onboarding. Two realms, one ledger: the
