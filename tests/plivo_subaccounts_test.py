@@ -271,7 +271,9 @@ async def test_papers_filed_for_another_sub_account_are_refused_by_name(
         (500, "There is no subaccount with auth_id SAX", None),
     ],
 )
-def test_plivos_sub_account_refusals_read_as_ours(status: int, said: str, code: str | None) -> None:
+async def test_plivos_sub_account_refusals_read_as_ours(
+    status: int, said: str, code: str | None
+) -> None:
     refused = plivo_papers_refusal(status, {"error": said})
     named = {
         "papers_other": "carrier_papers_other_account",
@@ -282,7 +284,7 @@ def test_plivos_sub_account_refusals_read_as_ours(status: int, said: str, code: 
     assert plivo_papers_refusal(400, None) is None
 
 
-def test_a_sub_account_is_read_from_an_id_or_a_uri() -> None:
+async def test_a_sub_account_is_read_from_an_id_or_a_uri() -> None:
     sub = "SA2025RK4E639VJFZAMM"
     assert subaccount_of({"subaccount": sub}) == sub
     assert subaccount_of({"sub_account": f"/v1/Account/MAX/Subaccount/{sub}/"}) == sub

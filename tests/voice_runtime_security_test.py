@@ -1201,14 +1201,14 @@ async def test_a_carrier_event_claimed_with_no_job_behind_it_raises_an_alarm() -
         return None
 
     work = webhook_routes.InboxWork(
-        provider="fake",
+        provider="pipecat",
         key_id=f"evt_{token}",
         event_name="hangup:completed",
         payload_hash=body_hash({"evt": token}),
-        redis_key=f"calevate:wh:fake:evt_{token}:hangup:completed",
+        redis_key=f"calevate:wh:pipecat:evt_{token}:hangup:completed",
         job=CARRIER_EVENT_JOB,
-        job_id=f"{CARRIER_EVENT_JOB}:fake:evt_{token}",
-        job_payload={"engine": "fake", "execution_id": f"evt_{token}"},
+        job_id=f"{CARRIER_EVENT_JOB}:pipecat:evt_{token}",
+        job_payload={"engine": "pipecat", "execution_id": f"evt_{token}"},
     )
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(webhook_routes, "enqueue", _refused)

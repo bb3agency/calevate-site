@@ -47,6 +47,7 @@ from apps.api.billing.engine_minutes import (
     billed_minutes,
 )
 from apps.api.billing.plans import IST
+from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns.carrier_accounts import subaccount_of
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -261,7 +262,7 @@ def _gap_pct(found: DayCompared) -> Decimal | None:
     """None when there is nothing on our side to measure the gap against."""
     if found.ours == 0:
         return None
-    return (abs(found.plivo - found.ours) / found.ours * 100).quantize(_PRICE_Q)
+    return (abs(found.plivo - found.ours) / found.ours * 100).quantize(_PRICE_Q, rounding=ROUNDING)
 
 
 async def check_carrier_charges(ctx: dict[str, Any]) -> str:
@@ -292,7 +293,8 @@ async def check_carrier_charges(ctx: dict[str, Any]) -> str:
         "CORE_LOGIC",
         "carrier_charge_variance",
         detail=f"On {day.isoformat()} Plivo charged {found.plivo} for {found.compared} call(s); "
-        f"our attested line price makes {found.ours.quantize(_PRICE_Q)} rupees of the same calls"
+        f"our attested line price makes {found.ours.quantize(_PRICE_Q, rounding=ROUNDING)} "
+        "rupees of the same calls"
         + (f", {gap}% apart" if gap is not None else "")
         + f", more than the {tolerance}% allowed."
         + (

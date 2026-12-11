@@ -155,27 +155,31 @@ async def test_an_unverifiable_signed_delivery_is_refused_over_http_and_files_no
     assert (inbox, filed) == (0, 0)
 
 
-async def test_no_delivery_has_ever_been_filed_as_signed() -> None:
+async def test_only_an_engine_that_verifies_a_signature_files_a_delivery_as_signed() -> None:
     """The invariant behind the row count above, asserted over the whole table.
 
     `signature_valid = true` is reachable only through `verdict.ok and verdict.method ==
-    "hmac"`, and no adapter in this tree can produce that pair. This is the assertion that
-    notices if one starts to — including through a path no test in this file walks, which
-    is the kind of path that gets added later by someone solving a different problem.
+    "hmac"`. Our own loop's carrier callbacks are signed by Plivo (X-Plivo-Signature-V3,
+    `reliability/carrier_signing`), so its rows may be signed; a signed row from an engine
+    that verifies nothing means the receiver filed an unverified payload as signed.
     """
     async with untenanted_session() as session:
-        signed = (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM webhook_deliveries "
-                    "WHERE direction = 'in' AND signature_valid IS TRUE"
+        sources = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT DISTINCT source FROM webhook_deliveries "
+                        "WHERE direction = 'in' AND signature_valid IS TRUE"
+                    )
                 )
             )
-        ).scalar()
-    assert signed == 0, (
-        "a delivery is recorded as signature-verified, but no engine in this tree "
-        "implements a signature verifier — either one landed without this test being "
-        "updated, or the receiver is filing unverified payloads as signed"
+            .scalars()
+            .all()
+        )
+    unsigned = [s for s in sources if WEBHOOK_AUTH_BY_ENGINE.get(s) != "hmac"]
+    assert unsigned == [], (
+        f"deliveries from {unsigned} are recorded as signature-verified, but those engines "
+        "verify no signature: the receiver is filing unverified payloads as signed"
     )
 
 

@@ -34,6 +34,7 @@ SENDERS: dict[str, frozenset[EmailPurpose]] = {
     "apps/workers/billing.py": frozenset({EmailPurpose.BILLING}),
     "apps/workers/call_line_requests.py": frozenset({EmailPurpose.OPERATOR}),
     "apps/workers/campaign_archive_notice.py": frozenset({EmailPurpose.NOTIFICATIONS}),
+    "apps/workers/carrier_complaints.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/comp_notices.py": frozenset({EmailPurpose.OPERATOR, EmailPurpose.BILLING}),
     "apps/workers/credit_expiry.py": frozenset({EmailPurpose.BILLING}),
     "apps/workers/engine_erasure_requests.py": frozenset({EmailPurpose.OPERATOR}),

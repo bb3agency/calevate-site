@@ -243,7 +243,7 @@ def _object(ref: str, status: str = "pending") -> dict[str, Any]:
         "reference_id": ref,
         "status": status,
         "from_number": "+911600123456",
-        "to_number": "+919876543210",
+        "to_number": _number(),
         "initiation_date": "2026-07-03",
         "created_at": "2026-07-09T08:04:16Z",
         "updated_at": "2026-07-09T08:04:16Z",
@@ -493,7 +493,9 @@ def _ucc_form(ref: str, status: str = "created") -> dict[str, str]:
         "Status": status,
         "UCCReferenceID": ref,
         "FromNumber": "+911600123456",
-        "ToNumber": "+919876543210",
+        # A fresh complainant each time: settling a complaint puts this number on the
+        # platform-wide do-not-call list, and a fixed one would refuse every other test's dial.
+        "ToNumber": _number(),
         "ResourceCreationTime": "2026-12-10 08:04:16.720 +0000 UTC",
         "ResourceUpdatedTime": "2026-12-10 08:04:16.720 +0000 UTC",
     }
@@ -570,7 +572,7 @@ async def test_the_job_records_the_complaint_and_mails_the_owner_once(mailbox: M
     assert await jobs.settle_carrier_complaint({}, payload) == "open"
     assert await jobs.settle_carrier_complaint({}, payload) == "open"
     assert [m["to"] for m in mailbox.sent] == ["accounts@example.com"]
-    assert "+919876543210" not in mailbox.sent[0]["body"]
+    assert form["ToNumber"] not in mailbox.sent[0]["body"]
     assert (await _row(tenant_id, ref)).owner_told_at is not None
 
 
