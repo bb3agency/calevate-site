@@ -13,13 +13,13 @@ the **engine**, and `ENGINE` is an operator's console setting: `bolna`, `pipecat
 only). **Production runs on our own call loop** (`pipecat`, `apps/voice-worker` on Pipecat) **with
 Plivo as the carrier** (D-1125, founder, 10 Dec 2026). **Bolna is the backup engine**: built, tested
 and kept ready, so an operator can switch to it (Ops, Switch engine), and the switch either way must
-break nothing (D-1097). ThinnestAI, the engine before them, was removed end to end by D-1124: its old
-calls, transcripts, copied recordings, bills and leads stay readable from our own database, and nothing
-calls it any more. What only a real account can prove is OPERATIONS §2's E-series.
+break nothing (D-1097). The engine before them was removed end to end by D-1124: its old calls,
+transcripts, copied recordings, bills and leads stay readable from our own database, and nothing calls
+it. What only a real account can prove is OPERATIONS §2's E-series.
 
 | | `pipecat` (production) | `bolna` (backup) |
 |---|---|---|
-| Runs the call | `apps/voice-worker`, on our Plivo account (`Settings.carrier`, Exotel where Plivo cannot serve a client), on our server or Pipecat Cloud | Bolna, on its numbers or our carrier account |
+| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on our server or Pipecat Cloud | Bolna, on its numbers or our carrier account |
 | **Clear** | Sarvam hears and speaks, our Gemini answers | The same |
 | **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks | The same |
 | Knowledge in a call | Our own store, by a lookup tool | The same |
@@ -32,7 +32,7 @@ On every engine:
 - **An existing object goes back to the engine that made it.** Handles read `bolna:<id>` and
   `pipecat:<tenant>:<id>`; `fake`'s carry no name (`engine_scope.py`). Use `get_engine()` for NEW
   work only, and `engine_for(handle)` for anything we already hold. A stored handle with neither
-  prefix, outside a `fake` deployment, is ThinnestAI's: it resolves to no adapter
+  prefix, outside a `fake` deployment, belongs to the retired engine (D-1124): it resolves to no adapter
   (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so code that would hang up, read,
   publish over, release or delete through a vendor skips it and leaves or closes the record in our
   own books, never raising at a user.
@@ -40,6 +40,18 @@ On every engine:
   (`calevate_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
   (`billing/engine_minutes.py`), beside the vendors' published parts (`billing/own_stack_costs.py`);
   Gemini tokens and Cartesia characters are metered apart.
+- **One Plivo sub-account per paying client (D-1126, founder 11 Dec 2026)**, Plivo's documented
+  reseller path. The sub-account holds only telephony: the client's numbers, its KYC (compliance)
+  application, its own `calevate-calls` answering application and its call records, all made and
+  bought with OUR main credentials. Everything else (agents, prompts, knowledge, contacts, DNC,
+  calls, recordings, keys, voices) lives in our database under RLS and runs on our own loop. There
+  is one balance: Plivo charges every sub-account's calls to the main account. A client becomes
+  paid at its first credited payment (`billing/first_payment.on_payment_credited`: a top-up or a
+  recorded bank transfer of at least the minimum, an operator conversion, a convert-to-paid; never
+  a goodwill grant), and its sub-account is made then. A free trial never gets one: its test calls
+  ring from our shared trial number on the main account (D-697, D-1020). Closing a client releases
+  its numbers, deletes its compliance application, then deletes the sub-account. Set-up and checks:
+  `runbooks/carriers.md`.
 - **Knowledge belongs to the client** and every agent of that client carries it (D-689).
 - **Outbound needs no DLT** (D-692): a verified KYC record (manual review or DigiLocker, Aadhaar or
   PAN) and an accepted no-cold-calls pledge. Inbound is never gated.
@@ -533,7 +545,9 @@ passes its own test.
 ## Domain vocabulary (use these exact terms)
 
 tenant/organization (client business) · agent (a configured voice AI) · engine (the voice
-runtime `ENGINE` selects for new work; our own call loop in production, Bolna the backup) · Clear/Studio (the two voice rungs clients see) · extraction
+runtime `ENGINE` selects for new work; our own call loop in production, Bolna the backup) · sub-account
+(a paying client's own Plivo sub-account, D-1126) · Clear/Studio (the two voice rungs clients see: Clear
+speaks on Sarvam, Studio on our Cartesia) · extraction
 schema (per-agent field list driving CRM columns) · T0–T4 (RAG tiers, TRD §6) · PE/TM (DLT
 Principal Entity = client, Telemarketer = Calevate) · 140/160-series (promotional vs service
 number classes) · compliance gate (campaign launch blocker) · big red switch (global

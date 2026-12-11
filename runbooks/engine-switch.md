@@ -48,8 +48,10 @@ strength of passing tests: the tests use doubles of every vendor.
 
 ## 3. The law
 
-The public sub-processor, privacy and DPA pages change on the day of the switch, not before and not
-after. The text is in `docs/legal/DRAFT-engine-switch.md`, with what has to be decided first.
+The public pages for our own loop are privacy revision 29, DPA revision 19, sub-processors revision 26
+and terms revision 20; they ship with the release that removes the retired engine, after the founder
+signs them off (`docs/legal/DRAFT-engine-switch.md`, the sign-off record). Bolna is already on them as
+the backup, so switching to Bolna needs only the notice DPA clause 5 promises.
 
 ## 4. Switch
 

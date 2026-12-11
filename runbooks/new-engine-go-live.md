@@ -31,9 +31,11 @@ carriers and every provider have been proved only against doubles (`voice-worker
 - **The clients' numbers.** An Indian number is rented in the name of the business that uses it, with its
   documents. ThinnestAI's numbers do not come with us, so **every client needs a new number**. Start it
   now, calls stay where they are: **New numbers** in the ops console, from top to bottom (`carriers.md`,
-  Numbers in each client's name).
-- **Audio streaming.** Our loop takes each call as a Plivo audio stream. We make the one application it
-  needs in the account and attach every number to it; nothing is set by hand (`carriers.md`, Plivo,
+  Numbers in each client's name). Each paying client's papers are filed for its own Plivo sub-account
+  and its numbers bought into it (D-1126); the sub-account is made when the client first pays, or
+  before its first filing.
+- **Audio streaming.** Our loop takes each call as a Plivo audio stream. We make the application it
+  needs in the main account and in each client's sub-account, and attach every number to its own; nothing is set by hand (`carriers.md`, Plivo,
   step 5). Plivo's guide asks only for a voice-enabled number
   (`own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_audio-streaming-guide.md`).
   Whether the account needs anything else switched on is not established: the first call in step 4
@@ -62,10 +64,11 @@ New numbers shows no client waiting for us.
 - Sarvam will hear every caller, and its terms let it train on what it hears unless an order form says
   otherwise. Get the form signed, or decide in writing to go on without it (gate E-5).
 - A data processing agreement with each company the loop uses (Plivo, Sarvam, Google, Cartesia, and
-  Daily.co if it runs on Pipecat Cloud), and the public pages' new text read by your lawyer: version L of
+  Daily.co if it runs on Pipecat Cloud), and the public pages' new revisions read by your lawyer:
+  privacy 29, DPA 19, sub-processors 26, terms 20, whose sign-off record is
   `docs/legal/DRAFT-engine-switch.md` (gate E-6).
 
-Done when the text is signed off. It is published on the day of step 5, not before.
+Done when the founder has signed them off. They ship with the release that removes the retired engine.
 
 ## 3. Keys and prices
 

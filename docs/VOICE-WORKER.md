@@ -132,7 +132,7 @@ Whole calls against the doubles on 3 Dec 2026, six turns each, medians in millis
 caller's last sound. The doubles take what the providers are said to: 0.8 s from Sarvam's pause to
 its final words (1.31 s from the end of speech with 0.5 s of pause,
 `own-loop-findings/2026-12-02/sarvam/pipecat-production-guide.md`, section 12), and 1 s to Gemini's
-first word (our own calls on another engine, REPORTED, `docs/evidence/latency-research-2026-10-27.md`).
+first word (REPORTED: measured on calls of the engine D-1124 retired, not on our loop).
 The voice answers at once, because neither voice's page gives a figure.
 
 | Step | One after the other | Begun early |

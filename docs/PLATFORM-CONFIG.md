@@ -170,9 +170,10 @@ in prose. This section names the settings whose behaviour needs more than the ca
 store and are kept out of it on purpose: `apps/api/core/settings.ENV_ONLY_REASONS` names
 each with its reason, the console shows them read-only and REFUSES to store them.
 Today that includes `RESEND_API_KEY` and the engine intake key `ENGINE_INTAKE_KEK` and its
-`_RETIRED` twin — read the dict, not this sentence, for the current list. ThinnestAI's
-`THINNEST_*` keys are refused at boot (`calevate_shared.config.RETIRED_ENV_KEYS`, D-1124), and
-its console rows were deleted or renamed by migration d4e8b1c6a2f9.
+`_RETIRED` twin — read the dict, not this sentence, for the current list. The retired engine's
+`THINNEST_*` keys are refused at boot (`calevate_shared.config.RETIRED_ENV_KEYS`, D-1124), so a
+server `.env` still holding one is caught, and its console rows were deleted or renamed by
+migration d4e8b1c6a2f9.
 
 **The engines.** `engine` (`bolna`, `pipecat` or `fake`) is where new work goes (TRD §5.0);
 `closed_engines` (live) names the engines an operator has said are gone, which nothing of ours
@@ -218,14 +219,14 @@ D-770 (14 Oct 2026) added `reply_time_target_ms`; D-896 (27 Oct 2026) replaces i
 Free-trial test calls (D-697, 9 Oct 2026) add three console-managed settings, all applying
 live, under Calling limits, Free-trial test calls: `trial_caller_number` (optional, +91 form)
 is the shared number every test call rings from, held in our own account on the engine in use
-and recorded against no client (OPERATIONS §2 gate T-22; unset, the client's Trial panel says
+(on Plivo, a number of our main account, never a client's sub-account, D-1126) and recorded
+against no client (OPERATIONS §2 gate T-22; unset, the client's Trial panel says
 test calls are not available yet); `trial_daily_call_cap` (default 10) is how many test calls
 one trial account may place per IST day; `trial_call_max_seconds` (default 180, 60..1200) is
 the longest a trial test call may run.
 D-727 adds `trial_studio_minutes` (default 15, 0..1000, live): the Studio minutes one trial
 account may use on test calls before a Studio test call is refused; Clear test calls go on.
-D-859's `paid_test_copy_idle_days` sized ThinnestAI's developer-workspace test copies and has
-no reader on Bolna or our loop. A paying client's test calls are capped per IST day by
+A paying client's test calls are capped per IST day by
 `paid_test_daily_call_cap` (default 10, 1..100, live); one from its own number runs at most
 `own_number_test_max_seconds` (default 900, 60..1200, live, never below
 `trial_call_max_seconds`), and one on the shared trial line keeps `trial_call_max_seconds`.

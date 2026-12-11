@@ -760,8 +760,8 @@ ported per client wish.
   it is overdue after 30 days. Our own copies are always erased by us. On our own loop the
   vendor holding the call is the carrier: a `telephony` processor-erasure task is opened for
   an erased call that carries a carrier call id (`runbooks/processor-erasure.md`). Calls of
-  the retired ThinnestAI stay in our records and are erased there like any other; nothing is
-  sent to ThinnestAI about them (D-1124).
+  the engine retired by D-1124 stay in our records and are erased there like any other;
+  nothing is sent to that vendor about them.
 - **A completed tenant erasure releases the account's web address (D-954).** In the same
   UPDATE that sets `deleted_at`, the slug becomes `erased-` plus all 32 hex characters
   of the org id, so the old `/c/<slug>` can be given to a new account (the admin wizard or
@@ -778,7 +778,10 @@ Bolna a number is bought into our Bolna account under the client's own complianc
 Bolna), so it is in the client's business name (`campaigns/bolna_own_numbers.py`). On our own
 loop a number is on our Plivo or Exotel account, each number staying on its own carrier
 (D-1112); Plivo takes the client's papers by request and Exotel's are recorded by hand
-(`campaigns/new_number_papers.py`). Where the client cannot buy on its own screen, an operator
+(`campaigns/new_number_papers.py`). On Plivo a paying client's papers are filed for its own
+sub-account and its numbers bought into it with our main credentials, so one client's papers
+never back another's number (D-1126); a free trial's test calls ring from our shared number on
+the main account. Where the client cannot buy on its own screen, an operator
 adds the number from the admin console (`admin/number_routes.py`). Buying, attaching a number
 to an agent, holding and releasing are `campaigns/engine_numbers.py` and
 `campaigns/number_accounts.py`.

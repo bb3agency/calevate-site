@@ -388,8 +388,7 @@ grep ^ENGINE= /var/www/calevate/.env
 sudo -u calevate nano /var/www/calevate/.env      # ENGINE=bolna or pipecat
 ```
 
-Never go back before 0.10.0. That release knows ThinnestAI and nothing else, and ThinnestAI is
-closed (D-1124). Every agent is on Bolna or our own loop, so every agent and every number would
+Never go back before 0.10.0. That release knows only the engine D-1124 retired. Every agent is on Bolna or our own loop, so every agent and every number would
 stop being answered. Go back no further than 0.10.1.
 
 ## 5. Failed at `deploy web` or the nginx steps

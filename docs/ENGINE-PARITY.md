@@ -1,8 +1,9 @@
 # What works on each voice engine
 
 Our own call loop, with Plivo as the carrier, is the production engine and Bolna the backup an
-operator can switch to (D-1125); ThinnestAI closed on 31 Dec 2026 and was taken out of the code
-(D-1124). This is the list, read from the code (D-1098).
+operator can switch to (D-1125); the engine before them is out of the code (D-1124). On Plivo each
+paying client's numbers and papers sit in its own sub-account (D-1126). This is the list, read from
+the code (D-1098).
 `tests/engine_parity_test.py` fails when the two tables marked **checked** stop matching it, or
 when a file named here is gone.
 

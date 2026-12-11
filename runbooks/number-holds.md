@@ -24,7 +24,7 @@ rent could be charged, and never more than 30 days after the hold began. On Boln
 loop the day is read from our own `created_at`, as a UTC date and as an IST date; the earlier
 renewal of the two is the one we release before, the day clamped to a short month's last.
 `anchor_source` on the row says `recorded` for these; `vendor` appears only on holds of numbers
-whose engine reported when it was rented (ThinnestAI's, before D-1124). The day is not known
+whose engine reported when it was rented (the retired engine's, before D-1124). The day is not known
 more exactly than that, and every doubt makes the release earlier, never later.
 
 **The emails** go to the billing address and every active owner: when the hold starts, a

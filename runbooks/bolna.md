@@ -62,9 +62,11 @@ Once, then whenever something below changes:
    `apps/api/engine/bolna*.py`.
 5. **Before a release**, `uv run python scripts/walk_bolna.py` (Prove the whole path without Bolna, below).
 6. **Before it carries a client's call**: Bolna's written answers on deleting one call (gate E-4) and on
-   carrying Indian numbers on its United States servers (gate E-8), and the public pages changed to say
-   so: version B of `docs/legal/DRAFT-engine-switch.md`, with the notice DPA clause 5 promises. Have the
-   lawyer read that text while there is time, not on the day of an outage.
+   carrying Indian numbers on its United States servers (gate E-8). The public pages already list Bolna
+   as the backup, "configured, not enabled", with its United States processing and missing per-call
+   deletion stated (sub-processors revision 26, §3.1 and §3.7), so a switch to it needs no new text,
+   only the notice DPA clause 5 promises (in an emergency like-for-like replacement, notice within 72
+   hours; `docs/legal/DRAFT-engine-switch.md`).
 
 ## Switching to it
 
