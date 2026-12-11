@@ -25,8 +25,7 @@ interface CategoryRow {
  *
  * ## Why categories and not names (D-679)
  *
- * Calevate resells a voice platform under a white-label programme and does not name its
- * telephony or voice providers publicly. The founder chose the model a competitor already
+ * Calevate does not name its telephony or voice providers publicly. The founder chose the model a competitor already
  * publishes (app.outpero.com/security, read 6 Oct 2026): a table of CATEGORIES, and a named
  * list on request. The named list lives in `docs/legal/SUBPROCESSOR-REGISTER.md`, which is
  * never rendered; the per-vendor evidence classes this header used to carry moved there with
@@ -50,9 +49,12 @@ interface CategoryRow {
  *
  * ## The `status` column is load-bearing
  *
- * Production runs `ENGINE=thinnest` since 7 Oct 2026. Each row says which of four states
- * its companies are in — in the running path, configured but off, selected only if the
- * client turns it on, or a contingency nobody has selected.
+ * Production runs our own call loop (`ENGINE=pipecat`, D-1125). Each row says which state its
+ * companies are in — in the running path, configured but off, selected only if the client
+ * turns it on, a contingency nobody has selected, or a former company that may still hold
+ * what it received. A former row stays until that company's deletion is recorded
+ * (`runbooks/processor-erasure.md` §6), because leaving the list earlier would tell a
+ * client its copy is gone before anyone knows it is.
  */
 export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
   {
@@ -60,38 +62,84 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Telephony",
     named: [],
     does:
-      "Call carriage and numbers: the calling numbers and the connection the calls run " +
-      "over. The hosted voice platform described in the next row rents the numbers and " +
-      "carries every call, so its row covers this category.",
-    receives: "As the voice-platform row describes.",
-    location: "As the voice-platform row describes.",
-    status: "Core: the hosted voice platform carries every call.",
+      "The calling numbers and the phone line. A phone carrier where we hold an account " +
+      "rents the numbers in your business's name, places and answers the calls, and " +
+      "passes their sound to the program that runs the call (the next row).",
+    receives:
+      "The caller's and the called number, when each call happened and how long it " +
+      "lasted, and the sound of the call as it carries it. To rent a number in a " +
+      "business's own name: the business's legal name, its GST number and its " +
+      "registration or GST certificate; where the backup voice platform in the next row " +
+      "rents a number, also the owner's name. We do not ask the carrier to record.",
+    location:
+      "The carrier we use says in its published documentation that it offers Indian " +
+      "numbers only on accounts kept in its India data region, so an account that rents " +
+      "them, as ours does, is kept there. Where it keeps its own call records beyond " +
+      "that has not been verified. The second carrier is an Indian company whose storage " +
+      "location has not been verified.",
+    status:
+      "Core: every call is carried by the carrier we have chosen. The second carrier is " +
+      "configured, not enabled. While the backup voice platform runs calls, it may rent " +
+      "numbers itself.",
   },
   {
     key: "voice-platform",
     category: "Voice platform",
     named: [],
     does:
-      "RUNS THE CALL. Since 7 October 2026 the service uses a hosted voice platform that " +
-      "runs the whole call itself: it holds the agent we configure, answers and places the " +
-      "calls on numbers " +
-      "it rents to us, recognises what the caller says, runs the language model that " +
-      "answers, and speaks. The cheaper of our two voice qualities is its own voices, " +
-      "including voices our own staff create on it from a consenting speaker's recording; " +
-      "the dearer quality is spoken by the voice-synthesis company in the text-to-speech " +
-      "row, on our own account with it, which this platform calls on our behalf. Speech " +
-      "recognition and the language model that holds the conversation are done by this " +
-      "platform and the companies it uses.",
+      "RUNS THE CALL. Since December 2026 calls are run by our own call program, which " +
+      "answers, listens, thinks, speaks and records with services on our own accounts: a " +
+      "speech company turns what the caller says into text and speaks the cheaper of our " +
+      "two voice qualities, a language-model provider's model answers (the language-model " +
+      "row), and a separate voice-synthesis company speaks the dearer quality (the " +
+      "text-to-speech row). The program runs on our own application server (the hosting " +
+      "row) or on a cloud service built for such programs, in that service's Mumbai " +
+      "region. A hosted voice platform is kept ready as a backup: it runs calls only while " +
+      "we have switched them to it, and conducts them with the same speech, model and " +
+      "voice services on our own accounts.",
     receives:
-      "The most sensitive combination anything in this table receives: the caller's live " +
-      "audio in both directions, the transcript as it is produced, the agent's " +
-      "instructions, the knowledge the agent answers from, and — where the account has " +
-      "switched caller continuity on — the short note of what a returning caller told the " +
-      "agent before. It also receives the caller and called numbers and a recording of " +
-      "the call, which we copy into our own storage and keep for 90 days. It also holds " +
-      "the voices our own staff create on it: a recording of the person whose voice it " +
-      "is — one of our staff or someone we engage, never one of your callers — kept with " +
-      "that person's recorded consent.",
+      "The speech company receives the caller's live audio. The language-model provider " +
+      "receives the words of the conversation, the agent's instructions, the passages of " +
+      "your knowledge the agent looks up during the call and, where the account has " +
+      "switched caller continuity on, a short note of what a returning caller said " +
+      "before. Our program holds the call in memory while it lasts and writes nothing said " +
+      "on a call to its logs; where it runs on the cloud service, that service holds the " +
+      "call in memory too. The program records the call straight into our own storage, " +
+      "where we keep the recording for 90 days. While the backup platform runs calls, it " +
+      "receives the caller's live audio both ways, the transcript, the caller's and called " +
+      "numbers, the agent's instructions, the details a campaign holds about the person " +
+      "called, and a recording, which we copy into our own storage and keep for 90 days.",
+    location:
+      "Our program: our own application server (the hosting row), or the cloud service's " +
+      "Mumbai region. The speech company is an Indian company whose published policy " +
+      "allows processing outside India (section 3.4), and the language-model provider " +
+      "lets us choose no region, so the sound and the words of a call should be assumed to " +
+      "leave India while the call lasts. Where the cloud service keeps its own logs has not " +
+      "been established. The backup platform: the United States; its published " +
+      "documentation says calls that use our own speech and language accounts are " +
+      "processed on its United States servers whatever else is set, and ours always are.",
+    status:
+      "Core: every call runs on our program. The cloud service is configured, not " +
+      "enabled, until we move the program onto it. The backup platform is configured, not " +
+      "enabled: it carries calls only while we have switched them to it, and that switch " +
+      "is a change under section 5. No data processing agreement is in place with the " +
+      "carrier, the cloud service or the backup platform (section 3.7).",
+  },
+  {
+    key: "former-voice-platform",
+    category: "Former voice platform",
+    named: [],
+    does:
+      "Ran the whole call from 7 October 2026 until calls moved to our own program in " +
+      "December 2026: it answered and placed the calls on numbers it rented to us, " +
+      "recognised speech, ran the language model, spoke and recorded. It runs no calls " +
+      "now and receives nothing new.",
+    receives:
+      "Nothing now. It holds what it received for the calls it ran until it deletes it: " +
+      "the recordings, transcripts, summaries and collected details of those calls, the " +
+      "caller's and called numbers, the agents' instructions and knowledge, and the voices " +
+      "our own staff made on it from a consenting speaker's recording — one of our staff " +
+      "or someone we engage, never one of your callers.",
     location:
       "Its published privacy policy, read on 6 October 2026, says it stores data with a " +
       "cloud provider in India, and that its language-model step may be processed outside " +
@@ -99,16 +147,13 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "it processes and stores in India, which we report as its statement and not as a " +
       "commitment we hold.",
     status:
-      "Core: the hosted voice platform runs every call. Its published policy names its own " +
-      "sub-processors — speech, language-model, cloud-hosting, payment and messaging " +
-      "companies — and states a default retention of 180 days. It told us in writing on " +
-      "7 October 2026 that it will sign a data processing agreement, and that it never " +
-      "trains on recordings or transcripts on its two higher paid plans (on its " +
-      "pay-as-you-go plan it may, unless switched off on request); until an agreement is " +
-      "signed those are its statements, not terms we hold (section 3.7). We set it to keep " +
-      "each client's calls for no longer than that client's own recording and transcript " +
-      "periods, capped by its plan, and ask it to delete a call's recording and transcript " +
-      "when our period for that call ends or an erasure reaches it (section 3.7).",
+      "Former. It may still hold the records of calls it ran before December 2026 until " +
+      "it deletes them. We set it to keep each client's calls for no longer than that " +
+      "client's own recording and transcript periods, capped by its plan, and asked it to " +
+      "delete a call's content when our period for that call ended or an erasure reached " +
+      "it, while it ran calls for us. We record its copy as deleted only once it confirms " +
+      "the deletion in writing, and this row leaves the list when that is recorded for " +
+      "everything it holds for us (section 3.7).",
   },
   {
     key: "post-call-extraction",
@@ -117,8 +162,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     does:
       "The first pass that reads the transcript after a call and pulls the client's " +
       "fields out of it. The same company is the in-app assistant's standby in the " +
-      "language-model row. It no longer hears calls or produces the voice your caller " +
-      "hears.",
+      "language-model row. It also hears every call and speaks the cheaper voice " +
+      "quality (the voice-platform and text-to-speech rows).",
     receives:
       "The raw, unredacted transcript. This is the one path that must see raw text: a " +
       "callback-number field needs the actual digits. As the assistant's standby it " +
@@ -144,22 +189,26 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Text-to-speech",
     named: [],
     does:
-      "Turns what an agent says into speech during the call, for the dearer of the two " +
-      "voice qualities. The cheaper quality is spoken by the hosted voice platform itself " +
-      "(the voice-platform row), and the dearer one by a separate voice-synthesis company " +
-      "on our own account with it: the hosted voice platform sends that company the " +
-      "agent's words on our behalf.",
+      "Turns what an agent says into speech during the call. The cheaper of the two voice " +
+      "qualities is spoken by the same speech company that hears the caller (the " +
+      "voice-platform row), and the dearer one by a separate voice-synthesis company. Both " +
+      "are on our own accounts, and the program that runs the call sends them the agent's " +
+      "words.",
     receives:
       "The words the agent speaks, sent as text while it speaks them — which can include " +
       "personal data the caller has given, such as their name or the details of an order, " +
-      "wherever the agent says it back. Not the caller's own audio, not the transcript of " +
-      "what the caller said, not the recording, and nothing from your dashboard. The " +
+      "wherever the agent says it back. The voice-synthesis company receives nothing " +
+      "else. Not the caller's own audio, not the transcript of what the caller said, not " +
+      "the recording, and nothing from your dashboard. The speech company for the cheaper " +
+      "quality also hears the caller, as the voice-platform row says. The voice-synthesis " +
       "company also holds one voice clone that our own staff made from a staff member's " +
       "own voice, recorded with that person's written consent, which we offer to clients " +
       "as one of the voices they can choose: it is not a caller's or a client's voice, and " +
       "no client data goes into it.",
     location:
-      "NOT VERIFIED, and we would rather say so than name a country. The company's own " +
+      "The cheaper quality: an Indian company whose published policy allows processing " +
+      "outside India (section 3.4). The dearer quality: NOT VERIFIED, and we would rather " +
+      "say so than name a country. The company's own " +
       "pages cannot be read from our build environment; what we hold is a reading of them " +
       "relayed to us, which records no data-residency commitment and no region we could " +
       "ask for, and records that its published privacy policy says its services “are " +
@@ -167,7 +216,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "located outside the United States” — a statement about who the service is for " +
       "rather than where data is processed. Assume processing outside India.",
     status:
-      "Enabled for the dearer quality since 11 October 2026, on paid and trial accounts " +
+      "Core for the cheaper quality: the words of every agent on it go to the speech " +
+      "company. Enabled for the dearer quality since 11 October 2026, on paid and trial accounts " +
       "alike: whenever an agent on that quality speaks on a call, its words go to this " +
       "company. Section 3.6 is what a client should read before choosing the dearer " +
       "quality.",
@@ -177,9 +227,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Language models",
     named: [],
     does:
-      "The model that holds the conversation on a call is run by the hosted voice " +
-      "platform, with model providers of its own (the voice-platform row). The providers " +
-      "in this row serve the in-app assistant a client's own people open from their " +
+      "The model that answers callers runs on our own account with the third provider in " +
+      "this row, which the voice-platform row describes for the call. The providers in " +
+      "this row also serve the in-app assistant a client's own people open from their " +
       "dashboard. Three providers, and a client's choice of model is also a choice of " +
       "provider and place (section 3.3). The default is a hyperscale cloud provider's " +
       "service, which is the assistant's fallback for a client whose own model cannot " +
@@ -196,8 +246,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "only, is given none of the assistant's look-up tools, cannot read a client's " +
       "leads, calls or campaigns, and cannot fill in a form or propose a change.",
     receives:
-      "Nothing from a client's account until its account owner has turned the in-app " +
-      "assistant on. After that, unmasked: what the client's users type; the files they " +
+      "On a call, the third provider receives what the voice-platform row describes. From " +
+      "the in-app assistant, nothing from a client's account until its account owner has " +
+      "turned the assistant on. After that, unmasked: what the client's users type; the files they " +
       "attach to a question (pictures, PDFs and the text found in them, and the text of " +
       "text, CSV, Word, Excel and PowerPoint files); and what the assistant reads in that " +
       "client's own account to answer them — leads and contacts with their phone " +
@@ -216,12 +267,14 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "one a build can prove (section 3.2). The second provider: United States, with no " +
       "Indian region to request. The third: global — its developer service names no " +
       "region we can request, so we cannot pin where it processes and do not claim to. " +
-      "Because the third answers the in-app assistant first, what a client's user types " +
-      "into the assistant and what it looks up to answer is processed in that unpinned " +
-      "place while the condition above holds.",
+      "Because the third answers every caller, the words of every call are processed in " +
+      "that unpinned place; and because it answers the in-app assistant first, so is what " +
+      "a client's user types into the assistant and what it looks up to answer, while the " +
+      "condition above holds.",
     status:
-      "Core for the third provider while the condition above holds, and for the default " +
-      "provider when it does not or the third cannot answer. Our account with the third " +
+      "Core for the third provider, whose model answers every caller and the in-app " +
+      "assistant while the condition above holds; for the assistant, the default " +
+      "provider is Core when the condition does not hold or the third cannot answer. Our account with the third " +
       "provider is a paid one, and its published terms for its paid service say it does " +
       "not use prompts, files or responses to improve its products, and keeps them for a " +
       "limited time only to detect misuse of its service. The second provider receives " +
@@ -231,14 +284,15 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     key: "hosting",
     category: "Cloud hosting and database",
     named: [],
-    does: "Runs the application, the background workers and the PostgreSQL database.",
+    does:
+      "Runs the application, the background workers and the PostgreSQL database, and our " +
+      "call program unless it runs on the cloud service in the voice-platform row.",
     receives:
       "Everything held in the database: phone numbers, transcripts, summaries, lead " +
-      "records, account data.",
+      "records, account data. Where our call program runs on it, each call while it " +
+      "lasts.",
     location:
-      "{{PRIMARY_HOSTING_LOCATION}} — decided, and nothing has been provisioned yet, " +
-      "because no client data is in production. This tier runs outside the live call " +
-      "path, so India is not required for it; it was chosen anyway.",
+      "{{PRIMARY_HOSTING_LOCATION}}. The server has run the service since 7 October 2026.",
     status: "Core.",
   },
   {
@@ -344,16 +398,15 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     named: [],
     does:
       "Stores and searches the knowledge content a client publishes for their agents, for " +
-      "the parts of the product that are NOT on a call: the in-app assistant and the " +
-      "search over your own records in the dashboard. Nothing on the live call path uses " +
-      "it — an agent answers a caller out of the copy of the knowledge held by the hosted " +
-      "voice platform (the voice-platform row). A second company is a contingency for " +
+      "the in-app assistant and the search over your own records in the dashboard. If it were selected, the look-ups an " +
+      "agent makes during a call would search it too; today they search our own database " +
+      "(the hosting row). A second company is a contingency for " +
       "text embeddings, needed only if the store adopted does not bundle its own.",
     receives:
       "Every passage of the knowledge a client has published — the text of the FAQs, " +
       "price lists, staff names and contact numbers they uploaded — and the questions " +
-      "asked of it: what a client's user types into the in-app assistant, and what they " +
-      "search their own records for. Never the call audio, never a transcript, and never " +
+      "asked of it: what a client's user types into the in-app assistant, what they " +
+      "search their own records for, and what an agent looks up for a caller. Never the call audio, never a transcript, and never " +
       "a recording.",
     location:
       "NOT VERIFIED for the store. It is software we intend to run on our OWN server, in " +
@@ -485,7 +538,7 @@ export const SUBPROCESSORS: LegalDocument = {
           tone: "warning",
           title: "What is running, and what is only configured",
           text:
-            "Since 7 October 2026 the service runs its calls on the hosted voice platform " +
+            "Since December 2026 the service runs its calls on our own call program, " +
             "described in section 2. This page describes the system as built and " +
             "configured, including parts that are not in use, because a buyer needs the " +
             "whole picture before they sign. The Status column tells you which is which, " +
@@ -513,6 +566,13 @@ export const SUBPROCESSORS: LegalDocument = {
                 "The integration exists in the product and is switched off. It refuses " +
                 "to send rather than silently working, and turning it on is a deliberate " +
                 "act.",
+            },
+            {
+              term: "Former",
+              detail:
+                "No longer used, and nothing new is sent to it. It may still hold what it received " +
+                "until it deletes it, and the row says what and how we follow it up. It " +
+                "leaves this page when its deletion is recorded.",
             },
             {
               term: "Contingency",
@@ -581,22 +641,23 @@ export const SUBPROCESSORS: LegalDocument = {
               tone: "warning",
               title: "Assume the call itself may be handled outside India",
               text:
-                "The hosted voice platform carries the whole call: it answers, hears the " +
-                "caller, runs the language model, speaks and records. Its published " +
-                "policy places its storage in India and says its language-model step may " +
-                "be processed outside India by the model providers it uses; it has told " +
-                "us in writing that it processes and stores in India, and we report that " +
-                "as its statement. On the dearer voice quality, the agent's words also go " +
-                "to a voice-synthesis company whose location we have not verified " +
-                "(section 3.6). We copy the recording into our own storage. So a client " +
-                "should not assume that the live audio of their calls, or the transcript " +
-                "produced from it, stays in India while the call is happening.",
+                "Our program runs on our own application server or in the cloud " +
+                "service's Mumbai region. The speech company that hears the caller and the " +
+                "provider whose model answers may process outside India, and on the dearer " +
+                "voice quality the agent's words also go to a voice-synthesis company whose " +
+                "location we have not verified (section 3.6). So a client should not " +
+                "assume that the live audio of their calls, or the words of the " +
+                "conversation, stay in India while the call is happening. The recording " +
+                "goes from our program to our own storage. If the backup platform runs " +
+                "calls, they are processed in the United States: its published " +
+                "documentation says calls that use our own speech and language accounts " +
+                "run on its servers there, and all of ours do.",
             },
             {
               kind: "para",
               text:
-                "What this does NOT change: the first-extraction work after every call " +
-                "stays with an Indian company. It does NOT follow that it stays in " +
+                "The hearing, the cheaper voice and the first-extraction work after every " +
+                "call are with an Indian company. It does NOT follow that they stay in " +
                 "India, and until 27 August 2026 this paragraph let you read it that way. " +
                 "That company's own published privacy policy permits it to " +
                 "transfer personal data to and process it in countries outside India, " +
@@ -605,20 +666,13 @@ export const SUBPROCESSORS: LegalDocument = {
                 "terms allow it to do with the data. What none of it sits alongside any " +
                 "more is a language model in India. Until 22 August 2026 this paragraph " +
                 "said the model inference itself did not leave the country; since that " +
-                "date the language model we run ourselves is in the United States. " +
+                "date the in-app assistant's default model is in the United States, and " +
+                "the model that answers callers is with a provider that names no region. " +
                 "Section 3.2 says what " +
                 "moved and what we still promise about it. Our own copy of the recording " +
                 "and transcript — the system of record, the one the product reads " +
                 "and the one our retention periods govern — is in the storage " +
                 "described in the table above.",
-            },
-            {
-              kind: "para",
-              text:
-                "Until 2 October 2026 this section was about a third-party voice platform " +
-                "which documented that it ran calls on United States infrastructure by " +
-                "default. That platform is no longer used and has left this list; the " +
-                "call is now handled by the hosted voice platform described above.",
             },
           ],
         },
@@ -715,11 +769,10 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "The model that answers a caller is one of the hosted voice platform's, " +
-                "run with its own providers, and a client chooses it by quality level " +
-                "rather than by provider. What follows describes the models we run " +
-                "ourselves, which serve the in-app assistant. Those run under our own " +
-                "accounts with each provider, against endpoints our code pins.",
+                "The model that answers a caller runs on our own account with the third " +
+                "provider in the language-model row. What follows describes the models " +
+                "we run for the in-app assistant. All of them run under our own accounts " +
+                "with each provider, against endpoints our code pins.",
             },
             {
               kind: "para",
@@ -744,15 +797,16 @@ export const SUBPROCESSORS: LegalDocument = {
         },
         {
           id: "speech-vendor-terms",
-          heading: "3.4 What the post-call extraction provider's own terms allow, including model training",
+          heading: "3.4 What the speech company's own terms allow, including model training",
           blocks: [
             {
               kind: "callout",
               tone: "warning",
-              title: "Your call transcripts may be processed outside India, and the provider's terms permit it to train on what it receives",
+              title: "Your calls and their transcripts may be processed outside India, and the company's terms permit it to train on what it receives",
               text:
-                "We chose an Indian company for post-call extraction and that is still true " +
-                "of the company. Two things in its own published documents are not what an " +
+                "We chose an Indian company to hear callers, to speak the cheaper voice " +
+                "quality and for post-call extraction, and that is still true of the " +
+                "company. Two things in its own published documents are not what an " +
                 "Indian company implies, and this page stated both wrongly until " +
                 "27 August 2026. First, its privacy policy says personal data may be " +
                 "transferred to and processed in countries outside India, and names " +
@@ -770,6 +824,16 @@ export const SUBPROCESSORS: LegalDocument = {
                 "offerings possibly restricted if it is declined. That clause does not " +
                 "vary by plan: free credits, pay-as-you-go and paid accounts are treated " +
                 "alike.",
+            },
+            {
+              kind: "para",
+              text:
+                "Since December 2026 this company receives much more than it did. It hears " +
+                "every caller, live, and reads the words of every agent on the cheaper " +
+                "voice quality, as well as reading every transcript after the call. Its " +
+                "terms permit it to train on what it receives, on every plan it sells, " +
+                "unless a signed order form says otherwise, and a live voice cannot be " +
+                "masked on its way to it.",
             },
             {
               kind: "para",
@@ -906,10 +970,9 @@ export const SUBPROCESSORS: LegalDocument = {
               text:
                 "The dearer of the two voice qualities is spoken by a separate " +
                 "voice-synthesis company, and a client choosing it should read what that " +
-                "company's own published documents say before they do. The hosted voice " +
-                "platform speaks the cheaper quality in its own voices and passes the " +
-                "agent's words for the dearer quality to that company, on our own account " +
-                "with it. The three things below are all quoted from its documents rather " +
+                "company's own published documents say before they do. Our program sends " +
+                "the agent's words for the dearer quality to that company, on our own " +
+                "account with it. The three things below are all quoted from its documents rather " +
                 "than inferred from them. Its privacy policy says it may use information it " +
                 "receives to generate output and to train and enhance the models behind " +
                 "its services, and offers an opt-out form whose effect is forward-only — " +
@@ -952,69 +1015,68 @@ export const SUBPROCESSORS: LegalDocument = {
                 "your agent says, which can include personal data a caller gave, such as " +
                 "a name or the details of an order, where the agent says it back, and not " +
                 "on the call as a whole. An agent on the cheaper quality sends nothing to " +
-                "this company: its voice is made by the hosted voice platform and the " +
-                "providers it uses, which it has not named to us voice by voice, so that " +
-                "is not a refuge either — only a different recipient, described in the " +
-                "voice-platform row.",
+                "this company: its voice is made by the speech company that also hears " +
+                "the caller, whose own terms permit it to train on what it receives " +
+                "(section 3.4), so that is not a refuge either — only a different " +
+                "recipient.",
             },
           ],
         },
         {
           id: "call-runtime",
-          heading: "3.7 The platform the call runs on, and what we have not established about it",
+          heading: "3.7 Our own call program, the backup platform, and the platform we used before",
           blocks: [
             {
               kind: "callout",
               tone: "warning",
-              title: "The call runs on a hosted voice platform, and its commitments are statements until a contract is signed",
+              title: "No company runs your calls for us, and the ones that receive part of a call are listed here",
               text:
-                "Since 7 October 2026 the call runs on a hosted voice platform: it " +
-                "answers on numbers it rents to us, hears the caller, runs the model, " +
-                "speaks and records, and we configure the agent and receive the results. " +
-                "A company other than us is on the most sensitive path in the product, " +
-                "which is why this has a section rather than a footnote.",
+                "Since December 2026 our own program runs every call. The companies that " +
+                "receive something from a call are the phone carrier, the speech company, " +
+                "the language-model provider, the voice-synthesis company where an agent " +
+                "is on the dearer quality, and the cloud service if we move the program " +
+                "onto it. None of them is asked to keep a recording or transcript for us: " +
+                "the recording goes to our own storage and the transcript to our own " +
+                "database. What the speech company and the language-model provider keep " +
+                "of what they receive is set by their own terms (section 3.4 and the " +
+                "language-model row). No data " +
+                "processing agreement is in place yet with the carrier or the cloud " +
+                "service, and clause 5 of the Data Processing Addendum says so.",
             },
             {
               kind: "para",
               text:
-                "What we know about it. Its published privacy policy, read on 6 October " +
-                "2026, says it stores data with a cloud provider in India, that its " +
-                "language-model step may be processed outside India by the model " +
-                "providers it uses, that it relies on speech, language-model, " +
-                "cloud-hosting, payment and messaging companies of its own, and that its " +
-                "default retention is 180 days. Its founder told us in writing on " +
-                "7 October 2026 that it will sign a data processing agreement under " +
-                "Indian data-protection law; that recordings and transcripts are never " +
-                "used for training on its two higher paid plans, and on its pay-as-you-go " +
-                "plan may be unless it is switched off on request; that recordings are " +
-                "kept for 30 to 75 days depending on the plan and transcripts until " +
-                "deleted; and that it processes and stores in India. Until a data " +
-                "processing agreement is signed, those are its statements and not terms " +
-                "we hold, and we represent nothing beyond them.",
+                "The backup platform. A hosted voice platform is kept ready to run calls " +
+                "if our program cannot, and runs none until we switch calls to it. While " +
+                "it does, it runs each call on our own speech, model and voice accounts, " +
+                "on its United States servers (section 3.1). Its published documentation " +
+                "says it keeps the recording, the transcript and the collected details in " +
+                "each call's record. It does not say for how long, it publishes no " +
+                "position on training that we have found, and its interface gives us no " +
+                "way to delete one call, so a request to erase a person is sent to its " +
+                "support in writing and recorded as done only when it confirms it. No data " +
+                "processing agreement is in place with it, and we represent nothing beyond " +
+                "what it publishes.",
             },
             {
               kind: "para",
               text:
-                "What we now do with its copy. Since 15 October 2026 its published " +
-                "documentation lets us delete one call's recording, transcript, summary " +
-                "and collected details, keeping only the fact of the call, its length and " +
-                "its cost, and set how many days each workspace keeps calls, up to the " +
-                "longest its plan allows (30 to 365 days by plan). We set every client's " +
-                "workspace to the shorter of that client's recording and transcript " +
-                "periods, capped by the plan, and check it every hour; we ask it to delete " +
-                "a call's content when our own period for that call ends, and for every " +
-                "call of a person who asks to be erased or a client whose account is " +
-                "closed. A deletion is recorded as done only when the platform confirms it.",
-            },
-            {
-              kind: "para",
-              text:
-                "One limit in your favour, and one that is not. In your favour: the " +
-                "record of every call that we keep afterwards is in our own database and " +
-                "storage. Not in your favour, and stated rather than left for you to work " +
-                "out: the hosted voice platform handles the caller's AUDIO on every call, " +
-                "which is the one category on this page that cannot be redacted, masked " +
-                "or summarised on its way past.",
+                "The platform we used before. From 7 October 2026 until December 2026 a " +
+                "hosted voice platform ran the whole call: it answered on numbers it " +
+                "rented to us, heard the caller, ran the model, spoke and recorded. It " +
+                "runs no calls now, but it may still hold the recordings, transcripts and " +
+                "details of the calls it ran until it deletes them, which is why it is " +
+                "still on this page. While it ran calls for us we set it to keep each " +
+                "client's calls for no longer than that client's own recording and " +
+                "transcript periods, capped by its plan, and asked it to delete a call's " +
+                "content when our period for that call ended and for every call of a " +
+                "person who asked to be erased or a client whose account was closed. Its " +
+                "founder told us in writing on 7 October 2026 that it would sign a data " +
+                "processing agreement and how it treats recordings on each of its plans; " +
+                "we hold no signed agreement with it, so those are its statements and not " +
+                "terms we hold. We record its copy of anything as deleted only once it confirms the " +
+                "deletion in writing, and we will not tell a person their records there " +
+                "are gone before then.",
             },
           ],
         },

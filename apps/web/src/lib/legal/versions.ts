@@ -384,6 +384,17 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:e69c7892e38c7a74e63c04fc3d5a67ac5ee3b4cb02a7eb84345503b7b7e419e3",
       },
+      // D-1124/D-1125: calls run on our own call program, so sections 6, 8, 9, 10 and 12 say the
+      // speech company hears every caller live and speaks the cheaper voice, our model
+      // answers on our account, a backup voice platform runs calls only while switched to,
+      // and the former platform may hold past calls until it deletes them. MATERIAL: an
+      // existing sub-processor receives the caller's live voice, and the carrier is new.
+      {
+        revision: "29",
+        material: true,
+        contentHash:
+          "sha256:7961b767dab923670b9271af3f467b253d5f710498cec6f8707d1b3b1c171dfd",
+      },
     ],
     effectiveDate: "2026-09-02",
   },
@@ -539,6 +550,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash:
           "sha256:9e3be81bf964127556c88897cd180619856f74964fc5342f7d425f864a2ce103",
+      },
+      // D-1125: "Engine", the rented-number sentence, clause 9 and the exit clause name our own
+      // call program, a backup voice platform and a telephone carrier. NOT MATERIAL, as for
+      // revisions 11 and 16: a definition and a description; no right or obligation moves.
+      {
+        revision: "20",
+        material: false,
+        contentHash:
+          "sha256:0f442e720123ce87cd36278bb7969b925c823252b14f8bb7fa0af854ae5fc3ca",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -762,6 +782,17 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:cbe01fb62e3dbb64373d8c4c023b9ac1a576b0731d5e1fbe1c5c83f2cefaa7eb",
       },
+      // D-1124/D-1125: clauses 2, 5, 7, 8 and Annex B describe our own call program, the
+      // speech company hearing callers and speaking the cheaper voice, a backup voice
+      // platform and the former one; clause 5's exceptions name the carrier, the cloud
+      // service, the backup platform and the speech company. MATERIAL: sub-processors
+      // receive the caller's live voice without a data-processing agreement.
+      {
+        revision: "19",
+        material: true,
+        contentHash:
+          "sha256:a9a12f733383518653091aec07688c69cca3aba9a232cfd946d83b648586c0cd",
+      },
     ],
     effectiveDate: "2026-09-02",
   },
@@ -877,7 +908,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:30a8cf0b2e2d89e53aa9ac5a32e93cec079e621f4f4169375a179a8ed7bf8d1f",
       },
-      // D-678: ThinnestAI joins as the platform that runs the whole call on a deployment
+      // D-678: the hosted voice platform joins as the one that runs the whole call on a deployment
       // switched to it. A NEW SUB-PROCESSOR is what clause 5 of the Data Processing
       // Addendum notifies against, so material.
       {
@@ -1023,6 +1054,17 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash:
           "sha256:aba15cc10ee9079fa22a113b9f39a0b98fccd05959c782d427b09a1c4d0bd149",
+      },
+      // D-1124/D-1125: our own call program runs every call; the telephony, voice-platform,
+      // text-to-speech, post-call extraction, language-model, hosting and knowledge rows and
+      // sections 3.1, 3.3, 3.4, 3.6 and 3.7 say who receives what; the backup platform is
+      // configured, not enabled; the former platform is a "Former" row until its deletion is
+      // recorded. MATERIAL: new sub-processors and more data to an existing one.
+      {
+        revision: "26",
+        material: true,
+        contentHash:
+          "sha256:55e173811bfbbcb5c60dff17fd8bf51c6579671deff3395729916de07285a635",
       },
     ],
     effectiveDate: "2026-09-02",

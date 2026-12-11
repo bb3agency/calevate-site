@@ -484,6 +484,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "follow-ups the number is in. NOT MATERIAL: the person is told more of what "
                 "is already held.",
             ),
+            # D-1124, D-1125.
+            Revision(
+                "29",
+                True,
+                "Calls run on our own call program: sections 6, 8, 9, 10 and 12 say the speech "
+                "company hears every caller live and speaks the cheaper voice, our model "
+                "answers on our account, a backup voice platform runs calls only while switched "
+                "to, and the former platform may hold past calls until it deletes them. "
+                "MATERIAL: an existing sub-processor receives the caller's live voice, and the "
+                "carrier is new.",
+            ),
         ),
         effective_date="2026-09-02",
     ),
@@ -668,6 +679,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "on the Billing page; credit bought before keeps its terms and does not expire; "
                 "free credit does not lapse; a correction of a lapsed purchase adds new credit "
                 "or counts the lapsed credit first. MATERIAL: credit a client buys can be lost.",
+            ),
+            # D-1125.
+            Revision(
+                "20",
+                False,
+                "'Engine', the rented-number sentence, clause 9 and the exit clause name our own "
+                "call program, a backup voice platform and a telephone carrier. NOT MATERIAL: a "
+                "definition and a description; no right or obligation moves.",
             ),
         ),
         effective_date="2026-09-02",
@@ -927,6 +946,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "offsite dump never ran, and B.5 already said backup and recovery are designed "
                 "rather than proven.",
             ),
+            # D-1124, D-1125.
+            Revision(
+                "19",
+                True,
+                "Clauses 2, 5, 7, 8 and Annex B describe our own call program, the speech "
+                "company hearing callers and speaking the cheaper voice, a backup voice "
+                "platform and the former one; clause 5's exceptions name the carrier, the cloud "
+                "service, the backup platform and the speech company. MATERIAL: sub-processors "
+                "receive the caller's live voice without a data-processing agreement.",
+            ),
         ),
         effective_date="2026-09-02",
     ),
@@ -1053,7 +1082,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "11",
                 True,
-                "ThinnestAI is added as the platform that runs the whole call (speech, "
+                "The hosted voice platform is added as the one that runs the whole call (speech, "
                 "language model, voice, numbers and recording) on a deployment switched to "
                 "it, with its published storage location and its own named "
                 "sub-processors. MATERIAL: a new sub-processor.",
@@ -1194,6 +1223,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "The email row names lead alerts and account notices rather than a hot-lead "
                 "notification, which named a stage many businesses do not have. NOT MATERIAL: "
                 "the same recipient receives the same data for the same purpose.",
+            ),
+            # D-1124, D-1125.
+            Revision(
+                "26",
+                True,
+                "Our own call program runs every call: the telephony, voice-platform, "
+                "text-to-speech, post-call extraction, language-model, hosting and knowledge rows "
+                "and sections 3.1, 3.3, 3.4, 3.6 and 3.7 say who receives what; the backup "
+                "platform is configured, not enabled; the former platform is a Former row until "
+                "its deletion is recorded. MATERIAL: new sub-processors and more data to an "
+                "existing one.",
             ),
         ),
         effective_date="2026-09-02",

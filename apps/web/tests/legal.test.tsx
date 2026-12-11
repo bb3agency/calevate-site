@@ -450,62 +450,58 @@ describe("what each document must contain", () => {
     }
   });
 
-  it("does not place the carrier in India, and names no former voice platform as a row", () => {
+  it("places the carrier only by its own documentation", () => {
     /*
-     * The narrower version of the test above, on the category the caller's audio passes
-     * through. Since D-679 the page is a table of CATEGORIES and names no carrier. The hosted
-     * voice platform carries every call, so the Telephony row defers to its row and must not
-     * name India itself (founder's instruction, 2 Oct 2026). A former voice platform may not
-     * come back as a row.
+     * The carrier's India data region is stated as what its published documentation says about
+     * accounts renting Indian numbers, never as our own residency claim.
      */
     const rows = blocksOf(bySlug("subprocessors")).flatMap((block) =>
       block.kind === "table" ? block.rows : [],
     );
-    expect(
-      rows.filter((row) => /Bolna/.test(row.join(" "))),
-      "a former voice platform must not be a live register row",
-    ).toHaveLength(0);
     const carrier = rows.filter((row) => (row[0] ?? "") === "Telephony");
     expect(carrier, "the carrier must have exactly one register row").toHaveLength(1);
-    const location = carrier[0]?.[3] ?? "";
-    expect(location).toMatch(/As the voice-platform row describes/);
-    expect(
-      location,
-      "the Location cell may not place the carrier in India",
-    ).not.toMatch(/India/);
-    // The recording disclosure travels with the category that carries the call.
+    expect(carrier[0]?.[3] ?? "").toMatch(/says in its published documentation/);
+    expect(carrier[0]?.[2] ?? "").toMatch(/We do not ask the carrier to record/);
+    // The recording disclosure travels with the category that runs the call.
     const platform = rows.filter((row) => (row[0] ?? "") === "Voice platform");
-    expect(platform[0]?.[2] ?? "").toMatch(/keep for 90\s+days/);
+    expect(platform[0]?.[2] ?? "").toMatch(/keep the recording for 90\s+days/);
   });
 
   /**
-   * THE LIVE ENGINE IS THE HOSTED VOICE PLATFORM, AND ITS COMMITMENTS ARE NOT OURS (D-687).
+   * OUR OWN PROGRAM RUNS THE CALL; THE BACKUP AND THE FORMER PLATFORM ARE SAID AS WHAT THEY
+   * ARE (D-1124, D-1125).
    *
-   * Production runs `ENGINE=thinnest` since 7 Oct 2026, so the register's Status column has
-   * to say the hosted voice platform is Core and carries every call.
-   * Its India and no-training statements came in an email (VENDOR-STATED,
-   * `docs/evidence/thinnest-ai-evaluation.md` §10 item 11) with no signed agreement, so
-   * the Addendum may not warrant a data-processing contract with it, and every document
-   * that relays them must say they are its statements.
+   * The backup platform runs nothing until calls are switched to it, so its status is not
+   * Core. The platform used until December 2026 may still hold past calls, and
+   * `runbooks/processor-erasure.md` §6 forbids saying a vendor's copy is gone before it
+   * confirms: so it stays as a Former row, and no document may adopt its statements as
+   * terms.
    */
-  it("names the hosted voice platform as running the call, and warrants no contract with it", () => {
+  it("names our own program as running the call, and keeps the former platform listed", () => {
     const rows = blocksOf(bySlug("subprocessors")).flatMap((block) =>
       block.kind === "table" ? block.rows : [],
     );
     const platform = rows.filter((row) => (row[0] ?? "") === "Voice platform");
     expect(platform, "the voice-platform category must have one row").toHaveLength(1);
-    expect(platform[0]?.[4] ?? "").toMatch(/^Core: the hosted voice platform runs every call/);
+    expect(platform[0]?.[4] ?? "").toMatch(/^Core: every call runs on our program/);
+    expect(platform[0]?.[4] ?? "").toMatch(/backup platform is configured, not enabled/);
     const carrier = rows.filter((row) => (row[0] ?? "") === "Telephony");
-    expect(carrier[0]?.[4] ?? "").toMatch(/^Core: the hosted voice platform carries every call/);
+    expect(carrier[0]?.[4] ?? "").toMatch(/^Core: every call is carried by the carrier/);
+    const former = rows.filter((row) => (row[0] ?? "") === "Former voice platform");
+    expect(former, "the former platform must stay listed until its deletion is recorded")
+      .toHaveLength(1);
+    expect(former[0]?.[4] ?? "").toMatch(/^Former\. It may still hold the records/);
+    expect(former[0]?.[4] ?? "").toMatch(/only once it confirms the deletion in writing/);
 
     const dpa = textOf(bySlug("dpa")).replace(/\s+/g, " ");
     expect(dpa).toMatch(
       /until it is signed we do not represent to you that one is in place with it/,
     );
+    expect(dpa).toMatch(/No data-processing agreement is in place yet with the phone carrier/);
     for (const slug of ["privacy", "dpa", "subprocessors"]) {
       expect(
         textOf(bySlug(slug)).replace(/\s+/g, " "),
-        `/legal/${slug} adopts the platform's own statement as a term`,
+        `/legal/${slug} adopts the former platform's own statement as a term`,
       ).toMatch(/not (?:as )?(?:a term|terms) we hold/);
     }
   });
@@ -1031,14 +1027,13 @@ describe("what each document must contain", () => {
     // shown exists.
     expect(dpa).toMatch(/we do not represent to you that one is in place/);
 
-    // NEITHER voice quality is synthesised by the Indian provider (D-629 removed it from
-    // the synthesis leg; it still hears every call and reads the transcript first), and
-    // neither document may offer a client a voice quality that keeps an unplaceable
-    // synthesiser away from their callers. That is the property pinned here, because it is
-    // the one that cannot be softened back.
-    for (const [slug, prose, neither] of [
-      ["privacy", privacy, /neither of them is synthesised by the company described above/],
-      ["dpa", dpa, /the cheaper is spoken by the hosted voice platform/],
+    // The cheaper quality is spoken by the Indian speech company again (D-1125), the dearer
+    // by the separate company, and neither document may offer a client a voice quality that
+    // keeps a company whose terms permit training away from their callers. That is the
+    // property pinned here, because it is the one that cannot be softened back.
+    for (const [slug, prose, cheaper] of [
+      ["privacy", privacy, /The cheaper one is spoken by the Indian provider described above/],
+      ["dpa", dpa, /the cheaper is spoken by the same Indian company that hears the caller/],
     ] as const) {
       expect(
         prose,
@@ -1055,8 +1050,8 @@ describe("what each document must contain", () => {
       );
       expect(
         prose,
-        `/legal/${slug} does not say BOTH qualities left the speech provider`,
-      ).toMatch(neither);
+        `/legal/${slug} does not say which company speaks the cheaper quality`,
+      ).toMatch(cheaper);
     }
 
     // The company's NAME stays on the register. A voice quality is a product choice, and
