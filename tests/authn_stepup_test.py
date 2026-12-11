@@ -548,7 +548,11 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # ONE MORE deletes a recording held at our phone carrier
     # (`ops/carrier_recordings_routes.py`, `delete_confirmation`, bound to the recording): it is
     # gone at the carrier for good.
-    assert sites == 91, f"found {sites} step-up call sites, expected 91; the census went stale"
+    # FIVE MORE act on our call loop on Pipecat Cloud (`ops/pipecat_cloud_routes.py`): creating
+    # its agent, setting its instances (each warm one is billed all day), making our region the
+    # organisation's default, stopping a session (`stop_confirmation`, bound to it: a call on it
+    # ends with no goodbye), and syncing the loop's secret, which redeploys it.
+    assert sites == 96, f"found {sites} step-up call sites, expected 96; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

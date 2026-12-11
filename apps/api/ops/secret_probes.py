@@ -201,6 +201,15 @@ PROBES: Mapping[str, Probe] = {
         verified=False,
         describe=account_note,
     ),
+    # Our Pipecat Cloud organisation: its properties, the cheapest read the private key opens
+    # (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud-openapi.json`, getProperties).
+    "pipecat_cloud_private_key": Probe(
+        method="GET",
+        url="https://api.pipecat.daily.co/v1/properties",
+        headers=_bearer,
+        source="Pipecat Cloud API (GET /v1/properties, Bearer private key), read 11 Dec 2026",
+        verified=False,
+    ),
     # Exotel checks the key and the token as a pair, so each is tried with the other as saved:
     # the list of our own numbers (`own-loop-findings/2026-12-02/exotel/
     # exophones_api-reference_list-numbers.md`).

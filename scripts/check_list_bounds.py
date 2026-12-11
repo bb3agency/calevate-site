@@ -318,6 +318,23 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="MOST_PAGES (10) pages of PAGE (20) rows in `engine/plivo_reads.list_recordings`; "
         "the response states Plivo's full count beside them."
     ),
+    "GET /v1/ops/pipecat-cloud": BoundedByConstruction(
+        by="one agent, one secret set and at most 50 active sessions (`get_sessions` caps its "
+        "`limit` at 100 and the route asks 50); the response states the platform's full count."
+    ),
+    "GET /v1/ops/pipecat-cloud/account": BoundedByConstruction(
+        by="one organisation's regions, agents and secret sets, as Pipecat Cloud lists them: "
+        "a handful each, and its API pages none of the three."
+    ),
+    "POST /v1/ops/pipecat-cloud/agent": BoundedByConstruction(
+        by="one agent; its `secret_sets` are the names its deployment reads, one in practice."
+    ),
+    "PUT /v1/ops/pipecat-cloud/scaling": BoundedByConstruction(
+        by="one agent; its `secret_sets` are the names its deployment reads, one in practice."
+    ),
+    "PUT /v1/ops/pipecat-cloud/account/default-region": BoundedByConstruction(
+        by="the same one organisation as GET /v1/ops/pipecat-cloud/account."
+    ),
     "GET /v1/admin/call-complaints/{complaint_id}": BoundedByConstruction(
         by="one complaint and LIMIT CONSENT_SHOWN (100) consent rows for its number, in "
         "`compliance/carrier_complaints.consent_evidence`."

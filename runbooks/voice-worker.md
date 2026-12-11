@@ -14,10 +14,15 @@ that need a real account say so.
 | Calls in one process | `MAX_CALLS` | one |
 | Console, "Address of our call loop" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
 | `VOICE_WORKER_SERVICE_HOST` | empty | `calevate-voice-worker.<organization>` |
+| Console, "Where the call loop runs" (`VOICE_WORKER_RUNS_ON`) | `own_server` | `pipecat_cloud` |
+| Plivo streams to | `/ws/plivo` | `/ws/generic/<agent>.<organization>` |
+| What our API asks | the loop's `/healthz` | Pipecat Cloud's API, with `PIPECAT_CLOUD_PRIVATE_KEY` |
 
 Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.calevate.tech`) and
 `WORKER_API_TOKEN` (the same value as the console's `VOICE_WORKER_API_TOKEN`). Moving calls between
-the two is a change of address in the console, and it takes effect on the next call.
+the two is three console settings changed together (where it runs, its address, its name), and it
+takes effect on the next call. While it says our own server, nothing in Calevate calls Pipecat
+Cloud.
 
 ## Start it on our own server
 
@@ -90,12 +95,36 @@ sudo -u calevate mv .env.voice .env.voice.off
 
 ## Start it on Pipecat Cloud
 
-Needs our account there. From the repository root:
+Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 
-```
-pipecat cloud secrets set calevate-voice-worker-secrets --region ap-south WORKER_API_BASE_URL=https://api.calevate.tech WORKER_API_TOKEN=<the console value>
-pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml
-```
+1. Secrets: save Pipecat Cloud's private API key as `pipecat_cloud_private_key` and press Test.
+2. Console: "Where the call loop runs" `pipecat_cloud`, "Address of our call loop"
+   `wss://ap-south.api.pipecat.daily.co`, "Pipecat Cloud name" `calevate-voice-worker.<organization>`,
+   and `ENGINE_ACTIONS_BASE_URL` our API's `https://` address.
+3. Ops > Pipecat Cloud > Check the account: make `ap-south` the default region if it is not, so no
+   secret set lands in `us-west`.
+4. Ops > Pipecat Cloud > Sync secret: writes `WORKER_API_BASE_URL` and `WORKER_API_TOKEN` into the
+   set in `ap-south` and waits for it to be ready. (By hand instead:
+   `pipecat cloud secrets set calevate-voice-worker-secrets --region ap-south WORKER_API_BASE_URL=https://api.calevate.tech WORKER_API_TOKEN=<the console value>`.)
+5. From the repository root: `pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml`.
+   The panel then shows the agent, its instances and the calls on it.
+
+**Instances.** One instance carries one call. Ops > Pipecat Cloud > Save instances sets "Kept warm"
+(each one billed 1,440 warm minutes a day) and "Most at once"; the dial gate stops dialling when the
+calls on it reach the most, and an inbound caller then gets the business's backup line. A deploy from
+`pcc-deploy.toml` sets both back to its `[scaling]`.
+
+**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Secrets writes it into the
+set and redeploys the loop (`push_pipecat_cloud_secrets`; alarm `pipecat_cloud_secret_not_synced`
+if it gives up). Our API takes only the current secret, so a call on the loop during the rotation
+cannot report its end: rotate between calls.
+
+**A stuck session.** Ops > Pipecat Cloud > Look at it > Stop this session ends it at Pipecat Cloud.
+A call still on it ends with no goodbye; the phone side is hung up by Plivo as usual.
+
+**What reaches their store.** The image sets `PCC_WITHHOLD_CONTENT=true` and
+`PIPECAT_LOG_LEVEL=INFO`, so transcripts, tool arguments and error text are not published to
+Pipecat Cloud and no DEBUG line is written (gate P-3). The panel's log lines mask phone-shaped digits.
 
 ## Deploy a new version without cutting a call
 

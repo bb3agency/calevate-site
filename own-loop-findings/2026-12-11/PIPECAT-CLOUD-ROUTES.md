@@ -243,3 +243,51 @@ The "Code next to it" column names the code that today stands in for the operati
 - **U12.** Whether a telephony (`/ws/plivo`) session emits the `session.started` webhook. The docs cover only `/start` and the WebSocket token case (`webhook-events.md:213`).
 - **U13.** Whether `agent-1x` (0.5 vCPU) carries one call of our loop within the latency target.
 - **U14.** The availability of the agent name `calevate-voice-worker` and the founder's organisation ID.
+
+---
+
+## 7. What branch `pipecat/cloud` closed (12 Dec 2026)
+
+Everything below is switchable: while the console setting `voice_worker_runs_on` is `own_server`
+(the default) nothing in Calevate calls Pipecat Cloud (`apps/api/engine/pipecat_cloud.py:
+PipecatCloud.__init__` refuses with `pipecat_cloud_not_in_use`; test
+`tests/pipecat_cloud_test.py::test_on_our_own_server_nothing_asks_pipecat_cloud`).
+
+**Corrections to rows above, from a primary source read 11 Dec 2026 (Docker Hub registry API,
+public, no account):**
+- R4 / M3 / U7 / U10: our pinned digest `sha256:e11c2b23…` is the tag `0.4.5-py3.12` (pushed
+  2026-11-30). It is an OCI image index with `linux/amd64` and `linux/arm64`. The arm64 image's
+  config sets `WORKDIR /app`, `PATH=/app/.venv/bin:…`, `IMAGE_VERSION=0.4.5`, `CMD … exec python
+  app.py`, and its history runs `uv sync --locked --no-install-project --no-dev` in `/app`. So the
+  base is ≥0.1.27 (all three version gates of R4 hold), the runtime interpreter is
+  `/app/.venv`, and the docs' own Dockerfile (`agent-images.md:25-45`) installs into that same
+  environment. The Dockerfile now names the tag with the digest.
+- R5 / M1 is therefore not "our dependencies in the wrong place": `/app/.venv` is where the base
+  runs and where their example installs. What the reserved-path rule protects is the base's own
+  files; the Dockerfile now bind-mounts our manifests instead of copying them, keeps the base's
+  packages (`--inexact`) and fails the build on a broken requirement (`uv pip check`).
+- `Dockerfile:12`'s `# syntax=` directive came after comments, where BuildKit ignores it; it is now
+  line 1.
+
+| Row | Closed by | Test |
+| - | - | - |
+| M2 / R20 | `apps/voice-worker/Dockerfile` cloud stage: `PCC_WITHHOLD_CONTENT=true`, `PIPECAT_LOG_LEVEL=INFO` | gate P-3 (a real account) |
+| M3 / R4 / U7 / U10 | `Dockerfile` `FROM dailyco/pipecat-base:0.4.5-py3.12@sha256:e11c2b23…` | gate P-2 |
+| M1 / R5 | `Dockerfile` bind mounts, `WORKDIR /app`, `--inexact`, `uv pip check` | gate P-2 |
+| M4 / R8 / U1 / U2 / U4 | `apps/api/reliability/call_claims.py::stream_address`: Plivo on Pipecat Cloud goes to `/ws/generic/{agent}.{org}?body=<standard base64>`; Exotel to `/ws/exotel?serviceHost=` per its guide; the unsourced pass-through sentence is gone; body ≤ 4 KB enforced (`BODY_MAX`) | `tests/call_claims_test.py::test_on_pipecat_cloud_plivo_streams_to_the_generic_endpoint_of_our_agent` and the four beside it; gate P-4 |
+| #1 createService | `PipecatCloud.create_service`, `POST /v1/ops/pipecat-cloud/agent` | `test_each_route_goes_to_its_documented_path` |
+| #2 listServices | `PipecatCloud.list_services`, `GET /v1/ops/pipecat-cloud/account` | same; `test_the_ops_page_reads_and_writes_behind_step_up_and_audits` |
+| #4 updateService | `PipecatCloud.update_service`, `PUT /v1/ops/pipecat-cloud/scaling`, secret sync's `forceRedeploy` | same; `test_a_secret_reaches_the_loop_only_once_ready_and_redeployed` |
+| #5 getService, #9 getSessions / M5 / R13 | `engine/loop_health.read_hosted_health` (calls = active sessions, most = `maxReplicas`); the dial gate (`engine/pipecat._refuse_without_a_loop`) then refuses with `carrier_lines_busy`; an unreadable control plane reads `hosted` and does not stop calls | `test_the_loop_is_read_from_its_agent_and_its_active_sessions`, `test_a_full_pool_stops_the_next_dial`, `test_a_control_plane_we_cannot_read_does_not_stop_calls`; gate P-5 |
+| #6 getLogs | `PipecatCloud.get_logs` (≤200 lines, each `redact_text`), `GET /v1/ops/pipecat-cloud/logs` | `test_each_route_goes_to_its_documented_path` |
+| #7 getSession, #8 stopSession | `GET`/`DELETE /v1/ops/pipecat-cloud/sessions/{id}` (stop: step-up, audited) | `test_the_ops_page_reads_and_writes_behind_step_up_and_audits` |
+| #15, #16 properties; #18 listRegions; #23 listSecretSets | `GET /v1/ops/pipecat-cloud/account`, `PUT …/account/default-region` | same |
+| #19, #21 / M6 / R17 | `engine/pipecat_cloud.push_loop_secrets` (upsert in our region, poll until `ready`, `forceRedeploy`), job `push_pipecat_cloud_secrets` enqueued by `ops/secret_routes` on a `voice_worker_api_token` save and by Sync secret; alarm `pipecat_cloud_secret_not_synced` | `test_a_secret_reaches_the_loop_only_once_ready_and_redeployed`, `test_a_set_that_never_gets_ready_is_retried_and_a_failed_one_is_named`, `test_a_sync_that_gives_up_raises_the_alarm`; gate P-6 |
+| M7 / R22 / U6 | `PIPECAT_CLOUD_USD_PER_MIN` removed. Attested subjects `pipecat_cloud_session_usd_min` and `pipecat_cloud_warm_usd_min` (`billing/cost_attestations`, migration `a7c3e9f1d204`); the floor counts the session minute only on Pipecat Cloud and names it while unattested; warm minutes (1,440 a day per `min_agents`, `scaling.md:292`) are priced on the ops page | `test_the_loops_hosting_is_an_attested_figure_or_named_as_missing`, `test_the_ops_page_prices_the_warm_instances_from_the_attested_minute`, `own_key_engine_money_test::test_the_floors_are_the_published_parts_plus_our_model`; gate P-8 |
+| C1 (429 on `/start`) | Not reachable: we never call `/start`. The REST 429 is handled by `vendor_http`'s throttle ladder | `test_their_refusal_and_their_throttle_are_ours` |
+| R13 1011 on `/ws/generic` | The capacity reading stops dials before the pool is full; what Plivo reports for a 1011 close is gate P-5 | gate P-5 |
+
+Still UNKNOWN, each now an OPERATIONS gate: U3 (P-5), U5 (P-9), U6 (P-8), U8 (P-2), U12 (not
+used: we read sessions, not webhooks), U13 (P-7), U14 (P-1), R11 billing of a refused session (P-10),
+R7 US session records (P-11). U9 and U11 stay out of scope: builds and the CLI-only routes are not
+called.

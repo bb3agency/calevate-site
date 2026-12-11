@@ -366,6 +366,7 @@ from apps.workers.pip_notes import (
     SWEEP_MINUTE as PIP_NOTES_SWEEP_MINUTE,
 )
 from apps.workers.pip_notes import detect_pip_notes, sweep_pip_notes
+from apps.workers.pipecat_cloud_secrets import push_pipecat_cloud_secrets
 from apps.workers.pipeline import (
     ingest_engine_event,
     reconcile_executions,
@@ -764,6 +765,9 @@ FUNCTIONS: list[Any] = [
         notify_rate_card_change,
         # A key saved in the console, put in Bolna's account (D-1097).
         push_bolna_keys,
+        # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published
+        # by `ops/secret_routes` and the ops Pipecat Cloud panel.
+        push_pipecat_cloud_secrets,
         # The agent that answers our test numbers on Bolna, after a save of its switch or of
         # a test number; published by `ops/config_service`.
         converge_bolna_trial_line,

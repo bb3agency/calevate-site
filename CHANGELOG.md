@@ -26,6 +26,12 @@ recordings and call results are copied; the deploy refuses until then.
 - **Settings.** Fourteen call settings keep their values under new names (`call_*`). How long the
   voice platform keeps a recording, and the prompt size a cost floor assumes, are console settings.
 - **Campaigns.** The two-agents-per-client limit is gone; Bolna and our loop have none.
+- **Our call loop on Pipecat Cloud, switchable.** A console setting says whether the loop runs on
+  our own server or on Pipecat Cloud; on our own server nothing is sent there. On Pipecat Cloud,
+  Plivo streams to its documented generic endpoint, the image keeps transcripts and tool data out
+  of Pipecat Cloud's store, the dial gate reads how many calls are on and stops at the most, a new
+  loop secret is put there and the loop redeployed by itself, and Ops > Pipecat Cloud shows the
+  loop and sets its instances. Its minute prices are attested, never assumed.
 
 ## 0.11.0 — 09-Dec-2026
 

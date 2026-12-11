@@ -655,6 +655,21 @@ class Settings(BaseSettings):
     #: The call loop's delay measure may fetch our provider keys with the loop's secret alone
     #: (`apps/api/worker/voice_measure.py`). Off, a key reaches the loop only with a real call.
     voice_worker_measure_keys: bool = False
+    #: Where our call loop runs. `own_server`: a server of ours at `voice_worker_stream_url`,
+    #: asked over its `/healthz`, and nothing is sent to Pipecat Cloud. `pipecat_cloud`: Pipecat
+    #: Cloud's gateway in that address, the agent `voice_worker_service_host`, read and run
+    #: through its REST API (`apps/api/engine/pipecat_cloud.py`).
+    voice_worker_runs_on: Literal["own_server", "pipecat_cloud"] = "own_server"
+    #: Pipecat Cloud's private API key (Dashboard > Settings > API Keys > Private), which every
+    #: route we use takes as a bearer token. Server-side only.
+    pipecat_cloud_private_key: str | None = Field(default=None, max_length=256)
+    #: The secret set the deployed loop reads `WORKER_API_BASE_URL` and `WORKER_API_TOKEN` from
+    #: (`apps/voice-worker/pcc-deploy.toml`). Rotating `voice_worker_api_token` rewrites it.
+    pipecat_cloud_env_set: str = Field(
+        default="calevate-voice-worker-secrets",
+        max_length=255,
+        pattern=r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+    )
     #: The speech models our own keys run on Bolna and on our own loop. The voice itself is
     #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
     own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)

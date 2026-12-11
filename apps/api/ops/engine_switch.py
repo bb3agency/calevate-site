@@ -141,7 +141,21 @@ _FIELD_WORDS: Final[dict[str, str]] = {
     "exotel_flow_id": "the Exotel answering flow",
     "voice_worker_stream_url": "the call loop's address",
     "voice_worker_api_token": "the call loop's shared secret",
+    "voice_worker_service_host": "the call loop's Pipecat Cloud name",
+    "pipecat_cloud_private_key": "the Pipecat Cloud private key",
 }
+
+
+def loop_fields(cfg: Settings) -> tuple[str, ...]:
+    """What the loop cannot take a call without, where the console says it runs."""
+    if cfg.voice_worker_runs_on == "pipecat_cloud":
+        return (
+            "voice_worker_stream_url",
+            "voice_worker_api_token",
+            "voice_worker_service_host",
+            "pipecat_cloud_private_key",
+        )
+    return ("voice_worker_stream_url", "voice_worker_api_token")
 
 
 def _unset(cfg: Settings, fields: Sequence[str]) -> list[str]:
@@ -263,17 +277,19 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                 gives_address=gives_address(cfg, engine),
             )
         )
-        stream = _unset(cfg, ("voice_worker_stream_url", "voice_worker_api_token"))
+        stream = _unset(cfg, loop_fields(cfg))
         checks.append(
             Check(
                 "stream_address",
                 "Where our call loop runs",
                 ok=not stream,
                 missing=_named(stream),
-                credentials=("voice_worker_api_token",),
+                credentials=("voice_worker_api_token", "pipecat_cloud_private_key"),
                 settings=(
+                    "voice_worker_runs_on",
                     "voice_worker_stream_url",
                     "voice_worker_service_host",
+                    "pipecat_cloud_env_set",
                     "pipecat_max_concurrent_calls",
                     "own_loop_places_per_business_pct",
                     "hand_over_max_minutes",

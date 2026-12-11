@@ -15797,6 +15797,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/pipecat-cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the call loop runs; on Pipecat Cloud its agent, calls, secret set and cost */
+        get: operations["pipecat_cloud_overview_v1_ops_pipecat_cloud_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One-time checks of our Pipecat Cloud organisation */
+        get: operations["pipecat_cloud_account_v1_ops_pipecat_cloud_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/account/default-region": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Make our loop's region the organisation's default (step-up confirmed, audited)
+         * @description Requires `X-Confirm-Action: pipecat_cloud_default_region`. A secret set made without a region lands in the default, where an agent in another region cannot read it.
+         */
+        put: operations["set_pipecat_cloud_default_region_v1_ops_pipecat_cloud_account_default_region_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create our loop's agent from a cloud build (step-up confirmed, audited)
+         * @description Requires `X-Confirm-Action: pipecat_cloud_create_agent`. The agent is made in our region, on arm64, with our secret set and the agent-1x profile; the build comes from `pipecat cloud deploy` or a cloud build of `apps/voice-worker/Dockerfile`.
+         */
+        post: operations["create_pipecat_cloud_agent_v1_ops_pipecat_cloud_agent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The loop's latest log lines on Pipecat Cloud, phone-shaped digits masked */
+        get: operations["pipecat_cloud_logs_v1_ops_pipecat_cloud_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/scaling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the loop's warm and most instances (step-up confirmed, audited)
+         * @description Requires `X-Confirm-Action: pipecat_cloud_scaling`. One instance carries one call; each warm instance bills 1,440 reserved minutes a day. A scaling change replaces no running instance.
+         */
+        put: operations["set_pipecat_cloud_scaling_v1_ops_pipecat_cloud_scaling_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/secrets/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the loop's secret in its Pipecat Cloud set and redeploy (step-up, audited)
+         * @description Requires `X-Confirm-Action: pipecat_cloud_secret_sync`. Queued: the set is written, waited on until ready, and the agent redeployed with `forceRedeploy`. A call in progress keeps the old secret and cannot report; sync between calls.
+         */
+        post: operations["sync_pipecat_cloud_secrets_v1_ops_pipecat_cloud_secrets_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pipecat-cloud/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One Pipecat Cloud session: its start, cold or warm, and how it ended */
+        get: operations["pipecat_cloud_session_v1_ops_pipecat_cloud_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop one Pipecat Cloud session (step-up confirmed, audited)
+         * @description Requires `X-Confirm-Action: stop_pipecat_session:<id>`. The call on it ends with no goodbye; use it for a session left running after its call.
+         */
+        delete: operations["stop_pipecat_cloud_session_v1_ops_pipecat_cloud_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/platform": {
         parameters: {
             query?: never;
@@ -25516,7 +25668,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "percent" | "inr_per_month";
+            unit: "percent" | "inr_per_month" | "usd_per_min";
             /** Value */
             value: string | null;
         };
@@ -35203,6 +35355,187 @@ export interface components {
              * @enum {string}
              */
             kind: "pip_repair" | "pip_outcomes" | "pip_notices" | "best_hours" | "opening_winner";
+        };
+        /** PipecatCloudAccountOut */
+        PipecatCloudAccountOut: {
+            /** Agents */
+            agents: string[];
+            /** Default Region */
+            default_region: string | null;
+            /** Our Region */
+            our_region: string;
+            /** Our Region Offered */
+            our_region_offered: boolean;
+            /** Regions */
+            regions: components["schemas"]["PipecatCloudRegionOut"][];
+            /** Secret Sets */
+            secret_sets: components["schemas"]["PipecatCloudSecretSetOut"][];
+        };
+        /** PipecatCloudAgentOut */
+        PipecatCloudAgentOut: {
+            /** Active Sessions */
+            active_sessions: number | null;
+            /** Agent Profile */
+            agent_profile: string | null;
+            /** Available */
+            available: boolean;
+            health: components["schemas"]["PipecatCloudHealthOut"] | null;
+            /** Image */
+            image: string | null;
+            /** Max Agents */
+            max_agents: number | null;
+            /** Min Agents */
+            min_agents: number | null;
+            /** Name */
+            name: string;
+            /** Phase */
+            phase: string | null;
+            /** Ready */
+            ready: boolean;
+            /** Ready Replicas */
+            ready_replicas: number | null;
+            /** Region */
+            region: string | null;
+            /** Secret Sets */
+            secret_sets: string[];
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** PipecatCloudCreateAgentIn */
+        PipecatCloudCreateAgentIn: {
+            /** Build Id */
+            build_id: string;
+            /** Max Agents */
+            max_agents: number;
+            /** Min Agents */
+            min_agents: number;
+        };
+        /** PipecatCloudHealthOut */
+        PipecatCloudHealthOut: {
+            /** Message */
+            message: string | null;
+            /** Ready */
+            ready: boolean | null;
+            /** Restart Count */
+            restart_count: number | null;
+            /** State */
+            state: string | null;
+        };
+        /** PipecatCloudLogLineOut */
+        PipecatCloudLogLineOut: {
+            /** At */
+            at: string | null;
+            /** Deployment Id */
+            deployment_id: string | null;
+            /** Text Redacted */
+            text_redacted: string;
+        };
+        /** PipecatCloudLogsOut */
+        PipecatCloudLogsOut: {
+            /** Lines */
+            lines: components["schemas"]["PipecatCloudLogLineOut"][];
+            /** Total */
+            total: number;
+        };
+        /** PipecatCloudOverviewOut */
+        PipecatCloudOverviewOut: {
+            /** Active */
+            active?: components["schemas"]["PipecatCloudSessionOut"][];
+            /** Active Total */
+            active_total?: number | null;
+            agent?: components["schemas"]["PipecatCloudAgentOut"] | null;
+            /** Agent Name */
+            agent_name?: string | null;
+            /**
+             * Connected
+             * @default false
+             */
+            connected: boolean;
+            /** Organization */
+            organization?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Runs On */
+            runs_on: string;
+            secret_set?: components["schemas"]["PipecatCloudSecretSetOut"] | null;
+            warm_cost?: components["schemas"]["PipecatCloudWarmCostOut"] | null;
+        };
+        /** PipecatCloudQueuedOut */
+        PipecatCloudQueuedOut: {
+            /** Queued */
+            queued: boolean;
+        };
+        /** PipecatCloudRegionOut */
+        PipecatCloudRegionOut: {
+            /** Architectures */
+            architectures: string[];
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Self Hosted */
+            self_hosted: boolean;
+        };
+        /** PipecatCloudScalingIn */
+        PipecatCloudScalingIn: {
+            /** Max Agents */
+            max_agents: number;
+            /** Min Agents */
+            min_agents: number;
+        };
+        /** PipecatCloudSecretSetOut */
+        PipecatCloudSecretSetOut: {
+            /** Error */
+            error: string | null;
+            /** Keys */
+            keys: string[];
+            /** Name */
+            name: string;
+            /** Region */
+            region: string | null;
+            /** Status */
+            status: string;
+        };
+        /** PipecatCloudSessionOut */
+        PipecatCloudSessionOut: {
+            /** Bot Start Seconds */
+            bot_start_seconds: number | null;
+            /** Cold Start */
+            cold_start: boolean | null;
+            /** Completion Status */
+            completion_status: string | null;
+            /** Cpu Millicores P95 */
+            cpu_millicores_p95: number | null;
+            /** Created At */
+            created_at: string | null;
+            /** Deployment Id */
+            deployment_id: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Memory Bytes P95 */
+            memory_bytes_p95: number | null;
+            /** Session Id */
+            session_id: string;
+        };
+        /** PipecatCloudStoppedOut */
+        PipecatCloudStoppedOut: {
+            /** Session Id */
+            session_id: string;
+            /** Status */
+            status: string;
+        };
+        /** PipecatCloudWarmCostOut */
+        PipecatCloudWarmCostOut: {
+            /** Reserved Minutes Per Day */
+            reserved_minutes_per_day: number;
+            /** Usd Per Active Min */
+            usd_per_active_min: string | null;
+            /** Usd Per Day */
+            usd_per_day: string | null;
+            /** Usd Per Reserved Min */
+            usd_per_reserved_min: string | null;
+            /** Warm Instances */
+            warm_instances: number;
         };
         /**
          * Placeholders
@@ -75435,6 +75768,292 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReplayOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pipecat_cloud_overview_v1_ops_pipecat_cloud_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudOverviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pipecat_cloud_account_v1_ops_pipecat_cloud_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudAccountOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_pipecat_cloud_default_region_v1_ops_pipecat_cloud_account_default_region_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudAccountOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_pipecat_cloud_agent_v1_ops_pipecat_cloud_agent_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipecatCloudCreateAgentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudAgentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pipecat_cloud_logs_v1_ops_pipecat_cloud_logs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                query?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudLogsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_pipecat_cloud_scaling_v1_ops_pipecat_cloud_scaling_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipecatCloudScalingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudAgentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    sync_pipecat_cloud_secrets_v1_ops_pipecat_cloud_secrets_sync_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudQueuedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pipecat_cloud_session_v1_ops_pipecat_cloud_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudSessionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    stop_pipecat_cloud_session_v1_ops_pipecat_cloud_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipecatCloudStoppedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

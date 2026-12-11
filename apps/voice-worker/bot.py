@@ -1,8 +1,15 @@
 """The call loop on Pipecat Cloud: its base image imports this file and calls `bot` per call.
 
 One process carries one call there, so there is no cap and no drain here; the platform's own
-scaling is both (`own-loop-findings/2026-12-02/pipecat/pipecat-cloud_fundamentals_scaling.md`).
-The report is delivered before `bot` returns, because the instance may be stopped after it.
+scaling is both (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/fundamentals/
+scaling.md:25-31`). The report is delivered before `bot` returns, because the instance may be
+stopped after it.
+
+Plivo's stream arrives on the generic endpoint (`apps/api/reliability/call_claims.
+stream_address`), which relays Plivo's messages untouched and hands `?body=` over decoded as
+`runner_args.body` (`.../pipecat-cloud/guides/generic-websocket.md:58-64`). So the platform
+parses nothing of Plivo's here: `talk` reads Plivo's `start` and frames the audio with our own
+Plivo serializer (`voice_worker/carrier.py`), exactly as on our own server.
 
 A session started on the generic WebSocket with a `measure` body is the delay measure, not a
 call (`voice_worker/measure.py`).

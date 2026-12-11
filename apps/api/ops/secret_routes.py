@@ -73,6 +73,7 @@ from apps.api.core.deps import global_db
 from apps.api.core.envelope import MASKED, kek_ring, last_four
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.ops.config_service import propagate
 from apps.api.ops.pricing_snapshot import refresh_pricing_snapshot
@@ -229,7 +230,8 @@ class SecretTestOut(BaseModel):
 #: The stored values no vendor issues: we make one and put it in both places.
 _OURS_ALSO_GOES: Final[dict[str, str]] = {
     "voice_worker_api_token": (
-        "Put the same value on the call loop's server as WORKER_API_TOKEN, then restart the loop."
+        "On our own server, put the same value there as WORKER_API_TOKEN, then restart the loop. "
+        "On Pipecat Cloud it is put in the loop's secret set and the loop redeployed for you."
     ),
     "whatsapp_webhook_verify_token": (
         "Put the same value in Meta's app dashboard: WhatsApp, Configuration, Verify token."
@@ -346,6 +348,10 @@ BOLNA_HELD_SECRETS = frozenset(
     {"bolna_api_key", "cartesia_api_key", "gemini_api_key", "sarvam_voice_api_key"}
 )
 PUSH_BOLNA_KEYS_JOB = "push_bolna_keys"
+#: On Pipecat Cloud the loop's secret lives in its secret set, which a new value replaces and
+#: then redeploys (`apps/workers/pipecat_cloud_secrets.py`).
+PUSH_PIPECAT_CLOUD_SECRETS_JOB = "push_pipecat_cloud_secrets"
+LOOP_SECRET = "voice_worker_api_token"
 
 
 @router.put(
@@ -426,6 +432,13 @@ async def set_secret_route(
             job=PUSH_BOLNA_KEYS_JOB,
             payload={"key": key, "version": record.version},
             dedupe_key=f"bolna-keys:{key}:{record.version}",
+        )
+    if key == LOOP_SECRET and get_settings().voice_worker_runs_on == "pipecat_cloud":
+        await enqueue_outbox_once(
+            session,
+            job=PUSH_PIPECAT_CLOUD_SECRETS_JOB,
+            payload={"version": record.version},
+            dedupe_key=f"pipecat-cloud-secrets:{record.version}",
         )
     tasks.add_task(propagate)
     # Which LLM legs hold a key decides which models are offered; refresh it here rather

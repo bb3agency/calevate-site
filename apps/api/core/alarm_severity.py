@@ -519,6 +519,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
     # its rates, until the old one is revoked.
     "bolna_keys_not_installed": "page",
+    # The loop on Pipecat Cloud holds a secret our API no longer takes: every call is refused.
+    "pipecat_cloud_secret_not_synced": "page",
+    # Pipecat Cloud cannot be asked: the loop still takes calls (its capacity is then unread)
+    # and the ops page says what is missing.
+    "pipecat_cloud_key_missing": "attention",
+    "pipecat_cloud_not_configured": "attention",
+    # Inside a secret sync, which retries and raises `pipecat_cloud_secret_not_synced` itself.
+    "pipecat_cloud_secret_pending": "record",
+    "pipecat_cloud_secret_failed": "record",
+    "pipecat_cloud_api_address_missing": "record",
     "bolna_keys_missing": "attention",
     # The call still ran, on Bolna's account and its bill.
     "engine_own_key_not_used": "attention",

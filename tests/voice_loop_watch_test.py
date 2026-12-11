@@ -217,12 +217,20 @@ async def test_the_loop_is_asked_while_one_agent_is_on_it_and_not_before(
         await _set_active(others, active=True)
 
 
-async def test_pipecat_cloud_and_a_missing_address_are_not_asked(
+async def test_pipecat_cloud_unread_and_a_missing_address_raise_nothing(
     asked: list[Any], raised: list[str]
 ) -> None:
     asked[:] = [AssertionError("nothing is there to ask")]
     for over, state in (
-        ({"voice_worker_service_host": "calevate-voice.calevate"}, "hosted"),
+        # No private key saved: Pipecat Cloud cannot be read, and its loop is not stopped for it.
+        (
+            {
+                "voice_worker_runs_on": "pipecat_cloud",
+                "voice_worker_service_host": "calevate-voice.calevate",
+                "pipecat_cloud_private_key": None,
+            },
+            "hosted",
+        ),
         ({"voice_worker_stream_url": None}, "unset"),
     ):
         with configured(FakeCarrier(), engine="pipecat", **over):

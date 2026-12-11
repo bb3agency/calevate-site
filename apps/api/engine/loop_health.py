@@ -1,9 +1,17 @@
 """Is our own call loop there, has it room, and does it hold our secret (D-1098).
 
-One reading of the loop's `/healthz` (`apps/voice-worker/serve.py`), for the ops console's Check
-now, for the watch that raises an alarm (`workers/voice_loop_watch`) and for every dial
-(`loop_reading`). It goes through the public address a phone carrier uses, so a broken name,
-certificate or vhost shows here too.
+One reading, for the ops console's Check now, for the watch that raises an alarm
+(`workers/voice_loop_watch`) and for every dial (`loop_reading`).
+
+* On our own server: the loop's `/healthz` (`apps/voice-worker/serve.py`), through the public
+  address a phone carrier uses, so a broken name, certificate or vhost shows here too.
+* On Pipecat Cloud: the agent (`getService`) and its active sessions (`getSessions`). One
+  session is one call and one instance (`pipecat-cloud/fundamentals/scaling.md:25-31`), so the
+  calls are the active sessions and the most is `autoScaling.maxReplicas`; past it the gateway
+  closes the next stream with 1011 (`guides/generic-websocket.md:126`), which the dial gate
+  then never reaches. When Pipecat Cloud cannot be asked (no key, or its API failing) the
+  reading is `hosted`: the loop itself may be fine, and calls are not stopped for a control
+  plane we could not read.
 """
 
 from __future__ import annotations
@@ -16,7 +24,9 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 from calevate_shared.config import Settings
 
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.engine.pipecat_cloud import PipecatCloud, deployment, runs_on_pipecat_cloud
 from apps.api.reliability.loop_reading import (
     DIAL_READING_S,
     LoopReading,
@@ -30,8 +40,8 @@ log = get_logger(__name__)
 #: Long enough for our own server under load, short enough for a button to answer.
 TIMEOUT_S: Final = 5.0
 
-#: `hosted` is Pipecat Cloud, which starts a copy for each call and has nothing to ask between
-#: them. `stopping` is a loop that answers and takes no calls.
+#: `hosted` is Pipecat Cloud when its API could not be read. `stopping` is a loop that answers
+#: and takes no calls.
 LoopState = Literal["unset", "hosted", "unreachable", "stopping", "running"]
 
 
@@ -52,11 +62,31 @@ def health_address(stream_url: str) -> str:
     return urlunsplit((scheme, parts.netloc, "/healthz", "", ""))
 
 
+async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -> LoopHealth:
+    """The agent and its active sessions on Pipecat Cloud. `api` stays `unknown`: what the loop
+    makes of our secret is said only on its first request, and a refusal there is alarmed by
+    the route that refuses it."""
+    try:
+        cloud = cloud or PipecatCloud(cfg)
+        agent = deployment(cfg).agent
+        status = await cloud.get_service(agent)
+        active = await cloud.get_sessions(agent, status="active", limit=1)
+    except ProblemError as exc:
+        log.warning("voice_loop_hosted_unread", extra={"code": exc.code})
+        return LoopHealth("hosted")
+    if not status.available:
+        return LoopHealth("stopping")
+    most = status.max_agents or 0
+    return LoopHealth(
+        "running", calls=active.total, max_calls=most, full=most > 0 and active.total >= most
+    )
+
+
 async def read_loop_health(cfg: Settings) -> LoopHealth:
     if not cfg.voice_worker_stream_url:
         return LoopHealth("unset")
-    if cfg.voice_worker_service_host:
-        return LoopHealth("hosted")
+    if runs_on_pipecat_cloud(cfg):
+        return await read_hosted_health(cfg)
     secret = (cfg.voice_worker_api_token or "").strip()
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
@@ -121,6 +151,7 @@ __all__ = [
     "LoopState",
     "health_address",
     "loop_reading",
+    "read_hosted_health",
     "read_loop_health",
     "standing_of",
     "take_reading",

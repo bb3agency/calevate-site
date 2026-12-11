@@ -2,8 +2,10 @@
 #
 #   pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml
 #
-# Keys: own-loop-findings/2026-12-02/pipecat/pipecat-cloud_fundamentals_deploy.md and
-# pipecat-cloud_guides_regions.md. Never applied: it waits for our account there.
+# Keys: own-loop-findings/2026-12-11/pipecat-docs/api-reference/cli/cloud/deploy.md and
+# pipecat-cloud/guides/regions.md. Never applied: it waits for our account there. After a deploy
+# our API reads, scales and redeploys it (`apps/api/engine/pipecat_cloud.py`, the ops console's Pipecat Cloud panel),
+# once the console says the loop runs there.
 
 agent_name = "calevate-voice-worker"
 # WORKER_API_BASE_URL and WORKER_API_TOKEN, and nothing else: a call's provider keys arrive with
@@ -13,12 +15,15 @@ agent_profile = "agent-1x"
 region = "ap-south"
 # Their Mumbai machines are arm64. The base image in the Dockerfile carries both.
 architecture = "arm64"
-# The stream address carries our own signed claim, which the API checks before a call is opened.
+# Plivo streams to the generic endpoint with our own signed claim in `body`, which the API checks
+# before a call is opened (`apps/api/reliability/call_claims.stream_address`).
 websocket_auth = "none"
 
 [scaling]
 	# One instance takes one call. With none waiting, the next caller hears the line ring while
-	# one starts; raise both with the calls expected at once.
+	# one starts; raise both with the calls expected at once. Each warm instance bills 1,440
+	# reserved minutes a day. The ops console changes both between deploys; a deploy from this
+	# file sets them back to these.
 	min_agents = 1
 	max_agents = 10
 

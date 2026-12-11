@@ -75,10 +75,13 @@ export function stepSentence(rows: readonly EngineMinutePrice[]): string | null 
   return `Calls are billed ${stepPhrase(step ?? null)}.`;
 }
 
-/** How a cost input reads beside its label: "2.36%", "₹349.00 a month", or not recorded. */
+/** How a cost input reads beside its label: "2.36%", "₹349.00 a month", "$0.012 a minute", or
+ * not recorded. */
 export function costValue(cost: CostAttestation): string {
   if (!cost.value) return "Not recorded";
-  return cost.unit === "percent" ? `${cost.value}%` : `${formatRupeeRateExact(withoutPadding(cost.value))} a month`;
+  if (cost.unit === "percent") return `${cost.value}%`;
+  if (cost.unit === "usd_per_min") return `$${cost.value} a minute`;
+  return `${formatRupeeRateExact(withoutPadding(cost.value))} a month`;
 }
 
 function rowId(row: EngineMinutePrice): string {
@@ -359,6 +362,18 @@ function ListPrice({ reading, kind }: { reading: CarrierListPrice | null; kind: 
 
 /** Rupees a month, or a percentage below 100 with up to four decimals. The server re-checks. */
 const PERCENT = "^(?:\\d{1,2}(?:\\.\\d{1,4})?)$";
+/** Dollars a minute, with up to six decimals. */
+const DOLLARS_PER_MIN = "^(?:\\d{1,3}(?:\\.\\d{1,6})?)$";
+
+function unitWords(unit: CostAttestation["unit"]): { label: string; hint: string; pattern: string } {
+  if (unit === "percent") {
+    return { label: "Percent", hint: "Enter a percentage, like 2.36.", pattern: PERCENT };
+  }
+  if (unit === "usd_per_min") {
+    return { label: "Dollars a minute", hint: "Enter dollars a minute, like 0.012.", pattern: DOLLARS_PER_MIN };
+  }
+  return { label: "Rupees a month", hint: "Enter rupees a month, like 349.00.", pattern: RUPEES_PER_MIN };
+}
 
 /**
  * The fees and the number rent beside the minute (D-840): the gateway fee on a client's
@@ -436,19 +451,12 @@ function CostInputs({
           <p className="text-body font-medium text-ink">{editing.label}</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block">
-              <span className={FIELD_LABEL}>
-                {editing.unit === "percent" ? "Percent" : "Rupees a month"}
-              </span>
+              <span className={FIELD_LABEL}>{unitWords(editing.unit).label}</span>
               <input
-                {...valid.field(
-                  "cost_value",
-                  editing.unit === "percent"
-                    ? "Enter a percentage, like 2.36."
-                    : "Enter rupees a month, like 349.00.",
-                )}
+                {...valid.field("cost_value", unitWords(editing.unit).hint)}
                 required
                 inputMode="decimal"
-                pattern={editing.unit === "percent" ? PERCENT : RUPEES_PER_MIN}
+                pattern={unitWords(editing.unit).pattern}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 disabled={!access.allowed}

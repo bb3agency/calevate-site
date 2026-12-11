@@ -8,7 +8,7 @@ our API refuses a message from a newer call loop.
 from __future__ import annotations
 
 import base64
-import re
+import json
 from collections.abc import Iterator
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -17,11 +17,13 @@ from uuid import uuid4
 import httpx
 import pytest
 from apps.api.core.envelope import Kek, KekRing
+from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.voice_records import call_ref
 from apps.api.main import app
 from apps.api.reliability import call_claims, engine_intake_keys
 from apps.api.reliability.call_claims import (
+    BODY_MAX,
     EXOTEL_QUERY_MAX,
     CallClaim,
     inbound_claim,
@@ -75,6 +77,8 @@ def test_an_exotel_address_fits_the_parameters_exotel_carries(
     monkeypatch.setattr(
         get_settings(), "voice_worker_service_host", _longest_host() if host else ""
     )
+    if host:
+        monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
     query = urlsplit(
         stream_address(get_settings(), "exotel", claim=claim(), sample_rate=8000)
     ).query
@@ -145,12 +149,63 @@ def test_a_key_being_rotated_out_still_opens_the_calls_it_signed(
     assert read_claim(claim, signature) is None
 
 
-def test_plivos_address_keeps_the_shape_pipecat_clouds_gateway_decodes() -> None:
-    address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+def _body(address: str) -> dict[str, str]:
     body = parse_qs(urlsplit(address).query)["body"][0]
-    # Its gateway decodes with the standard alphabet, so neither of the two letters that
-    # differ may appear.
-    assert re.fullmatch(r"[A-Za-z0-9]+=*", body)
+    # Standard base64, as the generic endpoint documents it (`generic-websocket.md:64`), and
+    # read back by the loop's own decoder too.
+    assert base64.b64decode(body, validate=True) == base64.urlsafe_b64decode(body)
+    return dict(json.loads(base64.b64decode(body)))
+
+
+def test_on_our_own_server_plivo_streams_to_the_plivo_path_and_names_no_agent() -> None:
+    address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+    parts = urlsplit(address)
+    assert (parts.netloc, parts.path) == ("loop.example.test", "/ws/plivo")
+    assert "serviceHost" not in parse_qs(parts.query)
+    claim = _body(address)
+    assert read_claim(claim["c"], claim["s"]) is not None
+
+
+def test_on_pipecat_cloud_plivo_streams_to_the_generic_endpoint_of_our_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
+    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "calevate-voice.org-1")
+    monkeypatch.setattr(
+        get_settings(), "voice_worker_stream_url", "wss://ap-south.api.pipecat.daily.co"
+    )
+    address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+    parts = urlsplit(address)
+    assert parts.netloc == "ap-south.api.pipecat.daily.co"
+    assert parts.path == "/ws/generic/calevate-voice.org-1"
+    assert set(parse_qs(parts.query)) == {"body"}
+    assert set(_body(address)) == {"c", "s"}
+
+
+def test_on_pipecat_cloud_exotel_streams_where_its_guide_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
+    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "calevate-voice.org-1")
+    parts = urlsplit(stream_address(get_settings(), "exotel", claim=placed_claim(OURS)))
+    assert parts.path == "/ws/exotel"
+    assert parse_qs(parts.query)["serviceHost"] == ["calevate-voice.org-1"]
+
+
+def test_pipecat_cloud_without_the_agents_name_streams_nowhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
+    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "")
+    with pytest.raises(ProblemError) as raised:
+        stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+    assert raised.value.code == "voice_worker_not_configured"
+
+
+def test_the_longest_claim_fits_the_documented_body() -> None:
+    claim = inbound_claim(PLIVO_UUID, from_number=LONGEST_NUMBER, to_number=LONGEST_NUMBER)
+    held = json.dumps({"c": claim, "s": sign_call_claim(claim)}, separators=(",", ":"))
+    assert len(held.encode()) <= BODY_MAX
 
 
 # --- a newer loop ------------------------------------------------------------------------------

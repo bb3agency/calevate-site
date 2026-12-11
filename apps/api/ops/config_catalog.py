@@ -385,6 +385,25 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Turn it on just before running the measure (runbook: voice-worker, Measure the "
         "delay) and off again after. Off, the loop gets a key only with a real call.",
     ),
+    "voice_worker_runs_on": _m(
+        "voice-engine",
+        "own-loop",
+        "Where the call loop runs",
+        "Our own server, or Pipecat Cloud.",
+        _OWN_LOOP,
+        details="On our own server nothing is sent to Pipecat Cloud. On Pipecat Cloud the "
+        "address above is its region's gateway, the name above is required, and its private "
+        "key must be saved in Secrets. Change the address and name with it.",
+    ),
+    "pipecat_cloud_env_set": _m(
+        "voice-engine",
+        "own-loop",
+        "Pipecat Cloud secret set of the call loop",
+        "Where the loop on Pipecat Cloud reads our API's address and its secret.",
+        _OWN_LOOP,
+        details="The name in apps/voice-worker/pcc-deploy.toml. A new loop secret saved in "
+        "Secrets is written here and the loop redeployed.",
+    ),
     "carrier": _m(
         "voice-engine",
         "own-loop",
@@ -2337,6 +2356,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
             OptionLabel("trunk", "SIP trunk", "A line of our own, connected in Bolna's console."),
         )
     ),
+    "voice_worker_runs_on": ControlHint(
+        options=(
+            OptionLabel("own_server", "Our own server"),
+            OptionLabel("pipecat_cloud", "Pipecat Cloud", "Needs its private key in Secrets."),
+        )
+    ),
     "carrier": ControlHint(
         options=(
             OptionLabel("plivo", "Plivo"),
@@ -2614,6 +2639,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "engine_actions_base_url": ControlHint(placeholder="https://api.calevate.tech"),
     "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
+    "pipecat_cloud_env_set": ControlHint(placeholder="calevate-voice-worker-secrets"),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
     "closed_engines": ControlHint(help="Comma separated. Empty: none."),
     "plivo_known_applications": ControlHint(help="Application ids, comma separated."),
@@ -2637,6 +2663,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "bolna_telephony_provider": "Every agent on Bolna is republished onto the carrier you choose.",
     "voice_worker_stream_url": "Calls connect to silence if this address is wrong.",
     "voice_worker_service_host": "Calls connect to silence if this name is wrong.",
+    "voice_worker_runs_on": "Calls connect to silence if the loop is not where this says. "
+    "Change the address and the name with it.",
     "voice_worker_measure_keys": "On, whoever holds the call loop's secret can read our "
     "provider keys without a call. Turn it off once the measure has run.",
     "bolna_webhook_source_ips": "Call events from an address not listed here are refused.",

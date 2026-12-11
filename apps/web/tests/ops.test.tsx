@@ -51,6 +51,7 @@ import { OPS_FX_RATE_PATH, type FxRate } from "@/lib/api/opsFxRate";
 import { NUMBER_PRICING_PATH, type NumberPrice } from "@/lib/api/numberPricing";
 import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
 import { CARRIER_RECORDINGS_PATH } from "@/lib/api/carrierRecordings";
+import { PIPECAT_CLOUD_PATH } from "@/lib/api/pipecatCloud";
 
 import { formatISTInput, istInputToInstant } from "@/components/ui";
 
@@ -187,6 +188,7 @@ function routes(
     [VENDOR_DELETIONS_PATH]: { waiting: [], answered: [], answered_shown_days: 90 },
     // No stray recordings held at the phone company.
     [CARRIER_RECORDINGS_PATH]: { as_of: "2026-12-01T06:30:00Z", connected: true, recordings: [], total: 0 },
+    [PIPECAT_CLOUD_PATH]: { runs_on: "own_server" },
     ...extra,
   };
 }

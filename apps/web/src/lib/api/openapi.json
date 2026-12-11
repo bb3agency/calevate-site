@@ -23372,7 +23372,8 @@
           "unit": {
             "enum": [
               "percent",
-              "inr_per_month"
+              "inr_per_month",
+              "usd_per_min"
             ],
             "title": "Unit",
             "type": "string"
@@ -49991,6 +49992,766 @@
           "detail"
         ],
         "title": "PipFixOut",
+        "type": "object"
+      },
+      "PipecatCloudAccountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "default_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Region"
+          },
+          "our_region": {
+            "title": "Our Region",
+            "type": "string"
+          },
+          "our_region_offered": {
+            "title": "Our Region Offered",
+            "type": "boolean"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/PipecatCloudRegionOut"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "secret_sets": {
+            "items": {
+              "$ref": "#/components/schemas/PipecatCloudSecretSetOut"
+            },
+            "title": "Secret Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "our_region",
+          "default_region",
+          "our_region_offered",
+          "regions",
+          "agents",
+          "secret_sets"
+        ],
+        "title": "PipecatCloudAccountOut",
+        "type": "object"
+      },
+      "PipecatCloudAgentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "active_sessions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Sessions"
+          },
+          "agent_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Profile"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PipecatCloudHealthOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "max_agents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Agents"
+          },
+          "min_agents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Agents"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "ready_replicas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready Replicas"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "secret_sets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secret Sets",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "name",
+          "region",
+          "ready",
+          "available",
+          "min_agents",
+          "max_agents",
+          "active_sessions",
+          "agent_profile",
+          "phase",
+          "ready_replicas",
+          "image",
+          "secret_sets",
+          "health",
+          "updated_at"
+        ],
+        "title": "PipecatCloudAgentOut",
+        "type": "object"
+      },
+      "PipecatCloudCreateAgentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "build_id": {
+            "pattern": "^[0-9a-fA-F-]{36}$",
+            "title": "Build Id",
+            "type": "string"
+          },
+          "max_agents": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Agents",
+            "type": "integer"
+          },
+          "min_agents": {
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Min Agents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_agents",
+          "max_agents",
+          "build_id"
+        ],
+        "title": "PipecatCloudCreateAgentIn",
+        "type": "object"
+      },
+      "PipecatCloudHealthOut": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready"
+          },
+          "restart_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restart Count"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "ready",
+          "state",
+          "restart_count",
+          "message"
+        ],
+        "title": "PipecatCloudHealthOut",
+        "type": "object"
+      },
+      "PipecatCloudLogLineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "deployment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Id"
+          },
+          "text_redacted": {
+            "title": "Text Redacted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_redacted",
+          "at",
+          "deployment_id"
+        ],
+        "title": "PipecatCloudLogLineOut",
+        "type": "object"
+      },
+      "PipecatCloudLogsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PipecatCloudLogLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "lines"
+        ],
+        "title": "PipecatCloudLogsOut",
+        "type": "object"
+      },
+      "PipecatCloudOverviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/PipecatCloudSessionOut"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "active_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Total"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PipecatCloudAgentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "connected": {
+            "default": false,
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "runs_on": {
+            "title": "Runs On",
+            "type": "string"
+          },
+          "secret_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PipecatCloudSecretSetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warm_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PipecatCloudWarmCostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runs_on"
+        ],
+        "title": "PipecatCloudOverviewOut",
+        "type": "object"
+      },
+      "PipecatCloudQueuedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "PipecatCloudQueuedOut",
+        "type": "object"
+      },
+      "PipecatCloudRegionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "architectures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Architectures",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "self_hosted": {
+            "title": "Self Hosted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "architectures",
+          "self_hosted"
+        ],
+        "title": "PipecatCloudRegionOut",
+        "type": "object"
+      },
+      "PipecatCloudScalingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "max_agents": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Agents",
+            "type": "integer"
+          },
+          "min_agents": {
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Min Agents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_agents",
+          "max_agents"
+        ],
+        "title": "PipecatCloudScalingIn",
+        "type": "object"
+      },
+      "PipecatCloudSecretSetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keys",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "region",
+          "status",
+          "keys",
+          "error"
+        ],
+        "title": "PipecatCloudSecretSetOut",
+        "type": "object"
+      },
+      "PipecatCloudSessionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bot_start_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Start Seconds"
+          },
+          "cold_start": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cold Start"
+          },
+          "completion_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Status"
+          },
+          "cpu_millicores_p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Millicores P95"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "deployment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Id"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "memory_bytes_p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Bytes P95"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "deployment_id",
+          "created_at",
+          "ended_at",
+          "bot_start_seconds",
+          "cold_start",
+          "completion_status",
+          "cpu_millicores_p95",
+          "memory_bytes_p95"
+        ],
+        "title": "PipecatCloudSessionOut",
+        "type": "object"
+      },
+      "PipecatCloudStoppedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "status"
+        ],
+        "title": "PipecatCloudStoppedOut",
+        "type": "object"
+      },
+      "PipecatCloudWarmCostOut": {
+        "additionalProperties": false,
+        "properties": {
+          "reserved_minutes_per_day": {
+            "title": "Reserved Minutes Per Day",
+            "type": "integer"
+          },
+          "usd_per_active_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Active Min"
+          },
+          "usd_per_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Day"
+          },
+          "usd_per_reserved_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Per Reserved Min"
+          },
+          "warm_instances": {
+            "title": "Warm Instances",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "warm_instances",
+          "reserved_minutes_per_day",
+          "usd_per_day",
+          "usd_per_active_min",
+          "usd_per_reserved_min"
+        ],
+        "title": "PipecatCloudWarmCostOut",
         "type": "object"
       },
       "Placeholders": {
@@ -122199,6 +122960,429 @@
           }
         },
         "summary": "Flip dead-lettered outbox messages back to pending (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud": {
+      "get": {
+        "operationId": "pipecat_cloud_overview_v1_ops_pipecat_cloud_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudOverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Where the call loop runs; on Pipecat Cloud its agent, calls, secret set and cost",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/account": {
+      "get": {
+        "operationId": "pipecat_cloud_account_v1_ops_pipecat_cloud_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One-time checks of our Pipecat Cloud organisation",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/account/default-region": {
+      "put": {
+        "description": "Requires `X-Confirm-Action: pipecat_cloud_default_region`. A secret set made without a region lands in the default, where an agent in another region cannot read it.",
+        "operationId": "set_pipecat_cloud_default_region_v1_ops_pipecat_cloud_account_default_region_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make our loop's region the organisation's default (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/agent": {
+      "post": {
+        "description": "Requires `X-Confirm-Action: pipecat_cloud_create_agent`. The agent is made in our region, on arm64, with our secret set and the agent-1x profile; the build comes from `pipecat cloud deploy` or a cloud build of `apps/voice-worker/Dockerfile`.",
+        "operationId": "create_pipecat_cloud_agent_v1_ops_pipecat_cloud_agent_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PipecatCloudCreateAgentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudAgentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Create our loop's agent from a cloud build (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/logs": {
+      "get": {
+        "operationId": "pipecat_cloud_logs_v1_ops_pipecat_cloud_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_.:-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Query"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudLogsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The loop's latest log lines on Pipecat Cloud, phone-shaped digits masked",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/scaling": {
+      "put": {
+        "description": "Requires `X-Confirm-Action: pipecat_cloud_scaling`. One instance carries one call; each warm instance bills 1,440 reserved minutes a day. A scaling change replaces no running instance.",
+        "operationId": "set_pipecat_cloud_scaling_v1_ops_pipecat_cloud_scaling_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PipecatCloudScalingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudAgentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Set the loop's warm and most instances (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/secrets/sync": {
+      "post": {
+        "description": "Requires `X-Confirm-Action: pipecat_cloud_secret_sync`. Queued: the set is written, waited on until ready, and the agent redeployed with `forceRedeploy`. A call in progress keeps the old secret and cannot report; sync between calls.",
+        "operationId": "sync_pipecat_cloud_secrets_v1_ops_pipecat_cloud_secrets_sync_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudQueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put the loop's secret in its Pipecat Cloud set and redeploy (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/pipecat-cloud/sessions/{session_id}": {
+      "delete": {
+        "description": "Requires `X-Confirm-Action: stop_pipecat_session:<id>`. The call on it ends with no goodbye; use it for a session left running after its call.",
+        "operationId": "stop_pipecat_cloud_session_v1_ops_pipecat_cloud_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "minLength": 36,
+              "pattern": "^[0-9a-fA-F-]{36}$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudStoppedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Stop one Pipecat Cloud session (step-up confirmed, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      },
+      "get": {
+        "operationId": "pipecat_cloud_session_v1_ops_pipecat_cloud_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "minLength": 36,
+              "pattern": "^[0-9a-fA-F-]{36}$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipecatCloudSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One Pipecat Cloud session: its start, cold or warm, and how it ended",
         "tags": [
           "ops"
         ],

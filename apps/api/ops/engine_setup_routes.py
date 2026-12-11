@@ -421,11 +421,19 @@ async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupPro
 
 async def _loop_health(cfg: Settings) -> SetupProbeOut:
     health = await read_loop_health(cfg)
-    ok = health.state == "hosted"
+    ok = False
     if health.state == "unset":
         said = "Its address is not set."
     elif health.state == "hosted":
-        said = "Pipecat Cloud starts it for each call, so only a call tests it."
+        said = (
+            "Pipecat Cloud could not be asked: save its private key, or see the Pipecat Cloud "
+            "panel for what it answered."
+        )
+    elif cfg.voice_worker_runs_on == "pipecat_cloud" and health.state == "stopping":
+        said = "Pipecat Cloud says our agent cannot take a call now."
+    elif cfg.voice_worker_runs_on == "pipecat_cloud":
+        ok = True
+        said = f"It is on Pipecat Cloud: {health.calls} of {health.max_calls} calls in use."
     elif health.state == "unreachable":
         said = "It did not answer at its address."
     elif health.state == "stopping":
