@@ -787,3 +787,36 @@ async def test_the_morning_check_reads_platform_prices_without_a_tenant() -> Non
             session, engine="pipecat", at=datetime.now(UTC)
         )
     assert isinstance(found, dict)
+
+
+async def test_a_call_to_a_clients_number_is_charged_as_read_from_its_sub_account(
+    ledger: str,
+) -> None:
+    """D-1126: a call on a client's number is its sub-account's; our account may not hold it."""
+    held = await _a_call()
+    sub = "SA2025RK4E639VJFZAMM"
+    async with tenant_session(held.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO carrier_accounts (id, tenant_id, carrier, name, vendor_ref, status) "
+                "VALUES (:id, :t, 'plivo', 'calevate-x', :ref, 'active')"
+            ),
+            {"id": uuid7(), "t": held.tenant_id, "ref": sub},
+        )
+    record = CarrierCharge(amount=Decimal("0.38"), rate=Decimal("0.38"), source="record")
+    acted: list[str] = []
+
+    class _Main(_Says):
+        async def acting_as(self, subaccount: str) -> PlivoCarrier:
+            acted.append(subaccount)
+            return _Says(_ended(held, charge=record), Decimal("0"))
+
+    before = dict(carriers._CARRIERS)
+    carriers.install_carrier(_Main(None, None))
+    try:
+        assert await carrier_charges.read_carrier_charge({"job_try": 1}, _payload(held)) == "noted"
+    finally:
+        carriers._CARRIERS.clear()
+        carriers._CARRIERS.update(before)
+    assert acted == [sub]
+    assert (await _row(held)).facts().charged is not None

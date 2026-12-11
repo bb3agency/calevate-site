@@ -183,6 +183,10 @@ class NumberApplication(PKMixin, TimestampMixin, Base):
             name="vendor_ref_shape",
         ),
         CheckConstraint("note IS NULL OR char_length(note) <= 1000", name="note_bounded"),
+        CheckConstraint(
+            "carrier_account_ref IS NULL OR carrier_account_ref ~ '^[A-Z0-9]{10,40}$'",
+            name="carrier_account_ref_shape",
+        ),
         UniqueConstraint("tenant_id", "account"),
     )
 
@@ -199,6 +203,43 @@ class NumberApplication(PKMixin, TimestampMixin, Base):
     note: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The business's own sub-account at the account the application was filed for (D-1126,
+    #: migration f3a8c1d6b742), and so the one its numbers are bought into. None: filed for the
+    #: account itself, as every Plivo application before D-1126 was.
+    carrier_account_ref: Mapped[str | None] = mapped_column(Text)
+
+
+class CarrierAccount(PKMixin, TimestampMixin, Base):
+    """A client business's own sub-account at the phone company (D-1126, migration
+    f3a8c1d6b742): its papers are filed for it and its numbers bought into it, with OUR main
+    credentials. Only the sub-account's id is kept; its own token is never stored.
+
+    `active`: in use. `missing`: the phone company no longer has it (deleted in its console);
+    the next filing or check finds it by name or makes another. `closed`: deleted by us after
+    the account closed and every number left it."""
+
+    __tablename__ = "carrier_accounts"
+    __table_args__ = (
+        CheckConstraint("carrier IN ('plivo')", name="carrier_enum"),
+        CheckConstraint("status IN ('active', 'missing', 'closed')", name="status_enum"),
+        CheckConstraint("vendor_ref ~ '^[A-Z0-9]{10,40}$'", name="vendor_ref_shape"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 100", name="name_bounded"),
+        CheckConstraint("(status = 'closed') = (closed_at IS NOT NULL)", name="closed_at_set"),
+        UniqueConstraint("tenant_id", "carrier"),
+        UniqueConstraint("carrier", "vendor_ref"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    carrier: Mapped[str] = mapped_column(Text, nullable=False)
+    #: What it is named at the phone company: our id for the business, nothing about it.
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The phone company's id for it (Plivo's sub-account Auth ID).
+    vendor_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class NewNumberTask(PKMixin, TimestampMixin, Base):
@@ -241,6 +282,7 @@ class NewNumberTask(PKMixin, TimestampMixin, Base):
 
 __all__ = [
     "HOLDER_TYPES",
+    "CarrierAccount",
     "EngineNumberPurchase",
     "NewNumberTask",
     "NumberApplication",

@@ -79,6 +79,15 @@ async def test_the_main_account_signature_alone_is_enough() -> None:
     assert await _refused_for(_sent(signature="", main_signature=good)) == PAST_THE_GATE
 
 
+async def test_a_client_sub_account_numbers_stream_is_taken_on_the_main_signature() -> None:
+    """A client's number lives in its own sub-account (D-1126): Plivo signs V3 with that
+    sub-account's token, which we never hold, and Ma-V3 with our main one."""
+    address, good = _address(), _sent().signature
+    theirs = signature("a-sub-account-token", "GET", address, NONCE)
+    assert await _refused_for(_sent(signature=theirs, main_signature=good)) == PAST_THE_GATE
+    assert await _refused_for(_sent(signature=theirs, main_signature=theirs)) == "carrier_unsigned"
+
+
 async def test_a_rotated_pair_of_signatures_is_enough() -> None:
     assert await _refused_for(_sent(signature=f"c29tZQ==,{_sent().signature}")) == PAST_THE_GATE
 

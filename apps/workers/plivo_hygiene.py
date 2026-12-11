@@ -23,11 +23,13 @@ deleting one a number still points at would leave that number ringing nothing. E
 application is alarmed until an operator lists its id in `plivo_known_applications`, and never
 deleted.
 
-SUB-ACCOUNTS. Each client is to get its own Plivo sub-account, holding its numbers and
+SUB-ACCOUNTS. Each paying client has its own Plivo sub-account (D-1126), holding its numbers and
 its own `calevate-calls`. Everything above is keyed by account: a number on a sub-account is right
-on any `calevate-calls` of that sub-account, and is only reported otherwise, never re-pointed or
-relabelled from here (the attach path and the label speak for our main account); a sub-account's
-applications are never deleted. Any application named `calevate-calls` is ours, on any account.
+on any `calevate-calls` of that sub-account or on its own hold application there, is labelled like
+any other, and one whose agent answers is pointed back through the same attach path, which picks
+the sub-account's own application (`PlivoCarrier.answer_here`). A sub-account's stray hold
+applications are deleted like ours; its `calevate-calls` never are. Any application named
+`calevate-calls` is ours, on any account.
 
 Ids and counts in every log line and alarm; no phone number (hard rule 6).
 """
@@ -118,18 +120,20 @@ def routing(
     holds: dict[str, AccountApplication],
     sub_calls: dict[str, set[str]],
 ) -> Routing:
-    """What to do about where one of our numbers points. A number on a sub-account is
-    right on any `calevate-calls` of that sub-account and is never re-pointed from here: the attach
-    path speaks for our main account only."""
+    """What to do about where one of our numbers points: on its own account's `calevate-calls`
+    (any of them, on a sub-account) or its own hold application there is right."""
     app_id = number.application_id
     if number.subaccount is not None:
         if app_id is not None and app_id in sub_calls.get(number.subaccount, set()):
             return "ok"
-        return "foreign" if mine.answers or number.application is not None else "ok"
-    if app_id is not None and app_id == ours:
+    elif app_id is not None and app_id == ours:
         return "ok"
     held = holds.get(app_id or "")
-    if held is not None and held.name == hold_name(mine.e164):
+    if (
+        held is not None
+        and held.name == hold_name(mine.e164)
+        and held.subaccount == number.subaccount
+    ):
         return "ok"
     if mine.answers:
         return "reattach"
@@ -149,9 +153,7 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
     applications = await account_applications()
     ours = await our_application_id()
     mine = await _our_numbers()
-    holds = {
-        a.app_id: a for a in applications if a.name.startswith(HOLD_PREFIX) and a.subaccount is None
-    }
+    holds = {a.app_id: a for a in applications if a.name.startswith(HOLD_PREFIX)}
     sub_calls: dict[str, set[str]] = {}
     for a in applications:
         if a.name == OUR_APPLICATION and a.subaccount is not None:
@@ -164,7 +166,7 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
             continue
         try:
             alias = number_alias(held.number_id)
-            if number.alias != alias and number.subaccount is None:
+            if number.alias != alias:
                 await set_alias(number.digits, alias)
                 tally["labelled"] += 1
             match routing(number, held, ours=ours, holds=holds, sub_calls=sub_calls):
@@ -191,13 +193,17 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
         and a.app_id not in known
     )
     for application in applications:
-        if application.app_id in used or application.subaccount is not None:
-            # A sub-account's applications are its own: ours by name, never tidied here.
+        if application.app_id in used:
             continue
         try:
             if application.name.startswith(HOLD_PREFIX):
                 tally["stray_holds_deleted"] += int(await delete_stray_hold(application))
-            elif application.name == OUR_APPLICATION and application.app_id != ours and whole:
+            elif (
+                application.name == OUR_APPLICATION
+                and application.subaccount is None
+                and application.app_id != ours
+                and whole
+            ):
                 await delete_application(application.app_id)
                 tally["duplicates_deleted"] += 1
         except ProblemError as exc:

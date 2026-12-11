@@ -181,6 +181,11 @@ BORN_IST_SLOTS: dict[str, tuple[int, int, str]] = {
     "cron:sweep_business_copies": (10, 44, "D-827"),
     "cron:send_owner_digests": (20, 58, "D-944"),
     "cron:send_morning_digests": (8, 2, "D-1048"),
+    "cron:check_carrier_accounts": (4, 31, "D-1126"),
+    "cron:sweep_plivo_account": (7, 38, "D-1125"),
+    "cron:sweep_carrier_complaints": (6, 41, "D-1125"),
+    "cron:check_carrier_prices": (6, 47, "D-1125"),
+    "cron:sweep_carrier_recordings": (6, 41, "D-1125"),
     "cron:distil_copilot_memories": (3, 25, "D-982"),
     "cron:write_weekly_summaries": (7, 50, "D-1044"),
     "cron:sweep_integration_events": (3, 57, "D-1049"),
@@ -192,6 +197,7 @@ BORN_IST_SLOTS: dict[str, tuple[int, int, str]] = {
 #: Crons that run every hour of an IST working window rather than once a day.
 WINDOW_IST_SLOTS: dict[str, tuple[frozenset[int], int, str]] = {
     "cron:sweep_pip_notes": (frozenset(range(8, 22)), 56, "D-936"),
+    "cron:reconcile_plivo_calls": (frozenset({7, 8, 9, 10}), 41, "D-1125"),
 }
 
 

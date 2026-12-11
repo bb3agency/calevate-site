@@ -72,6 +72,8 @@ async def put_through(
     name = warm.room_name(call_id, number)
     at = warm.addresses(ref, number)
     await warm.keep_whisper(name, whisper)
+    if line.subaccount is not None:
+        await warm.keep_account(name, line.subaccount)
     safe = quote(carrier_call_id, safe="")
     await line.request(
         "POST",

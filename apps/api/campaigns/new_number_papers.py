@@ -22,6 +22,7 @@ from calevate_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.campaigns.carrier_accounts import ensure_carrier_account, read_carrier_account
 from apps.api.campaigns.new_numbers import (
     Application,
     Journey,
@@ -37,6 +38,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on
+from apps.api.engine.carrier_refusals import ACCOUNT_MISSING, PAPERS_OTHER_ACCOUNT
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
     TAKES_PAPERS,
@@ -56,6 +58,11 @@ log = get_logger(__name__)
 #: never by filing again.
 SENDABLE: Final = frozenset({"none", "rejected", "expired"})
 
+
+#: Refusals that prove nothing was filed, so the client is put back where it was.
+NOTHING_FILED: Final = frozenset(
+    {"number_papers_refused", "carrier_not_configured", PAPERS_OTHER_ACCOUNT, ACCOUNT_MISSING}
+)
 
 #: A filing's files go up in this long. Until then one that is not found there is on its way.
 FILING_WITHIN: Final = timedelta(minutes=2)
@@ -130,23 +137,27 @@ async def _store(
     by_hand: bool,
     attempt: int,
     sent: bool,
+    account_ref: str | None = None,
 ) -> None:
-    """Record what the account said. `sent`: this is a new filing, so its date moves."""
+    """Record what the account said. `sent`: this is a new filing, so its date moves.
+    `account_ref`: the client's sub-account it was filed for; None keeps the one recorded."""
     await session.execute(
         text(
             "INSERT INTO number_applications (id, tenant_id, account, status, vendor_ref, "
-            "filed_by, attempt, note, sent_at, checked_at) VALUES (:id, :tid, :account, :status, "
-            ":ref, :by, :attempt, :note, now(), now()) "
+            "filed_by, attempt, note, sent_at, checked_at, carrier_account_ref) VALUES (:id, "
+            ":tid, :account, :status, :ref, :by, :attempt, :note, now(), now(), :acct) "
             "ON CONFLICT (tenant_id, account) DO UPDATE SET status = EXCLUDED.status, "
             # Another attempt is another application: the last one's id is not its id.
             "vendor_ref = COALESCE(EXCLUDED.vendor_ref, CASE WHEN number_applications.attempt = "
             "EXCLUDED.attempt THEN number_applications.vendor_ref END), "
             "filed_by = EXCLUDED.filed_by, attempt = EXCLUDED.attempt, note = EXCLUDED.note, "
             "sent_at = CASE WHEN :sent THEN now() ELSE number_applications.sent_at END, "
-            "checked_at = now(), updated_at = now()"
+            "checked_at = now(), updated_at = now(), carrier_account_ref = "
+            "COALESCE(EXCLUDED.carrier_account_ref, number_applications.carrier_account_ref)"
         ),
         {
             "id": uuid7(),
+            "acct": account_ref,
             "tid": tenant_id,
             "account": account,
             "status": state.status,
@@ -182,8 +193,10 @@ Audit = Callable[[AsyncSession, PapersAccount], Awaitable[None]]
 
 
 async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audit) -> Journey:
-    """File this business's documents with the account its number is rented from."""
+    """File this business's documents with the account its number is rented from, for the
+    business's own sub-account there (D-1126), made first if it has none."""
     business = await _papers(tenant_id)
+    own_account = await _own_account(tenant_id, engine=engine)
     async with tenant_session(tenant_id) as session:
         # Held until `sending` is committed, which refuses a second press.
         await session.execute(
@@ -203,6 +216,15 @@ async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audi
         before = journey.application
         correcting = before.ref if before is not None and before.status == "rejected" else None
         attempt = 1 if before is None else before.attempt + (0 if correcting else 1)
+        # A correction stays where it was filed: Plivo refuses to change an application's
+        # sub-account.
+        filed_for = before.account_ref if correcting and before is not None else own_account
+        if account == "plivo" and own_account is None:
+            raise ProblemError.conflict(
+                "number_papers_not_sendable",
+                "Where this client's documents go changed while they were being sent.",
+                remediation="Read where this client stands again.",
+            )
         await _store(
             session,
             tenant_id=tenant_id,
@@ -211,16 +233,23 @@ async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audi
             by_hand=False,
             attempt=attempt,
             sent=True,
+            account_ref=filed_for,
         )
     marker = _marker(tenant_id, attempt)
     try:
         with acting_on(on):
-            there = None if correcting else await desk.find(business, marker=marker)
+            there = (
+                None
+                if correcting
+                else await desk.find(business, marker=marker, account_ref=filed_for)
+            )
             if there is not None and there.status == "rejected":
                 correcting, there = there.ref, None
-            state = there or await desk.send(business, marker=marker, rejected_ref=correcting)
+            state = there or await desk.send(
+                business, marker=marker, rejected_ref=correcting, account_ref=filed_for
+            )
     except ProblemError as exc:
-        if exc.code in ("number_papers_refused", "carrier_not_configured"):
+        if exc.code in NOTHING_FILED:
             # Nothing was filed, so this client is back where it was.
             await _put_back(tenant_id, account=account, before=before)
         raise
@@ -233,6 +262,7 @@ async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audi
             by_hand=False,
             attempt=attempt,
             sent=False,
+            account_ref=filed_for,
         )
         await audit(session, account)
         after = await read_journey(session, tenant_id=tenant_id)
@@ -241,6 +271,17 @@ async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audi
         extra={"tenant_id": str(tenant_id), "account": account, "status": state.status},
     )
     return after
+
+
+async def _own_account(tenant_id: UUID, *, engine: EngineName | None) -> str | None:
+    """The client's sub-account its papers are filed for: made now, before its first filing,
+    where its numbers are rented on Plivo; None elsewhere. Read before the filing's own session,
+    which this must not be nested in (`ensure_carrier_account` holds its own)."""
+    async with tenant_session(tenant_id) as session:
+        journey = await read_journey(session, tenant_id=tenant_id, prefer=engine)
+    if journey.account != "plivo":
+        return None
+    return await ensure_carrier_account(tenant_id)
 
 
 async def _put_back(tenant_id: UUID, *, account: PapersAccount, before: Application | None) -> None:
@@ -287,7 +328,17 @@ async def record_by_hand(
     before = journey.application
     if state.ref is None and before is not None:
         state = replace(state, ref=before.ref)
-    await _link_held(session, account=journey.account, state=state)
+    # One filed by hand is filed for the client's sub-account (runbook: carriers), so its numbers
+    # are bought there; one filed elsewhere is refused by name when a number is bought under it.
+    own = (
+        await read_carrier_account(session, tenant_id=tenant_id)
+        if journey.account == "plivo"
+        else None
+    )
+    filed_for = own.vendor_ref if own is not None and own.status == "active" else None
+    if filed_for is None and before is not None:
+        filed_for = before.account_ref
+    await _link_held(session, account=journey.account, state=state, account_ref=filed_for)
     await _store(
         session,
         tenant_id=tenant_id,
@@ -296,6 +347,7 @@ async def record_by_hand(
         by_hand=True,
         attempt=before.attempt if before is not None else 1,
         sent=before is None or before.status in SENDABLE,
+        account_ref=filed_for,
     )
     return await read_journey(session, tenant_id=tenant_id)
 
@@ -387,10 +439,12 @@ async def check_papers(
         if business is not None:
             state = await desk.find(business, marker=_marker(tenant_id, application.attempt))
         elif application.ref is not None and application.status != "sending":
-            state = await desk.read(application.ref)
+            state = await desk.read(application.ref, account_ref=application.account_ref)
         else:
             state = await desk.find(
-                await _papers(tenant_id), marker=_marker(tenant_id, application.attempt)
+                await _papers(tenant_id),
+                marker=_marker(tenant_id, application.attempt),
+                account_ref=application.account_ref,
             )
     if state is None:
         if (
@@ -420,7 +474,9 @@ async def check_papers(
         if keep_suspension and now.status == "suspended" and state.status != "suspended":
             return state
         if application.status != "accepted":
-            await _link_held(session, account=account, state=state)
+            await _link_held(
+                session, account=account, state=state, account_ref=application.account_ref
+            )
         await _store(
             session,
             tenant_id=tenant_id,
@@ -433,7 +489,13 @@ async def check_papers(
     return state
 
 
-async def _link_held(session: AsyncSession, *, account: PapersAccount, state: PapersState) -> None:
+async def _link_held(
+    session: AsyncSession,
+    *,
+    account: PapersAccount,
+    state: PapersState,
+    account_ref: str | None,
+) -> None:
     """Put the numbers this client already has on that account under the application just accepted.
     Before it is recorded as accepted, so one that cannot be linked is tried again at the next
     reading instead of being called the client's own."""
@@ -451,7 +513,7 @@ async def _link_held(session: AsyncSession, *, account: PapersAccount, state: Pa
         return
     with acting_on(on):
         for e164 in held:
-            await desk.link(str(e164), state.ref)
+            await desk.link(str(e164), state.ref, account_ref=account_ref)
 
 
 async def refresh_unaccepted(tenant_id: UUID, *, engine: EngineName) -> None:
@@ -487,6 +549,17 @@ async def application_for(
     raise application_not_accepted()
 
 
+async def account_for(session: AsyncSession, *, tenant_id: UUID, engine: EngineName) -> str | None:
+    """The client's sub-account its accepted application was filed for, and so the one a
+    number rented under it is bought into (D-1126). None for one filed on the account itself."""
+    application = await read_application(
+        session, tenant_id=tenant_id, account=papers_account(engine)
+    )
+    if application is None or application.status != "accepted":
+        return None
+    return application.account_ref
+
+
 async def put_in_own_name(
     session: AsyncSession, *, tenant_id: UUID, engine: EngineName, e164: str
 ) -> None:
@@ -499,11 +572,13 @@ async def put_in_own_name(
     desk = number_papers(account)
     if desk is not None:
         with acting_on(engine):
-            await desk.link(e164, application.ref)
+            await desk.link(e164, application.ref, account_ref=application.account_ref)
 
 
 __all__ = [
+    "NOTHING_FILED",
     "SENDABLE",
+    "account_for",
     "application_for",
     "check_papers",
     "marked_tenant",

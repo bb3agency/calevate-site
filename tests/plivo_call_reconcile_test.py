@@ -70,10 +70,20 @@ class Plivo:
     broken: set[str] = field(default_factory=set)
     #: Calls that ended before our hang-up reached them.
     over: set[str] = field(default_factory=set)
+    #: Client sub-accounts (D-1126), each with its own lists, reached under its own Auth ID.
+    subs: dict[str, Plivo] = field(default_factory=dict)
 
     def answer(self, request: httpx.Request) -> httpx.Response:
+        for sub, lists in self.subs.items():
+            if f"/Account/{sub}/" in request.url.path:
+                return lists._answer(request, account=sub)
+        return self._answer(request)
+
+    def _answer(self, request: httpx.Request, account: str = "MATEST") -> httpx.Response:
+        path = request.url.path.split(f"/Account/{account}", 1)[1].replace(SFX, "")
+        if path.startswith("/Subaccount/") and account == "MATEST":
+            return self._subaccount(path.removeprefix("/Subaccount/").strip("/"))
         self.sent.append(request)
-        path = request.url.path.split("/Account/MATEST", 1)[1].replace(SFX, "")
         status = request.url.params.get("status", "")
         if any(part in path for part in self.broken) or status in self.broken:
             return httpx.Response(500, json={})
@@ -101,6 +111,16 @@ class Plivo:
             return httpx.Response(200, json={"objects": rows, "meta": meta})
         call_id = path.removeprefix("/Call/").rstrip("/")
         found = self.details.get((call_id, status))
+        return httpx.Response(200, json=found) if found else httpx.Response(404, json={})
+
+    def _subaccount(self, sub: str) -> httpx.Response:
+        rows = [
+            {"auth_id": s, "auth_token": f"token-{s}", "name": f"calevate-{s}", "enabled": True}
+            for s in self.subs
+        ]
+        if not sub:
+            return httpx.Response(200, json={"objects": rows, "meta": {"total_count": len(rows)}})
+        found = next((r for r in rows if r["auth_id"] == sub), None)
         return httpx.Response(200, json=found) if found else httpx.Response(404, json={})
 
     def live_call(self, call_id: str, frm: str, to: str, direction: str = "outbound") -> None:
@@ -773,3 +793,84 @@ async def test_a_record_with_no_start_or_inbound_is_not_matched_by_numbers(
     inbound = plivo_calls.CallRecord("c", "", "inbound", PERSON, shop.number, None, None, False)
     undated = plivo_calls.CallRecord("c", "", "outbound", shop.number, PERSON, None, None, False)
     assert day.match(inbound, set()) is None and day.match(undated, set()) is None
+
+
+# --- each client's own sub-account (D-1126) -------------------------------------------------
+
+
+SUB = "SA2025RK4E639VJFZAMM"
+
+
+async def test_a_call_on_a_client_sub_account_is_read_and_hung_up_as_that_sub_account(
+    plivo: Plivo, shop: Business
+) -> None:
+    client = plivo.subs[SUB] = Plivo()
+    client.live_call("c-sub", NOWHERE_A, NOWHERE_B)
+    # Listed by our account as well: still one call.
+    plivo.live_call("c-sub", NOWHERE_A, NOWHERE_B)
+    await _seen("c-sub", timedelta(minutes=11))
+    with alert_scope() as raised:
+        summary = await recon.sweep_plivo_live_calls({})
+    assert "live=1" in summary and "hung=1" in summary
+    assert _plivo_alarms(raised) == ["plivo_call_from_nowhere", "plivo_orphan_call"]
+    assert client.deleted == ["/Call/c-sub/"] and plivo.deleted == []
+
+
+async def test_a_queued_dial_on_a_sub_account_is_cancelled_there(
+    plivo: Plivo, shop: Business
+) -> None:
+    client = plivo.subs[SUB] = Plivo()
+    await _call(shop, "c-q")
+    client.queued_call("c-q", shop.number, PERSON)
+    await _call(shop, "c-q2", sql="created_at = now() - interval '2 hours'")
+    client.queued_call("c-q2", shop.number, PERSON)
+    await recon.sweep_plivo_queued_calls({})
+    assert client.deleted == ["/Call/c-q2/"]
+
+
+async def test_one_sub_account_that_cannot_be_read_does_not_blind_the_sweep(
+    plivo: Plivo, shop: Business
+) -> None:
+    client = plivo.subs[SUB] = Plivo()
+    client.broken.add("live")
+    plivo.live_call("c-x", NOWHERE_A, NOWHERE_B)
+    with alert_scope() as raised:
+        summary = await recon.sweep_plivo_live_calls({})
+    assert "live=1" in summary
+    assert "plivo_call_sweep_unreachable" in raised and "plivo_call_from_nowhere" in raised
+
+
+async def test_a_sub_accounts_records_are_matched_and_one_listed_twice_counts_once(
+    plivo: Plivo, shop: Business, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = plivo.subs[SUB] = Plivo()
+    at = _yesterday()
+    answered = (
+        f"created_at = '{_at(at - timedelta(seconds=5))}', status = 'completed', "
+        f"opened_at = '{_at(at)}', answered_at = '{_at(at)}', "
+        f"ended_at = '{_at(at + timedelta(minutes=1))}', settled_at = '{_at(at)}'"
+    )
+    came_in = await _call(shop, "c-in", direction="inbound", sql=answered)
+    inbound = _record("c-in", PERSON, shop.number, call_direction="inbound", answer_time="x")
+    client.records = [inbound, _record("c-nowhere", NOWHERE_A, NOWHERE_B)]
+    plivo.records = [_record("c-nowhere", NOWHERE_A, NOWHERE_B)]
+    with alert_scope() as raised:
+        summary = await recon.reconcile_plivo_calls({})
+    assert "matched=1" in summary and "foreign=1" in summary and "records=2" in summary
+    assert "plivo_call_from_nowhere" in raised
+    day = (datetime.now(IST).date() - timedelta(days=1)).isoformat()
+    matched_key = recon._DAY_MATCHED_KEY.format(day=day)
+    assert str(came_in) in await cast("Awaitable[set[str]]", get_redis().smembers(matched_key))
+
+
+async def test_a_day_with_a_sub_account_that_cannot_be_read_is_not_done(
+    plivo: Plivo, shop: Business, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = plivo.subs[SUB] = Plivo()
+    client.broken.add("/Call/")
+    monkeypatch.setattr(recon, "RECONCILE_HOURS", frozenset({0}))
+    with alert_scope() as raised:
+        assert (await recon.reconcile_plivo_calls({})).startswith("partial")
+    assert _plivo_alarms(raised) == ["plivo_reconcile_incomplete"]
+    client.broken.clear()
+    assert (await recon.reconcile_plivo_calls({})).startswith("day=")

@@ -387,6 +387,14 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A restored agent's number still rings the backup phone",
         "One client's callers ring the client's own phone instead of the agent.",
     ),
+    "carrier_account_disabled": _s(
+        "A client's phone-company account was switched off",
+        "One client's numbers could not take or place calls; it has been switched back on.",
+    ),
+    "carrier_account_missing": _s(
+        "A client's phone-company account is gone",
+        "One client's numbers may have moved to our main account or been deleted with it.",
+    ),
     "carrier_hold_record_lost": _s(
         "A held number cannot be given back by itself",
         "One client's callers ring the client's own phone until the number is put back by hand.",

@@ -28,6 +28,7 @@ from apps.api.admin.number_routes import (
 )
 from apps.api.admin.service import tenant_exists
 from apps.api.campaigns import new_number_papers, new_numbers
+from apps.api.campaigns.carrier_accounts import read_carrier_account
 from apps.api.campaigns.new_numbers import Journey, Step, Turn
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.compliance.audit import write_audit
@@ -224,6 +225,9 @@ class JourneyApplicationOut(Strict):
     reason: str | None
     sent_at: datetime
     checked_at: datetime | None
+    #: The client's own sub-account at the phone company it was filed for (D-1126); None: filed
+    #: for our main account.
+    account_reference: str | None = None
 
 
 class JourneyOut(Strict):
@@ -276,8 +280,23 @@ class WantedPaperOut(Strict):
     on_file: bool
 
 
+class CarrierAccountOut(Strict):
+    """The client's own sub-account at the phone company (D-1126). Operators only."""
+
+    #: The phone company's id for it.
+    reference: str
+    #: What it is named there: our id for the client.
+    name: str
+    status: Literal["active", "missing", "closed"]
+    created_at: datetime
+    checked_at: datetime | None
+    closed_at: datetime | None
+
+
 class JourneyDetailOut(Strict):
     journey: JourneyOut
+    #: None until the client's first payment, or its first filing, makes one.
+    carrier_account: CarrierAccountOut | None = None
     #: Exactly what is sent, or what a person types at the phone company.
     legal_name: str | None
     owner_name: str | None
@@ -321,6 +340,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
             reason=application.note,
             sent_at=application.sent_at,
             checked_at=application.checked_at,
+            account_reference=application.account_ref,
         )
         if application is not None
         else None,
@@ -466,6 +486,7 @@ async def read_one_new_number(
             scoped, tenant_id=tenant_id, prefer=new_numbers.engine_choice(engine)
         )
         rows = await new_numbers.certificates(scoped, tenant_id=tenant_id)
+        own = await read_carrier_account(scoped, tenant_id=tenant_id)
     await record_admin_tenant_read(
         session, request=request, principal=principal, tenant_id=tenant_id
     )
@@ -487,6 +508,18 @@ async def read_one_new_number(
             for row in rows
         ],
         wanted=_wanted_out(wanted, rows),
+        carrier_account=(
+            CarrierAccountOut(
+                reference=own.vendor_ref,
+                name=own.name,
+                status=own.status,
+                created_at=own.created_at,
+                checked_at=own.checked_at,
+                closed_at=own.closed_at,
+            )
+            if own is not None
+            else None
+        ),
     )
 
 

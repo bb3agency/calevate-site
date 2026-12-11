@@ -190,6 +190,8 @@ class PhoneCompany:
         self.applications: dict[str, dict[str, Any]] = {}
         #: By digits: the application (Plivo) or flow (Exotel) a number is pointed at.
         self.numbers: dict[str, dict[str, Any]] = {}
+        #: Plivo sub-accounts by Auth ID (`account/api/subaccount`): one per client (D-1126).
+        self.subaccounts: dict[str, dict[str, Any]] = {}
         #: The addresses typed by hand into Exotel's Voicebot steps and its Connect step. With no
         #: Connect step the flow ends when the stream does.
         self.voicebot_address = ""
@@ -600,7 +602,14 @@ def _serve_plivo(app: FastAPI, company: PhoneCompany) -> None:
     @app.get(root + "/Application/")
     async def applications(request: Request) -> dict[str, Any]:
         name = request.query_params.get("app_name", "")
-        return {"objects": [a for a in company.applications.values() if a["app_name"] == name]}
+        owner = request.query_params.get("subaccount")
+        return {
+            "objects": [
+                a
+                for a in company.applications.values()
+                if a["app_name"] == name and (owner is None or a.get("subaccount") == owner)
+            ]
+        }
 
     @app.post(root + "/Application/")
     async def make_application(request: Request) -> Response:
@@ -614,12 +623,20 @@ def _serve_plivo(app: FastAPI, company: PhoneCompany) -> None:
         return JSONResponse({"message": "changed"}, status_code=202)
 
     @app.get(root + "/Number/")
-    async def numbers() -> dict[str, Any]:
+    async def numbers(request: Request) -> dict[str, Any]:
+        owner = request.query_params.get("subaccount")
         rows = [
             {"number": number, "voice_enabled": True, "monthly_rental_rate": "2.50", **held}
             for number, held in company.numbers.items()
+            if owner is None or held.get("subaccount") == owner
         ]
         return {"objects": rows, "meta": {"total_count": len(rows)}}
+
+    @app.get(root + "/Number/{number}/")
+    async def one_number(number: str) -> Response:
+        if number not in company.numbers:
+            return _not_found()
+        return JSONResponse({"number": number, "subaccount": None, **company.numbers[number]})
 
     @app.post(root + "/Number/{number}/")
     async def point_number(number: str, request: Request) -> Response:
@@ -627,6 +644,11 @@ def _serve_plivo(app: FastAPI, company: PhoneCompany) -> None:
             return _not_found()
         company.numbers[number]["application"] = (await request.json())["app_id"]
         return JSONResponse({"message": "changed"}, status_code=202)
+
+    @app.get(root + "/Subaccount/")
+    async def subaccounts() -> dict[str, Any]:
+        rows = list(company.subaccounts.values())
+        return {"objects": rows, "meta": {"total_count": len(rows)}}
 
 
 def _serve_exotel(app: FastAPI, company: PhoneCompany) -> None:

@@ -5,7 +5,8 @@ recorded against no client. Choosing it in the ops console (`trial_caller_number
 it as the platform's; there is no client row for it, and the number sweep leaves it alone.
 
 `trial_number_candidates` lists what the console may offer, read live from the engine in use
-(`list_engine_numbers`) minus every number recorded against a client.
+(`list_engine_numbers`) minus every number recorded against a client and every number on a
+client's own sub-account at the phone company.
 `assert_trial_number_selectable` is the same test applied to one number, and
 `ops.config_service.set_value` asks it on every write of the setting, so the generic config
 write cannot store a number the platform does not hold.
@@ -109,7 +110,13 @@ async def trial_number_candidates(*, with_names: bool = False) -> list[TrialNumb
     `with_names` also reads each number's agents' names, for the operator choosing among them."""
     held = list(await get_engine().list_engine_numbers())
     recorded = await recorded_number_digits()
-    free = [number for number in held if _digits(number.e164) not in recorded]
+    # A number on a client's own sub-account (D-1126) is that client's, recorded or not: the
+    # shared number is only ever one of the platform's own account.
+    free = [
+        number
+        for number in held
+        if _digits(number.e164) not in recorded and number.account_ref is None
+    ]
     refs = {
         ref
         for number in free

@@ -16206,6 +16206,68 @@
         "title": "CapturedFieldsOut",
         "type": "object"
       },
+      "CarrierAccountOut": {
+        "additionalProperties": false,
+        "description": "The client's own sub-account at the phone company (D-1126). Operators only.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "missing",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "name",
+          "status",
+          "created_at",
+          "checked_at",
+          "closed_at"
+        ],
+        "title": "CarrierAccountOut",
+        "type": "object"
+      },
       "CarrierBalanceOut": {
         "additionalProperties": false,
         "properties": {
@@ -37965,6 +38027,17 @@
       "JourneyApplicationOut": {
         "additionalProperties": false,
         "properties": {
+          "account_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Reference"
+          },
           "by_hand": {
             "title": "By Hand",
             "type": "boolean"
@@ -38037,6 +38110,16 @@
       "JourneyDetailOut": {
         "additionalProperties": false,
         "properties": {
+          "carrier_account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierAccountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "gstin": {
             "anyOf": [
               {

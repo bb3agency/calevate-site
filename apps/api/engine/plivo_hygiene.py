@@ -8,6 +8,10 @@ Vendor facts (plivo.com/docs, read 11 Dec 2026):
 - `POST /Number/{number}/` takes `alias` (`numbers/account-phone-numbers`, "Update").
 - `DELETE /PhoneNumber/Compliance/{id}` is a soft delete, refused for an `expired` application,
   and unlinks the numbers of an accepted one (`numbers/compliance`, "Delete").
+- Both lists take a `subaccount` filter. Whether the main account's list without it includes its
+  sub-accounts' numbers and applications is not stated ("Returns all phone numbers in your
+  account"), so each client's sub-account (D-1126) is also listed with the filter and a row is
+  taken once.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from apps.api.core.logging import get_logger
 from apps.api.engine.agent_lock import writing_agent
 from apps.api.engine.carrier_hold import HOLD_PREFIX, application_id
 from apps.api.engine.carriers import PlivoCarrier, carrier, number_at
+from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
 from apps.api.engine.vendor_http import EngineRejectedError
 
 log = get_logger(__name__)
@@ -76,12 +81,13 @@ def _subaccount(row: dict[str, object]) -> str | None:
     return str(value).rstrip("/").rsplit("/", 1)[-1]
 
 
-async def _listed(path: str) -> tuple[list[dict[str, object]], bool]:
+async def _listed(path: str, subaccount: str | None = None) -> tuple[list[dict[str, object]], bool]:
     """Every row of a paged listing, and whether the listing said it was whole."""
     rows: list[dict[str, object]] = []
+    owner = {"subaccount": subaccount} if subaccount else {}
     while True:
         page = await plivo().request(
-            "GET", path, route=path, params={"limit": _PAGE, "offset": len(rows)}
+            "GET", path, route=path, params={"limit": _PAGE, "offset": len(rows), **owner}
         )
         found = [row for row in page.get("objects") or () if isinstance(row, dict)]
         rows.extend(found)
@@ -92,10 +98,24 @@ async def _listed(path: str) -> tuple[list[dict[str, object]], bool]:
             return rows, len(rows) >= total
 
 
+async def _every(path: str, key: str) -> tuple[list[dict[str, object]], bool]:
+    """A listing of our account and of each client sub-account, a row (by `key`) once, with the
+    sub-account it came from where the row does not say."""
+    rows, whole = await _listed(path)
+    found = {str(row.get(key)): row for row in rows if row.get(key)}
+    for sub in await PlivoSubaccounts(plivo().request).every():
+        more, sub_whole = await _listed(path, sub.auth_id)
+        whole = whole and sub_whole
+        for row in more:
+            if row.get(key):
+                found[str(row[key])] = {**row, "subaccount": _subaccount(row) or sub.auth_id}
+    return list(found.values()), whole
+
+
 async def account_numbers() -> tuple[list[AccountNumber], bool]:
-    """Every number on the account, voice or not (each one is rented), and whether the list is
-    known to be whole."""
-    rows, whole = await _listed("/Number/")
+    """Every number on the account and its client sub-accounts, voice or not (each one is
+    rented), and whether the list is known to be whole."""
+    rows, whole = await _every("/Number/", "number")
     return [
         AccountNumber(
             digits="".join(ch for ch in str(row.get("number") or "") if ch.isdigit()),
@@ -104,12 +124,11 @@ async def account_numbers() -> tuple[list[AccountNumber], bool]:
             subaccount=_subaccount(row),
         )
         for row in rows
-        if row.get("number")
     ], whole
 
 
 async def account_applications() -> list[AccountApplication]:
-    rows, _whole = await _listed("/Application/")
+    rows, _whole = await _every("/Application/", "app_id")
     return [
         AccountApplication(
             app_id=str(row["app_id"]),
@@ -117,7 +136,6 @@ async def account_applications() -> list[AccountApplication]:
             subaccount=_subaccount(row),
         )
         for row in rows
-        if row.get("app_id")
     ]
 
 
@@ -163,7 +181,7 @@ async def delete_stray_hold(application: AccountApplication) -> bool:
         return False
     line = plivo()
     async with writing_agent("plivo", application.name):
-        found = await line.application_named(application.name)
+        found = await line.application_named(application.name, subaccount=application.subaccount)
         if found is None or str(found.get("app_id")) != application.app_id:
             return False
         try:

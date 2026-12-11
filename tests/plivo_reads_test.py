@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -58,9 +58,23 @@ def raised(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, dict[str, st
     return seen
 
 
+#: Client sub-accounts (D-1126) the stand-in account holds; none unless a test adds one.
+SUBS: dict[str, Answer] = {}
+
+
 def _carrier(answer: Answer, sent: list[httpx.Request]) -> PlivoCarrier:
     def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.startswith("/v1/Account/MATEST/Subaccount/"):
+            sub = path.removeprefix("/v1/Account/MATEST/Subaccount/").strip("/")
+            rows = [{"auth_id": a, "auth_token": f"t-{a}", "enabled": True} for a in SUBS]
+            if sub:
+                return httpx.Response(200, json=next(r for r in rows if r["auth_id"] == sub))
+            return httpx.Response(200, json={"objects": rows, "meta": {"total_count": len(rows)}})
         sent.append(request)
+        for sub, sub_answer in SUBS.items():
+            if f"/Account/{sub}/" in path:
+                return sub_answer(request)
         return answer(request)
 
     return PlivoCarrier(
@@ -709,3 +723,53 @@ async def test_known_types_of_no_numbers_asks_nothing() -> None:
 def test_a_line_type_key_differs_per_client() -> None:
     phone = "+919876500001"
     assert line_types.cache_key(uuid.uuid4(), phone) != line_types.cache_key(uuid.uuid4(), phone)
+
+
+# --- each client's own sub-account (D-1126) ---------------------------------------------------
+
+SUB = "SA2025RK4E639VJFZAMM"
+
+
+@pytest.fixture
+def one_sub(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setitem(SUBS, SUB, lambda _request: httpx.Response(404, json={}))
+    yield
+
+
+async def test_a_sub_accounts_recordings_are_listed_with_its_filter_and_taken_once(
+    one_sub: None,
+) -> None:
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("subaccount") == SUB:
+            return _pages([_row(1), _row(2)])(request)
+        return _pages([_row(1)])(request)
+
+    listed = await plivo_reads.list_recordings(now=NOW, client=_carrier(answer, sent))
+    assert sorted(r.recording_id for r in listed.recordings) == ["rec-1", "rec-2"]
+    assert {r.subaccount for r in listed.recordings} == {SUB}
+    assert listed.total == 2
+
+
+async def test_a_sub_accounts_recording_is_read_and_deleted_as_that_sub_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    def sub_answer(request: httpx.Request) -> httpx.Response:
+        asked.append(f"{request.method} {request.url.path}")
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(200, json=_row(7))
+
+    monkeypatch.setitem(SUBS, SUB, sub_answer)
+    sent: list[httpx.Request] = []
+    client = _carrier(lambda _request: httpx.Response(404, json={}), sent)
+    found = await plivo_reads.get_recording("rec-7", client=client)
+    assert found is not None and found.subaccount == SUB
+    assert await plivo_reads.delete_recording("rec-7", client=client, subaccount=SUB)
+    assert asked == [
+        f"GET /v1/Account/{SUB}/Recording/rec-7/",
+        f"DELETE /v1/Account/{SUB}/Recording/rec-7/",
+    ]

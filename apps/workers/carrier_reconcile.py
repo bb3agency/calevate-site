@@ -79,6 +79,9 @@ _LOAD_BATCH: Final = 500
 LIVE_SEEN_KEY: Final = "calevate:plivo:live-seen"
 _DAY_KEY: Final = "calevate:plivo:records:{day}"
 _DAY_MATCHED_KEY: Final = "calevate:plivo:records:{day}:matched"
+#: Every record already counted that day, so one listed by our account and by a client's
+#: sub-account (D-1126) is counted once.
+_DAY_SEEN_KEY: Final = "calevate:plivo:records:{day}:seen"
 _DAY_TTL_S: Final = 3 * 24 * 3600
 
 Holder = Literal["ours", "other_engine", "nobody"]
@@ -238,12 +241,15 @@ class _LiveJudge:
             self._closed = await _closed_dials(self.now)
         return self._closed
 
-    async def judge(self, call_id: str, first_seen: datetime) -> _Orphan | None:
-        """What this live call is: None for one that is ours and going, or another engine's."""
+    async def judge(
+        self, call_id: str, first_seen: datetime, on: PlivoCarrier | None = None
+    ) -> _Orphan | None:
+        """What this live call is: None for one that is ours and going, or another engine's.
+        `on`: the account that listed it (a client's sub-account, D-1126), else ours."""
         row = await _call_named(call_id)
         if row is not None:
             return None if row.settled_at is None else _Orphan("closed_here", row.settled_at)
-        live = await plivo_calls.live_call(self.plivo, call_id)
+        live = await plivo_calls.live_call(on or self.plivo, call_id)
         if live is None:
             return None  # over since it was listed
         opened = await self.open_calls()
@@ -292,6 +298,28 @@ async def _first_seen(ids: list[str], now: datetime) -> dict[str, datetime]:
     return {call_id: datetime.fromtimestamp(float(seen[call_id]), UTC) for call_id in ids}
 
 
+async def _listed(
+    plivo: PlivoCarrier, status: plivo_calls.ListedStatus
+) -> tuple[dict[str, PlivoCarrier], int]:
+    """Every call Plivo lists as `status` on our account and on each client's sub-account
+    (D-1126), each with the account that listed it, and how many sub-accounts could not be read.
+    Raises when our own account's list cannot be read."""
+    accounts, unread = await plivo.every_account()
+    listed: dict[str, PlivoCarrier] = {}
+    for account in accounts:
+        try:
+            ids = await plivo_calls.listed_call_ids(account, status)
+        except Exception as exc:
+            if account is plivo:
+                raise
+            unread += 1
+            log.warning("plivo_subaccount_calls_unread", extra={"error": type(exc).__name__})
+            continue
+        # A call a sub-account lists is that sub-account's to hang up, even if ours lists it.
+        listed.update(dict.fromkeys(ids, account))
+    return listed, unread
+
+
 def _counted(counts: Counter[str]) -> str:
     return ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in sorted(counts.items()))
 
@@ -304,10 +332,11 @@ async def sweep_plivo_live_calls(ctx: dict[str, Any]) -> str:
         return "skipped"
     now = datetime.now(UTC)
     try:
-        ids = await plivo_calls.listed_call_ids(plivo, "live")
+        listed, unread = await _listed(plivo, "live")
     except Exception as exc:
         _unreachable("live", exc)
         return "unreachable"
+    ids = list(listed)
     seen = await _first_seen(ids, now)
     cfg = get_settings()
     grace = timedelta(minutes=cfg.plivo_orphan_grace_minutes)
@@ -315,12 +344,12 @@ async def sweep_plivo_live_calls(ctx: dict[str, Any]) -> str:
     budget = WalkBudget(SWEEP_BUDGET)
     hung: Counter[str] = Counter()
     kept: Counter[str] = Counter()
-    foreign = unread = 0
+    foreign = 0
     for call_id in ids:
         if budget.spent():
             break
         try:
-            orphan = await judge.judge(call_id, seen.get(call_id, now))
+            orphan = await judge.judge(call_id, seen.get(call_id, now), listed[call_id])
             if orphan is None:
                 continue
             foreign += orphan.kind == "foreign"
@@ -329,7 +358,7 @@ async def sweep_plivo_live_calls(ctx: dict[str, Any]) -> str:
             if not cfg.plivo_orphan_hang_up:
                 kept[orphan.kind] += 1
                 continue
-            if await plivo.hang_up(call_id):
+            if await listed[call_id].hang_up(call_id):
                 hung[orphan.kind] += 1
                 log.warning(
                     "plivo_orphan_call_hung_up",
@@ -460,26 +489,27 @@ async def sweep_plivo_queued_calls(ctx: dict[str, Any]) -> str:
         return "skipped"
     now = datetime.now(UTC)
     try:
-        ids = await plivo_calls.listed_call_ids(plivo, "queued")
+        listed, unread = await _listed(plivo, "queued")
     except Exception as exc:
         _unreachable("queued", exc)
         return "unreachable"
+    ids = list(listed)
     judge = _LiveJudge(plivo, now)
     budget = WalkBudget(SWEEP_BUDGET)
     cancelled: Counter[str] = Counter()
-    unmatched = unread = 0
+    unmatched = 0
     for call_id in ids:
         if budget.spent():
             break
         try:
-            row, holder = await _queued_row(plivo, call_id, judge)
+            row, holder = await _queued_row(listed[call_id], call_id, judge)
             if row is None:
                 unmatched += holder != "other_engine"
                 continue
             reason = await _why_cancel(row, now)
             if reason is None:
                 continue
-            await plivo.hang_up(call_id)
+            await listed[call_id].hang_up(call_id)
             if reason != "closed":
                 await _note_cancelled(row, reason)
             cancelled[reason] += 1
@@ -607,52 +637,89 @@ async def reconcile_plivo_calls(ctx: dict[str, Any]) -> str:
     state = await cast("Awaitable[dict[str, str]]", redis.hgetall(key))
     if state.get("done"):
         return "done"
+    seen_key = _DAY_SEEN_KEY.format(day=day.isoformat())
     start, end = _window(day)
     ours = await _DayCalls.read(start, end)
     taken = set(await cast("Awaitable[set[str]]", redis.smembers(matched_key)))
     numbers = _Numbers()
-    offset = int(state.get("offset") or 0)
     budget = WalkBudget(SWEEP_BUDGET)
-    finished = False
-    while not budget.spent():
-        page, more = await plivo_calls.call_records(
-            plivo, ended_from=start, ended_before=end, offset=offset
+    accounts, unread = await plivo.every_account()
+    offset = 0
+    finished = True
+    for account in accounts:
+        # Our own account keeps the field names it always had; each sub-account its own.
+        own = account.subaccount
+        offset_field, done_field = (
+            ("offset", "done:main") if own is None else (f"offset:{own}", f"done:{own}")
         )
-        counts: Counter[str] = Counter()
-        newly: list[str] = []
-        for record in page:
-            kind, call_id = await _classify(record, start, end, ours, taken, numbers)
-            if kind is None:
-                continue
-            counts[kind] += 1
-            if kind == "unrecorded" and record.answered:
-                counts["unrecorded_answered"] += 1
-            if call_id is not None:
-                taken.add(str(call_id))
-                newly.append(str(call_id))
-        offset += len(page)
-        async with redis.pipeline(transaction=True) as pipe:
-            pipe.hset(key, "offset", str(offset))
-            for name, n in counts.items():
-                pipe.hincrby(key, name, n)
-            if newly:
-                pipe.sadd(matched_key, *newly)
-            pipe.expire(key, _DAY_TTL_S)
-            pipe.expire(matched_key, _DAY_TTL_S)
-            await pipe.execute()
-        if not more:
-            finished = True
-            break
-    if not finished:
+        if state.get(done_field):
+            continue
+        offset = int(state.get(offset_field) or 0)
+        done = False
+        while not budget.spent():
+            try:
+                page, more = await plivo_calls.call_records(
+                    account, ended_from=start, ended_before=end, offset=offset
+                )
+            except Exception as exc:
+                if own is None:
+                    raise
+                unread += 1
+                log.warning("plivo_subaccount_records_unread", extra={"error": type(exc).__name__})
+                break
+            ids = [record.call_id for record in page]
+            already = (
+                await cast("Awaitable[list[int]]", redis.smismember(seen_key, ids)) if ids else []
+            )
+            counts: Counter[str] = Counter()
+            newly: list[str] = []
+            for record, counted in zip(page, already, strict=True):
+                if counted:
+                    continue
+                kind, call_id = await _classify(record, start, end, ours, taken, numbers)
+                if kind is None:
+                    continue
+                counts[kind] += 1
+                if kind == "unrecorded" and record.answered:
+                    counts["unrecorded_answered"] += 1
+                if call_id is not None:
+                    taken.add(str(call_id))
+                    newly.append(str(call_id))
+            offset += len(page)
+            async with redis.pipeline(transaction=True) as pipe:
+                pipe.hset(key, offset_field, str(offset))
+                for name, n in counts.items():
+                    pipe.hincrby(key, name, n)
+                if newly:
+                    pipe.sadd(matched_key, *newly)
+                if ids:
+                    pipe.sadd(seen_key, *ids)
+                if not more:
+                    pipe.hset(key, done_field, "1")
+                for held in (key, matched_key, seen_key):
+                    pipe.expire(held, _DAY_TTL_S)
+                await pipe.execute()
+            if not more:
+                done = True
+                break
+        if not done:
+            finished = False
+            if budget.spent():
+                break
+    if not finished or unread:
         if now_ist.hour >= max(RECONCILE_HOURS):
-            _incomplete(day, f"the day's runs ended after {offset} record(s)")
+            why = f"the day's runs ended after {offset} record(s)"
+            if unread:
+                why = f"{unread} client sub-account(s) could not be read"
+            _incomplete(day, why)
         return f"partial offset={offset}"
     stored = await cast("Awaitable[dict[str, str]]", redis.hgetall(key))
     totals = {name: int(n) for name, n in stored.items() if name in _COUNTERS}
     missing = len(ours.answered - {UUID(i) for i in taken})
     _report_day(day, totals, missing=missing, complete=ours.complete)
     await cast("Awaitable[int]", redis.hset(key, "done", "1"))
-    return f"day={day} records={offset} missing={missing} " + " ".join(
+    records_read = await cast("Awaitable[int]", redis.scard(seen_key))
+    return f"day={day} records={records_read} missing={missing} " + " ".join(
         f"{name}={totals.get(name, 0)}" for name in _COUNTERS
     )
 

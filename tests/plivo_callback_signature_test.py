@@ -125,8 +125,8 @@ async def test_plivos_get_is_signed_over_the_address_with_its_fields_in_it(
 
 
 async def test_the_main_accounts_signature_is_enough(hooks: httpx.AsyncClient) -> None:
-    """V3 is made with the token of a subaccount the call may belong to, Ma-V3 always with the
-    main account's, which is ours."""
+    """A client's number is on its own sub-account (D-1126): V3 is made with that sub-account's
+    token, which we never hold, and Ma-V3 always with the main account's, which is ours."""
     await _keep()
     path = _at("plivo/answer")
     signed = plivo_headers(_as_written(path), params=FORM)

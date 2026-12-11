@@ -241,9 +241,10 @@ async def test_plivo_numbers_are_listed_whole_and_pointed_at_one_application() -
     def answer(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/Number/"):
             first = request.url.params["offset"] == "0"
-            rows = [{"number": f"9180400000{i:02d}", "voice_enabled": True} for i in range(20)]
+            rows = [{"number": f"9180400000{i:02d}", "voice_enabled": True} for i in range(21)]
             return httpx.Response(
-                200, json={"objects": rows if first else rows[:1], "meta": {"total_count": 21}}
+                200,
+                json={"objects": rows[:20] if first else rows[20:], "meta": {"total_count": 21}},
             )
         if request.method == "GET":
             return httpx.Response(200, json={"objects": [made]})

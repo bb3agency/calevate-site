@@ -1013,6 +1013,14 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_number_not_on_account": "attention",
     "carrier_number_papers_not_accepted": "attention",
     "carrier_number_papers_suspended": "page",
+    # A client's own Plivo sub-account (D-1126, `campaigns/carrier_accounts`). Switched off or
+    # gone, its numbers take and place no calls until it is back, so both page; one that could
+    # not be made is made again before the client's first filing, and a closed client's that
+    # still holds a number is a rent nobody is billed for, so those two are attention.
+    "carrier_account_disabled": "page",
+    "carrier_account_missing": "page",
+    "carrier_account_not_created": "attention",
+    "carrier_account_still_holds_numbers": "attention",
     # The DigiLocker provider refused or did not answer a client's start or return (D-692).
     # The client sees the refusal and can retry or upload documents instead; nothing is
     # lost, so attention rather than a page.

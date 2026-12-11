@@ -109,20 +109,25 @@ async def hold_number(e164: E164, *, to: E164) -> bool:
     call keeps what the first one recorded, and moves the number to the person named now."""
     plivo, name = _plivo(), hold_name(e164)
     async with writing_agent("plivo", name):
-        held = await plivo.application_named(name)
+        try:
+            current, owner = await plivo.number_record(e164)
+        except EngineRejectedError as exc:
+            if exc.object_absent:
+                return False
+            raise
+        # A client's number lives in its own sub-account, whose numbers link only to its own
+        # applications (D-1126), so the hold is made there.
+        held = await plivo.application_named(name, subaccount=owner)
         if held is None:
-            try:
-                current = await plivo.number_application(e164)
-            except EngineRejectedError as exc:
-                if exc.object_absent:
-                    return False
-                raise
             was = application_id(current)
             if current is not None and was is None:
                 log.warning("carrier_hold_unknown_answering", extra={"carrier": "plivo"})
                 return False
             app_id = await plivo.save_application(
-                name, answer_url=forward_address(to, was=was or _NONE), app_id=None
+                name,
+                answer_url=forward_address(to, was=was or _NONE),
+                app_id=None,
+                subaccount=owner,
             )
         else:
             was = _was_of(held)
@@ -141,19 +146,20 @@ async def release_number(e164: E164) -> bool:
     held. A number somebody re-pointed during the hold keeps what they chose."""
     plivo, name = _plivo(), hold_name(e164)
     async with writing_agent("plivo", name):
-        held = await plivo.application_named(name)
+        try:
+            answering, owner = await plivo.number_record(e164)
+        except EngineRejectedError as exc:
+            if not exc.object_absent:
+                raise
+            answering, owner = None, None
+        held = await plivo.application_named(name, subaccount=owner)
         if held is None:
             return False
         was = _was_of(held)
         if was is None:
             raise _lost_record()
         app_id = str(held["app_id"])
-        try:
-            current = application_id(await plivo.number_application(e164))
-        except EngineRejectedError as exc:
-            if not exc.object_absent:
-                raise
-            current = None
+        current = application_id(answering)
         if current == app_id:
             await plivo.point_number(e164, None if was == _NONE else was)
         await plivo.delete_application(app_id)

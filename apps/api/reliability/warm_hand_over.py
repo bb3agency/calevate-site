@@ -117,6 +117,15 @@ async def person(name: str) -> str | None:
     return await _get(name, "person")
 
 
+async def keep_account(name: str, subaccount: str) -> None:
+    """The client sub-account the room was made on (D-1126), so it is ended as that account."""
+    await _set(name, "account", subaccount)
+
+
+async def account(name: str) -> str | None:
+    return await _get(name, "account")
+
+
 async def note_joined(name: str) -> None:
     """The person took the call. The first word of it is kept: the phone company repeats its
     callbacks, and the conversation's length runs from the first."""

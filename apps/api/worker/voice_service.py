@@ -252,8 +252,9 @@ async def _carrier_signed(request: OpenSession) -> bool:
         log.warning("carrier_signing_unread", extra={"error": exc.code})
     url = f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/plivo"
     url += f"?{signed.query}" if signed.query else ""
-    # V3 is made with the token of the account the call belongs to, Ma-V3 with the main
-    # account's; ours is the main account, which holds every number.
+    # V3 is made with the token of the account the call belongs to, which for a client's number
+    # is its own sub-account's (D-1126) and is never held here; Ma-V3 always with the main
+    # account's, which is ours, so it alone admits every client's call.
     return any(
         signed_by(token, method="GET", url=url, nonce=signed.nonce, presented=presented)
         for token in tokens
@@ -1133,10 +1134,11 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
             return _UNAVAILABLE
         return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
     facts = begun.row.facts()
+    line = await _line_of_call(begun.line, begun.row, facts.ours)
     try:
-        if isinstance(begun.line, PlivoCarrier) and warm_for(tenant_id):
+        if isinstance(line, PlivoCarrier) and warm_for(tenant_id):
             await plivo_mpc.put_through(
-                begun.line,
+                line,
                 begun.carrier_call_id,
                 ref=begun.row.ref,
                 call_id=call_id,
@@ -1150,7 +1152,7 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
                 ),
             )
         else:
-            await begun.line.hand_over(
+            await line.hand_over(
                 begun.carrier_call_id,
                 ref=begun.row.ref,
                 to=begun.taker.destination_e164,
@@ -1159,16 +1161,28 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
             )
     except ProblemError as exc:
         log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
-        if not _refused(exc) and await _moved(begun.line, begun.carrier_call_id):
-            return HandOverAnswer(
-                "connecting", begun.taker.spoken_line, close=begun.line.moves_on_close
-            )
+        if not _refused(exc) and await _moved(line, begun.carrier_call_id):
+            return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
         async with tenant_session(tenant_id) as session:
             await _undo_attempt(session, begun.row)
         return _UNAVAILABLE
     finally:
         await _clear_asking(call_id)
-    return HandOverAnswer("connecting", begun.taker.spoken_line, close=begun.line.moves_on_close)
+    return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
+
+
+async def _line_of_call(line: Carrier, row: CallRow, ours: str) -> Carrier:
+    """The account a live call is moved through. A call to a client's number is its own
+    sub-account's (D-1126), so it is moved acting as that sub-account; a call we placed is our
+    account's. Unreadable, our own account is asked, as before sub-accounts."""
+    if not isinstance(line, PlivoCarrier) or row.direction != "inbound" or not ours:
+        return line
+    try:
+        _application, owner = await line.number_record(ours)
+        return await line.acting_as(owner) if owner else line
+    except ProblemError as exc:
+        log.warning("voice_hand_over_account_unread", extra={"code": exc.code})
+        return line
 
 
 async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:

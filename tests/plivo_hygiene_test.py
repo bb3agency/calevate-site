@@ -33,6 +33,8 @@ from tests.own_loop_fakes import LOOP_SETTINGS
 pytestmark = [pytest.mark.rls]
 
 ACCOUNT = "/v1/Account/MATEST"
+#: Client sub-accounts (D-1126), as Plivo names them.
+SA1, SA2 = "SA1XXXXXXXXXXXXXXXXX", "SA2XXXXXXXXXXXXXXXXX"
 
 
 def _uri(app_id: str) -> str:
@@ -77,7 +79,22 @@ class PlivoAccount:
             "subaccount": sub,
         }
 
+    def _subaccounts(self) -> list[str]:
+        held = {str(n.get("subaccount") or "") for n in self.numbers.values()}
+        held |= {
+            str(a.get("sub_account") or "").rstrip("/").rsplit("/", 1)[-1]
+            for a in self.apps.values()
+        }
+        return sorted(sub for sub in held if sub)
+
     def _page(self, rows: list[dict[str, Any]], request: httpx.Request) -> httpx.Response:
+        if owner := request.url.params.get("subaccount"):
+            rows = [
+                r
+                for r in rows
+                if owner in (str(r.get("subaccount") or ""), str(r.get("sub_account") or ""))
+                or str(r.get("sub_account") or "").rstrip("/").endswith(owner)
+            ]
         limit = int(request.url.params.get("limit", 20))
         offset = int(request.url.params.get("offset", 0))
         meta = {} if self.no_total else {"total_count": len(rows)}
@@ -89,6 +106,9 @@ class PlivoAccount:
         self.sent.append((request.method, path, body))
         if self.refuse and request.method == self.refuse[0] and path.endswith(self.refuse[1]):
             return httpx.Response(400, json={"error": "refused"})
+        if path == "/Subaccount/":
+            subs = [{"auth_id": a, "name": a, "enabled": True} for a in self._subaccounts()]
+            return httpx.Response(200, json={"objects": subs, "meta": {"total_count": len(subs)}})
         if path == "/Number/":
             return self._page(list(self.numbers.values()), request)
         if found := re.fullmatch(r"/Number/(\d+)/", path):
@@ -321,13 +341,13 @@ def test_where_a_number_should_point(application: str | None, answers: bool, exp
     ("application", "answers", "expected"),
     [
         ("sub_calls", True, "ok"),
-        ("main_calls", True, "foreign"),
+        ("main_calls", True, "reattach"),
         ("other_sub_calls", False, "foreign"),
-        (None, True, "foreign"),
+        (None, True, "reattach"),
         (None, False, "ok"),
     ],
 )
-def test_a_number_on_a_sub_account_is_right_only_on_that_accounts_calls_and_never_repointed(
+def test_a_number_on_a_sub_account_is_right_only_on_that_accounts_calls(
     application: str | None, answers: bool, expected: str
 ) -> None:
     written = {
@@ -336,35 +356,33 @@ def test_a_number_on_a_sub_account_is_right_only_on_that_accounts_calls_and_neve
         "other_sub_calls": _uri("s2"),
         None: None,
     }[application]
-    number = plivo_hygiene.AccountNumber("918040000001", written, None, subaccount="SA1")
+    number = plivo_hygiene.AccountNumber("918040000001", written, None, subaccount=SA1)
     mine = _ours("+918040000001", answers=answers)
-    got = sweep.routing(
-        number, mine, ours="ours1", holds={}, sub_calls={"SA1": {"s1"}, "SA2": {"s2"}}
-    )
+    got = sweep.routing(number, mine, ours="ours1", holds={}, sub_calls={SA1: {"s1"}, SA2: {"s2"}})
     assert got == expected
 
 
-async def test_a_sub_accounts_numbers_and_applications_are_ours_and_left_to_it(
+async def test_a_sub_accounts_numbers_are_labelled_repointed_and_its_stray_holds_tidied(
     plivo: PlivoAccount,
 ) -> None:
     tenant, agent = await _client()
     plivo.app(plivo_hygiene.OUR_APPLICATION)
-    sub_calls = plivo.app(plivo_hygiene.OUR_APPLICATION, sub="SA1")
-    spare = plivo.app(plivo_hygiene.OUR_APPLICATION, sub="SA1")
-    sub_hold = plivo.app(hold_name(f"+{_digits()}"), sub="SA1")
+    sub_calls = plivo.app(plivo_hygiene.OUR_APPLICATION, sub=SA1)
+    spare = plivo.app(plivo_hygiene.OUR_APPLICATION, sub=SA1)
+    sub_hold = plivo.app(hold_name(f"+{_digits()}"), sub=SA1)
     on_sub, astray = _digits(), _digits()
-    plivo.number(on_sub, app_id=sub_calls, sub="SA1")
-    plivo.number(astray, sub="SA1")
+    plivo.number(on_sub, app_id=sub_calls, sub=SA1)
+    plivo.number(astray, sub=SA1)
     await _our_number(tenant, agent, on_sub)
     await _our_number(tenant, agent, astray)
 
     with alert_scope() as raised:
         await sweep.sweep_plivo_account({})
 
-    assert {sub_calls, spare, sub_hold} <= set(plivo.apps)
-    assert plivo.numbers[astray]["application"] is None
-    assert plivo.numbers[on_sub]["alias"] is None
-    assert set(raised) == {"plivo_number_foreign_application"}
+    assert {sub_calls, spare} <= set(plivo.apps) and sub_hold not in plivo.apps
+    assert plivo.numbers[astray]["application"] in (_uri(sub_calls), _uri(spare))
+    assert plivo.numbers[on_sub]["alias"] is not None
+    assert set(raised) == {"plivo_number_reattached"}
 
 
 # --- the daily sweep ---------------------------------------------------------------------

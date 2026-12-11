@@ -109,6 +109,8 @@ function Papers({
     <div className="space-y-8">
       {client.application && <Standing application={client.application} to={to} />}
 
+      {detail.carrier_account && <OwnAccount account={detail.carrier_account} to={to} />}
+
       <section aria-labelledby="papers-what" className="space-y-3">
         <h3 id="papers-what" className="text-body font-semibold text-ink">
           {client.sends ? `What ${to} gets` : `What to give ${to}`}
@@ -196,6 +198,33 @@ function Standing({
         </p>
       )}
     </NoticeBox>
+  );
+}
+
+const ACCOUNT_STATE: Record<NonNullable<JourneyDetail["carrier_account"]>["status"], string> = {
+  active: "In use",
+  missing: "Gone at the phone company. It is made again with the next filing.",
+  closed: "Closed with the client's account",
+};
+
+/** The client's own sub-account at the phone company (D-1126). Operators only. */
+function OwnAccount({
+  account,
+  to,
+}: {
+  account: NonNullable<JourneyDetail["carrier_account"]>;
+  to: string;
+}) {
+  return (
+    <section aria-labelledby="papers-account" className="space-y-3">
+      <h3 id="papers-account" className="text-body font-semibold text-ink">
+        Its own account at {to}
+      </h3>
+      <dl className="divide-y divide-line border-y border-line">
+        <Value label="Sub-account" value={account.reference} />
+      </dl>
+      <p className="text-body text-ink-muted">{ACCOUNT_STATE[account.status]}</p>
+    </section>
   );
 }
 

@@ -7,7 +7,11 @@ Each answer leaves this module as our own dataclass, never as Plivo's payload (h
   Plivo to record: our loop records into our own store. Plivo's recording URLs are public
   unless "HTTP Auth on recordings" is switched on in its Voice Settings, so any recording on the
   account is a copy of a caller's voice we did not mean to leave there. Nothing here returns a
-  recording's URL or its numbers.
+  recording's URL or its numbers. The list takes a `subaccount` filter; whether the list without
+  it includes the recordings of the account's sub-accounts is not stated, so each client's
+  sub-account (D-1126) is listed with the filter too and a recording is taken once. A
+  sub-account's recordings are read and deleted acting as it ("For recordings created via a
+  subaccount, use the subaccount's Auth ID and Auth Token").
 * Pricing (https://www.plivo.com/docs/account/api/pricing, read 11 Dec 2026). The documented
   answer carries no currency field and its only example is in dollars, so the currency of an
   India account's answer is UNKNOWN. A figure read here is a check on what an operator
@@ -31,6 +35,7 @@ import httpx
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import PlivoCarrier, carrier
+from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 
 #: Plivo answers at most 20 rows a page ("limit ... Max: 20").
@@ -56,6 +61,8 @@ class CarrierRecording:
     duration_s: int | None
     file_format: str | None
     kind: str | None
+    #: The client sub-account holding it (D-1126); None for our main account.
+    subaccount: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,12 +118,13 @@ def _text(value: object) -> str | None:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
-def _recording(row: dict[str, Any]) -> CarrierRecording | None:
+def _recording(row: dict[str, Any], subaccount: str | None = None) -> CarrierRecording | None:
     recording_id = _text(row.get("recording_id"))
     if recording_id is None:
         return None
     ms = _decimal(row.get("recording_duration_ms"))
     return CarrierRecording(
+        subaccount=subaccount,
         recording_id=recording_id,
         call_id=_text(row.get("call_uuid")),
         added_at=_instant(row.get("add_time")),
@@ -126,12 +134,12 @@ def _recording(row: dict[str, Any]) -> CarrierRecording | None:
     )
 
 
-async def list_recordings(*, now: datetime, client: PlivoCarrier | None = None) -> RecordingList:
-    """Every recording Plivo added in the last `RECORDING_WINDOW_DAYS`, up to `MOST_PAGES`."""
-    plivo = client or _plivo()
-    since = datetime.fromtimestamp(now.timestamp() - RECORDING_WINDOW_DAYS * 86400, UTC)
+async def _recordings_of(
+    plivo: PlivoCarrier, since: datetime, subaccount: str | None
+) -> tuple[list[CarrierRecording], int]:
     found: list[CarrierRecording] = []
     total = 0
+    owner = {"subaccount": subaccount} if subaccount else {}
     for page in range(MOST_PAGES):
         answered = await plivo.request(
             "GET",
@@ -142,16 +150,32 @@ async def list_recordings(*, now: datetime, client: PlivoCarrier | None = None) 
                 "add_time__gte": since.strftime("%Y-%m-%d %H:%M"),
                 "limit": PAGE,
                 "offset": page * PAGE,
+                **owner,
             },
         )
         rows = [row for row in answered.get("objects") or () if isinstance(row, dict)]
         meta = answered.get("meta") if isinstance(answered.get("meta"), dict) else {}
         stated = meta.get("total_count")
         total = max(total, stated if isinstance(stated, int) else 0)
-        found.extend(r for row in rows if (r := _recording(row)) is not None)
+        found.extend(r for row in rows if (r := _recording(row, subaccount)) is not None)
         if len(rows) < PAGE:
             break
-    return RecordingList(recordings=tuple(found), total=max(total, len(found)))
+    return found, total
+
+
+async def list_recordings(*, now: datetime, client: PlivoCarrier | None = None) -> RecordingList:
+    """Every recording Plivo added in the last `RECORDING_WINDOW_DAYS` on our account and each
+    client sub-account, up to `MOST_PAGES` each. `total` is the largest count any one list
+    stated, or the recordings read when that is more."""
+    plivo = client or _plivo()
+    since = datetime.fromtimestamp(now.timestamp() - RECORDING_WINDOW_DAYS * 86400, UTC)
+    found, total = await _recordings_of(plivo, since, None)
+    by_id = {r.recording_id: r for r in found}
+    for sub in await PlivoSubaccounts(plivo.request).every():
+        more, stated = await _recordings_of(plivo, since, sub.auth_id)
+        total = max(total, stated)
+        by_id.update({r.recording_id: r for r in more})
+    return RecordingList(recordings=tuple(by_id.values()), total=max(total, len(by_id)))
 
 
 def _safe_id(recording_id: str) -> str:
@@ -165,20 +189,33 @@ def _safe_id(recording_id: str) -> str:
 async def get_recording(
     recording_id: str, *, client: PlivoCarrier | None = None
 ) -> CarrierRecording | None:
-    """One recording, or None when Plivo holds none by that id."""
-    answered = await (client or _plivo()).request(
-        "GET",
-        f"/Recording/{_safe_id(recording_id)}/",
-        route="/Recording/{id}/",
-        absent_is_success=True,
-    )
-    return _recording(answered)
+    """One recording, on our account or a client's sub-account, or None when Plivo holds none by
+    that id."""
+    plivo = client or _plivo()
+    path = f"/Recording/{_safe_id(recording_id)}/"
+    answered = await plivo.request("GET", path, route="/Recording/{id}/", absent_is_success=True)
+    if (found := _recording(answered)) is not None:
+        return found
+    for sub in await PlivoSubaccounts(plivo.request).every():
+        acting = await plivo.acting_as(sub.auth_id)
+        answered = await acting.request(
+            "GET", path, route="/Recording/{id}/", absent_is_success=True
+        )
+        if (found := _recording(answered, sub.auth_id)) is not None:
+            return found
+    return None
 
 
-async def delete_recording(recording_id: str, *, client: PlivoCarrier | None = None) -> bool:
-    """Delete one recording for good; False when Plivo already held none by that id."""
+async def delete_recording(
+    recording_id: str, *, client: PlivoCarrier | None = None, subaccount: str | None = None
+) -> bool:
+    """Delete one recording for good, acting as the sub-account holding it if one does; False
+    when Plivo already held none by that id."""
+    plivo = client or _plivo()
+    if subaccount is not None:
+        plivo = await plivo.acting_as(subaccount)
     try:
-        await (client or _plivo()).request(
+        await plivo.request(
             "DELETE", f"/Recording/{_safe_id(recording_id)}/", route="/Recording/{id}/"
         )
     except EngineRejectedError as exc:

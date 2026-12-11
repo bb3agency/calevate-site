@@ -499,3 +499,42 @@ def test_room_names_are_ours_and_read_back() -> None:
     call_id = uuid.uuid4()
     assert warm.call_of_room(warm.room_name(call_id, 3)) == (call_id, 3)
     assert warm.call_of_room("someone-else") is None
+
+
+async def test_a_room_made_on_a_clients_sub_account_is_ended_as_that_sub_account(
+    call: tuple[str, uuid.UUID], monkeypatch: pytest.MonkeyPatch, queued: list[Any]
+) -> None:
+    """D-1126: a caller on a client's number is moved acting as its sub-account, so the room is
+    that sub-account's and is ended as it."""
+    ref, call_id = call
+    sub = "SA2025RK4E639VJFZAMM"
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(f"/Subaccount/{sub}/"):
+            return httpx.Response(200, json={"auth_id": sub, "auth_token": "t", "enabled": True})
+        return _accepts(request)
+
+    main = _plivo(answer, sent)
+    acting = await main.acting_as(sub)
+    await plivo_mpc.put_through(
+        acting,
+        "caller-leg",
+        ref=ref,
+        call_id=call_id,
+        to=STAFF,
+        caller_id=OURS,
+        number=1,
+        whisper="words",
+    )
+    room = warm.room_name(call_id, 1)
+    assert await warm.account(room) == sub
+    sent.clear()
+    monkeypatch.setattr(worker, "carrier", lambda name: main)
+    payload = {"room": room, "ref": ref, "why": "deadline"}
+    assert await worker.settle_warm_hand_over({}, payload) == "caller_back"
+    ended = [r.url.path for r in sent if r.method == "DELETE"]
+    assert ended == [
+        f"/v1/Account/{sub}/Call/person-leg-1/",
+        f"/v1/Account/{sub}/MultiPartyCall/name_{room}/",
+    ]
