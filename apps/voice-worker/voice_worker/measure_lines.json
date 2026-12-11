@@ -1,0 +1,23 @@
+{
+  "about": "What the delay measure's made-up caller says, and the addresses whose connection times it measures (voice_worker/measure.py, runbooks/voice-worker.md, 'Measure the delay'). lines: by BCP-47 language, short questions a caller might ask the made-up shop (apps/api/worker/voice_measure.json); no person, number or client in them, and none ends the call. The agent's own language's lines are said first, then the English ones, in turn. They are spoken once by the agent's own voice, which is what a caller's speech is replaced by here. plivo: Plivo's hosts in its India (Mumbai) region and its API, from https://www.plivo.com/docs/voice/concepts/firewall-network-configuration.md (read 11 Dec 2026). That page names no address for audio streams, and their media (RTP, UDP 10000-30000 from 204.89.151.64/26 and 204.89.151.128/25) answers no TCP connection, so the SIP signalling hosts of the same region stand in for the distance to Plivo's Mumbai servers; tls false means a TCP connection only.",
+  "lines": {
+    "te-IN": [
+      "మీ షాప్ ఎన్ని గంటలకు తెరుస్తారు?",
+      "బాత్రూమ్ కి టైల్స్ కావాలి, ఏ రకాలు ఉన్నాయి?",
+      "మీరు ఇంటికి డెలివరీ చేస్తారా?"
+    ],
+    "hi-IN": [
+      "आपकी दुकान कितने बजे खुलती है?",
+      "बाथरूम के लिए टाइल्स चाहिए, कौन से प्रकार हैं?",
+      "क्या आप घर पर डिलीवरी करते हैं?"
+    ],
+    "en-IN": [
+      "Do you also sell kitchen sinks?"
+    ]
+  },
+  "plivo": [
+    {"name": "plivo api", "host": "api.plivo.com", "port": 443, "tls": true},
+    {"name": "plivo mumbai sip", "host": "in.phone.plivo.com", "port": 5060, "tls": false},
+    {"name": "plivo mumbai sip", "host": "in.app.plivo.com", "port": 5060, "tls": false}
+  ]
+}

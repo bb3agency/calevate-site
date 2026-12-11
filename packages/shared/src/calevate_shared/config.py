@@ -651,6 +651,9 @@ class Settings(BaseSettings):
     #: one-call tokens are signed with. Console-managed; set the same value as the loop's
     #: `WORKER_API_TOKEN`.
     voice_worker_api_token: str | None = Field(default=None, min_length=32, max_length=256)
+    #: The call loop's delay measure may fetch our provider keys with the loop's secret alone
+    #: (`apps/api/worker/voice_measure.py`). Off, a key reaches the loop only with a real call.
+    voice_worker_measure_keys: bool = False
     #: The speech models our own keys run on Bolna and on our own loop. The voice itself is
     #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
     own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)

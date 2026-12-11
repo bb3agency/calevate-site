@@ -190,6 +190,100 @@ Parts that ring somebody are walked between 09:00 and 21:00 IST only, as for a c
 the last lines name them as not walked. What it cannot
 show is in `docs/VOICE-WORKER.md`, "What only a real account can show".
 
+## Measure the delay
+
+How long the loop takes to answer, measured on the machine it runs on, with the providers, models,
+settings and instructions a real call gets. It runs the loop's own call in the loop's own process
+image; only the far end is a stand-in: a phone on the same machine streams Plivo's 8 kHz mu-law
+frames in real time, saying a few fixed lines (`apps/voice-worker/voice_worker/measure_lines.json`)
+in the agent's own voice. The agent belongs to a made-up business (`apps/api/worker/voice_measure.json`)
+and is composed by the publish's own code. Nothing is stored: no call, no report, no charge to a
+client. It does spend on our Sarvam, Google and Cartesia keys, and says how much at the most before
+it runs.
+
+**1. Let it use the keys.** Platform configuration, Voice engine, Our own call loop: turn on **Let
+the delay measure use our provider keys**. Turn it off again when the measure is done (step 4);
+while it is on, whoever holds the loop's secret can read our provider keys without a call.
+
+**2. See what it will spend.** Without `--yes` it fetches the session, counts the instructions'
+tokens with Google and prints the most each provider can be paid for, and spends nothing else.
+
+On our own server (the Mumbai VPS), inside the running loop's container:
+
+```
+cd /var/www/calevate && S=$(sudo -u calevate docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u calevate docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --where "Mumbai VPS"
+```
+
+**3. Run it.** The same line with `--yes`, the report kept in your home directory:
+
+```
+cd /var/www/calevate && S=$(sudo -u calevate docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u calevate docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --where "Mumbai VPS" --yes > ~/voice-latency-vps.json
+```
+
+On Pipecat Cloud, Mumbai (`ap-south`): the measure runs inside a session there, started on the
+generic WebSocket with a `measure` body; the session's first message must carry the loop's secret,
+so a stranger who finds the address spends nothing. The image deployed there must be this build or
+later. Start it from the VPS container above (it holds the secret), naming our organisation:
+
+```
+cd /var/www/calevate && S=$(sudo -u calevate docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u calevate docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/calevate-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > ~/voice-latency-pcc.json
+```
+
+With no loop on the VPS, from a checkout instead (it asks for the secret, so it is not left in the
+shell's history):
+
+```
+cd apps/voice-worker && read -rsp 'WORKER_API_TOKEN: ' T; echo; WORKER_API_BASE_URL=https://api.calevate.tech WORKER_API_TOKEN="$T" uv run python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/calevate-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > voice-latency-pcc.json; unset T
+```
+
+| Option | What it does |
+|---|---|
+| `--turns 10` | Caller lines, 1 to 30 |
+| `--rung studio` or `--rung clear`, `--voice <id>` | The voice measured; left out, the one a new agent gets |
+| `--language te-IN` | The agent's language; left out, the platform default |
+| `--no-network` | Skips the connection times |
+| `--out <file>` | The JSON to a file inside the container instead of standard output |
+
+**4. Turn the switch off** (step 1).
+
+**Reading it.** The table goes to the terminal, the JSON to the file. Each row is one leg over the
+turns that reached it: n, median, 90th percentile (nearest rank), least and most, in milliseconds.
+
+- `caller stop -> ...` rows are the ledger's own per-turn timing (`TurnTiming`), the same figures a
+  real call stores: the recogniser's final words, the turn taken as over, the model asked (earlier
+  than the turn when it was asked early), its first words, the first sentence sent to the voice, the
+  first sound (a filler counts) and the answer's first sound.
+- `model:` and `voice:` rows are each provider's own share: Gemini from request to first words, and
+  the voice from the first sentence to the answer's first sound.
+- `TOTAL at the phone` is from the frame carrying the caller's last audible sound to the agent's
+  first sound arriving back at the phone. It is the loop's whole share of the wait.
+- `loop's caller stop less the real one` is how far the loop's idea of when the caller stopped (the
+  recogniser's end of speech less the quiet it waits for) is from when they did.
+- `connection` rows: name lookup, TCP and TLS times to Sarvam, Google and Cartesia at the addresses
+  the loop uses, to `api.plivo.com`, and TCP only to Plivo's Mumbai SIP hosts, which stand in for the
+  distance to Plivo's Mumbai region: Plivo publishes no address for audio streams, and its media
+  answers no TCP.
+- The JSON also holds each turn, the models and voice, what each service is configured to send
+  (`providers.sent`: the recogniser's query, the model's generation settings, the voice's message,
+  keys left out), the instructions' token count and what the run spent.
+
+**What it cannot measure** (also printed): the phone company's own path, the caller's phone and
+network and Plivo's media servers, both ways; a real caller's voice and line; several calls at once;
+a client's own script and facts (compare input tokens per request with a real call's). The first real
+calls store the same timing: Platform, **Voice response time** (`/admin/ops/reply-times`) across
+calls, step by step, and **How the call went** on one call's page when an operator views the call as
+the client. Those are timed inside the loop too. The phone company's share shows only at the caller's
+end: record a test call on the calling handset, measure the quiet from the end of your words to the
+agent's first sound, and take away that turn's answer time from the call's page.
+
+| Refusal | What to do |
+|---|---|
+| `our API answered 403: ... switched off` | Step 1 |
+| `our API refused the loop's secret` | `WORKER_API_TOKEN` differs from the console's (`voice-loop-check.sh`) |
+| `No voice clients are offered matches` | Leave out `--voice`/`--rung`, or enable that voice on the Voices page |
+| `the session answered: refused` | The secret given to `--remote` is not the one the Pipecat Cloud secret set holds |
+| `the agent never said its opening` | The loop's own log lines (`provider_failed`, the part named) say which provider |
+
 ## Something is wrong
 
 Logs are one JSON line each and hold ids, never words or numbers:

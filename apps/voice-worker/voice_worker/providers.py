@@ -608,6 +608,28 @@ async def _sarvam_bytes(
     return base64.b64decode(answered.json()["audios"][0])
 
 
+async def in_own_voice(
+    cfg: WorkerSettings, session: VoiceSession, text: str, language: str, *, timeout_s: float
+) -> bytes:
+    """`text` in the agent's own voice over plain HTTP at the call's rate, with no stand-in:
+    how the delay measure makes its caller's lines. Raises what the provider's answer raises."""
+    speaking, keys = session.speaking, session.keys
+    async with httpx.AsyncClient(timeout=timeout_s, verify=_tls()) as http:
+        if speaking.provider == "cartesia" and keys.cartesia is not None:
+            return await _cartesia_bytes(
+                http, cfg, keys.cartesia.get_secret_value(), speaking, language, text
+            )
+        return await _sarvam_bytes(
+            http,
+            cfg,
+            keys.sarvam.get_secret_value(),
+            model=speaking.model,
+            speaker=speaking.voice,
+            language=language,
+            text=text,
+        )
+
+
 async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> bytes | None:
     """`text` as sound, over plain HTTP, for a call whose voice socket has failed: in the
     agent's own voice if its provider still answers, else in a stand-in from Sarvam. None when
@@ -658,6 +680,7 @@ __all__ = [
     "build_hearing",
     "build_thinking",
     "build_voice",
+    "in_own_voice",
     "last_words",
     "warm_tls",
 ]

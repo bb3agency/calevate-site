@@ -400,6 +400,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # `engine/carriers.stream_address`, per answered call.
     "voice_worker_stream_url": AppliesRule(LIVE),
     "voice_worker_service_host": AppliesRule(LIVE),
+    # Read on each request of the delay measure (`worker/voice_measure`).
+    "voice_worker_measure_keys": AppliesRule(LIVE),
     # Compared on every request the loop makes (`worker/voice_routes`). The loop holds its own
     # copy in its environment, so a new value here must be put there too.
     "voice_worker_api_token": AppliesRule(
