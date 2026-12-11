@@ -26,9 +26,7 @@ from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.lead_assignment_test import _the_lead
 
-#: The shape Meta answers a send with, for a message to +91 98765 43210 (the example id
-#: in the voice platform's own send-message reference, `thinnest-findings/mirror/
-#: snapshots/2026-10-13/pages/api-reference/messages/send-message.md:455`).
+#: The shape Meta answers a send with, for a message to +91 98765 43210.
 WAMID = "wamid.HBgMOTE5ODc2NTQzMjEwFQIAERgSQjM2RDVGMEU4QzA3RjE2QTYA"
 NUMBER_DIGITS = "919876543210"
 

@@ -232,9 +232,8 @@ class TrialAccess:
     @property
     def call_seconds(self) -> int:
         """How long the next test call may run: the console limit, or what is left of the
-        free minutes if that is less. Never under the platform's 60-second floor
-        (`place-call.md:1122-1126`), so the last call may overrun the allowance by under a
-        minute."""
+        free minutes if that is less. Never under a 60-second floor, so the last call may
+        overrun the allowance by under a minute."""
         free = self.free_seconds
         limit = self.max_call_seconds
         if free is not None:

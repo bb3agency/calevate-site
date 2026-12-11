@@ -49,7 +49,7 @@ READY = StagedLanguageReadiness(
     sentences_reviewed_by="A native speaker",
     sentences_reviewed_on=date(2026, 10, 24),
     test_call_checked_on=date(2026, 10, 25),
-    engine_confirmation="ThinnestAI reply of 25 Oct 2026",
+    engine_confirmation="Engine test call of 25 Oct 2026",
     tag=TAMIL,
 )
 

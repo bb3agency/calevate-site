@@ -1,6 +1,6 @@
 """What your agents remember (W7.3): the callers listed from our own calls, and Forget
-filing the ordinary DPDP erasure by a call id, with the engine's own memory never claimed
-cleared (ThinnestAI Q6 unanswered).
+filing the ordinary DPDP erasure by a call id, with an engine's own memory never claimed
+cleared.
 
 Every number is randomised; `audit_log` and `outbox_messages` are shared with other suites.
 """

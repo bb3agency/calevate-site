@@ -289,5 +289,5 @@ def test_client_facing_auth_mail_names_no_vendor(kind: str) -> None:
     """D-679. The list is the vendors this platform uses that a client could be shown."""
     message = email_render.render(kind, _realm_for(kind), "482913")
     blob = f"{message.subject}\n{message.text}\n{message.html}".lower()
-    for vendor in ("thinnest", "cartesia", "resend", "razorpay", "sarvam", "gemini", "azure"):
+    for vendor in ("bolna", "plivo", "cartesia", "resend", "razorpay", "sarvam", "gemini", "azure"):
         assert vendor not in blob, vendor

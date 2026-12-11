@@ -110,7 +110,7 @@ def alerts(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
 async def test_actions_that_cannot_be_removed_alarm_and_do_not_fail_the_pause(
     monkeypatch: pytest.MonkeyPatch, alerts: list[tuple[str, str, str]]
 ) -> None:
-    monkeypatch.setattr(agents_service, "get_engine", lambda: SimpleNamespace(name="thinnest"))
+    monkeypatch.setattr(agents_service, "get_engine", lambda: SimpleNamespace(name="bolna"))
     _failing(monkeypatch, "retire_agent_actions")
     assert await agents_service.retire_in_call_actions(agent_id=uuid7(), ref=REF) == 0
     assert [(stage, code) for stage, code, _ in alerts] == [

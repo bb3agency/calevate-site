@@ -175,7 +175,7 @@ async def test_the_owner_reads_plain_words_and_no_provider() -> None:
     problem = caught.value
     assert problem.title == "Our phone service is not answering"
     assert problem.remediation is not None and "minutes" in problem.remediation
-    for word in ("thinnest", "vendor", "platform", "engine"):
+    for word in ("bolna", "plivo", "vendor", "platform", "engine"):
         assert word not in f"{problem.title} {problem.detail} {problem.remediation}".lower()
 
 
@@ -183,7 +183,7 @@ async def test_the_owner_reads_plain_words_and_no_provider() -> None:
 
 
 #: A provider's or our machinery's name, which no client-facing sentence may carry (D-679).
-PROVIDER = re.compile(r"thinnest|vendor|engine", re.IGNORECASE)
+PROVIDER = re.compile(r"bolna|plivo|vendor|engine", re.IGNORECASE)
 
 
 async def test_the_client_banner_read_says_only_whether_calls_go_through(

@@ -864,13 +864,14 @@ class RestoreDrill:
             # entry", so a drill row changes no check.
             "INSERT INTO call_word_revisions (entry_key, value, created_by) "
             f"VALUES ('drill.key', NULL, '{ADMIN_ID}')",
-            # D-678: one attested engine minute price, for the same reason. A FIXTURE.
+            # D-678: one attested engine minute price, for the same reason. A FIXTURE, under an
+            # engine name no engine has, so no meter ever reads it as a price.
             "INSERT INTO platform_engine_minute_prices (engine, rate_key, effective_from, "
-            "inr_per_min, attested_by, source_note) VALUES ('thinnest', 'platform', now(), "
+            "inr_per_min, attested_by, source_note) VALUES ('drill', 'platform', now(), "
             f"1.000000, '{ADMIN_ID}', 'restore-drill fixture')",
             # One recorded engine model band, for the same reason. A FIXTURE.
             "INSERT INTO platform_engine_model_bands (engine, model_id, band, recorded_by, "
-            f"source_note) VALUES ('thinnest', 'drill-model', 'none', '{ADMIN_ID}', "
+            f"source_note) VALUES ('drill', 'drill-model', 'none', '{ADMIN_ID}', "
             "'restore-drill fixture')",
             # D-477: one attestation, for `platform_model_prices`' reason — a FOR EACH ROW
             # trigger cannot fire on an empty table. `attested_by` is the ADMIN_ID seeded
@@ -890,7 +891,7 @@ class RestoreDrill:
             f"'{ADMIN_ID}', 'restore-drill-fixture-project', false, false, "
             "'restore-drill fixture')",
             "INSERT INTO platform_cost_attestations (subject, effective_from, value, "
-            "attested_by, source_note) VALUES ('thinnest_number_month', now(), 0, "
+            "attested_by, source_note) VALUES ('drill_fixture', now(), 0, "
             f"'{ADMIN_ID}', 'restore-drill fixture')",
             # D-492: one published list rate, for the same reason — `append_only_enforced`
             # needs a row on `platform_list_rates` for its FOR EACH ROW trigger to fire

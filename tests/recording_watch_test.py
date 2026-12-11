@@ -249,7 +249,7 @@ async def test_a_copy_days_from_deletion_pages(monkeypatch: pytest.MonkeyPatch) 
 async def test_a_copy_is_not_waited_for_from_an_engine_that_is_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unnamed handle on a deployment not running the fake is the retired ThinnestAI's, and
+    """An unnamed handle on a deployment not running the fake is a retired engine's, and
     an engine on `closed_engines` is gone too: neither has audio left to copy."""
     tenant_id, agent_id = await _tenant("recgone")
     retired = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))

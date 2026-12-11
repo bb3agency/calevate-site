@@ -106,7 +106,7 @@ files=$(tail -n +2 "$tsv" | cut -f1 | sort -u | wc -l)
   echo "Text search cannot see a name drawn in pixels. Every tracked image, PDF and font:"
   echo
   git ls-files | grep -i -E '\.(png|jpe?g|gif|webp|svg|ico|pdf|woff2?|ttf|otf)$' \
-    | grep -v -E '^(thinnest-findings|bolna-findings)/' | sed 's/^/- `/; s/$/`/'
+    | grep -v -E '^bolna-findings/' | sed 's/^/- `/; s/$/`/'
   echo
   echo "## Every file"
   echo

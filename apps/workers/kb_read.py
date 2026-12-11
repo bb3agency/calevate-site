@@ -1,12 +1,9 @@
 """A client's PDF or linked page, read into a copy of its words that we keep (D-893 L8, D-868).
 
-The voice platform's knowledge API takes a web page `url` or pasted `text`; files are console
-uploads, and its own PDF reading has no OCR (snapshots/2026-10-29/pages/api-reference/
-knowledge/add-knowledge-document.md:7; pages/agent/knowledge.md:39-53). So a PDF's words are
-read HERE and are what its agents are sent, while a link is sent as its address and the
-platform fetches it. Both copies are stored where every other upload's text is —
-`kb_documents`, through `kb.service.store_read_copy` — so the client's reader, Pip's find,
-open and search, and the retrieval projection see a PDF as they see a Word file.
+A PDF's words are read HERE and are what its agents are given. Both copies are stored where
+every other upload's text is — `kb_documents`, through `kb.service.store_read_copy` — so the
+client's reader, Pip's find, open and search, and the retrieval projection see a PDF as they see a
+Word file.
 
 ═══ HOW A PDF IS READ ═══
 

@@ -25,7 +25,7 @@ def _row(
     held: bool = False,
 ) -> tuple[Any, ...]:
     return (
-        "id", "+910000000000", "standard", "na", "thinnest", True, True,
+        "id", "+910000000000", "standard", "na", "bolna", True, True,
         "agent-id" if agent else None, agent, None, released, "num_1",
         direction, status, agent_ref, line, line_published, line_ref, held,
     )  # fmt: skip

@@ -1,7 +1,7 @@
 """Brackets in text the voice reads (D-1088).
 
-The voice reads every character it is handed, and nothing filters between ThinnestAI's model
-and its voice. A word glossed in brackets is said twice: on the production call of 1 Dec 2026
+The voice reads every character it is handed, and nothing filters between the model and the
+voice. A word glossed in brackets is said twice: on the production call of 1 Dec 2026
 the agent said "icon" and "Chrome" each in Telugu letters and again in English letters in
 brackets. This module is the one definition of a bracket in a spoken line, and the one way a
 gloss is taken out of a line the in-call model is shown.

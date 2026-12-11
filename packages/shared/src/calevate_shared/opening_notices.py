@@ -2,7 +2,7 @@
 
 Founder, 5 Nov 2026: "When an opening is saved, Pip weaves the notices into that agent's own
 opening line in its own words, which the engine then speaks." The engine speaks the greeting
-word for word (`snapshots/2026-10-29/pages/channels/voice.md:363-366`), so a notice the agent
+word for word, so a notice the agent
 says in its own words has to be written into that greeting before the call, not improvised
 on it. No Indian rule prescribes the words of either notice (TCCCPR third amendment,
 18 Sep 2026; DPDP Rules 2025 r.3; IT Rules amendment G.S.R. 120(E), 10 Feb 2026, which asks

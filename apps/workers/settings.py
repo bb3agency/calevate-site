@@ -2179,8 +2179,8 @@ ARQ_TERMINAL_MESSAGES: dict[str, str] = {
     ARQ_JOB_FAILED_TEMPLATE: "job_killed_at_timeout",
 }
 
-#: Jobs and crons this release no longer runs, because the engine they served is gone
-#: (ThinnestAI, D-1124). A job of one of these names queued by the release before is dropped
+#: Jobs and crons this release no longer runs, because the engine they served is retired
+#: (D-1124). A job of one of these names queued by the release before is dropped
 #: by arq as `function not found` without being retried; it is logged here rather than
 #: alarmed, because an operator can do nothing about it and every one of them is expected
 #: once, right after the deploy. A name not on this list still alarms: that is a producer

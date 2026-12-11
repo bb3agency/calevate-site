@@ -29,7 +29,7 @@ async def test_an_answer_over_the_cap_is_refused_not_parsed() -> None:
 
     async with _client(httpx.MockTransport(handler)) as client:
         with pytest.raises(ProblemError) as refused:
-            await vendor_request(client, "GET", "/calls", engine="thinnest", route="/calls")
+            await vendor_request(client, "GET", "/calls", engine="bolna", route="/calls")
     assert refused.value.code == "engine_bad_response"
 
 
@@ -42,7 +42,7 @@ async def test_a_gzip_answer_is_decoded_once() -> None:
         )
 
     async with _client(httpx.MockTransport(handler)) as client:
-        answer = await vendor_request(client, "GET", "/calls/1", engine="thinnest", route="/c")
+        answer = await vendor_request(client, "GET", "/calls/1", engine="bolna", route="/c")
     assert answer == {"id": "call_1"}
 
 

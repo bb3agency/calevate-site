@@ -355,7 +355,7 @@ def test_every_credential_shaped_header_is_withheld_from_the_tracker() -> None:
     sent = {
         "X-Ingest-Secret": "s3cr3t-intake",
         "X-Agent-Secret": "s3cr3t-agent",
-        "x-thinnest-signature-v2": "sha256=abc",
+        "X-Plivo-Signature-V3": "abc",
         "X-Razorpay-Signature": "abc",
         "X-Hub-Signature-256": "sha256=abc",
         "X-Api-Key": "k",

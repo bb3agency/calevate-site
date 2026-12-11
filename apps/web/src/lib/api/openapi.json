@@ -9281,7 +9281,6 @@
               {
                 "enum": [
                   "plivo",
-                  "thinnest",
                   "bolna",
                   "pipecat"
                 ],
@@ -45880,7 +45879,6 @@
           "engine": {
             "enum": [
               "plivo",
-              "thinnest",
               "bolna",
               "pipecat"
             ],
@@ -83543,7 +83541,6 @@
             "schema": {
               "enum": [
                 "plivo",
-                "thinnest",
                 "bolna",
                 "pipecat"
               ],
@@ -83669,7 +83666,6 @@
                 {
                   "enum": [
                     "plivo",
-                    "thinnest",
                     "bolna",
                     "pipecat"
                   ],

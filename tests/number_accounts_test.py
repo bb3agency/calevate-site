@@ -111,7 +111,7 @@ async def test_the_next_engines_account_is_offered_before_the_switch(
         assert given.status_code == 201, given.text
         held = await http.get("/v1/admin/numbers/accounts/pipecat/held", headers=headers)
         assert [n["e164"] for n in held.json()] == [free]
-        unknown = await http.get("/v1/admin/numbers/accounts/thinnest/held", headers=headers)
+        unknown = await http.get("/v1/admin/numbers/accounts/plivo/held", headers=headers)
         assert unknown.json()["type"].endswith("number_account_not_reachable")
 
 

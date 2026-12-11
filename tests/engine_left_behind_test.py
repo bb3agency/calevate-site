@@ -194,7 +194,7 @@ async def test_a_number_whose_agent_was_never_put_live_answers_nobody(
 async def test_a_number_on_an_engine_that_attaches_its_own_is_left_to_that_engine(
     account: Account,  # noqa: F811
 ) -> None:
-    """A number of the retired platform is held by no live engine, so none is asked to attach it."""
+    """A number of a retired engine is held by no live engine, so none is asked to attach it."""
     ref = await _number_on(account, "thinnest", line=False)
     async with tenant_session(account.tenant_id) as session:
         routed = await agents_service.route_inbound_numbers(

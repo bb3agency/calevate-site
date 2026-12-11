@@ -137,7 +137,7 @@ def test_a_trial_agent_gets_no_call_back_rule() -> None:
 
 
 def test_the_call_back_tool_offers_a_time_for_a_day_and_books_only_what_was_agreed() -> None:
-    action = next(d for d in definitions("thinnest", "agt_x") if d.name == ACTION_NAMES[CALLBACK])
+    action = next(d for d in definitions("bolna", "agt_x") if d.name == ACTION_NAMES[CALLBACK])
     # D-1088: a day alone gets the tool's offered time, asked once, not "what time?" again.
     assert "Given a day only, call it with that day and the time left empty" in (action.description)
     assert "Book only what they said or agreed to" in action.description

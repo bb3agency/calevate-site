@@ -338,7 +338,7 @@ async def test_the_notices_reach_the_super_admins_first_then_the_client_once(
     assert first_run[-1] == "owner@example.com", "the client's email goes last"
     client_mail = next(m for m in mailbox.sent if m["to"] == "owner@example.com")
     assert "₹1,500" in client_mail["body"] and "no payment was taken" in client_mail["body"]
-    for vendor in ("ThinnestAI", "Gemini", "Sarvam", "Azure", "Cartesia"):
+    for vendor in ("Bolna", "Plivo", "Gemini", "Sarvam", "Azure", "Cartesia"):
         assert vendor not in client_mail["body"]
     async with untenanted_session() as session:
         posted = (

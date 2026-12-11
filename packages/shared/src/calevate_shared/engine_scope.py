@@ -3,7 +3,7 @@
 Bolna's and our own loop's handles carry their engine's name (`bolna:<id>`, `pipecat:<id>`), so
 an engine switch leaves running calls and published agents alone: each still reaches the engine
 that made it. A handle with no name is the fake engine's in a deployment that runs the fake, and
-otherwise one the retired ThinnestAI issued before it closed (31 Dec 2026): nothing can reach it.
+otherwise one a retired engine issued (D-1124): nothing can reach it.
 
 It lives in `calevate_shared` because voice-runtime matches a delivery against the handle its url
 carries, and voice-runtime may not import the API's engine package (hard rule 3).
@@ -20,7 +20,7 @@ UNNAMED_HANDLES: Final[frozenset[str]] = SELECTABLE_ENGINES - OWN_KEY_ENGINES
 ENGINE_SEPARATOR: Final = ":"
 
 #: The pattern (PostgreSQL's and Python's alike) of a handle no engine's name begins: the fake's
-#: where it runs, else a retired ThinnestAI one (`is_retired_handle`).
+#: where it runs, else a retired engine's (`is_retired_handle`).
 UNNAMED_HANDLE_PATTERN: Final = "^(?!({}):)".format(
     "|".join(sorted(n for n in get_args(EngineName) if n not in UNNAMED_HANDLES))
 )
@@ -43,7 +43,7 @@ def _named_engine(handle: str) -> EngineName | None:
 
 
 def is_retired_handle(handle: str, *, selected: EngineName) -> bool:
-    """True when `handle` was issued by the retired ThinnestAI, which nothing can reach any more.
+    """True when `handle` was issued by a retired engine, which nothing can reach any more.
 
     THE one test of it; every other module calls this rather than reading the handle itself.
 
@@ -63,7 +63,7 @@ def is_retired_handle(handle: str, *, selected: EngineName) -> bool:
 
 
 def engine_of_handle(handle: str, *, selected: EngineName) -> EngineName | None:
-    """The engine that issued `handle`, or None for a retired ThinnestAI one
+    """The engine that issued `handle`, or None for a retired engine's
     (`is_retired_handle`). An unnamed handle is the fake's while the fake is selected."""
     named = _named_engine(handle)
     if named is not None:

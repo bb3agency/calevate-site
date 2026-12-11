@@ -704,9 +704,7 @@ async def test_the_agent_can_tell_the_team_only_when_it_has_the_action(
     await _verified_contact(t)
     await _in_call_on(t)
     async with tenant_session(t.tenant_id) as session:
-        definitions = await engine_actions.client_definitions(
-            session, "thinnest", "ag_x", t.agent_id
-        )
+        definitions = await engine_actions.client_definitions(session, "bolna", "ag_x", t.agent_id)
     told = [d for d in definitions if d.name == service.TEAM_ACTION_NAME]
     assert told and told[0].parameters[0].name == service.TEAM_PROBLEM_PARAM
     assert "only after the answer says the team was told" in told[0].description

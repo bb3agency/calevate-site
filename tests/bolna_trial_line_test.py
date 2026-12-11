@@ -247,7 +247,7 @@ async def test_an_agent_bolna_made_without_an_id_is_refused(
 async def test_a_call_is_judged_ours_only_on_bolna_and_only_when_bolna_says_so(
     bolna: BolnaDouble, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert not await answered_by_platform_line("thinnest", "bolna:x")
+    assert not await answered_by_platform_line("pipecat", "bolna:x")
     assert not await answered_by_platform_line("bolna", None)
     bolna.next_answers["/v2/agent/all"] = [httpx.Response(500, json={"message": "down"})]
     assert not await answered_by_platform_line("bolna", "bolna:x")

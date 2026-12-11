@@ -49,8 +49,8 @@ def test_no_console_value_passes_the_code_ceiling(key: str, ceiling: int) -> Non
         validated_value(key, ceiling + 1)
 
 
-def test_the_concurrency_ceiling_is_the_engines_stated_allowance() -> None:
-    """20 concurrent calls, VENDOR-STATED for our ThinnestAI account."""
+def test_the_concurrency_ceiling_holds() -> None:
+    """20 calls at once for one campaign, whatever the console says."""
     assert CAMPAIGN_CONCURRENCY_CEILING == 20
     assert campaigns.RETRY_GAP_MENU[-1] == CAMPAIGN_RETRY_GAP_CEILING_MINUTES
 

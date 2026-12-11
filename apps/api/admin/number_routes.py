@@ -32,7 +32,11 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, NumberProvider, engine_holding
+from calevate_shared.carrier import (
+    ENGINE_NUMBER_PROVIDER,
+    RecordableNumberProvider,
+    engine_holding,
+)
 from calevate_shared.config import EngineName
 from calevate_shared.engine import VoiceEngine
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -135,7 +139,7 @@ class NumberAccountOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    engine: NumberProvider
+    engine: RecordableNumberProvider
     label: str
     #: New calls run here now.
     in_use: bool
@@ -176,7 +180,7 @@ class BuyNumberIn(BaseModel):
     agent_id: UUID | None = None
     purpose: str | None = Field(default=None, max_length=120)
     #: The account to buy in; omitted, the voice platform in use.
-    engine: NumberProvider | None = None
+    engine: RecordableNumberProvider | None = None
     direction: NumberDirection = "both"
 
 
@@ -289,7 +293,7 @@ class TenantNumberCostOut(BaseModel):
 async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
     return [
         NumberAccountOut(
-            engine=ENGINE_NUMBER_PROVIDER[account.engine],
+            engine=cast("RecordableNumberProvider", ENGINE_NUMBER_PROVIDER[account.engine]),
             label=account.label,
             in_use=account.in_use,
             buying_blocked=account.buying_blocked,
@@ -310,7 +314,7 @@ async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
     ),
 )
 async def read_held_numbers(
-    engine: NumberProvider, _: NumberOperator, limit: int = Query(200, ge=1, le=500)
+    engine: RecordableNumberProvider, _: NumberOperator, limit: int = Query(200, ge=1, le=500)
 ) -> list[HeldNumberOut]:
     account = number_accounts.account_of(engine)
     return [
@@ -368,7 +372,9 @@ async def available_numbers(
     # shape `check_list_bounds` exists to refuse. Trimming is honest: an operator picks
     # one number from a list, and a longer list does not make the choice better.
     limit: int = Query(50, ge=1, le=200),
-    engine: Annotated[NumberProvider | None, Query(description="The account to search in.")] = None,
+    engine: Annotated[
+        RecordableNumberProvider | None, Query(description="The account to search in.")
+    ] = None,
 ) -> list[AvailableNumberOut]:
     with _in_account(engine) as adapter:
         offers = await number_supply.search_numbers(

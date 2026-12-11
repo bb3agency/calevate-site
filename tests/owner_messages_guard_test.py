@@ -73,7 +73,7 @@ LEAK_RULES: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     (
         "a provider",
         re.compile(
-            r"\b(?:sarvam|cartesia|saaras|sonic|plivo|thinnest(?:ai)?|bolna|exotel"
+            r"\b(?:sarvam|cartesia|saaras|sonic|plivo|bolna|exotel"
             r"|gemini|azure|openai|gpt-\w+|resend)\b",
             re.I,
         ),

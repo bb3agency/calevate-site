@@ -237,7 +237,7 @@ async def test_a_dial_refused_for_our_own_set_up_says_so_plainly_and_frees_the_k
     problem = refused.value
     assert problem.code == trial_calls.TRIAL_CALL_NOT_PLACED
     assert "on our side" in problem.detail
-    assert "thinnest" not in f"{problem.title} {problem.detail}".lower()
+    assert "bolna" not in f"{problem.title} {problem.detail}".lower()
     with pytest.raises(ProblemError) as again:
         await _place(principal, agent_id, key)
     assert again.value.code == trial_calls.TRIAL_CALL_NOT_PLACED

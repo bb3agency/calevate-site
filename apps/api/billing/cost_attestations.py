@@ -14,8 +14,8 @@ the cost was incurred, never as a code constant:
   invoice says.
 
 No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
-wallet, so what loading it costs belongs in the attested rate. Rows of the subjects the
-retired ThinnestAI engine used stay in the table as history and are not read.
+wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
+retired engine used stay in the table as history and are not read (D-1124).
 
 An absent subject is UNPRICED, never zero: the meter writes a NULL cost and alarms, and the
 floor names the missing input (hard rule 7).

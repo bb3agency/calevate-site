@@ -1,19 +1,19 @@
-"""Preflight: refuse to deploy a release without ThinnestAI onto a database still using it.
+"""Preflight: refuse to deploy onto a database still using the engine D-1124 retired (`thinnest`).
 
-This release has no ThinnestAI adapter (D-1124): a handle it issued resolves to no engine
+This release has no adapter for it (D-1124): a handle it issued resolves to no engine
 (`calevate_shared.engine_scope.is_retired_handle`) and is left alone in our records. That is
 safe only once nothing of ours still runs there, so the deploy stops, before migrations and
 before any container is swapped, while the database says otherwise:
 
 * the engine saved on Switch engine is `thinnest` (it wins over `.env`, D-1121): every new call
   would be refused;
-* ThinnestAI left records and nobody has pressed "This engine is gone" for it
+* it left records and nobody has pressed "This engine is gone" for it
   (`closed_engines`, `ops/engine_gone`): an agent, a live inbound line, a going campaign or a
   number still on it would reach nobody, and its number would go on being charged;
-* a ThinnestAI call has not settled: its results would never be read.
+* one of its calls has not settled: its results would never be read.
 
 `ENGINE=thinnest` in `.env` is `check_deploy_env`'s refusal (`engine_retired`); this one reads
-the database, which that pure gate cannot. Whether each ThinnestAI recording was copied to our
+the database, which that pure gate cannot. Whether each of its recordings was copied to our
 own store cannot be read from our records (a call with no copy may simply not have been
 recorded), so it is counted and printed for the operator, never decided here.
 
@@ -44,8 +44,8 @@ _DIRECTORY: Final = text("SELECT id FROM organizations ORDER BY id")
 _SAVED: Final = text(
     "SELECT key, value FROM platform_settings WHERE key IN ('engine', 'closed_engines')"
 )
-#: What ThinnestAI still holds for one tenant in our records: anything that would ring there,
-#: calls still open, and finished calls with no copy of a recording.
+#: What the retired engine still holds for one tenant in our records: anything that would ring
+#: there, calls still open, and finished calls with no copy of a recording.
 _LEFT: Final = text(
     "SELECT "
     "(SELECT count(*) FROM agents WHERE engine_agent_ref ~ :mine AND deleted_at IS NULL "
@@ -110,9 +110,10 @@ async def what_is_left() -> Left:
 
 
 def counts_records(saved: dict[str, str], configured: str) -> bool:
-    """Whether unnamed handles in this database can be ThinnestAI's. Where the test double runs
-    (the engine saved on Switch engine, else `.env`'s, D-1121) they are its own
-    (`is_retired_handle`), so a CI or local database is not read as one ThinnestAI left behind."""
+    """Whether unnamed handles in this database can be the retired engine's. Where the test double
+    runs (the engine saved on Switch engine, else `.env`'s, D-1121) they are its own
+    (`is_retired_handle`), so a CI or local database is not read as one the retired engine left
+    behind."""
     return (saved.get("engine") or configured) != "fake"
 
 
@@ -121,21 +122,22 @@ def refusals(saved: dict[str, str], left: Left) -> list[str]:
     found: list[str] = []
     if saved.get("engine") == RETIRED:
         found.append(
-            "The engine saved on Switch engine is ThinnestAI. Switch to our own loop or Bolna "
-            "on the release now running, then deploy again."
+            f"The engine saved on Switch engine is {RETIRED}, which this release no longer has. "
+            "Switch to our own loop or Bolna on the release now running, then deploy again."
         )
     closed = RETIRED in saved.get("closed_engines", "").split(",")
     if (left.working or left.calls) and not closed:
         found.append(
-            f"ThinnestAI still has {left.working} agent(s), line(s), campaign(s) or number(s) "
-            f"in our records and {left.calls} call(s), and nobody has said it is gone. Move "
-            "every agent and number to our own loop or Bolna, then press This engine is gone "
-            "for ThinnestAI on the release now running."
+            f"The retired engine ({RETIRED}) still has {left.working} agent(s), line(s), "
+            f"campaign(s) or number(s) in our records and {left.calls} call(s), and nobody has "
+            "said it is gone. Move every agent and number to our own loop or Bolna, then press "
+            f"This engine is gone for {RETIRED} on the release now running."
         )
     if left.open_calls:
         found.append(
-            f"{left.open_calls} ThinnestAI call(s) have not settled, so their results would "
-            "never be read. Let the release now running settle them, then deploy again."
+            f"{left.open_calls} call(s) of the retired engine ({RETIRED}) have not settled, so "
+            "their results would never be read. Let the release now running settle them, then "
+            "deploy again."
         )
     return found
 
@@ -148,9 +150,9 @@ async def main_async() -> int:
         print(f"[engine_retired] {sentence}", file=sys.stderr)
     if left.uncopied_recordings:
         print(
-            f"check_engine_retired: {left.uncopied_recordings} answered ThinnestAI call(s) have "
-            "no recording in our store. ThinnestAI recorded them only if their notices said "
-            "so; once it closes, any it kept cannot be copied.",
+            f"check_engine_retired: {left.uncopied_recordings} answered call(s) of the retired "
+            f"engine ({RETIRED}) have no recording in our store. It recorded them only if their "
+            "notices said so; any it kept can no longer be copied.",
             file=sys.stderr,
         )
     if found:

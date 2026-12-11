@@ -413,8 +413,7 @@ def sample_line(*, language: str | None, direction: str, business: str) -> str |
     """The fixed line a client's sample speaks: the starter greeting in the agent's main
     language, with the account's own name (`spoken_style.opening_in`). Never caller data.
     None where the table has no greeting for the language or the line would be too long;
-    the engine then speaks its own short greeting in that language
-    (snapshots/2026-10-19/pages/api-reference/bring-your-own-keys/preview-byok-voice.md:7)."""
+    the preview then speaks our greeting in that language (`engine/own_stack.preview_line`)."""
     template = opening_in(language, "outbound" if direction == "outbound" else "inbound")
     if template is None:
         return None

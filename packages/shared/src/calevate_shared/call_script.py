@@ -150,8 +150,7 @@ def fill_spoken_line(text: str, values: dict[str, str | None]) -> str:
     A name field with no value goes with its title ("Hello {{lead_name}} ji, ..." becomes
     "Hello, ..."), because a title said with no name is the line a listener notices. The
     calling system has no "if known" of its own: an unfilled field is left out and the rest
-    spoken (thinnest-findings/mirror/snapshots/2026-10-29/pages/channels/
-    voice-campaigns.md:201-205). The writers put the name right after the greeting with a
+    spoken (`substitute_variables`). The writers put the name right after the greeting with a
     break after it (`script_lint.name_segment_problem`), so what is left reads. Language-
     free: the title is the one word between the name and the break, whatever it is."""
 
@@ -338,7 +337,7 @@ def without_opening_sections(body: str) -> str:
     For the text the model reads, not for what the engine speaks: the engine says the
     opening itself, and START OF THE CALL quotes it as already said (`engine.
     _start_of_call_section`), so a second copy at the end of the script read as a greeting
-    still to say, right after the example call (02-in-call-compilation.md §3.7)."""
+    still to say, right after the example call."""
     lines = body.splitlines()
     kept: list[str] = []
     skipping = False
@@ -2077,7 +2076,7 @@ def per_call_sections_last(sections: Sequence[str]) -> list[str]:
     its own order.
 
     The engine fills a variable per call, and its model-side cache runs from the start of the
-    prompt to the first value it filled (ThinnestAI email of 19 Oct 2026, VENDOR-STATED), so a
+    prompt to the first part that differs, so a
     section with a variable ahead of the quick facts or the example call would leave them,
     and every later section, outside the part a new call can reuse (D-835). A moved section
     keeps its header, so it still says what it is; within each group the order is kept. The
@@ -2172,18 +2171,6 @@ def unplaced_lines(raw: str, script: CallScript) -> list[str]:
         if len(words.split()) >= 3 and words not in placed:
             out.append(line.strip())
     return out
-
-
-def business_line_of(body: str | None) -> str:
-    """The `[BUSINESS]` line inside a compiled v2 body, or "" (v1 and raw scripts)."""
-    if not body:
-        return ""
-    lines = body.splitlines()
-    start = next((i for i, line in enumerate(lines) if line.strip() == BUSINESS_HEADER), None)
-    if start is None:
-        return ""
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
-    return " ".join("\n".join(lines[start + 1 : end]).split())
 
 
 def call_backs_withheld(body: str | None) -> bool:
@@ -2348,7 +2335,6 @@ __all__ = [
     "StepExamples",
     "StepOutcome",
     "actions_in_step",
-    "business_line_of",
     "call_backs_withheld",
     "check_wait",
     "checked_for",

@@ -1,11 +1,9 @@
 """Which agent turns the caller probably did not hear in full, because they spoke over them.
 
-A caller can talk over a ThinnestAI agent and it stops (thinnest-findings snapshots/
-2026-10-08/pages/channels/voice.md:533-537), but the transcript still holds the agent's whole
-generated reply (REPORTED: the founder's reading of production calls, 11 Oct 2026; the docs
-do not say either way), and a turn's time is when it was written down, not where it falls
-in the audio (api-reference/calls/get-call-transcript.md:7). Until the vendor trims it,
-we infer it: a reply that would take longer to say than the time before the caller's next
+A caller can talk over an agent and it stops, but a transcript may still hold the agent's
+whole generated reply (REPORTED: the founder's reading of production calls, 11 Oct 2026), and
+a turn's time may be when it was written down, not where it falls in the audio. So we infer
+it: a reply that would take longer to say than the time before the caller's next
 turn was probably cut off. Founder decision, 11 Oct 2026 (D-739).
 
 A derived reading, not a stored flag: it is a pure function of turns we already store, so
@@ -17,8 +15,8 @@ for its gap. `AGENT_CHARS_PER_SECOND` is 20 characters a second of speech. Our o
 transcripts measured 571 agent characters per call-minute over three production calls
 (D-728, `billing/tts_speaking_rate`); the agent speaks for part of each minute only, and at
 the 40-60% share TRD §10.1 assumes that is roughly 950-1,430 characters a minute of speech,
-16-24 a second. 20 sits inside that range. Turn times are whole seconds
-(get-call-transcript.md, `offset`), so `TOLERANCE_MS` absorbs one second of rounding. The
+16-24 a second. 20 sits inside that range. Turn times may be whole seconds,
+so `TOLERANCE_MS` absorbs one second of rounding. The
 caller's turn is written when their words are, after they start speaking, so the gap
 overstates how long the agent had and the reading errs towards "heard".
 """

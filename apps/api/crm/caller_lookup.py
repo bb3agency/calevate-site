@@ -3,24 +3,22 @@
 The answer to the voice platform's caller lookup (`worker/engine_lookups.py`): a handful of
 short values that fill `{{name}}` and the like in the agent's greeting and instructions.
 Read from THIS tenant's records only, with reads only and no network calls, because the
-platform waits two seconds and the caller hears ringing meanwhile.
+caller hears ringing while the engine waits for the answer.
 
 WHAT IS SENT: `name`, `first_name` and `lead_name` (letters and spaces only), when the
-number belongs to a lead. The platform uses a value only where a `{{key}}` names it in the
-greeting or the instructions (`channels/voice.md:455-460`, 29 Oct 2026 snapshot); `name` and
-`first_name` are the platform's own placeholders (same page, :407) and `lead_name` is the
-script's merge field (`calevate_shared.call_script.STANDARD_VARIABLES`). Founder decision 15
-(10 Oct 2026) also sent `product_interest`, `caller_known`, `callback_allowed`,
-`last_call_topic`, `open_callback` and `preferred_language`; no prompt, script or greeting
-ever named them, so they filled nothing and are no longer read. One comes back as a key here
-together with the `{{key}}` that uses it.
+number belongs to a lead. A value is used only where a `{{key}}` names it in the greeting or
+the instructions (`call_script.substitute_variables`); `lead_name` is the script's merge field
+(`calevate_shared.call_script.STANDARD_VARIABLES`). Founder decision 15 (10 Oct 2026) also sent
+`product_interest`, `caller_known`, `callback_allowed`, `last_call_topic`, `open_callback` and
+`preferred_language`; no prompt, script or greeting ever named them, so they filled nothing and are
+no longer read. One comes back as a key here together with the `{{key}}` that uses it.
 
 `earlier_calls`, on an engine that keeps no caller memory and for an agent whose owner switched
 memory on and accepted its statement (D-1098): what our own calls with this person said.
 
 NEVER SENT: the number, email, address, amounts, notes, transcript text or any other field
-of the lead. The lookup is answered on the number the call CLAIMS to come from (the vendor's
-own warning: "treat what it is sent like caller ID"), so nothing here is anything a caller
+of the lead. The lookup is answered on the number the call CLAIMS to come from, which is caller
+ID and can be spoofed, so nothing here is anything a caller
 spoofing a number should be able to learn beyond a name. Memory is the owner's own exception
 to that, and off until they choose it.
 

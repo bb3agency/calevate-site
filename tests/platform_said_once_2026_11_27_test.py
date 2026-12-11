@@ -1,6 +1,6 @@
-"""Each platform rule is said once (27 Nov 2026): the business line rides only in the engine's
-business description, a script's own step lead and ending replace HOW TO SPEAK's versions,
-and the placed-call claim rule leaves a step's example turns their weight."""
+"""Each platform rule is said once (27 Nov 2026): the business line is said once, inside the
+client fence, a script's own step lead and ending replace HOW TO SPEAK's versions, and the
+placed-call claim rule leaves a step's example turns their weight."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from calevate_shared.call_script import (
     BUSINESS_HEADER,
     PROCEDURE_HEADER,
     PROCEDURE_LEAD,
-    business_line_of,
 )
 from calevate_shared.engine import (
     CALL_REASON_RULE,
@@ -37,15 +36,11 @@ def _cfg(body: str) -> AgentConfig:
     )
 
 
-def test_the_business_line_is_carried_once_by_the_business_description() -> None:
-    assert business_line_of(BODY) == LINE
-    assert fenced_script(BODY) == "[GOAL]\nHelp them.\n\n[ENDING]\nThank them and say bye."
-    assert compose_engine_prompt(_cfg(BODY)).count(LINE) == 0
-
-
-def test_a_script_of_only_a_business_line_has_no_fence() -> None:
-    prompt = compose_engine_prompt(_cfg(f"{BUSINESS_HEADER}\n{LINE}"))
-    assert CLIENT_SCRIPT_OPEN not in prompt
+def test_the_business_line_is_said_once_inside_the_fence() -> None:
+    assert fenced_script(BODY) == BODY
+    prompt = compose_engine_prompt(_cfg(BODY))
+    assert prompt.count(LINE) == 1
+    assert prompt.index(CLIENT_SCRIPT_OPEN) < prompt.index(LINE)
 
 
 def test_a_script_ending_replaces_the_platform_close() -> None:

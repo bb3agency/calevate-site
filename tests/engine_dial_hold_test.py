@@ -261,14 +261,14 @@ async def test_two_engines_each_have_a_page_of_their_own(
         monkeypatch.setattr(
             outage, name, lambda _s, _code, name=name, **kw: seen.append((name, kw["episode"]))
         )
-    for engine in ("thinnest", "bolna"):
+    for engine in ("pipecat", "bolna"):
         with on_engine(engine):  # type: ignore[arg-type]
             await outage.note_dial_failure()
             await outage.note_dial_failure()
             assert await outage.hold_is_on()
     with on_engine("bolna"):
         await outage._lift()
-    assert seen == [("alert", "thinnest"), ("alert", "bolna"), ("resolve_alert", "bolna")]
+    assert seen == [("alert", "pipecat"), ("alert", "bolna"), ("resolve_alert", "bolna")]
 
 
 @pytest.mark.parametrize(
@@ -580,7 +580,7 @@ async def test_a_held_engine_holds_only_the_schedules_of_campaigns_on_it(
 
     _use(monkeypatch, engine)
     on_held, elsewhere = uuid.uuid4(), uuid.uuid4()
-    other = "bolna" if held_engine != "bolna" else "thinnest"
+    other = "bolna" if held_engine != "bolna" else "pipecat"
 
     class _Due:
         def __init__(self, campaign_id: uuid.UUID) -> None:

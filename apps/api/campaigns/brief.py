@@ -5,8 +5,8 @@
 the campaign places, as that call's reason (`campaign_call_reason`), and the goal is what the
 post-call reading judges each answered call against (`calls.goal_reached`).
 
-The limits are the call's, not the screen's. The reason travels as ONE Place Call variable,
-which the vendor cuts at `CALL_VARIABLE_VALUE_MAX` (150) characters, so the two limits are
+The limits are the call's, not the screen's. The reason travels as ONE per-call value, which
+is held to `CALL_VARIABLE_VALUE_MAX` (150) characters, so the two limits are
 set so the whole reason always fits uncut: a goal cut off mid-sentence would leave the agent
 aiming at half a goal. There is no third "key points" field for the same reason: it would not
 fit beside these two, and a value the agent never hears is not worth asking for.
@@ -70,7 +70,7 @@ def campaign_call_reason(purpose: str | None, goal: str | None) -> str | None:
     """The reason a campaign's dial carries (`CallContext.context_note` -> `REASON_LINE`):
     "<purpose>. Aim: <goal>.", either half alone when only one is set, None when neither is.
 
-    At most `REASON_MAX` characters, inside `CALL_VARIABLE_VALUE_MAX`, so the adapter's own
+    At most `REASON_MAX` characters, inside `CALL_VARIABLE_VALUE_MAX`, so the per-call
     cut never shortens it."""
     why = (purpose or "").strip().rstrip(".").strip()
     aim = (goal or "").strip().rstrip(".").strip()

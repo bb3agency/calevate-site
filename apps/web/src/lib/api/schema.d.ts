@@ -20461,7 +20461,7 @@ export interface components {
             /** E164 */
             e164: string;
             /** Engine */
-            engine?: ("plivo" | "thinnest" | "bolna" | "pipecat") | null;
+            engine?: ("plivo" | "bolna" | "pipecat") | null;
             /** Monthly Price Usd */
             monthly_price_usd: number | string;
             /** Provider */
@@ -33721,7 +33721,7 @@ export interface components {
              * Engine
              * @enum {string}
              */
-            engine: "plivo" | "thinnest" | "bolna" | "pipecat";
+            engine: "plivo" | "bolna" | "pipecat";
             /** In Use */
             in_use: boolean;
             /** Label */
@@ -48900,7 +48900,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                engine: "plivo" | "thinnest" | "bolna" | "pipecat";
+                engine: "plivo" | "bolna" | "pipecat";
             };
             cookie?: never;
         };
@@ -48934,7 +48934,7 @@ export interface operations {
                 provider?: string | null;
                 limit?: number;
                 /** @description The account to search in. */
-                engine?: ("plivo" | "thinnest" | "bolna" | "pipecat") | null;
+                engine?: ("plivo" | "bolna" | "pipecat") | null;
             };
             header?: never;
             path?: never;

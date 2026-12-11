@@ -98,9 +98,9 @@ async def bind_number_for_tests(
     from apps.api.db.base import uuid7
     from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 
-    # On an engine that dials only its own numbers (ThinnestAI) the dial gate presents a
-    # number recorded under that engine and nothing else, so a lawful fixture records it
-    # there. Every other engine keeps the NULL provider this fixture always wrote.
+    # An engine dials only its own numbers, so the dial gate presents a number recorded under
+    # that engine and nothing else, and a lawful fixture records it there. The fake keeps the
+    # NULL provider.
     held_by = ENGINE_NUMBER_PROVIDER.get(get_settings().engine)
     number_id = uuid7()
     await session.execute(

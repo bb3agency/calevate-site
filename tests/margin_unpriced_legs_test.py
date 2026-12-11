@@ -22,7 +22,7 @@ from tests.spend_attribution_test import _metered_call, _tenant
 
 async def _unpriced_minute(tenant_id: uuid.UUID) -> None:
     """One minute row with no cost against the tenant's newest call, as `pipeline._meter`
-    writes a ThinnestAI minute whose rate or fee is unattested."""
+    writes an engine minute whose rate or fee is unattested."""
     async with tenant_session(tenant_id) as session:
         call_id = (
             await session.execute(

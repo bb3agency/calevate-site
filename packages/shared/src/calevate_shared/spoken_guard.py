@@ -191,17 +191,14 @@ WRITTEN_FORM_RULE: Final = (
 #: things more tersely). Evidence, read 9 Nov 2026 (`docs/evidence/speech-naturalness-
 #: 2026-11-09/RESEARCH.md` P1-P6): Cartesia reads natural punctuation as its main pacing control
 #: and asks that each transcript end with ".", "?" or "!" (docs.cartesia.ai sonic-3 prompting-
-#: tips); ThinnestAI produces speech one sentence at a time and cuts at a full stop, so "Dr."
-#: stops halfway (thinnest-findings mirror 2026-10-29 `channels/voice.md:343-352`); phone
+#: tips); speech made one sentence at a time cuts at a full stop, so "Dr." stops halfway; phone
 #: numbers as digits separated by commas, never full stops (prompting-tips, Sonic 3.5 change);
-#: amounts in words because ThinnestAI's guide calls a written "₹1,200" unreliable
-#: (`guides/how-your-agent-sounds.md:47`). The ban on ellipses is the founder's ear (D-921).
-#: 20 Nov 2026: "a comma every few words" became commas only where the sentence needs one,
-#: none in the first sentence. Cartesia: "Full sentences sound more natural than isolated
-#: fragments" and heavy preprocessing hurts (prompting-tips and sonic-3-to-sonic-3-5, read 20
-#: Nov 2026); ThinnestAI speaks its first piece from the first comma once three words exist,
-#: so an early comma sends a fragment. Digits in groups with a comma between groups is
-#: Cartesia's format since Sonic 3.5 (same page).
+#: amounts in words, because a written "₹1,200" is read unreliably. The ban on ellipses is the
+#: founder's ear (D-921). 20 Nov 2026: "a comma every few words" became commas only where the
+#: sentence needs one, none in the first sentence. Cartesia: "Full sentences sound more natural than
+#: isolated fragments" and heavy preprocessing hurts (prompting-tips and sonic-3-to-sonic-3-5, read
+#: 20 Nov 2026), and an early comma sends a fragment. Digits in groups with a comma between groups
+#: is Cartesia's format since Sonic 3.5 (same page).
 SPOKEN_LINE_RULES: Final = (
     "Every line written for the agent to say, or to show how a call sounds, is read aloud in "
     "pieces, so write whole sentences, one idea each, punctuated as ordinary prose: a comma "

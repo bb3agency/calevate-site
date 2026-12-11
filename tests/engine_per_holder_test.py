@@ -327,7 +327,7 @@ async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
 
 
 async def _retired_number(account: Account) -> UUID:  # noqa: F811
-    """A number of the retired platform (provider `thinnest`, a handle naming no engine) that a
+    """A number of a retired engine (provider `thinnest`, a handle naming no engine) that a
     client pays for."""
     number_id = uuid7()
     digits = f"9180{uuid.uuid4().int % 10**8:08d}"

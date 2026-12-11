@@ -2029,11 +2029,10 @@ def name_segment_problem(where: str, text: str, *, placed: bool) -> str | None:
     """Whether an opening still reads on a call with no name for the person, or None.
 
     Placing a call with no name is ordinary (a list of numbers, a test call, a call from a
-    number alone), and the calling system has no "if the name is known" of its own: an
-    unfilled field is left out and the rest spoken (snapshots/2026-10-29/pages/channels/
-    voice-campaigns.md:201-205). On a call we place, the opening is filled by us and the
-    name's title goes with it; on one the agent answers, only the field goes. Language-free:
-    it reads the punctuation around the field, never the words."""
+    number alone), and there is no "if the name is known" of its own: an unfilled field is
+    left out and the rest spoken (`call_script.substitute_variables`). On a call we place, the
+    opening is filled by us and the name's title goes with it; on one the agent answers, only the
+    field goes. Language-free: it reads the punctuation around the field, never the words."""
     for match in _NAME_MERGE_FIELD.finditer(text):
         tail = (_PLACED_NAME_TAIL if placed else _ANSWERED_NAME_TAIL).match(text, match.end())
         clause = _CLAUSE_END.split(text[: match.start()])[-1].split()

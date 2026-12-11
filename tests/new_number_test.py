@@ -696,7 +696,7 @@ async def test_one_rent_is_paid_while_a_client_has_both_numbers(
 async def test_rent_already_paid_for_the_old_number_still_counts_once_its_platform_is_gone(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The day ThinnestAI's key is removed every client holding both numbers is asked for rent.
+    """The day an engine's key is removed every client holding both numbers is asked for rent.
     The old number's month, 20 Nov to 20 Dec, was paid, so the new one's from 5 Dec is not owed
     on top of it; the next one is."""
     old = await _old_only(account)

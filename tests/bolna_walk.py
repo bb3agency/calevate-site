@@ -171,7 +171,7 @@ async def set_up_platform(world: World) -> None:
             {"inr_per_min": inr, "source_note": note},
             confirm=engine_minute_confirmation(ENGINE, rate_key),
         )
-    model = get_settings().thinnest_own_model_default
+    model = get_settings().in_call_model_default
     await ops.ask(
         "POST",
         f"/v1/ops/model-prices/{model}",

@@ -304,4 +304,3 @@ def test_the_formatter_will_not_touch_the_evidence_tree() -> None:
 def test_no_vendor_mirror_is_shipped_in_an_image() -> None:
     ignored = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert "bolna-findings" in ignored
-    assert "thinnest-findings" in ignored

@@ -222,8 +222,8 @@ def test_the_prompt_carries_the_fabrication_rules() -> None:
 
 
 def test_our_block_is_byte_identical_and_holds_no_per_call_value_before_this_call() -> None:
-    """The engine holds the instructions as agent state, written at publish
-    (`engine/thinnest._agent_body`), so they are the same on every reply; this pins that the
+    """The engine holds the instructions as agent state, written at publish, so they are the
+    same on every reply; this pins that the
     composition itself has no clock, counter or random part, and that a per-call value sits
     only in the client's own script or the last layer (D-814)."""
     cfg, _ = _cfg()

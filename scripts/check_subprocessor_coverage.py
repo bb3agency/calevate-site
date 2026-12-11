@@ -192,9 +192,9 @@ REGISTER_ONLY: dict[str, str] = {
         "scan treats as vendor-adapter homes."
     ),
     "ThinnestAI": (
-        "The voice engine before D-1124, taken out of the code with this release. It held "
-        "the recordings, transcripts and numbers of the calls it ran, so it stays on the "
-        "register until its deletion of them is recorded, then the row and this entry go."
+        "The voice engine D-1124 retired; no code reaches it. It held the recordings, "
+        "transcripts and numbers of the calls it ran, so it stays on the register until its "
+        "deletion of them is recorded, then the row and this entry go together."
     ),
     "Interakt": (
         "The alternative Solution Provider beside AiSensy, on the same client-supplied "
