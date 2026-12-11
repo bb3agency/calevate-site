@@ -289,6 +289,9 @@ _PERSONAL = (
 #: the other; the test refuses a table in neither.
 QUIET_TABLES: Final[dict[str, str]] = {
     "api_keys": "an account's API keys, changed only from their own screen, which refetches",
+    "carrier_complaints": (
+        "complaints the phone company forwards, written by a worker; both screens re-read them"
+    ),
     "api_requests": "the API key request log; its screen refreshes it on a timer",
     "integration_events": (
         "the public events feed (D-1049), read by the client's own server, never a screen"
