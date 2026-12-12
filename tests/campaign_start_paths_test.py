@@ -3,8 +3,7 @@
 1. Start, a scheduled start and Pip's launch share `put_live_for_start`: Pip's launch publishes
    the campaign's own engine agent (a test holder it held is republished for its calls), and a
    launch the gate refuses makes no engine agent.
-2. "A test call may still be on it" is bounded by the longest test call allowed, and a holder
-   given back at once waits for a connected call and keeps its actions until it is deleted.
+2. "A test call may still be on it" is bounded by the longest test call allowed.
 3. The deletion job leaves alone a test copy a test call made again, and the idle sweep skips
    a copy whose agent is being republished.
 4. An edit's publish puts nothing live for a campaign no longer running or paused.
@@ -182,62 +181,6 @@ async def test_an_own_number_test_call_past_the_shared_lines_limit_still_holds(
     async with tenant_session(tenant_id) as session:
         assert await agents_service._holder_call_live(session, holder_ref)
         assert await paid_test_calls.copy_call_live(session, agent_id)
-
-
-async def test_a_holder_given_back_at_once_waits_for_a_connected_call(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    campaign_id = await _campaign(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        ref = await agents_service.publish_campaign_agent(
-            session, tenant_id=tenant_id, campaign_id=campaign_id, test=True
-        )
-    steps: list[str] = []
-
-    async def connected(*, engine: str, engine_agent_ref: str) -> bool:
-        steps.append("asked")
-        return True
-
-    monkeypatch.setattr(agents_service, "call_connected_on", connected)
-    async with tenant_session(tenant_id) as session:
-        deleted = await agents_service._delete_holder_now(
-            session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
-        )
-    assert deleted is False
-    assert steps == ["asked"], "a holder with a call on it was deleted"
-    assert ref in engine._agents
-
-
-async def test_a_refused_delete_keeps_the_holders_actions(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    engine = _fresh_engine()
-    tenant_id, agent_id = await _live_agent()
-    campaign_id = await _campaign(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        ref = await agents_service.publish_campaign_agent(
-            session, tenant_id=tenant_id, campaign_id=campaign_id, test=True
-        )
-    steps: list[str] = []
-
-    async def refuse(_ref: str) -> None:
-        steps.append("delete")
-        raise ProblemError.conflict("agent_on_live_call", "A call is on this agent.")
-
-    async def actions(*, agent_id: Any, ref: Any) -> int:
-        steps.append("actions")
-        return 0
-
-    monkeypatch.setattr(engine, "delete_agent", refuse)
-    monkeypatch.setattr(agents_service, "retire_in_call_actions", actions)
-    async with tenant_session(tenant_id) as session:
-        deleted = await agents_service._delete_holder_now(
-            session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
-        )
-    assert deleted is False
-    assert steps == ["delete"]
 
 
 # --- 3. a test copy made again is not deleted under its test call ----------------------------

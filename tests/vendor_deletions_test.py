@@ -128,3 +128,20 @@ async def test_only_an_operator_of_the_platform_sees_the_list() -> None:
     headers = await _headers("operator")
     async with _http() as http:
         assert (await http.get(PATH, headers=headers)).status_code == 403
+
+
+async def test_a_task_that_is_not_this_clients_is_not_found() -> None:
+    """Another client's task, or one that never existed, cannot be closed through this one."""
+    tenant_id, other = await _tenant(), await _tenant()
+    theirs = await _open(other, "voice_engine")
+    headers = await _headers()
+    async with _http() as http:
+        for task in (theirs, str(uuid.uuid4())):
+            sent = await http.post(f"{PATH}/{tenant_id}/{task}/sent", json={}, headers=headers)
+            assert sent.status_code == 404, sent.text
+    async with tenant_session(other) as session:
+        state = await session.scalar(
+            text("SELECT status FROM processor_erasure_tasks WHERE id = :id"),
+            {"id": theirs},
+        )
+    assert state == "open"

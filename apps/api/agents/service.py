@@ -259,7 +259,6 @@ from apps.api.engine import (
 from apps.api.engine.acting import handle_pattern, moving_engine, on_engine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED, ENGINE_COMPLIANCE_FLOOR_ABSENT
 from apps.api.engine.carrier_refusals import SETUP_REFUSAL_CODES
-from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.dial_lines import (
     CARRIER_LINES_LOCK_KEY,
     ENGINE_LINE_HORIZON,
@@ -296,7 +295,6 @@ from apps.api.ops.maintenance import read_open_window
 from apps.api.ops.service import read_halt_state
 from apps.api.reliability.engine_actions import (
     ACTION_ENGINES,
-    call_connected_on,
     ensure_agent_actions,
     retire_agent_actions,
 )
@@ -2769,15 +2767,12 @@ async def _settle_inbound_silence(
 RETIRE_MOVED_AGENT_JOB = "retire_moved_engine_agent"
 
 
-def _own_model_checked(engine: VoiceEngine, config: AgentConfig) -> AgentConfig:
+def _own_model_checked(config: AgentConfig) -> AgentConfig:
     """`config` with its model of our key checked before the vendor write: refused when our
-    key may not run it here (hard rule 7), dropped on an engine that speaks no voices of its
-    own and so runs no call on our model (the fake)."""
-    if config.engine_own_model is None:
-        return config
-    if not isinstance(engine, HostsVoices):
-        return config.model_copy(update={"engine_own_model": None})
-    refuse_unofferable_own_model(config.engine_own_model)
+    key may not run it here (hard rule 7). Only an engine that runs calls on our model is
+    given one (`own_model_on`), so the fake's config carries none."""
+    if config.engine_own_model is not None:
+        refuse_unofferable_own_model(config.engine_own_model)
     return config
 
 
@@ -3438,7 +3433,7 @@ async def publish_agent(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
 
-    config = _own_model_checked(engine, config)
+    config = _own_model_checked(config)
     existing_ref = (
         await test_copy_ref(session, agent_id) if onto_test_copy else agent["engine_agent_ref"]
     )
@@ -4002,7 +3997,7 @@ async def publish_variant(
     rate_key = await engine_rate_key_for(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
-    config = _own_model_checked(engine, config)
+    config = _own_model_checked(config)
     # An arm made on another engine (D-1097) is made again on this one; the old arm is
     # deleted after this transaction commits.
     moved_from: str | None = None
@@ -4348,7 +4343,7 @@ async def publish_line(
     rate_key = await engine_rate_key_for(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
-    config = _own_model_checked(engine, config)
+    config = _own_model_checked(config)
     existing_ref: str | None = line.engine_agent_ref
     if adopt_ref is not None:
         _refuse_adoption(adopt_ref, held=existing_ref)
@@ -4920,7 +4915,7 @@ async def publish_campaign_agent(
     rate_key = await engine_rate_key_for(
         session, engine, voice_id=voice_choice, model_id=model_choice
     )
-    config = _own_model_checked(engine, config)
+    config = _own_model_checked(config)
     existing_ref = holder.engine_agent_ref
     if adopt_ref is not None:
         _refuse_adoption(adopt_ref, held=existing_ref)
@@ -5258,62 +5253,6 @@ async def _holder_call_live(session: AsyncSession, ref: str) -> bool:
             )
         ).scalar()
     )
-
-
-async def _delete_holder_now(
-    session: AsyncSession, engine: VoiceEngine, *, tenant_id: UUID, agent_id: UUID, ref: str
-) -> bool:
-    """What the `RETIRE_MOVED_AGENT_JOB` job does, now rather than after
-    commit, so the platform stops counting the engine agent before a new one is made in its
-    place. False when a call is connected on it, when deleting it would delete a call we have
-    not charged or copied yet, or when the platform would not delete it; the caller then owes
-    the deletion through the outbox, which waits the call out, and the slot frees when that runs.
-
-    The vendor agent is deleted before its in-call actions are retired, not after: a delete
-    refused for a call that connected since the check leaves that call its actions."""
-    # Imported here: it reads `compliance.deletion`, which imports this module.
-    from apps.api.reliability.agent_calls import call_not_kept_in
-
-    adapter = _adapter_of(ref, engine)
-    if adapter is None:
-        # The retired engine's: nothing at a vendor to delete; the caller closes our record.
-        return True
-    engine = adapter
-    try:
-        if await call_connected_on(engine=engine.name, engine_agent_ref=ref):
-            log.info(
-                "test_holder_give_back_waits_for_call",
-                extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id)},
-            )
-            return False
-        if engine.capabilities.agent_delete_removes_calls and await call_not_kept_in(
-            session, engine, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
-        ):
-            log.info(
-                "test_holder_give_back_waits_for_records",
-                extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id)},
-            )
-            return False
-        await engine.delete_agent(ref)
-        await retire_in_call_actions(agent_id=agent_id, ref=ref)
-    except Exception as exc:
-        log.warning(
-            "test_holder_give_back_deferred",
-            extra={
-                "tenant_id": str(tenant_id),
-                "agent_id": str(agent_id),
-                "error": exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
-            },
-        )
-        return False
-    await session.execute(
-        text(
-            "UPDATE engine_agent_routes SET active = false, updated_at = now() "
-            "WHERE engine = :engine AND engine_agent_ref = :ref"
-        ),
-        {"engine": engine.name, "ref": ref},
-    )
-    return True
 
 
 async def retire_idle_client_test_copies(

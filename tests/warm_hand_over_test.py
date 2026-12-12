@@ -15,6 +15,7 @@ from xml.etree import ElementTree
 import carrier_routes
 import httpx
 import pytest
+from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine import plivo_mpc
@@ -25,6 +26,7 @@ from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import warm_hand_over as worker
 from calevate_shared import spoken_lines
 from main import app as voice_app
+from redis.exceptions import RedisError
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_holds_the_test_token, sign_as_plivo
 
 OURS, STAFF = "+918040000001", "+919876500099"
@@ -342,6 +344,21 @@ async def test_the_persons_leg_ending_ends_the_waiting_at_once(
     assert [payload for _, payload, _ in queued] == (expected if settles else [])
 
 
+async def test_a_settlement_redis_cannot_queue_still_answers(
+    hooks: httpx.AsyncClient, call: tuple[str, uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The room's own deadline still ends the waiting, so the carrier is answered anyway."""
+    ref, _ = call
+
+    async def down(*args: Any, **kwargs: Any) -> str:
+        raise RedisError("connection refused")
+
+    monkeypatch.setattr(carrier_routes, "enqueue", down)
+    told = {"CallUUID": "person-leg-1", "CallStatus": "no-answer"}
+    answered = await hooks.post(_at("plivo/warm-person", ref=ref, transfer="1"), data=told)
+    assert answered.is_success
+
+
 # --- after the room -------------------------------------------------------------------------
 
 
@@ -386,6 +403,26 @@ async def test_nobody_joining_while_our_loop_is_full_is_told_and_ended(
     came = {"CallUUID": "caller-leg", "CallStatus": "in-progress"}
     answer = await hooks.post(_at("plivo/warm-after", ref=ref, transfer="1"), data=came)
     assert [part.tag for part in ElementTree.fromstring(answer.text)] == ["Speak", "Hangup"]
+
+
+async def test_nobody_joining_with_no_call_service_address_is_told_and_ended(
+    hooks: httpx.AsyncClient, call: tuple[str, uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref, _ = call
+
+    async def takes_calls() -> str:
+        return "takes_calls"
+
+    def nowhere(*args: Any, **kwargs: Any) -> str:
+        raise ProblemError.business_rule("voice_worker_unset", "No call service address is saved.")
+
+    monkeypatch.setattr(carrier_routes, "_loop_stands", takes_calls)
+    monkeypatch.setattr(carrier_routes, "stream_address", nowhere)
+    came = {"CallUUID": "caller-leg", "CallStatus": "in-progress"}
+    with alert_scope() as raised:
+        answer = await hooks.post(_at("plivo/warm-after", ref=ref, transfer="1"), data=came)
+    assert [part.tag for part in ElementTree.fromstring(answer.text)] == ["Speak", "Hangup"]
+    assert raised == ["voice_call_not_answerable"]
 
 
 async def test_a_caller_already_gone_is_not_brought_back(

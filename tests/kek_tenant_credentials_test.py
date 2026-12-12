@@ -286,6 +286,11 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
         )
     assert (await count_tenant_credential_keks(ring=only_new, tenant_ids=[tenant])).pending == 0
 
+    # Its sealed facts hold a key id and nothing to open, which any later test that lists recent
+    # calls would trip over.
+    async with tenant_session(tenant) as session:
+        await session.execute(text("DELETE FROM voice_calls WHERE id = :id"), {"id": call})
+
 
 @pytest.mark.asyncio
 async def test_a_rotation_moves_the_signed_consent_of_a_cloned_voice(

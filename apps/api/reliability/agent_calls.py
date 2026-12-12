@@ -75,22 +75,6 @@ async def call_not_kept(
     return await _first_owed(engine, rows, ref=engine_agent_ref)
 
 
-async def call_not_kept_in(
-    session: AsyncSession,
-    engine: VoiceEngine,
-    *,
-    tenant_id: UUID,
-    agent_id: UUID,
-    engine_agent_ref: str,
-) -> CallNotKept | None:
-    """`call_not_kept`, read in the caller's own tenant session: for one that already holds a
-    second connection and must not take a third."""
-    rows = await _maybe_owed(
-        session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=engine_agent_ref
-    )
-    return await _first_owed(engine, rows, ref=engine_agent_ref)
-
-
 async def _maybe_owed(
     session: AsyncSession, engine: VoiceEngine, *, tenant_id: UUID, agent_id: UUID, ref: str
 ) -> Sequence[Row[Any]]:
@@ -125,4 +109,4 @@ async def _first_owed(
     return None
 
 
-__all__ = ["CallNotKept", "call_not_kept", "call_not_kept_in"]
+__all__ = ["CallNotKept", "call_not_kept"]
