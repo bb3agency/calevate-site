@@ -2818,6 +2818,56 @@ async def test_erasing_a_person_reaches_the_audio_of_a_call_nobody_reported(
     assert key not in s3.objects
 
 
+async def _settled_before_its_audio(
+    place: Place, loop: httpx.AsyncClient, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> tuple[UUID, str]:
+    """A call closed without its report or any audio, on the client's records with no pointer."""
+    call, key = await _lost_report_with_audio(place, loop, s3, monkeypatch)
+    s3.objects.pop(key)
+    await _tenant_sql(place, "UPDATE calls SET recording_url = NULL WHERE id = :c", c=call)
+    await _tenant_sql(place, "UPDATE voice_calls SET recorded = false WHERE id = :c", c=call)
+    return call, key
+
+
+async def _pointer(place: Place, call: UUID) -> str | None:
+    async with tenant_session(place.tenant) as session:
+        found = await session.execute(
+            text("SELECT recording_url FROM calls WHERE id = :c"), {"c": call}
+        )
+        return found.scalar_one()
+
+
+async def test_audio_that_arrives_after_its_call_was_settled_is_put_on_the_call(
+    place: Place, loop: httpx.AsyncClient, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    call, key = await _settled_before_its_audio(place, loop, s3, monkeypatch)
+    long_ago = "UPDATE voice_calls SET settled_at = now() - make_interval(days => 4) WHERE id = :c"
+    await _tenant_sql(place, long_ago, c=call)
+    s3.objects[key] = b"late"
+    s3.fail = True
+    with pytest.raises(StorageUnavailableError):
+        await voice_calls.prune_voice_calls({})
+    s3.fail = False
+    await voice_calls.prune_voice_calls({})
+    assert await _pointer(place, call) == key
+    assert (await records.read_call(records.call_ref(place.tenant, call))).dial_sealed is None
+
+
+async def test_audio_still_to_come_of_a_person_erased_meanwhile_is_deleted_not_linked(
+    place: Place, loop: httpx.AsyncClient, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    call, key = await _settled_before_its_audio(place, loop, s3, monkeypatch)
+    await _erased(place)
+    s3.objects[key] = b"late"
+    async with tenant_session(place.tenant) as session:
+        held = await session.execute(
+            text("SELECT object_key FROM recording_erasure_holds WHERE call_id = :c"), {"c": call}
+        )
+        assert held.scalars().all() == [key]
+        await voice_calls._link_late_audio(session, tenant_id=place.tenant, ids=[call])
+    assert await _pointer(place, call) is None
+
+
 async def test_the_recording_watch_asks_again_for_our_own_audio_only_when_there_is_some(
     place: Place, loop: httpx.AsyncClient, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
 ) -> None:

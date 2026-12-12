@@ -1374,6 +1374,7 @@ async def _undo_attempt(session: AsyncSession, row: CallRow) -> None:
 
 __all__ = [
     "INGEST_JOB",
+    "RECORDING_LINK_S",
     "Answering",
     "HandOverAnswer",
     "NotYetError",
