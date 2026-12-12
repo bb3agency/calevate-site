@@ -37,6 +37,7 @@ from apps.api.core.envelope import (
     build_ring,
     envelope_from_row,
     last_four,
+    open_fields,
     seal,
     unseal,
 )
@@ -480,6 +481,26 @@ def test_a_sealed_row_round_trips_and_a_null_column_means_nothing_is_held() -> N
 def test_a_row_that_is_not_five_sealed_columns_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="5 columns, not 4"):
         envelope_from_row((b"", b"", b"", b""))
+
+
+def test_sealed_fields_that_cannot_be_read_back_are_one_value_error() -> None:
+    """A job payload's sealed dict that lost a field, carries text that is not base64 or is
+    not a dict at all is refused as one `ValueError`, so the caller can name its job."""
+    good = {
+        "ciphertext": "AA==",
+        "nonce": "AA==",
+        "dek_wrapped": "AA==",
+        "dek_nonce": "AA==",
+        "kek_id": 1,
+    }
+    for broken in (
+        {k: v for k, v in good.items() if k != "nonce"},
+        {**good, "ciphertext": "not base64!"},
+        {**good, "kek_id": "one"},
+        None,
+    ):
+        with pytest.raises(ValueError, match="missing fields or unreadable"):
+            open_fields(broken, context=CONTEXT)
 
 
 # --- the one fragment that may be stored --------------------------------------

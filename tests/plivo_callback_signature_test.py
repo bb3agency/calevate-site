@@ -10,10 +10,12 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
+import carrier_routes
 import httpx
 import pytest
 import webhook_routes
 from apps.api.core.alerting import alert_scope
+from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.reliability import carrier_signing
@@ -214,6 +216,26 @@ async def test_with_no_token_kept_every_plivo_request_is_refused_and_we_hear_abo
     path = _at("plivo/hangup")
     answered, raised = await _post(hooks, path, plivo_headers(_as_written(path), params=FORM))
     assert answered.status_code == 503 and raised == ["carrier_signing_unavailable"]
+    assert queued == []
+
+
+async def test_a_token_store_that_cannot_be_read_refuses_and_we_hear_about_it(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unreadable() -> tuple[str, ...]:
+        raise ProblemError(
+            kind="dependency",
+            code="engine_intake_kek_unusable",
+            title="Keys unavailable",
+            detail="The intake key cannot be built.",
+            status=503,
+        )
+
+    monkeypatch.setattr(carrier_routes, "plivo_tokens", unreadable)
+    path = _at("plivo/hangup")
+    answered, raised = await _post(hooks, path, plivo_headers(_as_written(path), params=FORM))
+    assert answered.status_code == 503
+    assert "webhook_intake_unavailable" in raised
     assert queued == []
 
 

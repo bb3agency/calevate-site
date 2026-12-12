@@ -1,7 +1,9 @@
-"""Saving a key Bolna's account holds puts ours there, once per stored version (D-1097).
+"""Saving a key a vendor account holds puts ours there, once per stored version (D-1097).
 
-`ops/secret_routes.set_secret_route` enqueues `push_bolna_keys` through the outbox, in the
-transaction that stores the version, for each of `BOLNA_HELD_SECRETS`; nothing else is pushed.
+`ops/secret_routes.set_secret_route` enqueues through the outbox, in the transaction that
+stores the version: `push_bolna_keys` for each of `BOLNA_HELD_SECRETS`, and
+`push_pipecat_cloud_secrets` for the call loop's token while the loop is hosted on Pipecat
+Cloud. Nothing else is pushed.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ import uuid
 from typing import Any
 
 import pytest
+from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, untenanted_session
 from apps.api.main import app
 from apps.api.ops import secret_routes
@@ -17,10 +20,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 
-@pytest.mark.parametrize("key", sorted(secret_routes.BOLNA_HELD_SECRETS))
-async def test_saving_a_key_bolna_holds_enqueues_one_push_per_version(
-    monkeypatch: pytest.MonkeyPatch, key: str
-) -> None:
+async def _save(monkeypatch: pytest.MonkeyPatch, key: str) -> tuple[int, list[tuple[str, str]]]:
+    """Save `key` through the route; the stored version and the outbox rows it enqueued."""
     from apps.api.ops.secret_service import SecretRecord
 
     admin_id = uuid.uuid4()
@@ -77,6 +78,30 @@ async def test_saving_a_key_bolna_holds_enqueues_one_push_per_version(
                 {"k": f"%:{version}"},
             )
         ).all()
-    assert [(row[0], row[1]) for row in jobs] == [
-        (f"bolna-keys:{key}:{version}", secret_routes.PUSH_BOLNA_KEYS_JOB)
+    return version, [(row[0], row[1]) for row in jobs]
+
+
+@pytest.mark.parametrize("key", sorted(secret_routes.BOLNA_HELD_SECRETS))
+async def test_saving_a_key_bolna_holds_enqueues_one_push_per_version(
+    monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    version, jobs = await _save(monkeypatch, key)
+    assert jobs == [(f"bolna-keys:{key}:{version}", secret_routes.PUSH_BOLNA_KEYS_JOB)]
+
+
+async def test_the_loop_token_is_pushed_to_pipecat_cloud_while_the_loop_runs_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
+    version, jobs = await _save(monkeypatch, secret_routes.LOOP_SECRET)
+    assert jobs == [
+        (f"pipecat-cloud-secrets:{version}", secret_routes.PUSH_PIPECAT_CLOUD_SECRETS_JOB)
     ]
+
+
+async def test_the_loop_token_stays_here_while_the_loop_runs_on_our_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "own_server")
+    _, jobs = await _save(monkeypatch, secret_routes.LOOP_SECRET)
+    assert jobs == []
