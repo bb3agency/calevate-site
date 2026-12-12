@@ -530,7 +530,22 @@ def _serve_plivo(app: FastAPI, company: PhoneCompany) -> None:
 
     @app.get(root + "/")
     async def account(account: str) -> dict[str, str]:
-        return {"auth_id": account}
+        return {"auth_id": account, "cash_credits": "100000.00"}
+
+    @app.get(root + "/Call/")
+    async def calls(request: Request) -> dict[str, Any]:
+        """The live and queued lists, which hold ids only. Nothing here asks for past records."""
+        asked = request.query_params
+        queued = asked.get("status") == "queued"
+        found = [
+            line.id
+            for line in company.lines.values()
+            if line.carrier == "plivo"
+            and line.ended is None
+            and (line.status == "queued") == queued
+        ]
+        start = int(asked.get("offset", 0))
+        return {"api_id": "a", "calls": found[start : start + int(asked.get("limit", 20))]}
 
     @app.post(root + "/Call/")
     async def dial(request: Request) -> Response:
@@ -569,6 +584,11 @@ def _serve_plivo(app: FastAPI, company: PhoneCompany) -> None:
             return _not_found()
         company.start(company.put_through(line, body["aleg_url"]))
         return JSONResponse({"message": "call transferred", "call_uuids": [call]}, status_code=202)
+
+    @app.delete(root + "/Call/{call}/Stream/")
+    async def stop_streams(call: str) -> Response:
+        """Asked once the caller has been moved, which already took the stream away."""
+        return Response(status_code=204) if call in company.lines else _not_found()
 
     @app.get(root + "/Call/{call}/")
     async def one_call(call: str, request: Request) -> Response:

@@ -179,6 +179,7 @@ VOICES = {"te-IN": "", "en-IN": ""}
 async def set_up_platform(world: World) -> None:
     """What an operator does once, on the screens `runbooks/engine-switch.md` walks through."""
     ops, note = world.operator, "walk: the quote in the drawer"
+    an_hour_ago = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     for key in ("gemini_api_key", "cartesia_api_key"):
         await ops.ask(
             "PUT",
@@ -194,7 +195,8 @@ async def set_up_platform(world: World) -> None:
         await ops.ask(
             "POST",
             f"/v1/ops/engine-minute-prices/{ENGINE}/{rate_key}",
-            {"inr_per_min": inr, "source_note": note},
+            # From before the walk: `settled_unreported` moves a call's clock back past its start.
+            {"inr_per_min": inr, "source_note": note, "effective_from": an_hour_ago},
             confirm=engine_minute_confirmation(ENGINE, rate_key),
         )
     model = get_settings().in_call_model_default
