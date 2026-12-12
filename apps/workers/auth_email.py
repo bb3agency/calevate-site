@@ -66,15 +66,9 @@ from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
-from apps.workers.email_render import SUBJECTS as _SUBJECTS
-from apps.workers.email_render import render
+from apps.workers.email_render import SUBJECTS, render
 
 log = get_logger(__name__)
-
-#: RE-EXPORTED from `email_render`, which owns both halves of every message. It lived
-#: here as its own literal while the bodies lived here too; splitting the subject from
-#: the body it belongs to is how a kind ends up with one and not the other.
-_SUBJECTS = _SUBJECTS
 
 #: An invitation is an account notice, not a security one; every other kind carries a code
 #: or a password link and comes from the security sender (`docs/EMAILS.md`).
@@ -95,16 +89,6 @@ _NOT_SECURITY: dict[str, EmailPurpose] = {"invite_password": EmailPurpose.NOTIFI
 RETRY_BACKOFF_S: tuple[float, ...] = (10.0, 30.0)
 
 
-def _body(kind: str, realm: str, secret: str) -> str:
-    """The plain-text part, for the callers and tests that only want that.
-
-    Delegates to `email_render`, which composes text and HTML from the same inputs so the
-    two cannot say different things. This function used to BE the composer and held every
-    URL as a literal — which is how two of the three named pages nobody serves.
-    """
-    return render(kind, realm, secret).text
-
-
 async def deliver_auth_email(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Send one authentication email. Registered in `settings.FUNCTIONS`.
 
@@ -120,14 +104,19 @@ async def deliver_auth_email(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     secret = str(payload.get("secret", ""))
     realm = str(payload.get("realm", "client"))
 
-    subject = _SUBJECTS.get(kind)
-    if subject is None or not to or not secret:
+    if kind not in SUBJECTS or not to or not secret:
         # A malformed payload is OUR bug, not a transient failure, so it must not walk the
         # retry ladder pretending to be one. Raising a ValueError sends it to the DLQ on the
         # first attempt with a message that names the defect.
         raise ValueError(f"auth email payload is not deliverable (kind={kind!r})")
 
-    message = render(kind, realm, secret)
+    message = render(
+        kind,
+        realm,
+        secret,
+        business=payload.get("business"),
+        inviter=payload.get("inviter"),
+    )
     transport = get_transport(_NOT_SECURITY.get(kind, EmailPurpose.SECURITY))
     delivered = await asyncio.to_thread(
         lambda: transport.send(to=to, subject=message.subject, body=message.text, html=message.html)

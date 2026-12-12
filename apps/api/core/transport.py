@@ -87,8 +87,11 @@ the same doctrine `apps/api/ops/secret_probes.py` holds to for the same reason.
 from __future__ import annotations
 
 import smtplib
+from collections.abc import Mapping
 from email.message import EmailMessage
-from typing import Any, Protocol
+from email.utils import formataddr, parseaddr
+from types import MappingProxyType
+from typing import Any, Final, Protocol
 
 from whyb_shared.config import (
     EMAIL_PROVIDER_RESEND,
@@ -100,6 +103,7 @@ from whyb_shared.config import (
     email_transport_reason,
 )
 
+from apps.api.core.brand import PRODUCT
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 
@@ -146,15 +150,33 @@ RESEND_READ_TIMEOUT_S = 6.0
 RESEND_POOL_TIMEOUT_S = 1.0
 
 
+#: The name an inbox shows beside the address, per purpose (`docs/EMAILS.md` Part 2). Built
+#: here rather than typed into each console setting, so every purpose can share one mailbox
+#: and still say what the mail is about, and a rename is `brand.PRODUCT` alone.
+SENDER_NAMES: Final[Mapping[EmailPurpose, str]] = MappingProxyType(
+    {
+        EmailPurpose.SECURITY: PRODUCT,
+        EmailPurpose.NOTIFICATIONS: PRODUCT,
+        EmailPurpose.BILLING: f"{PRODUCT} Billing",
+        EmailPurpose.ALERTS: f"{PRODUCT} Alerts",
+        EmailPurpose.OPERATOR: f"{PRODUCT} Ops",
+    }
+)
+
+
+def _from_header(address: str, name: str | None) -> str:
+    """`name <address>`, quoted or encoded where the name needs it (RFC 5322, RFC 2047)."""
+    return formataddr((name, address)) if name else address
+
+
 class Transport(Protocol):
     name: str
 
     #: `html` is the ALTERNATIVE part, never the only one. `body` stays required and stays
     #: the text a screen reader, a terminal client and an inbox preview pane read; a
     #: transport that received html and dropped the text would be sending a message some
-    #: readers cannot open. Default None so the OTP mails — austere by decision, see
-    #: `email_render` — need not pass it, and so `alerting._deliver` and every other
-    #: non-auth caller is unchanged.
+    #: readers cannot open. None for a letter that is plain text by choice
+    #: (`workers/engine_erasure_requests`).
     def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool: ...
 
 
@@ -194,9 +216,16 @@ class ResendTransport:
 
     name = "resend"
 
-    def __init__(self, api_key: str, sender: str, reply_to: str | None = None) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        sender: str,
+        reply_to: str | None = None,
+        sender_name: str | None = None,
+    ) -> None:
         self._api_key = api_key
         self._sender = sender
+        self._from = _from_header(sender, sender_name)
         self._reply_to = reply_to
 
     def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
@@ -214,7 +243,7 @@ class ResendTransport:
         # (READ AT SOURCE), and the array is the shape that does not change meaning if a
         # caller ever passes an address containing a comma.
         payload: dict[str, Any] = {
-            "from": self._sender,
+            "from": self._from,
             "to": [to],
             "subject": subject,
             "text": body,
@@ -401,18 +430,19 @@ class SmtpTransport:
         sender: str,
         use_tls: bool = True,
         reply_to: str | None = None,
+        sender_name: str | None = None,
     ) -> None:
         self._host = host
         self._port = port
         self._username = username
         self._password = password
-        self._sender = sender
+        self._from = _from_header(sender, sender_name)
         self._use_tls = use_tls
         self._reply_to = reply_to
 
     def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
         message = EmailMessage()
-        message["From"] = self._sender
+        message["From"] = self._from
         if self._reply_to:
             message["Reply-To"] = self._reply_to
         message["To"] = to
@@ -553,7 +583,8 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
     consumers' contracts, and the double-send it prevents is a property SMTP had too, so
     this migration neither introduces it nor is the moment to fix it.
 
-    `purpose` picks the From address (`whyb_shared.config.email_sender`, D-933). Every
+    `purpose` picks the From address (`whyb_shared.config.email_sender`, D-933) and the
+    display name beside it (`SENDER_NAMES`). Every
     caller names it; `tests/email_senders_test.py` holds each call site to the purpose
     `docs/EMAILS.md` gives its email.
     """
@@ -565,7 +596,10 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
     provider = (settings.email_provider or "").strip().lower()
     # Non-empty whenever the resolver returned None: it refuses `no_sender_address`, and an
     # unset purpose falls back to that same `notifications_from`.
-    sender = email_sender(settings, purpose)
+    # An address configured with a name of its own keeps the address; the name is ours.
+    configured = email_sender(settings, purpose)
+    sender = parseaddr(configured)[1] or configured
+    sender_name = SENDER_NAMES[purpose]
     # Not defaulted to `sender`: see `notifications_reply_to` in config.py for why an
     # unset value must stay unset rather than echo the From address.
     reply_to = (settings.notifications_reply_to or "").strip() or None
@@ -574,7 +608,9 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
         api_key = settings.resend_api_key
         if api_key is None:  # unreachable; the resolver already refused it by this name
             return NullTransport(reason=NO_RESEND_API_KEY_REASON)
-        return ResendTransport(api_key=api_key, sender=sender, reply_to=reply_to)
+        return ResendTransport(
+            api_key=api_key, sender=sender, reply_to=reply_to, sender_name=sender_name
+        )
 
     if provider == EMAIL_PROVIDER_SMTP:
         host = settings.smtp_host
@@ -588,6 +624,7 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
             sender=sender,
             use_tls=settings.smtp_use_tls,
             reply_to=reply_to,
+            sender_name=sender_name,
         )
 
     # No provider named, and the resolver allowed it: APP_ENV=local, the dev sink.
@@ -598,6 +635,7 @@ __all__ = [
     "RESEND_API_CONTRACT_VERIFIED",
     "RESEND_SEND_URL",
     "RESEND_TIMEOUT_BUDGET_S",
+    "SENDER_NAMES",
     "ConsoleTransport",
     "EmailPurpose",
     "NullTransport",

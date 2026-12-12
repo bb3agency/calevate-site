@@ -67,8 +67,10 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Final, Literal
 from uuid import UUID
 
@@ -126,13 +128,13 @@ MFA_REQUIRED_REALMS: Final[frozenset[str]] = frozenset({"admin"})
 AUTH_EMAIL_JOB: Final = "deliver_auth_email"
 
 #: The realm an invitation email's link belongs to. A constant rather than a literal at the
-#: call site, because `auth_email._body` picks the console host off it — an admin-realm
+#: call site, because `email_render.render` picks the console host off it — an admin-realm
 #: invitation would mail a link to `admin.whybvoice.com`, where the page does not exist.
 #: Invitations are always CLIENT-realm (`authn/invitations.INVITE_REALM` says why).
 INVITE_EMAIL_REALM: Final = "client"
 
 #: The same fact for the operator setup link, in the other direction: the console host
-#: `auth_email._body` renders is `admin.whybvoice.com` and the page there is `/bootstrap`.
+#: `email_render.render` renders is `admin.whybvoice.com` and the page there is `/bootstrap`.
 #: An operator setup link mailed with `realm="client"` would point at the client app, which
 #: does not serve it — the failure would be a 404 in somebody's browser, an hour after the
 #: only copy of a single-use token was sent.
@@ -1120,9 +1122,28 @@ async def enqueue_invitation_email(session: AsyncSession, *, to: str, token: str
     squat is possible for exactly as long as anyone but the invitee can see the token.
 
     So the token now goes only where it was always supposed to go: the invited mailbox.
+
+    The email names the business and, when a teammate sent it, that person. Both are read
+    from the invitation row here, so every sender gets them. An operator is not in `users`,
+    so an invitation from our own console names the business alone.
     """
+    names = (
+        await session.execute(
+            text(
+                "SELECT o.name, u.name FROM invitations i "
+                "JOIN organizations o ON o.id = i.tenant_id "
+                "LEFT JOIN users u ON u.id = i.created_by WHERE i.token_hash = :hash"
+            ),
+            {"hash": sha256(token.encode()).hexdigest()},
+        )
+    ).first()
     await _enqueue_auth_email(
-        session, kind="invite_password", realm=INVITE_EMAIL_REALM, to=to, secret=token
+        session,
+        kind="invite_password",
+        realm=INVITE_EMAIL_REALM,
+        to=to,
+        secret=token,
+        names={"business": names[0], "inviter": names[1]} if names is not None else None,
     )
 
 
@@ -1152,7 +1173,13 @@ async def enqueue_admin_setup_email(session: AsyncSession, *, to: str, token: st
 
 
 async def _enqueue_auth_email(
-    session: AsyncSession, *, kind: str, realm: str, to: str, secret: str
+    session: AsyncSession,
+    *,
+    kind: str,
+    realm: str,
+    to: str,
+    secret: str,
+    names: Mapping[str, str | None] | None = None,
 ) -> None:
     """Queue delivery in the SAME transaction that created the secret.
 
@@ -1181,7 +1208,7 @@ async def _enqueue_auth_email(
     await enqueue_outbox(
         session,
         job=AUTH_EMAIL_JOB,
-        payload={"kind": kind, "realm": realm, "to": to, "secret": secret},
+        payload={"kind": kind, "realm": realm, "to": to, "secret": secret, **(names or {})},
     )
 
 

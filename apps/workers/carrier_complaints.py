@@ -44,7 +44,7 @@ from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import account_reason, product_email
 
 log = get_logger(__name__)
 
@@ -193,32 +193,39 @@ async def tell_owner(tenant_id: UUID, complaint_id: UUID) -> int:
         if claimed is None:
             return 0
         recipients = await account_recipients(session, tenant_id=tenant_id)
-        slug = await session.scalar(
-            text("SELECT slug FROM organizations WHERE id = :id"), {"id": tenant_id}
-        )
+        slug, business = (
+            await session.execute(
+                text("SELECT slug, name FROM organizations WHERE id = :id"), {"id": tenant_id}
+            )
+        ).one()
     from_e164, call_date, due = claimed
-    subject = "Someone complained about a call from your number"
     called = f" on {call_date:%d %b %Y}" if call_date else ""
+    due_day = f"{due.astimezone(IST):%d %b %Y}"
     # The complainant's number is on the screen behind the sign-in, not in a mail.
-    body = (
-        f"Someone complained about a call from {from_e164}{called}.\n\n"
-        "We have stopped all calls to them.\n\n"
-        "Send our team proof they agreed to your calls: your logo, the date they agreed and "
-        f"their number. We need it by {due.astimezone(IST):%d %b %Y}."
-    )
-    message = from_text(
-        subject=subject,
-        preheader=subject,
-        heading=subject,
-        text=f"{body}\n\n{CONSOLE_BASE}/c/{slug}{CLIENT_HREF}",
+    message = product_email(
+        subject="Someone complained about a call from your number",
+        preheader=f"We stopped all calls to them. We need your proof by {due_day}.",
+        heading="Someone complained about a call",
+        lines=[
+            f"Someone complained about a call from {from_e164}{called}.",
+            "We have stopped all calls to them.",
+            "Send our team proof they agreed to your calls: your logo, the date they agreed "
+            f"and their number. We need it by {due_day}.",
+        ],
         cta="See it",
+        url=f"{CONSOLE_BASE}/c/{slug}{CLIENT_HREF}",
+        reason=account_reason(str(business)),
     )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:
         delivered += bool(
             await asyncio.to_thread(
-                transport.send, to=address, subject=subject, body=message.text, html=message.html
+                transport.send,
+                to=address,
+                subject=message.subject,
+                body=message.text,
+                html=message.html,
             )
         )
     if not delivered:

@@ -138,19 +138,22 @@ def test_owner_text_helpers() -> None:
 def test_hot_lead_email(test_call: bool) -> None:
     words = CallerWords(sells=False, caller_noun="farmer")
     subject = notifications.hot_lead_subject(words, "Wants a demo", test_call=test_call)
-    body = notifications._compose(
+    email = notifications._compose(
         None,
         "+919876543210",
         "hot",
         "They asked about the price.",
         [reason_label({"kind": "field", "key": "preferred_time", "values": ["Morning"]})],
+        subject=subject,
+        business="Acme Homes",
         slug="acme",
         lead_id=LEAD_ID,
         words=words,
         stages={"hot": "Demo booked"},
         test_call=test_call,
     )
-    assert_clean(subject, body)
+    assert_clean(*_email(email))
+    body = email.text
     assert "Stage: Demo booked" in body
     assert "Why: Preferred time: Morning" in body
     assert subject.startswith("Test call: ") is test_call
@@ -192,7 +195,8 @@ def test_team_alert_reasons(reason: dict[str, object]) -> None:
 
 @pytest.mark.parametrize("test_call", [False, True])
 def test_team_alert_email(test_call: bool) -> None:
-    body = team_alerts.compose_alert(
+    email = team_alerts.compose_alert(
+        business="Acme Homes",
         agent_name="Receptionist",
         caller_name="null",
         phone="",
@@ -203,8 +207,8 @@ def test_team_alert_email(test_call: bool) -> None:
         link=f"https://app.whybvoice.com/c/acme/calls/{CALL_ID}",
         test_call=test_call,
     )
-    assert_clean(body)
-    assert ("This was a test call" in body) is test_call
+    assert_clean(*_email(email), *_email(team_alerts.compose_code("Acme Homes", "123456")))
+    assert ("This was a test call" in email.text) is test_call
 
 
 # --- the daily summary, campaign finished, the weekly summary ----------------------------
@@ -334,9 +338,14 @@ def test_platform_fee_mail(notice: str) -> None:
         reminder_sent_at=None,
         paused_notice_sent_at=None,
     )
-    body = fee_mail.compose(notice, charge=charge, slug="acme")  # type: ignore[arg-type]
-    assert_clean(body)
-    assert "December 2026" in body
+    email = fee_mail.compose(
+        notice,  # type: ignore[arg-type]
+        charge=charge,
+        business="Acme Homes",
+        slug="acme",
+    )
+    assert_clean(*_email(email))
+    assert "December 2026" in email.text
 
 
 @pytest.mark.parametrize(
@@ -351,21 +360,29 @@ def test_platform_fee_mail(notice: str) -> None:
     ],
 )
 def test_payment_notices(kind: str) -> None:
-    assert_clean(razorpay_jobs.compose(kind, amount_inr="500.00", reason=None, slug="acme"))
+    for amount in ("500.00", None):
+        email = razorpay_jobs.compose(
+            kind, amount_inr=amount, reason=None, business="Acme Homes", slug="acme"
+        )
+        assert_clean(*_email(email))
 
 
 def test_credit_kyc_and_campaign_notices() -> None:
-    assert_clean(
-        credit_expiry.compose_lapse_notice(remaining=Decimal("120"), expires_at=AT, slug="acme"),
-        kyc_notices.compose_decision("approve", reason=None, slug="acme"),
-        kyc_notices.compose_decision("reject", reason=None, slug="acme"),
+    for email in (
+        credit_expiry.compose_lapse_notice(
+            remaining=Decimal("120"), expires_at=AT, business="Acme Homes", slug="acme"
+        ),
+        kyc_notices.compose_decision("approve", reason=None, business="Acme Homes", slug="acme"),
+        kyc_notices.compose_decision("reject", reason=None, business="Acme Homes", slug="acme"),
         campaign_archive_notice.compose(
             event=campaign_archive_notice.EVENT_ARCHIVED,
             business="Acme Homes",
             campaign="Diwali offer",
             reason="It was calling the wrong list.",
+            slug="acme",
         ),
-    )
+    ):
+        assert_clean(*_email(email))
 
 
 # --- WHYB Voice's own WhatsApp template drafts ---------------------------------------------

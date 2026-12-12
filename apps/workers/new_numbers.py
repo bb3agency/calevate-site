@@ -39,7 +39,7 @@ from apps.api.engine.number_papers import PapersStatus
 from apps.api.notifications.preferences import post_bell
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resolve_destination
 
@@ -122,8 +122,8 @@ async def _whatsapp(tenant_id: UUID, journey: Journey) -> bool:
     return sent.delivered
 
 
-def compose(journey: Journey) -> tuple[str, str, str] | None:
-    """`(subject, body, button)` for the client's turn; None when it is not its turn. Short lines,
+def compose(journey: Journey) -> tuple[str, list[str], str] | None:
+    """`(subject, lines, button)` for the client's turn; None when it is not its turn. Short lines,
     no company's name but ours."""
     number = spoken(journey.new_numbers[0].e164) if journey.new_numbers else ""
     keep = "Your number now keeps working until the new one is ready."
@@ -133,13 +133,13 @@ def compose(journey: Journey) -> tuple[str, str, str] | None:
             if journey.old_numbers:
                 lines.append(keep)
             lines.append("To start, we have to check your business.")
-            return "Your business needs a new phone number", "\n\n".join(lines), "Start"
+            return "Your business needs a new phone number", lines, "Start"
         case "certificate":
             assert journey.task is not None and journey.task.certificate_wanted is not None
             paper = CERTIFICATE_WORDS[journey.task.certificate_wanted]
             return (
                 "One more paper for your phone number",
-                f"To rent your new number we also need your {paper}.\n\nA clear PDF is best.",
+                [f"To rent your new number we also need your {paper}.", "A clear PDF is best."],
                 "Send it",
             )
         case "confirm":
@@ -149,18 +149,21 @@ def compose(journey: Journey) -> tuple[str, str, str] | None:
             ]
             if journey.old_numbers:
                 lines.append("Keep giving people your old number until we write again.")
-            return "Your new phone number is here", "\n\n".join(lines), "Confirm it"
+            return "Your new phone number is here", lines, "Confirm it"
         case "line":
             return (
                 "Choose who answers your new number",
-                f"Nobody answers {number} yet.",
+                [f"Nobody answers {number} yet."],
                 "Choose who answers",
             )
         case "callers":
             return (
                 "Your new number is answering",
-                f"{number} is answering calls.\n\nPoint your existing number and your listings to "
-                "it, then tell us. Your old number stops after that.",
+                [
+                    f"{number} is answering calls.",
+                    "Point your existing number and your listings to it, then tell us. Your old "
+                    "number stops after that.",
+                ],
                 "Move your callers",
             )
         case _:
@@ -174,7 +177,7 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         composed = compose(journey) if journey.step == payload["step"] else None
         if composed is None:
             return "superseded"
-        subject, body, button = composed
+        subject, lines, button = composed
         task = journey.task
         assert task is not None and task.told_at is not None
         await post_bell(
@@ -190,14 +193,15 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if not recipients:
         alert("WORKER_DELIVERY", "new_number_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
-    if task.ask_note:
-        body = f"{body}\n\n{task.ask_note}"
-    message = from_text(
+    message = product_email(
         subject=subject,
-        preheader=subject,
+        preheader=lines[0],
         heading=subject,
-        text=f"{body}\n\n{CONSOLE_BASE}/c/{journey.slug}/phone-number",
+        lines=lines,
         cta=button,
+        url=f"{CONSOLE_BASE}/c/{journey.slug}/phone-number",
+        note=task.ask_note or None,
+        reason=account_reason(journey.client),
     )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0

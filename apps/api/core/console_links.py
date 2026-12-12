@@ -1,6 +1,6 @@
 """Every URL this platform mails to a human, composed in ONE place.
 
-**THE DEFECT THIS MODULE EXISTS FOR.** Two composers — `apps/workers/auth_email._body`
+**THE DEFECT THIS MODULE EXISTS FOR.** Two composers — `apps/workers/auth_email`
 and `scripts/bootstrap_admin._link` — each wrote the operator setup link as
 `{base}/bootstrap?token=…`. The page that redeems that token is served at
 `/auth/admin/bootstrap`. There is no `/bootstrap` route and no redirect to one, so the

@@ -1,9 +1,9 @@
 """Each email is sent from the sender of its purpose, and an unset purpose changes nothing.
 
 D-933 splits the From address by purpose (security, notifications, billing, alerts,
-operator). Until a sender is set, every purpose must send from `notifications_from`
-exactly as before, which is what keeps live mail unchanged until rename day.
-`docs/EMAILS.md` is the inventory these call sites are held to.
+operator). One mailbox serves them all until a purpose is given its own
+(`notifications_from`), so what tells them apart in an inbox is the display name each is sent
+under. `docs/EMAILS.md` is the inventory these call sites are held to.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from apps.api.core import brand
 from apps.api.core import transport as transport_module
 from apps.api.core.platform_config import FIELD_APPLIES, LIVE
 from apps.api.core.settings import get_settings
@@ -118,12 +119,12 @@ def _today(**senders: str) -> Settings:
 
 
 @pytest.mark.parametrize("purpose", list(EmailPurpose))
-def test_an_unset_purpose_sends_from_the_one_address_used_today(purpose: EmailPurpose) -> None:
+def test_an_unset_purpose_sends_from_the_one_shared_address(purpose: EmailPurpose) -> None:
     assert email_sender(_today(), purpose) == "support@example.test"
 
 
 def test_every_purpose_sender_defaults_to_unset() -> None:
-    """Live mail stays on `notifications_from` until somebody sets a purpose's sender."""
+    """One mailbox for every sender unless somebody gives a purpose its own."""
     for purpose, field in EMAIL_SENDER_FIELDS.items():
         if purpose is EmailPurpose.NOTIFICATIONS:
             continue
@@ -167,6 +168,54 @@ def test_the_transport_sends_from_the_purpose_and_keeps_the_reply_to(
     assert billing._sender == "billing@example.test"
     assert security._sender == "support@example.test"
     assert billing._reply_to == security._reply_to == "reply@example.test"
+
+
+@pytest.mark.parametrize("provider", ["resend", "smtp"])
+@pytest.mark.parametrize(
+    ("purpose", "name"),
+    [
+        (EmailPurpose.SECURITY, brand.PRODUCT),
+        (EmailPurpose.NOTIFICATIONS, brand.PRODUCT),
+        (EmailPurpose.BILLING, f"{brand.PRODUCT} Billing"),
+        (EmailPurpose.ALERTS, f"{brand.PRODUCT} Alerts"),
+        (EmailPurpose.OPERATOR, f"{brand.PRODUCT} Ops"),
+    ],
+)
+def test_each_purpose_is_sent_under_its_own_name_from_the_one_mailbox(
+    monkeypatch: pytest.MonkeyPatch, provider: str, purpose: EmailPurpose, name: str
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", "staging")
+    monkeypatch.setattr(settings, "email_provider", provider)
+    monkeypatch.setattr(settings, "resend_api_key", "re_test_not_a_key")
+    monkeypatch.setattr(settings, "smtp_host", "mail.example.test")
+    monkeypatch.setattr(settings, "notifications_from", "support@example.test")
+    for field in set(EMAIL_SENDER_FIELDS.values()) - {"notifications_from"}:
+        monkeypatch.setattr(settings, field, None)
+    transport = transport_module.get_transport(purpose)
+    assert isinstance(transport, transport_module.ResendTransport | transport_module.SmtpTransport)
+    assert transport._from == f"{name} <support@example.test>"
+
+
+def test_a_sender_name_is_quoted_or_encoded_where_the_header_needs_it() -> None:
+    header = transport_module._from_header
+    assert header("a@example.test", "Acme, Inc.") == '"Acme, Inc." <a@example.test>'
+    assert header("a@example.test", "తెలుగు").startswith("=?utf-8?")
+    assert header("a@example.test", None) == "a@example.test"
+
+
+def test_an_address_configured_with_a_name_is_sent_under_ours(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", "staging")
+    monkeypatch.setattr(settings, "email_provider", "resend")
+    monkeypatch.setattr(settings, "resend_api_key", "re_test_not_a_key")
+    monkeypatch.setattr(settings, "notifications_from", "Old Name <support@example.test>")
+    monkeypatch.setattr(settings, "sender_billing", None)
+    transport = transport_module.get_transport(EmailPurpose.BILLING)
+    assert isinstance(transport, transport_module.ResendTransport)
+    assert transport._from == f"{brand.PRODUCT} Billing <support@example.test>"
 
 
 class _Recorder:

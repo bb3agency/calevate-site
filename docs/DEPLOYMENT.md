@@ -1357,9 +1357,9 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
      every email whose purpose has no sender of its own.
    - `SENDER_SECURITY`, `SENDER_BILLING`, `SENDER_ALERTS`, `SENDER_OPERATOR` (D-933) — the
      From address for sign-in and security mail, billing mail, lead and team alerts, and
-     operator alarms. Unset (the default) sends from `NOTIFICATIONS_FROM`, so nothing
-     changes until one is set; set them from the ops console on rename day
-     (`docs/EMAILS.md` §2). Any address on the verified domain works with no extra DNS.
+     operator alarms. Leave them unset: one mailbox serves every purpose, each under its
+     own display name (`docs/EMAILS.md` §2). Any address on the verified domain works with no
+     extra DNS if a purpose is ever given its own.
 
    The external step is **domain verification**, and it is the one thing no setting can
    stand in for: Resend refuses a send from an unverified domain outright (403), so the

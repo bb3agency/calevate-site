@@ -486,11 +486,17 @@ def test_the_warning_email_says_what_has_actually_stopped_and_what_callers_hear(
     customers hear."""
     from apps.workers.wallet_alerts import compose
 
-    body = compose(
-        level=WALLET_LEVEL_EMPTY, balance_inr=Decimal("0"), minutes_left=(), slug="clinic"
+    email = compose(
+        level=WALLET_LEVEL_EMPTY,
+        balance_inr=Decimal("0"),
+        minutes_left=(),
+        business="Sri Clinic",
+        slug="clinic",
     )
+    body = email.text
     assert "still get through" not in body
-    first = body.splitlines()[0]
+    assert body.startswith("Your calls have stopped\n\n")
+    first = body.split("\n\n")[1]
     assert "your calls have stopped" in first.lower()
     assert "incoming" in first
     assert "gives no reason and says nothing about your account" in body, (
@@ -514,15 +520,17 @@ def test_the_low_balance_mail_quotes_minutes_per_voice_quality_in_the_clients_wo
     """
     from apps.workers.wallet_alerts import compose
 
-    body = compose(
+    email = compose(
         level=WALLET_LEVEL_LOW,
         balance_inr=Decimal("150.00"),
+        business="Sri Clinic",
         minutes_left=(
             TierMinutes(voice_tier="clear", label=voice_tier_label("clear"), minutes=620),
             TierMinutes(voice_tier="studio", label=voice_tier_label("studio"), minutes=430),
         ),
         slug="clinic",
     )
+    body = email.text
     assert "620 more minutes of calling on " + voice_tier_label("clear") in body
     assert "or 430 on " + voice_tier_label("studio") in body
     for vendor in ("sarvam", "cartesia", "Sarvam", "Cartesia"):
@@ -535,17 +543,20 @@ def test_a_low_balance_mail_promises_nothing_rather_than_zero_minutes() -> None:
     not answer, not that the money buys nothing."""
     from apps.workers.wallet_alerts import compose
 
-    body = compose(
+    email = compose(
         level=WALLET_LEVEL_LOW,
         balance_inr=Decimal("150.00"),
+        business="Sri Clinic",
         minutes_left=(
             TierMinutes(voice_tier="clear", label=voice_tier_label("clear"), minutes=0),
             TierMinutes(voice_tier="studio", label=voice_tier_label("studio"), minutes=0),
         ),
         slug="clinic",
     )
+    body = email.text
     assert "more minutes" not in body
     assert "₹150" in body
+    assert email.subject == "Your calling credit is low: ₹150 left"
 
 
 # ============================================================================

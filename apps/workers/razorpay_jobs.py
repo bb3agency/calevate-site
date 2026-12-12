@@ -40,7 +40,6 @@ from apps.api.billing.payments import payment_capability
 from apps.api.billing.reconciliation import reconcile
 from apps.api.billing.service import get_balance, to_paise
 from apps.api.core.alerting import alert
-from apps.api.core.brand import PRODUCT
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
@@ -48,7 +47,7 @@ from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, billing_reason, product_email
 
 log = get_logger(__name__)
 
@@ -146,17 +145,17 @@ async def reconcile_razorpay(ctx: dict[str, Any]) -> dict[str, int]:
     }
 
 
-_SUBJECTS: Final = {
-    "recharge_started": f"We are topping up your {PRODUCT} balance",
-    "recharge_captured": f"Your {PRODUCT} balance has been topped up",
-    "recharge_failed": "Your automatic top-up did not go through",
-    "auto_recharge_disabled": "Auto-recharge is now off",
-    "mandate_confirmed": "Automatic top-ups are approved",
-    "mandate_ended": "Your automatic top-up approval has ended",
-    "dispute_won": "Your payment dispute is resolved",
-    "dispute_closed": "Your payment dispute is closed",
-    "dispute_lost": "Your payment dispute is resolved",
-}
+#: The notices about automatic top-ups, which go to the billing address alone.
+_TOP_UP_KINDS: Final = frozenset(
+    {
+        "recharge_started",
+        "recharge_captured",
+        "recharge_failed",
+        "auto_recharge_disabled",
+        "mandate_confirmed",
+        "mandate_ended",
+    }
+)
 
 #: The notices that end the hold `dispute_hold.DISPUTE_HOLD_REASON` announced. They go to
 #: the account's owners as well as its billing address (`account_recipients`): the owner
@@ -165,85 +164,122 @@ _OWNER_KINDS: Final = frozenset({"dispute_won", "dispute_closed", "dispute_lost"
 
 
 def compose_dispute(
-    kind: str, *, amount_inr: str | None, balance_inr: str, still_paused: bool, slug: str
-) -> str:
+    kind: str,
+    *,
+    amount_inr: str | None,
+    balance_inr: str,
+    still_paused: bool,
+    business: str,
+    slug: str,
+) -> Email:
     """A dispute's outcome, in the client's words: what happened to the payment, what it
     did to their credit, and whether outbound calling is back."""
-    link = f"{CONSOLE_BASE}/c/{slug}/billing"
     held = Decimal(amount_inr) if amount_inr else Decimal(0)
     balance = f"Your balance is now {display_inr(balance_inr)}."
+    heading = "Your payment dispute is resolved"
     if kind == "dispute_lost":
+        outcome = (
+            "Your bank has decided the dispute: the payment goes back to you through your bank."
+        )
+        credit = f"So the {display_inr(held)} we held stays removed from your calling credit."
+    else:
+        outcome = "Your bank has decided the dispute: the payment stands."
+        credit = f"The {display_inr(held)} we held is back in your calling credit."
+        if kind == "dispute_closed":
+            heading = "Your payment dispute is closed"
+            outcome = "Your bank has closed the dispute. The payment stands."
+    if held <= 0:
+        credit = "Your calling credit did not change."
+    return product_email(
+        subject=heading,
+        preheader=outcome,
+        heading=heading,
+        lines=[
+            outcome,
+            f"{credit} {balance}",
+            "Another payment is still disputed, so outbound calls stay paused until it is "
+            "resolved. Incoming calls keep working."
+            if still_paused
+            else "Outbound calls are back on.",
+        ],
+        cta="See your credit",
+        url=f"{CONSOLE_BASE}/c/{slug}/billing",
+        reason=account_reason(business),
+    )
+
+
+def compose(
+    kind: str, *, amount_inr: str | None, reason: str | None, business: str, slug: str
+) -> Email:
+    """The email for one automatic top-up notice, in the client's words."""
+    known = display_inr(amount_inr) if amount_inr else None
+    amount = known or "the recharge amount"
+    cta = "Open billing"
+    if kind == "recharge_started":
+        subject = f"Topping up your balance: {known}" if known else "Topping up your balance"
+        heading = "Top-up in progress"
         lines = [
-            "Your bank has decided the dispute: the payment goes back to you through your bank.",
-            (
-                f"So the {display_inr(held)} we held stays removed from your calling credit. "
-                + balance
-                if held > 0
-                else "Your calling credit did not change. " + balance
-            ),
+            f"Your calling credit is below the level you set, so we are adding {amount} with "
+            "the payment method you approved.",
+            "Your bank or UPI app will send you a notice before the money is taken, as the "
+            "rules for automatic payments require. The payment usually completes within one "
+            "to two days, and your calls keep running meanwhile.",
+            "You can change or stop auto-recharge on your billing page.",
+        ]
+    elif kind == "recharge_captured":
+        subject = f"Payment received: {known}" if known else "Payment received"
+        heading = "Payment received"
+        lines = [
+            f"We added {amount} to your calling credit.",
+            "The receipt is on your billing page.",
+        ]
+    elif kind == "recharge_failed":
+        subject = "Your automatic top-up didn't go through"
+        heading = "Top-up failed"
+        lines = [
+            f"We could not collect {amount} with your approved payment method, so your balance "
+            "has not changed.",
+            "Your calls keep running while you have credit. Add credit now, or check your "
+            "payment method.",
+        ]
+        cta = "Add credit"
+    elif kind == "auto_recharge_disabled":
+        subject = heading = "Auto-recharge is off"
+        lines = [
+            reason or "Auto-recharge has been turned off.",
+            "Add credit yourself, or set up a payment method again.",
+        ]
+    elif kind == "mandate_confirmed":
+        # Approving a payment method does not turn auto-recharge on: that is a second step.
+        subject = "Automatic top-ups approved"
+        heading = "Your payment method is approved"
+        lines = [
+            "Your payment method is approved for automatic top-ups.",
+            "Turn auto-recharge on and choose your amounts on your billing page.",
         ]
     else:
+        subject = "Your automatic top-up approval has ended"
+        heading = "Automatic top-ups are off"
         lines = [
-            "Your bank has closed the dispute. The payment stands."
-            if kind == "dispute_closed"
-            else "Your bank has decided the dispute: the payment stands.",
-            (
-                f"The {display_inr(held)} we held is back in your calling credit. " + balance
-                if held > 0
-                else "Your calling credit did not change. " + balance
-            ),
+            f"{reason or 'Your automatic top-up approval has ended.'} Auto-recharge is off.",
+            "Approve a payment method again to keep your balance topped up.",
         ]
-    lines.append(
-        "Another payment is still disputed, so outbound calls stay paused until it is "
-        "resolved. Incoming calls keep working."
-        if still_paused
-        else "Outbound calls are back on."
-    )
-    lines.append(f"See your credit at {link}.")
-    return "\n\n".join(lines)
-
-
-def compose(kind: str, *, amount_inr: str | None, reason: str | None, slug: str) -> str:
-    """The email body for one notice, in the client's words."""
-    link = f"{CONSOLE_BASE}/c/{slug}/billing"
-    amount = display_inr(amount_inr) if amount_inr else "the recharge amount"
-    if kind == "recharge_started":
-        return (
-            f"Your calling credit is below the level you set, so we are adding {amount} "
-            "using the payment method you approved.\n\n"
-            "Your bank or UPI app will send you a notice before the money is taken, as the "
-            "rules for automatic payments require, and the payment usually completes within "
-            "one to two days. Your calls keep running meanwhile.\n\n"
-            f"To change or stop auto-recharge, go to {link}."
-        )
-    if kind == "recharge_captured":
-        return f"{amount} has been added to your calling credit. The receipt is at {link}."
-    if kind == "recharge_failed":
-        return (
-            f"We could not collect {amount} with your approved payment method, so your "
-            "balance has not changed. Your calls keep running while you have credit.\n\n"
-            f"You can add credit now, or check your payment method, at {link}."
-        )
-    if kind == "auto_recharge_disabled":
-        return (
-            f"{reason or 'Auto-recharge has been turned off.'}\n\n"
-            f"Add credit yourself, or set up a payment method again, at {link}."
-        )
-    if kind == "mandate_confirmed":
-        return (
-            "Your payment method is approved for automatic top-ups. Turn auto-recharge on "
-            f"and choose your amounts at {link}."
-        )
-    return (
-        f"{reason or 'Your automatic top-up approval has ended.'} Auto-recharge is off.\n\n"
-        f"You can approve a payment method again at {link}."
+    return product_email(
+        subject=subject,
+        preheader=lines[0],
+        heading=heading,
+        lines=lines,
+        facts=[("Amount", known)] if known else [],
+        cta=cta,
+        url=f"{CONSOLE_BASE}/c/{slug}/billing",
+        reason=billing_reason(business),
     )
 
 
 async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     kind = str(payload["kind"])
-    if kind not in _SUBJECTS:
+    if kind not in _TOP_UP_KINDS | _OWNER_KINDS:
         log.warning("payment_notice_unknown_kind", extra={"kind": kind})
         return "unknown_kind"
     if kind in _OWNER_KINDS:
@@ -253,30 +289,30 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
-                text("SELECT billing_email, slug FROM organizations WHERE id = :tid"),
+                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
     if row is None:
         return "tenant_missing"
-    billing_email, slug = row
+    billing_email, slug, business = row
     if not billing_email:
         alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
         return "no_billing_email"
-    body = compose(
+    message = compose(
         kind,
         amount_inr=payload.get("amount_inr"),
         reason=payload.get("reason"),
+        business=str(business),
         slug=str(slug),
-    )
-    subject = _SUBJECTS[kind]
-    message = from_text(
-        subject=subject, preheader=subject, heading=subject, text=body, cta="Open billing"
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(
         lambda: transport.send(
-            to=str(billing_email), subject=subject, body=message.text, html=message.html
+            to=str(billing_email),
+            subject=message.subject,
+            body=message.text,
+            html=message.html,
         )
     )
     if not delivered:
@@ -294,12 +330,12 @@ async def _send_dispute_notice(
     only when no address accepted the message: retrying a partial send would mail the
     addresses that already have it a second time."""
     async with tenant_session(tenant_id) as session:
-        slug = (
+        org = (
             await session.execute(
-                text("SELECT slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text("SELECT slug, name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
             )
-        ).scalar()
-        if slug is None:
+        ).first()
+        if org is None:
             return "tenant_missing"
         recipients = await account_recipients(session, tenant_id=tenant_id)
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
@@ -307,23 +343,24 @@ async def _send_dispute_notice(
     if not recipients:
         alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
         return "no_billing_email"
-    subject = _SUBJECTS[kind]
-    body = compose_dispute(
+    message = compose_dispute(
         kind,
         amount_inr=payload.get("amount_inr"),
         balance_inr=str(to_paise(balance)),
         still_paused=still_paused,
-        slug=str(slug),
-    )
-    message = from_text(
-        subject=subject, preheader=subject, heading=subject, text=body, cta="See your credit"
+        business=str(org[1]),
+        slug=str(org[0]),
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = 0
     for address in recipients:
         delivered += bool(
             await asyncio.to_thread(
-                transport.send, to=address, subject=subject, body=message.text, html=message.html
+                transport.send,
+                to=address,
+                subject=message.subject,
+                body=message.text,
+                html=message.html,
             )
         )
     if not delivered:

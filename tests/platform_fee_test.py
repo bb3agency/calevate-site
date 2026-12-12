@@ -47,6 +47,7 @@ from apps.api.billing.platform_fee import (
 )
 from apps.api.compliance.service import check_dispatch
 from apps.api.core.errors import install_error_handlers
+from apps.api.core.owner_text import month_words
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -302,7 +303,7 @@ async def test_the_job_raises_one_fee_per_month_and_claims_its_notice(
     assert len(charges) == 1, "one fee per client per month, however many ticks run"
     assert charges[0].amount_inr == FEE
     assert charges[0].issued_notice_sent_at is not None
-    assert "Your monthly platform fee is due" in sent
+    assert f"Your platform fee for {month_words(charges[0].period)} is due" in sent
 
 
 async def test_the_job_raises_nothing_while_the_switch_is_off(
@@ -334,7 +335,12 @@ async def test_the_notice_ladder_and_its_copy() -> None:
     assert notice_due(charge, now=charge.grace_ends_at - timedelta(hours=1)) == "reminder"
     assert notice_due(charge, now=charge.grace_ends_at) == "paused"
     for notice in ("issued", "reminder", "paused"):
-        body = compose(notice, charge=charge, slug="fee-clinic")  # type: ignore[arg-type]
+        body = compose(
+            notice,  # type: ignore[arg-type]
+            charge=charge,
+            business="Fee Clinic",
+            slug="fee-clinic",
+        ).text
         assert "Incoming calls keep being answered" in body
         assert "₹1,999" in body
 
@@ -724,6 +730,6 @@ async def test_a_gift_this_month_still_tells_the_client_about_last_months_pausin
 
     outcome = await settle_tenant(tenant_id, amount_inr=FEE, now=now)
     assert outcome == "noticed"
-    assert sent == ["Outgoing calls are paused: your platform fee is unpaid"]
+    assert sent == ["Outgoing calls paused: platform fee unpaid"]
     async with tenant_session(tenant_id) as session:
         assert len(await list_charges(session, tenant_id=tenant_id)) == 1, "none raised now"

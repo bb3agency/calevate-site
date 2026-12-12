@@ -35,12 +35,13 @@ from apps.api.billing.display import display_inr
 from apps.api.billing.service import get_balance, to_paise
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
+from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.rbac import SUPERADMIN_ROLE
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.workers.email_render import from_text
+from apps.workers.email_render import OPERATOR_REASON, Email, billing_reason, product_email
 
 log = get_logger(__name__)
 
@@ -74,29 +75,38 @@ def notice_text(*, kind: str, amount: Decimal | None) -> str:
 
 
 def client_email(
-    *, kind: str, amount: Decimal | None, balance: Decimal, business: str
-) -> tuple[str, str]:
-    """(subject, body) for the owner."""
+    *, kind: str, amount: Decimal | None, balance: Decimal, business: str, slug: str
+) -> Email:
+    """The owner's email."""
+    facts = [("Amount", _inr(amount)), ("Balance now", _inr(balance))] if amount is not None else []
     if kind == "grant":
         assert amount is not None
-        return (
-            f"{_inr(amount)} of credit added to your {PRODUCT} account",
-            f"We added {_inr(amount)} of calling credit to {business}'s {PRODUCT} account. "
-            "It is a gift: no payment was taken and nothing is owed.\n\n"
-            f"Your balance is now {_inr(balance)}. It pays for calls like any other "
-            "credit.",
-        )
-    gift = (
-        f"\n\nWe also added {_inr(amount)} of calling credit, on us. Your balance is now "
-        f"{_inr(balance)}."
-        if amount is not None
-        else ""
-    )
-    return (
-        f"Your {PRODUCT} account is now a paid account",
-        f"{business}'s {PRODUCT} account is now a paid account. No payment was taken.\n\n"
-        "Your trial limits are lifted: you can verify your business, get your own phone "
-        "number, answer calls and run campaigns." + gift,
+        subject = f"{_inr(amount)} of credit added to your account"
+        heading = "Credit added"
+        lines = [
+            f"We added {_inr(amount)} of calling credit to {business}. It is a gift: no payment "
+            "was taken and nothing is owed.",
+            "It pays for calls like any other credit.",
+        ]
+    else:
+        subject = f"Your {PRODUCT} account is now a paid account"
+        heading = "You are on a paid account"
+        lines = [
+            f"{business} is now on a paid account. No payment was taken.",
+            "Your trial limits are lifted: you can verify your business, get your own phone "
+            "number, answer calls and run campaigns.",
+        ]
+        if amount is not None:
+            lines.append(f"We also added {_inr(amount)} of calling credit, on us.")
+    return product_email(
+        subject=subject,
+        preheader=lines[0],
+        heading=heading,
+        lines=lines,
+        facts=facts,
+        cta="Open your dashboard",
+        url=f"{CONSOLE_BASE}/c/{slug}",
+        reason=billing_reason(business),
     )
 
 
@@ -108,28 +118,32 @@ def superadmin_email(
     slug: str,
     actor: str,
     reason: str,
-) -> tuple[str, str]:
+) -> Email:
     if kind == "grant" and amount is not None:
         what = f"{_inr_exact(amount)} of credit granted"
     else:
         what = "made a paid account" + (f" with {_inr_exact(amount)} of credit" if amount else "")
-    return (
-        f"{PRODUCT}: {business} {what}",
-        f"{business} (/{slug}): {what}, with no payment, by {actor}.\n\n"
-        f"Reason given: {reason}\n\n"
-        "Every grant and complimentary conversion is sent to every super admin. If you did "
-        "not expect this one, check the client's credits page and the audit log now.",
+    return product_email(
+        subject=f"{PRODUCT}: {business} {what}",
+        preheader=f"By {actor}, with no payment.",
+        heading=f"{business}: {what}",
+        lines=[f"{business} (/{slug}): {what}, with no payment, by {actor}."],
+        facts=[("Reason given", reason)],
+        note=(
+            "Every grant and complimentary conversion is sent to every super admin. If you did "
+            "not expect this one, check the client's credits page and the audit log now."
+        ),
+        reason=OPERATOR_REASON,
     )
 
 
-async def _send(
-    address: str, subject: str, body: str, *, cta: str | None, purpose: EmailPurpose
-) -> bool:
-    message = from_text(subject=subject, preheader=subject, heading=subject, text=body, cta=cta)
+async def _send(address: str, message: Email, *, purpose: EmailPurpose) -> bool:
     transport = get_transport(purpose)
     # Off the event loop: the SMTP transport is synchronous (`wallet_alerts`' reason).
     return await asyncio.to_thread(
-        lambda: transport.send(to=address, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(
+            to=address, subject=message.subject, body=message.text, html=message.html
+        )
     )
 
 
@@ -248,11 +262,11 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     # delivered and ends instead.
     last_try = attempt >= WORKER_MAX_TRIES
     undelivered: list[str] = []
-    subject, body = superadmin_email(
+    message = superadmin_email(
         kind=kind, amount=amount, business=business, slug=slug, actor=actor, reason=reason
     )
     for address in supers:
-        if not await _send(address, subject, body, cta=None, purpose=EmailPurpose.OPERATOR):
+        if not await _send(address, message, purpose=EmailPurpose.OPERATOR):
             if not last_try:
                 _retry(attempt, tenant_id=tenant_id, leg="superadmin")
             undelivered.append("superadmin")
@@ -261,14 +275,10 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         alert("WORKER_DELIVERY", "comp_notice_no_superadmin_email", tenant_id=str(tenant_id))
 
     if billing_email:
-        subject, body = client_email(kind=kind, amount=amount, balance=balance, business=business)
-        if not await _send(
-            str(billing_email),
-            subject,
-            body,
-            cta="Open your dashboard",
-            purpose=EmailPurpose.BILLING,
-        ):
+        message = client_email(
+            kind=kind, amount=amount, balance=balance, business=business, slug=slug
+        )
+        if not await _send(str(billing_email), message, purpose=EmailPurpose.BILLING):
             if not last_try:
                 _retry(attempt, tenant_id=tenant_id, leg="client")
             undelivered.append("client")

@@ -57,7 +57,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
@@ -79,13 +79,16 @@ from apps.api.campaigns.service import (
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
+from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.loadshed import LoadShedMode, get_platform_status, set_platform_status
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_day, ist_moment
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import engine_for, get_engine
+from apps.api.healer.notices import STATUS_PAGE_URL
 from apps.api.ops.maintenance import (
     InFlight,
     MaintenanceWindow,
@@ -100,7 +103,7 @@ from apps.api.ops.maintenance import (
     record_probe,
 )
 from apps.api.reliability.service import enqueue_outbox
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget
 
 log = get_logger(__name__)
@@ -131,12 +134,7 @@ NOTIFY_JOB = "notify_maintenance"
 #: The three notices a client gets, plus the amendment. `advance` goes out
 #: `ADVANCE_NOTICE` before the window; `active` when the portal actually closes; `ended`
 #: when it opens again; `amended` whenever an announced window's client-visible facts move.
-NOTICE_SUBJECTS: dict[str, str] = {
-    "advance": f"Planned {PRODUCT} maintenance",
-    "amended": f"Change to the planned {PRODUCT} maintenance",
-    "active": f"{PRODUCT} is in maintenance now",
-    "ended": f"{PRODUCT} maintenance is finished",
-}
+NOTICE_KINDS: Final = frozenset({"advance", "amended", "active", "ended"})
 
 #: Non-terminal call statuses — the complement of `whyb_shared.events.
 #: TERMINAL_STATUSES`, spelled as SQL. Not derived from that frozenset at runtime because
@@ -892,45 +890,70 @@ def _alert_engine_outcome(
         )
 
 
-def _compose(*, kind: str, business: str, reason: str, starts_at: str, ends_at: str) -> str:
+def _compose(
+    *, kind: str, business: str, slug: str, reason: str, starts_at: datetime, ends_at: datetime
+) -> Email:
     """The client's email, in their terms.
 
     THE THREE FACTS A CLIENT CAN ACT ON, in every kind: when, why, and what keeps working.
     The last is the one an outage notice usually omits and the one that decides whether
-    somebody rings us in a panic — a client whose whole business is a phone number that
+    somebody rings us in a panic: a client whose whole business is a phone number that
     gets answered needs to know that during the window the number still gets answered,
     with a message, and that nothing they have is being deleted.
 
     The operator's `reason` is quoted verbatim. It is free text a person typed, so it never
-    reaches a log line (hard rule 6) — and it is the answer to the only question this email
+    reaches a log line (hard rule 6), and it is the answer to the only question this email
     raises.
     """
-    header = {
-        "advance": f"{PRODUCT} will be unavailable from {starts_at} to {ends_at}.",
-        "amended": f"The planned {PRODUCT} maintenance has changed: it now runs from "
-        f"{starts_at} to {ends_at}.",
-        "active": f"{PRODUCT} is in planned maintenance now, until about {ends_at}.",
-        "ended": f"The planned {PRODUCT} maintenance is finished and everything is back.",
-    }[kind]
+    starts, ends = ist_moment(starts_at), ist_moment(ends_at)
     if kind == "ended":
-        return (
-            f"{header}\n\n"
-            f"Your dashboard for {business} is available again, and any campaign that was "
-            "running when the window opened has been resumed from exactly where it "
-            "stopped — no contact was skipped and none was called twice.\n\n"
-            "Thank you for your patience."
+        return product_email(
+            subject="Maintenance is finished",
+            preheader=f"{PRODUCT} is available again.",
+            heading="Everything is back",
+            lines=[
+                f"The planned maintenance is finished. Your dashboard for {business} is "
+                "available again.",
+                "Any campaign that was running has resumed from exactly where it stopped. No "
+                "contact was skipped and none was called twice.",
+            ],
+            cta="Open your dashboard",
+            url=f"{CONSOLE_BASE}/c/{slug}",
+            reason=account_reason(business),
         )
-    return (
-        f"{header}\n\n"
-        f"Why: {reason}\n\n"
-        f"What this means for {business}:\n"
-        "- Your dashboard, reports and settings will not be reachable during the window.\n"
-        "- Your phone numbers keep ringing. Callers are answered and told we are briefly "
-        "closed and when to call back, rather than getting a failed call.\n"
-        "- Outbound campaigns pause when the window opens and resume by themselves "
-        "afterwards, from exactly where they stopped.\n"
-        "- Nothing is deleted. Your calls, recordings, leads and settings are untouched.\n\n"
-        "There is nothing you need to do."
+    subject, heading, first = {
+        "advance": (
+            f"Planned maintenance on {ist_day(starts_at)}",
+            "Planned maintenance",
+            f"{PRODUCT} will be unavailable from {starts} to {ends}.",
+        ),
+        "amended": (
+            f"Planned maintenance has changed: {ist_day(starts_at)}",
+            "Planned maintenance has changed",
+            f"It now runs from {starts} to {ends}.",
+        ),
+        "active": (
+            "Maintenance has started",
+            "Maintenance has started",
+            f"{PRODUCT} is in planned maintenance until about {ends}.",
+        ),
+    }[kind]
+    return product_email(
+        subject=subject,
+        preheader=first,
+        heading=heading,
+        lines=[
+            first,
+            "Your phone numbers keep ringing. Callers are answered and told we are briefly "
+            "closed and when to call back. Outgoing campaigns pause, and resume by themselves "
+            "from exactly where they stopped.",
+            "Your dashboard, reports and settings are not reachable during the window. Nothing "
+            "is deleted, and there is nothing you need to do.",
+        ],
+        facts=[("Why", reason)] if reason else [],
+        cta="See live status",
+        url=STATUS_PAGE_URL,
+        reason=account_reason(business),
     )
 
 
@@ -950,7 +973,7 @@ async def notify_maintenance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     tenant_id = UUID(str(payload["tenant_id"]))
     kind = str(payload["kind"])
     attempt = job_try(ctx)
-    if kind not in NOTICE_SUBJECTS:
+    if kind not in NOTICE_KINDS:
         alert(
             "WORKER_TERMINAL",
             "maintenance_notice_unknown_kind",
@@ -961,7 +984,7 @@ async def notify_maintenance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
-                text("SELECT o.name, o.billing_email FROM organizations o WHERE o.id = :tid"),
+                text("SELECT o.name, o.slug FROM organizations o WHERE o.id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
@@ -981,17 +1004,13 @@ async def notify_maintenance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         )
         return "no_channel"
 
-    email = from_text(
-        subject=NOTICE_SUBJECTS[kind],
-        preheader=NOTICE_SUBJECTS[kind],
-        heading=NOTICE_SUBJECTS[kind],
-        text=_compose(
-            kind=kind,
-            business=str(row[0]),
-            reason=str(payload.get("reason") or ""),
-            starts_at=_ist(datetime.fromisoformat(str(payload["starts_at"]))),
-            ends_at=_ist(datetime.fromisoformat(str(payload["ends_at"]))),
-        ),
+    email = _compose(
+        kind=kind,
+        business=str(row[0]),
+        slug=str(row[1]),
+        reason=str(payload.get("reason") or ""),
+        starts_at=datetime.fromisoformat(str(payload["starts_at"])),
+        ends_at=datetime.fromisoformat(str(payload["ends_at"])),
     )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     # `to_thread` for the reason `notifications._send_email` documents: the SMTP transport
@@ -1057,7 +1076,7 @@ async def _recipients(session: AsyncSession, *, tenant_id: UUID) -> list[str]:
 
 
 __all__ = [
-    "NOTICE_SUBJECTS",
+    "NOTICE_KINDS",
     "NOTIFY_JOB",
     "TICK_SECONDS",
     "EngineScriptOutcome",

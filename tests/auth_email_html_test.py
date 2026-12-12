@@ -11,9 +11,9 @@ tests below pin the parts that are correctness rather than taste:
    between them is a person clicking one thing and reading another.
 3. **Nothing is injected.** A token reaches the markup through `escape()`. Tokens are
    URL-safe today, which is exactly why nobody would notice the day one is not.
-4. **No remote fetch.** An email that loads anything from a URL leaks the open to whoever
-   hosts it, and every mail client blocks it anyway — so a tracking pixel or a webfont
-   link is a defect twice over.
+4. **One remote fetch, our own logo.** Anything else loaded from a URL leaks the open to
+   whoever hosts it, so a tracking pixel or a webfont link is a defect. The logo's address
+   is the same for every reader, so loading it says nothing about who opened the mail.
 """
 
 from __future__ import annotations
@@ -24,7 +24,12 @@ import pytest
 from apps.api.core import brand, console_links
 from apps.workers import email_render
 
-LINK_KINDS = ("admin_bootstrap", "password_reset", "invite_password")
+LINK_KINDS = (
+    "admin_bootstrap",
+    "password_reset",
+    "invite_password",
+    "signup_existing_account",
+)
 CODE_KINDS = ("otp_login_challenge", "otp_step_up", "otp_email_verify", "otp_signup")
 
 
@@ -95,12 +100,13 @@ def test_a_hostile_secret_cannot_break_out_of_the_markup(kind: str) -> None:
 
 
 @pytest.mark.parametrize("kind", LINK_KINDS + CODE_KINDS)
-def test_no_email_fetches_anything_from_the_network(kind: str) -> None:
-    """No tracking pixel, no webfont, no remote CSS. Every client blocks them by default,
-    and the ones that do not turn "did they open it" into data we did not ask for."""
+def test_the_logo_is_the_only_thing_an_email_fetches(kind: str) -> None:
+    """No tracking pixel, no webfont, no remote CSS: the logo alone, at one address for every
+    reader."""
     message = email_render.render(kind, _realm_for(kind), "tok_abc123")
-    assert message.html is not None
-    for tag in ("<img", "<link", "<script", "@import", "url("):
+    assert re.findall(r'<img src="([^"]+)"', message.html) == [brand.LOGO_URL]
+    assert message.html.lower().count("<img") == 1
+    for tag in ("<link", "<script", "@import", "url("):
         assert tag not in message.html.lower(), f"the mail reaches the network via {tag!r}"
 
 
@@ -136,95 +142,33 @@ def test_the_button_uses_the_brand_button_green_and_not_the_resting_one() -> Non
     assert brand.BRAND_STRONG in html
 
 
-# --- the two client-facing worker mails, which are WRAPPED and not recomposed -------
-#
-# `notifications._send_email` and `kb_aggregation._send` now pass an HTML alternative too.
-# Both take the route `from_text` exists for: the plain text is the guarded artefact —
-# `redact()` runs through the hot-lead body, `assert_text_carries_no_call_content` runs
-# over the finished digest — and the HTML is that exact string, escaped and framed. The
-# property below is what makes that safe to say: nothing appears in the markup that is not
-# in the text.
+# --- an invitation names the business and who sent it --------------------------------
 
 
-def _sample_alert() -> str:
-    return (
-        "A lead was marked hot by your AI receptionist.\n\n"
-        "Name: Ravi\nPhone: +91 98••• ••210\n\n"
-        "Open the lead to see the full number and call back:\n\n"
-        "https://app.whybvoice.com/c/sunrise-dental/leads/0192f0aa"
+def test_an_invitation_names_the_business_and_the_teammate() -> None:
+    message = email_render.render(
+        "invite_password", "client", "tok", business="Acme Homes", inviter="Ravi Kumar"
     )
+    assert message.subject == f"Ravi Kumar invited you to Acme Homes on {brand.PRODUCT}"
+    assert f"Join Acme Homes on {brand.PRODUCT}" in message.text
+    assert "expires in 72 hours" in message.text
 
 
-def _visible_words(html: str) -> set[str]:
-    """Words a reader sees, with tags stripped and entities folded back."""
-    text = re.sub(r"<[^>]+>", " ", html)
-    for entity, plain in (("&mdash;", "-"), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">")):
-        text = text.replace(entity, plain)
-    return {word for word in text.split() if word}
+def test_an_invitation_from_our_own_console_names_the_business_alone() -> None:
+    message = email_render.render("invite_password", "client", "tok", business="Acme Homes")
+    assert message.subject == f"You have been invited to Acme Homes on {brand.PRODUCT}"
+    assert "None" not in message.text
 
 
-def test_the_wrapper_adds_no_content_of_its_own() -> None:
-    """THE PROPERTY THE CONTENT GUARDS DEPEND ON. `redact()` and
-    `assert_text_carries_no_call_content` inspect the TEXT; if the HTML could contain a
-    value the text does not, they would be checking the wrong artefact.
-
-    The frame's own words are DERIVED, by rendering the same wrapper around a message with
-    no content, rather than typed out here — a hand-written allowlist of chrome is a list
-    that goes stale the first time the footer changes, and it goes stale by getting
-    LOOSER, which is the direction that stops catching anything.
-    """
-    # The probe carries a URL because the "Or paste this into your browser" line only
-    # exists when there is a link — chrome derived from a linkless render would miss it and
-    # report the frame's own words as an injection.
-    probe = "zzcontrolzz\n\nhttps://zzprobezz.invalid/zz"
-    chrome = _visible_words(
-        email_render.from_text(subject="s", preheader="p", heading="h", text=probe).html or ""
-    ) - _visible_words(probe)
-    message = email_render.from_text(
-        subject="s", preheader="p", heading="A lead is waiting for you", text=_sample_alert()
+def test_a_name_somebody_typed_stays_one_short_line() -> None:
+    """Both names are typed by people we have not checked, into a mail to an address they
+    chose."""
+    message = email_render.render(
+        "invite_password", "client", "tok", business="<b>Acme</b>\r\nBcc: x", inviter="R" * 500
     )
-    assert message.html is not None
-    introduced = _visible_words(message.html) - chrome - _visible_words(_sample_alert())
-    introduced -= {"A", "lead", "is", "waiting", "for", "you"}  # the heading, passed in
-    assert not introduced, (
-        f"the wrapper put {sorted(introduced)} in front of a reader, and none of it came "
-        "from the text that redaction and the content guard actually inspected"
-    )
-
-
-def test_a_bare_url_paragraph_becomes_the_button() -> None:
-    """The hot-lead alert has a two-minute SLO and its reader is on a phone. A 60-character
-    console URL as bare text is not something anybody taps in that window."""
-    message = email_render.from_text(
-        subject="s",
-        preheader="p",
-        heading="A lead is waiting for you",
-        text=_sample_alert(),
-        cta="Open the lead",
-    )
-    assert message.html is not None
-    assert "Open the lead</a>" in message.html
-    assert 'href="https://app.whybvoice.com/c/sunrise-dental/leads/0192f0aa"' in message.html
-    # And still readable, for the person who does not tap a green button from an email.
-    assert message.html.count("https://app.whybvoice.com/c/sunrise-dental/leads/0192f0aa") >= 2
-
-
-def test_the_text_part_is_returned_byte_identical() -> None:
-    """`from_text` must not reflow, trim or re-wrap. The text is what the content guards
-    approved and what `tests/hot_lead_channels_test` asserts on."""
-    text = _sample_alert()
-    assert email_render.from_text(subject="s", preheader="p", heading="h", text=text).text == text
-
-
-def test_a_value_that_looks_like_markup_is_escaped_in_the_wrapper_too() -> None:
-    """A caller name is client data. It reaches the text through redaction, not through
-    an HTML sanitiser, so the escaping has to happen here."""
-    message = email_render.from_text(
-        subject="s", preheader="p", heading="h", text="Name: <img src=x onerror=alert(1)>"
-    )
-    assert message.html is not None
-    assert "<img" not in message.html
-    assert "&lt;img" in message.html
+    assert "\n" not in message.subject and "\r" not in message.subject
+    assert len(message.subject) < 200
+    assert "<b>" not in message.html
 
 
 # --- the code mails ------------------------------------------------------------------
@@ -258,7 +202,7 @@ def test_the_code_mail_text_and_html_say_the_same_thing(kind: str) -> None:
     seen = _seen(message.html)
     for line in message.text.splitlines():
         line = line.strip()
-        if line and line != "— WHYB Voice":
+        if line and line != f"— {brand.PRODUCT}":
             assert line in seen, f"only in the text part: {line!r}"
 
 
@@ -291,3 +235,18 @@ def test_client_facing_auth_mail_names_no_vendor(kind: str) -> None:
     blob = f"{message.subject}\n{message.text}\n{message.html}".lower()
     for vendor in ("bolna", "plivo", "cartesia", "resend", "razorpay", "sarvam", "gemini", "azure"):
         assert vendor not in blob, vendor
+
+
+@pytest.mark.parametrize("name", ["Win at evil.com now", "http://x/y", "pay@evil", "www.evil.in"])
+def test_an_invitation_never_prints_a_name_that_reads_as_a_link(name: str) -> None:
+    """FAILS IF: somebody can put their own link into an invitation we sign."""
+    for names in ({"business": name, "inviter": "Asha"}, {"business": "Acme", "inviter": name}):
+        message = render("invite_password", "client", "tok", **names)
+        assert name not in message.text + message.html + message.subject
+
+
+def test_an_invitation_names_an_ordinary_business_and_person() -> None:
+    message = render(
+        "invite_password", "client", "tok", business="Dr. Rao Clinic", inviter="Asha R."
+    )
+    assert message.subject == "Asha R. invited you to Dr. Rao Clinic on WHYB Voice"

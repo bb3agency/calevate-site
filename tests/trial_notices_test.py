@@ -284,7 +284,7 @@ async def test_an_account_that_has_not_paid_is_told_its_trial_is_test_calls(
     await notify_trial_started({}, {"tenant_id": str(tenant_id), "trial_id": trial_id})
     started = mailbox.sent[0]["body"]
     assert "or until you have used your 30 free minutes of test calls" in started
-    assert "place test calls from your dashboard" in started
+    assert "Place test calls from your dashboard" in started
     assert "once you add credit and verify your business" in started
     assert "answering calls" not in started and "stop answering" not in started
     _assert_no_money(started)
@@ -323,7 +323,9 @@ def test_an_unpaid_invoiced_account_is_not_told_to_add_credit() -> None:
         started_by=None,
         free_minutes=None,
     )
-    body = trial_notices.compose_started(trial=trial, prepaid=False, slug="s", restricted=True)
+    body = trial_notices.compose_started(
+        trial=trial, prepaid=False, business="Acme", slug="s", restricted=True
+    ).text
     assert "once your account is set up for billing" in body
     assert "add credit" not in body.lower()
     assert "whichever comes first" not in body
@@ -478,10 +480,10 @@ def test_a_paid_account_is_told_its_calls_carry_on() -> None:
         free_minutes=30,
     )
     prepaid = trial_notices.compose_minutes_used(
-        trial=trial, prepaid=True, slug="s", restricted=False
-    )
+        trial=trial, prepaid=True, business="Acme", slug="s", restricted=False
+    ).text
     invoiced = trial_notices.compose_minutes_used(
-        trial=trial, prepaid=False, slug="s", restricted=False
-    )
+        trial=trial, prepaid=False, business="Acme", slug="s", restricted=False
+    ).text
     assert "paid from your calling credit" in prepaid
     assert "billed on your monthly invoice as usual" in invoiced

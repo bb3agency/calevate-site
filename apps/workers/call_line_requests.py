@@ -34,7 +34,7 @@ from apps.api.tenancy.call_line_requests import (
     requester_name,
     wanted_phrase,
 )
-from apps.workers.email_render import from_text
+from apps.workers.email_render import OPERATOR_REASON, Email, product_email
 
 log = get_logger(__name__)
 
@@ -46,28 +46,37 @@ RETRY_BACKOFF_S: Final[tuple[float, ...]] = (60.0, 300.0)
 
 def operator_email(
     *, business: str, slug: str, request: LineRequest, asked_by: str | None, tenant_id: UUID
-) -> tuple[str, str]:
-    """(subject, body). The link on its own paragraph is rendered as the button."""
+) -> Email:
     wanted = wanted_phrase(request)
     lines = request.lines_at_request
-    subject = f"{PRODUCT}: {business} asks for more calls at once ({lines} → {wanted})"
-    body = (
-        f"{business} (/{slug}) has {lines} {'call' if lines == 1 else 'calls'} at once and "
-        f"asks for {wanted}."
-        + (f" Asked by {asked_by}." if asked_by else "")
-        + (f"\n\nTheir note: {request.note}" if request.note else "")
-        + f"\n\nRaise {business}'s call lines, or decline with a reason they will read:"
-        + f"\n\n{admin_call_lines_link(tenant_id)}"
+    facts = [("Calls now", str(lines)), ("Asked for", wanted)]
+    if asked_by:
+        facts.append(("Asked by", asked_by))
+    if request.note:
+        facts.append(("Their note", request.note))
+    return product_email(
+        subject=f"{PRODUCT}: {business} asks for more calls at once ({lines} → {wanted})",
+        preheader=f"From {lines} to {wanted}.",
+        heading=f"{business} asks for more calls at once",
+        lines=[
+            f"{business} (/{slug}) has {lines} {'call' if lines == 1 else 'calls'} at once and "
+            f"asks for {wanted}.",
+            f"Raise {business}'s call lines, or decline with a reason they will read.",
+        ],
+        facts=facts,
+        cta="Answer the request",
+        url=admin_call_lines_link(tenant_id),
+        reason=OPERATOR_REASON,
     )
-    return subject, body
 
 
-async def _send(address: str, subject: str, body: str) -> bool:
-    message = from_text(subject=subject, preheader=subject, heading=subject, text=body)
+async def _send(address: str, message: Email) -> bool:
     transport = get_transport(EmailPurpose.OPERATOR)
     # Off the event loop: the SMTP transport is synchronous.
     return await asyncio.to_thread(
-        lambda: transport.send(to=address, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(
+            to=address, subject=message.subject, body=message.text, html=message.html
+        )
     )
 
 
@@ -116,7 +125,7 @@ async def notify_call_lines_request(ctx: dict[str, Any], payload: dict[str, Any]
     if not operators:
         alert("WORKER_DELIVERY", "call_lines_request_no_operator_email", tenant_id=str(tenant_id))
         return "no_operator"
-    subject, body = operator_email(
+    message = operator_email(
         business=str(org[0]),
         slug=str(org[1]),
         request=request,
@@ -124,7 +133,7 @@ async def notify_call_lines_request(ctx: dict[str, Any], payload: dict[str, Any]
         tenant_id=tenant_id,
     )
     for address in operators:
-        if not await _send(address, subject, body):
+        if not await _send(address, message):
             _retry(attempt, tenant_id=tenant_id)
     log.info(
         "call_lines_request_notice_sent",

@@ -700,10 +700,14 @@ async def _promised_notices(tenant_id: uuid.UUID, lot_id: uuid.UUID) -> int:
 def test_the_lapse_email_states_the_amount_the_way_the_client_screens_do() -> None:
     from apps.workers.credit_expiry import compose_lapse_notice
 
-    body = compose_lapse_notice(
-        remaining=Decimal("123456.5000"), expires_at=datetime(2027, 1, 5, tzinfo=UTC), slug="s"
+    email = compose_lapse_notice(
+        remaining=Decimal("123456.5000"),
+        expires_at=datetime(2027, 1, 5, tzinfo=UTC),
+        business="Acme",
+        slug="s",
     )
-    assert body.startswith("₹1,23,456.5 of your calling credit")
+    assert "\n\n₹1,23,456.5 of your calling credit" in email.text
+    assert email.subject == "Some of your credit lapses on 5 Jan 2027", "the date, no amount"
 
 
 async def test_a_lot_lapsing_within_thirty_days_is_warned_once_by_email(

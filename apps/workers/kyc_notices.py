@@ -32,7 +32,7 @@ from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 
 log = get_logger(__name__)
 
@@ -47,25 +47,35 @@ OVERDUE_MINUTES: Final = frozenset({9, 39})
 
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
-#: The decision -> (the status the record must still hold, subject).
-_DECISIONS: Final = {
-    "approve": ("verified", "Your business is verified"),
-    "reject": ("rejected", "We could not verify your business"),
-}
+#: The decision -> the status the record must still hold when the email is sent.
+_DECISIONS: Final = {"approve": "verified", "reject": "rejected"}
 
 
-def compose_decision(decision: str, *, reason: str | None, slug: str) -> str:
-    """The email body. Client-facing: short lines, no provider, no internal words."""
-    link = f"{CONSOLE_BASE}/c/{slug}/verify-business"
+def compose_decision(decision: str, *, reason: str | None, business: str, slug: str) -> Email:
+    """Client-facing: short lines, no provider, no internal words."""
+    url = f"{CONSOLE_BASE}/c/{slug}/verify-business"
     if decision == "approve":
-        return (
-            f"We checked your documents. Your business is verified.\n\nSee what is next:\n\n{link}"
+        return product_email(
+            subject="Your business is verified",
+            preheader="We checked your documents.",
+            heading="Your business is verified",
+            lines=["We checked your documents. Your business is verified."],
+            cta="See what is next",
+            url=url,
+            reason=account_reason(business),
         )
-    return (
-        "We checked your documents and could not verify your business yet.\n\n"
-        f"What we found: {reason or 'something in your documents did not match.'}\n\n"
-        "Fix it and send it again:\n\n"
-        f"{link}"
+    return product_email(
+        subject="We could not verify your business",
+        preheader="Here is what we found, and how to fix it.",
+        heading="We could not verify your business",
+        lines=[
+            "We checked your documents and could not verify your business yet.",
+            "Fix it and send it again.",
+        ],
+        facts=[("What we found", reason or "something in your documents did not match.")],
+        cta="Fix and send again",
+        url=url,
+        reason=account_reason(business),
     )
 
 
@@ -75,14 +85,14 @@ async def notify_kyc_decision(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     if decision not in _DECISIONS:
         log.warning("kyc_decision_notice_unknown", extra={"decision": decision})
         return "unknown_decision"
-    expected, subject = _DECISIONS[decision]
+    expected = _DECISIONS[decision]
     async with tenant_session(tenant_id) as session:
-        slug = (
+        org = (
             await session.execute(
-                text("SELECT slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text("SELECT slug, name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
             )
-        ).scalar()
-        if slug is None:
+        ).first()
+        if org is None:
             return "tenant_missing"
         record = await read_kyc(session, tenant_id=tenant_id)
         if record.status != expected:
@@ -91,20 +101,19 @@ async def notify_kyc_decision(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     if not recipients:
         alert("WORKER_DELIVERY", "kyc_decision_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
-    body = compose_decision(decision, reason=record.rejection_reason, slug=str(slug))
-    message = from_text(
-        subject=subject,
-        preheader=subject,
-        heading=subject,
-        text=body,
-        cta="Open Verify your business" if decision == "approve" else "Fix and send again",
+    message = compose_decision(
+        decision, reason=record.rejection_reason, business=str(org[1]), slug=str(org[0])
     )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:
         delivered += bool(
             await asyncio.to_thread(
-                transport.send, to=address, subject=subject, body=message.text, html=message.html
+                transport.send,
+                to=address,
+                subject=message.subject,
+                body=message.text,
+                html=message.html,
             )
         )
     # Retried only when nobody got it: a retry after a partial send mails the addresses

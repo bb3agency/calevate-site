@@ -54,6 +54,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.compliance.tenant_erasure import request_tenant_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
+from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -66,7 +67,7 @@ from apps.api.tenancy.closure import (
     due_erasures,
     record_erasure_attempt,
 )
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.whatsapp import (
     SendStatus,
     WhatsAppMessage,
@@ -92,10 +93,6 @@ NOTICE_RESTORED: Final = "restored"
 #: one message class (CLAUDE.md: one way per problem).
 NOTICE_ADDRESS_CHANGED: Final = "notice_address_changed"
 NOTICE_EVENTS: Final = (NOTICE_CLOSED, NOTICE_RESTORED, NOTICE_ADDRESS_CHANGED)
-
-SUBJECT_CLOSED: Final = f"Your {PRODUCT} account has been closed"
-SUBJECT_RESTORED: Final = f"Your {PRODUCT} account has been reopened"
-SUBJECT_ADDRESS_CHANGED: Final = f"The email address for your {PRODUCT} account was changed"
 
 #: Seconds before each retry, indexed by the attempt that just failed — one shorter than
 #: the budget, because the last attempt has nothing after it. Paced like the hot-lead
@@ -123,8 +120,10 @@ STUCK_NAMED: Final = 20
 SWEEP_MINUTE: Final = 27
 
 
-def _compose(*, event: str, business: str, erase_on: str | None, reason: str | None) -> str:
-    """The message body, in the client's terms and with nothing they cannot act on.
+def _compose(
+    *, event: str, business: str, slug: str, erase_on: str | None, reason: str | None
+) -> Email:
+    """The email, in the client's terms and with nothing they cannot act on.
 
     **The erasure date is stated, and so is what happens to the numbers.** The close holds
     the numbers the client rents through us and releases each before its next renewal
@@ -132,67 +131,86 @@ def _compose(*, event: str, business: str, erase_on: str | None, reason: str | N
     number and are known only once the hold job has read each rent day.
 
     The operator's `reason` is quoted verbatim when there is one. It is free text an
-    operator typed, so it never reaches a log line (hard rule 6) — but it is the answer to
-    the only question this email raises, and a closure notice that will not say why is the
-    ticket nobody can close.
+    operator typed, so it never reaches a log line (hard rule 6), but it is the answer to
+    the only question this email raises.
+
+    A closed account gets no button: nobody can sign in to it, so a reply is the way back.
     """
     if event == NOTICE_ADDRESS_CHANGED:
         # NO ADDRESSES IN THE BODY, neither the old nor the new. This message goes to the
         # address being replaced, so it already knows which one it is; naming the NEW one
         # would put a second mailbox into a message an attacker who caused the change
         # would be trying to read, and would tell a compromised inbox where the account's
-        # notices now go. "Ring us" is the action, and it is the one that works whoever is
-        # reading.
-        return (
-            f"The email address that {PRODUCT} sends notices to for {business} has been "
-            "changed, so this address will stop receiving them.\n\n"
-            "If you asked for this, there is nothing to do.\n\n"
-            "IF YOU DID NOT, reply to this email or telephone us straight away — do not "
-            "wait. We will change it back and check who asked."
+        # notices now go.
+        return product_email(
+            subject=f"Your {PRODUCT} notice address changed",
+            preheader="Account notices now go to a different address.",
+            heading="Your notice address changed",
+            lines=[
+                f"Account notices for {business} now go to a different address, so this is "
+                "the last one sent here.",
+                "If you asked for this, there is nothing to do.",
+            ],
+            note=(
+                "Didn't expect this? Reply to this email or telephone us straight away. We "
+                "will change it back and check who asked."
+            ),
+            reason=(
+                f"You got this because this address received the notices for {business} on "
+                f"{PRODUCT}."
+            ),
         )
 
     if event == NOTICE_RESTORED:
-        return (
-            f"The {PRODUCT} account for {business} has been reopened.\n\n"
-            "Everything is back on: your team can sign in again, your agents can be "
-            "published again and answer your numbers again, and the erasure that was "
-            "scheduled has been cancelled. "
-            "Nothing was deleted.\n\n"
-            "If you did not expect this, reply to this email straight away."
+        return product_email(
+            subject=f"Your {PRODUCT} account is open again",
+            preheader="Nothing was deleted, and the scheduled erasure is cancelled.",
+            heading="Your account is open again",
+            lines=[
+                f"The account for {business} is back. Your team can sign in, and your agents "
+                "can be published and answer your numbers again.",
+                "The scheduled erasure is cancelled. Nothing was deleted.",
+            ],
+            cta="Open your dashboard",
+            url=f"{CONSOLE_BASE}/c/{slug}",
+            note="If you did not expect this, reply to this email straight away.",
+            reason=account_reason(business),
         )
 
-    lines = [
-        f"The {PRODUCT} account for {business} has been closed.",
-        "",
-        "What this means right now: nobody at your business can sign in, no outbound "
-        "calls or campaigns will run, and your agents can no longer be published.",
-    ]
-    if reason:
-        lines += ["", f"The reason recorded for the closure is: {reason}"]
+    closed = (
+        f"The account for {business} is closed. Nobody can sign in, no outgoing calls or "
+        "campaigns run, and your agents no longer take calls."
+    )
+    numbers = (
+        "A number you rent through us is kept for you for a short time, and no rent is "
+        "charged for it. We will email you the date each one will be given up unless the "
+        "account is reopened before then."
+    )
     if erase_on:
-        lines += [
-            "",
-            f"Your call records, transcripts and leads are scheduled to be permanently "
-            f"erased on {erase_on}. Until that date the closure can be reversed and "
-            "nothing has been deleted — if this was a mistake, reply to this email "
-            "before then. Afterwards it cannot be undone.",
-            "",
-            "If you want a copy of your data, ask for it before that date.",
+        lines = [
+            closed,
+            f"Your call records, transcripts and leads are permanently erased on {erase_on} "
+            "unless the account is reopened before then. After that it cannot be undone.",
+            "To reopen the account, or to get a copy of your data, reply to this email "
+            "before that date.",
         ]
+        preheader = f"Your data is erased on {erase_on} unless you reopen the account."
     else:
-        lines += [
-            "",
-            "No erasure is scheduled: your records are being kept, and they continue to "
-            "age out under the retention periods already set on your account.",
+        lines = [
+            closed,
+            "No erasure is scheduled. Your records are kept, and they age out under the "
+            "retention periods already set on your account.",
         ]
-    lines += [
-        "",
-        "Your telephone numbers have been disconnected from your agents, so callers are "
-        "no longer answered by them. A number you rent through us is kept for you for a "
-        "short time and no rent is charged for it. We will email you separately with the "
-        "date each one will be given up unless the account is reopened before then.",
-    ]
-    return "\n".join(lines)
+        preheader = "What has stopped, and what happens to your records."
+    return product_email(
+        subject=f"Your {PRODUCT} account is closed",
+        preheader=preheader,
+        heading="Your account is closed",
+        lines=lines,
+        facts=[("Reason", reason)] if reason else [],
+        note=numbers,
+        reason=account_reason(business),
+    )
 
 
 async def account_recipients(session: AsyncSession, *, tenant_id: UUID) -> list[str]:
@@ -262,19 +280,14 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
     erase_on = payload.get("erase_on")
     reason = payload.get("reason")
     attempt = job_try(ctx)
-    subject = {
-        NOTICE_CLOSED: SUBJECT_CLOSED,
-        NOTICE_RESTORED: SUBJECT_RESTORED,
-        NOTICE_ADDRESS_CHANGED: SUBJECT_ADDRESS_CHANGED,
-    }[event]
 
     async with tenant_session(tenant_id) as session:
-        business = (
+        org = (
             await session.execute(
-                text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text("SELECT name, slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
             )
-        ).scalar()
-        if business is None:
+        ).first()
+        if org is None:
             # RLS returned nothing for an id this job was handed. Not retryable: the row
             # is not coming back, and the closure that produced this payload committed in
             # a transaction that could see it.
@@ -285,6 +298,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
                 tenant_id=str(tenant_id),
             )
             return "tenant_missing"
+        business, slug = str(org[0]), str(org[1])
 
         # THE ADDRESS-CHANGE NOTICE GOES TO THE ADDRESS BEING REPLACED, which by the time
         # this job runs is no longer on the row — so it is carried in the payload and is
@@ -308,17 +322,12 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             )
             return "no_channel"
 
-        body = _compose(
+        email = _compose(
             event=event,
-            business=str(business),
+            business=business,
+            slug=slug,
             erase_on=str(erase_on) if erase_on else None,
             reason=str(reason) if reason else None,
-        )
-        email = from_text(
-            subject=subject,
-            preheader=subject,
-            heading=subject,
-            text=body,
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
@@ -368,7 +377,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
         # whose email failed is retried, and a WhatsApp sent on every retry reached the
         # client once per attempt.
         whatsapp = (
-            await _whatsapp_leg(session, tenant_id=tenant_id, event=event, business=str(business))
+            await _whatsapp_leg(session, tenant_id=tenant_id, event=event, business=business)
             if delivered or attempt >= WORKER_MAX_TRIES
             else None
         )

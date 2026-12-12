@@ -101,8 +101,9 @@ deploy, the checks and the way back. Claude reads each output before the next bl
       the server would try the new release by itself within two minutes.
 - [ ] **D2. Run the runbook**, steps 1 to 11.
 - [ ] **D3. Our admin console.** First, if an operator signs in with an `@calevate.tech` address,
-      change it to one that will still receive mail: the sign-in codes go there. Then the webhook base address, the email senders, the reply-to address,
-      and the Google, Zoho and HubSpot redirect addresses.
+      change it to one that will still receive mail: the sign-in codes go there. Then set the
+      webhook base address, the mail sender and the reply-to address (both `support@whybvoice.com`;
+      leave the four per-purpose senders empty), and the Google, Zoho and HubSpot redirect addresses.
 - [ ] **D4. Callbacks held by others**, changed to the new address:
       - Razorpay webhook: `https://api.whybvoice.com/hooks/v1/razorpay`
       - Meta WhatsApp webhook: `https://api.whybvoice.com/hooks/v1/meta/whatsapp`

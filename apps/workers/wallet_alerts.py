@@ -62,7 +62,6 @@ from apps.api.billing.display import display_inr
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
     WALLET_LEVEL_EMPTY,
-    WALLET_LEVEL_LOW,
     plan_tier_of,
 )
 from apps.api.billing.trials import trial_billing_active
@@ -73,7 +72,7 @@ from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import tenant_session
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, billing_reason, product_email
 
 log = get_logger(__name__)
 
@@ -83,22 +82,6 @@ log = get_logger(__name__)
 #: purpose: this warning has no two-minute SLO behind it, and a mail server that is down
 #: is better waited out than hammered.
 RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0)
-
-SUBJECT = {
-    WALLET_LEVEL_EMPTY: "Your calling credit has run out",
-    WALLET_LEVEL_LOW: "Your calling credit is running low",
-}
-
-HEADING = {
-    WALLET_LEVEL_EMPTY: "Your calls have stopped",
-    WALLET_LEVEL_LOW: "Your calling credit is running low",
-}
-
-PREHEADER = {
-    WALLET_LEVEL_EMPTY: "Your agents have stopped answering. Add credit to start taking "
-    "calls again.",
-    WALLET_LEVEL_LOW: "Add credit before your calls stop.",
-}
 
 
 def _runway_sentence(minutes_left: Sequence[TierMinutes]) -> str:
@@ -127,9 +110,14 @@ def _runway_sentence(minutes_left: Sequence[TierMinutes]) -> str:
 
 
 def compose(
-    *, level: str, balance_inr: Decimal, minutes_left: Sequence[TierMinutes] | None, slug: str
-) -> str:
-    """The email body, in a business owner's words.
+    *,
+    level: str,
+    balance_inr: Decimal,
+    minutes_left: Sequence[TierMinutes] | None,
+    business: str,
+    slug: str,
+) -> Email:
+    """The email, in a business owner's words.
 
     ⚠ **THE FIRST SENTENCE OF THE EMPTY-WALLET MAIL IS STILL THE ONE THAT MATTERS, AND IT
     IS NOW THE OPPOSITE SENTENCE.** It used to be a reassurance — "people who call your
@@ -150,34 +138,36 @@ def compose(
     "Studio". The reader is a small-business owner, not an operator.
     """
     money = display_inr(balance_inr)
-    lines: list[str] = []
     if level == WALLET_LEVEL_EMPTY:
-        lines += [
-            f"Your calling credit is now {money}, so your calls have stopped — both the "
-            "outgoing ones and the incoming ones your agents were answering.",
-            "",
-            "People ringing you now hear a short apology asking them to try again later. "
-            "It gives no reason and says nothing about your account.",
-            "",
-            "Add credit and both start again straight away — there is nothing else to do "
-            "and nobody to call.",
+        subject = "Your calling credit has run out"
+        heading = "Your calls have stopped"
+        preheader = "Your agents have stopped answering. Add credit to start taking calls again."
+        lines = [
+            f"Your calling credit is now {money}, so your calls have stopped: the outgoing "
+            "ones, and the incoming ones your agents were answering.",
+            "People ringing you now hear a short apology asking them to try again later. It "
+            "gives no reason and says nothing about your account.",
+            "Add credit and both start again straight away. There is nothing else to do and "
+            "nobody to call.",
         ]
     else:
-        runway = _runway_sentence(minutes_left or ())
-        lines += [
-            f"Your calling credit is down to {money}.{runway}",
-            "",
-            "When it reaches zero your calls stop — outgoing ones, and the incoming ones "
-            "your agents answer. Adding credit before then keeps the phone answered.",
+        subject = f"Your calling credit is low: {money} left"
+        heading = "Credit running low"
+        preheader = "Add credit before your calls stop."
+        lines = [
+            f"Your calling credit is down to {money}.{_runway_sentence(minutes_left or ())}",
+            "When it reaches zero your calls stop: outgoing ones, and the incoming ones your "
+            "agents answer. Adding credit before then keeps the phone answered.",
         ]
-    lines += [
-        "",
-        "Add credit here:",
-        # Its own paragraph, so `from_text` renders it as the email's button.
-        "",
-        f"{CONSOLE_BASE}/c/{slug}/credits",
-    ]
-    return "\n".join(lines)
+    return product_email(
+        subject=subject,
+        preheader=preheader,
+        heading=heading,
+        lines=lines,
+        cta="Add credit",
+        url=f"{CONSOLE_BASE}/c/{slug}/credits",
+        reason=billing_reason(business),
+    )
 
 
 async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -219,7 +209,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
             return "trial_active"
         row = (
             await session.execute(
-                text("SELECT billing_email, slug FROM organizations WHERE id = :tid"),
+                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
@@ -241,7 +231,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         # The tenant went away between the ledger write and this send. Nothing to do and
         # nothing wrong: an erasure does exactly this.
         return "tenant_missing"
-    billing_email, slug = row
+    billing_email, slug, business = row
 
     if not billing_email:
         # NOT a retry. The row will be just as empty in five minutes, and burning the
@@ -251,18 +241,12 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         log.warning("wallet_alert_no_address", extra={"tenant_id": str(tenant_id)})
         return "no_billing_email"
 
-    body = compose(
+    message = compose(
         level=level,
         balance_inr=balance_inr,
         minutes_left=runway,
+        business=str(business),
         slug=str(slug),
-    )
-    message = from_text(
-        subject=SUBJECT[level],
-        preheader=PREHEADER[level],
-        heading=HEADING[level],
-        text=body,
-        cta="Add credit",
     )
     transport = get_transport(EmailPurpose.BILLING)
     # OFF THE EVENT LOOP (`notifications._send_email`'s finding, D-159's class): the SMTP
@@ -271,7 +255,10 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     # — including the outbox dispatcher and the campaign tick.
     delivered = await asyncio.to_thread(
         lambda: transport.send(
-            to=str(billing_email), subject=SUBJECT[level], body=message.text, html=message.html
+            to=str(billing_email),
+            subject=message.subject,
+            body=message.text,
+            html=message.html,
         )
     )
     if not delivered:

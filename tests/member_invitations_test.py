@@ -152,6 +152,10 @@ async def test_an_owner_invites_a_colleague_and_the_list_shows_the_address_not_t
         ).all()
     assert len(queued) == 1, "exactly one invitation email, addressed to the invitee"
     mailed_token = queued[0][0]["secret"]
+    async with tenant_session(tenant_id) as session:
+        business = (await session.execute(text("SELECT name FROM organizations"))).scalar_one()
+    assert queued[0][0]["business"] == business, "the email names the business it invites to"
+    assert "inviter" in queued[0][0]
     assert len(mailed_token) >= 20
 
     # And it is not recoverable from our own database (hashed at rest), so the mailbox is

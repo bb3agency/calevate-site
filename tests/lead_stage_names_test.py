@@ -105,10 +105,27 @@ def test_a_stage_reads_by_its_own_name_and_the_platforms_until_named() -> None:
 
 def test_the_owners_alert_and_its_whatsapp_variable_name_the_goal_stage() -> None:
     body = _compose(
-        "Ravi", "+919876543210", "hot", None, [], slug="rk", lead_id=uuid.uuid4(), stages=APP
-    )
+        "Ravi",
+        "+919876543210",
+        "hot",
+        None,
+        [],
+        business="Rytu Khata",
+        slug="rk",
+        lead_id=uuid.uuid4(),
+        stages=APP,
+    ).text
     assert "Stage: App installed" in body
-    plain = _compose("Ravi", "+919876543210", "hot", None, [], slug="rk", lead_id=uuid.uuid4())
+    plain = _compose(
+        "Ravi",
+        "+919876543210",
+        "hot",
+        None,
+        [],
+        business="Rytu Khata",
+        slug="rk",
+        lead_id=uuid.uuid4(),
+    ).text
     assert "Stage: Goal reached" in plain
     assert _compose_variables([], APP) == ("app installed",)
     assert _compose_variables([]) == ("goal reached",)
