@@ -2304,6 +2304,33 @@ async def test_a_tool_reaches_the_call_only_once_it_is_on_and_carries_the_agents
     assert await client.list_actions(place.ref) == []
 
 
+async def test_tools_written_at_once_are_all_kept(place: Place) -> None:
+    """A publish and the hourly repair converge one agent's tools together; neither may write
+    over what the other just added."""
+    client = PipecatActions()
+    names = [f"save_lead_{n}" for n in range(4)]
+    await asyncio.gather(
+        *(client.create(place.ref, replace(_SAVE, name=name), secret=SECRET) for name in names)
+    )
+    held = {action.name for action in await client.list_actions(place.ref)}
+    assert held == set(names)
+    switched = await client.update(place.ref, names[-1], enabled=True)
+    assert switched.enabled
+    assert [a.enabled for a in await client.list_actions(place.ref)].count(True) == 1
+
+
+async def test_a_tool_of_an_agent_or_name_we_do_not_hold_is_absent(place: Place) -> None:
+    client = PipecatActions()
+    with pytest.raises(EngineRejectedError) as unknown:
+        await client.update(place.ref, "never_made", enabled=True)
+    assert unknown.value.object_absent
+    with pytest.raises(EngineRejectedError):
+        await client.delete("pipecat:not-a-ref", "save_lead")
+    await records.forget_agent(place.ref)
+    with pytest.raises(EngineRejectedError):
+        await client.create(place.ref, _SAVE, secret=SECRET)
+
+
 async def test_an_agent_that_looks_things_up_can_be_put_on_the_loop(
     place: Place, loop: httpx.AsyncClient
 ) -> None:

@@ -79,11 +79,12 @@ class PipecatActions:
         self, agent_ref: str, definition: ActionDefinition, *, secret: str
     ) -> VendorAction:
         assert_action_acceptable(definition)
-        tools = [dict(row) for row in (await records.read_agent(agent_ref)).tools]
         row = _held(definition, enabled=False)
-        await records.set_tools(
-            agent_ref, [*(t for t in tools if t["name"] != definition.name), row]
-        )
+
+        def put(tools: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], None]:
+            return [*(t for t in tools if t["name"] != definition.name), row], None
+
+        await records.change_tools(agent_ref, put)
         return _action(row)
 
     async def update(
@@ -98,21 +99,26 @@ class PipecatActions:
         """A new secret needs nothing here: the session reads it from the route."""
         if definition is not None:
             assert_action_acceptable(definition)
-        tools = [dict(row) for row in (await records.read_agent(agent_ref)).tools]
-        for index, row in enumerate(tools):
-            if row["name"] != action_id:
-                continue
-            on = bool(row["enabled"]) if enabled is None else enabled
-            tools[index] = (
-                _held(definition, enabled=on) if definition is not None else {**row, "enabled": on}
-            )
-            await records.set_tools(agent_ref, tools)
-            return _action(tools[index])
-        raise records.absent()
+
+        def changed(tools: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+            for index, row in enumerate(tools):
+                if row["name"] != action_id:
+                    continue
+                on = bool(row["enabled"]) if enabled is None else enabled
+                tools[index] = (
+                    _held(definition, enabled=on)
+                    if definition is not None
+                    else {**row, "enabled": on}
+                )
+                return tools, tools[index]
+            raise records.absent()
+
+        return _action(await records.change_tools(agent_ref, changed))
 
     async def delete(self, agent_ref: str, action_id: str) -> None:
-        tools = (await records.read_agent(agent_ref)).tools
-        await records.set_tools(agent_ref, [row for row in tools if row["name"] != action_id])
+        await records.change_tools(
+            agent_ref, lambda tools: ([row for row in tools if row["name"] != action_id], None)
+        )
 
     async def test(
         self, agent_ref: str, action_id: str, arguments: dict[str, str]
