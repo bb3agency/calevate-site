@@ -75,7 +75,7 @@ def ist(instant: datetime) -> str:
 
 
 def _env_tag(app_env: str, service: str) -> str:
-    return f"{brand.PRODUCT.lower()}/{app_env}/{service}"
+    return f"{brand.SLUG}/{app_env}/{service}"
 
 
 _BOLD = re.compile(r"\*\*(.+?)\*\*")

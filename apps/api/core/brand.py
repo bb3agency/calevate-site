@@ -66,6 +66,8 @@ FONT_MONO: Final = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation M
 
 #: The product name, as every email prints it.
 PRODUCT: Final = "WHYB Voice"
+#: The name a machine matches on, such as a mailbox filter reading an alarm's subject.
+SLUG: Final = "whyb"
 #: The name as a voice must be given it. A text-to-speech model reads "WHYB" as one word;
 #: the founder says it letter by letter (12 Dec 2026).
 SPOKEN_PRODUCT: Final = "W H Y B Voice"
@@ -100,6 +102,7 @@ __all__ = [
     "LOGO_URL",
     "PRODUCT",
     "REGISTERED_ADDRESS",
+    "SLUG",
     "SPOKEN_PRODUCT",
     "SURFACE",
     "TAGLINE",

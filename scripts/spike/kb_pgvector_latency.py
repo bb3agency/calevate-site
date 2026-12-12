@@ -87,7 +87,7 @@ except ModuleNotFoundError:  # pragma: no cover - spike, not app code
 # The shared dev Postgres. Port 5433 because 5432 is another project's (docker-compose.yml:35).
 _SHARED_PORT = 5433
 DEFAULT_DSN = f"postgresql://whyb:whyb@localhost:{_SHARED_PORT}/postgres"
-PROTECTED_DATABASES = frozenset({"whyb", "postgres", "template0", "template1"})
+PROTECTED_DATABASES = frozenset({"whyb", "calevate", "postgres", "template0", "template1"})
 SPIKE_DB = "kb_spike_pgvector"
 
 # BGE-M3 / Cohere Embed v4 class. D-08 named both before D-28 superseded it; 1024 is also

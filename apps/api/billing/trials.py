@@ -4,7 +4,7 @@ The founder, in their own words: *"any client can be given any no.of days of tra
 where the no.of days can be entered as trail period and for those no.of days we don't bill
 anything to the client and everything is on us and their dashboard should show the usage
 and all but should not charge them anything and when the trail is lifted or over or
-stopped by whyb the numbers should start form 0 again across the client"*.
+stopped by calevate the numbers should start form 0 again across the client"*.
 
 Five decisions carry it, and each is a thing that could have been built the obvious way
 and would have been wrong.

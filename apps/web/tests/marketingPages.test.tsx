@@ -712,7 +712,7 @@ describe("the security page", () => {
     expect(text).toMatch(/publish no score/i);
     // No certification, because we hold none.
     expect(text).not.toMatch(
-      /\b(we are|whyb is)\b[^.]{0,40}\bcertified\b/i,
+      /\b(we are|whyb voice is)\b[^.]{0,40}\bcertified\b/i,
     );
   });
 });

@@ -94,7 +94,7 @@ ALLOWED: dict[str, str] = {
         "a business taking neither never reaches the rule"
     ),
     "prices, stock, hours": _LIST_OF_FACTS,
-    "whyb product": "our own software",
+    "whyb voice product": "our own software",
     "of that product": "our own software",
     "in the product": "our own software",
 }

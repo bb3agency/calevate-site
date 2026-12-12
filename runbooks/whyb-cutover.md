@@ -197,11 +197,19 @@ sudo -u postgres psql -d whyb -c "SELECT version_num FROM alembic_version" -c "S
 The count must be 0. Then `MANUAL-TASKS.md` D3 to D7: the console settings, the callbacks and a
 test of sign-in, email and a call.
 
-**Going back** means the old names everywhere, because the old release knows nothing else: stop
-the new containers and pm2, reverse steps 5 and 4 (`RENAME TO` the old names), restore the files
-from `/root/pre-whyb`, drop and re-create the database from the step 2 dump, and deploy
-`/root/pre-whyb/live-sha`. Restoring the dump loses what was written since step 3, which is why
-the checks here come before anyone is told the new address.
+**Going back** means the old names everywhere, because the old release knows nothing else, and it
+loses no data: with the new containers and pm2 stopped, undo the one migration while the new image is
+still here, then reverse steps 4 and 5, put the files back from `/root/pre-whyb`, and deploy the
+commit in `/root/pre-whyb/live-sha`.
+
+```sh
+cd /var/www/whyb && sudo -u whyb docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic migrate downgrade b4e8d2a61c97
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER DATABASE whyb RENAME TO calevate" -c "ALTER ROLE whyb RENAME TO calevate" -c "ALTER ROLE whyb_app RENAME TO calevate_app"
+```
+
+The step 2 dump is for the case where even that fails; restoring it loses what was written since
+step 3, so the checks here come before anyone is told the new address. If a later migration has been
+chained under this one, the revision to go down to is this migration's `down_revision`.
 
 ## 12. A week later, if all is quiet
 

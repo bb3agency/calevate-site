@@ -25,8 +25,9 @@ COMPOSERS: tuple[str, ...] = (
     "apps/workers/email_render.py",
 )
 
-_NAME = re.compile(r"WHYB Voice")
-_DOMAIN = re.compile(r"whyb\.tech", re.IGNORECASE)
+#: The name until D-1127 is refused too, so it cannot come back through an older branch.
+_NAME = re.compile(r"WHYB Voice|Calevate")
+_DOMAIN = re.compile(r"whybvoice\.com|calevate\.tech", re.IGNORECASE)
 
 
 def _email_modules() -> list[str]:

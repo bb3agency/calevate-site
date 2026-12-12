@@ -33,7 +33,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-from apps.api.db.migration_offline import probe_skipped_offline
+from apps.api.db.migration_offline import is_offline, probe_skipped_offline
 
 revision: str = "d1f7b3e95a20"
 down_revision: str | Sequence[str] | None = "b4e8d2a61c97"
@@ -59,11 +59,6 @@ def _rename(old: str, new: str) -> None:
     if probe_skipped_offline("renames the objects a database migrated before D-1127 holds"):
         return
     bind = op.get_bind()
-    if bind.scalar(sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app'")) is None:
-        raise RuntimeError(
-            "This database still uses the role calevate_app, so the host has not been moved to "
-            "the new names. Nothing was changed. Follow runbooks/whyb-cutover.md from step 0."
-        )
     for name in FUNCTIONS:
         if bind.scalar(sa.text("SELECT to_regproc(:fn)"), {"fn": f"public.{old}_{name}"}):
             op.execute(f"ALTER FUNCTION public.{old}_{name}() RENAME TO {new}_{name}")
@@ -103,14 +98,21 @@ def _rename(old: str, new: str) -> None:
 
 
 def upgrade() -> None:
+    if not is_offline():
+        moved = op.get_bind().scalar(sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app'"))
+        if moved is None:
+            raise RuntimeError(
+                "This database still uses the role calevate_app, so the host has not been moved "
+                "to the new names. Nothing was changed. Follow runbooks/whyb-cutover.md from "
+                "step 0."
+            )
     _rename(OLD, NEW)
 
 
 def downgrade() -> None:
-    """A no-op on purpose.
+    """Back to the names the release before the rename uses, for running that release again.
 
-    Every migration below this one names the new objects, so renaming them back would leave a
-    database whose own downgrades look for functions it no longer has. Going back to a release
-    from before the rename is a restore of the dump the cutover takes first
-    (`runbooks/whyb-cutover.md`).
+    Going further down is for that release's own migrations: the ones in this tree name the
+    new objects. The roles are renamed back by hand, as they were renamed forward.
     """
+    _rename(NEW, OLD)

@@ -37,6 +37,8 @@ KEEP = re.compile(
     r"|outpero-vs-calevate-[0-9-]*"
     r"|(?:docs/research/[^`\n]*?/)Calevate[^`\n/]*"
     r"|project calevate-prod"
+    # The founder's own words, quoted.
+    r"|(?:stopped by|all across) calevate"
     r"|Project name here: `calevate`"
     r"|project\n`calevate` so the new code"
 )
@@ -46,6 +48,7 @@ DECISION = re.compile(r"\| [~*]*D-\d")
 RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"calevate\.voice@gmail\.com"), "support@whybvoice.com"),
     (re.compile(r"calevate\.tech", re.I), "whybvoice.com"),
+    (re.compile(r"calevate\\\.tech", re.I), r"whybvoice\\.com"),
     # MinIO refuses a root password under eight characters, so the short form cannot follow.
     (re.compile(r"calevate123"), "whybvoice123"),
     (re.compile(r"why-calevate"), "why-whyb-voice"),

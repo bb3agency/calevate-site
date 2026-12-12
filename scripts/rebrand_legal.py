@@ -66,11 +66,15 @@ def main() -> None:
         assert at, slug
         stop = b.index("    ],\n    effectiveDate", at.start())
         comment = "\n".join(f"      // {x}" for x in wrap(note, 88))
-        b = b[:stop] + (
-            f'{comment}\n      {{\n        revision: "{last + 1}",\n'
-            f"        material: {str(material).lower()},\n"
-            f'        contentHash: "sha256:TODO-{slug}",\n      }},\n'
-        ) + b[stop:]
+        b = (
+            b[:stop]
+            + (
+                f'{comment}\n      {{\n        revision: "{last + 1}",\n'
+                f"        material: {str(material).lower()},\n"
+                f'        contentHash: "sha256:TODO-{slug}",\n      }},\n'
+            )
+            + b[stop:]
+        )
     py.write_bytes(a.encode("utf-8"))
     ts.write_bytes(b.encode("utf-8"))
 

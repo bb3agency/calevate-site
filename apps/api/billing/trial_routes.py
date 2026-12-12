@@ -23,7 +23,7 @@ to this tenant, because a confirm dialog in a browser is absent from curl.
 **ENDING ONE DOES NOT.** It is the direction that STOPS us spending money, it is what an
 operator does when a client converts, and putting a second factor in front of it would make
 the safe act harder than the expensive one. `POST /end` with `outcome=stopped` is also the
-"stopped by whyb" half of the founder's sentence, and it must be reachable in one call
+"stopped by calevate" half of the founder's sentence, and it must be reachable in one call
 at 2am.
 
 **WHAT A TRIAL IS COSTING US IS ON THE READ, and it is the whole reason the read exists.**

@@ -134,7 +134,7 @@ def test_the_certificate_says_which_audio_survived_the_pointer_it_cleared() -> N
     # not the conservative error: DPDP §8(7) makes retention on a non-existent basis the
     # breach. So the certificate now says whose floor it is, and this asserts BOTH
     # directions — the true statement present, the false one gone.
-    assert "whyb's own" in prose or "platform" in prose, (
+    assert "whyb voice's own" in prose or "platform" in prose, (
         "the certificate must say the floor is WHYB Voice's policy, not a statute's"
     )
     assert "indian telecom rules require" not in prose, (

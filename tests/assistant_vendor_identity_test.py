@@ -382,7 +382,7 @@ async def test_the_substitution_still_says_it_is_an_ai(
     _says(monkeypatch, [THE_LEAK])
     answer = await _answer("remind me what you can help with here")
     lowered = answer.casefold()
-    assert "whyb assistant" in lowered
+    assert "whyb voice assistant" in lowered
     assert " an ai " in lowered
     assert "/legal/subprocessors" in answer
     assert not _offenders({"substitution": answer})
