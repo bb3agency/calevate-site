@@ -157,6 +157,12 @@ _ACCOUNT_WORDS: Final[dict[str, tuple[str, str]]] = {
 }
 
 
+def account_refusal(code: str) -> ProblemError:
+    """The refusal for a number or papers that belong to another client's sub-account."""
+    detail, remediation = _ACCOUNT_WORDS[code]
+    return ProblemError.business_rule(code, detail, remediation=remediation)
+
+
 def plivo_papers_refusal(status: int, envelope: dict[str, Any] | None) -> ProblemError | None:
     """`vendor_http.RefusalReader` for buying, moving and filing for a client's sub-account."""
     said = envelope.get("error") if envelope is not None else None
@@ -165,8 +171,7 @@ def plivo_papers_refusal(status: int, envelope: dict[str, Any] | None) -> Proble
     words = said.lower()
     for phrase, code in _PLIVO_ACCOUNT_PHRASES:
         if phrase in words:
-            detail, remediation = _ACCOUNT_WORDS[code]
-            return ProblemError.business_rule(code, detail, remediation=remediation)
+            return account_refusal(code)
     return None
 
 
@@ -242,6 +247,7 @@ __all__ = [
     "NUMBER_TIED_TO_ACCOUNT",
     "PAPERS_OTHER_ACCOUNT",
     "SETUP_REFUSAL_CODES",
+    "account_refusal",
     "note_setup_refusal",
     "papers_hold",
     "plivo_dial_refusal",
