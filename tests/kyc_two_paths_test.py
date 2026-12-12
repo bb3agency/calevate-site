@@ -1425,6 +1425,56 @@ async def test_a_file_that_failed_more_than_a_nights_ladder_is_named_in_an_alarm
     assert str(failing) in alarms[0][1]
 
 
+async def test_a_certificate_still_uploading_when_the_business_is_verified_does_not_replace_it(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Storing the file takes seconds. One approved meanwhile would hold a certificate nobody
+    checked, which is what the phone company would then be sent."""
+    from apps.workers import storage
+
+    org = await _tenant()
+    tenant_id = UUID(str(org["id"]))
+    headers = await _headers(org)
+    store = storage.store_kyc_document
+
+    async def _upload(name: str) -> Any:
+        async with _client() as http:
+            return await http.post(
+                f"{KYC}/documents",
+                headers=headers,
+                data={"slot": "business", "kind": "udyam"},
+                files={"file": (name, PDF_BYTES, "application/pdf")},
+            )
+
+    assert (await _upload("udyam.pdf")).status_code == 201
+
+    async def _approved_meanwhile(**kwargs: Any) -> Any:
+        await _verify_kyc_only(tenant_id)
+        return await store(**kwargs)
+
+    monkeypatch.setattr(storage, "store_kyc_document", _approved_meanwhile)
+    late = await _upload("other.pdf")
+    assert late.json()["type"].endswith("kyc_documents_locked"), late.text
+    async with tenant_session(tenant_id) as session:
+        held = await current_documents(session, tenant_id=tenant_id)
+    assert held["business"].filename == "udyam.pdf"
+
+
+async def test_a_closed_clients_review_is_neither_listed_nor_overdue(s3: FakeS3) -> None:
+    from apps.api.compliance.kyc_review import waiting_reviews
+    from apps.api.db.session import admin_session
+
+    org = await _tenant()
+    tenant_id = UUID(str(org["id"]))
+    await _manual_submission(org, s3)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned' WHERE id = :t"), {"t": tenant_id}
+        )
+    async with admin_session() as directory:
+        assert tenant_id not in {w.tenant_id for w in await waiting_reviews(directory)}
+
+
 async def test_an_upload_whose_row_cannot_be_written_takes_its_object_down(
     s3: FakeS3, monkeypatch: pytest.MonkeyPatch
 ) -> None:

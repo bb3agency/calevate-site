@@ -25,7 +25,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.tenancy import closure
+from apps.api.tenancy import closure, members
 from fastapi import Request
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -522,22 +522,107 @@ async def test_only_enabled_tenants_are_due() -> None:
     assert on in due and off not in due
 
 
-async def test_a_recharge_whose_approver_left_fails_and_counts(
+async def _leave(tenant_id: UUID, member: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await members.remove_member(session, actor_user_id=None, target_user_id=member)
+
+
+@pytest.mark.parametrize("gone", ["removed", "deactivated", "erased"])
+async def test_a_member_who_left_is_never_charged_again_and_the_approval_is_withdrawn(
+    monkeypatch: pytest.MonkeyPatch, gone: str
+) -> None:
+    """The bank or card that pays belongs to the person who approved it. Removed from the team,
+    they kept being debited and had no Billing page left to stop it from."""
+    tenant_id = await _tenant()
+    await _member(tenant_id)
+    payer = None if gone == "erased" else await _member(tenant_id)
+    token_id = await _mandate(tenant_id, enabled=True, payer=payer)
+    if gone == "removed" and payer is not None:
+        await _leave(tenant_id, payer)
+    elif payer is not None:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("UPDATE users SET deactivated_at = now() WHERE id = :u"), {"u": payer}
+            )
+    fake = FakeApi()
+    monkeypatch.setattr(auto_recharge, "razorpay_api", lambda: fake)
+    assert await auto_recharge.maybe_start_recharge(tenant_id) == "approver_left"
+
+    assert tenant_id in await auto_recharge.standing_mandates()
+    assert await auto_recharge.withdraw_orphaned_mandate(tenant_id) is True
+    assert fake.cancelled == [{"customer_id": "cust_flow", "token_id": token_id, "method": "upi"}]
+    async with tenant_session(tenant_id) as session:
+        state = await auto_recharge.read_auto_recharge(session, tenant_id=tenant_id)
+    assert (state.enabled, state.mandate_status) == (False, "cancelled")
+    assert state.disabled_reason is not None and "no longer on your team" in state.disabled_reason
+    assert await _notices(tenant_id, "mandate_ended") == 1
+    assert await _audits(tenant_id, "auto_recharge.mandate_cancelled") == 1
+    assert tenant_id not in await auto_recharge.standing_mandates()
+
+
+async def test_a_closed_accounts_approval_is_withdrawn_without_another_email(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id = await _tenant()
-    await _mandate(tenant_id, enabled=True, payer=None)
-
-    def _no_provider() -> Any:
-        raise AssertionError("no provider call without an approver")
-
-    monkeypatch.setattr(auto_recharge, "razorpay_api", _no_provider)
-    assert await auto_recharge.maybe_start_recharge(tenant_id) == "failed"
-    code = await _scalar(
-        tenant_id, "SELECT failure_code FROM auto_recharge_charges WHERE tenant_id = :t"
+    token_id = await _mandate(
+        tenant_id, enabled=True, method="card", payer=await _member(tenant_id)
     )
-    assert code == "auto_recharge_needs_contact"
-    assert await _notices(tenant_id, "recharge_failed") == 1
+    fake = FakeApi()
+    monkeypatch.setattr(auto_recharge, "razorpay_api", lambda: fake)
+    assert await auto_recharge.withdraw_orphaned_mandate(tenant_id) is False, "still open"
+    async with tenant_session(tenant_id) as session:
+        await closure.close_account(session, tenant_id=tenant_id, reason="test", closed_by=None)
+    assert await auto_recharge.withdraw_orphaned_mandate(tenant_id) is True
+    assert [c["token_id"] for c in fake.cancelled] == [token_id]
+    assert await _notices(tenant_id, "mandate_ended") == 0
+
+
+class _RefusesToCancel(FakeApi):
+    async def cancel_token(self, **kwargs: Any) -> None:
+        raise ProblemError(
+            kind="dependency", code="payment_provider_rejected", title="t", detail="d"
+        )
+
+
+@pytest.mark.parametrize("state", [None, "cancelled", "rejected", "confirmed"])
+async def test_a_refused_withdrawal_is_finished_only_if_the_provider_holds_none(
+    monkeypatch: pytest.MonkeyPatch, state: str | None
+) -> None:
+    tenant_id = await _tenant()
+    await _mandate(tenant_id, enabled=True)
+    monkeypatch.setattr(auto_recharge, "razorpay_api", lambda: _RefusesToCancel(token_state=state))
+    if state == "confirmed":
+        with pytest.raises(ProblemError):
+            await auto_recharge.withdraw_orphaned_mandate(tenant_id)
+    else:
+        assert await auto_recharge.withdraw_orphaned_mandate(tenant_id) is True
+    async with tenant_session(tenant_id) as session:
+        after = await auto_recharge.read_auto_recharge(session, tenant_id=tenant_id)
+    assert after.enabled is False, "nothing is charged while the approval stands"
+    assert after.mandate_status == ("confirmed" if state == "confirmed" else "cancelled")
+
+
+async def test_the_providers_own_cancellation_landing_first_is_not_told_twice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = await _tenant()
+    token_id = await _mandate(tenant_id, enabled=True)
+
+    class _WebhookFirst(FakeApi):
+        async def cancel_token(self, **kwargs: Any) -> None:
+            async with tenant_session(tenant_id) as session:
+                await auto_recharge.apply_token_status(
+                    session, tenant_id=tenant_id, token_id=token_id, status="cancelled"
+                )
+
+    monkeypatch.setattr(auto_recharge, "razorpay_api", _WebhookFirst)
+    assert await auto_recharge.withdraw_orphaned_mandate(tenant_id) is True
+    assert await _notices(tenant_id, "mandate_ended") == 1
+
+
+async def test_an_account_with_no_approval_has_none_to_withdraw() -> None:
+    tenant_id = await _tenant()
+    assert await auto_recharge.withdraw_orphaned_mandate(tenant_id) is False
 
 
 class _NoOrders:

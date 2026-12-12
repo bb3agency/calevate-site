@@ -82,6 +82,7 @@ from apps.api.compliance.kyc_documents import (
     CERTIFICATE_SLOTS,
     KYC_MAX_DOCUMENT_BYTES,
     RETIRED_AADHAAR_KIND,
+    DocumentSlot,
     KycDocumentRow,
     aadhaar_copy_not_accepted,
     accept_upload,
@@ -622,6 +623,32 @@ async def save_details(
     return await _current_out(session, tenant_id=principal.tenant_id)
 
 
+async def _assert_slot_open(
+    session: AsyncSession, *, tenant_id: UUID, slot: DocumentSlot, kind: str
+) -> None:
+    """Refuse an upload into a slot whose document can no longer be replaced."""
+    if slot == "business_second":
+        # Asked for after verification, for the number and not for the check, so the lock below
+        # is not about it.
+        await new_numbers.assert_certificate_asked(session, tenant_id=tenant_id, kind=kind)
+        return
+    record = await read_kyc(session, tenant_id=tenant_id)
+    if record.is_verified:
+        raise ProblemError.business_rule(
+            "kyc_documents_locked",
+            "Your business is verified, so the certificate can no longer be changed."
+            if slot == "business"
+            else "Your business is verified, so these documents can no longer be changed.",
+            remediation="Contact support if your registration details have changed.",
+        )
+    if record.status in ("submitted", "in_review"):
+        raise ProblemError.business_rule(
+            "kyc_documents_locked",
+            "These documents are with our review team, so they cannot be replaced here.",
+            remediation="Contact support if a document needs replacing.",
+        )
+
+
 @router.post(
     "/documents",
     response_model=KycDocumentOut,
@@ -657,27 +684,7 @@ async def upload_document(
             remediation="Sign in to your own account and upload them there.",
         )
     checked_slot = assert_kind_fits_slot(slot=slot, kind=kind)
-    record = await read_kyc(session, tenant_id=principal.tenant_id)
-    if checked_slot == "business_second":
-        # Asked for after verification, for the number and not for the check, so the lock below
-        # is not about it.
-        await new_numbers.assert_certificate_asked(
-            session, tenant_id=principal.tenant_id, kind=kind
-        )
-    elif record.is_verified:
-        raise ProblemError.business_rule(
-            "kyc_documents_locked",
-            "Your business is verified, so the certificate can no longer be changed."
-            if checked_slot == "business"
-            else "Your business is verified, so these documents can no longer be changed.",
-            remediation="Contact support if your registration details have changed.",
-        )
-    elif record.status in ("submitted", "in_review"):
-        raise ProblemError.business_rule(
-            "kyc_documents_locked",
-            "These documents are with our review team, so they cannot be replaced here.",
-            remediation="Contact support if a document needs replacing.",
-        )
+    await _assert_slot_open(session, tenant_id=principal.tenant_id, slot=checked_slot, kind=kind)
     data = await _read_bounded(file)
     accepted = accept_upload(filename=file.filename or "", data=data)
 
@@ -700,6 +707,13 @@ async def upload_document(
     # the request.
     try:
         async with tenant_session(principal.tenant_id) as writer:
+            # Asked again under the lock a submission and a decision take: storing the file
+            # takes seconds, and one sent for review or approved meanwhile would otherwise
+            # have its certificate replaced by one nobody checked.
+            await lock_kyc(writer, tenant_id=principal.tenant_id)
+            await _assert_slot_open(
+                writer, tenant_id=principal.tenant_id, slot=checked_slot, kind=kind
+            )
             replaced = await record_document(
                 writer,
                 tenant_id=principal.tenant_id,
