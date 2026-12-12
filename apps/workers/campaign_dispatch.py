@@ -2398,13 +2398,14 @@ UNANSWERED_SETTLE_AFTER = timedelta(minutes=2)
 #: settling it on the ladder first would ring back a person who was spoken to.
 FAILED_SETTLE_AFTER = timedelta(minutes=20)
 
-#: Contacts dialling a call that ended unanswered.
+#: Contacts dialling a call that reached nobody. A mailbox counts: the pipeline puts its contact
+#: on the same ladder, and one whose pipeline failed would otherwise wait `STUCK_DIALING_AFTER`.
 _UNANSWERED_DIALS_SQL = text(
     "SELECT cc.id, cc.attempts FROM campaign_contacts cc "
     "JOIN calls c ON c.id = cc.last_call_id "
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
     "AND ("
-    "  (c.status IN ('busy', 'no_answer') "
+    "  (c.status IN ('busy', 'no_answer', 'voicemail') "
     "   AND c.updated_at < now() - make_interval(secs => :unanswered)) "
     "  OR (c.status = 'failed' AND c.updated_at < now() - make_interval(secs => :failed))"
     ") "

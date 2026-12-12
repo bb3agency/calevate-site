@@ -2567,9 +2567,14 @@ async def _erase_owner_alerts(
 #: Our own loop's record of a call (D-1097): who was on it, what the dial carried and the
 #: loop's report, transcript included. The row stays as the call's times and cause until its
 #: own clock (`workers/voice_calls`); the sealed halves are the person's.
+#:
+#: A call not settled yet keeps them. Its transcript is still to come, and the number in its
+#: facts is how `deletion.refile_erasure_for_late_records` knows whose it is and files the
+#: erasure that clears these too. The live call also needs them to be put through or hung up.
 _VOICE_CALL_ERASE_SQL = """
 UPDATE voice_calls SET dial_sealed = NULL, report_sealed = NULL, updated_at = now()
-WHERE id = ANY(:ids) AND (dial_sealed IS NOT NULL OR report_sealed IS NOT NULL)
+WHERE id = ANY(:ids) AND settled_at IS NOT NULL
+  AND (dial_sealed IS NOT NULL OR report_sealed IS NOT NULL)
 """
 
 

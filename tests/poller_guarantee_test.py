@@ -631,6 +631,36 @@ async def test_an_execution_we_cannot_map_is_still_handed_on(
     assert repairs.kinds == ["missing_call"]
 
 
+async def test_a_call_that_reached_nobody_is_redriven_only_while_its_pipeline_is_owed(
+    repairs: _Repairs,
+) -> None:
+    """Read as a lost webhook, every unanswered dial ran its whole pipeline again on each tick
+    of the listing window and counted as a repair."""
+    tenant_id, agent_ref, execution_id = await _staged("nobody")
+    engine = get_engine()
+    engine._calls[execution_id]["status"] = "voicemail"  # type: ignore[attr-defined]
+    snapshot = (await engine.get_execution(execution_id)).model_copy(
+        update={"billable_ready": True, "transcript": []}
+    )
+    assert await pipeline._pipeline_settled("fake", snapshot) == "missing_call"
+    await pipeline.ingest_engine_event(
+        {}, {"engine": "fake", "execution_id": execution_id, "engine_agent_ref": agent_ref}
+    )
+    assert await pipeline._pipeline_settled("fake", snapshot) == "settled", "still in its grace"
+
+    await _age(tenant_id, execution_id, minutes=18)
+    assert await pipeline._pipeline_settled("fake", snapshot) == "unfinished_pipeline"
+    answered = snapshot.model_copy(update={"status": "completed"})
+    assert await pipeline._pipeline_settled("fake", answered) == "missing_call"
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET outcome_tag = 'missed' WHERE engine_call_id = :e"),
+            {"e": execution_id},
+        )
+    assert await pipeline._pipeline_settled("fake", snapshot) == "settled"
+
+
 async def test_the_probe_asks_inside_the_owning_tenants_session(repairs: _Repairs) -> None:
     """Hard rule 1. `calls` is FORCE-RLS'd, so the same question asked without a tenant
     context returns zero rows for every execution ever placed — the poller would then

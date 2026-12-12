@@ -42,7 +42,7 @@ from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.api.reliability.untaken_callers import why_untaken
-from apps.api.worker.voice_service import answering, queue_ingest, record_inbound_call
+from apps.api.worker.voice_service import answering, ended_as, queue_ingest, record_inbound_call
 from apps.workers import carrier_charges
 from apps.workers.storage import object_exists, recording_key
 
@@ -154,7 +154,7 @@ async def _close_whole(
     await _close(
         session,
         row,
-        status="completed",
+        status=ended_as(row.report()),
         cause=row.cause if row.reported_at is not None else "report_lost",
         seconds=length or 0,
         ended_at=row.carrier_over_at,
@@ -519,7 +519,8 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
         await _close(
             session,
             held,
-            status="completed",
+            # What the loop had said so far may already name a mailbox.
+            status=ended_as(held.report()),
             cause="report_lost",
             seconds=seconds,
             ended_at=ended,
