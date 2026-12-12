@@ -4,7 +4,7 @@ The code side is in `docs/REBRAND-MAP.md`. This is the one list of steps only a 
 in the order to do them. Tick each off with the date. Never paste a key, password or certificate
 number's document into a chat; type secrets into the console or the server yourself.
 
-`<domain>` is the new web address once chosen. Addresses below assume the same hosts as today:
+The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hosts as today:
 `app.` `admin.` `api.` `hooks.` `status.` `voice.` `www.` and the bare domain.
 
 ## A. Before anything is renamed
@@ -12,7 +12,7 @@ number's document into a chat; type secrets into the console or the server yours
 - [ ] **A1. Trademark search** for `WHYB` and `WHYB VOICE` at ipindia.gov.in, classes 9
       (software), 38 (telecoms), 42 (software service) and 35 (business service). Then ask the
       lawyer whether to file.
-- [ ] **A2. Buy the domain.** Read from the registries on 12 Dec 2026 (confirm at the registrar):
+- [ ] **A2. Buy `whybvoice.com`**, and `whybvoice.in` to protect the name. Read from the registries on 12 Dec 2026 (confirm at the registrar):
 
       | Address | State |
       |---|---|
@@ -24,7 +24,15 @@ number's document into a chat; type secrets into the console or the server yours
 
 - [ ] **A3. Keep `calevate.tech` renewed** for at least 12 months after the switch. Old emails,
       bookmarks and registered callbacks point at it.
-- [ ] **A4. New Udyam certificate**: enterprise name, number, date, type, NIC code, city.
+- [ ] **A4. Udyam: UPDATE the existing registration, do not file a second one.** The portal's home
+      page (udyamregistration.gov.in, read 12 Dec 2026) says "No enterprise shall file more than one
+      Udyam Registration". A proprietorship registers on the proprietor's own PAN, and that PAN already
+      holds `UDYAM-AP-04-0146106`.
+      1. Open udyamregistration.gov.in > Update/Cancel Udyam Registration.
+      2. See whether the enterprise name can be edited. NOT KNOWN: no official page read says it can.
+      3. If it can: change it to `WHYB Voice` and download the new certificate.
+      4. If it cannot: cancel nothing. Ask the Udyam helpdesk or a CA first.
+      5. Tell Claude the name, number, date, type, NIC code and city as printed.
 - [ ] **A5. Social handles and the Google Business profile** in the new name, if wanted.
 - [ ] **A6. Artwork**, transparent PNG. Until it arrives a placeholder of the same shape is shown.
 
@@ -36,20 +44,21 @@ number's document into a chat; type secrets into the console or the server yours
 
 ## B. Set up beside the old name (nothing a client sees changes yet)
 
-- [ ] **B1. Cloudflare**: add `<domain>`, move its name servers, proxied DNS for every host above,
+- [ ] **B1. Cloudflare**: add `whybvoice.com`, move its name servers, proxied DNS for every host above,
       SSL Full (strict), a new origin certificate, and the same 5 custom rules, rate-limit rule and
       Access policy as the old zone.
 - [ ] **B2. Server**: put the new origin certificate and key in place. Claude gives the commands.
-- [ ] **B3. Mailboxes**: support, billing, security, grievance, alerts on `<domain>`. Today one
-      Gmail, `calevate.voice@gmail.com`, receives all of them.
-- [ ] **B4. Resend**: add `<domain>`, add its SPF, DKIM and DMARC records in Cloudflare, wait for
+- [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
+      contact on every legal page (support, grievance, security, data protection). It replaces
+      `calevate.voice@gmail.com`.
+- [ ] **B4. Resend**: add `whybvoice.com`, add its SPF, DKIM and DMARC records in Cloudflare, wait for
       Verified.
-- [ ] **B5. Google Cloud**: verify `<domain>` in Search Console; OAuth branding (name, logo, home
+- [ ] **B5. Google Cloud**: verify `whybvoice.com` in Search Console; OAuth branding (name, logo, home
       page, privacy and terms links, authorised domain); ADD, without removing the old ones,
-      `https://app.<domain>/oauth/callback/google` and `https://app.<domain>/auth/google/callback`;
+      `https://app.whybvoice.com/oauth/callback/google` and `https://app.whybvoice.com/auth/google/callback`;
       add the new sites to the browser key's website restriction. A name or logo change can start
       Google's verification again.
-- [ ] **B6. Zoho and HubSpot** apps: name, logo, and add `https://app.<domain>/oauth/callback/zoho`
+- [ ] **B6. Zoho and HubSpot** apps: name, logo, and add `https://app.whybvoice.com/oauth/callback/zoho`
       and `.../hubspot`.
 - [ ] **B7. Meta**: business name and verification with the new papers, app name and icon, app
       domains, redirect URIs, WhatsApp display name (Meta approves it).
@@ -76,8 +85,8 @@ number's document into a chat; type secrets into the console or the server yours
 - [ ] **D3. Our admin console**: the webhook base address, the email senders, the reply-to address,
       and the Google, Zoho and HubSpot redirect addresses.
 - [ ] **D4. Callbacks held by others**, changed to the new address:
-      - Razorpay webhook: `https://api.<domain>/hooks/v1/razorpay`
-      - Meta WhatsApp webhook: `https://api.<domain>/hooks/v1/meta/whatsapp`
+      - Razorpay webhook: `https://api.whybvoice.com/hooks/v1/razorpay`
+      - Meta WhatsApp webhook: `https://api.whybvoice.com/hooks/v1/meta/whatsapp`
       - Plivo complaints callback: copy it again from Admin > Call complaints
       - KYC provider callback, if one is on
 - [ ] **D5. WhatsApp templates**: submit the four client ones and our owner ones under the new names.
