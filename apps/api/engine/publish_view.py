@@ -77,10 +77,6 @@ def _text(value: Any) -> str:
     return str(value)
 
 
-def _seconds(ms: int | None) -> str:
-    return "never" if ms is None else f"{ms / 1000:g} s"
-
-
 def _canonical(payload: Mapping[str, Any]) -> bytes:
     return json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
@@ -99,6 +95,15 @@ def _digest(payload: Mapping[str, Any], *, instructions: str, greeting: str) -> 
 
 def _actions(cfg: AgentConfig) -> tuple[str, ...]:
     return tuple(tool.name for tool in cfg.action_tools)
+
+
+def _voice(cfg: AgentConfig) -> str:
+    if cfg.engine_byok_voice_id:
+        return f"our own voice key, voice {cfg.engine_byok_voice_id}"
+    if cfg.engine_voice_id:
+        pace = f", at {cfg.engine_speaking_speed:g}x" if cfg.engine_speaking_speed else ""
+        return f"platform voice {cfg.engine_voice_id}{pace}"
+    return "none chosen"
 
 
 def _own_key_payload(cfg: AgentConfig) -> dict[str, Any]:
@@ -121,6 +126,7 @@ def _config_view(cfg: AgentConfig, engine: VoiceEngine) -> PublishView:
         SentSetting(
             "languages", "Languages", ", ".join([cfg.language_primary, *cfg.languages_extra])
         ),
+        SentSetting("voice", "Voice", _voice(cfg)),
         SentSetting("model", "Language model", cfg.models.llm_model or "the engine's default"),
         SentSetting("temperature", "Temperature", _text(call_temperature(cfg))),
         SentSetting("turn_detection", "Turn detection", cfg.turn_detection),
