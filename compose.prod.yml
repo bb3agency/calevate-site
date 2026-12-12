@@ -282,7 +282,11 @@ services:
     <<: *python-service
     profiles: [migrate]
     restart: "no"
-    command: ["alembic", "upgrade", "head"]
+    # The check comes first and here, not as a step of `vps-deploy.sh`. A deploy runs the copy of
+    # that script the LAST release left on the host, and the release that removed an engine
+    # (D-1124) lands on one whose script has never heard of the check; this file is read after the
+    # pull. A rollback reads the older release's file, whose image does not hold the module.
+    command: ["sh", "-c", "python -m scripts.check_engine_retired && exec alembic upgrade head"]
     # Migrations use the OWNER role, not the app role. The app role is
     # NOSUPERUSER NOBYPASSRLS and cannot create policies (hard rule 1).
     environment:
