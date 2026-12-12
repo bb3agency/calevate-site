@@ -1,9 +1,10 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import type { NextConfig } from "next";
 
 import packageJson from "./package.json";
-import { ENTITY_REGISTRATION_CONFIRMED } from "./src/lib/legal/placeholders";
 
 /**
  * THIS BUILD'S IDENTITY (global rule 8): the version in package.json, the commit it was built
@@ -93,9 +94,11 @@ const REQUIRED_IN_A_DEPLOY_BUILD: Record<string, string> = {
 };
 
 if (DEPLOY_BUILD) {
-  if (!ENTITY_REGISTRATION_CONFIRMED) {
+  // Read as text: Next compiles this file alone, so it cannot import another `.ts`.
+  const placeholders = readFileSync(join(process.cwd(), "src/lib/legal/placeholders.ts"), "utf8");
+  if (!/^export const ENTITY_REGISTRATION_CONFIRMED = true;$/m.test(placeholders)) {
     throw new Error(
-      "This is a deploy build and ENTITY_REGISTRATION_CONFIRMED is false " +
+      "This is a deploy build and ENTITY_REGISTRATION_CONFIRMED is not true " +
         "(src/lib/legal/placeholders.ts): the legal pages would name an enterprise the Udyam " +
         "certificate does not show. Check the updated certificate, correct the values beside " +
         "it, set it to true and rebuild (docs/rebrand/MANUAL-TASKS.md A4).",
