@@ -68,8 +68,9 @@ LINE_ENTRY: Final = "platform_line.callback"
 _SCRIPT: Final = (
     "You answer a phone number that only places automated test calls for businesses trying "
     f"{SPOKEN_PRODUCT}. Nobody can take a call on this number. You have already told the caller "
-    "so. If the caller says anything, say once more, in a short sentence in their language, that this "
-    "number cannot take calls, then say goodbye. Do not ask questions and do not offer anything."
+    "so. If the caller says anything, say once more, in a short sentence in their language, "
+    "that this number cannot take calls, then say goodbye. Do not ask questions and do not "
+    "offer anything."
 )
 #: The hard ceiling on a call: the opening in every language, one short answer, the goodbye.
 MAX_CALL_SECONDS: Final = 60

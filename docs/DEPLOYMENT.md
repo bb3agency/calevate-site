@@ -3,7 +3,10 @@
 Version 1.0 · July 2026. Adapted from the battle-tested raghava-organics playbook
 (`D:\Agency\Clients\raghava-organics\raghava-organics-site\backend\docs\` — canonical:
 CLIENT_VPS_SETUP_GUIDE, CLOUDFLARE_SHARED_VPS_DEPLOYMENT_GUIDE, MASTER_DEPLOYMENT_PLAYBOOK,
-HARDENING_HISTORY). Where this doc says "raghava-proven" it means: running in production,
+HARDENING_HISTORY). **Names on the production host:** this document uses the WHYB Voice names
+(`/var/www/whyb`, the `whyb` account, `whyb-*` units). Until `runbooks/whyb-cutover.md` has been
+run, the host still carries the same names with `calevate` in place of `whyb`, and
+`calevate.tech` in place of `whybvoice.com` (D-1127). Where this doc says "raghava-proven" it means: running in production,
 with the failure modes already found and fixed there. Decisions D-25…D-27 in ROADMAP §6.
 
 ## 0. Hosting decision (D-25 for the scope, D-180 for the provider and region)

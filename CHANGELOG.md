@@ -3,6 +3,19 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.13.0 — not released
+
+Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
+
+- **New name everywhere**: the website, both dashboards, the phone app, emails, invoices, legal
+  pages and WhatsApp messages, at whybvoice.com. One contact address: support@whybvoice.com.
+- **A placeholder logo** of the same shape stands in until the new artwork arrives.
+- **Everyone signs in again once**, and the account owner accepts the updated agreements and the
+  no-cold-calls pledge before outgoing calls resume, because both name the new company.
+- **References** start with WHV (invoices) and whv (receipts).
+- **It cannot go live by accident**: the database step refuses until the server has been moved to
+  the new names, and the website build refuses until the Udyam certificate shows the new name.
+
 ## 0.12.0 — 11-Dec-2026
 
 ThinnestAI is removed from Calevate end to end (D-1124). Our own call loop on Plivo carries calls,

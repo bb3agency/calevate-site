@@ -16,7 +16,9 @@ developer's) still holds the old names, and this renames what it finds:
 
 THE APP ROLE IS NOT RENAMED HERE. A role belongs to the whole cluster and this database's
 password travels with it, so `ALTER ROLE calevate_app RENAME TO whyb_app` is a step of the
-cutover (`runbooks/whyb-cutover.md`), taken before this runs.
+cutover (`runbooks/whyb-cutover.md`), taken before this runs. Its absence is also how this tells
+a host that has not been moved, and it refuses there: a push that the automatic deploy picks up
+early then stops before any container is swapped.
 
 Nothing is dropped: a rename is one catalogue change, so hard rule 8's two-release rule for
 removing a column does not arise. The API must be stopped across this step all the same,
@@ -57,6 +59,11 @@ def _rename(old: str, new: str) -> None:
     if probe_skipped_offline("renames the objects a database migrated before D-1127 holds"):
         return
     bind = op.get_bind()
+    if bind.scalar(sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app'")) is None:
+        raise RuntimeError(
+            "This database still uses the role calevate_app, so the host has not been moved to "
+            "the new names. Nothing was changed. Follow runbooks/whyb-cutover.md from step 0."
+        )
     for name in FUNCTIONS:
         if bind.scalar(sa.text("SELECT to_regproc(:fn)"), {"fn": f"public.{old}_{name}"}):
             op.execute(f"ALTER FUNCTION public.{old}_{name}() RENAME TO {new}_{name}")
