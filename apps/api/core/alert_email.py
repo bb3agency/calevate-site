@@ -75,7 +75,8 @@ def ist(instant: datetime) -> str:
 
 
 def _env_tag(app_env: str, service: str) -> str:
-    return f"{brand.PRODUCT.lower()}/{app_env}/{service}"
+    # One word, the internal name: mail filters match on this prefix (runbooks/alarm-index.md).
+    return f"whyb/{app_env}/{service}"
 
 
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
