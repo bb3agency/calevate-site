@@ -261,6 +261,15 @@ def test_the_request_matches_the_contract_read_at_source(
     assert call["client_kwargs"]["follow_redirects"] is False
 
 
+def test_the_sender_name_is_on_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _install(monkeypatch, _Response(200, {"id": "x"}))
+    transport = ResendTransport(
+        api_key="re_k", sender="support@whybvoice.com", sender_name="WHYB Voice Billing"
+    )
+    assert transport.send(to=RECIPIENT, subject="s", body="b") is True
+    assert calls[0]["json"]["from"] == "WHYB Voice Billing <support@whybvoice.com>"
+
+
 def test_a_success_records_the_provider_message_id(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
