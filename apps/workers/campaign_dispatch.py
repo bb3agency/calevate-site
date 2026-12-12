@@ -1172,6 +1172,10 @@ async def _dispatch_for_campaign(
         #
         # `picked` also carries the contact's previous try (its time and call), so a
         # refusal that rang nobody can put both back (`_refuse_contact`).
+        #
+        # RETURNING has no order of its own, so the outer SELECT dials the batch oldest
+        # first too: when a hold or a full account stops the batch part-way, the contacts
+        # left waiting are the newest, not whichever the UPDATE happened to return last.
         claimed = (
             await session.execute(
                 text(
@@ -1184,12 +1188,16 @@ async def _dispatch_for_campaign(
                     "    AND c.status = 'running' AND c.archived_at IS NULL) "
                     "  ORDER BY created_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
                     ") "
-                    "UPDATE campaign_contacts c SET status = 'dialing', "
-                    "attempts = c.attempts + 1, last_attempt_at = now(), updated_at = now(), "
-                    "waiting_rule = NULL, waiting_reason = NULL "
-                    "FROM picked WHERE c.id = picked.id "
-                    "RETURNING c.id, c.phone_e164, c.name, c.custom, c.attempts, "
-                    "picked.prior_at, picked.prior_call"
+                    ", claimed AS ("
+                    "  UPDATE campaign_contacts c SET status = 'dialing', "
+                    "  attempts = c.attempts + 1, last_attempt_at = now(), updated_at = now(), "
+                    "  waiting_rule = NULL, waiting_reason = NULL "
+                    "  FROM picked WHERE c.id = picked.id "
+                    "  RETURNING c.id, c.phone_e164, c.name, c.custom, c.attempts, "
+                    "  picked.prior_at, picked.prior_call, c.created_at"
+                    ") "
+                    "SELECT id, phone_e164, name, custom, attempts, prior_at, prior_call "
+                    "FROM claimed ORDER BY created_at, id"
                 ),
                 {"cid": campaign_id, "n": slots, "max_attempts": max_attempts},
             )
