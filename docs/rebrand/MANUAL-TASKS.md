@@ -34,6 +34,8 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
       4. If it cannot: cancel nothing. Ask the Udyam helpdesk or a CA first.
       5. Tell Claude the name, number, date, type, NIC code and city as printed. The website refuses to
          build for the live server until this is done, because the legal pages name the enterprise.
+         Claude then enters the details and sets the pages' "In force from" date, which still says
+         2 September 2026, to launch day.
 - [ ] **A5. Social handles and the Google Business profile** in the new name, if wanted.
 - [ ] **A6. Artwork**, transparent PNG. Until it arrives a placeholder of the same shape is shown.
 

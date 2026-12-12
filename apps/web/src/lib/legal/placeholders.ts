@@ -74,8 +74,10 @@ export const PENDING_LEGAL_REVIEW = false;
  * The documents identify the supplier by that name AND that number, so publishing them while
  * the register says something else names a supplier that does not exist. Turn it to `true`
  * only with the updated certificate in hand, after checking `LEGAL_ENTITY_NAME`,
- * `ENTITY_REGISTRATION_NUMBER` and `REGISTERED_ADDRESS` against it. `next.config.ts` refuses
- * a deploy build while it is false.
+ * `ENTITY_REGISTRATION_NUMBER` and `REGISTERED_ADDRESS` against it, and after moving the
+ * effective date to the day these revisions go live: here in `EFFECTIVE_DATE`, in
+ * `versions.ts` and in `apps/api/legal/catalogue.py`. `next.config.ts` refuses a deploy
+ * build while it is false.
  */
 export const ENTITY_REGISTRATION_CONFIRMED = false;
 
