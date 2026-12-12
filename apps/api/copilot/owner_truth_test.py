@@ -372,8 +372,11 @@ async def test_a_campaigns_landlines_are_named_only_while_the_check_is_on(
 # --- 6. the operator's diagnosis ------------------------------------------------------------
 
 
-async def _platform(*statements: tuple[str, dict[str, Any]]) -> dict[str, diagnostics.Check]:
-    """The platform's checks with these rows in place, all rolled back afterwards."""
+async def _platform(
+    *, waiting: bool = False, min_revision: str | None = None, failing: str | None = None
+) -> dict[str, diagnostics.Check]:
+    """The platform's checks with an old message or a failing engine in place, all rolled
+    back afterwards."""
     async with untenanted_session() as session:
         await session.execute(text("DELETE FROM platform_engine_health"))
         await session.execute(
@@ -382,40 +385,40 @@ async def _platform(*statements: tuple[str, dict[str, Any]]) -> dict[str, diagno
                 "AND created_at < now() - interval '1 hour'"
             )
         )
-        for sql, params in statements:
-            await session.execute(text(sql), params)
+        if waiting:
+            await session.execute(
+                text(
+                    "INSERT INTO outbox_messages (id, job, payload, status, min_revision, "
+                    "created_at, updated_at) VALUES (:i, 'notify', '{}'::jsonb, 'pending', :m, "
+                    "now() - interval '3 days', now())"
+                ),
+                {"i": uuid7(), "m": min_revision},
+            )
+        if failing is not None:
+            await session.execute(
+                text(
+                    "INSERT INTO platform_engine_health (engine, bucket_start, server_errors, "
+                    "unreachable) VALUES (:e, date_trunc('minute', now()), 4, 0)"
+                ),
+                {"e": failing},
+            )
         found = await diagnostics.platform_checks(session, uuid7())
         await session.rollback()
     return {check.key: check for check in found}
 
 
-def _pending(*, job: str, min_revision: str | None) -> tuple[str, dict[str, Any]]:
-    return (
-        "INSERT INTO outbox_messages (id, job, payload, status, min_revision, created_at, "
-        "updated_at) VALUES (:i, :j, '{}'::jsonb, 'pending', :m, now() - interval '3 days', "
-        "now())",
-        {"i": uuid7(), "j": job, "m": min_revision},
-    )
-
-
 async def test_a_message_waiting_for_a_release_is_not_the_cause() -> None:
     """The platform's checks come first, so a held message read as stuck became the cause of
     every diagnosis an operator asked for."""
-    held = await _platform(_pending(job="notify", min_revision="not-in-this-image"))
+    held = await _platform(waiting=True, min_revision="not-in-this-image")
     assert held["outbox"].status == "ok"
-    stuck = await _platform(_pending(job="notify", min_revision=None))
+    stuck = await _platform(waiting=True)
     assert stuck["outbox"].status == "problem"
     assert stuck["outbox"].detail.startswith("1 message(s)")
 
 
-async def test_only_the_engine_in_use_can_be_the_failing_one(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    failing = (
-        "INSERT INTO platform_engine_health (engine, bucket_start, server_errors, unreachable) "
-        "VALUES (:e, date_trunc('minute', now()), 4, 0)"
-    )
+async def test_only_the_engine_in_use_can_be_the_failing_one() -> None:
     in_use = get_settings().engine
     other = "bolna" if in_use != "bolna" else "pipecat"
-    assert (await _platform((failing, {"e": other})))["vendor"].status == "ok"
-    assert (await _platform((failing, {"e": in_use})))["vendor"].status == "problem"
+    assert (await _platform(failing=other))["vendor"].status == "ok"
+    assert (await _platform(failing=in_use))["vendor"].status == "problem"
