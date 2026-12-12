@@ -147,6 +147,22 @@ the source-IP allowlist is exercised separately in `tests/voice_runtime_security
 and the per-engine choice of authenticity method (allowlist vs HMAC, and the refusal to
 fall back from one to the other) in `tests/signing_engine_intake_security_test.py`.
 
+**Moving a machine to the WHYB Voice names (D-1127).** The dev stack is now the Compose project
+`whyb-dev`, with the role and database `whyb`. The old project keeps its containers and volumes,
+untouched, but holds the same host ports, so stop it first. Stopping deletes nothing.
+
+```
+docker compose -p calevate-dev stop
+uv sync --all-packages --group errors
+docker compose up -d
+make db-reset
+```
+
+Then in `.env`, the two database URLs use `whyb_app:whyb_app@…/whyb` and `whyb:whyb@…/whyb`, and
+`OBJECT_STORE_BUCKET` is `whyb-dev` (`.env.example` has all three). A checkout from before the
+rename still wants the old stack: `docker compose stop` here, then
+`docker compose -p calevate-dev start`. Remove the old volumes only when nothing in them is wanted.
+
 ## 3. Local engine strategy
 
 Default local mode uses the **fake engine adapter** (`ENGINE=fake`): deterministic

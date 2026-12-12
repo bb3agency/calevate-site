@@ -59,6 +59,7 @@ sudo cp -a /etc/nginx /etc/sudoers.d /etc/calevate /etc/wal-g /usr/local/sbin /r
 sudo cp -a /etc/systemd/system /root/pre-whyb/systemd
 sudo cp -a /var/www/calevate/.env /root/pre-whyb/app.env
 sudo cp -a /var/www/calevate/apps/web/.env.local /root/pre-whyb/web.env.local
+test -f /var/www/calevate/.env.voice && sudo cp -a /var/www/calevate/.env.voice /root/pre-whyb/voice.env
 sudo -u calevate cat /var/www/calevate/.deploy-state/deployed-sha | sudo tee /root/pre-whyb/live-sha
 ```
 
@@ -71,6 +72,7 @@ back across the rename (step 11).
 sudo systemctl stop calevate-autodeploy.timer calevate-hygiene.timer calevate-backup-health.timer calevate-basebackup.timer
 sudo -iu calevate pm2 kill
 cd /var/www/calevate && sudo -u calevate docker compose -p calevate -f compose.prod.yml stop
+test -f .env.voice && sudo -u calevate docker compose -p calevate-voice -f compose.voice.yml --profile '*' stop
 docker ps
 pgrep -u calevate -a
 ```
@@ -112,6 +114,7 @@ sudo -u whyb sed -i -E 's#(postgresql[^@]*//)calevate_app:#\1whyb_app:#; s#(post
 sudo -u whyb sed -i 's/calevate\.tech/whybvoice.com/g' /var/www/whyb/.env /var/www/whyb/apps/web/.env.local
 sudo -u whyb grep -nE 'calevate' /var/www/whyb/.env /var/www/whyb/apps/web/.env.local | grep -oE '^[^:]+:[0-9]+:[A-Z_]+='
 sudo sed -i 's/calevate\.tech/whybvoice.com/g' /etc/whyb/alerts.env
+test -f /var/www/whyb/.env.voice && sudo -u whyb sed -i 's/calevate\.tech/whybvoice.com/g' /var/www/whyb/.env.voice
 ```
 
 The third line may name only the storage bucket: a bucket cannot be renamed, so it keeps its
@@ -156,7 +159,8 @@ sudo env PATH=$PATH:/opt/node22/bin pm2 startup systemd -u whyb --hp /home/whyb
 sudo systemctl disable pm2-calevate.service
 ```
 
-If the deploy stops with `sudo install` lines for nginx, run them, then `sudo nginx -t && sudo
+`--all` includes the call loop only where `.env.voice` is in place; then add `voice-worker` to the
+hosts to check in step 11 (`https://voice.whybvoice.com/healthz`). If the deploy stops with `sudo install` lines for nginx, run them, then `sudo nginx -t && sudo
 systemctl reload nginx`, then the deploy line again. Every container must be named `whyb-*`.
 
 ## 10. Timers and backups

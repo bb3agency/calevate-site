@@ -17,6 +17,13 @@
 Because only test accounts exist, no dual-read period or dual-sent header is needed. The keys in
 §2C marked NEVER still stay.
 
+**STATUS, 12 Dec 2026: the repository half is done on branch `whyb/rename`** (§2A to §2D): names,
+domain, legal revisions, one database migration, placeholder logo, docs. What stays `calevate` on
+purpose: the labels marked NEVER in §2C, the bucket names, the wording old consents name, decision
+rows before D-1127, and the dated records. `scripts/rebrand_apply.py`, `rebrand_edits.py` and
+`rebrand_legal.py` re-apply it to a newer base; delete the three once it has merged. Left: the
+host (`runbooks/whyb-cutover.md`) and Umesh's list.
+
 **Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables
 (branch `thin/drop`), then the rename, branched from whatever is pushed by then. Set up Plivo
 applications, client sub-accounts and the Pipecat Cloud agent and secret set
