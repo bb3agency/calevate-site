@@ -41,6 +41,8 @@ KEEP = re.compile(
     r"|project\n`calevate` so the new code"
 )
 
+DECISION = re.compile(r"\| [~*]*D-\d")
+
 RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"calevate\.voice@gmail\.com"), "support@whybvoice.com"),
     (re.compile(r"calevate\.tech", re.I), "whybvoice.com"),
@@ -86,7 +88,12 @@ def main() -> None:
         raw = path.read_bytes()
         if b"\x00" not in raw:
             old = raw.decode("utf-8")
-            new = rename_text(old)
+            if name == "docs/ROADMAP.md":
+                # A decision row records what was decided then, in the words of then.
+                lines = old.split("\n")
+                new = "\n".join(x if DECISION.match(x) else rename_text(x) for x in lines)
+            else:
+                new = rename_text(old)
             if new != old:
                 path.write_bytes(new.encode("utf-8"))
                 changed += 1
