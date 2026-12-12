@@ -17,6 +17,12 @@
 Because only test accounts exist, no dual-read period or dual-sent header is needed. The keys in
 §2C marked NEVER still stay.
 
+**Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables
+(branch `thin/drop`), then the rename, branched from whatever is pushed by then. Set up Plivo
+applications, client sub-accounts and the Pipecat Cloud agent and secret set
+(`calevate-voice-worker`, `calevate-voice-worker-secrets`) only after the rename: our code finds
+them by name.
+
 **The logo:** the Calevate artwork has the word drawn into it, so it is retired. Until the new
 image arrives, `wordmark.png`, `lockup.png` and both full logos are replaced by a placeholder of
 the same size and shape (720 × 240 and about 2172 × 724). The symbol-only files carry no name.
