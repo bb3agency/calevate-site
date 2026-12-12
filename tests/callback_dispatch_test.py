@@ -412,9 +412,7 @@ async def test_a_call_back_the_carrier_dropped_for_full_lines_waits_for_a_line_i
     assert row["last_refusal_reason"] == LINES_BUSY_REASON
 
 
-async def test_a_call_back_dropped_for_full_lines_to_a_number_suppressed_meanwhile_is_called_off() -> (
-    None
-):
+async def test_a_call_back_dropped_for_full_lines_to_a_suppressed_number_is_called_off() -> None:
     """The suppression left the `dialing` promise alone; once its dial proves unrung it ends
     in the suppression's words, as one whose dial was lost or refused does, rather than
     going back on the schedule for a person who asked not to be called."""

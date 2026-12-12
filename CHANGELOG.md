@@ -70,6 +70,20 @@ recordings and call results are copied; the deploy refuses until then.
   oldest.
 - **Ops, Pipecat Cloud** shows the loop's ready instances, its restarts and the image running.
   The Pipecat Cloud image is built and its program loaded on every change to the call loop.
+- **Do not call, sooner.** A number added to the do-not-call list while its dial is still being
+  sent is hung up as soon as the phone company names the call, and a call-back to it that found
+  every line busy is called off. Other call-backs held back by busy lines now say so.
+- **Numbers and rent.** A number left in one client's sub-account is never given to another client.
+  An old number given up before its month was collected no longer counts as paid for that month.
+- **Switching engines.** "This engine is gone" reads the saved list, so two presses close together
+  no longer undo each other. The admin prompt screen notices a changed voice, so every agent shows
+  "changed since publish" once, until it is next published. The deploy check asks production for
+  the call-event key even when `.env` names no engine.
+- **Instructions stay private on every call.** The out-of-credit message and the hand-over to a
+  person now carry the same rule as every other agent script.
+- **Smaller fixes.** An agent's actions saved twice at once are all kept, a longer wait asked for by
+  the phone company is never cut short, and proof for a complaint can always be sent, by email when
+  WhatsApp is not set up.
 
 ## 0.11.0 — 09-Dec-2026
 
