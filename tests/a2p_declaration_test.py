@@ -120,7 +120,7 @@ async def _declare(
 
 # --- the attestation (D-941 amended 30 Oct 2026) -------------------------------------------
 
-_V2_TEXT = (
+_TEXT = (
     "On behalf of this business I confirm that our agents place automated calls only from "
     "the numbers listed, and I authorise WHYB Voice to declare these numbers to the telephone "
     "company on our behalf. We will add any new number here before it places an automated "
@@ -128,11 +128,11 @@ _V2_TEXT = (
 )
 
 
-def test_the_attestation_is_version_2_the_authorisation_and_its_hash_is_pinned() -> None:
+def test_the_attestation_is_version_3_the_authorisation_and_its_hash_is_pinned() -> None:
     """The client authorises us to declare; it no longer swears it declared them itself."""
     assert DECLARATION_VERSION == 3
-    assert autodialer.DECLARATION_TEXT == _V2_TEXT
-    assert hashlib.sha256(_V2_TEXT.encode("utf-8")).hexdigest() == DECLARATION_TEXT_SHA256
+    assert autodialer.DECLARATION_TEXT == _TEXT
+    assert hashlib.sha256(_TEXT.encode("utf-8")).hexdigest() == DECLARATION_TEXT_SHA256
     assert "on the date shown" not in autodialer.DECLARATION_TEXT
 
 
