@@ -74,7 +74,7 @@ UNCONFIRMED_REASON = (
 DIAL_FAILED_REASON = "The phone system would not place this call."
 
 #: ...and when every line the calling account allows was in use.
-LINES_BUSY_REASON = "All our phone lines were busy; we will try again shortly."
+LINES_BUSY_REASON = callbacks.LINES_BUSY_REASON
 
 #: ...and when the account itself had as many calls on as it may have at once.
 ACCOUNT_LINES_BUSY_REASON = (
