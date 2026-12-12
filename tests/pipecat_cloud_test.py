@@ -11,11 +11,13 @@ on the ops page runs without its step-up or leaves no audit row.
 from __future__ import annotations
 
 import json
+import tomllib
 import uuid
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -38,6 +40,7 @@ from apps.api.main import app
 from apps.api.ops import pipecat_cloud_routes as routes
 from apps.api.reliability import loop_reading
 from apps.workers import pipecat_cloud_secrets
+from calevate_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.cost_floor_test import _inputs
@@ -599,3 +602,10 @@ async def test_a_client_session_cannot_reach_the_routes(hosted: Cloud) -> None:
         )
     assert refused.status_code in (401, 403)
     assert hosted.asked == []
+
+
+def test_the_deploy_file_names_the_secret_set_the_console_rewrites() -> None:
+    """`pipecat cloud deploy` reads the secret set named in `pcc-deploy.toml`; a rotation writes
+    the one the console names. Apart, a rotated secret never reaches the deployed loop."""
+    deploy = tomllib.loads(Path("apps/voice-worker/pcc-deploy.toml").read_text(encoding="utf-8"))
+    assert deploy["secret_set"] == Settings.model_fields["pipecat_cloud_env_set"].default

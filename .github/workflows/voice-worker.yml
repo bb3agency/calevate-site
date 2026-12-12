@@ -71,3 +71,12 @@ jobs:
           curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:8080/healthz
           # With no call on, a stop is an exit and not a wait.
           timeout 15 docker stop -t 30 loop
+
+      - name: Build the Pipecat Cloud image and import the bot
+        # Only `pipecat cloud deploy` builds this stage otherwise, so a lock change that breaks
+        # the base image's own packages (`uv pip check` in the stage) or the bot's imports would
+        # first show on the founder's deploy (OPERATIONS gate P-2).
+        run: |
+          set -euo pipefail
+          docker build -f apps/voice-worker/Dockerfile --target cloud -t voice-worker-cloud:ci .
+          docker run --rm --entrypoint /app/.venv/bin/python             -e WORKER_API_BASE_URL=http://127.0.0.1:1             -e WORKER_API_TOKEN=ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci             voice-worker-cloud:ci -c "import bot"

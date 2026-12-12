@@ -38,7 +38,38 @@ recordings and call results are copied; the deploy refuses until then.
   as an answer. A Studio voice that fails mid-call is replaced by a standard voice instead of the
   call ending. Each call's report also says how long each provider took, what they counted, and why
   one failed. Sarvam's errors no longer hold a reply or retry a refused key, and a tool's answer is
-  no longer lost when the caller speaks over it.
+  no longer lost when the caller speaks over it. New console settings: how long a pressed key
+  waits for the next (`own_loop_keypad_wait_ms`), how long an early answer is kept before it is
+  dropped (`own_loop_speculation_timeout_ms`), when a call with nothing said ends
+  (`own_loop_idle_seconds`) and when a stalled call is reported (`own_loop_stall_seconds`), the
+  Studio stand-in voice
+  (`own_loop_voice_failover`), and how far a provider's count may differ from ours before
+  `voice_count_variance` is raised (`provider_count_tolerance_pct`). The stand-in voice is
+  costed at its own attested price per 1,000 characters (`sarvam_voice_inr_kchar`).
+- **One Plivo sub-account per paying client (D-1126).** A client's documents are filed and its
+  numbers bought in a sub-account of its own, made at its first credited payment and never for a
+  free trial; its calls are placed, read, put through and ended as that sub-account, and a closed
+  client's sub-account is deleted once nothing is left in it. Operators see it on New numbers.
+- **Complaints from the phone company.** A complaint Plivo forwards about one of our calls is
+  kept, the person who complained goes on that business's do-not-call list at once, the operator
+  is paged and the owner told. Admin, Call complaints uploads the proof before the deadline; the
+  client sees its complaints on Do not call.
+- **Plivo watched.** The account's balance is read every five minutes and alarmed when low. Each
+  call's Plivo charge is kept beside our attested cost and checked daily. Calls Plivo has that we
+  do not are hung up, late queued dials cancelled, and yesterday's call records reconciled. Our
+  numbers stay labelled and on our application, stray recordings are reported, and Plivo's price
+  list is compared with the attested line price. The line minute is ₹0.376.
+- **Warm hand-over (opt-in).** For a business an operator names, the person a caller is put
+  through to hears who is calling and why, and joins by pressing a key.
+- **Landlines in a campaign (opt-in).** Uploaded numbers can be looked up once, and a campaign
+  shows its landlines with a button to leave them out.
+- **Delay measure.** `python -m voice_worker.measure` runs a real call to a made-up business where
+  the loop runs and reports each delay; it answers only while an operator switches it on.
+- **Campaigns dial oldest first.** A batch of contacts is now always rung in the order they were
+  added, so when a busy platform or full lines stop a batch part-way, the newest wait, not the
+  oldest.
+- **Ops, Pipecat Cloud** shows the loop's ready instances, its restarts and the image running.
+  The Pipecat Cloud image is built and its program loaded on every change to the call loop.
 
 ## 0.11.0 — 09-Dec-2026
 

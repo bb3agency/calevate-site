@@ -90,6 +90,13 @@ function Agent({ agent, data }: { agent: PipecatCloudAgent; data: PipecatCloudOv
           {[agent.phase, agent.health?.state, agent.health?.message].filter(Boolean).join(" · ") ||
             "—"}
         </dd>
+        <dt className="text-ink-muted">Ready instances</dt>
+        <dd>
+          {agent.ready_replicas ?? "—"}
+          {agent.health?.restart_count ? ` · restarted ${agent.health.restart_count} times` : ""}
+        </dd>
+        <dt className="text-ink-muted">Image</dt>
+        <dd className="font-mono [overflow-wrap:anywhere]">{agent.image ?? "—"}</dd>
         <dt className="text-ink-muted">Calls now</dt>
         <dd>
           {data.active_total ?? 0} of {agent.max_agents ?? "?"}
