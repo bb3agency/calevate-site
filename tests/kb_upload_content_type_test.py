@@ -25,10 +25,10 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.kb import uploads
 from apps.workers import storage
-from whyb_shared.document_ingest import OCR_IMAGE_MIME_TYPES
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.document_ingest import OCR_IMAGE_MIME_TYPES
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 

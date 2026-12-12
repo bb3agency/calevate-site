@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from whyb_shared.voice_session import CallReport, CallSpend, ReportedTurn, ServiceTiming
 from pydantic import BaseModel, ConfigDict
+from whyb_shared.voice_session import CallReport, CallSpend, ReportedTurn, ServiceTiming
 
 #: What `CallReport` holds at the most.
 _MOST: int = 2000

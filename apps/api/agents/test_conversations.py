@@ -70,6 +70,8 @@ from datetime import UTC, date, datetime
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import spoken_lines
 from whyb_shared.call_script import upgrade_to_v2
 from whyb_shared.call_words import Live as _Live
@@ -80,8 +82,6 @@ from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.engine import placed_call_line
 from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
 from whyb_shared.spoken_style import style_for
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions import service as action_service
 from apps.api.agents import handoff, script_builder, trial_results

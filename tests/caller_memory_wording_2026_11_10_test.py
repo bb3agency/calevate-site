@@ -5,8 +5,8 @@ of 10 Nov 2026)."""
 
 from __future__ import annotations
 
-import whyb_shared.engine as engine
 import pytest
+import whyb_shared.engine as engine
 from apps.api.agents.live_apply import platform_prompt_revision
 from whyb_shared.engine import (
     CALL_REASON_RULE,

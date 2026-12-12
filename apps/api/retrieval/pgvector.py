@@ -91,6 +91,8 @@ import time
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.retrieval import (
     Passage,
     Provenance,
@@ -98,8 +100,6 @@ from whyb_shared.retrieval import (
     RetrievalRequest,
     RetrievalResult,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.logging import get_logger
 from apps.api.kb.models import EMBED_READY

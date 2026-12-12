@@ -50,8 +50,8 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.agents.service import reconcile_inbound_answering
 from apps.api.campaigns.controls import resume_campaigns_after_credit

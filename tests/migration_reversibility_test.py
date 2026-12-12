@@ -45,10 +45,10 @@ import re
 from pathlib import Path
 
 import pytest
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
+from whyb_shared.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VERSIONS = REPO_ROOT / "alembic" / "versions"

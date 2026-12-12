@@ -34,10 +34,10 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.languages import find_language
-from whyb_shared.spoken_style import placed_call_opening, style_for
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.languages import find_language
+from whyb_shared.spoken_style import placed_call_opening, style_for
 
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, list_hosted_voices
 from apps.api.billing.plans import IST

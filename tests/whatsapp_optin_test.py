@@ -1055,9 +1055,7 @@ async def test_the_operator_read_is_not_gated_on_the_permission_to_write() -> No
     from apps.api.core.rbac import MUTATING_PERMISSIONS, iter_api_routes
 
     declared = {
-        (route.path, frozenset(route.methods)): (route.openapi_extra or {}).get(
-            "x-whyb-permission"
-        )
+        (route.path, frozenset(route.methods)): (route.openapi_extra or {}).get("x-whyb-permission")
         for route in iter_api_routes(app)
         if route.path == ADMIN_ENDPOINT.replace("{tenant_id}", "{tenant_id}")
     }

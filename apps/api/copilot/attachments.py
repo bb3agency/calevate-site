@@ -47,9 +47,9 @@ from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.invisible_text import strip_invisible
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.invisible_text import strip_invisible
 
 from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.copilot.prompt import xml_attr, xml_text

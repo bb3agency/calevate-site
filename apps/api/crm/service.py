@@ -19,6 +19,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, NamedTuple, get_args
 from uuid import UUID
 
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import CALLING_HOURS_RULE, IST
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.events import CallStatus
@@ -34,9 +37,6 @@ from whyb_shared.extraction import (
     owner_step,
 )
 from whyb_shared.lead_fields import core_fields, with_core
-from pydantic import ValidationError
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_heal, speech_heal
 from apps.api.agents.business_hours import count_after_hours_calls

@@ -35,6 +35,9 @@ from apps.workers.extraction import (
     build_response_schema,
     extract_call,
 )
+from tests.call_moments_ai_test import attested as attested
+from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
+from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from whyb_shared.extraction import (
     ExtractionField,
     ExtractionOutput,
@@ -42,9 +45,6 @@ from whyb_shared.extraction import (
     build_extraction_prompt,
 )
 from whyb_shared.verticals import templates as vertical_templates
-from tests.call_moments_ai_test import attested as attested
-from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
-from tests.pipeline_audit_test import _stub_storage as _stub_storage
 
 SPEC = ExtractionSchemaSpec(
     fields=[ExtractionField.model_validate(f) for f in vertical_templates()["real_estate"]]

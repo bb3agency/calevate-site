@@ -20,6 +20,9 @@ from apps.api.agents.verification import judge
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
+from tests.agent_config_fixtures import _cfg
+from tests.hosted_voice_fakes import selected
+from tests.publish_fixtures import _agent_with_script, bolna_fake
 from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
@@ -28,9 +31,6 @@ from whyb_shared.engine import (
     EngineAgentRef,
     compose_engine_prompt,
 )
-from tests.agent_config_fixtures import _cfg
-from tests.hosted_voice_fakes import selected
-from tests.publish_fixtures import _agent_with_script, bolna_fake
 
 
 class _CountingEngine(FakeEngine):

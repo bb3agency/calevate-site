@@ -31,11 +31,11 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
 from fastapi.sse import ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 
 from apps.api.agents.script_proposals import (
     WORKING_PHASES,

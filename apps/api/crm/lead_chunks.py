@@ -84,10 +84,10 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import with_core
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import with_core
 
 from apps.api.crm.captured import leads_holder_fields
 from apps.api.crm.lead_projection import LEAD_SUBJECT_KIND, project_lead

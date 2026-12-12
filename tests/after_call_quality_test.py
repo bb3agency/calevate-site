@@ -24,6 +24,9 @@ from apps.workers.extraction import CallSetting, build_response_schema, extract_
 from apps.workers.moments import model_moments, prompt_line_turns
 from apps.workers.pipeline import reconcile_goal
 from apps.workers.redaction import redact
+from sqlalchemy import text
+from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
+from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from whyb_shared.business_outcomes import BusinessOutcome
 from whyb_shared.calling_window import IST
 from whyb_shared.extraction import (
@@ -35,9 +38,6 @@ from whyb_shared.extraction import (
     corrected_moment_kind,
     spell_business_name,
 )
-from sqlalchemy import text
-from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
-from tests.pipeline_audit_test import _stub_storage as _stub_storage
 
 SPEC = ExtractionSchemaSpec(fields=[])
 GOAL = "App installed successfully"

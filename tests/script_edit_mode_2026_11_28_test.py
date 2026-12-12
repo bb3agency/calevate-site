@@ -18,7 +18,6 @@ import pytest
 from apps.workers import campaign_script, script_writer, step_writer
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
 from apps.workers.script_writer import EditMap, WriteRequest, write_script
-from whyb_shared.call_script import CallScript, FaqEntry
 from tests.script_writer_rebuild_2026_11_26_test import (
     CAP,
     LANG,
@@ -28,6 +27,7 @@ from tests.script_writer_rebuild_2026_11_26_test import (
     _good,
     _script,
 )
+from whyb_shared.call_script import CallScript, FaqEntry
 
 #: The four Swara instructions of 27 Nov 2026 (ai-tests.md §2), as one request.
 SWARA = (

@@ -55,8 +55,8 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.display import display_inr
 from apps.api.billing.rates import PREPAID_TIERS

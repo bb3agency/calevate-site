@@ -23,9 +23,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.api.inbound import routes as inbound_routes
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.trial_call_placement_test import Line, _account, line  # noqa: F401
+from whyb_shared.call_script import CallScript
 
 pytestmark = [pytest.mark.rls]
 

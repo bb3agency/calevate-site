@@ -39,11 +39,11 @@ from apps.api.compliance.disclosure import (
     caller_memory_notice_for,
 )
 from apps.api.db.session import tenant_session
-from whyb_shared.engine import DisclosurePosture, compose_opening_line
-from whyb_shared.languages import staged_language_tags
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import ACCEPT_CALLER_MEMORY_STATEMENT, create_org_with_receptionist
+from whyb_shared.engine import DisclosurePosture, compose_opening_line
+from whyb_shared.languages import staged_language_tags
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MIGRATION = (

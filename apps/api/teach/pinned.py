@@ -23,14 +23,14 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     QUICK_FACTS_HEADER,
     FaqEntry,
     quick_fact_lines,
     splice_quick_facts,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

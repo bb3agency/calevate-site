@@ -22,6 +22,7 @@ from typing import get_args
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from dotenv import dotenv_values
 from whyb_shared.config import (
     EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON,
     NO_EMAIL_PROVIDER_REASON,
@@ -34,7 +35,6 @@ from whyb_shared.config import (
     Settings,
     email_transport_reason,
 )
-from dotenv import dotenv_values
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

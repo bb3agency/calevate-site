@@ -22,12 +22,12 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from whyb_shared import call_words
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import call_words
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires

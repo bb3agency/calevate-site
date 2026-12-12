@@ -69,6 +69,8 @@ import time
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import Live, words
 from whyb_shared.retrieval import (
     Passage,
@@ -77,8 +79,6 @@ from whyb_shared.retrieval import (
     RetrievalRequest,
     RetrievalResult,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.t0 import T0_HEADER, T0_KNOWLEDGE_MARKER, knowledge_line_prefix
 from apps.api.kb.gloss import SCRIPT_OTHER, dominant_script, gloss_applies

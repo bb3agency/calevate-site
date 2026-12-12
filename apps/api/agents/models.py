@@ -9,15 +9,6 @@ from decimal import Decimal
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
-from whyb_shared.business_outcomes import MAX_BUSINESS_OUTCOMES
-from whyb_shared.carrier import NumberProvider
-from whyb_shared.config import SELECTABLE_ENGINES
-from whyb_shared.engine import (
-    LLM_MODEL_NAMES,
-    REPLY_TOKENS_MAX,
-    REPLY_TOKENS_MIN,
-)
-from whyb_shared.events import CallStatus
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -37,6 +28,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from whyb_shared.business_outcomes import MAX_BUSINESS_OUTCOMES
+from whyb_shared.carrier import NumberProvider
+from whyb_shared.config import SELECTABLE_ENGINES
+from whyb_shared.engine import (
+    LLM_MODEL_NAMES,
+    REPLY_TOKENS_MAX,
+    REPLY_TOKENS_MIN,
+)
+from whyb_shared.events import CallStatus
 
 from apps.api.agents.languages import BUILT_LANGUAGES, MAX_REPLY_LANGUAGES
 from apps.api.db.base import Base, PKMixin, TimestampMixin

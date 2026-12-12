@@ -29,11 +29,11 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import turn_checks
 from apps.api.agents.call_mistakes import LESSONS, StoredTurn, agent_replies

@@ -18,9 +18,9 @@ from apps.api.db.session import tenant_session
 from apps.api.inbound.lines import create_line
 from apps.workers import agent_test_conversations as worker
 from apps.workers import chat
-from whyb_shared.call_script import CallScript, ConversationStage
 from sqlalchemy import text
 from tests.agent_test_loop_test import NOT_INTERESTED, _agent, _edit, _failed_run, _model
+from whyb_shared.call_script import CallScript, ConversationStage
 
 SCRIPT = CallScript(
     schema_version=2,

@@ -45,9 +45,9 @@ from apps.api.reliability.engine_actions import (
 from apps.workers import agent_test_ai, chat
 from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import UnusableAnswerError
-from whyb_shared.call_script import MAX_SCRIPT_STAGES, CallScript, ConversationStage
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared.call_script import MAX_SCRIPT_STAGES, CallScript, ConversationStage
 
 OPT_OUT_TOOL = ACTION_NAMES[OPT_OUT]
 

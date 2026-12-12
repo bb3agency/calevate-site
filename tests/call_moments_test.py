@@ -43,9 +43,9 @@ from apps.workers.moments import (
     merge_moments,
 )
 from apps.workers.pipeline import _persist_extraction
-from whyb_shared.extraction import MOMENT_KINDS
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
+from whyb_shared.extraction import MOMENT_KINDS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

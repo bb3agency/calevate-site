@@ -40,6 +40,7 @@ from apps.workers.lead_fields_draft import fields_from_model
 from apps.workers.moments import field_backed, quotes_the_call, said_on
 from apps.workers.pipeline import _settle_summaries
 from apps.workers.step_progress import step_names
+from pydantic import ValidationError
 from whyb_shared.business_outcomes import (
     CONDITION_MAX,
     STARTING_OUTCOMES,
@@ -57,7 +58,6 @@ from whyb_shared.extraction import (
     ExtractionSchemaSpec,
     build_extraction_prompt,
 )
-from pydantic import ValidationError
 
 CALL_ID = "call-1"
 GOLDEN = json.loads(

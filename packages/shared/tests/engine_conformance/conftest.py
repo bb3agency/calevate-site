@@ -21,10 +21,10 @@ from apps.api.engine.fake import (
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
-from whyb_shared.engine import VoiceEngine
 from tests.engine_subjects.bolna import BOLNA
 from tests.engine_subjects.pipecat import PIPECAT, PipecatSubject
 from tests.engine_subjects.subject import Subject
+from whyb_shared.engine import VoiceEngine
 
 #: The engines on our own keys (D-1097), each over a double of its vendor in a module of its
 #: own under `tests/engine_subjects/`. Adding one is its import and its name here.

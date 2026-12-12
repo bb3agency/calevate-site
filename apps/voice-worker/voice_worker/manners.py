@@ -18,7 +18,6 @@ from collections.abc import Awaitable, Callable, Coroutine, Iterator
 from contextlib import contextmanager, suppress
 from typing import Any, Final, Literal, Protocol
 
-from whyb_shared.voice_session import EndReason, VoiceSession
 from loguru import logger
 from pipecat.frames.frames import (
     ErrorFrame,
@@ -28,6 +27,7 @@ from pipecat.frames.frames import (
     TTSStartedFrame,
     TTSStoppedFrame,
 )
+from whyb_shared.voice_session import EndReason, VoiceSession
 
 from voice_worker.ledger import CallLedger, Kind
 from voice_worker.letters import in_the_letters_of

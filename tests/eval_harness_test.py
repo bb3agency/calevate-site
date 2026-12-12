@@ -12,7 +12,6 @@ import json
 from typing import Any
 
 import pytest
-from whyb_shared.extraction import ExtractionSchemaSpec
 from scripts.eval import (
     FIXTURES,
     SCENARIO_LABELS,
@@ -22,6 +21,7 @@ from scripts.eval import (
     classify,
     run_suite,
 )
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 
 def _result(case_id: str, passed: bool) -> CaseResult:

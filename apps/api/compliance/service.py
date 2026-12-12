@@ -62,6 +62,8 @@ from datetime import UTC, datetime, time
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
+from sqlalchemy import Row, text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     CallScript,
     compile_call_script,
@@ -79,8 +81,6 @@ from whyb_shared.engine import (
     said_notices,
 )
 from whyb_shared.opening_notices import first_words_disclose
-from sqlalchemy import Row, text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.models import AGENT_READY_STATUS
 from apps.api.agents.reconciliation import (

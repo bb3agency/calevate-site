@@ -27,7 +27,6 @@ from apps.api.db.session import tenant_session
 from apps.api.healer import ledger, protection
 from apps.workers import document_ocr, healer, interrupted_work, kb_aggregation, kb_read
 from apps.workers.settings import CRON_JOBS
-from whyb_shared.document_ingest import ExtractedText
 from sqlalchemy import text
 from tests.conftest import FakeS3, create_org_with_receptionist
 from tests.healer_flow_test import _incident, _notice_state, _org
@@ -35,6 +34,7 @@ from tests.kb_read_copy_test import PRICE_PAGE, _pdf, _pdf_upload, _upload_row
 from tests.kb_workflow_test import _tenant_with_published_agent
 from tests.teach_questions_test import _list
 from tests.teach_questions_test import _tenant as _teach_tenant
+from whyb_shared.document_ingest import ExtractedText
 
 # --- 1. the number meter ----------------------------------------------------------------
 

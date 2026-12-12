@@ -4,6 +4,7 @@ section's name, pointed at from the section's own step, never into its 600 chara
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.call_script import (
     CONVERSATION_HEADER,
     MAX_PROCEDURE_STEPS,
@@ -20,7 +21,6 @@ from whyb_shared.call_script import (
     unplaced_lines,
     without_outline,
 )
-from pydantic import ValidationError
 
 INSTALL = [
     ProcedureStep(action="Ask them to open Chrome on their phone.", wait_for="they say it is open"),

@@ -34,6 +34,7 @@ from apps.api.engine.vendor_http import EngineRateLimitedError
 from apps.api.ops import engine_setup_routes
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import bolna_keys
+from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     AgentConfig,
@@ -46,7 +47,6 @@ from whyb_shared.engine import (
     without_this_call,
 )
 from whyb_shared.engine_scope import vendor_id
-from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 
 CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
 

@@ -30,9 +30,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from whyb_shared.extraction import owner_step
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import owner_step
 
 from apps.api.agents.call_outcomes import outcome_lead_move
 from apps.api.agents.service import NEEDS_A_NUMBER_RULES

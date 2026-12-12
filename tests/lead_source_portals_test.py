@@ -38,7 +38,6 @@ from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations import service as integrations_service
 from apps.api.main import app
 from apps.workers import leadsquared_sync, outbound_webhooks
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.conftest import (
@@ -47,6 +46,7 @@ from tests.conftest import (
     create_org_with_receptionist,
     fund_wallet,
 )
+from whyb_shared.calling_window import IST
 
 SECRET = "portal-push-secret-for-tests"
 # The gate's clock is pinned to 11:00 IST so the calling window is open; the seven-day

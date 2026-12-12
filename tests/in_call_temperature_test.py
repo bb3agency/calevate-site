@@ -10,10 +10,10 @@ from __future__ import annotations
 import pytest
 from apps.api.core.settings import get_settings
 from apps.api.engine.publish_view import publish_view
-from whyb_shared.engine import IN_CALL_MODEL_DEFAULT, call_temperature
-from whyb_shared.engine_scope import vendor_id
 from tests.agent_config_fixtures import _cfg
 from tests.engine_subjects.bolna import BolnaDouble, over
+from whyb_shared.engine import IN_CALL_MODEL_DEFAULT, call_temperature
+from whyb_shared.engine_scope import vendor_id
 
 
 async def test_our_gemini_3_model_runs_at_the_console_temperature(

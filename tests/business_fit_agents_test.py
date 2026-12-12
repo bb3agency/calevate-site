@@ -416,8 +416,8 @@ async def test_the_script_writer_is_given_this_agents_own_job() -> None:
     the fit (`BusinessFit.for_agent`): a support agent whose owner turned prices and
     bookings off is not briefed as a seller, whatever the business does."""
     from apps.api.agents import script_builder, script_proposals
-    from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript, ScriptPolicies
     from tests.conftest import create_org_with_receptionist
+    from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript, ScriptPolicies
 
     created = await create_org_with_receptionist(
         name="Fit Lane H",

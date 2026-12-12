@@ -29,8 +29,8 @@ from apps.api.core.observability import (
     sentry_readiness,
     tracing_readiness,
 )
-from whyb_shared.config import Settings
 from scripts import check_observability_ready as guard
+from whyb_shared.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LIVE_SOURCE = (REPO_ROOT / "apps" / "api" / "core" / "observability.py").read_text(encoding="utf-8")

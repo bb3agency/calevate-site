@@ -25,12 +25,12 @@ import json
 from typing import Annotated
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
-from whyb_shared.lead_fields import OUTPUT_KEYS, business_only, core_fields
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.lead_fields import OUTPUT_KEYS, business_only, core_fields
 
 from apps.api.agents.field_suggestions import queue_collect_rebuild
 from apps.api.core.auth import requires

@@ -69,6 +69,11 @@ from apps.api.compliance import disclosure
 from apps.api.copilot.agent_actions import AGENT_CREATE
 from apps.api.core.errors import install_error_handlers
 from apps.api.db.session import tenant_session, untenanted_session
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import CheckConstraint, text
+from sqlalchemy.exc import IntegrityError
+from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.languages import (
     LANGUAGES,
     OFFERED_LANGUAGE_IDS,
@@ -79,11 +84,6 @@ from whyb_shared.languages import (
     find_language,
     offered_language_tags,
 )
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import CheckConstraint, text
-from sqlalchemy.exc import IntegrityError
-from tests.conftest import accept_agreements, create_org_with_receptionist
 
 pytestmark = [pytest.mark.rls]
 

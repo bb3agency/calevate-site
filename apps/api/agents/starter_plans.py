@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import STAGE_DETAIL_MAX
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import STAGE_DETAIL_MAX
 
 from apps.api.first_run.models import MIN_BRIEF_CHARS
 from apps.api.reliability.service import enqueue_outbox_once

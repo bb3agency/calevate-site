@@ -9,6 +9,7 @@ before it, and nothing before it depends on the caller or the day.
 
 from __future__ import annotations
 
+from tests.agent_prompt_budget_test import COLLECT, PINNED, _config, _starter
 from whyb_shared.call_script import (
     QUICK_FACTS_LEAD,
     compile_call_script,
@@ -18,7 +19,6 @@ from whyb_shared.call_script import (
     without_outline,
 )
 from whyb_shared.engine import THIS_CALL_HEADER, compose_engine_prompt, fenced_script
-from tests.agent_prompt_budget_test import COLLECT, PINNED, _config, _starter
 
 
 def _outbound_prompt() -> str:

@@ -40,9 +40,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final, Literal, cast, get_args
 
-from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
 
 from apps.api.billing import rates
 from apps.api.core.errors import ProblemError

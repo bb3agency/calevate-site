@@ -25,8 +25,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 
-from whyb_shared.engine import VoiceEngine
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import VoiceEngine
 
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,

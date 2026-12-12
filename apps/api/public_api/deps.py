@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.billing.trials import read_trial
 from apps.api.core.auth import ApiKeyCall, current_api_key

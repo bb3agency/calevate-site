@@ -28,8 +28,8 @@ from apps.api.db.session import APP_SESSION_TIMEZONE, migration_connect_args, un
 from apps.api.quality.sampling import _IST_WEEK_SQL
 from apps.workers.settings import CRON_TIMEZONE, WorkerSettings
 from arq.cron import next_cron
-from whyb_shared.calling_window import ist_wall_clock, next_window_opening, within_window
 from sqlalchemy import text
+from whyb_shared.calling_window import ist_wall_clock, next_window_opening, within_window
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

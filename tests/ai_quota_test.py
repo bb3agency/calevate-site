@@ -79,11 +79,11 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, AZURE_OPENAI_MODELS
 from fastapi import Request
 from pydantic import ValidationError
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, AZURE_OPENAI_MODELS
 
 # A barrier this file waits on is either released by the other party (the race happened)
 # or times out (the lock stopped the other party getting that far). Both are information;

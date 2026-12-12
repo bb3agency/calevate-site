@@ -22,10 +22,10 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from whyb_shared import verticals
-from whyb_shared.extraction import OutcomeTag
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import verticals
+from whyb_shared.extraction import OutcomeTag
 
 from apps.api.crm.outcomes import normalise
 

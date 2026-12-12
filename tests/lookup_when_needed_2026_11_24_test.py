@@ -23,12 +23,12 @@ from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.workers.pipeline import run_post_call_pipeline
-from whyb_shared.engine import ExecutionSnapshot
-from whyb_shared.events import CallQuality, TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
 from tests.conftest import create_org_with_receptionist, turn_pip_on_for_tests
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import CallQuality, TranscriptTurn
 
 
 @dataclass(frozen=True)

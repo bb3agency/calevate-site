@@ -20,8 +20,8 @@ from uuid import UUID
 from apps.api.agents.script_checks import fixable_findings, script_mistakes
 from apps.api.agents.script_lint import LintContext, script_problems
 from apps.api.healer import notices
-from whyb_shared.call_script import CallScript, ConversationStage
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.call_script import CallScript, ConversationStage
 
 LINT = LintContext(promo=False)
 OPENING = "Namaste, this is Asha from Sunrise Homes. How can I help?"

@@ -23,10 +23,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 
 from apps.api.billing.plans import IST
 from apps.api.campaigns import archive as campaign_archive

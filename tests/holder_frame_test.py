@@ -24,6 +24,14 @@ from apps.api.agents import trial_calls
 from apps.api.core.context import Principal
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
+from sqlalchemy import text
+from tests.campaign_engine_agents_test import _campaign
+from tests.decisions_2026_11_25_test import BOOKING, GUIDED, _campaign_config, _line_config
+from tests.notes_per_job_test import _campaign as _dlt_campaign
+from tests.notes_per_job_test import _line
+from tests.paid_test_call_fixtures import SCRIPT, paid_account
+from tests.publish_fixtures import _agent_with_script
+from tests.trial_call_placement_test import Line, line  # noqa: F401
 from whyb_shared import spoken_lines
 from whyb_shared.call_script import CallScript
 from whyb_shared.engine import (
@@ -35,14 +43,6 @@ from whyb_shared.engine import (
     compose_engine_prompt,
     screen_steps_bullet,
 )
-from sqlalchemy import text
-from tests.campaign_engine_agents_test import _campaign
-from tests.decisions_2026_11_25_test import BOOKING, GUIDED, _campaign_config, _line_config
-from tests.notes_per_job_test import _campaign as _dlt_campaign
-from tests.notes_per_job_test import _line
-from tests.paid_test_call_fixtures import SCRIPT, paid_account
-from tests.publish_fixtures import _agent_with_script
-from tests.trial_call_placement_test import Line, line  # noqa: F401
 
 pytestmark = pytest.mark.anyio
 

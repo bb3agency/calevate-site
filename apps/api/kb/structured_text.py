@@ -34,9 +34,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
 
-from whyb_shared.call_words import Live, LivePattern, say, words
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
+from whyb_shared.call_words import Live, LivePattern, say, words
 
 Purpose = Literal["fact", "instruction"]
 

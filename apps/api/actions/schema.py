@@ -26,8 +26,8 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from whyb_shared.engine import ActionParamType
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from whyb_shared.engine import ActionParamType
 
 ParamSource = Literal["static", "lead_var", "ai"]
 

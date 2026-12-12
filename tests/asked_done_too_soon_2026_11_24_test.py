@@ -18,13 +18,6 @@ from apps.api.agents.script_checks import mistake_findings, script_mistakes
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.turn_checks import SOUND_KINDS, asks_done_too_soon, turn_problems
 from apps.workers import script_heal as heal_job
-from whyb_shared.call_script import (
-    PROCEDURE_LEAD,
-    CallScript,
-    ConversationStage,
-    ProcedureStep,
-)
-from whyb_shared.engine import VOICE_STYLE_GUIDANCE, AgentConfig, compose_engine_prompt
 from tests.script_heal_2026_11_24_test import (
     OPENING,
     _account,
@@ -34,6 +27,13 @@ from tests.script_heal_2026_11_24_test import (
     _row,
     _writer,
 )
+from whyb_shared.call_script import (
+    PROCEDURE_LEAD,
+    CallScript,
+    ConversationStage,
+    ProcedureStep,
+)
+from whyb_shared.engine import VOICE_STYLE_GUIDANCE, AgentConfig, compose_engine_prompt
 
 KIND = "asked_done_too_soon"
 

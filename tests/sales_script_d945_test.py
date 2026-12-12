@@ -54,6 +54,8 @@ from apps.api.db.session import tenant_session
 from apps.api.first_run.questions import ONE_THING, with_one_thing
 from apps.workers import agent_test_ai
 from apps.workers.script_assist import language_problems
+from sqlalchemy import text
+from tests.api_security_test import _make_tenant
 from whyb_shared.call_script import CallScript, ConversationStage, ExampleLine, ScriptPolicies
 from whyb_shared.engine import (
     DAYS_RULE,
@@ -70,8 +72,6 @@ from whyb_shared.spoken_style import (
     opening_in,
     reason_clause,
 )
-from sqlalchemy import text
-from tests.api_security_test import _make_tenant
 
 NOTHING = CapabilityManifest()
 EVERYTHING = CapabilityManifest(

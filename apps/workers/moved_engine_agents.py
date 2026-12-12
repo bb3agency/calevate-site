@@ -25,9 +25,9 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s, ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import jittered_delay_s, ladder_delay_s
 
 from apps.api.agents.engine_moves import LEAVE_GRACE, answers_a_number
 from apps.api.agents.service import retire_in_call_actions

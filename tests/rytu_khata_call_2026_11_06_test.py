@@ -25,6 +25,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.platform_config import LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.ops.config_service import validated_value
+from tests.agent_call_rules_test import _cfg
 from whyb_shared import spoken_lines
 from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
@@ -32,7 +33,6 @@ from whyb_shared.engine import (
     compose_engine_prompt,
 )
 from whyb_shared.spoken_guard import opens_with_greeting
-from tests.agent_call_rules_test import _cfg
 
 # --- 1. "are you there?" while the caller does what was asked ------------------------------
 

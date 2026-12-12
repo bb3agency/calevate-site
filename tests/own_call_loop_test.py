@@ -79,23 +79,6 @@ from apps.api.reliability.engine_intake_keys import (
 from apps.api.worker import voice_service as service
 from apps.workers import dial_recall, pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
-from whyb_shared import spoken_lines, voice_lines
-from whyb_shared.carrier import NOT_TAKEN_MESSAGE
-from whyb_shared.engine import (
-    TRUTHFUL_ANSWER_MARKER,
-    AgentConfig,
-    CallContext,
-    HandoffSpec,
-    RecallOutcome,
-)
-from whyb_shared.voice_session import (
-    END_CALL,
-    LINE_TOOLS,
-    SESSIONS_PATH,
-    CallSpend,
-    ReportedTurn,
-    VoiceSession,
-)
 from main import app as voice_app
 from redis.exceptions import RedisError
 from sqlalchemy import text
@@ -114,6 +97,23 @@ from tests.own_loop_fakes import (
     loop_says,
     plivo_holds_the_test_token,
     sign_as_plivo,
+)
+from whyb_shared import spoken_lines, voice_lines
+from whyb_shared.carrier import NOT_TAKEN_MESSAGE
+from whyb_shared.engine import (
+    TRUTHFUL_ANSWER_MARKER,
+    AgentConfig,
+    CallContext,
+    HandoffSpec,
+    RecallOutcome,
+)
+from whyb_shared.voice_session import (
+    END_CALL,
+    LINE_TOOLS,
+    SESSIONS_PATH,
+    CallSpend,
+    ReportedTurn,
+    VoiceSession,
 )
 
 CALLER = "+919876500011"

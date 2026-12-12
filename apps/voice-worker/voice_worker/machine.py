@@ -28,7 +28,6 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
-from whyb_shared.voice_session import CallManners
 from pipecat.classifiers.base_classifier import (
     ClassifierError,
     ClassifierInput,
@@ -46,6 +45,7 @@ from pipecat.frames.frames import (
     UserStoppedSpeakingFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from whyb_shared.voice_session import CallManners
 
 from voice_worker.providers import Thinking
 

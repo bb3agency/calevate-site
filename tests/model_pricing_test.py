@@ -49,11 +49,11 @@ from apps.api.ops.pricing_snapshot import (
     uninstall_pricing_readers,
 )
 from apps.api.ops.secret_service import set_secret
-from whyb_shared.config import Settings
-from whyb_shared.engine import LLM_MODELS, LlmProvider
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
+from whyb_shared.config import Settings
+from whyb_shared.engine import LLM_MODELS, LlmProvider
 
 # Catalogue models that are NOT selectable, so attesting them touches no live billing.
 GOOGLE_MODEL = "gemini-2.5-flash-lite"

@@ -15,6 +15,7 @@ from typing import Any
 from apps.api.agents.service import _to_config
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.hosted_platform import hosted_agent_limits
+from tests.publish_fixtures import bolna_fake
 from whyb_shared.engine import (
     CALLER_HIDDEN_LINE,
     CALLER_HIDDEN_VARIABLE,
@@ -35,7 +36,6 @@ from whyb_shared.engine import (
     engine_prompt_layers,
     without_this_call,
 )
-from tests.publish_fixtures import bolna_fake
 
 #: A value the engine fills per call: its `{{name}}` syntax, or our own memory slot.
 _PER_CALL = re.compile(r"\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}|\{caller_memory\}")

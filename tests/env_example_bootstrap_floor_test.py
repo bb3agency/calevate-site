@@ -33,8 +33,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from whyb_shared.config import Settings
 from pydantic import ValidationError
+from whyb_shared.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENV_EXAMPLE = REPO_ROOT / ".env.example"

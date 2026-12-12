@@ -10,12 +10,12 @@ import pytest
 from apps.api.agents.handoff import whisper_words
 from apps.api.core.settings import get_settings
 from apps.api.engine import plivo_mpc
-from whyb_shared import spoken_lines
-from whyb_shared.voice_session import SESSIONS_PATH
 from tests.own_call_loop_test import STAFF, Place, _somebody_on_duty, make_place, rings
 from tests.own_call_loop_test import carrier as carrier
 from tests.own_call_loop_test import loop as loop
 from tests.own_loop_fakes import FakeCarrier
+from whyb_shared import spoken_lines
+from whyb_shared.voice_session import SESSIONS_PATH
 
 
 @pytest.fixture

@@ -34,9 +34,9 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.spoken_guard import textbook_note
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.spoken_guard import textbook_note
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import SpeechHealEnding, SpeechHealState

@@ -34,10 +34,10 @@ from uuid import UUID
 
 import httpx
 import pytest
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
 from apps.api.billing import ai_quota, rates
 from apps.api.copilot import fair_use as copilot_fair_use

@@ -25,13 +25,13 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import speech_heal as worker
+from sqlalchemy import text
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.engine import (
     AgentConfig,
     call_instructions,
 )
 from whyb_shared.spoken_style import style_for
-from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
 
 
 def _call(*replies: str, names: Sequence[str] = ()) -> CallTurns:

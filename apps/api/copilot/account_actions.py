@@ -273,9 +273,7 @@ def _line_args(parsed: _LineChoices) -> dict[str, Any]:
         "carrier": parsed.carrier,
         "mode": parsed.mode,
         "ring_seconds": parsed.ring_seconds,
-        "whyb_number_id": None
-        if parsed.whyb_number_id is None
-        else str(parsed.whyb_number_id),
+        "whyb_number_id": None if parsed.whyb_number_id is None else str(parsed.whyb_number_id),
     }
 
 
@@ -424,9 +422,7 @@ async def _capture_line(
         "carrier": line.carrier,
         "mode": line.mode,
         "ring_seconds": line.ring_seconds,
-        "whyb_number_id": None
-        if line.whyb_number_id is None
-        else str(line.whyb_number_id),
+        "whyb_number_id": None if line.whyb_number_id is None else str(line.whyb_number_id),
     }
 
 

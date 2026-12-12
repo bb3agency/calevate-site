@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField
 
 from apps.api.agents import lead_fields as service
 from apps.api.core.errors import ProblemError

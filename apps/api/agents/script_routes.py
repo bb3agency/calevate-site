@@ -25,6 +25,10 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
+from fastapi import APIRouter, Depends, Path, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCRIPT_STAGES,
@@ -41,10 +45,6 @@ from whyb_shared.call_script import (
     upgrade_to_v2,
 )
 from whyb_shared.spoken_style import style_for
-from fastapi import APIRouter, Depends, Path, Request
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import (
     fix_guard,

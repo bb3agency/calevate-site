@@ -71,6 +71,12 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.workers import live_apply as live_apply_worker
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.live_apply_support import drain_live_apply
 from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_OPENAI_MODELS,
@@ -82,12 +88,6 @@ from whyb_shared.engine import (
     SELECTABLE_LLM_MODELS,
     AgentConfig,
 )
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-from tests.conftest import accept_agreements, create_org_with_receptionist
-from tests.live_apply_support import drain_live_apply
 
 # `-m rls` picks the cross-tenant case up with the rest of the isolation suite.
 pytestmark = [pytest.mark.rls]
@@ -1286,8 +1286,8 @@ async def test_an_account_default_change_reaches_a_ready_agent_not_taking_calls(
     """D-838's ready agent (paused, on the voice platform) runs the inherited model in its Try
     it chat and trial calls, so the default's live apply must cover it, not only live ones."""
     from apps.api.agents.llm_routes import _write_default
-    from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
     from tests.call_handling_test import _make_live, _tenant
+    from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
 
     tenant_id, agent_id, _headers = await _tenant()
     await _make_live(tenant_id, agent_id)

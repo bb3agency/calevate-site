@@ -30,14 +30,14 @@ from apps.workers.extraction import (
     assist_unavailable,
 )
 from apps.workers.script_assist import UnusableAnswerError
+from sqlalchemy import text
+from tests.dispatch_budget_test import _dlt_rows, _tenant
 from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     ConversationStage,
     StepOutcome,
 )
-from sqlalchemy import text
-from tests.dispatch_budget_test import _dlt_rows, _tenant
 
 pytestmark = pytest.mark.anyio
 

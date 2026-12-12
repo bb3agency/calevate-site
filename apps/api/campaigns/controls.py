@@ -30,9 +30,9 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 
 from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable

@@ -36,13 +36,13 @@ from decimal import Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
+from pydantic import ConfigDict, Field, StrictBool, StringConstraints
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import SOUNDS_LIKE_MAX, STAGE_TITLE_MAX
 from whyb_shared.call_words import LivePattern, say
 from whyb_shared.config import setting_default
 from whyb_shared.spoken_guard import textbook_problem
-from pydantic import ConfigDict, Field, StrictBool, StringConstraints
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings

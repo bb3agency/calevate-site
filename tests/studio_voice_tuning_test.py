@@ -22,8 +22,6 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.bolna import BolnaEngine, _AgentVoice, _spoken
 from apps.api.engine.vendor_http import EngineRejectedError, vendor_audio_request
-from whyb_shared.engine import AgentConfig, ByokVoiceTuning
-from whyb_shared.engine_scope import vendor_id
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -32,6 +30,8 @@ from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _operator, _runs, _tenant
 from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.hosted_voice_fakes import HostingEngine
+from whyb_shared.engine import AgentConfig, ByokVoiceTuning
+from whyb_shared.engine_scope import vendor_id
 
 VOICE = "cv-1"
 TUNED = ByokVoiceTuning(

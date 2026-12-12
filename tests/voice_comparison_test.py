@@ -34,9 +34,9 @@ from apps.api.ops import voice_comparison as vc
 from apps.api.ops.secret_probes import PROBES
 from apps.api.ops.secret_service import manageable_secret_keys
 from apps.workers import storage
-from whyb_shared.engine import ByokVoiceTuning
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from whyb_shared.engine import ByokVoiceTuning
 
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 64
 WAV = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 32

@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.engine import REPLY_TOKENS_MAX, REPLY_TOKENS_MIN
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import REPLY_TOKENS_MAX, REPLY_TOKENS_MIN
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import is_published

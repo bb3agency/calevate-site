@@ -85,9 +85,7 @@ async def test_the_freeze_is_enumerated_from_the_mutable_side() -> None:
     async with tenant_session(await make_tenant()) as session:
         body = (
             await session.execute(
-                text(
-                    "SELECT prosrc FROM pg_proc WHERE proname = 'whyb_credit_lot_terms_frozen'"
-                )
+                text("SELECT prosrc FROM pg_proc WHERE proname = 'whyb_credit_lot_terms_frozen'")
             )
         ).scalar_one()
 

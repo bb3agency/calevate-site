@@ -18,12 +18,12 @@ from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline, retention
-from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.campaign_transitions_test import _launchable_campaign
 from tests.campaign_transitions_test import _tenant as _outbound_tenant
 from tests.conftest import create_org_with_receptionist
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 # --- Z3-N1: a late call of a retired route is metered at its own route's rate --------------
 

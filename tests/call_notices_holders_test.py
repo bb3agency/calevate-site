@@ -24,11 +24,11 @@ from apps.api.db.session import tenant_session
 from apps.api.inbound import lines as inbound_lines
 from apps.workers import opening_line
 from apps.workers import opening_notices as weave_worker
+from sqlalchemy import text
+from tests.dispatch_budget_test import _dlt_rows, _tenant
 from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
 from whyb_shared.invisible_text import plain_joins
 from whyb_shared.opening_notices import NONE_SAID, OpeningNotices, SaidNotices
-from sqlalchemy import text
-from tests.dispatch_budget_test import _dlt_rows, _tenant
 
 pytestmark = pytest.mark.anyio
 

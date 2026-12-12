@@ -26,6 +26,11 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.api.teach import try_chat
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from tests.api_security_test import _make_tenant
+from tests.kb_workflow_test import _tenant_with_published_agent
+from tests.trial_call_placement_test import Line, _account, line  # noqa: F401
 from whyb_shared.call_script import CallScript, compile_call_script
 from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
@@ -33,11 +38,6 @@ from whyb_shared.engine import (
     compose_engine_prompt,
 )
 from whyb_shared.opening_notices import OpeningNotices
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from tests.api_security_test import _make_tenant
-from tests.kb_workflow_test import _tenant_with_published_agent
-from tests.trial_call_placement_test import Line, _account, line  # noqa: F401
 
 pytestmark = [pytest.mark.rls]
 

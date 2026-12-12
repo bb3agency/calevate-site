@@ -63,11 +63,11 @@ from functools import partial
 from typing import Literal, Protocol, cast
 from uuid import UUID
 
-from whyb_shared.client_address import client_ip
 from fastapi import Depends, Request
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
+from whyb_shared.client_address import client_ip
 
 from apps.api.agents.write_guard import guard_agent_write
 from apps.api.api_keys.service import (

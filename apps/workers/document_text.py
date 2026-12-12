@@ -81,6 +81,7 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 import openpyxl
+from openpyxl.utils.exceptions import InvalidFileException
 from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
     MAX_OOXML_ENTRIES,
@@ -98,7 +99,6 @@ from whyb_shared.document_ingest import (
     UnsupportedKindError,
     serialise_row,
 )
-from openpyxl.utils.exceptions import InvalidFileException
 
 from apps.workers.document_pictures import PictureCollector
 

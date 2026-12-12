@@ -29,8 +29,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
+from whyb_shared.config import SELECTABLE_ENGINES
 
 from apps.api.agents.engine_settings import check_agent_settings
 from apps.api.agents.publishing import engine_drift_for

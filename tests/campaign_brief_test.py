@@ -14,9 +14,6 @@ from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch, pipeline
 from apps.workers import extraction as extraction_module
 from apps.workers.extraction import build_response_schema, extract_call
-from whyb_shared.business_outcomes import BusinessOutcome
-from whyb_shared.engine import CALL_VARIABLE_VALUE_MAX, call_reason_value
-from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
 from sqlalchemy import text
 from tests.campaign_controls_test import _account, _call, _campaign, _client, _one
 from tests.campaign_dispatch_audit_test import _daytime as _daytime
@@ -27,6 +24,9 @@ from tests.campaign_dispatch_audit_test import (
 )
 from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.engine import CALL_VARIABLE_VALUE_MAX, call_reason_value
+from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
 
 SPEC = ExtractionSchemaSpec(fields=[])
 PURPOSE = "Our new drip irrigation subsidy for cotton farmers"

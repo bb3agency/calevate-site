@@ -30,12 +30,12 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from whyb_shared.engine import ByokVoiceTuning
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import ByokVoiceTuning
 
 from apps.api.agents import voice_tuning
 from apps.api.agents.engine_catalogue_routes import PREVIEW_RESPONSES

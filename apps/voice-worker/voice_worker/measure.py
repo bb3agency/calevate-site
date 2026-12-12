@@ -52,6 +52,10 @@ import httpx
 import numpy as np
 import uvicorn
 import websockets
+from fastapi import FastAPI, WebSocket
+from loguru import logger
+from pipecat.audio import g711
+from pipecat.processors.aggregators.llm_context import LLMContext
 from whyb_shared.voice_session import (
     MEASURE_PATH,
     CallReport,
@@ -59,10 +63,6 @@ from whyb_shared.voice_session import (
     TurnTiming,
     VoiceSession,
 )
-from fastapi import FastAPI, WebSocket
-from loguru import logger
-from pipecat.audio import g711
-from pipecat.processors.aggregators.llm_context import LLMContext
 
 from voice_worker.api_client import ApiClient
 from voice_worker.call import Call

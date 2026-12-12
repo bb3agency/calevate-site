@@ -40,6 +40,10 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.redaction import redact
+from sqlalchemy import text
+from tests.pipeline_audit_test import _completed_call, _run_pipeline
+from tests.pipeline_audit_test import _stub_storage as _stub_storage  # autouse: no bucket
+from tests.smoke_pipeline_test import _seed_tenant
 from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from whyb_shared.extraction import (
     ExtractionField,
@@ -50,10 +54,6 @@ from whyb_shared.extraction import (
     build_extraction_prompt,
     clean_moment_candidates,
 )
-from sqlalchemy import text
-from tests.pipeline_audit_test import _completed_call, _run_pipeline
-from tests.pipeline_audit_test import _stub_storage as _stub_storage  # autouse: no bucket
-from tests.smoke_pipeline_test import _seed_tenant
 
 SPEC = ExtractionSchemaSpec(
     fields=[

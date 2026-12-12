@@ -18,9 +18,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
-from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 pytestmark = [pytest.mark.rls]
 

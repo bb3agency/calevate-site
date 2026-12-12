@@ -25,6 +25,8 @@ from apps.workers import agent_test_ai, chat, script_assist
 from apps.workers import business_copy as copy_worker
 from apps.workers.extraction import TenantModelLeg
 from apps.workers.script_assist import ScriptBrief, UnusableAnswerError
+from tests.business_copy_test import _inputs, copy_dict
+from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared import spoken_guard
 from whyb_shared.call_script import CallScript, ConversationStage
 from whyb_shared.spoken_style import (
@@ -35,8 +37,6 @@ from whyb_shared.spoken_style import (
     style_for,
     writer_guidance,
 )
-from tests.business_copy_test import _inputs, copy_dict
-from tests.conftest import accept_agreements, create_org_with_receptionist
 
 TE = "te-IN"
 GEMINI = "gemini-3.1-flash-lite"

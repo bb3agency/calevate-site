@@ -27,10 +27,10 @@ from apps.api.first_run import work
 from apps.api.first_run.work import NOTICE_JOB
 from apps.api.inbound import lines
 from apps.workers import campaign_script
-from whyb_shared.call_script import CallScript
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from tests.first_run_test import LONG_BRIEF, _client, _owner, _tenant
+from whyb_shared.call_script import CallScript
+from whyb_shared.config import Settings
 
 SCRIPT = CallScript(opening_line="Namaste, Madhav Homes. How can I help?")
 

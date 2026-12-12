@@ -26,9 +26,9 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared import call_words, spoken_lines
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import call_words, spoken_lines
 
 from apps.api.core.logging import get_logger
 from apps.api.db.session import untenanted_session

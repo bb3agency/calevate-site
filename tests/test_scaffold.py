@@ -12,8 +12,8 @@ what production does.
 
 from apps.api.main import app as api_app
 from apps.workers.settings import CRON_JOBS, FUNCTIONS
-from whyb_shared.events import CallEvent, TranscriptTurn
 from httpx import ASGITransport, AsyncClient
+from whyb_shared.events import CallEvent, TranscriptTurn
 
 
 async def test_api_health_reports_its_dependencies() -> None:

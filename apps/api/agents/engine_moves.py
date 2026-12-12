@@ -20,11 +20,11 @@ from datetime import timedelta
 from typing import Final, cast
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from whyb_shared.config import EngineName
 from whyb_shared.engine import VoiceEngine
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.engine import acting_engine_name, on_engine
 

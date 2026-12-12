@@ -70,7 +70,6 @@ from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, dispatch_campaign_tick
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import (
@@ -81,6 +80,7 @@ from tests.conftest import (
     verify_kyc_and_pledge_for_tests,
 )
 from tests.national_dnd_test import record_test_scrub
+from whyb_shared.engine import CallContext
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

@@ -25,8 +25,8 @@ from datetime import time
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
-from whyb_shared.call_words import LivePattern, say
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_words import LivePattern, say
 
 from apps.api.agents.call_rules import BASED_IN, CALLS_BETWEEN, OPEN, SERVES
 from apps.api.agents.starters import TRADES, vertical_of

@@ -40,9 +40,9 @@ from functools import wraps
 from typing import Any, Final, Literal, TypeVar, cast
 from uuid import UUID
 
-from whyb_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import OWN_KEY_ENGINES
 
 from apps.api.agents.paid_test_calls import (
     own_number_call_seconds,

@@ -44,13 +44,13 @@ from uuid import UUID
 
 import httpx
 import jwt
-from whyb_shared.config import Settings
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import Settings
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError

@@ -29,13 +29,13 @@ from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import CallbackPolicy, LeadCallPlan
 from apps.api.ingest.policy_routes import router as lead_calling_router
 from apps.workers.after_call_callbacks import default_bounds, default_slot
-from whyb_shared.calling_window import IST
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.callback_campaign_hold_test import _book, _campaign, _row
 from tests.callback_dispatch_test import _dialable_tenant
 from tests.llm_model_selection_test import _tenant
+from whyb_shared.calling_window import IST
 
 WEEKDAYS_ONLY = ["mon", "tue", "wed", "thu", "fri"]
 

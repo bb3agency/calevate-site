@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast
 
+from pydantic import SecretStr
 from whyb_shared import call_words, voice_lines
 from whyb_shared.call_script import fill_spoken_line, substitute_variables
 from whyb_shared.engine import (
@@ -39,7 +40,6 @@ from whyb_shared.voice_session import (
     TurnTaking,
     VoiceSession,
 )
-from pydantic import SecretStr
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER

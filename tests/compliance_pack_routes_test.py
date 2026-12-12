@@ -22,12 +22,12 @@ from apps.api.db.session import tenant_session
 from apps.api.ingest import service as ingest_service
 from apps.api.main import app
 from apps.workers import dispatcher
-from whyb_shared.call_script import CallScript
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
 from tests.a2p_filing_test import _authorised, _operator, _status
 from tests.outbound_consent_policy_test import _fresh_phone, _tenant
+from whyb_shared.call_script import CallScript
 
 pytestmark = pytest.mark.rls
 

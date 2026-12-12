@@ -20,7 +20,6 @@ from collections import defaultdict
 from collections.abc import Mapping
 from typing import Final
 
-from whyb_shared.voice_session import CallSpend, ServiceTiming
 from pipecat.frames.frames import MetricsFrame
 from pipecat.metrics.metrics import (
     LLMUsageMetricsData,
@@ -30,6 +29,7 @@ from pipecat.metrics.metrics import (
     TTSUsageMetricsData,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
+from whyb_shared.voice_session import CallSpend, ServiceTiming
 
 from voice_worker.latency import figures
 from voice_worker.ledger import STAND_IN_VOICE

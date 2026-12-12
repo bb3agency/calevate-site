@@ -35,11 +35,11 @@ from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
-from whyb_shared.config import OWN_KEY_ENGINES
-from whyb_shared.languages import find_language, language_of_tag
 from sqlalchemy import ColumnElement, and_, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.languages import find_language, language_of_tag
 
 from apps.api.agents.languages import BUILT_LANGUAGES
 from apps.api.agents.llm_models import LlmReasonAudience

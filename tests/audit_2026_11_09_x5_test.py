@@ -20,7 +20,6 @@ from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import _refused_on_our_side
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.agent_config_fixtures import _cfg
 from tests.dispatch_budget_test import (
@@ -33,6 +32,7 @@ from tests.dispatch_budget_test import (
 )
 from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
+from whyb_shared.engine import CallContext
 
 TO = "+919876543210"
 #: Bolna's routes the dial reads before it asks for the call.

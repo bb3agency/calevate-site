@@ -25,6 +25,9 @@ from apps.workers import extraction as extraction_module
 from apps.workers import reading_truth
 from apps.workers.extraction import OfflineExtractor, extract_call, heard_choices
 from apps.workers.reading_truth import BookedFacts
+from sqlalchemy import text
+from tests.caller_name_test import _outbound_call, _read_and_file, _Runner, _turns
+from tests.smoke_pipeline_test import _seed_tenant
 from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
@@ -34,9 +37,6 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from whyb_shared.said_choice import catch_all, romanised, sounds_like
-from sqlalchemy import text
-from tests.caller_name_test import _outbound_call, _read_and_file, _Runner, _turns
-from tests.smoke_pipeline_test import _seed_tenant
 
 GOLDEN = json.loads(
     (Path(__file__).parent / "fixtures" / "after_call_fields_golden.json").read_text(

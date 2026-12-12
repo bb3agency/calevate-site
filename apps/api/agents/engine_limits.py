@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import opening_line_of
 from whyb_shared.engine import (
     AgentConfig,
@@ -19,7 +20,6 @@ from whyb_shared.engine import (
     said_as_taught,
     said_notices,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,

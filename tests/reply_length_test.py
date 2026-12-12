@@ -15,7 +15,6 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.ops.config_service import validated_value
-from whyb_shared.engine import AgentConfig
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
@@ -24,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from tests.bolna_published import bolna_cfg, bolna_keys, llm_config, published
 from tests.call_handling_test import _make_live, _operator, _tenant
 from tests.hosted_voice_fakes import HostingEngine
+from whyb_shared.engine import AgentConfig
 
 # --- the wire ------------------------------------------------------------------------
 

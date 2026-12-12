@@ -24,13 +24,13 @@ from apps.api.db.session import credential_session, tenant_session, untenanted_s
 from apps.api.main import app
 from apps.workers import chat, copilot_jobs
 from apps.workers.extraction import SARVAM_PROVIDER, AssistCapability
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.conftest import make_tenant_with_pip, turn_pip_on_for_tests
 from tests.impersonation_grant_test import _headers as _view_as_headers
 from tests.impersonation_grant_test import _make_admin, _make_org, _mint_over_http
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
 ASK = "/v1/copilot/ask"
 CONSENT = "/v1/copilot/consent"

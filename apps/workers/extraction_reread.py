@@ -31,11 +31,11 @@ from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import CallDirection, CallStatus, Speaker, TranscriptTurn
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.alerting import alert

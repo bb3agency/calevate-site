@@ -10,15 +10,6 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from whyb_shared.events import NOT_PLACED_REASONS, CallDirection, CallStatus, Speaker
-from whyb_shared.extraction import (
-    GOAL_VERDICTS,
-    LEGACY_OUTCOME_TAGS,
-    OUTCOME_HINTS,
-    OutcomeTag,
-    Sentiment,
-)
-from whyb_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -37,6 +28,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from whyb_shared.events import NOT_PLACED_REASONS, CallDirection, CallStatus, Speaker
+from whyb_shared.extraction import (
+    GOAL_VERDICTS,
+    LEGACY_OUTCOME_TAGS,
+    OUTCOME_HINTS,
+    OutcomeTag,
+    Sentiment,
+)
+from whyb_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
 
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.base import Base, PKMixin, TimestampMixin

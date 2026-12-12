@@ -481,9 +481,7 @@ def test_every_leg_host_the_table_knows_is_both_watched_and_judged(tmp_path: Pat
     for leg in guard.KNOWN_LEGS:
         # A host written `.suffix` needs a label in front of it to be a hostname; one
         # written whole is already one. Both shapes appear in the table.
-        host = (
-            f"whyb{leg.permitted_host}" if leg.permitted_host[0] == "." else leg.permitted_host
-        )
+        host = f"whyb{leg.permitted_host}" if leg.permitted_host[0] == "." else leg.permitted_host
         assert leg.permitted_host in guard.WATCHED_HOSTS, leg.provider
         assert guard._mentions_watched_host(f"https://{host}/v1"), leg.provider
 

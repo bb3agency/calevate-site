@@ -25,9 +25,9 @@ import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final
 
+from pydantic import ValidationError
 from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live, LivePattern, say, words
-from pydantic import ValidationError
 
 from apps.api.agents.script_edits import ScriptEdit, added_text, kept_problem, sentences
 from apps.api.agents.trial_results import PLATFORM_RULE_TESTS

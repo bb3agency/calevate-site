@@ -4,6 +4,7 @@ its script line, word for word, never its English description; "guide" compiles 
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.call_script import (
     SAY_EXACT_LINES,
     SAY_EXACT_STEP,
@@ -18,7 +19,6 @@ from whyb_shared.call_script import (
     says_scenario_line,
     scenario_pointer,
 )
-from pydantic import ValidationError
 
 DESCRIPTION = "They do not remember us; remind them who we are."
 LINE = "We spoke last week about your order."

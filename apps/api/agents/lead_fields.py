@@ -32,11 +32,11 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import verticals
 from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import business_only, clean_core_labels
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.extraction_routes import validate_fields, write_schema
 from apps.api.agents.starter_plans import business_known

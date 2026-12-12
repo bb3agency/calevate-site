@@ -26,12 +26,12 @@ from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.api.inbound import routes as line_routes
 from apps.api.main import app
-from whyb_shared.call_script import CallScript
-from whyb_shared.opening_notices import OpeningNotices
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
 from tests.script_heal_2026_11_24_test import PLAIN, _account, _campaign, _line, _script
+from whyb_shared.call_script import CallScript
+from whyb_shared.opening_notices import OpeningNotices
 
 pytestmark = pytest.mark.rls
 

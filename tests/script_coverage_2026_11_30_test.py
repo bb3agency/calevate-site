@@ -48,6 +48,7 @@ from apps.workers.script_writer import (
     outline_tasks,
 )
 from apps.workers.step_writer import StepWords
+from tests.script_writer_rebuild_2026_11_26_test import CAP, _context
 from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -55,7 +56,6 @@ from whyb_shared.call_script import (
     StageBranch,
     StepOutcome,
 )
-from tests.script_writer_rebuild_2026_11_26_test import CAP, _context
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parent / "fixtures/script_coverage/cases.json").read_text(encoding="utf-8")

@@ -22,7 +22,6 @@ import aiohttp
 import google.genai as genai
 import httpx
 import numpy as np
-from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 from google.genai.types import GenerateContentConfig, HttpOptions
 from loguru import logger
 from pipecat.frames.frames import (
@@ -44,6 +43,7 @@ from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 from websockets.protocol import State
+from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import language_of

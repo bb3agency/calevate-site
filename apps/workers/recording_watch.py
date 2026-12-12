@@ -28,12 +28,12 @@ from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.config import EngineName, engine_is_closed
 from whyb_shared.engine import PIPECAT_REF_PREFIX
 from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN, is_retired_handle
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger

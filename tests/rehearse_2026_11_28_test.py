@@ -23,6 +23,10 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.test_chat import TestChatTool, TestChatTurn
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
 from apps.api.teach import try_chat
+from sqlalchemy import text
+from tests.agent_lifecycle_test import _fresh_engine
+from tests.campaign_engine_agents_test import _campaign, _live_agent
+from tests.inbound_lines_test import _line
 from whyb_shared.call_script import CallScript
 from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
@@ -31,10 +35,6 @@ from whyb_shared.engine import (
     AgentConfig,
     compose_engine_prompt,
 )
-from sqlalchemy import text
-from tests.agent_lifecycle_test import _fresh_engine
-from tests.campaign_engine_agents_test import _campaign, _live_agent
-from tests.inbound_lines_test import _line
 
 pytestmark = pytest.mark.rls
 

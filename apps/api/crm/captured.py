@@ -19,10 +19,10 @@ from datetime import date
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import CORE_KEYS, business_only, with_core
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import CORE_KEYS, business_only, with_core
 
 from apps.api.campaigns.notes import CALL_JOB_FIELDS_SQL, CALL_JOB_JOINS, CALL_JOB_SQL
 from apps.api.crm.schemas import CapturedFieldOut, UnclearFieldOut, UnclearKind

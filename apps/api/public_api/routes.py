@@ -23,11 +23,11 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.events import TERMINAL_STATUSES
-from whyb_shared.lead_fields import business_only, with_core
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.events import TERMINAL_STATUSES
+from whyb_shared.lead_fields import business_only, with_core
 
 from apps.api.billing.rates import PREPAID_TIERS, ROUNDING
 from apps.api.billing.service import get_balance, plan_tier_of

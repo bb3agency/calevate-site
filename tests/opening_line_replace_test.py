@@ -10,8 +10,8 @@ import pytest
 from apps.api.agents import script_builder
 from apps.api.agents.roster import agent_by_id
 from apps.api.db.session import tenant_session
-from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
 from tests.conftest import _owner_of, create_org_with_receptionist
+from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
 
 OLD_OPENING = "Namaskaram, Raghava Organics nunchi matladutunnamu. Meeku ela sahayam cheyagalamu?"
 

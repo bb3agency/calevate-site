@@ -34,11 +34,11 @@ from apps.api.inbound import lines
 from apps.api.inbound.publish import route_numbers
 from apps.api.main import app
 from apps.workers import agent_engine_retirement
-from whyb_shared.call_script import CallScript
-from whyb_shared.engine import AgentConfig, EngineAgentRef
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _move, _number, _tenant, _write_script
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 
 pytestmark = pytest.mark.rls
 

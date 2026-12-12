@@ -12,6 +12,7 @@ from __future__ import annotations
 import pytest
 from apps.api.healer.routes import FallbackPhoneIn
 from apps.api.ingest.service import normalize_phone as ingest_normalize
+from pydantic import ValidationError
 from whyb_shared.extraction import (
     PHONE_NEEDS_REVIEW,
     ExtractionField,
@@ -26,7 +27,6 @@ from whyb_shared.indian_mobile import (
     is_indian_mobile,
     is_indian_mobile_e164,
 )
-from pydantic import ValidationError
 
 THE_NUMBER = "+918019857559"
 

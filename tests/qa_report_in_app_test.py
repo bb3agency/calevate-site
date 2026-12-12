@@ -45,11 +45,11 @@ from apps.api.agents.llm_tiers import client_model_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.api.quality.service import list_reports, store_report
-from whyb_shared.extraction import ExtractionSchemaSpec
-from whyb_shared.qa_report import QaReport
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.qa_report import QaReport
 
 pytestmark = [pytest.mark.rls]
 

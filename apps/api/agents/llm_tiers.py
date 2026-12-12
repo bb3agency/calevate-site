@@ -30,10 +30,10 @@ from decimal import Decimal
 from typing import Final, Literal, get_args
 from uuid import UUID
 
-from whyb_shared.config import OWN_KEY_ENGINES
-from whyb_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, LlmTier
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, LlmTier
 
 from apps.api.agents.llm_models import (
     LlmReasonAudience,

@@ -16,11 +16,11 @@ from apps.api.db.session import tenant_session
 from apps.api.kb import uploads
 from apps.api.teach import facts as fact_store
 from apps.workers import kb_read
-from whyb_shared.call_script import CallScript, ConversationStage
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.kb_read_copy_test import PRICE_PAGE, _ingest, _pdf, _pdf_upload, _upload_row
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.call_script import CallScript, ConversationStage
 
 # --- B-04: a fix may take out a placeholder step and move a misplaced one -------------------
 

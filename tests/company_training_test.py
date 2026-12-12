@@ -24,14 +24,14 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.workers import company_training_draft
+from sqlalchemy import text
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     AgentConfig,
     compose_engine_prompt,
     platform_text,
 )
-from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
 
 pytestmark = pytest.mark.rls
 

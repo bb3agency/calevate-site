@@ -14,6 +14,8 @@ from apps.api.crm.lens import LeadRowFilters
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from sqlalchemy import text
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.engine import (
     CALL_VARIABLE_VALUE_MAX,
     DETAILS_LINE,
@@ -31,8 +33,6 @@ from whyb_shared.engine import (
     contact_call_variables,
     phone_value,
 )
-from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
 
 # --- the shared rendering -----------------------------------------------------------------
 

@@ -21,6 +21,7 @@ import zipfile
 import pytest
 from apps.workers import document_text
 from apps.workers.document_text import extract_document
+from openpyxl import Workbook
 from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
     MAX_OOXML_ENTRIES,
@@ -34,7 +35,6 @@ from whyb_shared.document_ingest import (
     UnsupportedKindError,
     serialise_row,
 )
-from openpyxl import Workbook
 
 # --- FIXTURE BUILDERS ----------------------------------------------------------------
 

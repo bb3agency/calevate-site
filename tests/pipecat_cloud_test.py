@@ -40,11 +40,11 @@ from apps.api.main import app
 from apps.api.ops import pipecat_cloud_routes as routes
 from apps.api.reliability import loop_reading
 from apps.workers import pipecat_cloud_secrets
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.cost_floor_test import _inputs
 from tests.own_loop_fakes import FakeCarrier, configured
+from whyb_shared.config import Settings
 
 AGENT = "whyb-voice-worker"
 KEY = "pk_private_test_" + "x" * 24
@@ -67,9 +67,7 @@ def _agent(**over: Any) -> dict[str, Any]:
         "autoScaling": {"minReplicas": 1, "maxReplicas": 10},
         "activeSessionCount": 0,
         "agentProfile": "agent-1x",
-        "deployment": {
-            "manifest": {"spec": {"envFromSecretNames": ["whyb-voice-worker-secrets"]}}
-        },
+        "deployment": {"manifest": {"spec": {"envFromSecretNames": ["whyb-voice-worker-secrets"]}}},
         "currentRevision": {"phase": "Active", "readyReplicas": 1, "health": {"ready": True}},
         **over,
     }
@@ -205,9 +203,7 @@ async def test_each_route_goes_to_its_documented_path(hosted: Cloud) -> None:
                     }
                 ]
             },
-            "PUT /v1/secrets/whyb-voice-worker-secrets": httpx.Response(
-                202, json={"status": "OK"}
-            ),
+            "PUT /v1/secrets/whyb-voice-worker-secrets": httpx.Response(202, json={"status": "OK"}),
             "GET /v1/secrets": {
                 "sets": [
                     {
@@ -262,12 +258,8 @@ async def test_each_route_goes_to_its_documented_path(hosted: Cloud) -> None:
     assert [(r.code, r.architectures) for r in await cloud.list_regions()] == [
         ("ap-south", ("arm64",))
     ]
-    await cloud.upsert_secret_set(
-        "whyb-voice-worker-secrets", region="ap-south", values={"A": "b"}
-    )
-    assert json.loads(
-        hosted.said("PUT", "/v1/secrets/whyb-voice-worker-secrets")[0].content
-    ) == {
+    await cloud.upsert_secret_set("whyb-voice-worker-secrets", region="ap-south", values={"A": "b"})
+    assert json.loads(hosted.said("PUT", "/v1/secrets/whyb-voice-worker-secrets")[0].content) == {
         "secrets": [{"secretKey": "A", "secretValue": "b"}],
         "region": "ap-south",
     }

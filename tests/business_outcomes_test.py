@@ -41,6 +41,12 @@ from apps.workers.extraction import (
 )
 from apps.workers.pipeline import after_call_status
 from apps.workers.settings import WorkerSettings
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from tests.api_security_test import _make_tenant
+from tests.conftest import turn_pip_on_for_tests
+from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
+from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from whyb_shared.business_outcomes import (
     MAX_BUSINESS_OUTCOMES,
     STARTING_OUTCOMES,
@@ -51,12 +57,6 @@ from whyb_shared.business_outcomes import (
 )
 from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
 from whyb_shared.lead_fields import OUTPUT_KEYS
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from tests.api_security_test import _make_tenant
-from tests.conftest import turn_pip_on_for_tests
-from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
-from tests.pipeline_audit_test import _stub_storage as _stub_storage
 
 SHOP: tuple[BusinessOutcome, ...] = (
     BusinessOutcome(

@@ -29,9 +29,9 @@ from __future__ import annotations
 from typing import Final, cast
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import spoken_lines
 from whyb_shared.languages import built_languages
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.caller_notice import (
     BUSINESS_CONTACT,

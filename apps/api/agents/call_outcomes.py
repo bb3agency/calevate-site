@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_outcomes import (
     PAST_STARTING_OUTCOMES,
     STARTING_OUTCOMES,
@@ -27,9 +30,6 @@ from whyb_shared.business_outcomes import (
     outcome_key,
     outcome_problems,
 )
-from pydantic import ValidationError
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.lead_fields import MAX_AGENTS
 from apps.api.copilot.consent import account_content_may_reach_models

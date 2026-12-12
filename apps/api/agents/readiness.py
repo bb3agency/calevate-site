@@ -51,10 +51,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import upgrade_to_v2
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import upgrade_to_v2
 
 from apps.api.actions.calendar import calendar_configured
 from apps.api.agents import script_builder

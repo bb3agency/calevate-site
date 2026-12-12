@@ -21,10 +21,10 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
-from whyb_shared.extraction import ascii_digits
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.extraction import ascii_digits
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
@@ -393,9 +393,7 @@ async def update_line(
     client set may no longer match, so the line reads untested until it is tested again."""
     _check_choice(line_kind, carrier, mode, ring_seconds)
     before = await read_line(session, line_id)
-    target = await _resolve_whyb_number(
-        session, whyb_number_id or before.whyb_number_id
-    )
+    target = await _resolve_whyb_number(session, whyb_number_id or before.whyb_number_id)
     changed_forward = (
         before.mode != mode
         or before.ring_seconds != ring_seconds
@@ -503,10 +501,9 @@ __all__ = [
     "DEFAULT_RING_SECONDS",
     "LOOP_CODE",
     "LOOP_MESSAGE",
-    "WhybNumber",
     "LineView",
+    "WhybNumber",
     "assert_not_forwarded",
-    "whyb_numbers",
     "create_line",
     "delete_line",
     "has_forwarded_line",
@@ -516,4 +513,5 @@ __all__ = [
     "published_numbers",
     "read_line",
     "update_line",
+    "whyb_numbers",
 ]

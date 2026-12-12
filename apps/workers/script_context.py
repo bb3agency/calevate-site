@@ -19,8 +19,8 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript, CollectField
 from sqlalchemy import text
+from whyb_shared.call_script import CallScript, CollectField
 
 from apps.api.agents import script_proposals
 from apps.api.agents.assist_leg import account_assist_leg

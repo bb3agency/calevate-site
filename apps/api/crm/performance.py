@@ -28,9 +28,9 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from whyb_shared.events import CallStatus
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.events import CallStatus
 
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 

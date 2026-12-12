@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import pytest
 from apps.api.agents import live_apply
+from tests.agent_config_fixtures import _cfg
 from whyb_shared import engine as shared_engine
 from whyb_shared.engine import CALL_INSTRUCTIONS, compose_engine_prompt
-from tests.agent_config_fixtures import _cfg
 
 
 def test_the_call_frame_is_never_blank() -> None:

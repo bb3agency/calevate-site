@@ -40,7 +40,6 @@ from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.ops import config_service as cs
 from apps.api.ops.config_routes import require_if_match
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -48,6 +47,7 @@ from sqlalchemy.exc import OperationalError
 from tests.admin_security_test import _make_admin
 from tests.conftest import purge_platform_list_rates
 from tests.platform_support import requires_graceful_sigterm
+from whyb_shared.config import Settings
 
 #: A `Decimal` money field, so every round trip here also proves hard rule 7.
 KEY = "self_serve_inr_per_min"

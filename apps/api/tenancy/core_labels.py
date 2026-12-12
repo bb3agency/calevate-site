@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from whyb_shared.lead_fields import clean_core_labels
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.lead_fields import clean_core_labels
 
 
 async def core_labels(session: AsyncSession, *, tenant_id: UUID | None = None) -> dict[str, str]:

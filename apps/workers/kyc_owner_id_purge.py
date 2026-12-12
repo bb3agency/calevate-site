@@ -24,8 +24,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.compliance.kyc_documents import (
     OWNER_ID_MAX_HOLD,

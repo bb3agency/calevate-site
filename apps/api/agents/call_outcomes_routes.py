@@ -14,6 +14,9 @@ from __future__ import annotations
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_outcomes import (
     CONDITION_MAX,
     LABEL_MAX,
@@ -22,9 +25,6 @@ from whyb_shared.business_outcomes import (
     BusinessOutcome,
     LeadMove,
 )
-from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import call_outcomes as service
 from apps.api.billing.ai_quota import require_ai_assist

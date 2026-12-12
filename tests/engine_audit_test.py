@@ -49,6 +49,11 @@ from apps.api.engine.fake import (
 )
 from apps.api.reliability import service as reliability
 from apps.api.reliability.service import body_hash
+from httpx import ASGITransport, AsyncClient
+from main import app as voice_app
+from sqlalchemy import event, text
+from tests.engine_subjects.bolna import completed_call
+from tests.engine_subjects.bolna import over as bolna_over
 from whyb_shared.engine import (
     AgentConfig,
     AgentSnapshot,
@@ -62,11 +67,6 @@ from whyb_shared.engine import (
     WebhookVerdict,
 )
 from whyb_shared.events import CallEvent, TranscriptTurn
-from httpx import ASGITransport, AsyncClient
-from main import app as voice_app
-from sqlalchemy import event, text
-from tests.engine_subjects.bolna import completed_call
-from tests.engine_subjects.bolna import over as bolna_over
 
 # RELATIVE TO NOW, NOT A LITERAL DATE: a fixture pinned to a fixed past instant drifts
 # further from `now()` every day until the window it asks for is one an adapter refuses.

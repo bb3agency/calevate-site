@@ -20,8 +20,8 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.announcements import service as announcements
 from apps.api.announcements.schemas import AnnouncementIn

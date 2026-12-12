@@ -45,9 +45,9 @@ from apps.api.retrieval.embedding import (
     ASSIST_FEATURE_LEAD_SEARCH,
 )
 from apps.api.retrieval.supermemory_index import ASSIST_FEATURE_SUPERMEMORY_INGEST
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 from sqlalchemy import text
 from tests.ai_quota_test import _tenant
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
 MODEL = AZURE_OPENAI_DEFAULT_MODEL
 

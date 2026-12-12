@@ -92,6 +92,9 @@ from typing import (
 )
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import spoken_lines
 from whyb_shared.call_script import (
     CallScript,
@@ -140,9 +143,6 @@ from whyb_shared.engine import (
 from whyb_shared.engine_scope import UNNAMED_HANDLES, engine_of_handle, is_retired_handle
 from whyb_shared.events import NotPlacedReason
 from whyb_shared.spoken_style import thinking_lines, trial_call_opening
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import (
     assignment,

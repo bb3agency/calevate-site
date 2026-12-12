@@ -20,8 +20,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy.exc import DBAPIError
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.agents.call_mistakes import recheck_call_mistakes
 from apps.api.core.logging import get_logger

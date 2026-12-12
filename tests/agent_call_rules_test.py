@@ -29,11 +29,11 @@ from apps.api.agents.turn_checks import (
 from apps.api.db.session import tenant_session
 from apps.api.teach import pinned
 from apps.workers.script_assist import language_problems
+from sqlalchemy import text as sql
+from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.call_script import CallScript, ExampleLine, compile_call_script
 from whyb_shared.engine import AgentConfig, compose_engine_prompt, engine_prompt_layers
 from whyb_shared.spoken_style import PackChoice
-from sqlalchemy import text as sql
-from tests.kb_workflow_test import _tenant_with_published_agent
 
 TE = "te-IN"
 GREETING = (

@@ -72,9 +72,9 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
 from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.calling_window import IST
-from sqlalchemy import text
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger

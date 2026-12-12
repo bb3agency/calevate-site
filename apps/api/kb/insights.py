@@ -87,9 +87,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionSchemaSpec
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 from apps.api.core.logging import get_logger
 from apps.api.kb.patterns import (

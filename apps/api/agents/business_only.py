@@ -26,6 +26,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
@@ -33,8 +35,6 @@ from whyb_shared.call_script import (
     upgrade_to_v2,
 )
 from whyb_shared.engine import placed_call_line, spoken_ai_notice
-from pydantic import ValidationError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.t0_block import block_of, splice_t0_block, with_knowledge_of
 

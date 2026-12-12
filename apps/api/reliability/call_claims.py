@@ -25,10 +25,10 @@ from typing import Final
 from urllib.parse import urlencode
 from uuid import UUID
 
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from whyb_shared.carrier import CALLBACK_SECRET_PARAM
 from whyb_shared.config import Settings
 from whyb_shared.voice_session import CarrierName
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from apps.api.core.envelope import Kek
 from apps.api.core.errors import ProblemError

@@ -34,6 +34,10 @@ from apps.api.copilot.identity import VENDOR_WORDS
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session, untenanted_session
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.call_script import (
     STANDARD_VARIABLES,
     CallScript,
@@ -48,10 +52,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from whyb_shared.verticals import templates as vertical_templates
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
 
 #: `apps/web/tests/genericCopyGuard.test.ts`'s CLINIC_ONLY, plus the Python copy test's
 #: "symptom": words that belong to the clinic business type only.

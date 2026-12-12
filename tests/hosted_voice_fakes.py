@@ -28,8 +28,8 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.own_stack import CLEAR_PROVIDER, clear_voice_id
-from whyb_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 from sqlalchemy import text
+from whyb_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 
 READY_KEY = OwnVoiceKeyState(
     enabled=True, scope="voice", complete=True, using="own", voice_provider="cartesia"

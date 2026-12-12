@@ -45,9 +45,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import text
 from whyb_shared.config import SELECTABLE_ENGINES
 from whyb_shared.engine import WEBHOOK_AUTH_BY_ENGINE
-from sqlalchemy import text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

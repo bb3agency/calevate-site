@@ -43,6 +43,8 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import (
     IST,
     MIN_LEAD,
@@ -51,8 +53,6 @@ from whyb_shared.calling_window import (
     resolve_slot,
 )
 from whyb_shared.extraction import ExtractionOutput
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql

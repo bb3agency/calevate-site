@@ -23,9 +23,6 @@ from apps.api.engine.forwarding_probe import (
 )
 from apps.api.forwarding import testing
 from apps.workers import pipeline
-from whyb_shared.engine import TRUTHFUL_ANSWER_MARKER
-from whyb_shared.engine_scope import vendor_id
-from whyb_shared.events import CallLlmUsage
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.forwarding_fixtures import TRIAL_NUMBER, add_line, owner
@@ -33,6 +30,9 @@ from tests.own_call_loop_test import carrier as carrier
 from tests.own_call_loop_test import loop as loop
 from tests.own_call_loop_test import make_place, open_placed, report, rings
 from tests.own_loop_fakes import FakeCarrier
+from whyb_shared.engine import TRUTHFUL_ANSWER_MARKER
+from whyb_shared.engine_scope import vendor_id
+from whyb_shared.events import CallLlmUsage
 
 
 @pytest.fixture

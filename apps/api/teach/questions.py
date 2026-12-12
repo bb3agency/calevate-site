@@ -40,10 +40,10 @@ from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_words import Live as _Live
-from whyb_shared.call_words import extend as _extend
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import extend as _extend
 
 from apps.api.agents.test_conversations import PRICE_PATTERN, missing_facts
 from apps.api.core.errors import ProblemError

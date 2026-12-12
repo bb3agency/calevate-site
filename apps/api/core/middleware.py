@@ -30,12 +30,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from whyb_shared.client_address import client_ip
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from whyb_shared.client_address import client_ip
 
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import (

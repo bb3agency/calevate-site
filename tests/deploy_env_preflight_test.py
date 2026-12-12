@@ -23,7 +23,6 @@ from collections.abc import Callable, Mapping
 
 import pytest
 from apps.api.core.envelope import _local_kek
-from whyb_shared.config import Settings
 from scripts.check_deploy_env import (
     REFUSAL_CODES,
     REFUSE,
@@ -35,6 +34,7 @@ from scripts.check_deploy_env import (
     main,
     settings_constructible,
 )
+from whyb_shared.config import Settings
 
 # Base64 of 32 bytes — the shape `core/envelope._decode_kek` demands. A fixed value, not
 # `os.urandom`, so a failure is reproducible.

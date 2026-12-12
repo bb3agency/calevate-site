@@ -10,7 +10,6 @@ query filters on.
 from datetime import datetime
 from uuid import UUID
 
-from whyb_shared.document_ingest import CONVERTIBLE_KINDS
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
@@ -27,6 +26,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
+from whyb_shared.document_ingest import CONVERTIBLE_KINDS
 
 from apps.api.db.base import Base, PKMixin, TimestampMixin
 from apps.api.kb.gloss import GLOSS_PENDING, GLOSS_STATES

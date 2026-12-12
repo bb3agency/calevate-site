@@ -15,9 +15,9 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import Settings
 
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.engine.dial_lines import inbound_line_reserve

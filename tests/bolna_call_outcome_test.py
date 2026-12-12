@@ -15,11 +15,11 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers import pipeline
-from whyb_shared.engine import RecallOutcome
-from whyb_shared.engine_scope import named_handle
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import RecallOutcome
+from whyb_shared.engine_scope import named_handle
 
 
 def _read(execution: str = "e-1", **changes: Any) -> Any:

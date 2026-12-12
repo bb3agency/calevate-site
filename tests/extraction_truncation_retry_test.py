@@ -25,13 +25,13 @@ from apps.workers.extraction import (
     SarvamExtractor,
     extract_call,
 )
-from whyb_shared.extraction import ExtractionField, ExtractionOutput, ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.call_moments_ai_test import _brake_not_tripped as _brake_not_tripped
 from tests.call_moments_ai_test import attested as attested
 from tests.pipeline_audit_test import _completed_call, _run_pipeline
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.extraction import ExtractionField, ExtractionOutput, ExtractionSchemaSpec
 
 SPEC = ExtractionSchemaSpec(
     fields=[ExtractionField(key="area", label="Area", type="text")],

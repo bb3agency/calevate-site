@@ -14,8 +14,6 @@ from apps.api.agents import lifecycle, prompts, voice_tuning
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from whyb_shared.engine import ByokVoiceTuning
-from whyb_shared.engine_scope import vendor_id
 from sqlalchemy import text
 from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _runs, _tenant
@@ -28,6 +26,8 @@ from tests.studio_voice_tuning_test import (
     _voice_configs,
     bolna_keys,  # noqa: F401  (fixture)
 )
+from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.engine_scope import vendor_id
 
 pytestmark = [pytest.mark.rls]
 

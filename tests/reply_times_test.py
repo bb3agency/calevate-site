@@ -26,10 +26,10 @@ from apps.api.ops.reply_times import (
     build_report,
     reply_time_report,
 )
-from whyb_shared.engine import ExecutionSnapshot
-from whyb_shared.events import CallQuality, CallTimeline, TurnTiming
 from sqlalchemy import text
 from tests.lead_columns_test import Tenant, _tenant
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import CallQuality, CallTimeline, TurnTiming
 
 #: How much sooner than the answer the first sound comes in these fixtures (a filler).
 SOUND_GAP = 200

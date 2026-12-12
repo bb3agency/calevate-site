@@ -19,7 +19,6 @@ import pytest
 from apps.api.agents.script_builder import asking_only_noted
 from apps.api.agents.service import campaign_agent_row
 from apps.api.db.session import tenant_session
-from whyb_shared.call_script import CallScript, CollectField, ConversationStage
 from sqlalchemy import text
 from tests.details_to_note_2026_11_29_test import (
     OLD,
@@ -29,6 +28,7 @@ from tests.details_to_note_2026_11_29_test import (
     _suggestions,
 )
 from tests.script_heal_2026_11_24_test import OPENING, PLAIN, _account, _campaign
+from whyb_shared.call_script import CallScript, CollectField, ConversationStage
 
 pytestmark = pytest.mark.rls
 

@@ -36,6 +36,8 @@ from apps.workers.retired_line_strip import (
     JOB_NAME,
     strip_retired_example_lines,
 )
+from sqlalchemy import create_engine, text
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.call_script import CallScript
 from whyb_shared.engine import (
     CALL_REASON_RULE,
@@ -44,8 +46,6 @@ from whyb_shared.engine import (
     AgentConfig,
     compose_engine_prompt,
 )
-from sqlalchemy import create_engine, text
-from tests.conftest import create_org_with_receptionist
 
 #: The line the founder heard on 2 Nov 2026: the plan's ready-made reason for every business.
 FOUNDERS_LINE = "మీరు ఇంతకు ముందు మా దగ్గర ఎంక్వైరీ చేశారు కదా, ఇంకా కావాలా అండి?"

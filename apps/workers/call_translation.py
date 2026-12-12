@@ -40,6 +40,8 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from whyb_shared.events import TranscriptTurn
@@ -47,8 +49,6 @@ from whyb_shared.extraction import (
     spell_business_name,
     without_feelings,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.languages import platform_default_language
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage

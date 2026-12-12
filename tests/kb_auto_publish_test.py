@@ -20,11 +20,11 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import service, store, uploads
 from apps.api.main import app
 from apps.workers import kb_gloss, kb_ingest
-from whyb_shared.document_ingest import ExtractedText
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.document_ingest import ExtractedText
 
 BODY = "Consultation is 500 rupees. Follow-up visits within a week are free."
 

@@ -30,8 +30,6 @@ import pytest
 from apps.api.core.settings import get_settings
 from apps.workers import extraction
 from apps.workers.extraction import AZURE_PROVIDER, SARVAM_PROVIDER, OfflineExtractor
-from whyb_shared.engine import AZURE_OPENAI_MODELS
-from whyb_shared.extraction import ExtractionSchemaSpec
 from scripts.eval import (
     CANNOT_RUN,
     FIXTURES,
@@ -51,6 +49,8 @@ from scripts.eval import (
     run_case,
     write_evidence,
 )
+from whyb_shared.engine import AZURE_OPENAI_MODELS
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 pytestmark = pytest.mark.anyio
 

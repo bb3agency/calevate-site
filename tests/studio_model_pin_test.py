@@ -26,8 +26,6 @@ from apps.api.agents.models import (
 from apps.api.agents.service import _load_agent
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from whyb_shared.engine import ByokVoiceTuning
-from whyb_shared.engine_scope import vendor_id
 from sqlalchemy import Connection, create_engine, text
 from tests.call_handling_test import _make_live, _tenant
 from tests.engine_subjects.bolna import BolnaDouble, over
@@ -38,6 +36,8 @@ from tests.studio_voice_tuning_test import (
     _voice_configs,
     bolna_keys,  # noqa: F401  (fixture)
 )
+from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.engine_scope import vendor_id
 
 PINNED = "sonic-3.6-2026-08-27"
 DEFAULT = "sonic-3.6"

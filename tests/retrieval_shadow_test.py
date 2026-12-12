@@ -41,13 +41,13 @@ from apps.api.retrieval.shadow import (
     UnavailableArm,
     shadowed_tenants,
 )
+from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.retrieval import (
     Passage,
     Provenance,
     RetrievalRequest,
     RetrievalResult,
 )
-from tests.kb_workflow_test import _tenant_with_published_agent
 
 
 def _passage(source_id: uuid.UUID, *, label: str = "Price list") -> Passage:

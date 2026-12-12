@@ -40,10 +40,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Final, Literal, Protocol
 from uuid import UUID
 
-from whyb_shared.call_script import script_text
-from whyb_shared.cut_off import likely_cut_off_rows
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import script_text
+from whyb_shared.cut_off import likely_cut_off_rows
 
 from apps.api.agents import call_rules, mistake_fixes, speech_heal, turn_checks
 from apps.api.core.alerting import alert

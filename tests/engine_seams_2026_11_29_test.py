@@ -19,6 +19,7 @@ import pytest
 from apps.api.agents import engine_settings
 from apps.api.agents.live_apply import platform_prompt_revision
 from apps.api.engine.fake import FakeEngine
+from tests.prompt_experiment_test import CHALLENGER, _arm_ref, _running
 from whyb_shared import engine as shared_engine
 from whyb_shared.call_script import (
     STAGE_DETAIL_MAX,
@@ -31,7 +32,6 @@ from whyb_shared.call_script import (
     procedure_pointer,
 )
 from whyb_shared.engine import AgentConfig, EngineAgentRef
-from tests.prompt_experiment_test import CHALLENGER, _arm_ref, _running
 
 # --- 1. an experiment arm --------------------------------------------------------------------
 

@@ -87,9 +87,7 @@ _PLAIN_DEFAULT: Final = (
 @cache
 def _backstage() -> re.Pattern[str]:
     raw = json.loads(
-        resources.files("whyb_shared")
-        .joinpath("backstage_words.json")
-        .read_text(encoding="utf-8")
+        resources.files("whyb_shared").joinpath("backstage_words.json").read_text(encoding="utf-8")
     )
     words = [*raw["names"], *raw["phrases"]]
     if not words or not all(isinstance(w, str) and w.strip() for w in words):

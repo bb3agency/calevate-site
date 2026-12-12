@@ -40,6 +40,11 @@ from apps.workers.extraction import (
     assist_unavailable,
 )
 from apps.workers.script_assist import JsonAnswer
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
+from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared import verticals
 from whyb_shared.extraction import ExtractionField, is_phone_field
 from whyb_shared.lead_fields import (
@@ -50,11 +55,6 @@ from whyb_shared.lead_fields import (
     business_only,
     with_core,
 )
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from pydantic import ValidationError
-from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
 
 CLINICAL = re.compile(
     r"\b(?:clinic|hospital|patients?|doctors?|dentists?|dental|appointments?|symptoms?)\b", re.I

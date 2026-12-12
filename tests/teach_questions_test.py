@@ -25,10 +25,10 @@ from apps.api.teach import facts as fact_store
 from apps.api.teach import questions
 from apps.workers import teach_questions as draft_worker
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
-from whyb_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared import verticals
 
 
 @dataclass(frozen=True)

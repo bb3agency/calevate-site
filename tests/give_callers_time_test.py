@@ -23,9 +23,9 @@ from apps.api.agents.models import CALL_CAP_MAX_S, NUDGE_PHRASE_MAX_CHARS
 from apps.api.agents.service import _call_settings_fields
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
-from whyb_shared import spoken_lines
 from sqlalchemy import text
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
+from whyb_shared import spoken_lines
 
 pytestmark = [pytest.mark.rls]
 

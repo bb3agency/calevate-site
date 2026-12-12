@@ -36,6 +36,9 @@ from apps.api.compliance.caller_memory import (
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import attention_queue
 from apps.api.db.session import tenant_session
+from sqlalchemy import text
+from tests.business_copy_test import copy_dict
+from tests.conftest import _owner_of, create_org_with_receptionist
 from whyb_shared.engine import (
     ENGINE_MEMORY_RULE,
     AgentConfig,
@@ -44,9 +47,6 @@ from whyb_shared.engine import (
     compose_engine_prompt,
     compose_opening_line,
 )
-from sqlalchemy import text
-from tests.business_copy_test import copy_dict
-from tests.conftest import _owner_of, create_org_with_receptionist
 
 pytestmark = pytest.mark.anyio
 

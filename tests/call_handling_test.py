@@ -23,7 +23,6 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
-from whyb_shared.engine_scope import vendor_id
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -31,6 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from tests.agent_config_fixtures import _cfg
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.engine_subjects.bolna import BolnaDouble, over
+from whyb_shared.engine_scope import vendor_id
 
 # --- resolution ----------------------------------------------------------------------
 

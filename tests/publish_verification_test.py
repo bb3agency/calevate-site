@@ -46,6 +46,9 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
+from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.prompt_experiment_test import start_running_test
 from whyb_shared.engine import (
     CONFIDENTIALITY_RULE,
     TRUTHFUL_ANSWER_DIRECTIVE,
@@ -55,9 +58,6 @@ from whyb_shared.engine import (
     ModelConfig,
     compose_engine_prompt,
 )
-from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
-from tests.prompt_experiment_test import start_running_test
 
 SCRIPT = "Sunrise Clinic receptionist. Greet in Telugu, then take the appointment."
 NEXT_SCRIPT = "Sunrise Clinic receptionist. Greet in Telugu, then quote the new price list."

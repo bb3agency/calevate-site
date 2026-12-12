@@ -36,12 +36,12 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
 from apps.api.teach import pinned as pinned_store
 from apps.api.tenancy import business_profile as bp
-from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _code, _fresh_engine, _number, _tenant, _write_script
 from tests.tm_registration_test import _with_platform_tm
+from whyb_shared.call_script import CallScript
 
 
 def _app() -> FastAPI:

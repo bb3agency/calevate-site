@@ -15,13 +15,13 @@ from typing import Any
 import pytest
 from apps.workers import opening_line
 from apps.workers.script_assist import ScriptBrief, UnusableAnswerError
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.opening_notices import NONE_SAID
 from whyb_shared.spoken_guard import (
     INTRODUCED_NAMES_RULE,
     QUESTION_END_RULE,
     UNINTRODUCED_RULE,
 )
-from tests.conftest import create_org_with_receptionist
 
 BUSINESS = "Rytu Khata"
 TRADE = "retail"

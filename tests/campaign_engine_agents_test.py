@@ -35,13 +35,13 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.campaign_engine_agents import own_script_version
 from apps.workers.pipeline import _STAMP_CAMPAIGN_SQL
-from whyb_shared.call_script import CallScript
-from whyb_shared.extraction import ExtractionField
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _app as agents_app
 from tests.agent_lifecycle_test import _fresh_engine, _move, _number, _tenant, _write_script
+from whyb_shared.call_script import CallScript
+from whyb_shared.extraction import ExtractionField
 
 pytestmark = pytest.mark.rls
 

@@ -39,12 +39,12 @@ from datetime import date, datetime, time
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import Live, LivePattern, say, words
 from whyb_shared.calling_window import IST
 from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 from whyb_shared.lead_fields import core_meaning
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks.on_call import BOOKED_WORDS
 from apps.workers.step_truth import clauses, without_clauses

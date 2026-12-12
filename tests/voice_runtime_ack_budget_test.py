@@ -63,13 +63,13 @@ import webhook_routes
 from apps.api.core.redis import get_redis
 from apps.api.db import session as db_session
 from apps.api.db.session import MAX_NESTED_CONNECTIONS, get_engine, untenanted_session
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient, Response
 from main import app as voice_app
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import AsyncAdaptedQueuePool, QueuePool
 from tests import ack_harness
+from whyb_shared.config import Settings
 
 ENGINE_EGRESS_IP = "198.51.100.7"
 ATTACKER_IP = "203.0.113.9"
@@ -1050,9 +1050,7 @@ async def test_a_caller_that_hangs_up_mid_body_is_answered_not_crashed(
     assert "x-ack-ms" in headers, f"{label}: the response is still measured"
     assert raised == [], f"{label}: a hang-up must not burn an alert fingerprint: {raised}"
     assert [
-        getattr(record, "metric", None)
-        for record in caplog.records
-        if record.name == "whyb.metric"
+        getattr(record, "metric", None) for record in caplog.records if record.name == "whyb.metric"
     ] == [series], f"{label}: the abandoned read must land in its own endpoint's series"
 
 

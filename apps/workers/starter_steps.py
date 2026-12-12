@@ -24,8 +24,8 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
+from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit

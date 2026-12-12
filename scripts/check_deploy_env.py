@@ -98,6 +98,8 @@ from apps.api.core.settings import (
 )
 from apps.api.ops.secret_service import manageable_secret_keys
 from apps.api.reliability.engine_intake_keys import build_intake_ring
+from dotenv import dotenv_values
+from pydantic import ValidationError
 from whyb_shared.config import (
     RETIRED_ENV_KEY_ERROR,
     SDK_OWNED_ENV_KEYS,
@@ -105,8 +107,6 @@ from whyb_shared.config import (
     retired_env_key_message,
     retired_env_keys_in,
 )
-from dotenv import dotenv_values
-from pydantic import ValidationError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_FILE = REPO_ROOT / ".env.example"

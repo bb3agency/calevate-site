@@ -364,9 +364,7 @@ def test_an_undelivered_heartbeat_is_loud_but_does_not_fail_the_backup(
     assert proc.returncode == 0, proc.stderr
     assert "backup_heartbeat_undelivered" in proc.stderr
     assert "NOT delivered" in proc.stderr
-    assert (tmp_path / "state" / ".whyb-heartbeat-state").read_text(
-        encoding="utf-8"
-    ) == "failed"
+    assert (tmp_path / "state" / ".whyb-heartbeat-state").read_text(encoding="utf-8") == "failed"
 
 
 # --- 3. unconfigured is stated, never silently passed --------------------------

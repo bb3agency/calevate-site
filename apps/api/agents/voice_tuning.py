@@ -50,11 +50,11 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import EngineName
 from whyb_shared.engine import ByokVoiceTuning
 from whyb_shared.spoken_style import opening_in
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.hosted_voices import parse_hosted_voice_id
 from apps.api.agents.live_apply import queue_live_apply

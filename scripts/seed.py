@@ -20,8 +20,8 @@ import sys
 
 from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.db.session import untenanted_session
-from whyb_shared import verticals
 from sqlalchemy import text
+from whyb_shared import verticals
 
 # --- Global: reserved slugs -------------------------------------------------
 # Slugs a tenant may never claim: our own subdomains/routes, plus the usual

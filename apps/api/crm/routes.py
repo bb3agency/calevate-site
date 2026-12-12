@@ -17,10 +17,10 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from whyb_shared.extraction import OutcomeTag
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import OutcomeTag
 
 from apps.api.agents.llm_tiers import client_model_labels
 from apps.api.agents.models import CALL_CAP_MAX_S

@@ -33,10 +33,10 @@ import unicodedata
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
-from whyb_shared.engine import EARLIER_CALLS_VARIABLE, call_variable_value
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
+from whyb_shared.engine import EARLIER_CALLS_VARIABLE, call_variable_value
 
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.retention_defaults import CALLER_MEMORY_DAYS

@@ -19,11 +19,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Final
 
-from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
-from whyb_shared.extraction import ascii_digits
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.extraction import ascii_digits
 
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal

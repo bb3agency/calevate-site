@@ -22,12 +22,12 @@ from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.ops import spoken_style_store
 from apps.api.ops.spoken_style_routes import MAX_ADDED_ENTRIES, publish_confirmation
-from whyb_shared.config import Settings
-from whyb_shared.spoken_style import default_entries, style_for
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.model_pricing_test import _purge_table
+from whyb_shared.config import Settings
+from whyb_shared.spoken_style import default_entries, style_for
 
 LANGUAGE = "or-IN"
 BASE = f"/v1/ops/spoken-style/{LANGUAGE}"

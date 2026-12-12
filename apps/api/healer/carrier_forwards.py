@@ -14,9 +14,9 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine_scope import engine_of_handle
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError

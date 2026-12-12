@@ -14,10 +14,10 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.workers import pipeline, recording_watch, storage
 from arq.constants import job_key_prefix
-from whyb_shared.engine import ExecutionSnapshot
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.recording_watch_test import _call, _capture, _only, _parsed, _tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 ROUTE = "/v1/ops/tenants/{tenant_id}/calls/{call_id}/recording/recopy"
 SOURCE = "https://recordings.example/call.wav"

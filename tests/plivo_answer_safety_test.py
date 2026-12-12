@@ -21,7 +21,6 @@ from apps.api.engine import number_papers
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
-from whyb_shared import voice_lines
 from main import app as voice_app
 from redis.exceptions import ConnectionError as RedisConnectionError
 from tests.own_loop_fakes import (
@@ -30,6 +29,7 @@ from tests.own_loop_fakes import (
     plivo_holds_the_test_token,
     sign_as_plivo,
 )
+from whyb_shared import voice_lines
 
 OURS, CALLER, STAFF = "+918040000001", "+919876500011", "+919876500099"
 REF = f"pipecat:{uuid.uuid4()}:{uuid.uuid4()}"

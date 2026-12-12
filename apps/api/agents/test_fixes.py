@@ -29,9 +29,9 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript, upgrade_to_v2
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript, upgrade_to_v2
 
 from apps.api.agents.jobs import MAX_JOBS_LISTED, OPEN_CAMPAIGN_STATUSES
 from apps.api.agents.mistake_fixes import (

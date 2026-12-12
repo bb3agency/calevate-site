@@ -32,10 +32,10 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
-from whyb_shared.engine import ByokVoiceTuning, LlmTier
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import ByokVoiceTuning, LlmTier
 
 from apps.api.agents import (
     call_handling,

@@ -4,6 +4,7 @@ the writer fills and the compiler reads, and old scripts loading without them.""
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.call_script import (
     MAX_STEP_EXAMPLE_TURNS,
     STEP_EXAMPLE_MAX,
@@ -12,7 +13,6 @@ from whyb_shared.call_script import (
     StepExamples,
     script_text,
 )
-from pydantic import ValidationError
 
 #: A stage as scripts were stored before examples existed: `sounds_like`, no `examples` key.
 OLD_STAGE = {

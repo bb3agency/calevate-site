@@ -30,13 +30,13 @@ from __future__ import annotations
 
 from typing import Final
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.retrieval import (
     RetrievalCapabilities,
     RetrievalProvider,
     RetrievalRequest,
     RetrievalResult,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.retrieval.capabilities import require_tier
 from apps.api.retrieval.compiled_facts import CompiledFactsRetriever

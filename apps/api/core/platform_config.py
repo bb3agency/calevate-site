@@ -76,9 +76,9 @@ from decimal import Decimal
 from types import UnionType
 from typing import TYPE_CHECKING, Any, Literal, Union, get_args, get_origin
 
-from whyb_shared.config import Settings
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import text
+from whyb_shared.config import Settings
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import REDACT_KEYS, get_logger

@@ -18,9 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from whyb_shared.extraction import spell_business_name
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import spell_business_name
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref, require_ai_assist

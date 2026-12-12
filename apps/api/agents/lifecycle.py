@@ -67,9 +67,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from whyb_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import OWN_KEY_ENGINES
 
 from apps.api.agents.call_handling import opening_waits_default
 from apps.api.agents.company_training import schedule_first_write

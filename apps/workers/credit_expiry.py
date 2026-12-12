@@ -27,8 +27,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing import lots as credit_lots
 from apps.api.billing.credit_expiry import (

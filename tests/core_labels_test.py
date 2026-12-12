@@ -25,6 +25,8 @@ from apps.api.db.session import tenant_session
 from apps.workers import core_labels as worker
 from apps.workers.extraction import AssistCapability
 from apps.workers.script_assist import JsonAnswer
+from sqlalchemy import text
+from tests.lead_fields_test import _call, _tenant
 from whyb_shared.lead_fields import (
     CORE_KEYS,
     CORE_LABEL_MAX_CHARS,
@@ -33,8 +35,6 @@ from whyb_shared.lead_fields import (
     core_fields,
     with_core,
 )
-from sqlalchemy import text
-from tests.lead_fields_test import _call, _tenant
 
 DEFAULTS = {f.key: f.label for f in CORE_LEAD_FIELDS}
 

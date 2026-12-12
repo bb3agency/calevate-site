@@ -43,9 +43,9 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared.engine import CallContext
 
 _TENANTS: list[uuid.UUID] = []
 

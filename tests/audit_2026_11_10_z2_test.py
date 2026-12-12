@@ -24,7 +24,6 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.ingest.service import normalize_phone
 from apps.api.ops import halt as halt_switch
 from apps.workers import dnc_recall
-from whyb_shared.engine import CallContext, RecallOutcome
 from sqlalchemy import text
 
 # Settles the `queued` rows these dials leave, as in the file the fixture comes from.
@@ -34,6 +33,7 @@ from tests.dial_intent_confirm_test import (
     _settle_what_this_module_started,  # noqa: F401
 )
 from tests.dnc_national_dialling_form_test import _dialable_tenant as _armed_tenant
+from whyb_shared.engine import CallContext, RecallOutcome
 
 
 @pytest.fixture(autouse=True)

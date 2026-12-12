@@ -32,6 +32,7 @@ from apps.api.agents.service import (
 from apps.api.campaigns import service as campaigns
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from tests.dispatch_budget_test import _dlt_rows, _tenant
 from whyb_shared.call_script import (
     NOTICES_HEADER,
     OPENING_HEADER,
@@ -51,7 +52,6 @@ from whyb_shared.engine import (
     quoted_client_words,
 )
 from whyb_shared.opening_notices import OpeningNotices
-from tests.dispatch_budget_test import _dlt_rows, _tenant
 
 SHORT = "Namaskaram, I am calling from Rytu Khata. Is now a good time to talk?"
 FULL = (

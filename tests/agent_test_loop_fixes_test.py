@@ -36,11 +36,11 @@ from apps.api.worker.in_call_tools import OPTOUT_DONE_SAY
 from apps.workers import agent_test_ai, chat
 from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, ask_json
-from whyb_shared.call_script import CallScript, ConversationStage
 from psycopg import errors as pg_errors
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from tests.api_security_test import _make_tenant
+from whyb_shared.call_script import CallScript, ConversationStage
 
 OPT_OUT_TOOL = ACTION_NAMES[OPT_OUT]
 

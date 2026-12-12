@@ -37,10 +37,6 @@ from apps.api.ops.model_price_routes import attest_confirmation as model_confirm
 from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
 from apps.api.reliability.loop_reading import kept_reading
-from whyb_shared import voice_lines
-from whyb_shared.call_script import CallScript
-from whyb_shared.carrier import NOT_TAKEN_MESSAGE
-from whyb_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
 from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
@@ -48,6 +44,10 @@ from tests.conftest import (
     fund_wallet,
     verify_kyc_and_pledge_for_tests,
 )
+from whyb_shared import voice_lines
+from whyb_shared.call_script import CallScript
+from whyb_shared.carrier import NOT_TAKEN_MESSAGE
+from whyb_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
 
 ENGINE = "pipecat"
 API, OUTSIDE = os.environ["API"], os.environ["OUTSIDE"]

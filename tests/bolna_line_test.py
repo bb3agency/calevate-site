@@ -30,13 +30,13 @@ from apps.api.engine.hang_up import can_end
 from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
 from apps.api.healer import carrier_forwards
 from apps.api.reliability.call_claims import CARRIER_PATH, read_claim
-from whyb_shared.engine import AgentConfig, HandoffSpec
-from whyb_shared.engine_scope import vendor_id
 from main import app as voice_app
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_holds_the_test_token, sign_as_plivo
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import AgentConfig, HandoffSpec
+from whyb_shared.engine_scope import vendor_id
 
 OWNER = "+919876500099"
 NUMBER = "+918040000001"

@@ -56,9 +56,9 @@ from collections.abc import Mapping
 from datetime import datetime, time
 from typing import Any
 
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 # `tenancy.business_profile.DAYS`' order, indexed the way `datetime.weekday()` counts:
 # Monday = 0. Duplicated rather than imported: this module is on the call pipeline's read

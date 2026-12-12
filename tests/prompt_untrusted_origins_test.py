@@ -23,6 +23,7 @@ claim it stops an adaptive attacker, and the constants' own comments say so.
 
 from __future__ import annotations
 
+from tests.prompt_fence_test import _config
 from whyb_shared.engine import (
     PLATFORM_RULES_PREAMBLE,
     TRUTHFUL_ANSWER_DIRECTIVE,
@@ -32,7 +33,6 @@ from whyb_shared.engine import (
     platform_rules_preamble,
     without_this_call,
 )
-from tests.prompt_fence_test import _config
 
 
 def test_the_preamble_names_the_knowledge_base_and_the_caller_not_only_the_script() -> None:

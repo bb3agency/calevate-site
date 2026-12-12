@@ -35,9 +35,9 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback

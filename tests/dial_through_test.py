@@ -32,15 +32,15 @@ from apps.api.compliance.service import (
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound.publish import put_line_live
+from sqlalchemy import text
+from tests.agent_lifecycle_test import _fresh_engine, _number
+from tests.campaign_engine_agents_test import _campaign, _live_agent
+from tests.inbound_lines_test import _line
 from whyb_shared.engine import (
     PHONE_LINE,
     PLACED_CALL_PERMISSION_RULE,
     compose_engine_prompt,
 )
-from sqlalchemy import text
-from tests.agent_lifecycle_test import _fresh_engine, _number
-from tests.campaign_engine_agents_test import _campaign, _live_agent
-from tests.inbound_lines_test import _line
 
 pytestmark = pytest.mark.rls
 

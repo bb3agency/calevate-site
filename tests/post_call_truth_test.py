@@ -30,15 +30,15 @@ from apps.workers import call_language, call_translation, pipeline
 from apps.workers.call_language import LanguagePass
 from apps.workers.extraction import OfflineExtractor, extract_call
 from apps.workers.pipeline import _settle_summaries, after_call_status
-from whyb_shared.extraction import (
-    ExtractionSchemaSpec,
-    clip_headline,
-)
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call, _outbox_rows, _run_pipeline, _scalar
 
 # The recording copy is an environment concern; the stub is `pipeline_audit_test`'s.
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
+from whyb_shared.extraction import (
+    ExtractionSchemaSpec,
+    clip_headline,
+)
 
 TELUGU_CALL_BACK = "కాల్ బ్యాక్"
 TELUGU_SUMMARY = "కాలర్ చిల్లీ"

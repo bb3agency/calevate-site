@@ -44,11 +44,11 @@ from typing import Any, NamedTuple, Protocol, runtime_checkable
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.engine import RecallOutcome, VoiceEngine
 from whyb_shared.engine_scope import engine_of_handle
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.service import BIG_RED_SWITCH_REASON, BIG_RED_SWITCH_RULE

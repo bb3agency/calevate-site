@@ -23,9 +23,9 @@ from __future__ import annotations
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from whyb_shared import verticals
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from whyb_shared import verticals
 
 from apps.api.admin.service import _free_slug_like as free_slug_like
 from apps.api.admin.service import assert_slug_available

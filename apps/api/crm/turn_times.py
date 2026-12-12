@@ -35,8 +35,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from whyb_shared.events import CallTimeline, TurnTiming
 from pydantic import ValidationError
+from whyb_shared.events import CallTimeline, TurnTiming
 
 
 def stored_timeline(value: object) -> CallTimeline | None:

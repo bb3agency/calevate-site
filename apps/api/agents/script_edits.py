@@ -20,6 +20,7 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Any, Final, Literal, get_args
 
+from pydantic import ValidationError
 from whyb_shared.call_script import (
     MAX_SCRIPT_OBJECTIONS,
     MAX_SCRIPT_STAGES,
@@ -30,7 +31,6 @@ from whyb_shared.call_script import (
     says_instruction,
 )
 from whyb_shared.spoken_guard import english_problem, has_indic_letters, textbook_problem
-from pydantic import ValidationError
 
 from apps.api.agents.call_rules import said_line_problem
 

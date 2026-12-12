@@ -19,7 +19,6 @@ from apps.api.compliance import dnc_recall as api_dnc_recall
 from apps.api.core import loadshed
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch, dial_recall, dnc_recall
-from whyb_shared.engine import RecallOutcome
 from sqlalchemy import text
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _calls_placed,
@@ -29,6 +28,7 @@ from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixture
     _settle_what_this_module_started,
     _tick_one_campaign,
 )
+from whyb_shared.engine import RecallOutcome
 
 
 class _Stop:

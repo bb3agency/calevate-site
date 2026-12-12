@@ -30,8 +30,8 @@ from apps.api.core import loadshed
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import dial_recall
-from whyb_shared.engine import RecallOutcome
 from sqlalchemy import text
+from whyb_shared.engine import RecallOutcome
 
 _TENANTS: list[uuid.UUID] = []
 

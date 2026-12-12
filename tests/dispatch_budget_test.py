@@ -52,7 +52,6 @@ from apps.api.engine.vendor_http import (
 from apps.api.tenancy.models import CALL_LINES_MAX
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, TenantWork
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
@@ -62,6 +61,7 @@ from tests.conftest import (
     verify_kyc_and_pledge_for_tests,
 )
 from tests.national_dnd_test import record_test_scrub
+from whyb_shared.engine import CallContext
 
 
 @pytest.fixture(autouse=True)

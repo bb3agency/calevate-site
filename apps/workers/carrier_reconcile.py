@@ -32,9 +32,9 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
+from sqlalchemy import text
 from whyb_shared.calling_window import IST
 from whyb_shared.engine_scope import engine_of_handle
-from sqlalchemy import text
 
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.engine_numbers import platform_lines

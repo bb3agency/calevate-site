@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
+from sqlalchemy import text
 from whyb_shared.call_script import fill_spoken_line
 from whyb_shared.engine import (
     E164,
@@ -64,7 +65,6 @@ from whyb_shared.events import (
 from whyb_shared.voice_lines import stand_in_voice
 from whyb_shared.voice_session import CallReport, CarrierName
 from whyb_shared.voice_session import TurnTiming as ReportedTiming
-from sqlalchemy import text
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

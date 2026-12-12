@@ -28,6 +28,8 @@ from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
 from apps.workers import opening_line
 from apps.workers import opening_notices as weave_worker
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError
+from sqlalchemy import text
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
@@ -52,8 +54,6 @@ from whyb_shared.opening_notices import (
     WovenNotices,
     said_in,
 )
-from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
 
 AI = "This is the AI assistant for Raghava Organics."
 RECORDING = "This call is being recorded."

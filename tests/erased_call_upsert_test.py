@@ -13,9 +13,9 @@ from datetime import UTC, datetime, timedelta
 
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline, retention
-from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.erasure_fixtures import _request, _tenant_with_a_call
+from whyb_shared.engine import ExecutionSnapshot
 
 
 def _redelivered(engine_call_id: str, to_e164: str) -> ExecutionSnapshot:

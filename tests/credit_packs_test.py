@@ -52,11 +52,11 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.tenancy.signup_routes import router as signup_router
-from whyb_shared.config import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.signup_support import signup_terms_body
+from whyb_shared.config import Settings
 
 #: THE FOUNDER-APPROVED CARD (14 Sep 2026), typed out here
 #: so a rate that moves without the founder moving it is a red test rather than a silent

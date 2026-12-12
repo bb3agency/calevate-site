@@ -32,12 +32,12 @@ from apps.api.reliability.engine_actions import (
 )
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.api.worker import in_call_knowledge
-from whyb_shared.engine import PLATFORM_CALL_VARIABLES, AgentConfig
-from whyb_shared.engine_scope import vendor_id
 from main import app as voice_app
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import PLATFORM_CALL_VARIABLES, AgentConfig
+from whyb_shared.engine_scope import vendor_id
 
 pytestmark = [pytest.mark.rls]
 

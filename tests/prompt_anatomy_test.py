@@ -14,11 +14,11 @@ from apps.api.core.auth import ADMIN_TENANT_READ_ACTION
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
-from whyb_shared.engine import LAYER_SEPARATOR, PromptLayer, compose_engine_prompt
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.call_handling_test import _operator, _tenant
+from whyb_shared.engine import LAYER_SEPARATOR, PromptLayer, compose_engine_prompt
 
 SCRIPT = "Greet the caller warmly and take their order for the bakery."
 

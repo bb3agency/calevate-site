@@ -24,14 +24,14 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from pydantic import Field, model_validator
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import (
     CALLING_HOURS_RULE,
     ist_wall_clock,
     next_window_opening,
 )
-from pydantic import Field, model_validator
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.dial_through import dial_through
 from apps.api.callbacks import service as callbacks

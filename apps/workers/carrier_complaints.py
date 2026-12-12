@@ -20,8 +20,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
+from whyb_shared.calling_window import IST
 
 from apps.api.compliance.carrier_complaints import (
     BELL_KIND,

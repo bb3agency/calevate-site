@@ -20,8 +20,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.kyc_review import KYC_DECISION_NOTICE_JOB, waiting_reviews

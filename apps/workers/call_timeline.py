@@ -21,9 +21,9 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.engine import ExecutionSnapshot
-from sqlalchemy import text
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

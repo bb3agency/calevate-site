@@ -24,11 +24,11 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import STANDARD_VARIABLES, CallScript, extract_variable_names
 from whyb_shared.engine import PLATFORM_CALL_VARIABLES
 from whyb_shared.opening_notices import OpeningNotices
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_proposals
 from apps.api.agents.field_suggestions import queue_job

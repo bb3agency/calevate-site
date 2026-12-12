@@ -20,6 +20,10 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_style import (
     EntryKind,
@@ -29,10 +33,6 @@ from whyb_shared.spoken_style import (
     normalize_value,
     style_for,
 )
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.compliance.audit import write_audit

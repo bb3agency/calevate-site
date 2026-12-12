@@ -27,10 +27,10 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.healer.protection import live_answering_agents
 from apps.api.inbound import lines
 from apps.api.kb.service import active_knowledge
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.caller_id_and_inbound_routing_test import _number
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.call_script import CallScript
 
 LINE_SCRIPT = CallScript(
     schema_version=2,

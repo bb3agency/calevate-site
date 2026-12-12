@@ -16,7 +16,6 @@ import pytest
 from apps.api.agents import starters
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.first_run_test import _client, _owner, _tenant
 from tests.first_run_work_test import (
@@ -25,6 +24,7 @@ from tests.first_run_work_test import (
     _no_voice,  # noqa: F401  (the autouse fixture: no voice is picked)
     _written,
 )
+from whyb_shared.call_script import CallScript
 
 TELUGU = {"name": "Anjali", "language_primary": "te-IN", "languages_extra": ["en-IN"]}
 HINDI = {"name": "Anjali", "language_primary": "hi-IN", "languages_extra": ["en-IN"]}

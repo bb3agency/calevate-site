@@ -14,7 +14,6 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -30,6 +29,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN
 
 from apps.api.db.base import Base, PKMixin, TimestampMixin
 

@@ -1985,9 +1985,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--s3-endpoint", default=os.environ.get("DRILL_S3_ENDPOINT", "http://127.0.0.1:9000")
     )
-    parser.add_argument(
-        "--s3-access-key", default=os.environ.get("DRILL_S3_ACCESS_KEY", "whyb")
-    )
+    parser.add_argument("--s3-access-key", default=os.environ.get("DRILL_S3_ACCESS_KEY", "whyb"))
     parser.add_argument(
         "--s3-secret-key", default=os.environ.get("DRILL_S3_SECRET_KEY", "whybvoice123")
     )

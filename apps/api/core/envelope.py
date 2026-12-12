@@ -78,9 +78,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final
 
-from whyb_shared.config import Settings
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from whyb_shared.config import Settings
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

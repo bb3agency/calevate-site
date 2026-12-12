@@ -18,10 +18,10 @@ from apps.api.integrations import service as integrations
 from apps.workers import pipeline, reading_truth
 from apps.workers.after_call_callbacks import book_requested_callback
 from apps.workers.reading_truth import BookedFacts, callback_words, checked_next_step
-from whyb_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call, _run_pipeline
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
+from whyb_shared.extraction import ExtractionOutput
 
 PHONE = "+919800000001"
 AT = datetime(2031, 12, 5, 8, 3, tzinfo=UTC)

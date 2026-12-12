@@ -39,9 +39,9 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.invisible_text import TAG_BLOCK
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.invisible_text import TAG_BLOCK
 
 from apps.api.agents.llm_tiers import client_model_label
 from apps.api.agents.t0 import KnowledgeFact, recompile_t0

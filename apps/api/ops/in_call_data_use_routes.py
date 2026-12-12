@@ -22,10 +22,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Final
 
-from whyb_shared.engine import LlmProvider
 from fastapi import APIRouter, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import LlmProvider
 
 from apps.api.agents.own_model import OWN_MODEL_PROVIDER
 from apps.api.compliance.audit import write_audit

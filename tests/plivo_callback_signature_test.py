@@ -20,14 +20,14 @@ from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers.carrier_signing import keep_carrier_signing
+from main import app as voice_app
+from tests.own_loop_fakes import LOOP_SETTINGS, plivo_headers
 from whyb_shared.plivo_signature import (
     MAIN_SIGNATURE_HEADER,
     NONCE_HEADER,
     SIGNATURE_HEADER,
     signature,
 )
-from main import app as voice_app
-from tests.own_loop_fakes import LOOP_SETTINGS, plivo_headers
 
 TOKEN = LOOP_SETTINGS["plivo_auth_token"]
 NEW_TOKEN = "n" * 40

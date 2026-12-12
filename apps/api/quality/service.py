@@ -28,9 +28,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from whyb_shared.qa_report import QaReport
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.qa_report import QaReport
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

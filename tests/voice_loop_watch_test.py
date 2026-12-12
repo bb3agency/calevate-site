@@ -20,9 +20,9 @@ from apps.api.main import app
 from apps.api.ops import engine_setup_routes
 from apps.api.reliability import loop_reading
 from apps.workers import voice_loop_watch
-from whyb_shared.voice_session import SESSIONS_PATH
 from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, configured, loop_says
+from whyb_shared.voice_session import SESSIONS_PATH
 
 _RUNNING: dict[str, Any] = {
     "status": "ok",

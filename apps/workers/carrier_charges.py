@@ -36,8 +36,8 @@ from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.engine_minutes import (
     CARRIER_RATE_KEY,

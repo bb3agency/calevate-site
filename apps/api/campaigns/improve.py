@@ -21,11 +21,11 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 from whyb_shared.calling_window import DEFAULT_WINDOW
 from whyb_shared.opening_notices import OpeningNotices
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.turn_checks import TurnProblem, turn_problems
 from apps.api.campaigns import learning, workspace

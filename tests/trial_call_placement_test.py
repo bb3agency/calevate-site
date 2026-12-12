@@ -27,11 +27,11 @@ from apps.api.db.session import long_running_statements, tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
-from whyb_shared.engine import CallContext
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.first_run_test import _owner
 from tests.trial_test_calls_test import TRIAL_NUMBER, _trial_call_row, _trial_tenant
+from whyb_shared.engine import CallContext
 
 pytestmark = [pytest.mark.rls]
 

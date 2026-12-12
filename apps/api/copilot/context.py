@@ -76,10 +76,10 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.copilot.prompt import xml_attr
 from apps.api.copilot.screens import match_route, screens_closed_to, where_is

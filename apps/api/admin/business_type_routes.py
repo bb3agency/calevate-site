@@ -18,9 +18,9 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from whyb_shared import verticals
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
+from whyb_shared import verticals
 
 from apps.api.admin import business_type as service
 from apps.api.compliance.audit import write_audit

@@ -91,10 +91,10 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
-from whyb_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.billing.ai_quota import (
     new_assist_ref,

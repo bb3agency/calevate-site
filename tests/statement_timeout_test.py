@@ -44,11 +44,11 @@ from apps.api.db.session import (
     user_session,
     whatsapp_waba_session,
 )
-from whyb_shared.config import Settings
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

@@ -33,6 +33,9 @@ from datetime import datetime
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
+from fastapi import APIRouter, Depends, Path, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import (
     CORE_LABEL_MAX_CHARS,
@@ -42,9 +45,6 @@ from whyb_shared.lead_fields import (
     core_fields,
 )
 from whyb_shared.verticals import BusinessTypeKey
-from fastapi import APIRouter, Depends, Path, Request
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
 from apps.api.agents import lead_fields as service

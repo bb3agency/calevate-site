@@ -27,6 +27,8 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
+from sqlalchemy import text
+from tests.publish_fixtures import _agent_with_script, bolna_fake
 from whyb_shared.config import Settings
 from whyb_shared.engine import (
     GOOGLE_DIRECT_MODELS,
@@ -37,8 +39,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.events import CallLlmUsage
 from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
-from sqlalchemy import text
-from tests.publish_fixtures import _agent_with_script, bolna_fake
 
 FLASH_LITE_3 = "gemini-3.1-flash-lite"
 FLASH_LITE_25 = "gemini-2.5-flash-lite"

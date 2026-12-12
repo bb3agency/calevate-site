@@ -22,12 +22,12 @@ from apps.api.insights import detection
 from apps.api.main import app
 from apps.api.ops import call_words_store
 from apps.api.ops.call_words_routes import change_confirmation
-from whyb_shared import call_words
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.model_pricing_test import _purge_table
+from whyb_shared import call_words
+from whyb_shared.config import Settings
 
 STALLS = "detection.stalls"
 HOURS = "teach_questions._HOURS_PATTERN"

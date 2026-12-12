@@ -49,8 +49,8 @@ from apps.api.kb.patterns import (
 )
 from apps.workers import kb_aggregation, retention
 from arq import Retry
-from whyb_shared.extraction import ExtractionSchemaSpec
 from sqlalchemy import text
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

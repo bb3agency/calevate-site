@@ -21,11 +21,11 @@ from apps.api.crm import live_calls
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.main import app
-from whyb_shared.engine import ExecutionSnapshot
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.first_run_test import _owner
 from tests.trial_test_calls_test import TRIAL_NUMBER, _trial_tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 pytestmark = [pytest.mark.rls]
 

@@ -31,9 +31,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from whyb_shared.qa_report import QaReport
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.qa_report import QaReport
 
 from apps.api.agents.llm_tiers import client_model_label
 from apps.api.core.auth import requires

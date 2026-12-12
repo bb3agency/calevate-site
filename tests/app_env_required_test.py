@@ -33,8 +33,8 @@ from apps.api.core.settings import (
     runtime_config_missing_keys,
     validate_bootstrap_env,
 )
-from whyb_shared.config import Settings
 from pydantic import ValidationError
+from whyb_shared.config import Settings
 
 # What a production host injects from the secrets manager. Everything a real deploy
 # would have EXCEPT the one line this defect is about.

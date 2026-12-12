@@ -27,9 +27,9 @@ from datetime import time
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 
 from apps.api.agents.languages import published_extra_languages
 from apps.api.agents.lifecycle import create_agent, update_agent

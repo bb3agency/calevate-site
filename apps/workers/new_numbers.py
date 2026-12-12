@@ -23,8 +23,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.campaigns.new_number_papers import check_papers, marked_tenant
 from apps.api.campaigns.new_numbers import Journey, read_journey

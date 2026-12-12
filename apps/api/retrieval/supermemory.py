@@ -72,13 +72,13 @@ from typing import Any, Final, Protocol
 from uuid import UUID
 
 import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.retrieval import (
     RetrievalCapabilities,
     RetrievalProvider,
     RetrievalRequest,
     RetrievalResult,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.billing.rates import llm_price_is_billable

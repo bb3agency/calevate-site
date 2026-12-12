@@ -12,6 +12,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated, Any, Final
 
+from fastapi import APIRouter, Body, Depends, Header, Path, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, SecretStr, ValidationError
 from whyb_shared.voice_session import (
     SESSIONS_PATH,
     CallReport,
@@ -19,10 +23,6 @@ from whyb_shared.voice_session import (
     MeasureRequest,
     OpenSession,
 )
-from fastapi import APIRouter, Body, Depends, Header, Path, Query
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, SecretStr, ValidationError
 
 from apps.api.core.errors import ProblemError
 from apps.api.worker import voice_service as service

@@ -48,10 +48,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, get_args
 
-from whyb_shared.engine import LlmProvider
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import LlmProvider
 
 from apps.api.agents.llm_models import (
     DASHBOARD_ADDRESSABLE_PROVIDERS,

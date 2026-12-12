@@ -18,12 +18,6 @@ import unicodedata
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Final
 
-from whyb_shared.engine import (
-    CLIENT_SCRIPT_CLOSE,
-    CLIENT_SCRIPT_OPEN,
-    PLATFORM_RULES_TAIL_HEADER,
-)
-from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
 from loguru import logger
 from pipecat.frames.frames import (
     Frame,
@@ -36,6 +30,12 @@ from pipecat.frames.frames import (
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.utils.text.base_text_aggregator import TextType
 from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
+from whyb_shared.engine import (
+    CLIENT_SCRIPT_CLOSE,
+    CLIENT_SCRIPT_OPEN,
+    PLATFORM_RULES_TAIL_HEADER,
+)
+from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
 
 from voice_worker.ledger import CallLedger
 from voice_worker.providers import Sentence

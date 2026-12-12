@@ -36,10 +36,10 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.calling_window import IST
 
 from apps.api.agents import speech_habits, speech_heal
 from apps.api.agents.call_mistakes import WINDOW_DAYS

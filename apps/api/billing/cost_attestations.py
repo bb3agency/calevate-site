@@ -41,9 +41,9 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Final, Literal, get_args
 
-from whyb_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import SELECTABLE_ENGINES
 
 from apps.api.billing import rates
 from apps.api.core.errors import ProblemError

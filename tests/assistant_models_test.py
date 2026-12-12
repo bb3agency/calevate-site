@@ -20,6 +20,7 @@ from apps.api.copilot import model_tiers, service
 from apps.api.core import platform_config
 from apps.api.core.settings import get_settings
 from apps.workers import chat, document_ocr, gemini_native
+from pydantic import ValidationError
 from whyb_shared.config import Settings
 from whyb_shared.document_ingest import OcrUnavailableError
 from whyb_shared.engine import (
@@ -35,7 +36,6 @@ from whyb_shared.engine import (
     keeps_default_temperature,
 )
 from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
-from pydantic import ValidationError
 
 #: Read back from the retired set rather than spelled: `sarvam_model_identifier_test` keeps
 #: Google ids in `engine.py` and the lifecycle registry alone.

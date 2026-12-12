@@ -42,9 +42,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.engine import AgentConfig
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import AgentConfig
 
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7

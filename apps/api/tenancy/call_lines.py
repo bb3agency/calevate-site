@@ -20,9 +20,9 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import Settings
 
 from apps.api.compliance.trial_access import restricting_trial, trial_line_horizon
 from apps.api.core.errors import ProblemError

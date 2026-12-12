@@ -33,10 +33,10 @@ from apps.workers import extraction as extraction_module
 from apps.workers import pipeline
 from apps.workers.chat import TokenUsage, usage_from_body
 from apps.workers.extraction import AssistCapability, AssistResult, SarvamExtractor
-from whyb_shared.engine import SARVAM_DEFAULT_LLM
-from whyb_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.extraction import ExtractionOutput
 
 ATTESTED = rates.InrLlmPriceAttestation(
     model=SARVAM_DEFAULT_LLM,

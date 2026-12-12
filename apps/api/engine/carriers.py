@@ -31,6 +31,7 @@ from typing import Any, Final, Literal, Protocol, get_args
 from urllib.parse import quote
 
 import httpx
+from redis.exceptions import RedisError
 from whyb_shared.engine import (
     E164,
     AvailableNumber,
@@ -41,7 +42,6 @@ from whyb_shared.engine import (
 from whyb_shared.engine_scope import ENGINE_SEPARATOR, named_handle
 from whyb_shared.events import CallDirection, CallStatus
 from whyb_shared.voice_session import CarrierName
-from redis.exceptions import RedisError
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

@@ -51,11 +51,11 @@ from apps.api.ops.pricing_snapshot import (
     refresh_pricing_snapshot,
     uninstall_pricing_readers,
 )
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.model_pricing_test import _purge_table
+from whyb_shared.config import Settings
 
 #: The only leg this suite writes rows for. `google` because it is the one the mechanism was
 #: built for and the one a live tenant is on. Since D-478 the dashboard leg for it IS built

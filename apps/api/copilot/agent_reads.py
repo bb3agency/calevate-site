@@ -24,6 +24,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
@@ -37,8 +39,6 @@ from whyb_shared.call_script import (
     substitute_variables,
     upgrade_to_v2,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions import credentials as action_credentials
 from apps.api.actions import service as actions_service

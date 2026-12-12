@@ -39,10 +39,10 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.workers import extraction as extraction_module
 from apps.workers import pipeline, storage
-from whyb_shared.engine import ExecutionSnapshot
-from whyb_shared.events import TERMINAL_STATUSES, TranscriptTurn
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TERMINAL_STATUSES, TranscriptTurn
 
 RUN = uuid.uuid4().hex[:12]
 

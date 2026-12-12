@@ -20,9 +20,9 @@ from apps.api.compliance.trial_access import ist_day_start
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
-from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.call_fixtures import routed_tenant as _routed_tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 # --- X1-01 ----------------------------------------------------------------------------
 

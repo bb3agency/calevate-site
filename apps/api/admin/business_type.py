@@ -25,9 +25,9 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from whyb_shared import verticals
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import verticals
 
 from apps.api.billing.ai_quota import platform_brake_tripped
 from apps.api.core.errors import ProblemError

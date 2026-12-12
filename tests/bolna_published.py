@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from apps.api.core.settings import get_settings
 from apps.api.engine.bolna import BolnaEngine
-from whyb_shared.engine import AgentConfig
-from whyb_shared.engine_scope import vendor_id
 from tests.agent_config_fixtures import _cfg
 from tests.engine_subjects.bolna import BolnaDouble, over
+from whyb_shared.engine import AgentConfig
+from whyb_shared.engine_scope import vendor_id
 
 
 def bolna_cfg(**update: Any) -> AgentConfig:

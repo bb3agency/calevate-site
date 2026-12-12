@@ -82,9 +82,9 @@ from typing import Any, cast
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.agents.engine_settings import check_agent_settings
 from apps.api.agents.hosted_voices import agent_voice_withdrawn

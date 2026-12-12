@@ -28,9 +28,9 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
 from whyb_shared.business_outcomes import BusinessOutcome
 from whyb_shared.languages import find_language
-from sqlalchemy import text
 
 from apps.api.agents import agent_pass
 from apps.api.agents.assist_leg import account_assist_leg

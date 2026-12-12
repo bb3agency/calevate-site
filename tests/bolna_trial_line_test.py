@@ -31,11 +31,11 @@ from apps.api.db.session import untenanted_session
 from apps.api.ops import config_service
 from apps.workers import bolna_trial_line, pipeline
 from arq import Retry
+from sqlalchemy import text
+from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 from whyb_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
 from whyb_shared.engine_scope import named_handle, vendor_id
 from whyb_shared.opening_notices import says_ai
-from sqlalchemy import text
-from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 
 TRIAL = "+918035739222"
 SECOND = "+918035739223"

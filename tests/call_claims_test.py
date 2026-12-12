@@ -33,9 +33,9 @@ from apps.api.reliability.call_claims import (
 )
 from apps.api.reliability.engine_intake_keys import sign_call_claim
 from apps.api.worker import voice_service
+from tests.own_loop_fakes import LOOP_SETTINGS
 from whyb_shared.config import Settings
 from whyb_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession, RefusedSession
-from tests.own_loop_fakes import LOOP_SETTINGS
 
 OURS = call_ref(uuid4(), uuid4())
 #: A phone number at its longest: `+` and fifteen digits (E.164).

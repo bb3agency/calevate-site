@@ -29,6 +29,8 @@ from apps.api.agents.script_lint import (
 )
 from apps.api.core.settings import get_settings
 from apps.workers.opening_line import PLACED_TASK
+from tests.bolna_adapter_test import _cfg as _bolna_cfg
+from tests.engine_subjects.bolna import BolnaDouble, over
 from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -38,8 +40,6 @@ from whyb_shared.call_script import (
 )
 from whyb_shared.engine import CallContext
 from whyb_shared.engine_scope import vendor_id
-from tests.bolna_adapter_test import _cfg as _bolna_cfg
-from tests.engine_subjects.bolna import BolnaDouble, over
 
 
 def _stage(

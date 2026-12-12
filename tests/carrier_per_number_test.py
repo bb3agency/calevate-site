@@ -25,11 +25,11 @@ from apps.api.engine.pipecat import PipecatEngine
 from apps.api.main import app
 from apps.api.worker import voice_service as service
 from apps.workers import number_rental
-from whyb_shared.engine import CallContext, ProvisionedNumber
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.own_call_loop_test import CALLER, Place, make_place, rings
 from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, loop_says
+from whyb_shared.engine import CallContext, ProvisionedNumber
 
 
 class Line(FakeCarrier):

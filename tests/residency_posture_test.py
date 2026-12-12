@@ -37,6 +37,7 @@ import re
 from decimal import Decimal
 
 import pytest
+from scripts import check_model_residency as guard
 from whyb_shared import engine
 from whyb_shared.engine import (
     DECLARED_LEGS,
@@ -59,7 +60,6 @@ from whyb_shared.engine import (
     leg_for_model,
     openai_base_url,
 )
-from scripts import check_model_residency as guard
 
 #: The posture in force.
 DECLARED = guard.POSTURES["multi-provider-byok"]

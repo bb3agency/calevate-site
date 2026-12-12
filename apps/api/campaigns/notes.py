@@ -27,10 +27,10 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import business_only
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import business_only
 
 from apps.api.agents.extraction_routes import _validate_fields
 from apps.api.core.errors import ProblemError

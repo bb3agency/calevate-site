@@ -29,9 +29,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.carrier import RecordableNumberProvider, engine_holding
-from whyb_shared.verticals import BusinessTypeKey
-from whyb_shared.verticals import all_keys as business_type_keys
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import (
     BaseModel,
@@ -43,6 +40,9 @@ from pydantic import (
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.carrier import RecordableNumberProvider, engine_holding
+from whyb_shared.verticals import BusinessTypeKey
+from whyb_shared.verticals import all_keys as business_type_keys
 
 from apps.api.admin import onboarding, service
 from apps.api.admin.business_type import queue_apply as queue_business_type_apply

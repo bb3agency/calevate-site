@@ -49,9 +49,9 @@ from apps.workers.retention import (
     execute_deletion_request,
     sweep_tenant,
 )
-from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, validate_extraction
 from sqlalchemy import event, text
 from tests.conftest import FakeS3, accept_agreements, create_org_with_receptionist
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, validate_extraction
 
 # Model-written prose about what the caller said. Distinctive enough that a leak of it
 # into a log line or a proof certificate is unmistakable.

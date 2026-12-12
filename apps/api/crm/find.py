@@ -30,9 +30,9 @@ from datetime import datetime
 from typing import Final, cast
 from uuid import UUID
 
-from whyb_shared.extraction import OutcomeTag
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import OutcomeTag
 
 from apps.api.copilot.screens import CLIENT_SCREENS, Screen
 from apps.api.core.rbac import ROLE_PERMISSIONS

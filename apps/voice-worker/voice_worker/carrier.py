@@ -17,13 +17,13 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import parse_qsl
 
-from whyb_shared.voice_session import CarrierName, CarrierSignature, OpenSession
 from fastapi import WebSocket, WebSocketDisconnect
 from pipecat.frames.frames import Frame
 from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pydantic import ValidationError
+from whyb_shared.voice_session import CarrierName, CarrierSignature, OpenSession
 
 #: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
 HANDSHAKE_TIMEOUT_S: Final = 5.0

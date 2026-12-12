@@ -16,9 +16,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.extraction import REFUSAL_REASONS, RefusalReason
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import REFUSAL_REASONS, RefusalReason
 
 from apps.api.agents import script_heal
 from apps.api.agents.call_mistakes import LESSONS

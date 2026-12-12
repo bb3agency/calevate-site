@@ -54,13 +54,13 @@ from apps.workers.engine_reconciliation import (
     SWEEP_MINUTES,
     sweep_engine_drift,
 )
+from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentSnapshot,
     EngineAgentRef,
 )
-from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
 
 SCRIPT = "Sunrise Clinic receptionist. Greet in Telugu, then take the appointment."
 #: The SCRIPT edited on the vendor's own console — an ordinary drift, and the case that

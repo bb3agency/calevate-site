@@ -36,11 +36,11 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import business_only
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import business_only
 
 from apps.api.agents import agent_pass
 from apps.api.agents.agent_pass import dead_sql

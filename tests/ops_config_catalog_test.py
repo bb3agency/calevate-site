@@ -23,13 +23,13 @@ from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES
 from apps.api.ops import config_catalog as catalog
 from apps.api.ops.config_routes import _options, _out, _sections
+from pydantic import ValidationError
 from whyb_shared.config import Settings
 from whyb_shared.engine import (
     AZURE_OPENAI_MODELS,
     LLM_MODEL_NAMES,
     PLATFORM_DEFAULT_LLM_MODEL,
 )
-from pydantic import ValidationError
 
 MODEL_FIELDS = (
     "platform_llm_model",

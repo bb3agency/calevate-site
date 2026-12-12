@@ -41,6 +41,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.config import (
     DROPPED_SETTINGS,
     RETIRED_ENV_KEY_ERROR,
@@ -48,7 +49,6 @@ from whyb_shared.config import (
     SDK_OWNED_ENV_KEYS,
     Settings,
 )
-from pydantic import ValidationError
 
 #: A minimal, production-SHAPED `.env`: the bootstrap five that `BOOTSTRAP_REQUIRED`
 #: names, plus the SDK keys the deploy refuses to proceed without. Values are inert

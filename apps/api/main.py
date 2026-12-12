@@ -118,7 +118,9 @@ async def _startup() -> AsyncIterator[None]:
             await stop_config_refresher()
 
 
-app: FastAPI = create_app(service="api", title="WHYB Voice API", version="0.1.0", on_startup=_startup)
+app: FastAPI = create_app(
+    service="api", title="WHYB Voice API", version="0.1.0", on_startup=_startup
+)
 install_error_handlers(app)
 # Outermost, so every `/api/v1/` answer leaves with its version, limits and activity
 # entry, the problem documents the inner layers write included (`public_api/middleware.py`).

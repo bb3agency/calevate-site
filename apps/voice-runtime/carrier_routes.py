@@ -81,10 +81,6 @@ from apps.api.reliability.untaken_callers import (
     note_untaken,
     phone_for,
 )
-from whyb_shared import call_words, spoken_lines, voice_lines
-from whyb_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
-from whyb_shared.plivo_signature import NONCE_HEADER
-from whyb_shared.voice_session import CarrierName
 from engine_intake import keyable, scalar_hint
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -101,6 +97,10 @@ from webhook_routes import (
     read_bounded,
     settle,
 )
+from whyb_shared import call_words, spoken_lines, voice_lines
+from whyb_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
+from whyb_shared.plivo_signature import NONCE_HEADER
+from whyb_shared.voice_session import CarrierName
 
 log = get_logger(__name__)
 

@@ -13,10 +13,10 @@ from typing import Any, Literal
 import pytest
 import pytest_asyncio
 import uvicorn
-from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
 from serve import Board, DrainingServer, build_app
 from voice_worker.settings import WorkerSettings
 from voice_worker.warm_up import warm_up
+from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
 
 from voice_worker_tests.doubles import CallWorld, Reply, World, build
 from voice_worker_tests.fake_carrier import FakePhone

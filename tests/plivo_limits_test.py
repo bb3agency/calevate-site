@@ -41,10 +41,10 @@ from apps.api.engine.vendor_http import (
 )
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers.voice_calls import apply_event
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.own_call_loop_test import CALLER, carrier, make_place  # noqa: F401 - fixture
 from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier
+from whyb_shared.engine import CallContext
 
 OURS = "+918040000001"
 WAY: dict[str, Any] = {

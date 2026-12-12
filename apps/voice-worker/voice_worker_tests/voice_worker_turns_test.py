@@ -7,12 +7,12 @@ import time
 
 import numpy as np
 import pytest
-from whyb_shared.voice_session import TurnTaking
 from voice_worker.ambience import Ambience, office
 from voice_worker.guard import said_aloud
 from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.providers import _without_lead_in
 from voice_worker.turn_taking import CallerWords
+from whyb_shared.voice_session import TurnTaking
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
 from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply, tone

@@ -51,11 +51,11 @@ from math import ceil
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.config import OWN_KEY_ENGINES
-from whyb_shared.engine import VoiceEngine, compose_engine_prompt
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import VoiceEngine, compose_engine_prompt
 
 from apps.api.billing.rates import REFERENCE_CALL
 from apps.api.core.errors import ProblemError

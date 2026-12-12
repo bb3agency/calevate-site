@@ -13,10 +13,10 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.ingest.routes import SECRET_HEADER
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.lead_ingest_test import SECRET, _client, _tenant_with_ingest
+from whyb_shared.engine import CallContext
 
 
 @pytest.fixture(autouse=True)

@@ -87,6 +87,8 @@ from decimal import Decimal
 from typing import Any, ClassVar, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import opening_line_of, said_notices_of
 from whyb_shared.engine import (
     AgentConfig,
@@ -98,8 +100,6 @@ from whyb_shared.engine import (
     said_as_taught,
 )
 from whyb_shared.spoken_guard import introduced_opening_problem, without_greeting
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.give_callers_time import apply_where_default
 from apps.api.agents.hosted_voices import parse_hosted_voice_id, source_rate_key

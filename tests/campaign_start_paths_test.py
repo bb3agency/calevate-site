@@ -32,7 +32,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import moved_engine_agents as jobs
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import _campaign, _live_agent
@@ -42,6 +41,7 @@ from tests.campaign_schedule_test import (  # noqa: F401 (fixtures, autouse)
     _ready_campaign,
     _roomy_platform_pool,
 )
+from whyb_shared.call_script import CallScript
 
 pytestmark = pytest.mark.rls
 

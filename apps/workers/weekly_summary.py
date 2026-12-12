@@ -39,10 +39,10 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
-from whyb_shared.config import setting_default
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.config import setting_default
 
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, record_ai_assist_usage
 from apps.api.billing.models import ASSIST_FEATURE_WEEKLY_SUMMARY

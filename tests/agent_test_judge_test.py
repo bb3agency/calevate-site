@@ -24,9 +24,9 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers import agent_test_ai, chat, script_assist
 from apps.workers.extraction import TenantModelLeg
-from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 from scripts import judge_calibration as calibration
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 
 @pytest.fixture(autouse=True)

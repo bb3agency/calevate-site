@@ -29,10 +29,10 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from whyb_shared.engine import TurnDetection
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import TurnDetection
 
 from apps.api.agents import call_handling, caller_help, give_callers_time
 from apps.api.agents.call_handling import (

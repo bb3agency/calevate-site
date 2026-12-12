@@ -48,14 +48,14 @@ from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import dispatch_campaign_tick
 from apps.workers.optout import tool_signal
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
-from whyb_shared.engine import ExecutionSnapshot
-from whyb_shared.events import TranscriptTurn
 from sqlalchemy import text
 
 # The campaign harness, reused rather than rebuilt: a launch-ready campaign needs a PE
 # registration, a registered number, an approved DLT template and consent provenance,
 # and a second copy of that setup would drift from the gate it is supposed to satisfy.
 from tests.campaigns_test import _quiesce, _ready_campaign
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 
 REPO = Path(__file__).resolve().parent.parent
 

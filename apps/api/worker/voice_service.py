@@ -26,6 +26,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Final, Literal
 from uuid import UUID
 
+from pydantic import SecretStr
+from redis.exceptions import RedisError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
     EARLIER_CALLS_VARIABLE,
@@ -45,10 +49,6 @@ from whyb_shared.voice_session import (
     RefusedSession,
     VoiceSession,
 )
-from pydantic import SecretStr
-from redis.exceptions import RedisError
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.handoff import (

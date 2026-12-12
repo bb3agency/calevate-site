@@ -37,9 +37,9 @@ from decimal import ROUND_FLOOR, Decimal
 from typing import Any, Final, Literal, NamedTuple, cast
 from uuid import UUID
 
-from whyb_shared.engine import LLM_MODELS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import LLM_MODELS
 
 # THE MODULE, not its symbols — the same import `billing/lots.py` makes of this file
 # and for the same reason: the two are mutually dependent by design (a lot is opened in

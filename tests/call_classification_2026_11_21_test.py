@@ -15,6 +15,9 @@ from apps.api.tenancy.setup_nudges import setup_nudges
 from apps.workers import extraction as extraction_module
 from apps.workers.caller_evidence import borrowed_keys, brief_texts, without_borrowed
 from apps.workers.extraction import build_response_schema, extract_call
+from sqlalchemy import text
+from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
+from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from whyb_shared.business_outcomes import BusinessOutcome
 from whyb_shared.extraction import (
     ExtractionField,
@@ -23,9 +26,6 @@ from whyb_shared.extraction import (
     build_extraction_prompt,
     settled_next_step,
 )
-from sqlalchemy import text
-from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
-from tests.pipeline_audit_test import _stub_storage as _stub_storage
 
 SPEC = ExtractionSchemaSpec(
     fields=[

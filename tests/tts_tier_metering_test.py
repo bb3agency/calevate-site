@@ -25,9 +25,9 @@ from apps.api.billing import service as billing
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import _meter
-from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 
 # --- the single rate card (TRD §10.1) ------------------------------------------
 

@@ -12,14 +12,14 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.forwarding import testing
 from apps.workers import pipeline
+from sqlalchemy import text
+from tests.forwarding_fixtures import add_line, give_whyb_number, make_client
 from whyb_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
     FORWARDED_LINE_RULE,
     AgentConfig,
     compose_engine_prompt,
 )
-from sqlalchemy import text
-from tests.forwarding_fixtures import add_line, give_whyb_number, make_client
 
 pytestmark = [pytest.mark.rls]
 

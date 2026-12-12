@@ -37,9 +37,9 @@ from typing import Final
 from uuid import UUID
 
 import httpx
-from whyb_shared.engine import EMBEDDING_MODELS, google_native_base_url
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import EMBEDDING_MODELS, google_native_base_url
 
 from apps.api.agents.llm_models import client_content_data_use_reason
 from apps.api.billing.ai_quota import (

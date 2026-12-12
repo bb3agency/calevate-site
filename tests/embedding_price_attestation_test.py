@@ -53,6 +53,10 @@ from apps.api.ops.model_pricing import (
 )
 from apps.api.ops.pricing_snapshot import uninstall_pricing_readers
 from apps.api.retrieval import embedding as dashboard_embedding
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from tests.model_pricing_test import _purge_table
 from whyb_shared.config import Settings
 from whyb_shared.engine import (
     EMBEDDING_MODELS,
@@ -61,10 +65,6 @@ from whyb_shared.engine import (
     EmbeddingPrice,
     Evidence,
 )
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
-from tests.model_pricing_test import _purge_table
 
 DASHBOARD_ENCODER = "gemini-embedding-2"
 #: A test-only encoder whose identifier carries the one interior slash the route accepts

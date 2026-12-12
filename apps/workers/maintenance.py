@@ -61,6 +61,8 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.calling_window import IST
 from whyb_shared.engine import (
@@ -68,8 +70,6 @@ from whyb_shared.engine import (
     compose_opening_line,
     truthful_answer_directive,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import service as agents_service
 from apps.api.campaigns.service import (

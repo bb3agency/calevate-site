@@ -23,8 +23,8 @@ import apps.workers.pipeline as pipeline_module
 import pytest
 from apps.api.engine.fake import FakeEngine
 from apps.workers.pipeline import reconcile_executions
-from whyb_shared.engine import ExecutionListing
 from pydantic import ValidationError
+from whyb_shared.engine import ExecutionListing
 
 
 class _StubEngine:

@@ -20,10 +20,10 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.workers.handoff import settle_handoff
-from whyb_shared.calling_window import DEFAULT_WINDOW, IST
-from whyb_shared.engine import ExecutionSnapshot, HandoffLeg
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST
+from whyb_shared.engine import ExecutionSnapshot, HandoffLeg
 
 
 async def _fixture() -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, str]:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from apps.workers.agent_test_ai import IMPROVE_INSTRUCTION
 from apps.workers.script_assist import language_problems
+from tests.opening_continues_test import CALL_OPENING, OPENING
 from whyb_shared.call_script import CallScript, ConversationStage, ExampleLine, SpeakingStyle
 from whyb_shared.engine import VOICE_STYLE_GUIDANCE
 from whyb_shared.spoken_guard import (
@@ -17,7 +18,6 @@ from whyb_shared.spoken_guard import (
     generation_guidance,
     has_indic_letters,
 )
-from tests.opening_continues_test import CALL_OPENING, OPENING
 
 NAMES = ("Sri Estates",)
 #: The check runs only for a language that writes English words in its own letters: Hindi

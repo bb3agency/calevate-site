@@ -30,6 +30,8 @@ import re
 from typing import Any, Final
 from uuid import UUID
 
+from pydantic import ValidationError
+from sqlalchemy import text
 from whyb_shared.business_frame import BUSINESS_KIND
 from whyb_shared.business_outcomes import (
     CONDITION_MAX,
@@ -42,8 +44,6 @@ from whyb_shared.business_outcomes import (
     outcome_key,
 )
 from whyb_shared.call_words import LivePattern, say
-from pydantic import ValidationError
-from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.call_outcomes import dump_outcomes

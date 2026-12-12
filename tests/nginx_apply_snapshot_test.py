@@ -20,9 +20,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = (
-    Path(__file__).resolve().parents[1] / "infra" / "privileged" / "sbin" / "whyb-nginx-apply"
-)
+SCRIPT = Path(__file__).resolve().parents[1] / "infra" / "privileged" / "sbin" / "whyb-nginx-apply"
 BASH = shutil.which("bash")
 
 pytestmark = pytest.mark.skipif(BASH is None, reason="needs bash")

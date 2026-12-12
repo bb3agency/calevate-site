@@ -27,9 +27,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.events import CALLER_HEARD_FAILURE
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.events import CALLER_HEARD_FAILURE
 
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7

@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -26,8 +28,6 @@ from whyb_shared.call_script import (
 from whyb_shared.engine import introduces_itself
 from whyb_shared.opening_notices import WovenNotices
 from whyb_shared.spoken_style import style_for
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_builder
 from apps.api.agents.business_fit import business_fit

@@ -24,8 +24,8 @@ from typing import Any, Final
 from uuid import UUID
 
 import httpx
-from whyb_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
+from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota

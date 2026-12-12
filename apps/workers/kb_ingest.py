@@ -52,6 +52,8 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.document_ingest import (
     MAX_SOURCE_BYTES,
@@ -60,8 +62,6 @@ from whyb_shared.document_ingest import (
     ExtractedText,
     OcrUnavailableError,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.core.alerting import alert

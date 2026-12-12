@@ -56,11 +56,11 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from whyb_shared.engine import LLM_MODEL_NAMES, EngineCapabilities, leg_for_model
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import LLM_MODEL_NAMES, EngineCapabilities, leg_for_model
 
 from apps.api.agents.llm_models import ASSISTANT_MODEL_SETTINGS, unofferable_reason
 from apps.api.billing.credit_packs import (

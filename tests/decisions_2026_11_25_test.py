@@ -32,15 +32,6 @@ from apps.api.db.session import tenant_session
 from apps.api.follow_ups.campaign_routes import router as follow_up_router
 from apps.api.inbound.routes import router as inbound_router
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
-from whyb_shared import spoken_lines
-from whyb_shared.call_script import (
-    CallScript,
-    ConversationStage,
-    FaqEntry,
-    ProcedureStep,
-)
-from whyb_shared.config import Settings
-from whyb_shared.engine import AgentConfig
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
@@ -51,6 +42,15 @@ from tests.campaign_improve_test import OWN_OPENING, SECOND_OPENING, _opening_tr
 from tests.hosted_voice_fakes import selected
 from tests.notes_per_job_test import _line
 from tests.publish_fixtures import _agent_with_script, bolna_fake
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import (
+    CallScript,
+    ConversationStage,
+    FaqEntry,
+    ProcedureStep,
+)
+from whyb_shared.config import Settings
+from whyb_shared.engine import AgentConfig
 
 pytestmark = pytest.mark.anyio
 

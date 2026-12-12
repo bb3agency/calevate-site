@@ -13,16 +13,6 @@ from typing import IO, Any, Literal, cast
 import httpx
 import numpy as np
 import pytest
-from whyb_shared import voice_lines
-from whyb_shared.engine import (
-    CLIENT_SCRIPT_CLOSE,
-    CLIENT_SCRIPT_OPEN,
-    PLATFORM_RULES_TAIL_HEADER,
-    START_OF_CALL_HEADER,
-    quoted_client_words,
-)
-from whyb_shared.languages import offered_language_tags, staged_language_tags
-from whyb_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
 from voice_worker import api_client, logs, providers
@@ -34,6 +24,16 @@ from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.manners import HAND_OVER_S, Conductor
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder, start_recording
+from whyb_shared import voice_lines
+from whyb_shared.engine import (
+    CLIENT_SCRIPT_CLOSE,
+    CLIENT_SCRIPT_OPEN,
+    PLATFORM_RULES_TAIL_HEADER,
+    START_OF_CALL_HEADER,
+    quoted_client_words,
+)
+from whyb_shared.languages import offered_language_tags, staged_language_tags
+from whyb_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 
 from voice_worker_tests.conftest import session_for, worker_settings
 from voice_worker_tests.fake_carrier import claim_query

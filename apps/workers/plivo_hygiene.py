@@ -42,8 +42,8 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError

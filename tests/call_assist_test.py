@@ -73,8 +73,6 @@ from apps.workers.extraction import (
     SarvamExtractor,
 )
 from apps.workers.redaction import redact
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, LLM_MODELS
-from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -83,6 +81,8 @@ from tests.api_security_test import _make_tenant
 # which is the artefact test 1 needs, and a second copy here would drift from the response
 # shape the client parses. Same reason `route_shape_test` imports `view_as_headers`.
 from tests.azure_extraction_test import API_KEY, DEPLOYMENT, RESOURCE, FakeAzure
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, LLM_MODELS
+from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 
 #: A Telugu turn with a real-shaped Indian mobile in it — the exact pair hard rule 6
 #: names. `redact()` keeps the last two digits, so the redacted copy is recognisably the

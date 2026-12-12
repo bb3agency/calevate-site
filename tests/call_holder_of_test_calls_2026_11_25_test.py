@@ -17,7 +17,6 @@ from apps.api.crm.step_progress import holder_script
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.main import app
-from whyb_shared.call_script import CallScript, ConversationStage
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
@@ -30,6 +29,7 @@ from tests.healer_call_mistake_fix_2026_11_12_test import (
     _settings,  # noqa: F401  (autouse: the healer on, its playbooks live)
     _step,
 )
+from whyb_shared.call_script import CallScript, ConversationStage
 
 pytestmark = [pytest.mark.rls]
 

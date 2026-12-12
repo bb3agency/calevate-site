@@ -19,12 +19,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session, tenant_session
 from apps.workers import step_outcomes as worker
 from apps.workers.script_assist import UnusableAnswerError
-from whyb_shared.call_script import (
-    SCRIPT_SCHEMA_VERSION,
-    CallScript,
-    ConversationStage,
-    StepOutcome,
-)
 from sqlalchemy import text
 from tests.dispatch_budget_test import _tenant
 from tests.step_outcomes_test import (
@@ -37,6 +31,12 @@ from tests.step_outcomes_test import (
     _state,
     _stub_model,
     pip_on,  # noqa: F401  (a fixture)
+)
+from whyb_shared.call_script import (
+    SCRIPT_SCHEMA_VERSION,
+    CallScript,
+    ConversationStage,
+    StepOutcome,
 )
 
 pytestmark = pytest.mark.anyio

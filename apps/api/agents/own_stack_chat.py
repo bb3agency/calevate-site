@@ -20,10 +20,10 @@ from typing import Any, Final, cast
 from uuid import UUID, uuid4
 
 import httpx
+from sqlalchemy import text
 from whyb_shared.call_script import substitute_variables
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import EngineAgentRef, VoiceEngine, google_openai_compat_base_url
-from sqlalchemy import text
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

@@ -30,9 +30,9 @@ from apps.api.crm import service as crm
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers.extraction import OfflineExtractor
 from apps.workers.redaction import redact
-from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.api_security_test import _client, _make_tenant
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 
 # A number shaped exactly like the one a Telugu caller reads out at the end of a call:
 # 10 digits, leading 9. `redact()` keeps the last two so staff can still recognise it.

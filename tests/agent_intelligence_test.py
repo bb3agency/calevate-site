@@ -15,6 +15,8 @@ from apps.api.agents import lifecycle, test_conversations
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine.hosted_platform import hosted_agent_limits
+from sqlalchemy import text
+from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.call_script import (
     BUILTIN_END_CALL_RULE,
     BUSINESS_HEADER,
@@ -61,8 +63,6 @@ from whyb_shared.spoken_style import (
     register_guidance,
     style_for,
 )
-from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
 
 V2 = CallScript(
     schema_version=2,

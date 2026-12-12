@@ -40,6 +40,9 @@ from typing import Any, Final, Literal, NoReturn, cast
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import Numeric, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
 from whyb_shared.call_script import CallScript, compile_call_script
@@ -75,9 +78,6 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.lead_fields import with_core
 from whyb_shared.opening_notices import NONE_SAID, SaidNotices
-from sqlalchemy import Numeric, text
-from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import assignment, call_mistakes
 from apps.api.agents import call_outcomes as agent_outcomes

@@ -28,9 +28,9 @@ from apps.api.crm.attention import attention_queue
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ingest.service import _record_dial_consent_granted
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.outbound_consent_policy_test import _fresh_phone, _tenant
+from whyb_shared.call_script import CallScript
 
 #: 11:00 IST, inside the calling window, so the hours rule can never be what refuses.
 _PINNED_IST = datetime(2026, 8, 11, 11, 0, tzinfo=UTC)

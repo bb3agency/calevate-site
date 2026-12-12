@@ -37,10 +37,10 @@ from apps.api.ops import trial_number
 from apps.workers import carrier_accounts as carrier_jobs
 from apps.workers.fleet_walk import resumed_walk
 from arq import Retry
-from whyb_shared.engine import NumberSpec
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.plivo_subaccount_fakes import MAIN_AUTH, PlivoReseller
+from whyb_shared.engine import NumberSpec
 
 pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
 

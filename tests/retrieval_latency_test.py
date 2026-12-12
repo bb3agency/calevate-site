@@ -57,9 +57,9 @@ from apps.api.kb import service as kb_service
 from apps.api.retrieval import cache
 from apps.api.retrieval.compiled_facts import CompiledFactsRetriever
 from apps.api.retrieval.service import look_up
-from whyb_shared.retrieval import RetrievalRequest
 from tests import ack_harness
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.retrieval import RetrievalRequest
 
 #: TRD §6.2's in-call retrieval budget, restated rather than imported (there is nothing to
 #: import — it lives in prose in CLAUDE.md and TRD §6.2). Printed beside the numbers so a

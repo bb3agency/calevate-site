@@ -33,6 +33,8 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     CallScript,
     CollectField,
@@ -50,8 +52,6 @@ from whyb_shared.engine import (
 from whyb_shared.extraction import ExtractionField, whole_call_detail
 from whyb_shared.lead_fields import CORE_KEYS, core_fields
 from whyb_shared.opening_notices import OpeningNotices
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import caller_help, prompt_size
 from apps.api.agents.field_suggestions import queue_agent as queue_lead_suggestions

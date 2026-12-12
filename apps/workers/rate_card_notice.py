@@ -57,9 +57,9 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
-from sqlalchemy import text
 
 from apps.api.billing.credit_packs import PACK_CATALOGUE
 from apps.api.billing.display import display_inr

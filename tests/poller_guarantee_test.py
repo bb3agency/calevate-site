@@ -45,9 +45,9 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.workers import pipeline
-from whyb_shared.engine import ExecutionListing, ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import ExecutionListing, ExecutionSnapshot
 
 RUN = uuid.uuid4().hex[:12]
 

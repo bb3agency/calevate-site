@@ -14,8 +14,6 @@ from apps.api.db.session import tenant_session
 from apps.api.team_alerts import service as team_alerts
 from apps.workers import extraction_reread, handoff, pipeline
 from apps.workers import team_alerts as team_worker
-from whyb_shared.engine import HandoffLeg
-from whyb_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from tests.extraction_reread_test import _failed_call, _payload
 from tests.handoff_settlement_test import _fixture as _handoff_fixture
@@ -23,6 +21,8 @@ from tests.handoff_settlement_test import _snapshot as _handoff_snapshot
 from tests.lead_columns_test import _tenant
 from tests.pipeline_audit_test import _completed_call, _run_pipeline, _stub_storage
 from tests.team_alerts_test import _call, _mail, _verified_contact
+from whyb_shared.engine import HandoffLeg
+from whyb_shared.extraction import ExtractionOutput
 
 # The recording copy is an environment concern; the stub is `pipeline_audit_test`'s.
 _stub_storage = _stub_storage

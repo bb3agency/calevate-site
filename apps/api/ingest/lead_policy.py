@@ -30,9 +30,9 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.calling_window import DEFAULT_WINDOW, IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST
 
 from apps.api.callbacks.service import book as book_callback
 from apps.api.core.errors import ProblemError

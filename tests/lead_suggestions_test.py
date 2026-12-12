@@ -51,13 +51,6 @@ from apps.workers.extraction import (
 )
 from apps.workers.pipeline import ingest_engine_event
 from apps.workers.settings import WorkerSettings
-from whyb_shared.extraction import (
-    ExtractionField,
-    ExtractionSchemaSpec,
-    build_extraction_prompt,
-    clean_unlisted,
-)
-from whyb_shared.lead_fields import OUTPUT_KEYS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.admin_account_management_test import _operator
@@ -66,6 +59,13 @@ from tests.conftest import turn_pip_on_for_tests
 from tests.pipeline_audit_test import _run_pipeline, _scalar
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.extraction import (
+    ExtractionField,
+    ExtractionSchemaSpec,
+    build_extraction_prompt,
+    clean_unlisted,
+)
+from whyb_shared.lead_fields import OUTPUT_KEYS
 
 BHK = ExtractionField(
     key="bhk_size",

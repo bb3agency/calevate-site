@@ -14,9 +14,9 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.engine import VoiceEngine
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import VoiceEngine
 
 from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS
 from apps.api.db.session import tenant_session

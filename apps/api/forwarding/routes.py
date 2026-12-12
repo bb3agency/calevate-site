@@ -28,7 +28,6 @@ from apps.api.forwarding import codes, save_number, service, testing
 from apps.api.forwarding.models import MAX_LINES
 from apps.api.forwarding.schemas import (
     AdminForwardingOut,
-    WhybNumberOut,
     CarrierGuideOut,
     CodeOut,
     CodeSetOut,
@@ -40,6 +39,7 @@ from apps.api.forwarding.schemas import (
     LineOut,
     SaveNumberIn,
     SaveNumberOut,
+    WhybNumberOut,
 )
 
 router = APIRouter(prefix="/v1/forwarding", tags=["forwarding"])
@@ -110,9 +110,7 @@ async def get_forwarding(session: Session, principal: Reader) -> ForwardingOut:
     numbers = await service.whyb_numbers(session)
     return ForwardingOut(
         lines=[_line_out(line) for line in lines],
-        whyb_numbers=[
-            WhybNumberOut(id=n.id, e164=n.e164, answering=n.answering) for n in numbers
-        ],
+        whyb_numbers=[WhybNumberOut(id=n.id, e164=n.e164, answering=n.answering) for n in numbers],
         testing_available=testing.forwarding_calls_ready(),
         concurrency_testable=get_settings().forwarding_test_second_number is not None,
         max_lines=MAX_LINES,

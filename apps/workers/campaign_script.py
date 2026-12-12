@@ -31,13 +31,13 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     MAX_SCRIPT_STAGES,
     CallScript,
     StepExamples,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_proposals
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize

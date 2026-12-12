@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from typing import Literal, Protocol, runtime_checkable
 
-from whyb_shared.engine import ByokVoiceTuning
 from pydantic import BaseModel, ConfigDict, Field
+from whyb_shared.engine import ByokVoiceTuning
 
 HostedVoiceSource = Literal["engine", "byok"]
 

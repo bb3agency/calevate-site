@@ -31,9 +31,9 @@ import pytest
 from apps.api.compliance import dnc_recall as api_dnc_recall
 from apps.api.db.session import tenant_session
 from apps.workers import dnc_recall
-from whyb_shared.engine import RecallOutcome
 from sqlalchemy import text
 from tests.dial_recall_test import _TENANTS, _quiet_platform, _tenant_with_dials
+from whyb_shared.engine import RecallOutcome
 
 # Re-exported so pytest applies the halt file's autouse fixture here too: it settles the
 # `queued` rows these cases create, which otherwise spend a line out of the outbound pool

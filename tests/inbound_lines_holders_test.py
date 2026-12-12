@@ -26,10 +26,10 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live, route_numbers
 from apps.api.reliability import engine_actions
-from whyb_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _number
 from tests.inbound_lines_test import _attach, _line, _live_agent
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 
 pytestmark = pytest.mark.rls
 

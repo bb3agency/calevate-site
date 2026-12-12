@@ -39,12 +39,12 @@ from apps.api.db.session import untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.reliability.service import body_hash, claim_inbox_event
 from apps.workers import pipeline
-from whyb_shared.engine import ExecutionSnapshot
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from sqlalchemy import text
 from tests.platform_support import requires_posix_signals
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 RUN = uuid.uuid4().hex[:12]
 HOOK = "/hooks/v1/engine/fake"

@@ -38,9 +38,9 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 
 from apps.api.agents import mistake_fixes, script_heal
 from apps.api.agents.call_mistakes import WINDOW_DAYS

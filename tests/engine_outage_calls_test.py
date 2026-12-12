@@ -31,9 +31,9 @@ from apps.workers.set_aside import set_aside_ids
 from apps.workers.settings import WorkerSettings
 from arq import Retry
 from arq.worker import Function
-from whyb_shared.engine import ExecutionListing, ExecutionSnapshot
 from sqlalchemy import text
 from tests.call_fixtures import routed_tenant as _routed_tenant
+from whyb_shared.engine import ExecutionListing, ExecutionSnapshot
 
 RUN = uuid.uuid4().hex[:10]
 

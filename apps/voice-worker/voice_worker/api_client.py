@@ -18,6 +18,7 @@ from typing import Any, Final, Literal
 from urllib.parse import quote
 
 import httpx
+from loguru import logger
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.voice_session import (
     SESSIONS_PATH,
@@ -28,7 +29,6 @@ from whyb_shared.voice_session import (
     SessionTool,
     VoiceSession,
 )
-from loguru import logger
 
 from voice_worker.settings import WorkerSettings
 

@@ -23,9 +23,9 @@ from apps.api.reliability import warm_hand_over as warm
 from apps.api.reliability.call_claims import CARRIER_PATH, read_claim
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import warm_hand_over as worker
-from whyb_shared import spoken_lines
 from main import app as voice_app
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_holds_the_test_token, sign_as_plivo
+from whyb_shared import spoken_lines
 
 OURS, STAFF = "+918040000001", "+919876500099"
 

@@ -20,9 +20,6 @@ from apps.api.db.session import tenant_session
 from apps.api.ingest.lead_policy import LeadCallPlan, business_holidays, save_plan
 from apps.api.tenancy import call_lines
 from apps.api.tenancy.call_lines_routes import router as call_lines_router
-from whyb_shared.call_script import CallScript, ScriptStep
-from whyb_shared.calling_window import IST
-from whyb_shared.opening_notices import OpeningNotices
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -30,6 +27,9 @@ from tests.call_lines_test import _on_trial
 from tests.campaign_controls_test import Account, _account, _campaign
 from tests.campaign_controls_test import _client as campaigns_client
 from tests.credit_lots_helpers import add_lot
+from whyb_shared.call_script import CallScript, ScriptStep
+from whyb_shared.calling_window import IST
+from whyb_shared.opening_notices import OpeningNotices
 
 pytestmark = [pytest.mark.rls]
 

@@ -45,14 +45,14 @@ from apps.api.ops.config_routes import (
     set_config,
 )
 from apps.api.ops.config_service import WriteResult
-from whyb_shared.config import Settings
-from whyb_shared.model_lifecycle import ATTESTATION_PATH
 from fastapi import BackgroundTasks, Response
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from starlette.requests import Request
 from tests.admin_security_test import _make_admin
 from tests.conftest import purge_platform_list_rates
+from whyb_shared.config import Settings
+from whyb_shared.model_lifecycle import ATTESTATION_PATH
 
 KEY = "self_serve_inr_per_min"
 PATH = f"/v1/ops/config/{KEY}"

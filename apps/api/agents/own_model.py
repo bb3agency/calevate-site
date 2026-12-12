@@ -14,9 +14,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import VoiceEngine
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.llm_models import own_model_offerable_models, unofferable_reason
 from apps.api.core.errors import ProblemError

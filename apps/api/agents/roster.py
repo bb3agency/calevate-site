@@ -36,6 +36,8 @@ from __future__ import annotations
 from typing import Any, cast
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import opening_line_of, outbound_opening_of, said_notices_of
 from whyb_shared.engine import (
     DisclosurePosture,
@@ -47,8 +49,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import business_only
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.languages import Language, published_extra_languages
 from apps.api.agents.llm_models import resolve_call_model

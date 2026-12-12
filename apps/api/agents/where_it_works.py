@@ -11,10 +11,10 @@ from contextlib import AbstractContextManager
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.config import EngineName
-from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import EngineName
+from whyb_shared.engine_scope import engine_of_handle
 
 from apps.api.core.settings import get_settings
 from apps.api.engine import in_reach, on_engine

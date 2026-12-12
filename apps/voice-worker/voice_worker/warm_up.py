@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import gc
 
-from whyb_shared import voice_lines
 from google.genai.types import GenerateContentConfig, GenerateContentResponse
 from loguru import logger
+from whyb_shared import voice_lines
 
 from voice_worker.ambience import office
 from voice_worker.guard import said_aloud

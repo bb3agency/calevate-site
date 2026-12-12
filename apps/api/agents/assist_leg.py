@@ -27,9 +27,9 @@ which call they opened, with no sentence anywhere explaining why.
 
 from __future__ import annotations
 
-from whyb_shared.engine import leg_for_model
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import leg_for_model
 
 from apps.api.agents.llm_models import (
     NO_DATA_USE_ATTESTATION_REASON,

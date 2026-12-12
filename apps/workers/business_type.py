@@ -34,9 +34,9 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
 from whyb_shared import verticals
 from whyb_shared.business_frame import BUSINESS_KIND
-from sqlalchemy import text
 
 from apps.api.admin.business_type import record_suggestion
 from apps.api.agents.assist_leg import account_assist_leg

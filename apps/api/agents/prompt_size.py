@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import STYLE_HEADER
 from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
@@ -30,7 +31,6 @@ from whyb_shared.engine import (
     engine_prompt_layers,
     fenced_script,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.own_model_prompt import GEMINI_CHARS_PER_TOKEN
 from apps.api.engine.hosted_platform import runs_our_call_rules

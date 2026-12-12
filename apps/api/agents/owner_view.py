@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Final, Literal
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
@@ -25,7 +26,6 @@ from whyb_shared.engine import (
     fenced_script,
     truthful_answer_directive,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

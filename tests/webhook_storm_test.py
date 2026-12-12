@@ -344,9 +344,7 @@ async def _queued_jobs(delivery: Delivery) -> list[str]:
 
 
 async def _fast_path_keys(delivery: Delivery) -> list[str]:
-    return [
-        key async for key in get_redis().scan_iter(f"whyb:wh:fake:{delivery.execution_id}:*")
-    ]
+    return [key async for key in get_redis().scan_iter(f"whyb:wh:fake:{delivery.execution_id}:*")]
 
 
 def _assert_no_abandonment(responses: list[Response], *, width: int) -> None:

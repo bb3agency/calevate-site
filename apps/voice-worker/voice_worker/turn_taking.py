@@ -16,8 +16,6 @@ from collections.abc import Awaitable, Callable, Iterable, Sequence
 from difflib import SequenceMatcher
 from typing import Final
 
-from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
-from whyb_shared.voice_session import TurnTaking
 from loguru import logger
 from pipecat.frames.frames import (
     EagerTranscriptionFrame,
@@ -28,6 +26,8 @@ from pipecat.frames.frames import (
     TranscriptionFrame,
 )
 from pipecat.turns.user_stop import BaseUserTurnStopStrategy, NormalizedMatch
+from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
+from whyb_shared.voice_session import TurnTaking
 
 _MOBILE_DIGITS: Final = 10
 #: Digits at the end of a sentence that are a mobile number in the making, when the agent has just

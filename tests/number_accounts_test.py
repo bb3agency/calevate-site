@@ -22,7 +22,6 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.hosted_platform import settings_not_followed
 from apps.api.main import app
-from whyb_shared.engine import AvailableNumber, ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +29,7 @@ from tests.conftest import create_org_with_receptionist
 from tests.engine_switch_test import Account, NamedEngine, _select
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
+from whyb_shared.engine import AvailableNumber, ProvisionedNumber
 
 pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
 

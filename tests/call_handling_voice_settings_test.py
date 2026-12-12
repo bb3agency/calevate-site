@@ -23,10 +23,10 @@ from apps.api.agents.call_handling_routes import _audit_summary
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
-from whyb_shared.spoken_style import thinking_lines
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
+from whyb_shared.spoken_style import thinking_lines
 
 # --- resolution ----------------------------------------------------------------------
 

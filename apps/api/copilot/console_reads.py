@@ -40,9 +40,9 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.lead_fields import core_fields
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.lead_fields import core_fields
 
 from apps.api.agents import roster, voice_tuning
 from apps.api.billing.display import display_decimal, display_inr

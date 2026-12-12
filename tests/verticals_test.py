@@ -22,10 +22,10 @@ from apps.api.tenancy.signup_routes import (
     BusinessTypeOptionOut,
 )
 from apps.workers import business_type as suggest
-from whyb_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from pydantic import TypeAdapter, ValidationError
 from scripts.check_public_routes import UNAUTHENTICATED_ROUTES
+from whyb_shared import verticals
 
 ROOT = Path(__file__).resolve().parent.parent
 

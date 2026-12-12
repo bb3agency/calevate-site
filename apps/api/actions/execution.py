@@ -41,10 +41,10 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 import httpx
-from whyb_shared.calling_window import IST
-from whyb_shared.spoken_style import SpokenDates, spoken_dates
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
+from whyb_shared.spoken_style import SpokenDates, spoken_dates
 
 from apps.api.actions import calendar as gcal
 from apps.api.actions import crm, oauth

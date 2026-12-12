@@ -27,7 +27,6 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import lines_busy_error
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import TenantWork
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 
 # The launched-campaign fixture and the module teardown that cancels what it started.
@@ -37,6 +36,7 @@ from tests.campaign_dispatch_audit_test import (
     _settle_what_this_module_started,  # noqa: F401
     _tick_one_campaign,
 )
+from whyb_shared.engine import CallContext
 
 
 def _ist(hour: int, minute: int) -> datetime:

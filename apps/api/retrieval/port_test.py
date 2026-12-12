@@ -11,12 +11,12 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.retrieval import (
     RetrievalCapabilities,
     RetrievalProvider,
     RetrievalRequest,
 )
-from pydantic import ValidationError
 
 from apps.api.retrieval.capabilities import (
     RETRIEVAL_CAPABILITY_ABSENT,

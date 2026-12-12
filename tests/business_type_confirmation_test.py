@@ -31,11 +31,11 @@ from apps.api.main import app
 from apps.api.tenancy.signup_routes import SignupIn
 from apps.workers import business_type as worker
 from apps.workers.script_assist import JsonAnswer
-from whyb_shared.verticals import templates as vertical_templates
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.verticals import templates as vertical_templates
 
 CLINIC_KEYS = [f["key"] for f in vertical_templates()["clinic"]]
 RETAIL_KEYS = [f["key"] for f in vertical_templates()["retail"]]

@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 from apps.api.agents.call_handling import CallSettings
 from apps.api.agents.service import _call_settings_fields, filler_lines_for
+from tests.agent_config_fixtures import _cfg
 from whyb_shared.call_script import (
     DONE_WHEN_LEAD,
     PROCEDURE_LEAD,
@@ -30,7 +31,6 @@ from whyb_shared.spoken_style import (
     style_for,
     thinking_lines,
 )
-from tests.agent_config_fixtures import _cfg
 
 # --- the step-by-step list -------------------------------------------------------------------
 

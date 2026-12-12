@@ -41,10 +41,10 @@ from apps.api.billing.service import margin_for_tenant, usage_summary
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers.pipeline import _meter
-from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 from scripts import correct_cost_unit
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 
 #: 120 seconds of telephony at ₹0.0125/s = ₹1.50, plus a ₹0.30 platform leg. Under the
 #: divisor bug these are one hundredth of what the vendor charged.

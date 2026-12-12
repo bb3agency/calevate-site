@@ -61,9 +61,7 @@ def _hermetic_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
 def test_it_refuses_outside_a_local_environment(_hermetic_env: dict[str, str]) -> None:
     _hermetic_env["APP_ENV"] = "prod"
-    _hermetic_env["ALEMBIC_DATABASE_URL"] = (
-        "postgresql+psycopg://whyb:whyb@localhost:5433/anything"
-    )
+    _hermetic_env["ALEMBIC_DATABASE_URL"] = "postgresql+psycopg://whyb:whyb@localhost:5433/anything"
     with pytest.raises(SystemExit) as refused:
         reset_schema()
     assert "APP_ENV" in str(refused.value)

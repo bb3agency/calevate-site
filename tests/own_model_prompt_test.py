@@ -25,9 +25,9 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
-from whyb_shared.engine import compose_engine_prompt
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared.engine import compose_engine_prompt
 
 MODEL = "gemini-2.5-flash-lite"
 NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)

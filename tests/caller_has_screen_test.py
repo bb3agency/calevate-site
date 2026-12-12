@@ -21,6 +21,13 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.workers.agent_test_ai import SCREEN_BRIEF_LINE, brief_text
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from tests.agent_config_fixtures import _cfg as engine_cfg
+from tests.agent_test_loop_test import BRIEF
+from tests.api_security_test import _make_tenant
+from tests.conftest import create_org_with_receptionist
+from tests.publish_fixtures import bolna_fake
 from whyb_shared import spoken_lines
 from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
@@ -32,13 +39,6 @@ from whyb_shared.engine import (
     engine_prompt_layers,
     screen_steps_bullet,
 )
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from tests.agent_config_fixtures import _cfg as engine_cfg
-from tests.agent_test_loop_test import BRIEF
-from tests.api_security_test import _make_tenant
-from tests.conftest import create_org_with_receptionist
-from tests.publish_fixtures import bolna_fake
 
 
 def _cfg(language: str = "te-IN", **kw: object) -> AgentConfig:

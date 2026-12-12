@@ -53,8 +53,6 @@ from apps.api.ops.secret_service import (
 )
 from apps.workers import chat
 from apps.workers.extraction import AZURE_PROVIDER, GOOGLE_PROVIDER
-from whyb_shared.config import Settings
-from whyb_shared.engine import LLM_MODELS
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -68,6 +66,8 @@ from tests.platform_secrets_test import (
     _client,
     _request,
 )
+from whyb_shared.config import Settings
+from whyb_shared.engine import LLM_MODELS
 
 GOOGLE_KEY = PROVIDER_CREDENTIAL["google"]
 GOOGLE_MODEL = "gemini-2.5-flash-lite"

@@ -50,11 +50,11 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import JsonFormatter
 from apps.api.db.session import untenanted_session
 from apps.api.main import app as api_app
-from whyb_shared.config import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from main import app as voice_app
 from sqlalchemy import text
+from whyb_shared.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

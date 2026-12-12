@@ -23,8 +23,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy import text
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.copilot import routines
 from apps.api.core.alerting import alert

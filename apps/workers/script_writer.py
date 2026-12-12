@@ -42,6 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCENARIO_QA,
@@ -71,7 +72,6 @@ from whyb_shared.spoken_guard import (
     own_script_problem,
     said_as_read,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_checks, script_proposals
 from apps.api.agents.business_fit_rails import with_sensitive_rails, with_sensitive_steps

@@ -27,9 +27,9 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.compliance import dnc
 from apps.api.core.alerting import alert

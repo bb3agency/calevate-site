@@ -38,11 +38,11 @@ from apps.workers import mistake_fix, script_writer, step_writer
 from apps.workers import script_heal as heal_job
 from apps.workers.extraction import AssistCapability
 from apps.workers.script_assist import JsonAnswer
-from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from tests.a2p_declaration_test import _org_headers
 from tests.conftest import _owner_of, create_org_with_receptionist, turn_pip_on_for_tests
+from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 
 pytestmark = [pytest.mark.rls]
 

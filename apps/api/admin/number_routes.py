@@ -32,6 +32,10 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
+from fastapi import APIRouter, Depends, Header, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import (
     ENGINE_NUMBER_PROVIDER,
     RecordableNumberProvider,
@@ -39,10 +43,6 @@ from whyb_shared.carrier import (
 )
 from whyb_shared.config import EngineName
 from whyb_shared.engine import VoiceEngine
-from fastapi import APIRouter, Depends, Header, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin import service
 from apps.api.agents import service as agents_service

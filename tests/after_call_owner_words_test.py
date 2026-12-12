@@ -21,8 +21,8 @@ from apps.api.crm.service import _moments_out, _project_event
 from apps.api.crm.step_progress import StepProgress, StepReading, side_steps, with_sides
 from apps.workers import step_truth
 from apps.workers.step_progress import step_names
-from whyb_shared.extraction import MOMENT_KINDS
 from tests.post_call_truth_w3_test import _script
+from whyb_shared.extraction import MOMENT_KINDS
 
 CASES = json.loads(
     (Path(__file__).parent / "fixtures" / "after_call_owner_words.json").read_text(encoding="utf-8")

@@ -25,12 +25,12 @@ from apps.api.main import app
 from apps.api.ops import config_routes
 from apps.api.ops.engine_minute_routes import cost_confirmation
 from apps.workers import number_rental
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.model_pricing_test import _purge_table
 from tests.spend_attribution_test import _tenant
+from whyb_shared.config import Settings
 
 #: Every row this suite attests carries this note, so the cleanup removes only those.
 _NOTE = "cost-attestations-test fixture"

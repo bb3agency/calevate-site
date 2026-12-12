@@ -14,6 +14,7 @@ from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.settings import get_settings
 from apps.api.tenancy.business_copy import STARTER_WORD_KEYS, StarterWords
 from apps.api.tenancy.caller_words import CallerWords
+from tests.call_optout_test import _Turn
 from whyb_shared import spoken_lines, spoken_style
 from whyb_shared.call_script import ScriptPolicies
 from whyb_shared.engine import (
@@ -23,7 +24,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
 from whyb_shared.lead_fields import CORE_LEAD_FIELDS, with_core
-from tests.call_optout_test import _Turn
 
 # --- F-5: words written joined, as native speakers write them -----------------------------
 

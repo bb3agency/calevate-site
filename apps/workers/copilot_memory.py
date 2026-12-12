@@ -55,9 +55,9 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
-from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.billing.ai_quota import (
     new_assist_ref,

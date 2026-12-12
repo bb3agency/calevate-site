@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import Any
 
 from apps.workers import pipeline
-from whyb_shared.extraction import ExtractionOutput
 from tests.pipeline_audit_test import (
     _completed_call,
     _outbox_rows,
@@ -22,6 +21,7 @@ from tests.pipeline_audit_test import (
     _stub_storage,
     _subscribe_crm_endpoint,
 )
+from whyb_shared.extraction import ExtractionOutput
 
 # The recording copy is an environment concern; the stub is `pipeline_audit_test`'s.
 _stub_storage = _stub_storage

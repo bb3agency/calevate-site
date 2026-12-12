@@ -35,11 +35,11 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from whyb_shared.engine import LlmTier
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import LlmTier
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.llm_models import (

@@ -48,6 +48,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict, Field
 from whyb_shared.retrieval import (
     Passage,
     RetrievalProvider,
@@ -55,7 +56,6 @@ from whyb_shared.retrieval import (
     RetrievalResult,
     RetrievalTier,
 )
-from pydantic import BaseModel, ConfigDict, Field
 
 #: The key an UNKEYABLE passage gets, with its position appended. A prefix rather than
 #: `None` so the two halves of a comparison stay plain sets of strings — and a prefix that

@@ -24,6 +24,15 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from pydantic import (
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from whyb_shared.business_outcomes import LeadMove
 from whyb_shared.events import (
     CallInsights,
@@ -35,15 +44,6 @@ from whyb_shared.events import (
     ObjectionKind,
 )
 from whyb_shared.extraction import GoalVerdict, NextStepBy, OutcomeTag
-from pydantic import (
-    ConfigDict,
-    Field,
-    PrivateAttr,
-    StringConstraints,
-    ValidationError,
-    field_validator,
-    model_validator,
-)
 
 from apps.api.agents.trial_panel import TrialPanelOut
 from apps.api.core.schemas import Strict

@@ -21,14 +21,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import spoken_lines, voice_lines
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.languages import Language, built_languages
 from whyb_shared.spoken_lines import AgentLineKey
 from whyb_shared.voice_lines import ENGLISH, LineKey, LineSource
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.languages import client_language_tags
 from apps.api.agents.live_apply import queue_live_apply

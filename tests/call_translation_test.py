@@ -36,7 +36,6 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import call_language, call_translation, chat
 from apps.workers.call_language import LanguagePass
-from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from sqlalchemy import text
 from tests.lead_dial_routes_test import (
     _client,
@@ -45,6 +44,7 @@ from tests.lead_dial_routes_test import (
     _lead,
     _staff_of,
 )
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
 
 PHONE_SAID = "9876543210"
 TELUGU_LINE = f"నా నంబర్ {PHONE_SAID} అండి"

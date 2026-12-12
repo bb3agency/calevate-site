@@ -30,10 +30,10 @@ from apps.api.retrieval.tiered import KnowledgeRetriever
 from apps.workers import gemini_native
 from apps.workers.chat import ChatLeg, TokenUsage
 from apps.workers.gemini_native import EmbeddingOutcome
-from whyb_shared.retrieval import RetrievalRequest
 from sqlalchemy import text
 from tests.conftest import turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.retrieval import RetrievalRequest
 
 _LEG = ChatLeg(
     url="https://example.invalid/embeddings", api_key="k", wire_model="d", dialect="openai"

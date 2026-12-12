@@ -30,9 +30,9 @@ from apps.api.db.session import tenant_session
 from apps.workers import agent_test_ai, chat
 from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import UnusableAnswerError, ask_json
-from whyb_shared.call_script import CallScript, ConversationStage
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from whyb_shared.call_script import CallScript, ConversationStage
 
 STEP = (
     "Thank the lead for the enquiry. Ask which area and what size home they want. Never quote "

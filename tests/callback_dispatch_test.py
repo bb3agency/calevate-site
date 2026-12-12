@@ -40,7 +40,6 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers.callbacks import UNCONFIRMED_REASON, dispatch_due_callbacks
-from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import (
     _owner_of,
@@ -49,6 +48,7 @@ from tests.conftest import (
     create_org_with_receptionist,
     fund_wallet,
 )
+from whyb_shared.engine import CallContext
 
 pytestmark = pytest.mark.anyio
 

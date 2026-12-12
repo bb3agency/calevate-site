@@ -9,7 +9,6 @@ import time
 from typing import Any
 
 import pytest
-from whyb_shared.voice_session import LoopTuning, VoiceSession
 from loguru import logger
 from pipecat.frames.frames import ErrorFrame
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -23,6 +22,7 @@ from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.lines import stand_in_voice
 from voice_worker.manners import Conductor
 from voice_worker.providers import CartesiaVoice, build_voice, stand_in_behind
+from whyb_shared.voice_session import LoopTuning, VoiceSession
 
 from voice_worker_tests.conftest import (
     OPENING,

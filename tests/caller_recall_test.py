@@ -19,6 +19,8 @@ from apps.api.engine.own_stack import call_variables
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import call_prompt
 from apps.api.worker.engine_lookups import _bolna_body, lookup_answer
+from sqlalchemy import text
+from tests.remembered_callers_test import _call, _phone, _tenant
 from whyb_shared.engine import (
     EARLIER_CALLS_LINE,
     EARLIER_CALLS_VARIABLE,
@@ -28,8 +30,6 @@ from whyb_shared.engine import (
     CallContext,
     compose_engine_prompt,
 )
-from sqlalchemy import text
-from tests.remembered_callers_test import _call, _phone, _tenant
 
 pytestmark = pytest.mark.rls
 

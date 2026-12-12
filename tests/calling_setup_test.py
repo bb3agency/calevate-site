@@ -29,10 +29,10 @@ from apps.api.ingest.lead_policy import DEFAULT_PLAN, LeadCallPlan, when_to_call
 from apps.api.main import app as api_app
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.api.worker import engine_lookups as lookup_route
-from whyb_shared.engine_scope import vendor_id
 from sqlalchemy import text
 from tests.conftest import ACCEPT_CALLER_MEMORY_STATEMENT
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine_scope import vendor_id
 
 pytestmark = [pytest.mark.rls]
 

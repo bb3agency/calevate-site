@@ -12,9 +12,9 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.models import WHATSAPP_MESSAGE_UNIT_TYPE
 from apps.api.campaigns.engine_numbers import live_tenants

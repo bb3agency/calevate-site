@@ -36,11 +36,11 @@ from dataclasses import replace
 from typing import Any, Final, cast
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 from whyb_shared.engine import VoiceEngine
 from whyb_shared.languages import find_language
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_proposals, test_fixes, trial_results
 from apps.api.agents.assist_leg import account_assist_leg

@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 from uuid import UUID
 
-from whyb_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

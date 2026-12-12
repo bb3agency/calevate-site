@@ -36,10 +36,10 @@ from apps.api.compliance.processor_erasure import (
     record_request_sent,
 )
 from apps.api.db.session import tenant_session
-from whyb_shared.engine import PIPECAT_REF_PREFIX
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.engine import PIPECAT_REF_PREFIX
 
 # Only the DB-backed tests are async; the register and hard-rule-6 guards are pure, so
 # the mark is applied per-test rather than to the module (a module-wide asyncio mark on a

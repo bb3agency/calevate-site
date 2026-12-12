@@ -95,11 +95,11 @@ from decimal import Decimal
 from typing import Final, Protocol
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from whyb_shared.extraction import ExtractionSchemaSpec
 from whyb_shared.lead_fields import with_core
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.billing.models import (

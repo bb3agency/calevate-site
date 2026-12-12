@@ -14,7 +14,6 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import pytest_asyncio
 import websockets
-from whyb_shared.voice_session import MeasureRequest, TurnTiming, VoiceSession
 from voice_worker import measure as m
 from voice_worker.latency import (
     LEGS,
@@ -37,6 +36,7 @@ from voice_worker.measure import (
     Target,
 )
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
+from whyb_shared.voice_session import MeasureRequest, TurnTiming, VoiceSession
 
 from voice_worker_tests.conftest import Stand, free_port, session_for, worker_settings
 from voice_worker_tests.doubles import Reply, tone

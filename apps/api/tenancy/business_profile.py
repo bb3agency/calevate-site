@@ -20,11 +20,11 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared import verticals
-from whyb_shared.verticals import FactSlot
 from pydantic import AfterValidator, BaseModel, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import verticals
+from whyb_shared.verticals import FactSlot
 
 from apps.api.agents.handoff import india_handoff_number
 from apps.api.core.errors import ProblemError

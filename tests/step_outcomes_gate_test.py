@@ -8,6 +8,9 @@ from __future__ import annotations
 import pytest
 from apps.api.agents.service import campaign_config
 from apps.api.db.session import tenant_session
+from sqlalchemy import text
+from tests.dispatch_budget_test import _tenant
+from tests.step_outcomes_test import _campaign, _script
 from whyb_shared.call_script import (
     OUTCOMES_HEADER,
     OUTCOMES_LEAD,
@@ -15,9 +18,6 @@ from whyb_shared.call_script import (
     compile_call_script,
     native_steps,
 )
-from sqlalchemy import text
-from tests.dispatch_budget_test import _tenant
-from tests.step_outcomes_test import _campaign, _script
 
 
 def test_the_instructions_forbid_leaving_a_step_before_its_outcome() -> None:

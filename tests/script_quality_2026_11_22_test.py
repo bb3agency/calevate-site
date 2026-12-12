@@ -26,7 +26,6 @@ from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.workers import campaign_script, script_context
 from apps.workers.script_assist import ScriptBrief
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.campaign_script_writer_2026_11_15_test import (
     MAIN_TASK,
@@ -34,6 +33,7 @@ from tests.campaign_script_writer_2026_11_15_test import (
     _campaign,
     _script,
 )
+from whyb_shared.call_script import CallScript
 
 pytestmark = pytest.mark.rls
 

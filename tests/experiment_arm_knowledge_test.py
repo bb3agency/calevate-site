@@ -20,10 +20,10 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.kb import service as kb_service
 from apps.api.teach import pinned
-from whyb_shared.call_script import QUICK_FACTS_HEADER
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 from tests.variant_drift_coverage_test import _running_arm
+from whyb_shared.call_script import QUICK_FACTS_HEADER
 
 FEES = "A consultation costs 500 rupees and is payable at reception."
 HOURS = "We are open from nine in the morning to eight at night."

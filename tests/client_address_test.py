@@ -35,12 +35,12 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.tenancy import signup as signup_service
-from whyb_shared.client_address import client_ip, is_trusted_peer
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from starlette.datastructures import Headers
 from starlette.requests import Request
 from tests.signup_support import signup_terms_body
+from whyb_shared.client_address import client_ip, is_trusted_peer
 
 # RFC 5737 documentation ranges: unroutable, so a copy-paste into a real config is inert.
 CALLER_IP = "203.0.113.44"  # the browser

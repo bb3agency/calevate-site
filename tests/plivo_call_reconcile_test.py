@@ -24,11 +24,11 @@ from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.voice_records import CallFacts
 from apps.workers import carrier_reconcile as recon
 from apps.workers import voice_calls
-from whyb_shared.calling_window import IST
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.own_loop_fakes import LOOP_SETTINGS
+from whyb_shared.calling_window import IST
+from whyb_shared.config import Settings
 
 NOWHERE_A, NOWHERE_B = "+14155550100", "+14155550101"
 # Fresh for each test (`_fresh_numbers`): calls other tests left open share the database, and a

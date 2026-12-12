@@ -34,6 +34,8 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers.opening_line import opening_problems
 from apps.workers.script_assist import INTRODUCED_OPENING_NOTE, ScriptBrief, language_problems
+from sqlalchemy import create_engine, text
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.call_script import (
     PRONOUNCE_LEAD,
     CallScript,
@@ -51,8 +53,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.invisible_text import plain_joins
 from whyb_shared.spoken_style import trial_call_opening
-from sqlalchemy import create_engine, text
-from tests.conftest import create_org_with_receptionist
 
 BUSINESS = "Sri Estates"
 NAME = "Anjali"

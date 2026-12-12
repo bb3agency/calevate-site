@@ -40,13 +40,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import (
     ist_wall_clock,
     next_window_opening,
 )
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, MOBILE_LEADING_DIGITS
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial, holder_resolves_sql
 from apps.api.agents.service import (

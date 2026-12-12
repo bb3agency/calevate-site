@@ -24,6 +24,8 @@ from apps.workers.extraction import OfflineExtractor
 from apps.workers.moments import derive_moments, model_moments, prompt_line_turns
 from apps.workers.pipeline import _settle_summaries
 from apps.workers.redaction import redact
+from sqlalchemy import text
+from tests.pipeline_audit_test import _completed_call
 from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
@@ -34,8 +36,6 @@ from whyb_shared.extraction import (
     spell_business_name,
     without_feelings,
 )
-from sqlalchemy import text
-from tests.pipeline_audit_test import _completed_call
 
 
 @dataclass

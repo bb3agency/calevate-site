@@ -22,6 +22,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic_core import to_jsonable_python
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import (
     AgentConfig,
     EngineAgentRef,
@@ -31,10 +35,6 @@ from whyb_shared.engine import (
 from whyb_shared.engine_scope import named_handle
 from whyb_shared.events import TERMINAL_STATUSES, CallDirection, CallStatus
 from whyb_shared.voice_session import CallReport, CarrierName
-from pydantic import BaseModel, ConfigDict, Field
-from pydantic_core import to_jsonable_python
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.envelope import open_fields, seal_to_fields
 from apps.api.db.base import uuid7

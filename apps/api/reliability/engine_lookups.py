@@ -15,9 +15,9 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import SELECTABLE_ENGINES
 
 BOLNA: Final = "bolna"
 #: Engines whose agents are told who is calling before they answer.

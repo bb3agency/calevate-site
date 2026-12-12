@@ -27,7 +27,6 @@ from apps.api.main import app
 from apps.api.ops import carrier_list_price
 from apps.api.ops.carrier_recordings_routes import delete_confirmation
 from apps.workers import plivo_reads as jobs
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -35,6 +34,7 @@ from tests.campaign_controls_test import _account, _campaign
 from tests.campaign_controls_test import _client as campaigns_client
 from tests.model_pricing_test import _purge_table
 from tests.own_loop_fakes import LOOP_SETTINGS
+from whyb_shared.config import Settings
 
 _NOTE = "plivo-reads-test fixture"
 NOW = datetime(2026, 12, 11, 6, 41, tzinfo=UTC)

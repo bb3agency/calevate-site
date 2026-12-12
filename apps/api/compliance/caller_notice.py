@@ -66,10 +66,10 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import CORE_KEYS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import CORE_KEYS
 
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL, spdi_refuses_memory
 from apps.api.core.logging import get_logger

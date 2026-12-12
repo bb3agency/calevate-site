@@ -12,12 +12,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.platform_config import LIVE, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.ops.config_service import validated_value
+from tests.campaign_controls_test import _account, _campaign, _client, _one
 from whyb_shared.config import (
     CAMPAIGN_CONCURRENCY_CEILING,
     CAMPAIGN_RETRY_ATTEMPTS_CEILING,
     CAMPAIGN_RETRY_GAP_CEILING_MINUTES,
 )
-from tests.campaign_controls_test import _account, _campaign, _client, _one
 
 KEYS = (
     "campaign_max_concurrency",

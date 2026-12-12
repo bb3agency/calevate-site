@@ -168,9 +168,9 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.compliance.consent import read_messaging_consent
 from apps.api.compliance.service import check_dispatch

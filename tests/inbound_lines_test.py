@@ -30,11 +30,11 @@ from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.main import app
 from apps.workers.pipeline import _STAMP_LINE_SQL
-from whyb_shared.call_script import CallScript
-from whyb_shared.engine import AgentConfig
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _move, _number, _tenant, _write_script
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import AgentConfig
 
 pytestmark = pytest.mark.rls
 

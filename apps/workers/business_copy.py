@@ -47,13 +47,13 @@ from datetime import UTC, datetime
 from typing import Any, Final, cast
 from uuid import UUID
 
+from pydantic import ValidationError
+from sqlalchemy import text
 from whyb_shared.business_frame import BUSINESS_KIND
 from whyb_shared.call_script import SOUNDS_LIKE_MAX
 from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_guard import generation_guidance
-from pydantic import ValidationError
-from sqlalchemy import text
 
 from apps.api.admin.capability_overrides import apply_overrides
 from apps.api.agents.assist_leg import google_assist_leg

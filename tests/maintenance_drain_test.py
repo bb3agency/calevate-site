@@ -47,13 +47,13 @@ from apps.workers.maintenance import (
     _restore_mode,
     probe_in_flight,
 )
+from sqlalchemy import text
 from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     DisclosurePosture,
     truthful_answer_directive,
 )
 from whyb_shared.events import TERMINAL_STATUSES
-from sqlalchemy import text
 
 
 async def _clear_windows() -> None:

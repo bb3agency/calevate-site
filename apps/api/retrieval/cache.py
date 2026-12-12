@@ -62,6 +62,8 @@ import unicodedata
 from typing import Final
 from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict
+from redis.exceptions import RedisError
 from whyb_shared.retrieval import (
     Passage,
     RetrievalCapabilityName,
@@ -69,8 +71,6 @@ from whyb_shared.retrieval import (
     RetrievalResult,
     RetrievalTier,
 )
-from pydantic import BaseModel, ConfigDict
-from redis.exceptions import RedisError
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis

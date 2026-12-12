@@ -11,11 +11,11 @@ from apps.api.agents.own_model import OWN_MODEL_PROVIDER, own_model_readiness
 from apps.api.db.session import untenanted_session
 from apps.api.ops.in_call_data_use_routes import IN_CALL_STATEMENT, attest_confirmation
 from apps.api.ops.model_pricing import attest_data_use, in_call_permitted_providers
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.dashboard_data_use_test import _auth, _client, _make_admin
 from tests.model_pricing_test import _purge_table
+from whyb_shared.config import Settings
 
 PATH = "/v1/ops/in-call-data-use"
 PAYLOAD = {

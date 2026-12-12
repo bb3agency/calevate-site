@@ -22,10 +22,10 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError

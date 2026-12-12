@@ -36,9 +36,9 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.engine import AvailableNumber, VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import AvailableNumber, VoiceEngine
 
 from apps.api.agents.models import series_for_e164
 from apps.api.billing.number_rental import RentalOutcome

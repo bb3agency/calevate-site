@@ -32,11 +32,11 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine.document import MAX_ENGINE_DOCUMENT_BYTES, engine_document
 from apps.workers import pipeline, retention, storage
-from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.pipeline_audit_test import _completed_call, _run_pipeline
 from tests.smoke_pipeline_test import _seed_tenant  # noqa: F401  (fixture dependency chain)
+from whyb_shared.engine import ExecutionSnapshot
 
 
 @pytest.fixture(autouse=True)

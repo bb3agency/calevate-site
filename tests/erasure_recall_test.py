@@ -17,10 +17,10 @@ from apps.api.compliance.deletion_proof import certificate
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import dnc_recall, retention
-from whyb_shared.engine import ExecutionSnapshot, RecallOutcome
 from sqlalchemy import text
 from tests.dial_recall_test import _quiet_platform, _tenant_with_dials
 from tests.erasure_fixtures import _request
+from whyb_shared.engine import ExecutionSnapshot, RecallOutcome
 
 # Re-exported so pytest applies the halt file's autouse fixture here too: it settles the
 # `queued` rows these cases create.

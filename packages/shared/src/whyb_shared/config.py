@@ -1692,9 +1692,7 @@ class Settings(BaseSettings):
     # to the founder, and the two notices to a client owner whose line is affected.
     whatsapp_template_healer_page: str = Field(default="whyb_alarm_page_v1", max_length=128)
     whatsapp_template_line_notice: str = Field(default="whyb_line_notice_v1", max_length=128)
-    whatsapp_template_line_restored: str = Field(
-        default="whyb_line_restored_v1", max_length=128
-    )
+    whatsapp_template_line_restored: str = Field(default="whyb_line_restored_v1", max_length=128)
     # The owner's daily summary (D-944): counts and rupees only, no caller's details.
     whatsapp_template_owner_digest: str = Field(default="whyb_daily_summary_v1", max_length=128)
     # The next step of a client's new number (D-1117). Empty until Meta has approved the draft in

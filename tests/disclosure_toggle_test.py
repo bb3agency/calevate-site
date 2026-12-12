@@ -61,6 +61,13 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES, FakeEngine
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine as create_sync_engine
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.live_apply_support import drain_live_apply
 from whyb_shared.call_script import CallScript, compile_call_script
 from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
@@ -75,13 +82,6 @@ from whyb_shared.engine import (
     without_this_call,
 )
 from whyb_shared.languages import staged_language_tags
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import create_engine as create_sync_engine
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-from tests.conftest import accept_agreements, create_org_with_receptionist
-from tests.live_apply_support import drain_live_apply
 
 #: The fake engine with no recorder: every remaining adapter records audio, so the
 #: "not recorded" answer (hard rule 5) is driven through this profile.

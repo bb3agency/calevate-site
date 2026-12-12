@@ -153,9 +153,9 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent

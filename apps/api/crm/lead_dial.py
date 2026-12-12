@@ -19,14 +19,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import (
     CALLING_HOURS_RULE,
     IST,
     ist_wall_clock,
     next_window_opening,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.compliance.audit import write_audit

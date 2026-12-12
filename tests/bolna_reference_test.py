@@ -19,9 +19,9 @@ from apps.api.core.settings import get_settings
 from apps.api.engine import bolna
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.worker import engine_lookups
+from tests.engine_subjects.bolna import BolnaDouble, over
 from whyb_shared.engine import AgentConfig, CallContext, RecallOutcome
 from whyb_shared.engine_scope import named_handle, vendor_id
-from tests.engine_subjects.bolna import BolnaDouble, over
 
 CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
 

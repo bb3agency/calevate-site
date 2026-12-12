@@ -39,10 +39,10 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
-from whyb_shared.engine_scope import is_retired_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine_scope import is_retired_handle
 
 from apps.api.agents import experiments
 from apps.api.agents import service as agents_service

@@ -29,10 +29,10 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers.pipeline import run_post_call_pipeline
-from whyb_shared.engine import ExecutionSnapshot
-from whyb_shared.events import TranscriptTurn
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 
 # A caller who reads out a number while asking a pricing question, and an agent that
 # deflects. The number MUST NOT survive into the stored quote.

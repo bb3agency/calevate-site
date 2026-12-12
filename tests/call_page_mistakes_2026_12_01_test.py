@@ -22,12 +22,12 @@ from apps.api.main import app
 from apps.api.teach import questions
 from apps.api.tenancy import business_profile as bp
 from apps.api.tenancy.business_copy import CAPABILITY_KEYS, Capabilities
-from whyb_shared import verticals
-from whyb_shared.config import setting_default
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
 from tests.script_heal_2026_11_24_test import _account, _line, _script
+from whyb_shared import verticals
+from whyb_shared.config import setting_default
 
 # --- ranking -------------------------------------------------------------------------------
 

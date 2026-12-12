@@ -55,9 +55,9 @@ import re
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.document_ingest import CONVERTIBLE_KINDS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.document_ingest import CONVERTIBLE_KINDS
 
 from apps.api.core.auth import assert_view_as_may
 from apps.api.core.context import Principal

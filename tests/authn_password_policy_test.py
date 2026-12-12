@@ -246,9 +246,7 @@ async def test_the_store_refuses_a_blocklisted_password() -> None:
         )
     async with credential_session() as session:
         with pytest.raises(ProblemError) as caught:
-            await set_password(
-                session, realm="client", subject_id=user_id, password="whyb2026!!!!"
-            )
+            await set_password(session, realm="client", subject_id=user_id, password="whyb2026!!!!")
     assert caught.value.code == "password_unacceptable"
 
     # And nothing was stored, so the account still has no password at all.

@@ -46,12 +46,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.legal.readiness import a2p_readiness_row, readiness_rows
 from apps.api.main import app
-from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from tests.outbound_consent_policy_test import _fresh_phone, _tenant
+from whyb_shared.config import Settings
 
 pytestmark = pytest.mark.rls
 

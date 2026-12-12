@@ -26,11 +26,11 @@ from apps.workers.pipeline import (
     _record_recording_notice,
     _settled_extraction,
 )
+from sqlalchemy import text
+from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
-from sqlalchemy import text
-from tests.pipeline_audit_test import _completed_call, _run_pipeline, _scalar
 
 #: The business's own number, which a forwarded call can show in place of the caller's.
 _BUSINESS = "+919900011133"

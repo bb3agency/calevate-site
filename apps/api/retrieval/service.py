@@ -32,13 +32,13 @@ from __future__ import annotations
 import time
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.retrieval import (
     RetrievalProvider,
     RetrievalRequest,
     RetrievalResult,
     RetrievalTier,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import record_retrieval_ms
 from apps.api.core.logging import get_logger

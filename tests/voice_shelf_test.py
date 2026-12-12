@@ -18,7 +18,6 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
-from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -26,6 +25,7 @@ from tests.call_handling_test import _tenant
 from tests.first_words_audio_test import OPENING, _line
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
 from tests.studio_voice_tuning_test import _speaking
+from whyb_shared.call_script import CallScript
 
 
 def _http() -> AsyncClient:

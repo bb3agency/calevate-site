@@ -8,6 +8,9 @@ first words as THIS CALL's "Said first", and START OF THE CALL says those replac
 from __future__ import annotations
 
 import pytest
+from tests.agent_config_fixtures import _cfg as _base_cfg
+from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
 from whyb_shared.engine import (
     SAID_FIRST_LINE,
     SAID_FIRST_RULE,
@@ -18,9 +21,6 @@ from whyb_shared.engine import (
     compose_engine_prompt,
     said_first_values,
 )
-from tests.agent_config_fixtures import _cfg as _base_cfg
-from tests.engine_subjects.bolna import BolnaDouble, over
-from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
 
 SECOND = "Namaskaram Asha garu, a quick call about the offer you asked for. Is now a good time?"
 

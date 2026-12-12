@@ -23,10 +23,10 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers import pipeline
 from apps.workers.engine_delivery import placed_call_id
-from whyb_shared.engine import ExecutionSnapshot
-from whyb_shared.events import TERMINAL_STATUSES
 from sqlalchemy import text
 from tests.call_fixtures import routed_tenant as _routed_tenant
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TERMINAL_STATUSES
 
 # --- V2-03 --------------------------------------------------------------------
 

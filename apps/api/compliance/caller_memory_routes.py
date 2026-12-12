@@ -14,9 +14,9 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from whyb_shared.extraction import OutcomeTag
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.extraction import OutcomeTag
 
 from apps.api.compliance import deletion
 from apps.api.compliance.audit import write_audit

@@ -51,9 +51,9 @@ from apps.api.retrieval.supermemory_wire import (
     parse_search,
     search_payload,
 )
-from whyb_shared.retrieval import RetrievalProvider, RetrievalRequest
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.retrieval import RetrievalProvider, RetrievalRequest
 
 #: What an operator would name in `Settings.supermemory_embedding_model`. A stand-in, and
 #: deliberately not a real vendor identifier: which model a box 3 install actually embeds

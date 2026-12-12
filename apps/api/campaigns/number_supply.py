@@ -53,6 +53,8 @@ from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import engine_holding
 from whyb_shared.config import EngineName
 from whyb_shared.engine import (
@@ -62,8 +64,6 @@ from whyb_shared.engine import (
     ProvisionedNumber,
     VoiceEngine,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import service as agents_service
 from apps.api.agents.models import series_for_e164

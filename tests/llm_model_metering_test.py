@@ -34,9 +34,9 @@ from apps.api.agents.llm_models import platform_default_model
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import _meter
-from whyb_shared.engine import AZURE_OPENAI_MODELS, CostBreakdown, ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import AZURE_OPENAI_MODELS, CostBreakdown, ExecutionSnapshot
 
 #: A model that is NOT the platform's own, so "the agent chose" and "nobody chose" can
 #: never be told apart by accident. Derived from the allow-list rather than typed, for

@@ -10,6 +10,7 @@ test if they ever stop being true.
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.call_script import (
     BUILTIN_END_CALL_RULE,
     GUARDRAILS_BLOCK,
@@ -27,7 +28,6 @@ from whyb_shared.engine import (
     carries_truthful_answer_floor,
     compose_engine_prompt,
 )
-from pydantic import ValidationError
 
 
 def _engine_prompt(script: CallScript, *, opening_line: str = "") -> str:

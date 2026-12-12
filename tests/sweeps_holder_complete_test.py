@@ -26,12 +26,12 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound.publish import put_line_live
 from apps.workers import engine_reconciliation
-from whyb_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import _campaign, _live_body
 from tests.campaign_engine_agents_test import _live_agent as _calling_agent
 from tests.inbound_lines_test import _line, _live_agent
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 
 pytestmark = pytest.mark.rls
 

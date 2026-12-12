@@ -48,7 +48,6 @@ from apps.api.engine.number_papers import (
 from apps.api.forwarding import service as forwarding
 from apps.api.main import app
 from apps.workers import new_numbers as jobs
-from whyb_shared.engine import AvailableNumber, NumberSpec, ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,6 +59,7 @@ from tests.engine_switch_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _hold
 from tests.number_papers_fakes import PLIVO_AUTH, BolnaCompliance, PlivoAccount, parts
 from tests.plivo_subaccount_fakes import SubaccountRoutes
+from whyb_shared.engine import AvailableNumber, NumberSpec, ProvisionedNumber
 
 pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
 

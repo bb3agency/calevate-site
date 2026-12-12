@@ -17,10 +17,10 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.call_script import CallScript
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 
 from apps.api.campaigns.script_history import HolderKind, script_changed_elsewhere
 from apps.api.core.errors import ProblemError

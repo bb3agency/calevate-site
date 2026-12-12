@@ -57,8 +57,8 @@ from apps.api.core.platform_config import (
     managed_fields,
 )
 from apps.api.ops.secret_service import manageable_secret_keys
-from whyb_shared.config import Settings
 from pydantic import TypeAdapter
+from whyb_shared.config import Settings
 
 #: Keys whose bound is CARRIED BY THE TYPE rather than by a `Field(...)` constraint.
 #: An enum admits its members and nothing else; a boolean admits two values. Listing

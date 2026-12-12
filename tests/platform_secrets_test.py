@@ -52,13 +52,13 @@ from apps.api.ops.secret_service import (
     secret_context,
     set_secret,
 )
-from whyb_shared.config import Settings
 from fastapi import BackgroundTasks
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.requests import Request
 from tests.admin_security_test import _make_admin
+from whyb_shared.config import Settings
 
 # A real `Settings` field, a credential by NAME, and absent from this repo's `.env` — so
 # the resolution path is reachable without the environment shadowing it. The shadowing

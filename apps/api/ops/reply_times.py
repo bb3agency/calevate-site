@@ -56,10 +56,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, get_args
 from uuid import UUID
 
-from whyb_shared.events import CallTimeline, TurnTiming
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.events import CallTimeline, TurnTiming
 
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import PREMIUM_VOICE_TIER, VALUE_VOICE_TIER

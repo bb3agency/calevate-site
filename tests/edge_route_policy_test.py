@@ -36,9 +36,9 @@ from apps.api.core.middleware import (
 )
 from apps.api.core.rbac import iter_api_routes
 from apps.api.main import app as api_app
-from whyb_shared.config import SELECTABLE_ENGINES
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from tests.nginx_hooks_vhost_test import _server_blocks
+from whyb_shared.config import SELECTABLE_ENGINES
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NGINX_TEMPLATE = REPO_ROOT / "infra" / "nginx" / "whyb.conf.template"

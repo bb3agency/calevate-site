@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from sqlalchemy import text
 from tests.call_translation_test import _audits, _telugu_call
 from tests.lead_dial_routes_test import _client, _dialable_tenant, _lead
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 
 
 async def test_a_leads_captured_details_list_the_core_first_then_earlier_answers() -> None:

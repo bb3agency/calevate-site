@@ -18,9 +18,9 @@ from apps.api.campaigns.workspace_routes import test_call_items as call_items
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.bolna import BolnaEngine
-from whyb_shared.engine import ProvisionedNumber
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from whyb_shared.engine import ProvisionedNumber
 
 TRIAL = "+919000011223"
 

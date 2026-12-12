@@ -15,11 +15,11 @@ from decimal import Decimal
 from typing import Final, cast
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
 from whyb_shared.config import EngineName
 from whyb_shared.engine import ProvisionedNumber
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import service as agents_service
 from apps.api.agents.where_it_works import engine_of_holder

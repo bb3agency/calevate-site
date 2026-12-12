@@ -31,10 +31,10 @@ from apps.workers import caller_help as passer
 from apps.workers import chat, script_assist
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability
 from apps.workers.settings import WorkerSettings
-from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep
 
 MODEL = "gemini-3.1-flash-lite"
 INSTALL_REASON = "She walks farmers through installing the app step by step."

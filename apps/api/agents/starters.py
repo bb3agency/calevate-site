@@ -55,6 +55,8 @@ from types import MappingProxyType
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import verticals
 from whyb_shared.call_script import (
     END_OF_CALL,
@@ -70,8 +72,6 @@ from whyb_shared.call_script import (
 )
 from whyb_shared.languages import get_language
 from whyb_shared.spoken_style import opening_in
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit
 from apps.api.agents.extraction_routes import validate_fields, write_schema

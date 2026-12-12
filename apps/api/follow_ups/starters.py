@@ -20,10 +20,10 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.business_outcomes import BusinessOutcome
-from whyb_shared.extraction import ExtractionField
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.extraction import ExtractionField
 
 from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.campaigns.notes import account_fields

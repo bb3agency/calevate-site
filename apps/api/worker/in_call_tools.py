@@ -35,6 +35,7 @@ from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import Slot, SlotRefusal, offer_on_day, resolve_slot
 from whyb_shared.worker_api import (
     CallbackBookIn,
@@ -47,7 +48,6 @@ from whyb_shared.worker_api import (
     OptOutToolIn,
     OptOutToolOut,
 )
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.handoff import HANDOFF_DEGRADED_SAY
 from apps.api.agents.transfer_providers import NOT_OUR_CARRIER_LEG

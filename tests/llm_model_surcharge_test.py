@@ -65,6 +65,9 @@ from apps.api.billing.service import (
 )
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from sqlalchemy import text
+from tests.conftest import create_org_with_receptionist
+from tests.smoke_pipeline_test import _seed_tenant
 from whyb_shared.engine import (
     AZURE_OPENAI_MODELS,
     LLM_MODEL_NAMES,
@@ -73,9 +76,6 @@ from whyb_shared.engine import (
     LlmModelSpec,
     LlmPrice,
 )
-from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
-from tests.smoke_pipeline_test import _seed_tenant
 
 OVERAGE_RATE = Decimal("8.0000")
 SURCHARGE = Decimal("1.5000")

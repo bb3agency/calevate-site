@@ -48,7 +48,6 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.integrations.service import sheet_row
 from apps.workers.extraction import OfflineExtractor, extract_call
-from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, coerce_value
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +55,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # re-built: `leads_scale_test` already owns the shape of a client account with leads in
 # it, and a second copy here would drift from the one the export is really read against.
 from tests.leads_scale_test import _org
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, coerce_value
 
 #: A formula a caller can dictate down a phone. INVENTED — the host is a reserved
 #: example domain (RFC 2606), and nothing in this file is real personal data.

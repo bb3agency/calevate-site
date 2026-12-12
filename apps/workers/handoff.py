@@ -17,10 +17,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from whyb_shared.calling_window import ist_wall_clock, next_window_opening
-from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import ist_wall_clock, next_window_opening
+from whyb_shared.engine import ExecutionSnapshot
 
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.trial_access import restricting_trial

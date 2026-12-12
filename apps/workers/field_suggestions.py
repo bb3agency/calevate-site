@@ -33,14 +33,14 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_KIND
 from whyb_shared.call_words import LivePattern, say
 from whyb_shared.device_paths import named_platforms
 from whyb_shared.extraction import ExtractionField, FieldType, call_level_detail
 from whyb_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS, business_only, core_meaning
 from whyb_shared.lead_fields import CORE_LEAD_FIELDS as CORE_FIELDS
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import agent_pass
 from apps.api.agents.assist_leg import google_assist_leg

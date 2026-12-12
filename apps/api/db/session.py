@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -29,6 +28,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from whyb_shared.config import Settings
 
 from apps.api.core.settings import get_settings
 

@@ -22,6 +22,7 @@ from apps.workers import pipeline
 from apps.workers.call_language import _prompt as language_pass_prompt
 from apps.workers.extraction import CallSetting
 from apps.workers.pipeline import extractor_transcript
+from tests.smoke_pipeline_test import _seed_tenant
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import (
@@ -32,7 +33,6 @@ from whyb_shared.extraction import (
     spell_business_name,
 )
 from whyb_shared.lead_fields import with_core
-from tests.smoke_pipeline_test import _seed_tenant
 
 MARKED = f"Rai{chr(0x1E6D)}a Kh{chr(0x101)}ta"
 

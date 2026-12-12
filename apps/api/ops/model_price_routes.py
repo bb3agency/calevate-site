@@ -48,10 +48,10 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Final, Literal, cast
 
-from whyb_shared.engine import DOCUMENT_OCR_MODEL
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import DOCUMENT_OCR_MODEL
 
 from apps.api.agents.voice_offer import cartesia_credential_installed, default_tts_price_is_billable
 from apps.api.agents.voices import VoiceProvider, tts_models_for_provider

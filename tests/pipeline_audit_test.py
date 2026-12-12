@@ -35,7 +35,6 @@ from apps.workers.pipeline import (
 )
 from apps.workers.retention import _apply_one, apply_retention, execute_deletion_request
 from arq import Retry
-from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.conftest import FakeS3, untenanted_session
 
@@ -46,6 +45,7 @@ from tests.ingest_ordering_test import _run_to_exhaustion
 from tests.platform_support import requires_posix_signals
 from tests.retention_test import _tenant_with_old_call
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 
 
 @pytest.fixture(autouse=True)

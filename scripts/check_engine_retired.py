@@ -36,8 +36,8 @@ from uuid import UUID
 
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN
 from sqlalchemy import text
+from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN
 
 RETIRED: Final = "thinnest"
 _DIRECTORY: Final = text("SELECT id FROM organizations ORDER BY id")

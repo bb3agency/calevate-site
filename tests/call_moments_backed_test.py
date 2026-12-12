@@ -25,10 +25,10 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.pipeline import _persist_extraction
-from whyb_shared.cut_off import likely_cut_off
-from whyb_shared.extraction import MomentCandidate
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
+from whyb_shared.cut_off import likely_cut_off
+from whyb_shared.extraction import MomentCandidate
 
 
 @dataclass(frozen=True)

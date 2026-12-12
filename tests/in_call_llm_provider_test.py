@@ -44,12 +44,12 @@ How an engine renders the leg onto its own wire is that adapter's test.
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 from whyb_shared.engine import (
     AZURE_LOCATION,
     ModelConfig,
     azure_openai_base_url,
 )
-from pydantic import ValidationError
 
 RESOURCE = "whyb-voice"
 #: The DEPLOYMENT ID, which is what travels in the vendor's one model slot. Deliberately

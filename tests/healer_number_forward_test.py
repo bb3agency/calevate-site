@@ -15,9 +15,9 @@ from apps.api.crm.service import get_call
 from apps.api.db.session import tenant_session
 from apps.api.worker import engine_actions
 from apps.workers import pipeline
-from whyb_shared.engine import ExecutionSnapshot
 from starlette.requests import Request
 from tests.smoke_pipeline_test import _seed_tenant
+from whyb_shared.engine import ExecutionSnapshot
 
 KNOWN = "34.47.220.98"
 

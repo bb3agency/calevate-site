@@ -19,7 +19,6 @@ from apps.api.inbound import lines
 from apps.api.inbound import routes as line_routes
 from apps.api.main import app
 from apps.workers import script_heal as heal_job
-from whyb_shared.call_script import CallScript
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
@@ -34,6 +33,7 @@ from tests.script_heal_2026_11_24_test import (
     _script,
     _writer,
 )
+from whyb_shared.call_script import CallScript
 
 OWNERS_LINE = "Open the app store, search for Rytu Khata and press Install."
 

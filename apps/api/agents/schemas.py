@@ -21,9 +21,9 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict
 from whyb_shared.engine import LlmTier
 from whyb_shared.extraction import ExtractionField
-from pydantic import BaseModel, ConfigDict
 
 from apps.api.agents.languages import Language
 from apps.api.agents.llm_models import LlmModelSource

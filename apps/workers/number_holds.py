@@ -41,9 +41,9 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.agents.service import route_number
 from apps.api.billing.plans import IST

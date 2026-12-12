@@ -21,15 +21,6 @@ from apps.api.agents.script_lint import (
 )
 from apps.api.agents.script_structure import settled, ways_out_wired
 from apps.workers import script_heal as heal_job
-from whyb_shared.call_script import (
-    CALL_BACK,
-    END_OF_CALL,
-    HAND_OVER,
-    MAX_STAGE_BRANCHES,
-    CallScript,
-    ConversationStage,
-    StageBranch,
-)
 from tests.script_heal_2026_11_24_test import (
     OPENING,
     PLAIN,
@@ -39,6 +30,15 @@ from tests.script_heal_2026_11_24_test import (
     _queue,
     _row,
     _writer,
+)
+from whyb_shared.call_script import (
+    CALL_BACK,
+    END_OF_CALL,
+    HAND_OVER,
+    MAX_STAGE_BRANCHES,
+    CallScript,
+    ConversationStage,
+    StageBranch,
 )
 
 CANNOT = "Help them log in to the app. If they cannot, offer to call back."

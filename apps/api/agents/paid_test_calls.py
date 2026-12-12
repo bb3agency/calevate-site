@@ -33,9 +33,9 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine_scope import engine_of_handle
 
 from apps.api.billing.first_payment import has_paid
 from apps.api.compliance.trial_access import ist_day_start

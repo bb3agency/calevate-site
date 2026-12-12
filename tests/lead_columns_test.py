@@ -41,10 +41,10 @@ from apps.api.crm.service import (
 from apps.api.db.base import uuid7
 from apps.api.db.session import get_engine, tenant_session, untenanted_session
 from apps.api.main import app
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, text
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 
 #: A value that executes on open in Excel. The same shape `redteam_extraction_poisoning`
 #: uses, planted in EVERY column this suite can reach.

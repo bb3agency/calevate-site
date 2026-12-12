@@ -60,13 +60,13 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers.pipeline import ingest_engine_event
-from whyb_shared.engine import CallContext
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import accept_agreements, create_org_with_receptionist
+from whyb_shared.engine import CallContext
 
 pytestmark = [pytest.mark.rls]
 

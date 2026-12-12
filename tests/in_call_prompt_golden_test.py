@@ -29,6 +29,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents.starters import captured_fields, starter_for
+from tests.platform_prompt_trade_words_test import _found
 from whyb_shared.call_script import (
     QUICK_FACTS_LEAD,
     CollectField,
@@ -49,7 +50,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.languages import built_languages, find_language
 from whyb_shared.spoken_guard import WRITTEN_FORM_RULE
-from tests.platform_prompt_trade_words_test import _found
 
 FIXTURE = Path(__file__).parent / "fixtures" / "in_call_golden_businesses.json"
 

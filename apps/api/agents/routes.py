@@ -47,15 +47,15 @@ from datetime import datetime
 from typing import Annotated, cast, get_args
 from uuid import UUID
 
-from whyb_shared.engine import LlmTier
-from whyb_shared.extraction import OutcomeTag
-from whyb_shared.lead_fields import with_core
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi import status as http_status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.config import JsonDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.engine import LlmTier
+from whyb_shared.extraction import OutcomeTag
+from whyb_shared.lead_fields import with_core
 
 from apps.api.agents import lifecycle, roster, script_builder, starters
 from apps.api.agents.business_fit import business_fit

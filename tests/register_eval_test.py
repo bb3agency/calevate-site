@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage
+from scripts import register_eval as harness
 from whyb_shared import engine
 from whyb_shared.engine import (
     CONFIDENTIALITY_RULE,
@@ -24,7 +25,6 @@ from whyb_shared.engine import (
     without_this_call,
 )
 from whyb_shared.spoken_style import candidate_prompt_examples, style_for
-from scripts import register_eval as harness
 
 FIXTURE = harness.load_fixture()
 ALL = frozenset(harness.VARIANT_FEATURES)

@@ -22,6 +22,8 @@ from datetime import UTC, datetime
 from typing import Annotated, Final
 from uuid import UUID
 
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import JSONResponse
 from whyb_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
     PLATFORM_CALL_VARIABLES,
@@ -30,8 +32,6 @@ from whyb_shared.engine import (
     today_value,
 )
 from whyb_shared.engine_scope import named_handle
-from fastapi import APIRouter, Query, Request
-from fastapi.responses import JSONResponse
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

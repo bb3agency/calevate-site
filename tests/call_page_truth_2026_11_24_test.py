@@ -28,6 +28,8 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.pipeline import _persist_extraction
+from sqlalchemy import text
+from tests.pipeline_audit_test import _completed_call
 from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
@@ -37,8 +39,6 @@ from whyb_shared.extraction import (
     whole_call_detail,
 )
 from whyb_shared.lead_fields import core_fields, with_core
-from sqlalchemy import text
-from tests.pipeline_audit_test import _completed_call
 
 
 @dataclass(frozen=True)

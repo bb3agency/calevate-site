@@ -24,13 +24,13 @@ from apps.api.crm.captured import captured_fields
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 from apps.workers import field_suggestions as passer
-from whyb_shared.extraction import ExtractionField
-from whyb_shared.lead_fields import core_meaning
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
 from tests.holder_script_versions_test import campaign_digest
 from tests.script_heal_2026_11_24_test import PLAIN, _account, _campaign, _script
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import core_meaning
 
 pytestmark = pytest.mark.rls
 

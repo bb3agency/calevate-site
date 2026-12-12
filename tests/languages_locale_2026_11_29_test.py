@@ -24,12 +24,12 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ops import voice_comparison as vc
 from apps.workers.call_language import call_language
-from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
-from whyb_shared.languages import built_languages, find_language, script_languages
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.product_languages_test import _tenant
+from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
+from whyb_shared.languages import built_languages, find_language, script_languages
 
 
 def _app() -> FastAPI:

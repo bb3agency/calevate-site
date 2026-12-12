@@ -39,7 +39,6 @@ from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
 from apps.workers.settings import BulkWorkerSettings, WorkerSettings
 from arq import create_pool
-from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
@@ -49,6 +48,7 @@ from tests.conftest import (
     fund_wallet,
     verify_kyc_and_pledge_for_tests,
 )
+from whyb_shared.call_script import CallScript
 
 ENGINE: Final = "bolna"
 API: Final = os.environ.get("API", "http://api:8000")

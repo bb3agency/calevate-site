@@ -44,12 +44,12 @@ from apps.workers.call_sim.scorecard import Recording, SimTurn, recording_of
 from apps.workers.chat import ChatOutcome, TokenUsage
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, TenantModelLeg
 from apps.workers.script_writer import WriteRequest, write_script
-from whyb_shared.call_script import END_OF_CALL, CallScript
 from sqlalchemy import text
 from tests.business_copy_test import copy_dict
 from tests.first_run_test import _client, _owner, _tenant
 from tests.script_writer_rebuild_2026_11_26_test import OWNER_STEPS, FakeModel, _context
 from tests.script_writer_rebuild_2026_11_26_test import fake as fake
+from whyb_shared.call_script import END_OF_CALL, CallScript
 
 ROOT = Path(__file__).resolve().parents[1]
 URGENT = BusinessFit(sensitive=frozenset({"urgent_danger", "health_advice"}))

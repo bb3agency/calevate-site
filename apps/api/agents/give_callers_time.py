@@ -45,11 +45,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
-from whyb_shared import spoken_lines
-from whyb_shared.call_script import CallScript
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import CallScript
 
 from apps.api.agents import call_handling
 from apps.api.agents.call_handling import AgentCallHandling, CallSettings, ResolvedSettings

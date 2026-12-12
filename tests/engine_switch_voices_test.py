@@ -38,10 +38,10 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.ops import engine_switch
 from apps.api.ops.config_service import set_value
 from apps.workers.chat import ChatOutcome, ToolCall
-from whyb_shared.engine import AgentConfig, ModelConfig
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
 from tests.hosted_voice_fakes import CatalogueRows
+from whyb_shared.engine import AgentConfig, ModelConfig
 
 pytestmark = pytest.mark.rls
 

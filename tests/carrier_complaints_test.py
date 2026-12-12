@@ -45,11 +45,11 @@ from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret, seal_delivery
 from apps.workers import carrier_complaints as jobs
-from whyb_shared.calling_window import IST
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app
 from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_headers
+from whyb_shared.calling_window import IST
 
 PDF = b"%PDF-1.7\n proof"
 

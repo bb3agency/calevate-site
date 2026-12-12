@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from scripts import check_model_lifecycle as guard
 from whyb_shared.engine import Evidence
 from whyb_shared.model_lifecycle import (
     ATTESTATION_PATH,
@@ -30,7 +31,6 @@ from whyb_shared.model_lifecycle import (
     TtsModelLifecycle,
     load_attestation,
 )
-from scripts import check_model_lifecycle as guard
 
 TODAY = date(2026, 8, 22)
 

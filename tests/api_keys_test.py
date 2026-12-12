@@ -195,8 +195,8 @@ async def test_a_bound_keys_booked_follow_up_rings_from_its_own_agent() -> None:
     """The earlier call is this key's agent's, but the person is another agent's lead: a
     follow-up booked for later was placed by that other agent."""
     from apps.api.db.base import uuid7
-    from whyb_shared.calling_window import IST
     from tests.lead_dial_routes_test import _lead
+    from whyb_shared.calling_window import IST
 
     tenant_id, agent_id, slug, headers = await _dialable_tenant()
     other, _schema = await add_receptionist_for_tests(

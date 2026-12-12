@@ -29,9 +29,9 @@ from dataclasses import dataclass, replace
 from typing import Final
 from uuid import UUID
 
-from whyb_shared.call_script import ScriptPolicies
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import ScriptPolicies
 
 from apps.api.agents.call_rules import sensitive_rules
 from apps.api.tenancy.business_copy import GeneratedCopy, StarterWords, parse_stored

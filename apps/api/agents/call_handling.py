@@ -59,10 +59,10 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.config import EngineName
-from whyb_shared.engine import TurnDetection
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import EngineName
+from whyb_shared.engine import TurnDetection
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import (

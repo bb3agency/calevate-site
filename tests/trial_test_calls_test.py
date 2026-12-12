@@ -36,10 +36,10 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import trials as trial_sweep
-from whyb_shared.engine import CallContext
-from whyb_shared.invisible_text import plain_joins
 from sqlalchemy import text
 from tests.conftest import _owner_of, accept_agreements, create_org_with_receptionist, fund_wallet
+from whyb_shared.engine import CallContext
+from whyb_shared.invisible_text import plain_joins
 
 TRIAL_NUMBER = "+918045678901"
 

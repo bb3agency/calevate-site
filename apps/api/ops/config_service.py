@@ -56,11 +56,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from whyb_shared.config import Settings
-from whyb_shared.model_lifecycle import ATTESTATION_PATH, load_attestation
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import Settings
+from whyb_shared.model_lifecycle import ATTESTATION_PATH, load_attestation
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal

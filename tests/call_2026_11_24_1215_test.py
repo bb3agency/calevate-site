@@ -17,6 +17,9 @@ from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.turn_checks import turn_problems
 from apps.api.db.session import tenant_session
+from tests.hosted_voice_fakes import selected
+from tests.notes_per_job_test import _campaign
+from tests.publish_fixtures import _agent_with_script, bolna_fake
 from whyb_shared.call_script import CallScript, ConversationStage
 from whyb_shared.engine import (
     STUCK_SEARCH,
@@ -27,9 +30,6 @@ from whyb_shared.engine import (
     screen_steps_bullet,
 )
 from whyb_shared.spoken_style import FILLERS_LEAD, SWAPS_LEAD, register_guidance, style_for
-from tests.hosted_voice_fakes import selected
-from tests.notes_per_job_test import _campaign
-from tests.publish_fixtures import _agent_with_script, bolna_fake
 
 
 @dataclass(frozen=True)

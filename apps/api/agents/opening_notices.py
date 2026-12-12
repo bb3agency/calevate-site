@@ -18,6 +18,8 @@ from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 from whyb_shared.opening_notices import (
     NONE_SAID,
@@ -27,8 +29,6 @@ from whyb_shared.opening_notices import (
     kept_by_owner,
     said_in,
 )
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.call_notices import (
     AI_NOTICE_SQL,

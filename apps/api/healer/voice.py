@@ -37,9 +37,9 @@ from datetime import UTC, datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.spoken_style import opening_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.spoken_style import opening_in
 
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,

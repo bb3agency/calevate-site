@@ -53,6 +53,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
 from whyb_shared.call_script import (
     STEP_OUTCOME_MAX,
     CallScript,
@@ -60,7 +61,6 @@ from whyb_shared.call_script import (
     StepOutcome,
     stage_steps,
 )
-from sqlalchemy import text
 
 from apps.api.agents import agent_pass
 from apps.api.billing.ai_quota import new_assist_ref

@@ -23,8 +23,8 @@ import asyncio
 from typing import Any, Final
 from uuid import UUID
 
-from whyb_shared.config import email_transport_reason
 from sqlalchemy import text
+from whyb_shared.config import email_transport_reason
 
 from apps.api.compliance.processor_erasure import (
     ENGINE_ERASURE_REQUEST_JOB,

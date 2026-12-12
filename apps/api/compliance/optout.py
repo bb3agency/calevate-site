@@ -156,9 +156,9 @@ from dataclasses import dataclass
 from typing import Final, Protocol
 from uuid import UUID
 
-from whyb_shared import call_words
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import call_words
 
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import add_to_dnc

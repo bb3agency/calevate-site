@@ -46,9 +46,9 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared.calling_window import DEFAULT_WINDOW, ist_wall_clock, within_window
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import DEFAULT_WINDOW, ist_wall_clock, within_window
 
 from apps.api.billing.engine_minutes import (
     PULSE_SECONDS,

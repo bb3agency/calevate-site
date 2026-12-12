@@ -51,11 +51,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
 
-from whyb_shared.call_script import opening_line_of, outbound_opening_of
-from whyb_shared.spoken_guard import textbook_problem
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import opening_line_of, outbound_opening_of
+from whyb_shared.spoken_guard import textbook_problem
 
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
@@ -2198,8 +2198,8 @@ class _NotesArgs(BaseModel):
 
 def _extraction_fields(raw: list[Any]) -> list[Any]:
     """Through `ExtractionField` itself, so its validators run exactly as on the form."""
-    from whyb_shared.extraction import ExtractionField
     from pydantic import ValidationError
+    from whyb_shared.extraction import ExtractionField
 
     try:
         return [ExtractionField.model_validate(item) for item in raw]

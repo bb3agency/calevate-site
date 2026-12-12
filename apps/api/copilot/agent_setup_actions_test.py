@@ -13,11 +13,11 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from whyb_shared.call_script import CALL_BACK, CallScript, ConversationStage, StageBranch
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.conftest import accept_agreements, business_contact
+from whyb_shared.call_script import CALL_BACK, CallScript, ConversationStage, StageBranch
 
 from apps.api.agents import script_builder
 from apps.api.copilot import write_tools

@@ -19,9 +19,9 @@ from apps.api.crm import service as crm_service
 from apps.api.crm.routes import get_lead_captured
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from whyb_shared.extraction import ExtractionField
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
+from whyb_shared.extraction import ExtractionField
 
 pytestmark = pytest.mark.rls
 

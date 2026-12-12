@@ -37,7 +37,6 @@ from apps.workers import business_copy as worker
 from apps.workers import chat, retention, script_assist
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, TenantModelLeg
 from apps.workers.settings import CRON_JOBS, WorkerSettings
-from whyb_shared.call_script import SOUNDS_LIKE_MAX, ConversationStage
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -46,6 +45,7 @@ from tests.conftest import (
     make_tenant_with_pip,
     turn_pip_on_for_tests,
 )
+from whyb_shared.call_script import SOUNDS_LIKE_MAX, ConversationStage
 
 MODEL = "gemini-3.1-flash-lite"
 LEG = TenantModelLeg(model=MODEL, provider="google", serves_dashboard=True)

@@ -90,9 +90,9 @@ from functools import wraps
 from typing import Any, Final, NamedTuple
 from uuid import UUID
 
-from whyb_shared.events import NotPlacedReason
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.events import NotPlacedReason
 
 from apps.api.agents.dial_through import campaign_holder
 from apps.api.agents.models import CALL_CAP_MAX_S

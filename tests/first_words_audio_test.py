@@ -24,13 +24,13 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
-from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.call_handling_test import _tenant
 from tests.hosted_voice_fakes import HostingEngine
 from tests.studio_voice_tuning_test import VOICE, _speaking
+from whyb_shared.call_script import CallScript
 
 OPENING = (
     "Namaste, this is the Call Handling Store. We stock rice, dal and oil for homes and "

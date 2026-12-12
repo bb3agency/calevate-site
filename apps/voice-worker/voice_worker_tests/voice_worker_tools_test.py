@@ -10,8 +10,8 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-from whyb_shared.voice_session import VoiceSession
 from voice_worker.lines import line_for
+from whyb_shared.voice_session import VoiceSession
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
 from voice_worker_tests.doubles import NOBODY_FREE, Reply

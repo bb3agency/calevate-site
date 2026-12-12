@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 from apps.workers.step_writer import UnusableAnswerError, parsed_step
-from whyb_shared.call_script import CallScript, ConversationStage
 from tests.script_writer_rebuild_2026_11_26_test import fake as fake
+from whyb_shared.call_script import CallScript, ConversationStage
 
 
 def _stage(sid: str, actions: int) -> ConversationStage:
@@ -85,8 +85,8 @@ async def test_a_broken_opening_carried_from_pips_own_script_is_rewritten(
     from apps.workers import script_writer
     from apps.workers.opening_line import WrittenOpening
     from apps.workers.script_assist import JsonAnswer
-    from whyb_shared.opening_notices import SaidNotices
     from tests.script_writer_rebuild_2026_11_26_test import CAP, _context, _script
+    from whyb_shared.opening_notices import SaidNotices
 
     async def opening(brief: object, **kw: object) -> JsonAnswer[WrittenOpening]:
         return JsonAnswer(
@@ -106,8 +106,8 @@ async def test_a_broken_opening_carried_from_pips_own_script_is_rewritten(
 
 
 def _stale() -> CallScript:
-    from whyb_shared.call_script import ExampleLine
     from tests.script_writer_rebuild_2026_11_26_test import _script
+    from whyb_shared.call_script import ExampleLine
 
     script = _script()
     old = script.stages[0].model_copy(update={"sounds_like": "Old line."})
