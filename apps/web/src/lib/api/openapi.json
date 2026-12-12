@@ -9453,31 +9453,6 @@
         "title": "CalendarConnectOut",
         "type": "object"
       },
-      "WhybNumberOut": {
-        "additionalProperties": false,
-        "properties": {
-          "answering": {
-            "title": "Answering",
-            "type": "boolean"
-          },
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "e164",
-          "answering"
-        ],
-        "title": "WhybNumberOut",
-        "type": "object"
-      },
       "CallBackOut": {
         "additionalProperties": false,
         "description": "A caller who reached the line while it was not working properly.",
@@ -33320,13 +33295,6 @@
       "ForwardingOut": {
         "additionalProperties": false,
         "properties": {
-          "whyb_numbers": {
-            "items": {
-              "$ref": "#/components/schemas/WhybNumberOut"
-            },
-            "title": "WHYB Voice Numbers",
-            "type": "array"
-          },
           "concurrency_testable": {
             "title": "Concurrency Testable",
             "type": "boolean"
@@ -33345,6 +33313,13 @@
           "testing_available": {
             "title": "Testing Available",
             "type": "boolean"
+          },
+          "whyb_numbers": {
+            "items": {
+              "$ref": "#/components/schemas/WhybNumberOut"
+            },
+            "title": "Whyb Numbers",
+            "type": "array"
           }
         },
         "required": [
@@ -42961,18 +42936,6 @@
       "LineChangeIn": {
         "additionalProperties": false,
         "properties": {
-          "whyb_number_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "WHYB Voice Number Id"
-          },
           "carrier": {
             "enum": [
               "airtel",
@@ -43006,6 +42969,18 @@
             "minimum": 0.0,
             "title": "Ring Seconds",
             "type": "integer"
+          },
+          "whyb_number_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whyb Number Id"
           }
         },
         "required": [
@@ -43023,18 +42998,6 @@
           "attest": {
             "title": "Attest",
             "type": "boolean"
-          },
-          "whyb_number_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "WHYB Voice Number Id"
           },
           "carrier": {
             "enum": [
@@ -43075,6 +43038,18 @@
             "minimum": 0.0,
             "title": "Ring Seconds",
             "type": "integer"
+          },
+          "whyb_number_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whyb Number Id"
           }
         },
         "required": [
@@ -43115,29 +43090,6 @@
             "format": "date-time",
             "title": "Attested At",
             "type": "string"
-          },
-          "whyb_number_e164": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "WHYB Voice Number E164"
-          },
-          "whyb_number_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "WHYB Voice Number Id"
           },
           "caller_id_finding": {
             "anyOf": [
@@ -43262,6 +43214,29 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "whyb_number_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whyb Number E164"
+          },
+          "whyb_number_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whyb Number Id"
           }
         },
         "required": [
@@ -49415,21 +49390,6 @@
         "additionalProperties": false,
         "description": "This tenant's Principal Entity registration, as the platform last verified it.\n\nEvery field except `recorded` and `is_active` is nullable, because all of them are\ngenuinely absent before ops files anything. `is_active` is computed server-side for\nthe same reason `TmRegistrationOut.is_live` is: \"is `submitted` good enough\" is a\nquestion the console must not answer for itself, and this response and the launch\ngate must never disagree about it.",
         "properties": {
-          "whyb_tm_active": {
-            "title": "WHYB Voice Tm Active",
-            "type": "boolean"
-          },
-          "whyb_tm_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "WHYB Voice Tm Id"
-          },
           "entity_name": {
             "anyOf": [
               {
@@ -49505,6 +49465,21 @@
               }
             ],
             "title": "Verified At"
+          },
+          "whyb_tm_active": {
+            "title": "Whyb Tm Active",
+            "type": "boolean"
+          },
+          "whyb_tm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whyb Tm Id"
           }
         },
         "required": [
@@ -69863,7 +69838,7 @@
         "additionalProperties": false,
         "properties": {
           "blocked_on_whyb": {
-            "title": "Blocked On WHYB Voice",
+            "title": "Blocked On Whyb",
             "type": "integer"
           },
           "may_operate": {
@@ -79771,6 +79746,31 @@
           "example"
         ],
         "title": "WhatsAppTemplateVariableIn",
+        "type": "object"
+      },
+      "WhybNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answering": {
+            "title": "Answering",
+            "type": "boolean"
+          },
+          "e164": {
+            "title": "E164",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "e164",
+          "answering"
+        ],
+        "title": "WhybNumberOut",
         "type": "object"
       },
       "WindowOut": {

@@ -495,6 +495,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "MATERIAL: an existing sub-processor receives the caller's live voice, and the "
                 "carrier is new.",
             ),
+            Revision(
+                "30",
+                True,
+                "D-1127: the product and the supplier are named WHYB Voice, and every contact "
+                "address is the one mailbox on the new domain. MATERIAL: who the client "
+                "contracts with, and how to reach them, are named differently.",
+            ),
         ),
         effective_date="2026-09-02",
     ),
@@ -688,6 +695,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "call program, a backup voice platform and a telephone carrier. NOT MATERIAL: a "
                 "definition and a description; no right or obligation moves.",
             ),
+            Revision(
+                "21",
+                True,
+                "D-1127: the product and the supplier are named WHYB Voice, and every contact "
+                "address is the one mailbox on the new domain. MATERIAL: who the client "
+                "contracts with, and how to reach them, are named differently.",
+            ),
         ),
         effective_date="2026-09-02",
     ),
@@ -755,6 +769,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "self-serve or trial account before it runs; that review was removed. NOT "
                 "MATERIAL: it described a step on WHYB Voice's side, and the client is asked "
                 "for nothing new.",
+            ),
+            Revision(
+                "8",
+                True,
+                "D-1127: the product and the supplier are named WHYB Voice, and every contact "
+                "address is the one mailbox on the new domain. MATERIAL: who the client "
+                "contracts with, and how to reach them, are named differently.",
             ),
         ),
         effective_date="2026-09-02",
@@ -955,6 +976,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "platform and the former one; clause 5's exceptions name the carrier, the cloud "
                 "service, the backup platform and the speech company. MATERIAL: sub-processors "
                 "receive the caller's live voice without a data-processing agreement.",
+            ),
+            Revision(
+                "20",
+                True,
+                "D-1127: the product and the supplier are named WHYB Voice, and every contact "
+                "address is the one mailbox on the new domain. MATERIAL: who the client "
+                "contracts with, and how to reach them, are named differently.",
             ),
         ),
         effective_date="2026-09-02",
@@ -1235,6 +1263,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "its deletion is recorded. MATERIAL: new sub-processors and more data to an "
                 "existing one.",
             ),
+            Revision(
+                "27",
+                False,
+                "D-1127: the product and the supplier are named WHYB Voice, with the one "
+                "mailbox on the new domain. NOT MATERIAL: no company receives data it did not "
+                "receive before.",
+            ),
         ),
         effective_date="2026-09-02",
     ),
@@ -1296,6 +1331,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "it is added, and section 4 lists lapsed credit among what is not refunded. "
                 "MATERIAL: what an unused balance means changes.",
             ),
+            Revision(
+                "8",
+                False,
+                "D-1127: the product and the supplier are named WHYB Voice, with the one "
+                "mailbox on the new domain. NOT MATERIAL: no term about money changes.",
+            ),
         ),
         effective_date="2026-09-02",
     ),
@@ -1324,6 +1365,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "cannot be served on, and the Terms already route service to email. "
                 "Non-material — the identification is narrower and the serving claim "
                 "was one the Terms contradicted.",
+            ),
+            Revision(
+                "4",
+                False,
+                "D-1127: the product and the supplier are named WHYB Voice, with the one "
+                "mailbox on the new domain. NOT MATERIAL: the same officer answers, at a new "
+                "address.",
             ),
         ),
         effective_date="2026-09-02",
@@ -1375,6 +1423,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "storage (dismissals, opt-ins, caller-notice blanks, steps in progress, "
                 "operator support access); the notice had said the session mark was the "
                 "only one. Non-material: no tracking was added and nothing accepted changed.",
+            ),
+            Revision(
+                "7",
+                False,
+                "D-1127: the product and the supplier are named WHYB Voice, with the one "
+                "mailbox on the new domain. NOT MATERIAL: the same cookies and stored items, "
+                "under new names.",
             ),
         ),
         effective_date="2026-09-02",

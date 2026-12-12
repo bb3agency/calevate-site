@@ -395,6 +395,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:7961b767dab923670b9271af3f467b253d5f710498cec6f8707d1b3b1c171dfd",
       },
+      // D-1127: the product and the supplier are named WHYB Voice, and every contact address is
+      // the one mailbox on the new domain. MATERIAL: who the client contracts with, and how to
+      // reach them, are named differently.
+      {
+        revision: "30",
+        material: true,
+        contentHash: "sha256:22f3e0392fd171aeba8eb182fb17c0342ec004a25fd2e12a5879ae03a76f4bbc",
+      },
     ],
     effectiveDate: "2026-09-02",
   },
@@ -560,6 +568,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:0f442e720123ce87cd36278bb7969b925c823252b14f8bb7fa0af854ae5fc3ca",
       },
+      // D-1127: the product and the supplier are named WHYB Voice, and every contact address is
+      // the one mailbox on the new domain. MATERIAL: who the client contracts with, and how to
+      // reach them, are named differently.
+      {
+        revision: "21",
+        material: true,
+        contentHash: "sha256:98c443f6483ac203e02c2a7f36a0877deebe45ba20167e7591fd448e525b2192",
+      },
     ],
     effectiveDate: "2026-09-02",
   },
@@ -626,6 +642,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash:
           "sha256:ebd7a5a42392e395540fcddb7b9f78907ac602e3743804bd631833903c007c1d",
+      },
+      // D-1127: the product and the supplier are named WHYB Voice, and every contact address is
+      // the one mailbox on the new domain. MATERIAL: who the client contracts with, and how to
+      // reach them, are named differently.
+      {
+        revision: "8",
+        material: true,
+        contentHash: "sha256:298d69186d20e8417d3522f343a4d3dad7b24e8104cbb8af9b7321978ad1317f",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -792,6 +816,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash:
           "sha256:a9a12f733383518653091aec07688c69cca3aba9a232cfd946d83b648586c0cd",
+      },
+      // D-1127: the product and the supplier are named WHYB Voice, and every contact address is
+      // the one mailbox on the new domain. MATERIAL: who the client contracts with, and how to
+      // reach them, are named differently.
+      {
+        revision: "20",
+        material: true,
+        contentHash: "sha256:c246213bcec235dc2160d0746b2bc7c7f37ca441e0449cf1d75d8691eb584504",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -1066,6 +1098,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:55e173811bfbbcb5c60dff17fd8bf51c6579671deff3395729916de07285a635",
       },
+      // D-1127: the product and the supplier are named WHYB Voice, with the one mailbox on the
+      // new domain. NOT MATERIAL: no company receives data it did not receive before.
+      {
+        revision: "27",
+        material: false,
+        contentHash: "sha256:40b3e690d2df7dfe2426b54b68fb0e8bf593ce306236049596a6302b0f8c1f8f",
+      },
     ],
     effectiveDate: "2026-09-02",
   },
@@ -1115,6 +1154,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:5058e0670ca4ec8124e48ecc3520a3907ae95018635cfa21f67eede09e9689de",
       },
+      // D-1127: the product and the supplier are named WHYB Voice, with the one mailbox on the
+      // new domain. NOT MATERIAL: no term about money changes.
+      {
+        revision: "8",
+        material: false,
+        contentHash: "sha256:18f516050083e5007b199bf7babb9bcccc8ae551c6d1d0af1aecd860bd63456b",
+      },
     ],
     effectiveDate: "2026-09-02",
   },
@@ -1129,6 +1175,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash:
           "sha256:a89df0e1ea88c1eb4bbfb00a285628857cd71a4a563ce61247fd5f6f9ef4d4d4",
+      },
+      // D-1127: the product and the supplier are named WHYB Voice, with the one mailbox on the
+      // new domain. NOT MATERIAL: the same officer answers, at a new address.
+      {
+        revision: "4",
+        material: false,
+        contentHash: "sha256:6bc8fe0201cac82e2dd881e206d66abd08e8c960beb4fb3e80bfcd4e6ef73e8a",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -1174,6 +1227,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash:
           "sha256:e578759f084b5a8f5776ceaedad8742a42abe1a95d3c7af8de7e24584123a32e",
+      },
+      // D-1127: the product and the supplier are named WHYB Voice, with the one mailbox on the
+      // new domain. NOT MATERIAL: the same cookies and stored items, under new names.
+      {
+        revision: "7",
+        material: false,
+        contentHash: "sha256:512b95403b2eefd81303d4ff15b5db9ae55903a5d968d766ac2bdd7922d0dfa5",
       },
     ],
     effectiveDate: "2026-09-02",

@@ -20652,18 +20652,6 @@ export interface components {
             /** Authorize Url */
             authorize_url: string;
         };
-        /** WhybNumberOut */
-        WhybNumberOut: {
-            /** Answering */
-            answering: boolean;
-            /** E164 */
-            e164: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-        };
         /**
          * CallBackOut
          * @description A caller who reached the line while it was not working properly.
@@ -29237,8 +29225,6 @@ export interface components {
         };
         /** ForwardingOut */
         ForwardingOut: {
-            /** WHYB Voice Numbers */
-            whyb_numbers: components["schemas"]["WhybNumberOut"][];
             /** Concurrency Testable */
             concurrency_testable: boolean;
             /** Lines */
@@ -29247,6 +29233,8 @@ export interface components {
             max_lines: number;
             /** Testing Available */
             testing_available: boolean;
+            /** Whyb Numbers */
+            whyb_numbers: components["schemas"]["WhybNumberOut"][];
         };
         /** ForwardingTestOut */
         ForwardingTestOut: {
@@ -32721,8 +32709,6 @@ export interface components {
         };
         /** LineChangeIn */
         LineChangeIn: {
-            /** WHYB Voice Number Id */
-            whyb_number_id?: string | null;
             /**
              * Carrier
              * @enum {string}
@@ -32740,13 +32726,13 @@ export interface components {
             mode: "conditional" | "all_calls";
             /** Ring Seconds */
             ring_seconds: number;
+            /** Whyb Number Id */
+            whyb_number_id?: string | null;
         };
         /** LineIn */
         LineIn: {
             /** Attest */
             attest: boolean;
-            /** WHYB Voice Number Id */
-            whyb_number_id?: string | null;
             /**
              * Carrier
              * @enum {string}
@@ -32766,6 +32752,8 @@ export interface components {
             number: string;
             /** Ring Seconds */
             ring_seconds: number;
+            /** Whyb Number Id */
+            whyb_number_id?: string | null;
         };
         /** LineNumberOut */
         LineNumberOut: {
@@ -32784,10 +32772,6 @@ export interface components {
              * Format: date-time
              */
             attested_at: string;
-            /** WHYB Voice Number E164 */
-            whyb_number_e164: string | null;
-            /** WHYB Voice Number Id */
-            whyb_number_id: string | null;
             /** Caller Id Finding */
             caller_id_finding: ("caller_shown" | "business_number_shown" | "other_number_shown") | null;
             /**
@@ -32827,6 +32811,10 @@ export interface components {
              * @enum {string}
              */
             status: "untested" | "testing" | "working" | "not_working";
+            /** Whyb Number E164 */
+            whyb_number_e164: string | null;
+            /** Whyb Number Id */
+            whyb_number_id: string | null;
         };
         /** LineTodayOut */
         LineTodayOut: {
@@ -35110,10 +35098,6 @@ export interface components {
          *     gate must never disagree about it.
          */
         PeRegistrationOut: {
-            /** WHYB Voice Tm Active */
-            whyb_tm_active: boolean;
-            /** WHYB Voice Tm Id */
-            whyb_tm_id: string | null;
             /** Entity Name */
             entity_name: string | null;
             /** Is Active */
@@ -35130,6 +35114,10 @@ export interface components {
             tm_link_status: string | null;
             /** Verified At */
             verified_at: string | null;
+            /** Whyb Tm Active */
+            whyb_tm_active: boolean;
+            /** Whyb Tm Id */
+            whyb_tm_id: string | null;
         };
         /**
          * PendingCardOut
@@ -42533,7 +42521,7 @@ export interface components {
         };
         /** TenantReadinessOut */
         TenantReadinessOut: {
-            /** Blocked On WHYB Voice */
+            /** Blocked On Whyb */
             blocked_on_whyb: number;
             /** May Operate */
             may_operate: boolean;
@@ -46134,6 +46122,18 @@ export interface components {
             example: string;
             /** Label */
             label: string;
+        };
+        /** WhybNumberOut */
+        WhybNumberOut: {
+            /** Answering */
+            answering: boolean;
+            /** E164 */
+            e164: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** WindowOut */
         WindowOut: {
