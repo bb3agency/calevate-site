@@ -1140,9 +1140,19 @@
     "reading_truth._WHEN_CLAUSE": ["when", "whenever", "once", "if", "until", "till"],
     "reading_truth._PURPOSE_OPENS": ["to", "about", "regarding", "for", "with"],
     "reading_truth._WHEN_TOKEN": "^(?:\\d{1,2}(?:[:.]\\d{2})?(?:am|pm|st|nd|rd|th)?|[-,])$",
+    "redaction._DIGIT_WORDS": {
+      "జీరో": "0", "వన్": "1", "టూ": "2", "త్రీ": "3", "ఫోర్": "4", "ఫైవ్": "5",
+      "సిక్స్": "6", "సెవెన్": "7", "ఎయిట్": "8", "నైన్": "9", "సున్నా": "0", "ఒకటి": "1",
+      "రెండు": "2", "మూడు": "3", "నాలుగు": "4", "ఐదు": "5", "ఆరు": "6", "ఏడు": "7",
+      "ఎనిమిది": "8", "తొమ్మిది": "9", "అయిదు": "5", "ज़ीरो": "0", "वन": "1", "टू": "2",
+      "थ्री": "3", "फोर": "4", "फाइव": "5", "सिक्स": "6", "सेवन": "7", "एट": "8",
+      "नाइन": "9", "जीरो": "0", "शून्य": "0", "एक": "1", "दो": "2", "तीन": "3",
+      "चार": "4", "पांच": "5", "छह": "6", "सात": "7", "आठ": "8", "नौ": "9",
+      "पाँच": "5", "छः": "6"
+    },
     "redaction._REPEATS": {
-      "double": "2",
-      "triple": "3"
+      "double": "2", "డబుల్": "2", "डबल": "2",
+      "triple": "3", "ట్రిపుల్": "3", "ट्रिपल": "3"
     },
     "script_writer._HAS_THEM_DO": "\\b(?:tap|type|open|show|enter|add|install|choose|select|press|go\\s+to|look\\s+at)\\b",
     "step_writer._COMMON": ["the", "and", "for", "you", "your", "our", "are", "with", "this", "that", "from", "has"],
@@ -2681,7 +2691,8 @@
     "reading_truth._WHEN_CLAUSE": "Words that open a time said as a clause in a 'Call them back ...' step ('when they have time', 'once they are home'). All of it is time, up to a word of _PURPOSE_OPENS, and is left out beside the booked time (reading_truth._call_back_purpose). Lower case, matched whole. Emptying it leaves the end of such a clause in the step.",
     "reading_truth._PURPOSE_OPENS": "Words that open what a call back is for ('to share the price list', 'about the visit'), read after a time said as a clause (reading_truth._call_back_purpose). Lower case, matched whole. Emptying it drops the purpose after such a clause.",
     "reading_truth._LEADS_IN": "Words that belong to a time only inside it ('at about 6', 'in the evening'): at the end of the time they lead into the purpose ('about the visit') and go back to it (reading_truth._call_back_purpose). Lower case. Emptying it leaves them with the time.",
-    "redaction._REPEATS": "How a repeated digit is read aloud ('double nine' is 99), each word with its count in digits, for checking a captured phone number against what the caller said (apps/workers/redaction.py said_digits). Lower case. Emptying it reads 'double nine' as one 9, so such a number is marked for review.",
+    "redaction._DIGIT_WORDS": "One digit said as a word, in Telugu and Hindi letters (the English words written in those letters too), each with its digit. Six or more in a row are a number read aloud, which is hidden in every transcript shown (apps/workers/redaction.py spoken_digit_runs), and they are how a captured phone number is checked against what the caller said. The romanised words are in code. Emptying it shows phone numbers read aloud in Telugu or Hindi to everyone who can open a call.",
+    "redaction._REPEATS": "How a repeated digit is read aloud ('double nine' is 99), each word with its count in digits, for hiding a number read aloud in a transcript and for checking a captured phone number against what the caller said (apps/workers/redaction.py). Lower case. Emptying it reads 'double nine' as one 9, so such a number can be shown in a transcript, and is marked for review.",
     "script_writer._HAS_THEM_DO": "Words of a step's name that have the person do something on a screen ('tap', 'open', 'show'): an outline whose close has one after the owner's last task gets a repair (apps/workers/script_writer.py outline_task_problems). Ignoring case. Emptying it stops that repair.",
     "step_writer._COMMON": "Words that tie no fact to a step ('the', 'your', 'with'), left out when the facts sent with a step are picked by the words they share with it (apps/workers/step_writer.py facts_for). Lower case. Emptying it lets those words rank the facts.",
     "query_terms.CONCEPTS": "The English words a business's knowledge uses for each thing query_terms.EXPANSIONS names: a question holding the Telugu or Hindi word also searches for these (apps/api/retrieval/query_terms.py expansion). The keys are the things EXPANSIONS uses; a thing there and not here is ignored and logged. Emptying a thing's words switches its widening off.",

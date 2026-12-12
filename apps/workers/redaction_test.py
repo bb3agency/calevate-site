@@ -7,7 +7,15 @@ a false positive silently destroys the transcript a client paid for.
 
 from __future__ import annotations
 
-from apps.workers.redaction import is_valid_aadhaar, is_valid_luhn, redact, spoken_digit_runs
+import pytest
+
+from apps.workers.redaction import (
+    is_valid_aadhaar,
+    is_valid_luhn,
+    redact,
+    said_digits,
+    spoken_digit_runs,
+)
 
 # Verhoeff-valid Aadhaar-shaped test number (not a real allocation).
 VALID_AADHAAR = "234123412346"
@@ -107,6 +115,33 @@ def test_spoken_digits_in_hindi_are_caught_too() -> None:
 
     # Transliteration is not standardised, so the common variants map to the same digit.
     assert spoken_digit_runs("tin char panch che sat ath")[0][2] == "345678"
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "నా నంబర్ తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా అండి",
+        "నైన్ ఎయిట్ సెవెన్ సిక్స్ ఫైవ్ ఫోర్ త్రీ టూ వన్ జీరో.",
+        "मेरा नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है",
+    ],
+)
+def test_a_number_read_aloud_in_the_languages_own_letters_is_caught(said: str) -> None:
+    """Our call loop's recogniser writes each language in its own letters."""
+    assert [digits for _, _, digits in spoken_digit_runs(said)] == ["9876543210"]
+    assert said_digits(said) == ["9876543210"]
+    assert "[phone ••10]" in redact(said).text
+
+
+def test_a_repeated_digit_does_not_end_a_number_read_aloud() -> None:
+    said = "it is nine eight double seven six five four three two one, double check it"
+    assert redact(said).text == "it is [phone ••21], double check it"
+    assert redact("డబుల్ నైన్ ఎయిట్ సెవెన్ సిక్స్ ఫైవ్").text == "[redacted]"
+    assert redact("a double room for two").kinds == []
+
+
+def test_an_ordinary_telugu_count_is_not_a_number() -> None:
+    said = "నాకు రెండు కిలోలు, మూడు ప్యాకెట్లు కావాలి"
+    assert redact(said).text == said
 
 
 def test_a_run_of_refusals_is_not_mistaken_for_a_number() -> None:
