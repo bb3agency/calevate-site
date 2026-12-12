@@ -4929,13 +4929,9 @@ async def _engine_minute_cost(
             "engine_minute_rate_unattested",
             detail=(
                 f"engine={snapshot.engine} rate_key={priced.rate_key}: "
-                + (
-                    "no attested per-minute price"
-                    if priced.inr_per_min is None
-                    else "no attested wallet top-up fee"
-                )
-                + ", so this call's minutes were metered with no cost. Attest it in the ops "
-                "engine-minute panel; the margin on this call reads better than it is."
+                "no attested per-minute price, so this call's minutes were metered with no "
+                "cost. Attest it in the ops engine-minute panel; the margin on this call reads "
+                "better than it is."
             ),
             call_id=str(call_id),
             tenant_id=str(tenant_id),
