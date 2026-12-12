@@ -112,9 +112,17 @@ const RESULT_WORDS: Record<string, string> = {
   delivery: "Started: a new lead",
   manual: "Started by hand",
   call: "Started after a call",
-  "not_sent:no_consent": "Not sent: no consent",
-  "not_sent:blocked": "Not sent: blocked",
-  "not_sent:not_connected": "Not sent: WhatsApp not connected",
+  // The codes of the one WhatsApp send (`crm/swipe.send_whatsapp_follow_up`).
+  "not_sent:whatsapp_recipient_not_opted_in": "Not sent: they have not agreed to WhatsApp",
+  "not_sent:whatsapp_consent_reask_locked": "Not sent: they said no to WhatsApp",
+  "not_sent:whatsapp_blocked_dnc": "Not sent: on do-not-call",
+  "not_sent:whatsapp_not_connected": "Not sent: WhatsApp not connected",
+  "not_sent:whatsapp_reconnect_needed": "Not sent: connect WhatsApp again",
+  "not_sent:whatsapp_template_not_approved": "Not sent: message not approved",
+  "not_sent:whatsapp_values_mismatch": "Not sent: a blank had nothing to fill it",
+  "not_sent:whatsapp_unanswered": "WhatsApp did not answer: check the chat",
+  "not_sent:idempotent_request_in_doubt": "It may have been sent: check the chat",
+  "not_sent:idempotent_request_in_flight": "It may have been sent: check the chat",
   "not_sent:no_call": "Not sent: no call yet",
   "not_sent:no_address": "Not sent: nobody to tell",
   "not_sent:no_lead": "Not sent: no lead yet",
@@ -134,7 +142,11 @@ export function resultWords(code: string | null): string {
   if (known) return known;
   if (code.startsWith("branch:")) return `Went: ${exitWords(code.slice("branch:".length))}`;
   // `blocked:<rule>` carries the compliance gate's rule name, which is not owner wording.
-  if (code.startsWith("blocked:")) return "Call not allowed";
+  if (code.startsWith("blocked:") || code.startsWith("refused:")) return "Call not allowed";
+  // The rest of these carry our own codes or an HTTP status, which no owner can read.
+  if (code.startsWith("not_sent:")) return "Not sent";
+  if (code.startsWith("failed:")) return "Did not work";
+  if (code.startsWith("skipped:")) return "Skipped";
   return plainWords(code.replace(":", ": "));
 }
 

@@ -186,6 +186,12 @@ async def create_key(
             raise _bad_field("agent_ids", f"At most {MAX_AGENTS} agents.")
         await _agents_visible(session, agents)
     cidrs = checked_cidrs(ip_cidrs)
+    # Count and insert under one per-account lock, or two creates at one under the cap would
+    # each read room for themselves.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"),
+        {"lock": f"api-keys:{tenant_id}"},
+    )
     live = (
         await session.execute(
             text("SELECT count(*) FROM api_keys WHERE revoked_at IS NULL AND expires_at > now()")

@@ -282,7 +282,7 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
             detail="The push body exceeds the accepted size.",
             status=413,
         )
-    body = _push_body(raw, request.headers.get("content-type", ""))
+    body = service.without_nul(_push_body(raw, request.headers.get("content-type", "")))
     items = portals.records(config.source, body)
     outcomes: Counter[str] = Counter()
     if not items:
@@ -641,6 +641,7 @@ async def _absorb_leadgen(
     notification: meta.LeadNotification,
     received_at: float,
     payload_hash: str | None = None,
+    submitted_at: datetime | None = None,
 ) -> Literal["accepted", "duplicate", "refused", "deferred"]:
     """One lead, one transaction — the unit of work Meta actually delivers.
 
@@ -698,6 +699,7 @@ async def _absorb_leadgen(
             notification=notification,
             received_at=received_at,
             row_id=claim.row_id,
+            submitted_at=notification.submitted_at() or submitted_at,
         )
     except Exception:
         # Anything that is not a verdict (a database error, a Graph client bug). Left
@@ -724,6 +726,7 @@ async def _absorb_claimed(
     notification: meta.LeadNotification,
     received_at: float,
     row_id: UUID,
+    submitted_at: datetime | None,
 ) -> Literal["accepted", "refused", "deferred"]:
     """`_absorb_leadgen` past its claim: read the answers, then write the lead."""
     # ONE lookup for "may we read this client's leads" and "with what" — the capability
@@ -779,6 +782,7 @@ async def _absorb_claimed(
                 # lands and the dial does not.
                 require_form_consent=True,
                 provenance={config.source: notification.provenance()},
+                submitted_at=submitted_at,
             )
             await mark_inbox_processed(session, row_id=row_id)
     except ProblemError as exc:
@@ -1316,7 +1320,8 @@ async def meta_redrive(
         rows = (
             await session.execute(
                 text(
-                    "SELECT event_key, payload_hash, last_error FROM webhook_inbox_events "
+                    "SELECT event_key, payload_hash, last_error, created_at "
+                    "FROM webhook_inbox_events "
                     "WHERE provider = :provider AND status = 'failed' "
                     "AND last_error = ANY(:reasons) ORDER BY created_at LIMIT :limit"
                 ),
@@ -1343,7 +1348,7 @@ async def meta_redrive(
         )
 
     outcomes: Counter[str] = Counter()
-    for event_key, payload_hash, recorded_reason in rows:
+    for event_key, payload_hash, recorded_reason, first_seen in rows:
         outcome = await _absorb_leadgen(
             webhook_id=webhook_id,
             config=config,
@@ -1355,6 +1360,9 @@ async def meta_redrive(
             notification=meta.LeadNotification(leadgen_id=str(event_key)),
             received_at=received_at,
             payload_hash=str(payload_hash),
+            # The row keeps no `created_time`; when Meta first told us is the latest the
+            # person can have submitted, so an old lead is kept and not rung.
+            submitted_at=first_seen,
         )
         outcomes[outcome] += 1
         if outcome == _DEFERRED:

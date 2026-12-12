@@ -15,11 +15,15 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import pytest
+from apps.api.campaigns.results import contacts_page
+from apps.api.campaigns.waiting import waiting_reason
 from apps.api.compliance import dnc_recall as api_dnc_recall
 from apps.api.core import loadshed
 from apps.api.db.session import tenant_session
+from apps.api.engine.vendor_http import LINES_BUSY_CODE
 from apps.workers import campaign_dispatch, dial_recall, dnc_recall
 from calevate_shared.engine import RecallOutcome
+from calevate_shared.events import NotPlacedReason
 from sqlalchemy import text
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _calls_placed,
@@ -71,10 +75,10 @@ async def _state(tenant_id: uuid.UUID, campaign_id: uuid.UUID) -> tuple[str, str
         row = (
             await session.execute(
                 text(
-                    "SELECT c.status, cc.status, cc.attempts, "
+                    "SELECT (SELECT c.status FROM calls c WHERE c.campaign_id = cc.campaign_id "
+                    "  ORDER BY c.created_at DESC, c.id DESC LIMIT 1), cc.status, cc.attempts, "
                     "  COALESCE(cc.next_attempt_at <= now(), true) "
-                    "FROM campaign_contacts cc JOIN calls c ON c.id = cc.last_call_id "
-                    "WHERE cc.campaign_id = :c"
+                    "FROM campaign_contacts cc WHERE cc.campaign_id = :c"
                 ),
                 {"c": campaign_id},
             )
@@ -220,6 +224,84 @@ async def test_a_dial_the_carrier_dropped_for_full_lines_waits_a_minute_and_spen
     assert settled == "pending"
     assert await _state(tenant_id, campaign_id) == ("failed", "pending", 0, False)
     assert 0 < float(due_in) <= 60
+
+
+@pytest.mark.parametrize(
+    ("reason", "rule"), [("lines_full", LINES_BUSY_CODE), ("refused", "engine_rejected")]
+)
+async def test_a_dial_dropped_after_it_left_reads_like_one_refused_at_the_dial(
+    reason: NotPlacedReason, rule: str
+) -> None:
+    """The people list shows why the person waits and no try that never rang: the time and the
+    call go back to the last try that did, and a call-back to the number is not that try."""
+    phone = "9876670011" if reason == "lines_full" else "9876670012"
+    tenant_id, campaign_id, dropped, _ecid = await _dialled(phone)
+    async with tenant_session(tenant_id) as session:
+        rang, call_back = uuid.uuid4(), uuid.uuid4()
+        for call_id, minutes in ((rang, 120), (call_back, 60)):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, campaign_id, engine_call_id, "
+                    "direction, to_e164, status, created_at, updated_at) SELECT :i, tenant_id, "
+                    "agent_id, campaign_id, :e, 'outbound', to_e164, 'no_answer', "
+                    "now() - make_interval(mins => :m), now() FROM calls WHERE id = :c"
+                ),
+                {"i": call_id, "e": f"prior_{call_id.hex}", "m": minutes, "c": dropped},
+            )
+        await session.execute(
+            text(
+                "INSERT INTO scheduled_callbacks (id, tenant_id, agent_id, source_execution_id, "
+                "phone_e164, requested_at, booked_at, status, settled_at, last_call_id) SELECT "
+                ":i, tenant_id, agent_id, :e, to_e164, now(), now(), 'completed', now(), id "
+                "FROM calls WHERE id = :c"
+            ),
+            {"i": uuid.uuid4(), "e": f"cb_{call_back.hex}", "c": call_back},
+        )
+        await session.execute(
+            text("UPDATE campaign_contacts SET attempts = 2 WHERE campaign_id = :c"),
+            {"c": campaign_id},
+        )
+        await campaign_dispatch.resolve_campaign_contact(
+            session,
+            tenant_id=tenant_id,
+            call_id=dropped,
+            call_status="failed",
+            not_placed=reason,
+        )
+        row = (
+            await session.execute(
+                text(
+                    "SELECT attempts, waiting_rule, last_call_id, "
+                    "last_attempt_at < now() - interval '90 minutes' FROM campaign_contacts "
+                    "WHERE campaign_id = :c"
+                ),
+                {"c": campaign_id},
+            )
+        ).one()
+        page = await contacts_page(
+            session, campaign_id=campaign_id, outcome=None, search=None, limit=10, offset=0
+        )
+    assert tuple(row) == (1, rule, rang, True)
+    assert page.items[0]["waiting_reason"] == waiting_reason(rule)
+    assert waiting_reason(rule) != waiting_reason("no such rule")
+
+
+async def test_a_first_dial_that_never_rang_leaves_the_person_not_called() -> None:
+    tenant_id, campaign_id, call_id, _ecid = await _dialled("9876670013")
+    async with tenant_session(tenant_id) as session:
+        await campaign_dispatch.settle_recalled_contact(
+            session, call_id=call_id, rule=LINES_BUSY_CODE
+        )
+        row = (
+            await session.execute(
+                text(
+                    "SELECT attempts, last_call_id, last_attempt_at FROM campaign_contacts "
+                    "WHERE campaign_id = :c"
+                ),
+                {"c": campaign_id},
+            )
+        ).one()
+    assert tuple(row) == (0, None, None)
 
 
 @pytest.mark.parametrize("outcome", [RecallOutcome.UNKNOWN, RecallOutcome.ALREADY_RUNNING])

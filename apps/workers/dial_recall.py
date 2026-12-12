@@ -142,7 +142,7 @@ async def close_called_off_dial(
     if closed is None:
         return False
     await settle_recalled_contact(
-        session, call_id=call_id, person_refused=person_reason is not None
+        session, call_id=call_id, rule=None if person_reason is not None else BIG_RED_SWITCH_RULE
     )
     if person_reason is None:
         await callbacks.defer_recalled(

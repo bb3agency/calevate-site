@@ -467,9 +467,12 @@ async def start_run(
     # Every caller read "live" earlier and unlocked, so a start racing a turn-off would
     # otherwise insert a run after `stop_runs` swept, left waiting under an off Follow-up
     # until `end_overdue`, and carried on if the owner turned it back on.
+    # Under an hourly cap the lock also excludes other starts: two counting the same hour at
+    # once would both take its last turn.
+    lock = "FOR SHARE" if follow_up.settings.starts_per_hour is None else "FOR NO KEY UPDATE"
     still_live = (
         await session.execute(
-            text("SELECT status = 'live' FROM follow_ups WHERE id = :fid FOR SHARE"),
+            text(f"SELECT status = 'live' FROM follow_ups WHERE id = :fid {lock}"),
             {"fid": follow_up.id},
         )
     ).scalar()
@@ -885,11 +888,17 @@ async def call_refused(session: AsyncSession, ref: CallbackRef, *, rule: str) ->
 NOT_RUNG_RETRY: Final = timedelta(minutes=30)
 
 
-async def _keep_step(session: AsyncSession, *, call_id: UUID) -> None:
-    """The phone company took this call and then would not place it for a reason of ours
-    (`not_placed_reason` `refused`): nobody was rung, so the run stays at its call step with
-    its tries. A try already on the books makes the call (`callbacks.settle_dialled` puts the
-    refused one back there); a run with none takes the step again."""
+#: The same when every line was in use: a line frees as soon as any call ends
+#: (`campaign_dispatch._SETTLE_LINE_WAIT`).
+LINES_FULL_RETRY: Final = timedelta(minutes=1)
+
+
+async def _keep_step(session: AsyncSession, *, call_id: UUID, wait: timedelta) -> None:
+    """This call was never placed (`calls.not_placed_reason`: our account was refused, every
+    line was in use, the dial was lost before it left): nobody was rung, so the run stays at
+    its call step with its tries rather than leaving it as "not reached". A try already on the
+    books makes the call (`callbacks.settle_dialled` puts the unplaced one back there); a run
+    with none takes the step again after `wait`."""
     await session.execute(
         text(
             "UPDATE follow_up_runs r SET waiting_call_id = NULL, updated_at = now(), "
@@ -900,7 +909,7 @@ async def _keep_step(session: AsyncSession, *, call_id: UUID) -> None:
             "  THEN NULL ELSE now() + make_interval(secs => :wait) END "
             "WHERE r.waiting_call_id = :cid AND r.status = 'waiting'"
         ),
-        {"cid": call_id, "wait": NOT_RUNG_RETRY.total_seconds()},
+        {"cid": call_id, "wait": wait.total_seconds()},
     )
 
 
@@ -913,8 +922,9 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
     ).first()
     if call is None:
         return []
-    if call[1] == "refused":
-        await _keep_step(session, call_id=call_id)
+    if call[1] is not None:
+        wait = LINES_FULL_RETRY if call[1] == "lines_full" else NOT_RUNG_RETRY
+        await _keep_step(session, call_id=call_id, wait=wait)
         return []
     answered = str(call[0]) == "completed"
     # A call-back is matched only while the run is still at the step that booked it: once
@@ -1431,26 +1441,32 @@ async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
         if tool is None or not tool.enabled:
             return StepResult.go("failed", "failed:action_off")
         call = None
+        received: dict[str, Any] = {}
         if run.last_call_id is not None:
             row = (
                 await session.execute(
                     text(
-                        "SELECT engine_call_id, direction, from_e164, to_e164 FROM calls "
-                        "WHERE id = :cid"
+                        "SELECT c.engine_call_id, c.direction, e.data FROM calls c "
+                        "LEFT JOIN call_extractions e ON e.call_id = c.id WHERE c.id = :cid"
                     ),
                     {"cid": run.last_call_id},
                 )
             ).first()
             if row is not None:
-                caller = row[3] if row[1] == "outbound" else row[2]
+                # The person is the run's own number, never the call's: a forwarded call can
+                # show the business's number instead of the caller's (D-746).
                 call = CallFacts(
                     call_ref=row[0] or str(run.last_call_id),
-                    caller_e164=caller,
+                    caller_e164=run.phone_e164,
                     direction=row[1],
                     call_id=run.last_call_id,
                 )
+                # What the call's reading captured fills the values the action collects, as it
+                # does for an action that runs after each call (`run_after_call_actions`).
+                read = row[2] if isinstance(row[2], dict) else {}
+                received = {k: v for k, v in read.items() if isinstance(v, str | int | float)}
         result = await execute_action(
-            session, tool=tool, received={}, source="after_call", call=call
+            session, tool=tool, received=received, source="after_call", call=call
         )
     return (
         StepResult.go("done", "done")

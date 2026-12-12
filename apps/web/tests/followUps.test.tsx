@@ -259,6 +259,14 @@ describe("the step tree", () => {
     expect(resultWords("blocked:closed")).toBe("No calling hours open");
     expect(resultWords("held_for_release")).toBe("Waiting for you to release it");
     expect(resultWords("rebooked")).toBe("Call booked again");
+    // The codes the WhatsApp and action steps really write, never shown as codes.
+    expect(resultWords("not_sent:whatsapp_recipient_not_opted_in")).toBe(
+      "Not sent: they have not agreed to WhatsApp",
+    );
+    expect(resultWords("not_sent:whatsapp_http_400")).toBe("Not sent");
+    expect(resultWords("failed:http_500")).toBe("Did not work");
+    expect(resultWords("skipped:lead_assignee_unknown")).toBe("Skipped");
+    expect(resultWords("refused:engine_rejected")).toBe("Call not allowed");
     expect(resultWords("do_not_call")).toBe("On do-not-call");
     expect(resultWords("replied")).toBe("They replied on WhatsApp");
     expect(resultWords("lead_won")).toBe("Lead marked won");

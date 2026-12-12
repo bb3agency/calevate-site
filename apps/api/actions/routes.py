@@ -290,6 +290,15 @@ async def delete_credential(
         summary={"agents_resynced": len(agents)},
     )
     await _resync(session, agents)
+    if (
+        resolved is not None
+        and resolved.kind in oauth.GOOGLE_KINDS
+        and await creds.any_of_kinds(session, oauth.GOOGLE_KINDS)
+    ):
+        # Google revokes the person's whole grant to our app, every scope "simultaneously"
+        # (developers.google.com/identity/protocols/oauth2/web-server, read 13 Dec 2026), so
+        # revoking here would also cut off the account's other Google connection.
+        return
     await _revoke_at_vendor(resolved)
 
 
