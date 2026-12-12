@@ -69,7 +69,7 @@ _STATUS_WORDS: Final = {"draft": "Draft", "live": "On", "paused": "Paused", "off
 #: What a `needs` entry of a ready-made one asks of the account, and how to meet it.
 _NEEDS: Final = {
     "outbound_agent": "a published agent that makes calls (agents_do agent_create, agent_publish)",
-    "whatsapp_template": "an approved WhatsApp message (the WhatsApp screen)",
+    "whatsapp_template": "an approved WhatsApp message (the Integrations screen)",
 }
 
 #: How a definition is written, returned by `follow_ups_list` and with every refusal of a
@@ -952,7 +952,7 @@ async def _plan_campaign_whatsapp(
     if await connected_account(session) is None:
         raise WriteRefusedError(
             "WhatsApp is not connected, so there is nothing to send it from; tell the person "
-            "to connect WhatsApp on the WhatsApp screen first",
+            "to connect WhatsApp on the Integrations screen first",
             plain="Connect WhatsApp first, then ask again.",
         )
     again = card.made is not None

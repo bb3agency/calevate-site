@@ -667,7 +667,7 @@ async def inbound_stopped(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
 ACTION_BROKEN_DETAIL = (
     "The agent could not use this action on a call because the account it needs is not "
     "connected or no longer accepts the connection. Callers are told it cannot be done "
-    "right now. Reconnect the account on the Connections screen, then test the action."
+    "right now. Reconnect the account on the Integrations screen, then test the action."
 )
 #: Outcomes of a run that mean the connection is the problem
 #: (`actions/in_call.CONNECTION_BROKEN`, spelled here to keep crm off the actions package).

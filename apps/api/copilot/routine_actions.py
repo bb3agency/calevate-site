@@ -36,13 +36,14 @@ from apps.api.copilot.actions import (
     action_schema,
     parse_args,
 )
+from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.copilot.memory import redacted_content
 from apps.api.copilot.routine_models import MAX_ROUTINE_INSTRUCTION, MAX_ROUTINE_NAME
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.errors import ProblemError
 
-_WHERE: Final = "on the Assistant screen, under Routines"
+_WHERE: Final = f"on the {ASSISTANT_NAME} screen, under Routines"
 _CLOCK: Final = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 _DAY_NAMES: Final = dict(
     zip(routines.WEEKDAYS, ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), strict=True)
