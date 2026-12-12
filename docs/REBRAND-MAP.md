@@ -27,7 +27,7 @@ deleted once this has merged. Left: the
 host (`runbooks/whyb-cutover.md`) and Umesh's list.
 
 **Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables
-(branch `thin/drop`), then the rename, branched from whatever is pushed by then. Set up Plivo
+(branch `w2/drop`, migration `b09d73b61bbc`; never the older `thin/drop`), then the rename, branched from whatever is pushed by then. Set up Plivo
 applications, client sub-accounts and the Pipecat Cloud agent and secret set
 (`calevate-voice-worker`, `calevate-voice-worker-secrets`) only after the rename: our code finds
 them by name.
