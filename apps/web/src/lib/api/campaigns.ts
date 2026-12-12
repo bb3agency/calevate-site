@@ -696,15 +696,6 @@ export function useArchiveCampaign(session: Session, campaignId: string) {
   });
 }
 
-export function useStopCampaign(session: Session, campaignId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      apiRequest<void>(session, `/v1/campaigns/${campaignId}/stop`, { method: "POST" }),
-    onSuccess: () => refreshCampaigns(client, session.orgSlug),
-  });
-}
-
 export function useDuplicateCampaign(session: Session, campaignId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -745,19 +736,6 @@ export function addLeadsToCampaign(session: Session, chosen: LeadsToCampaign): P
       "lens" in chosen
         ? { lens: lensBody({ ...chosen.lens, columns: undefined }), expected_count: chosen.expectedCount }
         : { lead_ids: chosen.leadIds },
-  });
-}
-
-export function useRemoveContacts(session: Session, campaignId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (contactIds: string[]) =>
-      apiRequest<Schemas["RemoveContactsOut"]>(
-        session,
-        `/v1/campaigns/${campaignId}/contacts/remove`,
-        { method: "POST", body: { contact_ids: contactIds } },
-      ),
-    onSuccess: () => refreshCampaigns(client, session.orgSlug),
   });
 }
 
