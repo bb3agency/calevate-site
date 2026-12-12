@@ -116,30 +116,60 @@ answering agents on the engine that failed, so agents still on another engine ke
 healer screen names the engine. Check the vendor's status page, and if it will be hours, do section 4
 with the engine you kept ready.
 
-## 9. Before deploying the release that removes ThinnestAI
+## 9. From the server's release to the one without ThinnestAI
 
-The release with D-1124 has no ThinnestAI engine. A handle ThinnestAI issued resolves to no engine
-there and is left as it is in our records, so the release may reach production only once nothing of
-ours still runs on ThinnestAI. Do these three on the release now running, in this order:
+The release with D-1124 has no ThinnestAI engine: a handle ThinnestAI issued resolves to no engine
+there and is left as it is in our records. So it may reach production only once nothing of ours still
+runs on ThinnestAI, and production goes there in **two** deploys. Production runs 0.10.1 (`35401a454`),
+which cannot make the switch:
 
-1. **Finish the switch to our own call loop** (sections 1 to 5, with ThinnestAI as the old engine and
-   `pipecat` as the new one, D-1125): every agent, inbound line and campaign moved, and every client on
-   a number of our Plivo account that answers on the loop (`carriers.md`, Numbers in each client's name).
-2. **Copy the recordings and call results of ThinnestAI's calls** into our own store, and clear every
-   missing-copy alarm: step 3 stops asking ThinnestAI for them.
-3. **Press This engine is gone for ThinnestAI** (section 7), so `closed_engines` names `thinnest`.
+| Needed | 0.10.1 | 0.11.0 (`7045cf5ce`) |
+|---|---|---|
+| The switch button while `.env` names `ENGINE` | refused: there the line wins over the console | yes (D-1121) |
+| **New numbers** | not there | yes |
+| **This engine is gone** saves that it was pressed (`closed_engines`) | no | yes |
 
-Then, in the server's `.env`, set `ENGINE=pipecat` and delete `THINNEST_API_KEY`,
-`THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` and `THINNEST_ACTION_SOURCE_IPS`: the new
-release refuses to boot with any of the four.
+In this order. A push to `production` deploys at once, so each push is the founder's to say.
 
-The deploy refuses to go ahead otherwise, before migrations and before any container is swapped:
+1. **Deploy 0.11.0**, leaving `.env` as it is (it still needs `ENGINE=thinnest` and
+   `THINNEST_API_KEY`): `git push origin 7045cf5ce:refs/heads/production`. Nothing moves: every call stays
+   on ThinnestAI.
+2. **Get our own call loop ready and prove it** (sections 1 and 2) on 0.11.0. What only the release after
+   it has is marked in `plivo-founder-checklist.md`; none of it is needed for the switch. Run the loop
+   on our own server: 0.11.0 has no **Where the call loop runs** and no Pipecat Cloud page.
+3. **Switch** (sections 4 and 5), with every client on a number of ours that answers on the loop. Do this
+   and the steps below close together: the public pages that name the new companies come with step 7,
+   and after the switch ThinnestAI is only somewhere to go back to until step 5.
+4. **Wait for ThinnestAI's last calls to settle and their recordings to be copied** into our own store,
+   and clear every missing-copy alarm: step 5 stops asking ThinnestAI for them.
+5. **Press This engine is gone for ThinnestAI** (section 7).
+6. **Then edit the server's `.env`**: set `ENGINE=pipecat`, and delete `THINNEST_API_KEY`,
+   `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` and `THINNEST_ACTION_SOURCE_IPS`. The new
+   release refuses to boot with any of the four. The running containers read `.env` only when a deploy
+   makes them again, so the edit changes nothing until step 7.
 
-- `scripts/check_deploy_env.py` refuses `ENGINE=thinnest` in `.env` (`engine_retired`) and names the
-  line to change.
-- `scripts/check_engine_retired.py`, which `scripts/vps-deploy.sh` runs, reads the database and refuses
-  while the engine saved on Switch engine is `thinnest`, while ThinnestAI left records and
-  `closed_engines` does not name it, or while a ThinnestAI call has not settled. It also prints how
-  many answered ThinnestAI calls have no copied recording; it cannot tell a missing copy from a call
-  that was never recorded, so that count is for the operator to judge and does not stop the deploy.
-  Run it by hand first: `uv run python -m scripts.check_engine_retired`.
+   ```
+   sudo -u calevate nano /var/www/calevate/.env
+   sudo -u calevate grep -cE '^(ENGINE=thinnest|THINNEST_(API_KEY|API_BASE_URL|DEVELOPER_WORKSPACE_ID|ACTION_SOURCE_IPS)=)' /var/www/calevate/.env
+   ```
+
+   The second line must print `0`.
+7. **Deploy the new release**: push its commit to `production`.
+8. **Straight after it**, call one of our numbers and have it call you. From this release voice-runtime
+   refuses a Plivo request without Plivo's signature (`carriers.md`, Plivo, step 6), which no test has
+   proved on the real account. Then do the rest of `plivo-founder-checklist.md`.
+
+The deploy in step 7 refuses to go ahead otherwise, before migrations and before any container is
+swapped. Nothing has changed then but the checkout: put right what it names and run the deploy again
+(Actions, Deploy, Re-run).
+
+- `scripts/check_deploy_env.py` refuses `ENGINE=thinnest` (`engine_retired`) and any of the four lines
+  (`retired_env_key`).
+- `scripts/check_engine_retired.py` reads the database and refuses while the engine saved on Switch engine
+  is `thinnest`, while ThinnestAI left records and `closed_engines` does not name it, or while a
+  ThinnestAI call has not settled. It also prints how many answered ThinnestAI calls have no copied
+  recording; it cannot tell a missing copy from a call that was never recorded, so that count does not
+  stop the deploy. The `migrate` service of `compose.prod.yml` runs it, so the deploy script 0.11.0 left on
+  the server runs it too.
+
+**Going back** after step 7: to 0.11.0 and no further (`deploy-failed.md` 4b). Calls stay on our own loop.
