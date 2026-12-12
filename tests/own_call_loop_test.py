@@ -31,6 +31,7 @@ from apps.api.agents.service import (
     can_forward_line,
     dial_was_not_placed,
 )
+from apps.api.compliance.deletion import request_erasure
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -1532,6 +1533,33 @@ async def test_a_mailbox_that_answered_is_voicemail_however_the_call_ended(
     assert (await records.read_call(person)).status == "completed"
 
 
+async def test_a_mailbox_that_hung_up_first_is_voicemail_too(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    """The loop cannot tell a mailbox that hung up from a line that broke, so the call settles on
+    the phone company's word; and a loop lost on a mailbox leaves only what it had said so far."""
+    handle = await dial(place)
+    call = (await records.read_call(handle)).carrier_call_id or ""
+    body = {**_signed(placed_claim(handle, carrier_call_id=call), call), "announces": True}
+    assert (await loop.post(f"{SESSIONS_PATH}/open", json=body)).status_code == 200
+    await report(loop, handle, cut_off=True, answered_by="machine")
+    assert await ingests(handle) == 0
+    await callback(handle, {"CallUUID": call, **_ENDED})
+    assert (await records.read_call(handle)).status == "voicemail"
+
+    lost = await dial(place)
+    await open_placed(loop, lost)
+    await _so_far(loop, lost, answered_by="machine")
+    await set_call(
+        lost,
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
+    )
+    await voice_calls.sweep_voice_calls({})
+    row = await records.read_call(lost)
+    assert (row.status, row.cause) == ("voicemail", "report_lost")
+
+
 async def test_counts_the_providers_disagree_with_are_alarmed_past_the_tolerance(
     place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2488,10 +2516,74 @@ async def test_erasing_a_person_empties_their_calls_and_nobody_elses(
 ) -> None:
     theirs, others = await dial(place), await dial(place)
     _, call = records.parse_call_ref(theirs)
+    await set_call(theirs, "status = 'no_answer', settled_at = now()")
     async with tenant_session(place.tenant) as session:
         await retention._erase_voice_calls(session, call_ids=[call])
     assert (await records.read_call(theirs)).dial_sealed is None
     assert (await records.read_call(others)).facts().person == CALLER
+
+
+async def _open_erasures(place: Place) -> list[UUID]:
+    async with tenant_session(place.tenant) as session:
+        found = await session.execute(
+            text("SELECT id FROM deletion_requests WHERE completed_at IS NULL")
+        )
+        return list(found.scalars())
+
+
+async def _erased(place: Place, request: UUID | None = None) -> None:
+    if request is None:
+        async with tenant_session(place.tenant) as session:
+            request = (await request_erasure(session, tenant_id=place.tenant, phone_e164=CALLER)).id
+    await retention.execute_deletion_request(
+        {}, {"tenant_id": str(place.tenant), "request_id": str(request)}
+    )
+    assert await _open_erasures(place) == []
+
+
+async def test_a_person_erased_while_on_the_line_is_erased_again_once_the_call_is_filed(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Their number is nowhere but in the call's sealed facts by then, and without it the words
+    that arrive after the certificate are nobody's to erase."""
+    monkeypatch.setattr(pipeline, "get_engine", PipecatEngine)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    _, call = records.parse_call_ref(handle)
+    await _erased(place)
+    live = (await records.read_call(handle)).facts()
+    assert live.ours == place.e164, "the call can still be put through and hung up"
+
+    await report(loop, handle, recorded=False)
+    await _file(handle)
+    (again,) = await _open_erasures(place)
+    await _erased(place, again)
+    row = await records.read_call(handle)
+    assert row.dial_sealed is None and row.report_sealed is None
+    async with tenant_session(place.tenant) as session:
+        words = (
+            await session.execute(
+                text("SELECT DISTINCT text FROM transcript_turns WHERE call_id = :c"), {"c": call}
+            )
+        ).scalars()
+        assert set(words) == {retention.REDACTED_MARK}
+
+
+async def test_the_words_of_a_call_settled_without_its_report_and_then_erased_are_not_kept(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    await set_call(
+        handle,
+        "carrier_over_at = now() - make_interval(mins => 16), "
+        "created_at = now() - make_interval(mins => 25)",
+    )
+    await voice_calls.sweep_voice_calls({})
+    await _erased(place)
+    assert (await report(loop, handle)).status_code == 200
+    late = (await records.read_call(handle)).report()
+    assert late is not None and late.turns == []
 
 
 # --- small things that would be expensive to get wrong --------------------------------------
@@ -2573,6 +2665,44 @@ async def _file(handle: str, *, last_try: bool = False) -> None:
     assert queued, "a settled call is handed to the pipeline"
     ctx = {"job_try": WORKER_MAX_TRIES} if last_try else {}
     await pipeline.run_post_call_pipeline(ctx, queued[-1])
+
+
+async def test_a_mailboxs_greeting_is_never_read_as_the_persons_answer(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipeline, "get_engine", PipecatEngine)
+
+    async def read(*args: Any, **kwargs: Any) -> Any:
+        assert args[1] == "", "a greeting was sent to be read"
+        return await extract_call(*args, **kwargs)
+
+    extract_call = pipeline.extract_call
+    monkeypatch.setattr(pipeline, "extract_call", read)
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    greeting = "This is Ramesh. I cannot take your call, please call back tomorrow at five."
+    await report(
+        loop,
+        handle,
+        end_reason="voicemail",
+        answered_by="machine",
+        recorded=False,
+        turns=[ReportedTurn(speaker="caller", text=greeting, start_ms=0)],
+    )
+    await _file(handle)
+    async with tenant_session(place.tenant) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT c.status, c.outcome_tag, c.callback_requested, c.summary_state, "
+                    "l.status, l.name, l.data, (SELECT count(*) FROM transcript_turns t "
+                    "WHERE t.call_id = c.id) FROM calls c JOIN leads l ON l.id = c.lead_id "
+                    "WHERE c.engine_call_id = :e"
+                ),
+                {"e": handle},
+            )
+        ).one()
+    assert tuple(row) == ("voicemail", "missed", False, "empty", "new", None, {}, 1)
 
 
 async def test_a_report_after_the_sweep_closed_the_call_files_it_once(

@@ -86,6 +86,7 @@ from apps.api.engine.vendor_http import (
 from apps.api.engine.voice_parts import (
     earlier_report,
     earlier_turns,
+    one_report,
 )
 from apps.api.engine.voice_records import CallFacts, CallRow, HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
@@ -846,11 +847,13 @@ async def _opened(
 _STATUS_OF_END: Final[dict[EndReason, CallStatus]] = {"voicemail": "voicemail"}
 
 
-def _status_of(report: CallReport, before: CallReport | None) -> CallStatus:
-    """A mailbox that answered is `voicemail` however the call then ended: a provider failing
-    while the greeting played still reached nobody, and the campaign tries the person again."""
-    answered_by = (before.answered_by if before is not None else "") or report.answered_by
-    if answered_by == "machine":
+def ended_as(report: CallReport | None) -> CallStatus:
+    """How a call our loop had ended, from all it said of it. A mailbox that answered is
+    `voicemail` however the call then ended: a provider failing while the greeting played, or a
+    mailbox that hung up first, still reached nobody, and the campaign tries the person again."""
+    if report is None:
+        return "completed"
+    if report.answered_by == "machine":
         return "voicemail"
     return _STATUS_OF_END.get(report.end_reason, "completed")
 
@@ -920,6 +923,10 @@ async def record_report(ref: str, report: CallReport) -> None:
             return
         if row.reported_at is not None:
             return
+        if row.dial_sealed is None:
+            # The person was erased after this call was settled without its report, and with the
+            # facts gone nothing filed now would be found by `refile_erasure_for_late_records`.
+            report = report.model_copy(update={"turns": []})
         before = earlier_report(facts.parts)
         recorded = (
             report.recorded or (before is not None and before.recorded) or await was_uploaded(row)
@@ -959,7 +966,7 @@ async def record_report(ref: str, report: CallReport) -> None:
                 "answered": answered,
                 "ended": ended,
                 "seconds": round((ended - answered).total_seconds()),
-                "status": _status_of(report, before),
+                "status": ended_as(report if before is None else one_report([before, report])),
                 "waiting": waiting,
             },
         )
@@ -1372,6 +1379,7 @@ __all__ = [
     "NotYetError",
     "Refusal",
     "answering",
+    "ended_as",
     "hand_over",
     "keep_so_far",
     "leaving",
