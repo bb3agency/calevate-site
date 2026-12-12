@@ -188,6 +188,35 @@ async def test_a_company_verifies_its_signatory_and_is_not_itself_verified() -> 
     assert record.verification_reference == ref
 
 
+async def test_a_run_opened_as_a_proprietorship_does_not_verify_the_company_on_file() -> None:
+    """The details stay editable while a run is open. Read off the run, an owner who then
+    corrected the record to a company was verified outright on one person's identity, and the
+    record said proprietorship again."""
+    org = await _tenant()
+    tenant_id = uuid.UUID(str(org["id"]))
+    ref = await _start(org, "sole_proprietorship")
+    async with _client() as http:
+        corrected = await http.put(
+            "/v1/compliance/kyc/details",
+            headers=await _headers(org),
+            json={
+                "entity_type": "private_limited",
+                "legal_business_name": "Verified Motors Private Limited",
+                "gst_registered": False,
+                "owner_name": "Ramesh Kumar",
+            },
+        )
+    assert corrected.status_code == 200, corrected.text
+
+    response = await _deliver(
+        {"provider_ref": ref, "verified": True, "verified_name": "Ramesh Kumar"}
+    )
+    assert response.status_code == 200, response.text
+    async with tenant_session(tenant_id) as session:
+        record = await read_kyc(session, tenant_id=tenant_id)
+    assert (record.status, record.entity_type) == ("submitted", "private_limited")
+
+
 # ------------------------------------------------------------------------ forgery refusals
 
 
