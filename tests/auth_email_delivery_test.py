@@ -217,7 +217,7 @@ async def test_a_malformed_payload_is_not_retried(
 
 
 async def test_the_ladder_fits_inside_the_shortest_secret_it_carries() -> None:
-    """An OTP expires in ten minutes (`_body`). A ladder that outlasted it would retry its
+    """An OTP expires in ten minutes. A ladder that outlasted it would retry its
     way to a code that no longer works, which is a delivery nobody can use."""
     assert len(auth_email.RETRY_BACKOFF_S) == WORKER_MAX_TRIES - 1
     assert sum(auth_email.RETRY_BACKOFF_S) < 10 * 60
