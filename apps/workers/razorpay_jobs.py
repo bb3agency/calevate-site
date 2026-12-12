@@ -1,7 +1,8 @@
 """Razorpay background work (D-699): auto-recharge, reconciliation, client payment emails.
 
 - `sweep_auto_recharge` (every five minutes): fails charges Razorpay never answered,
-  reads the state of mandates whose `token.*` webhook has not arrived, and starts a
+  reads the state of mandates whose `token.*` webhook has not arrived, withdraws the
+  approval of a closed account or a member who left, and starts a
   recharge for each wallet below its threshold. One recharge in flight per tenant is a
   database fact (`ux_auto_recharge_charges_one_pending`), so two overlapping sweeps cannot
   double-charge.
@@ -33,6 +34,8 @@ from apps.api.billing.auto_recharge import (
     maybe_start_recharge,
     pending_mandates,
     refresh_pending_mandate,
+    standing_mandates,
+    withdraw_orphaned_mandate,
 )
 from apps.api.billing.display import display_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
@@ -66,7 +69,7 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
     """One pass. A tenant whose recharge fails does not stop the others."""
     if not payment_capability().creates_orders:
         return {"skipped": 1}
-    started = unconfirmed = expired = refreshed = failed = crashed = 0
+    started = unconfirmed = expired = refreshed = withdrawn = failed = crashed = 0
     async with untenanted_session() as session:
         pending_tenants = [
             UUID(str(r[0]))
@@ -95,6 +98,16 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
         except Exception:
             log.exception(
                 "auto_recharge_mandate_refresh_crashed", extra={"tenant_id": str(tenant_id)}
+            )
+            crashed += 1
+    for tenant_id in await standing_mandates():
+        try:
+            withdrawn += await withdraw_orphaned_mandate(tenant_id)
+        except ProblemError:
+            log.warning("auto_recharge_mandate_not_withdrawn", extra={"tenant_id": str(tenant_id)})
+        except Exception:
+            log.exception(
+                "auto_recharge_mandate_withdraw_crashed", extra={"tenant_id": str(tenant_id)}
             )
             crashed += 1
     for tenant_id in await due_tenants():
@@ -126,6 +139,7 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
         "unconfirmed": unconfirmed,
         "expired": expired,
         "refreshed": refreshed,
+        "withdrawn": withdrawn,
         "failed": failed,
     }
 

@@ -744,20 +744,121 @@ async def due_tenants() -> list[UUID]:
     return [UUID(str(r[0])) for r in rows]
 
 
-class RechargeNotOpenedError(RuntimeError):
-    """The provider opened no order for a recharge, so no bank was asked. Ours to fix."""
+#: Why a mandate is withdrawn for the client, as the owner is told it.
+_APPROVER_LEFT: Final = (
+    "The person who approved automatic payments is no longer on your team, so their payment "
+    "method will not be charged again."
+)
+
+_LIVE_MANDATES: Final = "('pending', 'confirmed', 'paused')"
 
 
-async def _account_stopped(session: AsyncSession, tenant_id: UUID) -> bool:
-    """Suspended, closed or erased (`tenancy/closure`): none of them is charged unattended."""
-    running = await session.scalar(
+async def _approver_left(session: AsyncSession, payer: UUID | None) -> bool:
+    """Is the member whose bank or card pays no longer on this account? Their payment method
+    is their own, so it stops being debited when they leave."""
+    if payer is None:
+        return True
+    here = await session.scalar(
         text(
-            "SELECT 1 FROM organizations WHERE id = :tid AND closed_at IS NULL "
-            "AND deleted_at IS NULL AND status NOT IN ('suspended', 'churned')"
+            "SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id "
+            "WHERE m.user_id = :uid AND u.deactivated_at IS NULL"
+        ),
+        {"uid": payer},
+    )
+    return here is None
+
+
+async def _account_state(session: AsyncSession, tenant_id: UUID) -> str:
+    """`running`, `suspended` or `closed` (an erased account is closed)."""
+    state = await session.scalar(
+        text(
+            "SELECT CASE WHEN closed_at IS NOT NULL OR deleted_at IS NOT NULL "
+            "OR status = 'churned' THEN 'closed' WHEN status = 'suspended' THEN 'suspended' "
+            "ELSE 'running' END FROM organizations WHERE id = :tid"
         ),
         {"tid": tenant_id},
     )
-    return running is None
+    return str(state or "closed")
+
+
+async def standing_mandates() -> list[UUID]:
+    """Every tenant holding an approval the bank may still honour."""
+    async with untenanted_session() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT tenant_id FROM auto_recharge_settings WHERE token_id IS NOT NULL "
+                    f"AND customer_id IS NOT NULL AND mandate_status IN {_LIVE_MANDATES} "
+                    "ORDER BY tenant_id"
+                )
+            )
+        ).all()
+    return [UUID(str(r[0])) for r in rows]
+
+
+async def withdraw_orphaned_mandate(tenant_id: UUID) -> bool:
+    """Withdraw the approval of a closed account, or one whose approver left. True when it did.
+
+    Neither can be withdrawn by the person it debits: a closed account signs nobody in, and a
+    removed member has no Billing page. Auto-recharge goes off first and commits, so nothing
+    is charged while the provider cannot be reached; the sweep asks again every tick until the
+    provider holds the approval no longer. No email for a closed account, which has had its
+    closure notice.
+    """
+    async with tenant_session(tenant_id) as session:
+        row = await _settings_row(session, tenant_id, lock=True)
+        if row is None or row.token_id is None or row.customer_id is None:
+            return False
+        closed = await _account_state(session, tenant_id) == "closed"
+        if not closed and not await _approver_left(session, row.authorised_by):
+            return False
+        reason = None if closed else _APPROVER_LEFT
+        await session.execute(
+            text(
+                "UPDATE auto_recharge_settings SET enabled = false, disabled_reason = "
+                "CAST(:reason AS text), updated_at = now() WHERE tenant_id = :tid"
+            ),
+            {"tid": tenant_id, "reason": reason},
+        )
+    api = razorpay_api()
+    method: MandateMethod = "card" if row.mandate_method == "card" else "upi"
+    try:
+        await api.cancel_token(customer_id=row.customer_id, token_id=row.token_id, method=method)
+    except ProblemError:
+        # Refused because it is gone already, or not withdrawn at all: only its state says.
+        state = await api.token_status(customer_id=row.customer_id, token_id=row.token_id)
+        if state not in (None, "cancelled", "rejected"):
+            raise
+    async with tenant_session(tenant_id) as session:
+        withdrawn = (
+            await session.execute(
+                text(
+                    "UPDATE auto_recharge_settings SET mandate_status = 'cancelled', "
+                    "updated_at = now() WHERE tenant_id = :tid AND token_id = :tok "
+                    f"AND mandate_status IN {_LIVE_MANDATES} RETURNING id"
+                ),
+                {"tid": tenant_id, "tok": row.token_id},
+            )
+        ).first()
+        if withdrawn is None:
+            # The provider's own `token.cancelled` landed first and has told the client.
+            return True
+        await write_audit(
+            session,
+            action="auto_recharge.mandate_cancelled",
+            actor_type="system",
+            tenant_id=tenant_id,
+            object_type="auto_recharge_settings",
+            object_id=row.token_id,
+            summary={"because": "account_closed" if closed else "approver_left"},
+        )
+        if reason is not None:
+            await _notice(session, tenant_id, "mandate_ended", reason=reason)
+    return True
+
+
+class RechargeNotOpenedError(RuntimeError):
+    """The provider opened no order for a recharge, so no bank was asked. Ours to fix."""
 
 
 async def _drop_claim(tenant_id: UUID, claim_id: UUID) -> None:
@@ -789,6 +890,7 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
 
     Never for a stopped or closed account, whose owner can no longer sign in to switch it off,
     and not while a payment is disputed: the dispute's own hold is what emptied the wallet.
+    Never on the payment method of a member who has left (`withdraw_orphaned_mandate` ends it).
     """
     claim_id = uuid7()
     now = datetime.now(UTC)
@@ -796,8 +898,10 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         row = await _settings_row(session, tenant_id, lock=True)
         if row is None or not row.enabled or row.token_id is None:
             return "off"
-        if await _account_stopped(session, tenant_id):
+        if await _account_state(session, tenant_id) != "running":
             return "account_stopped"
+        if await _approver_left(session, row.authorised_by):
+            return "approver_left"
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
         if balance >= Decimal(str(row.threshold_inr)):
             return "above_threshold"
@@ -828,12 +932,6 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         customer_id, token_id, payer = row.customer_id, row.token_id, row.authorised_by
 
     try:
-        if payer is None:
-            raise ProblemError.business_rule(
-                "auto_recharge_needs_contact",
-                "The member who approved automatic payments is no longer on this account.",
-                remediation="Approve the payment method again.",
-            )
         _, email, phone = await _payer_contact(UUID(str(payer)))
         notes = {NOTES_TENANT_KEY: str(tenant_id), "calevate_purpose": AUTO_RECHARGE}
         try:
