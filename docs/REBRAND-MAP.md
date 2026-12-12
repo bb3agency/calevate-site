@@ -20,8 +20,10 @@ Because only test accounts exist, no dual-read period or dual-sent header is nee
 **STATUS, 12 Dec 2026: the repository half is done on branch `whyb/rename`** (§2A to §2D): names,
 domain, legal revisions, one database migration, placeholder logo, docs. What stays `calevate` on
 purpose: the labels marked NEVER in §2C, the bucket names, the wording old consents name, decision
-rows before D-1127, and the dated records. `scripts/rebrand_apply.py`, `rebrand_edits.py` and
-`rebrand_legal.py` re-apply it to a newer base; delete the three once it has merged. Left: the
+rows before D-1127, and the dated records. To bring in newer work, merge its branch
+here, list what still says the old name (`git grep -il calevate`), and run
+`scripts/rebrand_apply.py` on just the files that should not. The three `scripts/rebrand_*.py` are
+deleted once this has merged. Left: the
 host (`runbooks/whyb-cutover.md`) and Umesh's list.
 
 **Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables

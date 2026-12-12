@@ -3,7 +3,8 @@
 Mechanical half of the rename, kept as a script so it can be re-applied to a newer base
 instead of hand-merging two thousand files. Run from the repository root on a clean tree:
 
-    python scripts/rebrand_apply.py
+    python scripts/rebrand_apply.py            # the whole tree, once
+    python scripts/rebrand_apply.py PATH ...   # only these, after merging newer work
 
 What must survive with the old name is listed in KEEP (a value inside a file) and
 KEEP_PATHS (a whole file that is a record of the past). Everything else changes.
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 #: Records of what was true then, vendor mirrors, the rename map itself, and lockfiles that
@@ -84,7 +86,7 @@ def tracked() -> list[str]:
 
 def main() -> None:
     changed = moved = 0
-    for name in tracked():
+    for name in sys.argv[1:] or tracked():
         if KEEP_PATHS.match(name):
             continue
         path = Path(name)
