@@ -47,6 +47,7 @@ OTHER_KEK = base64.b64encode(b"retired-material-also-32-byteslo").decode()
 # 32 bytes each, and pairwise distinct — the property `distinct_secrets` is about.
 GOOD_HMAC = "audit-chain-key-of-thirty-two-by"
 OTHER_HMAC = "idempotency-key-of-thirty-two-by"
+GOOD_INTAKE_KEK = base64.b64encode(b"intake-material-of-32-bytes-okay").decode()
 #: The development intake key `reliability/engine_intake_keys.py` derives in `local`.
 PUBLISHED_INTAKE_KEK = base64.b64encode(
     hashlib.sha256(b"calevate-local-dev-engine-intake-kek/local").digest()
@@ -69,6 +70,7 @@ def good_env() -> dict[str, str]:
         "OBJECT_STORE_BUCKET": "calevate-prod",
         "PLATFORM_KEK": GOOD_KEK,
         "PLATFORM_KEK_RETIRED": "",
+        "ENGINE_INTAKE_KEK": GOOD_INTAKE_KEK,
         "AWS_ACCESS_KEY_ID": "0123456789abcdef0123456789abcdef",
         "AWS_SECRET_ACCESS_KEY": "fedcba9876543210fedcba9876543210fedcba98",
     }
@@ -171,8 +173,10 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     ),
     # An engine this release no longer has (D-1124): refused with the line to change.
     ("engine_retired", _set("ENGINE", "thinnest")),
-    # The intake key's check runs only where the environment declares a calling engine.
-    ("engine_intake_kek_missing", _set("ENGINE", "bolna")),
+    # Production carries real calls on whichever engine the console holds, so the intake key
+    # is wanted with no ENGINE line as much as with one naming a calling engine.
+    ("engine_intake_kek_missing", _drop("ENGINE_INTAKE_KEK")),
+    ("engine_intake_kek_missing", _both(_set("ENGINE", "bolna"), _drop("ENGINE_INTAKE_KEK"))),
     ("engine_intake_kek_unusable", _set("ENGINE_INTAKE_KEK", PUBLISHED_INTAKE_KEK)),
     ("engine_intake_kek_unusable", _set("ENGINE_INTAKE_KEK", "not-base64-at-all!")),
 )
@@ -411,6 +415,14 @@ def test_no_secret_value_ever_reaches_the_output(
     assert "hmac_key_reused_across_purposes" in out
     assert secret not in out
     assert secret[:10] not in out
+
+
+def test_staging_without_an_engine_line_is_not_asked_for_the_intake_key() -> None:
+    """Staging may run the test double from a saved choice, which carries no call; only
+    production is known to call on whatever the console holds."""
+    env = good_env() | {"APP_ENV": "staging"}
+    _drop("ENGINE_INTAKE_KEK")(env)
+    assert "engine_intake_kek_missing" not in refuse_codes(env)
 
 
 def test_local_is_not_asked_for_a_public_callback_base() -> None:

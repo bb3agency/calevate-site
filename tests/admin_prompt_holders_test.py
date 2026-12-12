@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -182,6 +183,23 @@ def test_the_digest_moves_with_what_is_sent_and_only_with_it() -> None:
     same = publish_view(engine, cfg).digest
     assert publish_view(engine, cfg.model_copy()).digest == same
     assert publish_view(engine, cfg.model_copy(update={"temperature": 0.9})).digest != same
+    # The voice is sent too: a voice or pace chosen since reads as changed.
+    voiced = cfg.model_copy(update={"engine_voice_id": "voice-a"})
+    assert publish_view(engine, voiced).digest != same
+    assert (
+        publish_view(engine, voiced.model_copy(update={"engine_voice_id": "voice-b"})).digest
+        != publish_view(engine, voiced).digest
+    )
+    paced = voiced.model_copy(update={"engine_speaking_speed": Decimal("1.1")})
+    assert publish_view(engine, paced).digest != publish_view(engine, voiced).digest
+    assert {s.key: s.value for s in publish_view(engine, paced).settings}["voice"] == (
+        "platform voice voice-a, at 1.1x"
+    )
+    own = cfg.model_copy(update={"engine_byok_voice_id": "own-a"})
+    assert {s.key: s.value for s in publish_view(engine, own).settings}["voice"] == (
+        "our own voice key, voice own-a"
+    )
+    assert {s.key: s.value for s in publish_view(engine, cfg).settings}["voice"] == "none chosen"
 
 
 # --- 3. what was sent last ----------------------------------------------------------------
