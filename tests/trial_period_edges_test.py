@@ -648,3 +648,45 @@ async def test_a_trial_opened_later_leaves_an_earlier_closed_month_whole() -> No
     assert after["month_charges_inr"] == before["month_charges_inr"]
     assert after["spend_used_inr"] == before["spend_used_inr"]
     assert after["trial_absorbed_inr"] == Decimal("0.00")
+
+
+async def test_a_trial_given_to_a_client_that_pays_never_schedules_its_data_for_erasure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Free days given to a paying client ended as a trial that did not convert: every night an
+    operator was told to close the account, and closing it then erased it at once, before the
+    date the client was given."""
+    from apps.workers import trials as trial_jobs
+    from tests.conftest import mark_paid_for_tests
+
+    created = await create_org_with_receptionist(
+        name="Pays Already",
+        slug=f"paid-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    tenant_id = uuid.UUID(str(created["id"]))
+    await mark_paid_for_tests(tenant_id)
+    long_ago = datetime.now(UTC) - timedelta(days=100)
+    async with tenant_session(tenant_id) as session:
+        given = await start_trial(
+            session, tenant_id=tenant_id, days=7, actor_user_id=None, at=long_ago
+        )
+        ended = await end_trial(
+            session,
+            tenant_id=tenant_id,
+            outcome="expired",
+            reason="It ran out.",
+            at=long_ago + timedelta(days=7),
+        )
+    assert (given.erase_after, ended.erase_after) == (None, None)
+
+    # One ended before this rule still carries the date; the account has paid, so it is kept.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE tenant_trials SET erase_after = :at WHERE tenant_id = :t"),
+            {"at": long_ago + timedelta(days=37), "t": tenant_id},
+        )
+    assert await trial_jobs._file_erasure_if_due(tenant_id, now=datetime.now(UTC)) is None
