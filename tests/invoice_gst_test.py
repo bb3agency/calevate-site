@@ -504,7 +504,7 @@ async def test_the_invoice_serial_length_is_46b_compliant_but_the_series_is_not(
         other_invoice = await build_invoice(session, tenant_id=other_id)
     other_serial = str(other_invoice["invoice_number"])
 
-    # `CAL` + YYMM (7 chars) is the shared month prefix; the last 9 are the per-tenant hash.
+    # `WHV` + YYMM (7 chars) is the shared month prefix; the last 9 are the per-tenant hash.
     head, tail = serial[:7], serial[7:]
     other_head, other_tail = other_serial[:7], other_serial[7:]
     assert head == other_head, "the two documents are not even from the same month series"
@@ -521,7 +521,7 @@ async def test_the_invoice_serial_length_is_46b_compliant_but_the_series_is_not(
 async def test_two_tenants_billed_in_one_month_get_different_invoice_numbers() -> None:
     """THE COLLISION THE 46(b) FINDING WAS HIDING, and it is not a compliance nicety.
 
-    The serial was `CAL-{month}-{tenant_id.hex[:8]}`. Tenant ids are uuid7, whose first
+    The serial was `WHV-{month}-{tenant_id.hex[:8]}`. Tenant ids are uuid7, whose first
     48 bits are the Unix millisecond timestamp, so `hex[:8]` is `ms >> 16` — a value that
     advances once every 65.5 seconds. **Two organizations created in the same minute
     therefore carried the SAME invoice number, in every month, permanently.** Onboarding
@@ -570,7 +570,7 @@ async def test_the_invoice_number_is_stable_across_regenerations() -> None:
         twice = await build_invoice(session, tenant_id=tenant_id)
     assert once["invoice_number"] == twice["invoice_number"]
     month = str(once["month"])  # "YYYY-MM"
-    assert once["invoice_number"].startswith(f"CAL{month[2:4]}{month[5:7]}")
+    assert once["invoice_number"].startswith(f"WHV{month[2:4]}{month[5:7]}")
     assert len(str(once["invoice_number"])) == 16
 
 

@@ -177,7 +177,7 @@ class InvoiceOut(Strict):
     adds one operator-only field and nothing else, asserted in `tests/invoice_gst_test.py`.
     """
 
-    # Deterministic: CAL{YYMM}{tenant suffix} — one number per tenant-month, exactly
+    # Deterministic: WHV{YYMM}{tenant suffix} — one number per tenant-month, exactly
     # sixteen characters (Rule 46(b)'s length cap, now satisfied). The CONSECUTIVE-series
     # half of 46(b) is still open and is argued in billing/invoice.py.
     invoice_number: str

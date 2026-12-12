@@ -71,7 +71,8 @@ MAX_DECLARED_CLIS: Final = 20
 #: (`outbound_pledge.py`): the row keeps the version and the SHA-256 of the exact text, and
 #: a screen showing an older text is refused rather than recorded against the new one.
 #: Version 1 had the client swear it had declared the numbers itself; see the module note.
-DECLARATION_VERSION: Final = 2
+#: Version 3 is version 2 under the product's new name (D-1127).
+DECLARATION_VERSION: Final = 3
 DECLARATION_TEXT: Final = (
     "On behalf of this business I confirm that our agents place automated calls only from "
     "the numbers listed, and I authorise WHYB Voice to declare these numbers to the telephone "

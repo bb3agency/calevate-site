@@ -68,6 +68,17 @@ export const PLACEHOLDER_PATTERN = /\{\{([A-Z0-9_ ]+)\}\}/g;
  */
 export const PENDING_LEGAL_REVIEW = false;
 
+/**
+ * Does the Udyam certificate show the enterprise name and number the documents publish?
+ *
+ * The documents identify the supplier by that name AND that number, so publishing them while
+ * the register says something else names a supplier that does not exist. Turn it to `true`
+ * only with the updated certificate in hand, after checking `LEGAL_ENTITY_NAME`,
+ * `ENTITY_REGISTRATION_NUMBER` and `REGISTERED_ADDRESS` against it. `next.config.ts` refuses
+ * a deploy build while it is false.
+ */
+export const ENTITY_REGISTRATION_CONFIRMED = false;
+
 /** The literal marker, so the banner text and the source grep for it agree. */
 export const PENDING_LEGAL_REVIEW_MARKER = "{{PENDING LEGAL REVIEW}}";
 
@@ -94,9 +105,10 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "supplier's legal form, and none is required of them (see " +
       "`ENTITY_REGISTRATION_NUMBER` for the display obligation that is real).",
     source:
-      "PRIMARY SOURCE — the Udyam Registration Certificate, printed from " +
-      "udyamregistration.gov.in on 25 Aug 2026 and read by the founder, which carries " +
-      "the enterprise name WHYB VOICE. Rendered here in the case the prose uses.",
+      "The founder's decision, 12 Dec 2026 (D-1127). THE CERTIFICATE STILL CARRIES THE " +
+      "EARLIER NAME, CALEVATE (printed from udyamregistration.gov.in on 25 Aug 2026), " +
+      "until the registration is updated, which is why `ENTITY_REGISTRATION_CONFIRMED` " +
+      "below is false and a deploy build refuses.",
     value: "WHYB Voice",
   },
   ENTITY_REGISTRATION_NUMBER: {
@@ -208,18 +220,9 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
   SUPPORT_EMAIL: {
     describes: "The general support mailbox for client accounts and billing questions.",
     source:
-      "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
-      "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
-      "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
-      "here and nothing else, which is what this registry is for — four values in one " +
-      "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
-      "the delivery provider refuses a send outright when the sender's domain is " +
-      "unverified and no one can verify a public webmail domain — so pointing the " +
-      "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
-      "carries this address instead, and a client pressing Reply lands in the mailbox " +
-      "that is read. Change both together or a reply goes nowhere again.",
+      "The founder's decision, 12 Dec 2026 (D-1127): one mailbox for every published " +
+      "contact, forwarded to the mailbox the founder reads. `notifications_reply_to` " +
+      "carries the same address, so a reply reaches it too. Change them together.",
     value: "support@whybvoice.com",
   },
   GRIEVANCE_OFFICER_NAME: {
@@ -249,18 +252,9 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
   GRIEVANCE_OFFICER_EMAIL: {
     describes: "A monitored mailbox that reaches the Grievance Officer directly.",
     source:
-      "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
-      "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
-      "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
-      "here and nothing else, which is what this registry is for — four values in one " +
-      "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
-      "the delivery provider refuses a send outright when the sender's domain is " +
-      "unverified and no one can verify a public webmail domain — so pointing the " +
-      "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
-      "carries this address instead, and a client pressing Reply lands in the mailbox " +
-      "that is read. Change both together or a reply goes nowhere again.",
+      "The founder's decision, 12 Dec 2026 (D-1127): one mailbox for every published " +
+      "contact, forwarded to the mailbox the founder reads. `notifications_reply_to` " +
+      "carries the same address, so a reply reaches it too. Change them together.",
     value: "support@whybvoice.com",
   },
   DATA_PROTECTION_CONTACT_NAME: {
@@ -279,18 +273,9 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
   DATA_PROTECTION_CONTACT_EMAIL: {
     describes: "A monitored mailbox that reaches the data protection contact.",
     source:
-      "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
-      "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
-      "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
-      "here and nothing else, which is what this registry is for — four values in one " +
-      "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
-      "the delivery provider refuses a send outright when the sender's domain is " +
-      "unverified and no one can verify a public webmail domain — so pointing the " +
-      "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
-      "carries this address instead, and a client pressing Reply lands in the mailbox " +
-      "that is read. Change both together or a reply goes nowhere again.",
+      "The founder's decision, 12 Dec 2026 (D-1127): one mailbox for every published " +
+      "contact, forwarded to the mailbox the founder reads. `notifications_reply_to` " +
+      "carries the same address, so a reply reaches it too. Change them together.",
     value: "support@whybvoice.com",
   },
   SECURITY_CONTACT_EMAIL: {
@@ -299,18 +284,9 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "breach. Separate from support so a breach report is not queued behind billing " +
       "questions.",
     source:
-      "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
-      "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
-      "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
-      "here and nothing else, which is what this registry is for — four values in one " +
-      "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
-      "the delivery provider refuses a send outright when the sender's domain is " +
-      "unverified and no one can verify a public webmail domain — so pointing the " +
-      "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
-      "carries this address instead, and a client pressing Reply lands in the mailbox " +
-      "that is read. Change both together or a reply goes nowhere again.",
+      "The founder's decision, 12 Dec 2026 (D-1127): one mailbox for every published " +
+      "contact, forwarded to the mailbox the founder reads. `notifications_reply_to` " +
+      "carries the same address, so a reply reaches it too. Change them together.",
     value: "support@whybvoice.com",
   },
   JURISDICTION_CITY: {

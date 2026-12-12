@@ -201,7 +201,7 @@ def build_expected_number(tenant_id: Any, month_part: str) -> str:
     from apps.api.billing.invoice import _tenant_serial_suffix
 
     # New sixteen-character format (Rule 46(b)): CAL + YYMM + base-36 tenant suffix.
-    return f"CAL{month_part[2:4]}{month_part[4:6]}{_tenant_serial_suffix(tenant_id)}"
+    return f"WHV{month_part[2:4]}{month_part[4:6]}{_tenant_serial_suffix(tenant_id)}"
 
 
 async def test_the_invoice_number_is_deterministic_per_tenant_month() -> None:
@@ -222,7 +222,7 @@ async def test_the_invoice_number_is_deterministic_per_tenant_month() -> None:
     # shifted right by 16, advancing once every 65.5 seconds. Any two clients onboarded in
     # the same minute shared this number, and the test could not see it because it only
     # ever compared against the same expression the code used.
-    assert first["invoice_number"].startswith(f"CAL{month_part[2:4]}{month_part[4:6]}")
+    assert first["invoice_number"].startswith(f"WHV{month_part[2:4]}{month_part[4:6]}")
     assert len(first["invoice_number"]) == 16, "Rule 46(b): at most sixteen characters"
     assert first["invoice_number"] == build_expected_number(tenant_id, month_part)
 

@@ -293,7 +293,7 @@ async def test_payment_authorized_moves_the_attempt_to_verifying_and_credits_not
         await record_attempt(
             session,
             tenant_id=tenant_id,
-            receipt=_id("clv"),
+            receipt=_id("whv"),
             amount_inr=Decimal("100.00"),
             provider_order_id=order_id,
             pack_id=None,
@@ -1071,7 +1071,7 @@ async def test_the_mandate_order_asks_for_a_capped_as_presented_token() -> None:
         method="upi",
         max_debit_inr=Decimal("2000.00"),
         expire_at=2_000_000_000,
-        receipt="clvm_1",
+        receipt="whvm_1",
         notes={},
     )
     assert order_id == "order_mandate"
@@ -1087,7 +1087,7 @@ async def test_the_mandate_order_asks_for_a_capped_as_presented_token() -> None:
             method="card",
             max_debit_inr=Decimal("15000.01"),
             expire_at=2_000_000_000,
-            receipt="clvm_2",
+            receipt="whvm_2",
             notes={},
         )
 

@@ -1510,7 +1510,7 @@ invoices(id, tenant_id, period, lines JSONB, subtotal, gst, total,
   -- SHIPPED INSTEAD (M2): an invoice is a DERIVED STATEMENT, not a row. `build_invoice`
   -- (apps/api/billing/invoice.py) computes it from usage_events + plan on request and
   -- persists nothing. That is WHY the invoice number can be deterministic
-  -- (CAL-{YYYYMM}-{first 8 hex of tenant_id}): with no stored row there is no sequence to
+  -- (WHV-{YYYYMM}-{first 8 hex of tenant_id}): with no stored row there is no sequence to
   -- collide with, and regenerating a month can never mint a second number for it.
   -- This table lands only when an invoice acquires state we cannot derive (sent/paid/
   -- overdue, razorpay_ref) — i.e. with collection, not with the statement.

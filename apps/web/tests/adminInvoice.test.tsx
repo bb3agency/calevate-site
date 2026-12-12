@@ -58,7 +58,7 @@ const ROUTE = `${PATH}?month=${encodeURIComponent(MONTH)}`;
  */
 function invoice(over: Partial<Invoice> = {}): Invoice {
   return {
-    invoice_number: "CAL-202608-0192f0aa",
+    invoice_number: "WHV-202608-0192f0aa",
     month: MONTH,
     generated_at: "2026-08-13T04:30:00Z",
     document_type: "tax_invoice",

@@ -55,7 +55,7 @@ const ME = {
  */
 function invoice(over: Partial<Invoice> = {}): Invoice {
   return {
-    invoice_number: "CAL-202608-0192f0aa",
+    invoice_number: "WHV-202608-0192f0aa",
     month: MONTH,
     generated_at: "2026-08-13T04:30:00Z",
     document_type: "tax_invoice",
@@ -158,7 +158,7 @@ const STATEMENTS = {
       month: MONTH,
       closed: false,
       document_type: "bill_of_supply",
-      invoice_number: "CAL-202608-0192f0aa",
+      invoice_number: "WHV-202608-0192f0aa",
       total_inr: "10145.06",
       credit_added_inr: "0.00",
       wallet_spent_inr: "0.00",

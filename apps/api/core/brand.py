@@ -66,8 +66,11 @@ FONT_MONO: Final = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation M
 
 #: The product name, as every email prints it.
 PRODUCT: Final = "WHYB Voice"
+#: The name as a voice must be given it. A text-to-speech model reads "WHYB" as one word;
+#: the founder says it letter by letter (12 Dec 2026).
+SPOKEN_PRODUCT: Final = "W H Y B Voice"
 #: The one-line description under the name in an email footer.
-TAGLINE: Final = "AI voice agents for Indian businesses."
+TAGLINE: Final = "We Help Your Business."
 #: The registrable domain, defined in `core/console_links` with the hosts under it.
 DOMAIN: Final = _DOMAIN
 #: The logo an email header shows (served by the web app from `apps/web/public/brand/`).
@@ -97,6 +100,7 @@ __all__ = [
     "LOGO_URL",
     "PRODUCT",
     "REGISTERED_ADDRESS",
+    "SPOKEN_PRODUCT",
     "SURFACE",
     "TAGLINE",
     "TEXT",

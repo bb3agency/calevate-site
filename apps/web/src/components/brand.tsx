@@ -7,7 +7,12 @@
    element below answers the second. This is the whole file's subject, so one directive
    here beats three identical ones inline. */
 /**
- * The WHYB Voice logo, in the three forms the founder supplied — and ONE definition of each.
+ * The WHYB Voice logo, in three forms — and ONE definition of each.
+ *
+ * THE WORDMARK AND LOCKUP ARE PLACEHOLDERS (D-1127): the mark with the name set in Nilo, on
+ * the canvases the previous artwork used, so the founder's artwork drops in with no layout
+ * change. Replace the two `whyb-full-logo-*` masters and run
+ * `scripts/generate_brand_assets.py`.
  *
  * Five screens carried a placeholder before this: a lucide glyph inside a green chip on
  * both console sidebars, another on the marketing header and footer, and the bare word
@@ -35,22 +40,18 @@
  *
  * ## The canvases are not tight, and the sizes below account for it
  *
- * Measured from the masters rather than guessed, and RE-MEASURED when the founder
- * replaced the two lockups on 5 Sep 2026 — these numbers describe the artwork that is
- * actually in the repository, so they are re-taken whenever it changes rather than
- * carried forward:
+ * Measured from the masters, and re-measured whenever the artwork changes:
  *
- *   - wordmark master (without tagline), 2171x724: ink rows 140..536 — 397px, 54.8% of
- *     the height — and cols 88..2106.
- *   - lockup master (with tagline), 2172x724: ink rows 143..544 — 402px, 55.5% — and
- *     cols 87..2095.
+ *   - wordmark master (without tagline), 2171x724: ink rows 162..561 — 400px, 55% of the
+ *     height — and cols 88..2094.
+ *   - lockup master (with tagline), 2172x724: the same.
  *   - square mark, unchanged: ink 996x830 centred in 1024x1024.
  *
  * So a wordmark asked to be 40px tall draws about 22px of ink, and the square mark in a
  * 36px box draws 36x30. The numbers passed by callers are canvas sizes; the comments
  * beside them say what ink that yields.
  *
- * THE TWO LOCKUPS ARE NOT THE SAME CANVAS. The without-tagline master is
+ * The two lockups are not the same canvas. The without-tagline master is
  * 2171 wide against the with-tagline's 2172 — one pixel, 0.05%, invisible — but it means
  * `wordmark.png` and `lockup.png` are both emitted at exactly 720x240 from canvases whose
  * ratios differ in the fourth decimal. That is deliberate: a shared output size keeps the
@@ -92,7 +93,7 @@ export function BrandIcon({
 }
 
 /**
- * Mark + "whyb". Replaces the product name rather than sitting beside it, so this one
+ * Mark + the name. Replaces the product name rather than sitting beside it, so this one
  * carries a real `alt` — it IS the name, and a decorative logo here would leave the
  * marketing header and the sign-in door with no accessible name at all.
  */
@@ -151,7 +152,7 @@ export function BrandHeaderMark({ size = 36, className = "" }: { size?: number; 
   );
 }
 
-/** Mark + "whyb" + the tagline. The footer, where a tagline reads as a signature. */
+/** Mark + the name + the tagline. The footer, where a tagline reads as a signature. */
 export function BrandLockup({
   height = 40,
   className = "",
@@ -162,7 +163,7 @@ export function BrandLockup({
   return (
     <img
       src={`${BRAND}/lockup.png`}
-      alt="WHYB Voice — AI voice calling agents"
+      alt="WHYB Voice — We Help Your Business"
       width={height * 3}
       height={height}
       className={className}

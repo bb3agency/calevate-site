@@ -136,7 +136,7 @@ BILL_OF_SUPPLY_TAX_NOTE = (
 #      slash symbolised as '-' and '/' respectively, and any combination thereof, unique
 #      for a financial year"
 #
-# Measured against the number this module now emits, `CAL2608<9-char base36>` (16 chars):
+# Measured against the number this module now emits, `WHV2608<9-char base36>` (16 chars):
 #
 #   length        exactly sixteen characters, asserted at the build site           ok
 #                 (was nineteen; this slice shortened it — base-36 keeps the
@@ -364,7 +364,7 @@ async def build_invoice(
     """Build one tenant's invoice statement for an IST billing month.
 
     The invoice number is **deterministic on purpose**:
-    ``CAL{YYMM}{_tenant_serial_suffix(tenant_id)}`` — exactly sixteen characters, inside
+    ``WHV{YYMM}{_tenant_serial_suffix(tenant_id)}`` — exactly sixteen characters, inside
     Rule 46(b)'s ceiling. Rebuilding the same month for the same tenant yields the same
     number, so a regenerated invoice can never silently duplicate — the accountant sees ONE
     number per tenant-month, however many times the JSON was produced. The LENGTH is now
@@ -622,12 +622,12 @@ async def build_invoice(
         tax_note = BILL_OF_SUPPLY_TAX_NOTE
 
     # Rule 46(b): at most sixteen characters (see the block above RULE_46B_MAX_SERIAL_CHARS).
-    # `CAL` + the two-digit year and month + a base-36 tenant suffix, all alphanumerics,
+    # `WHV` + the two-digit year and month + a base-36 tenant suffix, all alphanumerics,
     # exactly sixteen characters. Still DETERMINISTIC per tenant-month (so a regenerated
     # month yields one number, D-46) and NOT the consecutive series 46(b) also wants — that
     # remains the open half, blocked on the stateful issued-invoice registry the block above
     # specifies and on the GST registration that would make 46(b) bind at all.
-    serial = f"CAL{period[2:4]}{period[5:7]}{_tenant_serial_suffix(tenant_id)}"
+    serial = f"WHV{period[2:4]}{period[5:7]}{_tenant_serial_suffix(tenant_id)}"
     assert len(serial) <= RULE_46B_MAX_SERIAL_CHARS, "the serial must fit Rule 46(b)"
 
     return {

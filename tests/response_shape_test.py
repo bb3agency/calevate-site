@@ -926,7 +926,7 @@ async def test_the_invoice_answers_a_declared_model_with_an_overage_line() -> No
 
     expected_suffix = _tenant_serial_suffix(tenant_id)
     # Rule 46(b) sixteen-character format: CAL + YYMM + base-36 tenant suffix.
-    assert invoice.invoice_number == f"CAL{invoice.month[2:4]}{invoice.month[5:7]}{expected_suffix}"
+    assert invoice.invoice_number == f"WHV{invoice.month[2:4]}{invoice.month[5:7]}{expected_suffix}"
     assert len(invoice.invoice_number) == 16
     assert invoice.organization.id == str(tenant_id)
     assert invoice.organization.billing_email is None, "nullable, and genuinely null here"

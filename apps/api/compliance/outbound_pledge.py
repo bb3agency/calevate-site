@@ -14,6 +14,8 @@ which the dial gate asks separately. It names no vendor (D-679) and claims no co
 for the client or for us. The paragraphs are separated by a blank line, which the client
 screen preserves.
 
+VERSION 3 is version 2 under the product's new name (D-1127).
+
 VERSIONED, AND A NEW VERSION RE-OPENS THE GATE. `PLEDGE_VERSION` is the integer the gate
 compares the latest acceptance against; changing a word of `PLEDGE_TEXT` without bumping it
 is caught by `tests/kyc_two_paths_test.py`, which pins the hash per version. An
@@ -35,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 
-PLEDGE_VERSION: Final = 2
+PLEDGE_VERSION: Final = 3
 
 PLEDGE_TEXT: Final = (
     "No cold calls. On behalf of this business I confirm that our agents will call only "

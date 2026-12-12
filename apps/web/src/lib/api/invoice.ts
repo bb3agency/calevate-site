@@ -47,7 +47,7 @@ type Schemas = components["schemas"];
  * Those are three separate credit ledgers, so tax charged without naming the head cannot
  * be claimed at all — the split is the difference between a claimable invoice and a
  * decorative one. It sums to `gst_inr` on the server and is never added up in the browser.
- * `invoice_number` is deterministic — CAL-{YYYYMM}-{tenant prefix}, one per
+ * `invoice_number` is deterministic — WHV-{YYYYMM}-{tenant prefix}, one per
  * tenant-month, and NOT yet Rule 46(b) compliant (19 characters against a 16-character
  * cap, and deterministic rather than consecutive). That conflict with D-46's derived
  * statement is pinned by a server-side test rather than papered over here.

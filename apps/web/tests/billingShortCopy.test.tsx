@@ -170,8 +170,8 @@ function routes(over: Record<string, unknown> = {}, online = true) {
       payments: [],
     },
     "/v1/billing/wallet/topups": [
-      { id: "t1", receipt: "CAL-1", amount_inr: "2000.00", pack_id: null, outcome: "failed", started_at: "2026-10-27T10:30:00Z" },
-      { id: "t2", receipt: "CAL-2", amount_inr: "5000.00", pack_id: null, outcome: "settling", started_at: "2026-10-28T06:30:00Z" },
+      { id: "t1", receipt: "WHV-1", amount_inr: "2000.00", pack_id: null, outcome: "failed", started_at: "2026-10-27T10:30:00Z" },
+      { id: "t2", receipt: "WHV-2", amount_inr: "5000.00", pack_id: null, outcome: "settling", started_at: "2026-10-28T06:30:00Z" },
     ],
     "/v1/billing/topups/packs": PACKS,
     "/v1/billing/topups/capability": {
@@ -259,7 +259,7 @@ function routes(over: Record<string, unknown> = {}, online = true) {
     },
     [HUB_STATEMENTS_ROUTE]: {
       statements: [
-        { month: MONTH, closed: false, document_type: "bill_of_supply", invoice_number: "CAL-202610-0001", total_inr: "2809.00", credit_added_inr: "2000.00", wallet_spent_inr: "2809.00", calls: 96, minutes_used: "412.50" },
+        { month: MONTH, closed: false, document_type: "bill_of_supply", invoice_number: "WHV-202610-0001", total_inr: "2809.00", credit_added_inr: "2000.00", wallet_spent_inr: "2809.00", calls: 96, minutes_used: "412.50" },
       ],
       next_before: null,
     },
@@ -307,7 +307,7 @@ describe("billing copy: one short line per item", () => {
     await screen.findByText("Credit history");
     expect(longLines(container)).toEqual([]);
     fireEvent.click(screen.getByRole("radio", { name: "Statements" }));
-    await screen.findByText("CAL-202610-0001");
+    await screen.findByText("WHV-202610-0001");
     expect(longLines(container)).toEqual([]);
   });
 

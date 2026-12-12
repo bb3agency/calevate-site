@@ -203,7 +203,7 @@ async def test_an_answer_with_a_blank_id_is_unreadable() -> None:
 async def test_a_charge_order_captures_and_sends_no_notification_block() -> None:
     wire = Wire(lambda _: httpx.Response(200, json={"id": "order_c"}))
     order_id = await wire.api().create_charge_order(
-        amount_inr=Decimal("2000.00"), receipt="clvr_1", notes={"a": "b"}
+        amount_inr=Decimal("2000.00"), receipt="whvr_1", notes={"a": "b"}
     )
     assert order_id == "order_c"
     body = _json(wire.requests[0])

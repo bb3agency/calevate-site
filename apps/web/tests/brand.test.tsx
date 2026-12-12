@@ -74,7 +74,7 @@ describe("which form carries the product name", () => {
     );
     expect(screen.getByAltText("WHYB Voice")).toBeTruthy();
     expect(
-      screen.getByAltText("WHYB Voice — AI voice calling agents"),
+      screen.getByAltText("WHYB Voice — We Help Your Business"),
     ).toBeTruthy();
   });
 

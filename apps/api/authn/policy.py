@@ -123,7 +123,10 @@ MIN_CHARS_BY_REALM: Final[dict[str, int]] = {
 
 #: Context-specific words NIST names explicitly ("the name of the service"). Compared as
 #: whole passwords and as whole DERIVATIVES (see `_context_tokens`), never as substrings.
-SERVICE_WORDS: Final[frozenset[str]] = frozenset({"whyb", "whybvoice.com"})
+#: The product was called Calevate until D-1127, so people still try that name too.
+SERVICE_WORDS: Final[frozenset[str]] = frozenset(
+    {"whyb", "whybvoice", "whyb voice", "whyb-voice", "whybvoice.com", "calevate", "calevate.tech"}
+)
 
 #: Keyboard walks, as full rows. A password is refused when it is a contiguous slice of
 #: one of these (or of one reversed) — that is a whole-password test, not a substring

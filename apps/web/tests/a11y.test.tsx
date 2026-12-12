@@ -370,7 +370,7 @@ const WALLET_LEDGER = {
 const WALLET_ATTEMPTS = [
   {
     id: "33333333-3333-4333-8333-333333333333",
-    receipt: "CAL-2608-0007",
+    receipt: "WHV-2608-0007",
     amount_inr: "2500.00",
     pack_id: null,
     outcome: "failed",
@@ -789,7 +789,7 @@ const FLEET_SPEND = {
  * supply, per-line SAC and a tax head — rather than a bill of supply's shorter sheet.
  */
 const INVOICE = {
-  invoice_number: "CAL-202608-0192f0aa",
+  invoice_number: "WHV-202608-0192f0aa",
   month: IST_MONTH,
   generated_at: "2026-08-13T04:30:00Z",
   document_type: "tax_invoice",
@@ -3523,7 +3523,7 @@ const CLIENT_SCREENS: Screen[] = [
             agent_ids: null,
             api_version: "2026-11-01",
             created_at: "2026-11-01T10:00:00Z",
-            display_prefix: "clv_live_ab12",
+            display_prefix: "whv_live_ab12",
             expires_at: "2027-01-30T10:00:00Z",
             health: { requests_24h: 12, failed_24h: 1, last_rate_limited_at: null },
             ip_cidrs: null,

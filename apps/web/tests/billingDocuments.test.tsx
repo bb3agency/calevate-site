@@ -23,7 +23,7 @@ import { expectNoA11yViolations } from "./a11y";
 
 function billOfSupply(over: Partial<Invoice> = {}): Invoice {
   return {
-    invoice_number: "CAL-202610-0192f0aa",
+    invoice_number: "WHV-202610-0192f0aa",
     month: "2026-10",
     generated_at: "2026-10-09T04:30:00Z",
     document_type: "bill_of_supply",

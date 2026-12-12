@@ -33,6 +33,7 @@ from whyb_shared.engine import AgentConfig, ProvisionedNumber, VoiceEngine
 
 from apps.api.agents.languages import FALLBACK_REPLY_LANGUAGE, every_client_language_tags
 from apps.api.campaigns.engine_numbers import PLATFORM_LINE_KEYS, platform_lines
+from apps.api.core.brand import SPOKEN_PRODUCT
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import committed_value
@@ -66,7 +67,7 @@ LINE_ENTRY: Final = "platform_line.callback"
 #: the truthful answers and the confidentiality rule around it.
 _SCRIPT: Final = (
     "You answer a phone number that only places automated test calls for businesses trying "
-    "WHYB Voice. Nobody can take a call on this number. You have already told the caller so. If "
+    f"{SPOKEN_PRODUCT}. Nobody can take a call on this number. You have already told the caller so. If "
     "the caller says anything, say once more, in a short sentence in their language, that this "
     "number cannot take calls, then say goodbye. Do not ask questions and do not offer anything."
 )

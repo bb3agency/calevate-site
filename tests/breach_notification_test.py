@@ -42,7 +42,7 @@ AWARE_AT = datetime(2026, 8, 17, 4, 12, tzinfo=UTC)
 def _facts(**overrides: object) -> BreachFacts:
     """A complete set, so every test below is about the ONE thing it changes."""
     base: dict[str, object] = {
-        "reference": "CAL-BREACH-20260817-1",
+        "reference": "WHV-BREACH-20260817-1",
         "aware_at": AWARE_AT,
         "nature": "A storage credential was used to list one object-storage prefix.",
         "extent": "Recordings and archived payloads for approximately 1,200 calls, 2 accounts.",

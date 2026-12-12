@@ -462,7 +462,7 @@ async def begin_mandate(
             name=name, email=email, contact=phone, notes={NOTES_TENANT_KEY: str(tenant_id)}
         )
     expire_at = int((datetime.now(UTC) + timedelta(days=365 * MANDATE_YEARS)).timestamp())
-    receipt = f"clvm_{uuid7().hex[:30]}"
+    receipt = f"whvm_{uuid7().hex[:30]}"
     order_id = await api.create_mandate_order(
         customer_id=customer_id,
         method=method,
@@ -839,7 +839,7 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         try:
             api = razorpay_api()
             order_id = await api.create_charge_order(
-                amount_inr=amount, receipt=f"clva_{claim_id.hex[:30]}", notes=notes
+                amount_inr=amount, receipt=f"whva_{claim_id.hex[:30]}", notes=notes
             )
         except ProblemError as exc:
             await _drop_claim(tenant_id, claim_id)

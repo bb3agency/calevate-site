@@ -11,7 +11,8 @@ promise. Which one is in force is decided by `catalogue.PENDING_LEGAL_REVIEW`, s
 version string moves with the documents' own version rather than being bumped separately.
 Since the set was published on 2 September 2026 the REVIEWED statement is the one in
 force; the provisional wording below stays because rows in the acceptance ledger name it
-and must still be producible years later, which is the whole reason this module exists.
+and must still be producible years later, which is the whole reason this module exists. It
+keeps the product's earlier name (D-1127) for the same reason.
 
 ═══ WHAT THE PROVISIONAL WORDING MAY AND MAY NOT SAY (it is no longer in force) ═══
 
@@ -56,7 +57,7 @@ PROVISIONAL_STATEMENT = (
     "the Acceptable Use Policy on behalf of this business, and I confirm I am authorised "
     "to do so. I understand that these are drafts: they have not been reviewed by a "
     "lawyer, and some of the facts they need are still blank and are shown as markers on "
-    "the page. I understand that WHYB Voice will ask me to accept these documents again "
+    "the page. I understand that Calevate will ask me to accept these documents again "
     "when the reviewed versions are published."
 )
 

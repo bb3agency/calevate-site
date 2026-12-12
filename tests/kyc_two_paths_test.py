@@ -1709,7 +1709,7 @@ def test_cashfree_webhooks_are_verified_the_documented_way_and_name_only_the_run
     raw = json.dumps(
         {
             "event_type": "DIGILOCKER_VERIFICATION_SUCCESS",
-            "data": {"verification_id": "clv-1", "status": "AUTHENTICATED"},
+            "data": {"verification_id": "whv-1", "status": "AUTHENTICATED"},
         }
     ).encode()
     good = {SIGNATURE_HEADER: sign(secret="cf-secret", timestamp="1746427759733", body=raw)}
@@ -1718,7 +1718,7 @@ def test_cashfree_webhooks_are_verified_the_documented_way_and_name_only_the_run
     assert adapter.verify_webhook(raw=raw + b" ", headers=good) is False
     assert adapter.verify_webhook(raw=raw, headers={SIGNATURE_HEADER: "x"}) is False
     assert adapter.webhook_is_authoritative is False
-    assert adapter.parse_outcome(raw=raw).provider_ref == "clv-1"
+    assert adapter.parse_outcome(raw=raw).provider_ref == "whv-1"
     with pytest.raises(ValueError):
         adapter.parse_outcome(raw=b"{}")
 
@@ -1758,7 +1758,7 @@ async def test_a_signed_cashfree_doorbell_pulls_and_persists_none_of_the_record(
     org = await _tenant()
     tenant_id = UUID(str(org["id"]))
     await put_business_on_file_for_tests(tenant_id)
-    ref = "clv-" + uuid.uuid4().hex
+    ref = "whv-" + uuid.uuid4().hex
     from apps.api.compliance.kyc_verification import open_request
 
     async with tenant_session(tenant_id) as session:

@@ -118,7 +118,8 @@ log = get_logger(__name__)
 # v2 (5 Nov 2026): "such as a hot lead" named a stage many businesses do not have; the alerts
 # also now cover a change our team makes to a campaign. A v1 row keeps naming v1, and the
 # alerts it agreed to are the same kind, so it stays a valid opt-in.
-ALERT_NOTICE_VERSION = "whatsapp-alerts-v2"
+# v3 (D-1127): the product's new name. v1 and v2 rows named it Calevate.
+ALERT_NOTICE_VERSION = "whatsapp-alerts-v3"
 ALERT_NOTICE_TEXT = (
     "I agree that WHYB Voice may send WhatsApp messages to this number to alert me about "
     "activity in my own account, such as a caller who reached my goal or a change to a "

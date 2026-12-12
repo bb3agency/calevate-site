@@ -262,7 +262,7 @@ const UNNAMED_CARD = {
  */
 const ORDER_INTENT = {
   tenant_id: "o1",
-  receipt: "clv_abc123",
+  receipt: "whv_abc123",
   amount_inr: "2500.10",
   amount_paise: 250010,
   currency: "INR",
@@ -543,7 +543,7 @@ describe("the top-up panel", () => {
     // ungrouped digits.
     expect(container.textContent).not.toMatch(/2,?500\.1(?!0)/);
     expect(container.textContent).not.toContain("2500.1");
-    expect(container.textContent).toContain("clv_abc123");
+    expect(container.textContent).toContain("whv_abc123");
     // The amount left as a STRING on the way out, too (hard rule 7).
     const sent = calls.find((c) => c.path === "/v1/billing/topups/intent");
     expect(sent?.body).toBe(JSON.stringify({ amount_inr: "2500.10" }));
@@ -580,7 +580,7 @@ describe("the top-up panel", () => {
       routes({
         [INTENT]: {
           ...ORDER_INTENT,
-          receipt: "clv_pack_max",
+          receipt: "whv_pack_max",
           amount_inr: "50000.00",
           amount_paise: 5000000,
           notes: { whyb_tenant_id: "o1", whyb_pack_id: "max" },

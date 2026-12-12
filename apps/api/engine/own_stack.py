@@ -49,6 +49,7 @@ from whyb_shared.engine import (
 from whyb_shared.events import CallBilling
 from whyb_shared.spoken_style import opening_in
 
+from apps.api.core.brand import SPOKEN_PRODUCT
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.catalogue import OwnVoiceKeyState
@@ -201,7 +202,7 @@ def preview_line(text: str | None, language: str | None) -> str:
     if words:
         return words
     greeting = opening_in(language, "inbound") or spoken_lines.lines("handover")["en-IN"]
-    return greeting.replace("{business}", "WHYB Voice").strip()
+    return greeting.replace("{business}", SPOKEN_PRODUCT).strip()
 
 
 def forwarding_test_config(leg: int, *, tenant_id: UUID, recorded: bool) -> AgentConfig:

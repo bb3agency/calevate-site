@@ -248,7 +248,7 @@ ORDER_TIMEOUT_S: Final = 8.0
 # `receipt` is at most 40 characters (`api/orders/create.md`, 9 Oct 2026). We stay inside
 # it: a receipt truncated by the vendor would stop being the key we derived.
 RECEIPT_MAX_LEN: Final = 40
-RECEIPT_PREFIX: Final = "clv"
+RECEIPT_PREFIX: Final = "whv"
 
 # How long two identical top-up requests from one tenant are treated as ONE.
 # The argument is on `topup_receipt`; the number is "longer than a double-click and a
@@ -657,7 +657,7 @@ def topup_receipt(
       extra unpaid order expires and costs nobody anything, while collapsing two genuine
       payments would cost a client a top-up. Chosen deliberately in that direction.
 
-    Truncated to 32 hex characters (128 bits) so `clv_…` fits inside the vendor's
+    Truncated to 32 hex characters (128 bits) so `whv_…` fits inside the vendor's
     40-character receipt limit with room to spare. It is a dedupe key, not a secret:
     a collision needs ~2^64 requests, and the value is never authenticated on.
     """

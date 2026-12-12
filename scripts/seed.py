@@ -53,6 +53,10 @@ RESERVED_SLUGS: tuple[str, ...] = (
     "media",
     # brand / trust-sensitive
     "whyb",
+    "whybvoice",
+    "whyb-voice",
+    # The name until D-1127: an account holding it could pass for us.
+    "calevate",
     "bb3",
     "builtbythree",
     "security",

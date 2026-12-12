@@ -91,7 +91,7 @@ async def test_an_aggregator_record_keeps_the_entity_type_it_was_run_for() -> No
             entity_type="private_limited",
             verification_source="aggregator",
             verification_provider="fake",
-            verification_reference="clv-run-1",
+            verification_reference="whv-run-1",
             verified_name="A Signatory",
             rejection_reason="The registry entry does not match",
         )
@@ -401,7 +401,7 @@ async def test_the_return_leg_is_refused_when_no_provider_is_configured() -> Non
         response = await http.post(
             f"{KYC}/verification/complete",
             headers=await _headers(org),
-            json={"provider_ref": "clv-" + uuid.uuid4().hex},
+            json={"provider_ref": "whv-" + uuid.uuid4().hex},
         )
     assert response.json()["type"].endswith("self_verification_unavailable")
 
@@ -422,7 +422,7 @@ async def test_a_doorbell_for_a_run_with_no_result_yet_is_acknowledged_as_pendin
     monkeypatch.setattr(CashfreeDigiLocker, "fetch_outcome", _not_yet)
     org = await _tenant()
     tenant_id = UUID(str(org["id"]))
-    ref = "clv-" + uuid.uuid4().hex
+    ref = "whv-" + uuid.uuid4().hex
     async with tenant_session(tenant_id) as session:
         await open_request(
             session,

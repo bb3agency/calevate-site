@@ -267,7 +267,7 @@ async def test_the_order_request_is_the_shape_their_own_sdk_describes() -> None:
     recorder = _Recorder(_ok())
     order = await recorder.orders().create_order(
         amount_inr=Decimal("2500.10"),
-        receipt="clv_deadbeef",
+        receipt="whv_deadbeef",
         notes={NOTES_TENANT_KEY: "11111111-1111-1111-1111-111111111111"},
     )
 
@@ -280,7 +280,7 @@ async def test_the_order_request_is_the_shape_their_own_sdk_describes() -> None:
     body = json.loads(request.content)
     assert body["amount"] == 250010, "an integer count of paise, never a rupee float"
     assert body["currency"] == "INR"
-    assert body["receipt"] == "clv_deadbeef"
+    assert body["receipt"] == "whv_deadbeef"
     assert body["notes"][NOTES_TENANT_KEY] == "11111111-1111-1111-1111-111111111111"
     assert "payment_capture" not in body, "auto-capture is the account's decision, not ours"
     assert order.order_id == "order_TESTONLY0001"
@@ -292,7 +292,7 @@ async def test_the_body_carries_no_float_anywhere() -> None:
     assertion is on the TYPE as serialized, because `250010.0 == 250010` is True and
     would let the defect through."""
     recorder = _Recorder(_ok())
-    await recorder.orders().create_order(amount_inr=Decimal("2500.10"), receipt="clv_x", notes={})
+    await recorder.orders().create_order(amount_inr=Decimal("2500.10"), receipt="whv_x", notes={})
     raw = recorder.requests[0].content.decode()
     body = json.loads(raw)
     assert isinstance(body["amount"], int) and not isinstance(body["amount"], bool)
@@ -308,7 +308,7 @@ async def test_a_refusal_becomes_our_problem_code_and_never_vendor_prose(status:
     )
     with pytest.raises(ProblemError) as raised:
         await recorder.orders().create_order(
-            amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
     assert raised.value.code == "payment_provider_rejected"
     assert "vendor prose" not in raised.value.detail
@@ -318,7 +318,7 @@ async def test_an_unreachable_provider_is_a_dependency_failure_not_a_fabricated_
     recorder = _Recorder(_boom)
     with pytest.raises(ProblemError) as raised:
         await recorder.orders().create_order(
-            amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
     assert raised.value.code == "payment_provider_unreachable"
 
@@ -332,7 +332,7 @@ async def test_a_response_with_no_readable_order_id_refuses_rather_than_invents(
     recorder = _Recorder(lambda _r: httpx.Response(200, json=payload))
     with pytest.raises(ProblemError) as raised:
         await recorder.orders().create_order(
-            amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
     assert raised.value.code == "payment_order_unreadable"
 
@@ -344,7 +344,7 @@ async def test_an_order_priced_differently_by_the_provider_is_refused() -> None:
     recorder = _Recorder(lambda _r: httpx.Response(200, json={"id": "order_X", "amount": 999}))
     with pytest.raises(ProblemError) as raised:
         await recorder.orders().create_order(
-            amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
     assert raised.value.code == "payment_order_amount_mismatch"
 
@@ -355,7 +355,7 @@ async def test_an_absent_amount_echo_does_not_take_the_integration_down() -> Non
     confirmed, while tolerating a MISMATCHED one would let a wrong amount through."""
     recorder = _Recorder(lambda _r: httpx.Response(200, json={"id": "order_X"}))
     order = await recorder.orders().create_order(
-        amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+        amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
     )
     assert order.order_id == "order_X"
     assert order.amount_paise == 50000, "our own conversion remains the authority"
@@ -432,13 +432,13 @@ async def test_a_client_the_adapter_built_itself_is_always_closed(
 
     if expected_code is None:
         order = await orders.create_order(
-            amount_inr=Decimal("2500.10"), receipt="clv_owned", notes={}
+            amount_inr=Decimal("2500.10"), receipt="whv_owned", notes={}
         )
         assert order.order_id == "order_OWNED0001"
         assert order.amount_paise == 250010
     else:
         with pytest.raises(ProblemError) as raised:
-            await orders.create_order(amount_inr=Decimal("2500.10"), receipt="clv_owned", notes={})
+            await orders.create_order(amount_inr=Decimal("2500.10"), receipt="whv_owned", notes={})
         assert raised.value.code == expected_code
 
     assert len(watcher.clients) == 1, "one order, one client"
@@ -462,8 +462,8 @@ async def test_an_injected_client_is_left_open_for_its_owner(
     injected = httpx.AsyncClient(base_url=BASE_URL)
     orders = RazorpayOrders(key_id=TEST_KEY_ID, key_secret=TEST_KEY_SECRET, client=injected)
 
-    first = await orders.create_order(amount_inr=Decimal("100.00"), receipt="clv_a", notes={})
-    second = await orders.create_order(amount_inr=Decimal("100.00"), receipt="clv_b", notes={})
+    first = await orders.create_order(amount_inr=Decimal("100.00"), receipt="whv_a", notes={})
+    second = await orders.create_order(amount_inr=Decimal("100.00"), receipt="whv_b", notes={})
 
     assert first.order_id == second.order_id == "order_INJECTED01"
     assert injected.is_closed is False, "the caller's client survives its own request"
@@ -486,7 +486,7 @@ async def test_the_self_built_client_carries_the_pinned_host_budget_and_our_own_
     watcher = _SelfBuiltClients(_ok())
     watcher.install(monkeypatch)
     await RazorpayOrders(key_id=TEST_KEY_ID, key_secret=TEST_KEY_SECRET).create_order(
-        amount_inr=Decimal("100.00"), receipt="clv_cfg", notes={}
+        amount_inr=Decimal("100.00"), receipt="whv_cfg", notes={}
     )
 
     kwargs = watcher.kwargs[0]
@@ -528,7 +528,7 @@ async def test_a_200_that_is_not_json_refuses_rather_than_raising_a_decode_error
     )
     with pytest.raises(ProblemError) as raised:
         await recorder.orders().create_order(
-            amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
     assert raised.value.code == "payment_order_unreadable"
     assert "JSON" not in raised.value.detail and "json" not in raised.value.detail
@@ -549,7 +549,7 @@ async def test_a_json_body_that_is_not_an_object_refuses_rather_than_invents(pay
     recorder = _Recorder(lambda _r: httpx.Response(200, json=payload))
     with pytest.raises(ProblemError) as raised:
         await recorder.orders().create_order(
-            amount_inr=Decimal("500.00"), receipt="clv_x", notes={}
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
     assert raised.value.code == "payment_order_unreadable"
 
@@ -578,7 +578,7 @@ async def test_the_adapter_is_built_with_the_secret_as_the_password_not_the_key_
     watcher.install(monkeypatch)
 
     order = await razorpay_orders().create_order(
-        amount_inr=Decimal("2500.10"), receipt="clv_settings", notes={NOTES_TENANT_KEY: "t"}
+        amount_inr=Decimal("2500.10"), receipt="whv_settings", notes={NOTES_TENANT_KEY: "t"}
     )
 
     assert order.order_id == "order_FROMSETTINGS"
@@ -654,7 +654,7 @@ def test_the_receipt_is_derived_from_the_request_and_fits_the_vendors_limit() ->
     same_amount_other_form = topup_receipt(tenant_id=tenant, amount_inr=Decimal("2000.00"), at=at)
     assert first == same_amount_other_form, "2000 and 2000.00 are one payment, not two"
     assert len(first) <= RECEIPT_MAX_LEN
-    assert first.startswith("clv_")
+    assert first.startswith("whv_")
 
     other_tenant = topup_receipt(
         tenant_id=UUID("22222222-2222-2222-2222-222222222222"), amount_inr=Decimal("2000"), at=at
@@ -854,7 +854,7 @@ async def test_without_the_api_secret_no_order_is_attempted_at_all(
     assert payment_capability().creates_orders is False
     # The receipt is still real and still derived, so the bank-transfer path in
     # runbooks/topup-payments.md §3 has a reference to quote.
-    assert intent.receipt.startswith("clv_")
+    assert intent.receipt.startswith("whv_")
     assert str(intent.amount_inr) == "2500.00"
 
 

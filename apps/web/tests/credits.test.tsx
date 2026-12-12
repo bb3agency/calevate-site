@@ -222,7 +222,7 @@ const INVOICE_MONTH = new Date()
   .slice(0, 7);
 const INVOICE_ROUTE = `/v1/billing/invoice?month=${encodeURIComponent(INVOICE_MONTH)}`;
 const BILL_OF_SUPPLY: Invoice = {
-  invoice_number: "CAL2608000192f0aa",
+  invoice_number: "WHV2608000192f0aa",
   month: INVOICE_MONTH,
   generated_at: "2026-09-01T04:30:00Z",
   document_type: "bill_of_supply",
@@ -1240,7 +1240,7 @@ describe("payments that did not finish", () => {
         [ATTEMPTS]: [
           {
             id: "44444444-4444-4444-8444-444444444444",
-            receipt: "CAL-2608-0008",
+            receipt: "WHV-2608-0008",
             amount_inr: "2500.00",
             pack_id: null,
             outcome: "unfinished",
@@ -1261,7 +1261,7 @@ describe("payments that did not finish", () => {
         [ATTEMPTS]: [
           {
             id: "33333333-3333-4333-8333-333333333333",
-            receipt: "CAL-2608-0007",
+            receipt: "WHV-2608-0007",
             amount_inr: "2500.00",
             pack_id: null,
             outcome: "failed",
@@ -1274,7 +1274,7 @@ describe("payments that did not finish", () => {
     await screen.findByText("Did not go through");
     await screen.findByText("Nothing was charged.");
     await screen.findByText(/No credit was added/);
-    await screen.findByText("CAL-2608-0007");
+    await screen.findByText("WHV-2608-0007");
     // The retry is a button, and it opens the one place a payment starts.
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("dialog", { name: "Add credit" })).toBeTruthy();
@@ -1286,7 +1286,7 @@ describe("payments that did not finish", () => {
         [ATTEMPTS]: [
           {
             id: "44444444-4444-4444-8444-444444444444",
-            receipt: "CAL-2608-0008",
+            receipt: "WHV-2608-0008",
             amount_inr: "2500.00",
             pack_id: null,
             outcome: "settling",
@@ -1314,7 +1314,7 @@ describe("payments that did not finish", () => {
         [ATTEMPTS]: [
           {
             id: "55555555-5555-4555-8555-555555555555",
-            receipt: "CAL-2608-0009",
+            receipt: "WHV-2608-0009",
             amount_inr: "2500.00",
             pack_id: null,
             outcome: "partially_refunded_v2",
@@ -1324,7 +1324,7 @@ describe("payments that did not finish", () => {
       }),
     );
     await screen.findByText("Being checked");
-    await screen.findByText("CAL-2608-0009");
+    await screen.findByText("WHV-2608-0009");
     expect(screen.queryByText("partially_refunded_v2")).toBeNull();
   });
 

@@ -161,7 +161,7 @@ class FeePaymentOut(Strict):
 def fee_receipt(charge_id: UUID) -> str:
     """The provider `receipt` and idempotency key for paying one fee — 30 characters,
     inside Razorpay's 40."""
-    return f"clvfee{charge_id.hex[:24]}"
+    return f"whvfee{charge_id.hex[:24]}"
 
 
 def _charge_out(
