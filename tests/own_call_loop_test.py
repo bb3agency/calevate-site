@@ -506,6 +506,26 @@ async def test_a_call_called_off_is_never_recorded_as_not_rung(
     assert len(carrier.hung_up) == 2
 
 
+async def test_a_recall_while_the_dial_is_being_placed_hangs_it_up_once_placed(
+    place: Place, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A number put on the do-not-call list while its dial is still on its way to the phone
+    company: the recall waits for the phone company's id and hangs that call up."""
+    engine = PipecatEngine()
+    recalled: list[asyncio.Task[RecallOutcome]] = []
+    placing = carrier.dial
+
+    async def slow_dial(**kwargs: Any) -> str:
+        recalled.append(asyncio.create_task(engine.end_call(kwargs["ref"])))
+        await asyncio.sleep(0.6)
+        return await placing(**kwargs)
+
+    monkeypatch.setattr(carrier, "dial", slow_dial)
+    handle = await dial(place)
+    assert await recalled[0] is RecallOutcome.UNKNOWN
+    assert carrier.hung_up == [(await records.read_call(handle)).carrier_call_id]
+
+
 # --- the session ----------------------------------------------------------------------------
 
 

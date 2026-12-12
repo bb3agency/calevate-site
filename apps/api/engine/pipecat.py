@@ -17,6 +17,7 @@ loop.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
@@ -123,6 +124,7 @@ from apps.api.engine.own_stack import (
 )
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
     EngineRejectedError,
     lines_busy_error,
     request_never_sent,
@@ -140,6 +142,9 @@ TIME_LIMIT_MARGIN_S: Final = 60
 CARRIER_LIMIT_MAX_S: Final = 14_400
 #: The most calls one reconciliation listing reads. Past it the caller is told there are more.
 LISTING_CAP: Final = 2000
+
+#: How often a recall looks again for the phone company's id of a dial still being placed.
+_PLACING_POLL_S: Final = 0.25
 
 PIPECAT_CAPABILITIES: Final = EngineCapabilities(
     records_audio=True,
@@ -808,8 +813,17 @@ class PipecatEngine:
 
     async def end_call(self, call_id: str) -> RecallOutcome:
         """Call off a dial nobody has picked up. Never `PREVENTED`: the phone company does not
-        say whether it had begun to ring, and only that word may be recorded as "not called"."""
+        say whether it had begun to ring, and only that word may be recorded as "not called".
+
+        A dial still being sent to the phone company has no id there to hang up yet, so the
+        recall waits for one, for as long as that request may take: returning at once would
+        let a number put on the do-not-call list meanwhile ring to the end."""
         row = await records.read_call(call_id)
+        waited = 0.0
+        while row.carrier_call_id is None and not row.over and waited < REQUEST_TIMEOUT_S:
+            await asyncio.sleep(_PLACING_POLL_S)
+            waited += _PLACING_POLL_S
+            row = await records.read_call(call_id)
         if row.over or row.opened_at is not None or row.status == "in_progress":
             return RecallOutcome.ALREADY_RUNNING
         if row.carrier_call_id is not None:
