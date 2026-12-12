@@ -5,6 +5,7 @@ import { type NoticeTone, ProblemNotice, SECONDARY_BUTTON_SM, formatISTDate } fr
 import { AWAITING_PROOF, useOwnComplaints } from "@/lib/api/callComplaints";
 import { type Session } from "@/lib/api/client";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
+import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { lookup } from "@/lib/lookup";
 
 import { WhyTip } from "../agreements/_ui/WhyTip";
@@ -15,6 +16,18 @@ const STATUS: Record<string, { label: string; tone: NoticeTone }> = {
   proof_submitted: { label: "Proof sent", tone: "info" },
   accepted: { label: "Closed", tone: "ok" },
 };
+
+/**
+ * Where the proof goes: our WhatsApp line when one is set up, otherwise our support inbox. Proof
+ * is owed by a deadline, so a complaint never shows without a way to send it, even when the
+ * WhatsApp line is off or its read failed.
+ */
+function proofHref(phone: string | null, complaintId: string): string {
+  if (phone) return whatsAppHref(phone);
+  // The complaint's id, not the person's number: a mail subject is not where a number belongs.
+  const subject = encodeURIComponent(`Proof of consent, complaint ${complaintId}`);
+  return `mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${subject}`;
+}
 
 /**
  * Complaints the phone company forwarded about this business's calls. Shown only when there
@@ -56,9 +69,9 @@ export function Complaints({ session }: { session: Session }) {
                   <span className="text-meta text-ink-muted">{`By ${due}`}</span>
                 )}
               </div>
-              {AWAITING_PROOF.has(c.status) && phone && (
+              {AWAITING_PROOF.has(c.status) && !support.isLoading && (
                 <a
-                  href={whatsAppHref(phone)}
+                  href={proofHref(phone, c.id)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={SECONDARY_BUTTON_SM}
