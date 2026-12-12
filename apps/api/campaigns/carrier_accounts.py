@@ -42,6 +42,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, Subaccount, subaccount_name
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
 
@@ -172,6 +173,7 @@ async def ensure_carrier_account(tenant_id: UUID) -> str:
         kept = await read_carrier_account(session, tenant_id=tenant_id)
         if kept is not None and kept.status == "active":
             return kept.vendor_ref
+        await assert_account_open(session, tenant_id=tenant_id)
         await _refuse_trial(session, tenant_id)
         # A crash after the phone company made one and before we recorded it, or one marked
         # missing that is there after all: found by its name, never made twice.

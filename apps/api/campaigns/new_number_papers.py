@@ -50,6 +50,7 @@ from apps.api.engine.number_papers import (
     number_papers,
     papers_account,
 )
+from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
 
@@ -195,6 +196,8 @@ Audit = Callable[[AsyncSession, PapersAccount], Awaitable[None]]
 async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audit) -> Journey:
     """File this business's documents with the account its number is rented from, for the
     business's own sub-account there (D-1126), made first if it has none."""
+    async with tenant_session(tenant_id) as session:
+        await assert_account_open(session, tenant_id=tenant_id)
     business = await _papers(tenant_id)
     own_account = await _own_account(tenant_id, engine=engine)
     async with tenant_session(tenant_id) as session:

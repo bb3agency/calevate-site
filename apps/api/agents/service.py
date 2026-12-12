@@ -6968,6 +6968,8 @@ async def provision_number(
     the ordinary onboarding order.
     """
     await assert_visible(session, "agent", agent_id)
+    # A closed account's numbers are on hold and given up; a new one would be rented for nobody.
+    await assert_account_open(session, tenant_id=tenant_id)
     # A free-trial account records no number until it pays (D-697). Here, the one function
     # every record path ends in, so neither an admin route nor a purchase can skip it.
     await refuse_trial_numbers(session, tenant_id=tenant_id)

@@ -62,7 +62,12 @@ _WAITING_SCAN: Final = (
     "SELECT scanned_tenant_id, status, kyc_path, owner_id_type, digilocker_required, "
     "submitted_at FROM kyc_waiting_scan()"
 )
-_NAMES: Final = "SELECT id, name, slug FROM organizations WHERE id = ANY(:ids)"
+#: Open accounts only: the scan reads every organization not yet erased, and a closed one has
+#: nothing a decision could unblock, so it is neither listed nor alarmed as overdue.
+_NAMES: Final = (
+    "SELECT id, name, slug FROM organizations WHERE id = ANY(:ids) "
+    "AND deleted_at IS NULL AND status <> 'churned'"
+)
 
 
 async def waiting_reviews(directory: AsyncSession) -> list[WaitingReview]:
@@ -91,6 +96,7 @@ async def waiting_reviews(directory: AsyncSession) -> list[WaitingReview]:
             submitted_at=row[5],
         )
         for row in rows
+        if UUID(str(row[0])) in names
     ]
     found.sort(key=lambda w: (w.submitted_at is None, w.submitted_at or datetime.min))
     return found
