@@ -246,7 +246,7 @@ def test_an_invitation_never_prints_a_name_that_reads_as_a_link(name: str) -> No
 
 
 def test_an_invitation_names_an_ordinary_business_and_person() -> None:
-    message = render(
+    message = email_render.render(
         "invite_password", "client", "tok", business="Dr. Rao Clinic", inviter="Asha R."
     )
     assert message.subject == "Asha R. invited you to Dr. Rao Clinic on WHYB Voice"
