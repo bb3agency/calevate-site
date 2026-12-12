@@ -30,6 +30,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.platform_config import committed_value
 from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
@@ -143,36 +144,53 @@ async def clients_left(engine: EngineName) -> int:
     return count
 
 
+async def _closed_now(session: AsyncSession) -> tuple[set[str], int]:
+    """The engines said to be gone as committed now, with the revision they were read at.
+
+    Not `get_settings()`: that is this process's last refresh, seconds behind a save another
+    process has just committed, and a list rebuilt from it would put back an engine that was
+    just used again, or drop one that was just said to be gone. The revision is read first,
+    so a save landing between the two reads fails `set_value`'s check instead of being
+    overwritten."""
+    revision = await current_revision(session, "closed_engines")
+    names = set(str(await committed_value(session, "closed_engines") or "").split(","))
+    return names - {""}, revision
+
+
 async def _store_closed(
-    session: AsyncSession, names: set[str], *, actor_id: UUID, note: str
+    session: AsyncSession, names: set[str], *, revision: int, actor_id: UUID, note: str
 ) -> None:
     """Write which engines are gone, in the request's transaction."""
     await set_value(
         session,
         key="closed_engines",
-        value=",".join(sorted(names - {""})),
+        value=",".join(sorted(names)),
         note=note,
         actor_id=actor_id,
-        expected_revision=await current_revision(session, "closed_engines"),
+        expected_revision=revision,
     )
 
 
 async def stop_asking(session: AsyncSession, engine: EngineName, *, actor_id: UUID) -> None:
     """Nothing of ours asks this engine again, though a key to it may still be saved: the vendor
     would never answer, and each check would raise its alarm for ever."""
-    names = set(get_settings().closed_engines.split(",")) | {engine}
-    await _store_closed(session, names, actor_id=actor_id, note="This engine is gone")
+    names, revision = await _closed_now(session)
+    await _store_closed(
+        session, names | {engine}, revision=revision, actor_id=actor_id, note="This engine is gone"
+    )
 
 
 async def ask_again(session: AsyncSession, engine: EngineName, *, actor_id: UUID) -> bool:
     """An engine said to be gone is used again. False when nobody had said so. Bolna runs our
     calls on the keys it holds for us, and was sent none saved meanwhile."""
-    names = set(get_settings().closed_engines.split(","))
+    names, revision = await _closed_now(session)
     if engine not in names:
         return False
     if engine == "bolna":
         await enqueue_outbox(session, job="push_bolna_keys", payload={"key": ""})
-    await _store_closed(session, names - {engine}, actor_id=actor_id, note="Used again")
+    await _store_closed(
+        session, names - {engine}, revision=revision, actor_id=actor_id, note="Used again"
+    )
     return True
 
 

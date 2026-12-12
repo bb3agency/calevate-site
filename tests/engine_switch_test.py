@@ -1181,8 +1181,16 @@ async def test_gone_is_written_down_and_taken_back_when_the_engine_is_used_again
         await engine_gone.stop_asking(session, "pipecat", actor_id=admin)
         assert await stored(session) == "pipecat"
         assert not await engine_gone.ask_again(session, "bolna", actor_id=admin)
-        monkeypatch.setattr(get_settings(), "closed_engines", "bolna,pipecat")
+        # This process has not read either save back yet: the list is the committed one, so
+        # saying a second engine is gone keeps the first, and using it again finds it.
+        monkeypatch.setattr(get_settings(), "closed_engines", "")
+        await engine_gone.stop_asking(session, "bolna", actor_id=admin)
+        assert await stored(session) == "bolna,pipecat"
         assert await engine_gone.ask_again(session, "bolna", actor_id=admin)
+        assert await stored(session) == "pipecat"
+        # Nor is an engine used again put back from a list read before that save.
+        monkeypatch.setattr(get_settings(), "closed_engines", "bolna,pipecat")
+        await engine_gone.stop_asking(session, "pipecat", actor_id=admin)
         assert await stored(session) == "pipecat"
         owed = await session.scalar(
             text("SELECT count(*) FROM outbox_messages WHERE job = 'push_bolna_keys'")
