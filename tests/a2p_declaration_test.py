@@ -806,7 +806,7 @@ async def test_the_route_reads_prefills_and_records_and_the_gate_agrees(
         assert before["undeclared_clis"] == numbers
         assert before["blocker"]["rule"] == A2P_DECLARATION_MISSING_RULE
 
-        assert before["attestation_version"] == 2
+        assert before["attestation_version"] == DECLARATION_VERSION
         assert "notice_reference" not in before
 
         stale = await http.post(
