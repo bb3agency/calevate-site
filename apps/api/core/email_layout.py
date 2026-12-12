@@ -1,7 +1,7 @@
 """The building blocks every HTML email is assembled from, in ONE place.
 
-Two composers use them: `apps/workers/email_render` (the auth mails and the wrapped
-client notices) and `apps/api/core/alert_email` (operator alarms). The alarm composer has
+Two composers use them: `apps/workers/email_render` (every email a client, a teammate or an
+operator receives as a person) and `apps/api/core/alert_email` (operator alarms). The alarm composer has
 to live under `apps/api/core` because `apps/voice-runtime` raises alarms and may not import
 `apps.workers` (`tests/voice_runtime_import_surface_test.py`), so the frame lives here
 rather than in the workers package and both composers import it. Two copies of the frame
@@ -60,7 +60,7 @@ def shell(
     logo_url: str | None = None,
     footer_html: str | None = None,
 ) -> str:
-    """The frame every HTML mail sits in: wordmark, one card, a footer.
+    """The frame every HTML mail sits in: masthead, one card, a footer.
 
     The PREHEADER is the hidden line an inbox shows beside the subject. Left out, clients
     scrape the first visible text, which here is the wordmark, so every message would
@@ -68,9 +68,9 @@ def shell(
     together across clients; any one of them alone is defeated somewhere.
 
     `footer` is plain text, one paragraph per entry. `logo_url` and `footer_html` are the
-    D-933 product frame (`product_footer`, `email_render.product_email`): an image logo in
-    place of the text wordmark, and a footer with the company and the reason for the mail.
-    Both default to the frame every email uses today.
+    product frame (`product_footer`, `email_render.product_email`): an image logo in place
+    of the text wordmark, and a footer with the company and the reason for the mail. An
+    operator alarm passes neither and keeps the text wordmark.
     """
     footer_html = footer_html or "".join(
         f'<p style="margin:0 0 8px 0;font-family:{brand.FONT_STACK};font-size:12px;line-height:18px;color:{brand.TEXT_FAINT};">{escape(line)}</p>'
@@ -272,9 +272,11 @@ def steps(items: Sequence[str]) -> str:
 def facts(rows: Iterable[tuple[str, str]], *, mono_values: bool = False) -> str:
     """Label/value rows. Labels in a fixed column so the values align and can be scanned."""
     value_font = brand.FONT_MONO if mono_values else brand.FONT_STACK
+    # An id breaks anywhere; words break between words.
+    breaks = "word-break:break-all" if mono_values else "overflow-wrap:break-word"
     body = "".join(
         f'<tr><td valign="top" style="width:118px;padding:5px 12px 5px 0;border-top:1px solid {brand.LINE};font-family:{brand.FONT_STACK};font-size:13px;line-height:19px;color:{brand.TEXT_FAINT};">{escape(label)}</td>'
-        f'<td valign="top" style="padding:5px 0;border-top:1px solid {brand.LINE};font-family:{value_font};font-size:13px;line-height:19px;color:{brand.TEXT};word-break:break-all;">{escape(value)}</td></tr>'
+        f'<td valign="top" style="padding:5px 0;border-top:1px solid {brand.LINE};font-family:{value_font};font-size:13px;line-height:19px;color:{brand.TEXT};{breaks};">{escape(value)}</td></tr>'
         for label, value in rows
     )
     return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px 0;">{body}</table>'

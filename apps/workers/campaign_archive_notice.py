@@ -34,6 +34,7 @@ from apps.api.announcements import service as announcements
 from apps.api.announcements.schemas import AnnouncementIn
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
+from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
@@ -41,7 +42,7 @@ from apps.api.core.transport import EmailPurpose, _domain, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.workers.account_closure import account_recipients
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.whatsapp import (
     SendStatus,
     WhatsAppMessage,
@@ -87,29 +88,43 @@ def subject(event: str, campaign: str) -> str:
     )
 
 
-def compose(*, event: str, business: str, campaign: str, reason: str) -> str:
-    """The email body, in the client's terms: what happened, why, what it did NOT touch,
-    and what they can do. The operator's reason is quoted as written: it is the answer to
-    the one question this email raises."""
+def compose(*, event: str, business: str, campaign: str, reason: str, slug: str) -> Email:
+    """The email, in the client's terms: what happened, why, what it did NOT touch, and what
+    they can do. The operator's reason is quoted as written: it is the answer to the one
+    question this email raises."""
     if event == EVENT_ARCHIVED:
+        heading = "We archived your campaign"
         lines = [
-            f"Our team archived the campaign “{campaign}” on the {business} account.",
-            "",
-            f"Why: {reason}",
-            "",
-            "It no longer calls anyone. Its calls, leads and charges are all kept.",
-            "You can see it under Archived on your Campaigns page, and Restore brings it back.",
+            f"Our team archived the campaign “{campaign}” on the {business} account. It no "
+            "longer calls anyone.",
+            "Its calls, leads and charges are all kept. You can see it under Archived on your "
+            "Campaigns page, and Restore brings it back.",
         ]
     else:
+        heading = "We deleted your draft campaign"
         lines = [
             f"Our team deleted the draft campaign “{campaign}” on the {business} account.",
-            "",
-            f"Why: {reason}",
-            "",
             "It had not called anyone, so no calls or charges were affected.",
         ]
-    lines += ["", "If you did not expect this, reply to this email."]
-    return "\n".join(lines)
+    return product_email(
+        subject=subject(event, campaign),
+        preheader=f"Why: {reason}",
+        heading=heading,
+        lines=lines,
+        facts=[("Why", reason)],
+        cta="Open campaigns",
+        url=_campaigns_url(event, slug),
+        note="If you did not expect this, reply to this email.",
+        reason=account_reason(business),
+    )
+
+
+def _campaigns_path(event: str, slug: str) -> str:
+    return f"/c/{slug}/campaigns" + ("?archived=1" if event == EVENT_ARCHIVED else "")
+
+
+def _campaigns_url(event: str, slug: str) -> str:
+    return f"{CONSOLE_BASE}{_campaigns_path(event, slug)}"
 
 
 def in_app_message(event: str, campaign: str, reason: str) -> str:
@@ -151,8 +166,7 @@ async def _post_in_app(
             session,
             AnnouncementIn(
                 message=in_app_message(event, campaign, reason),
-                link_url=f"/c/{slug}/campaigns"
-                + ("?archived=1" if event == EVENT_ARCHIVED else ""),
+                link_url=_campaigns_path(event, slug),
                 link_label="Open campaigns",
                 tone="warning",
                 audience="tenant",
@@ -187,12 +201,12 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
         )
 
     async with tenant_session(tenant_id) as session:
-        business = (
+        org = (
             await session.execute(
-                text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text("SELECT name, slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
             )
-        ).scalar()
-        if business is None:
+        ).first()
+        if org is None:
             alert(
                 "WORKER_TERMINAL",
                 "campaign_notice_tenant_missing",
@@ -200,13 +214,10 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
                 tenant_id=str(tenant_id),
             )
             return "tenant_missing"
+        business = str(org[0])
         recipients = await account_recipients(session, tenant_id=tenant_id)
-        title = subject(event, campaign)
-        email = from_text(
-            subject=title,
-            preheader=title,
-            heading=title,
-            text=compose(event=event, business=str(business), campaign=campaign, reason=reason),
+        email = compose(
+            event=event, business=business, campaign=campaign, reason=reason, slug=str(org[1])
         )
         transport = get_transport(EmailPurpose.NOTIFICATIONS)
         delivered = [
@@ -231,7 +242,7 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
                 },
             )
         whatsapp = (
-            await _whatsapp_leg(session, tenant_id=tenant_id, business=str(business))
+            await _whatsapp_leg(session, tenant_id=tenant_id, business=business)
             if delivered or attempt >= WORKER_MAX_TRIES or not recipients
             else None
         )

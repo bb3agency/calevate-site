@@ -40,13 +40,13 @@ from apps.api.billing.credit_expiry import (
 from apps.api.billing.display import display_inr
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import ist_moment
+from apps.api.core.owner_text import ist_day, ist_moment
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, billing_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -57,13 +57,6 @@ _ALL_TENANTS = "SELECT id FROM organizations WHERE deleted_at IS NULL ORDER BY i
 CREDIT_LAPSE_NOTICE_JOB: Final = "notify_credit_lapsing"
 
 RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0)
-
-#: subject, heading, preheader. No figure in the subject: it shows in a lock-screen preview.
-LAPSE_NOTICE_COPY: Final = (
-    "Some of your calling credit lapses soon",
-    "Some of your credit lapses soon",
-    "Use it before the date below, or it is removed from your balance.",
-)
 
 
 async def _promise_lapse_notices(tenant_id: UUID, *, now: datetime) -> int:
@@ -164,20 +157,28 @@ async def expire_credit_lots(ctx: dict[str, Any]) -> str:
     return str(summary)
 
 
-def compose_lapse_notice(*, remaining: Decimal, expires_at: datetime, slug: str) -> str:
-    """The email body, in a business owner's words. No vendor name."""
-    lines = [
-        f"{display_inr(remaining)} of your calling credit lapses on {ist_moment(expires_at)}.",
-        "",
-        "Credit still unused then is removed from your balance and is not refunded. Your "
-        "calls always use your oldest credit first, so calls you make before then use this "
-        "credit before any you bought later.",
-        "",
-        "See your credit and when each purchase lapses:",
-        "",
-        f"{CONSOLE_BASE}/c/{slug}/billing?tab=credits",
-    ]
-    return "\n".join(lines)
+def compose_lapse_notice(
+    *, remaining: Decimal, expires_at: datetime, business: str, slug: str
+) -> Email:
+    """The email, in a business owner's words. No vendor name."""
+    amount = display_inr(remaining)
+    lapses = ist_moment(expires_at)
+    return product_email(
+        # No amount in the subject: it shows in a lock-screen preview.
+        subject=f"Some of your credit lapses on {ist_day(expires_at)}",
+        preheader="Use it before then, or it is removed from your balance.",
+        heading="Credit lapsing soon",
+        lines=[
+            f"{amount} of your calling credit lapses on {lapses}. Use it before then, or it is "
+            "removed from your balance and is not refunded.",
+            "Your calls always use your oldest credit first, so calls you make before then use "
+            "this credit before any you bought later.",
+        ],
+        facts=[("Amount", amount), ("Lapses on", lapses)],
+        cta="See your credit",
+        url=f"{CONSOLE_BASE}/c/{slug}/billing?tab=credits",
+        reason=billing_reason(business),
+    )
 
 
 async def notify_credit_lapsing(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -199,29 +200,30 @@ async def notify_credit_lapsing(ctx: dict[str, Any], payload: dict[str, Any]) ->
             return "nothing_to_lapse"
         row = (
             await session.execute(
-                text("SELECT billing_email, slug FROM organizations WHERE id = :tid"),
+                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
     if row is None:
         return "tenant_missing"
-    billing_email, slug = row
+    billing_email, slug, business = row
     if not billing_email:
         alert("WORKER_DELIVERY", "credit_lapse_notice_no_billing_email")
         log.warning("credit_lapse_notice_no_address", extra={"tenant_id": str(tenant_id)})
         return "no_billing_email"
-    subject, heading, preheader = LAPSE_NOTICE_COPY
-    body = compose_lapse_notice(
-        remaining=lot.credits_remaining, expires_at=lot.expires_at, slug=str(slug)
-    )
-    message = from_text(
-        subject=subject, preheader=preheader, heading=heading, text=body, cta="See your credit"
+    message = compose_lapse_notice(
+        remaining=lot.credits_remaining,
+        expires_at=lot.expires_at,
+        business=str(business),
+        slug=str(slug),
     )
     transport = get_transport(EmailPurpose.BILLING)
     address = str(billing_email)
     # Off the event loop: the SMTP transport is synchronous (`wallet_alerts`' reason).
     delivered = await asyncio.to_thread(
-        lambda: transport.send(to=address, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(
+            to=address, subject=message.subject, body=message.text, html=message.html
+        )
     )
     if not delivered:
         log.warning(
@@ -235,7 +237,6 @@ async def notify_credit_lapsing(ctx: dict[str, Any], payload: dict[str, Any]) ->
 
 __all__ = [
     "CREDIT_LAPSE_NOTICE_JOB",
-    "LAPSE_NOTICE_COPY",
     "compose_lapse_notice",
     "expire_credit_lots",
     "notify_credit_lapsing",

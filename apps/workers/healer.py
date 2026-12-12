@@ -1685,7 +1685,7 @@ async def _owner_emails(session: Any, tenant_id: UUID) -> list[str]:
 
 async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) -> int:
     from apps.api.core.transport import EmailPurpose, get_transport
-    from apps.workers.email_render import from_text
+    from apps.workers.email_render import account_reason, product_email
     from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resolve_destination
 
     sent = 0
@@ -1696,7 +1696,7 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                 text(
                     "SELECT ci.id, ci.kind, ci.protection, ci.state, ci.campaigns_paused, "
                     "ci.missed_calls, ci.requeued, ci.must_act, ci.notified_at, ci.notified_by, "
-                    "a.name, o.slug, i.last_outcome, ci.opened_at, ci.resolved_at "
+                    "a.name, o.slug, o.name, i.last_outcome, ci.opened_at, ci.resolved_at "
                     "FROM heal_client_incidents ci "
                     "JOIN organizations o ON o.id = ci.tenant_id "
                     "JOIN heal_incidents i ON i.id = ci.incident_id "
@@ -1738,6 +1738,7 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                         _notified_by,
                         agent_name,
                         slug,
+                        business,
                         last_outcome,
                         opened_at,
                         resolved_at,
@@ -1779,11 +1780,14 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                         worst_signal=(last_outcome or "").removeprefix("signal:") or None,
                         has_proposal=has_proposal,
                     )
-                    email = from_text(
+                    email = product_email(
                         subject=notice.headline,
                         preheader=notice.what_we_did,
                         heading=notice.headline,
-                        text=notice.as_text(link=notices.incident_link(str(slug))),
+                        lines=notice.lines(),
+                        cta="See what happened",
+                        url=notices.incident_link(str(slug)),
+                        reason=account_reason(str(business)),
                     )
                     delivered = [
                         address

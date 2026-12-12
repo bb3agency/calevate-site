@@ -29,6 +29,7 @@ from whyb_shared.backoff import ladder_delay_s
 from apps.api.billing.plans import IST
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
+from apps.api.core.brand import PRODUCT
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
@@ -40,7 +41,7 @@ from apps.api.forwarding.service import published_numbers
 from apps.api.forwarding.testing import classify_caller
 from apps.api.team_alerts import service as team_alert_service
 from apps.api.team_alerts import whatsapp as team_whatsapp
-from apps.workers.email_render import Email, from_text
+from apps.workers.email_render import Email, alerts_reason, product_email
 
 log = get_logger(__name__)
 
@@ -54,6 +55,7 @@ ALERT_SUBJECT: Final = "A caller needs your team"
 #: no call-back number: the number the network showed would ring the business itself.
 HIDDEN_CALLER_PHONE: Final = "not shown, the call came through your own number"
 CODE_SUBJECT: Final = "Your code for caller alerts"
+_CODE_MINUTES: Final = int(team_alert_service.CODE_TTL.total_seconds() // 60)
 
 _DESTINATION_COLUMNS: Final = (
     "tc.channel, tc.address, tc.whatsapp_credential_id, tc.whatsapp_template, "
@@ -135,19 +137,13 @@ async def send_team_contact_code(ctx: dict[str, Any], payload: dict[str, Any]) -
                 {
                     "name": f"{_one_line(business)} caller alerts",
                     "phone": destination.address,
-                    "why": f"Your code is {code}. Enter it within 30 minutes.",
+                    "why": f"Your code is {code}. Enter it within {_CODE_MINUTES} minutes.",
                     "link": CONSOLE_BASE,
                 },
             )
         else:
-            message = from_text(
-                subject=CODE_SUBJECT,
-                preheader="Enter this code to receive caller alerts.",
-                heading="Confirm this address",
-                text=compose_code(business, code),
-            )
             delivered = await _email(
-                destination.address, CODE_SUBJECT, message, purpose=EmailPurpose.SECURITY
+                destination.address, compose_code(business, code), purpose=EmailPurpose.SECURITY
             )
     if delivered:
         log.info("team_contact_code_sent", extra={"contact_id": str(contact_id)})
@@ -168,17 +164,24 @@ async def send_team_contact_code(ctx: dict[str, Any], payload: dict[str, Any]) -
     return f"exhausted after {attempt}"
 
 
-def compose_code(business: str, code: str) -> str:
+def compose_code(business: str, code: str) -> Email:
     name = _one_line(business)
-    return "\n".join(
-        [
+    expiry = f"It expires in {_CODE_MINUTES} minutes."
+    return product_email(
+        subject=CODE_SUBJECT,
+        preheader="Enter this code to receive caller alerts.",
+        heading="Confirm this address",
+        lines=[
             f"Someone at {name} added this address to hear about callers who need a person.",
-            "",
-            f"Your code: {code}",
-            "",
-            "Enter it on the Tell my team screen within 30 minutes. If you were not expecting "
-            "this, ignore it and nothing will be sent here.",
-        ]
+            f"Enter this code on the Tell my team screen to start receiving caller alerts for "
+            f"{name}.",
+        ],
+        code=(code, expiry),
+        note=(
+            "Didn't ask for this? You can ignore this email. Nothing will be sent here without "
+            "the code."
+        ),
+        reason=f"You got this because someone at {name} added this address on {PRODUCT}.",
     )
 
 
@@ -255,7 +258,8 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
                 },
             )
         else:
-            body = compose_alert(
+            message = compose_alert(
+                business=str(business or "your business"),
                 agent_name=str(agent_name or "Your agent"),
                 caller_name=caller_name,
                 phone=phone,
@@ -266,7 +270,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
                 link=link,
                 test_call=bool(test_call),
             )
-            delivered = await _send(destination.address, body, business=str(business or ""))
+            delivered = await _email(destination.address, message, purpose=EmailPurpose.ALERTS)
         if delivered:
             await _finish(session, alert_id, "sent", attempt)
             await write_audit(
@@ -374,8 +378,15 @@ def _reason_line(reason: dict[str, Any]) -> str | None:
     return words
 
 
+def _fact(line: str) -> tuple[str, str]:
+    """A reason line as a label and its value: "Budget band: over 50 lakh"."""
+    label, found, value = line.partition(": ")
+    return (label, value) if found else ("Why", line)
+
+
 def compose_alert(
     *,
+    business: str,
     agent_name: str,
     caller_name: str | None,
     phone: str,
@@ -385,44 +396,43 @@ def compose_alert(
     summary: str | None,
     link: str,
     test_call: bool = False,
-) -> str:
-    """The alert's text. `email_render.from_text` reads its structure: a blank line starts a
-    paragraph and a paragraph that is one URL becomes the button, so every untrusted value is
-    put on one line first."""
+) -> Email:
+    """The alert, with the caller's full number: the address was verified by its owner and
+    the team rings back from this email. The summary is redacted by the caller."""
     when = at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST") if at else "not recorded"
-    lines = [
-        f"{_one_line(agent_name)} needs someone from your team to follow up with a caller.",
-        *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),
-        "",
-        f"Name: {shown_or(caller_name, 'not captured')}",
-        f"Phone: {phone or 'not recorded'}",
-        f"Call time: {when}",
+    agent, name = _one_line(agent_name), _one_line(business)
+    facts = [
+        ("Name", shown_or(caller_name, "not captured")),
+        ("Phone", phone or "not recorded"),
+        ("Call time", when),
+        *(_fact(line) for line in (_reason_line(r) for r in reasons) if line),
     ]
-    lines += [line for line in (_reason_line(r) for r in reasons) if line]
     if problem:
-        lines.append(f"What the agent noted: {_one_line(problem)}")
+        facts.append(("What the agent noted", _one_line(problem)))
     spoken = _without_blank_lines(summary) if summary else ""
-    if spoken:
-        lines += ["", "Call summary:", spoken]
-    lines += ["", "Open the call to hear it and see the details:", "", link]
-    return "\n".join(lines)
-
-
-async def _send(to: str, body: str, *, business: str) -> bool:
-    message = from_text(
-        subject=ALERT_SUBJECT,
-        preheader=f"A caller of {_one_line(business) or 'yours'} is waiting to hear from you.",
-        heading="A caller needs your team",
-        text=body,
+    return product_email(
+        subject=f"{ALERT_SUBJECT}: {agent}",
+        preheader=f"{TEST_CALL_WORDS}: nobody is waiting."
+        if test_call
+        else f"A caller of {name} is waiting to hear from you.",
+        heading=ALERT_SUBJECT,
+        lines=[
+            f"{agent} needs someone from your team to follow up with a caller.",
+            *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),
+            "Open the call to hear it and see the details.",
+        ],
+        facts=facts,
+        detail=("Call summary", spoken) if spoken else None,
         cta="Open the call",
+        url=link,
+        reason=alerts_reason(name),
     )
-    return await _email(to, ALERT_SUBJECT, message, purpose=EmailPurpose.ALERTS)
 
 
-async def _email(to: str, subject: str, message: Email, *, purpose: EmailPurpose) -> bool:
+async def _email(to: str, message: Email, *, purpose: EmailPurpose) -> bool:
     transport = get_transport(purpose)
     return await asyncio.to_thread(
-        lambda: transport.send(to=to, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(to=to, subject=message.subject, body=message.text, html=message.html)
     )
 
 

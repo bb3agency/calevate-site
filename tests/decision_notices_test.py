@@ -106,14 +106,20 @@ def test_a_lost_dispute_says_the_amount_stays_deducted_and_another_keeps_the_pau
         amount_inr="400.00",
         balance_inr="600.00",
         still_paused=True,
+        business="Acme",
         slug="acme",
-    )
+    ).text
     assert "₹400 we held stays removed from your calling credit" in body
     assert "Your balance is now ₹600." in body
     assert "outbound calls stay paused" in body
     fee = razorpay_jobs.compose_dispute(
-        "dispute_won", amount_inr="0.00", balance_inr="50.00", still_paused=False, slug="acme"
-    )
+        "dispute_won",
+        amount_inr="0.00",
+        balance_inr="50.00",
+        still_paused=False,
+        business="Acme",
+        slug="acme",
+    ).text
     assert "Your calling credit did not change." in fee
 
 
@@ -202,9 +208,9 @@ async def test_a_rejection_emails_the_reason_and_the_screen_to_fix_it(
 
 
 def test_an_approval_email_is_short_and_links_the_screen() -> None:
-    body = kyc_notices.compose_decision("approve", reason=None, slug="acme")
-    assert body.startswith("We checked your documents. Your business is verified.")
-    assert body.endswith("/c/acme/verify-business")
+    email = kyc_notices.compose_decision("approve", reason=None, business="Acme", slug="acme")
+    assert "We checked your documents. Your business is verified." in email.text
+    assert "/c/acme/verify-business\n" in email.text
 
 
 # --- a KYC review left waiting ----------------------------------------------------------

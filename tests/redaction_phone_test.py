@@ -177,9 +177,10 @@ def test_the_hot_lead_email_masks_the_number_it_was_given() -> None:
         status="hot",
         summary=None,
         triggers=["asked for pricing"],
+        business="Sri Clinic",
         slug="sri-clinic",
         lead_id=LEAD_ID,
-    )
+    ).text
     assert NATIONAL not in body, body
     assert f"+91{NATIONAL}" not in body, body
     assert LAST_TWO in body, body
@@ -200,7 +201,8 @@ def test_the_summary_in_that_email_is_redacted_too() -> None:
         status="hot",
         summary=f"Caller asked us to ring {NATIONAL} instead.",
         triggers=[],
+        business="Sri Clinic",
         slug="sri-clinic",
         lead_id=LEAD_ID,
-    )
+    ).text
     assert NATIONAL not in body, body

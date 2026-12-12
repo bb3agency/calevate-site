@@ -233,9 +233,17 @@ def test_a_business_that_sells_nothing_hears_about_interested_users_not_leads() 
     assert hot_lead_subject(app, None) == HOT_LEAD_SUBJECT
     assert hot_lead_subject(app, "Using the app") == "Using the app: a call your AI agent flagged"
     body = _compose(
-        "Ravi", "+919000000001", "hot", None, [], slug="rytu", lead_id=uuid.uuid4(), words=app
-    )
-    assert body.startswith("Your AI agent flagged this interested user for you.")
+        "Ravi",
+        "+919000000001",
+        "hot",
+        None,
+        [],
+        business="Acme",
+        slug="rytu",
+        lead_id=uuid.uuid4(),
+        words=app,
+    ).text
+    assert "\n\nYour AI agent flagged this interested user for you." in body
     assert "Stage: Goal reached" in body
 
 
@@ -261,9 +269,17 @@ def test_a_selling_business_keeps_its_lead_words(words: CallerWords) -> None:
     assert email_facts(_summary(words))[1][0] == "Cost per lead today"
     assert hot_lead_subject(words, None) == HOT_LEAD_SUBJECT
     body = _compose(
-        "Ravi", "+919000000001", "hot", None, [], slug="s", lead_id=uuid.uuid4(), words=words
-    )
-    assert body.startswith("Your AI agent flagged this lead for you.")
+        "Ravi",
+        "+919000000001",
+        "hot",
+        None,
+        [],
+        business="Acme",
+        slug="s",
+        lead_id=uuid.uuid4(),
+        words=words,
+    ).text
+    assert "\n\nYour AI agent flagged this lead for you." in body
 
 
 @pytest.mark.parametrize(
@@ -285,8 +301,16 @@ def test_no_alert_or_summary_says_hot_to_any_business(words: CallerWords) -> Non
         }
     )
     body = _compose(
-        "Ravi", "+919000000001", "hot", None, [], slug="s", lead_id=uuid.uuid4(), words=words
-    )
+        "Ravi",
+        "+919000000001",
+        "hot",
+        None,
+        [],
+        business="Acme",
+        slug="s",
+        lead_id=uuid.uuid4(),
+        words=words,
+    ).text
     text_out = " ".join(
         [
             hot_lead_subject(words, None),

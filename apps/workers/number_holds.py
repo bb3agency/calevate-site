@@ -66,6 +66,7 @@ from apps.api.campaigns.number_holds import (
 )
 from apps.api.campaigns.number_supply import release_number
 from apps.api.campaigns.papers_withdrawal import withdraw_closed_account_papers
+from apps.api.core import owner_text
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
 from apps.api.core.logging import get_logger
@@ -78,7 +79,7 @@ from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.closure import read_closure
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -317,77 +318,79 @@ def _why(reason: str, *, days: int) -> str:
     return f"your calling credit has been below zero for {days} days"
 
 
-def _keep(reason: str, slug: str) -> list[str]:
-    if reason == "account_closed":
-        return [
-            "To keep a number, ask us to reopen your account before that date: reply to this "
-            "email. Reopening puts each number back on the agent it was on.",
-        ]
-    return [
-        "To keep a number, add credit so your balance is back to zero or more before that "
-        "date. Calls start again straight away, on the same agent as before.",
-        "",
-        "Add credit here:",
-        # Its own paragraph, so `from_text` renders it as the email's button.
-        "",
-        f"{CONSOLE_BASE}/c/{slug}/credits",
-    ]
-
-
 def compose(
     *, event: str, business: str, slug: str, rows: list[tuple[str, datetime | None, str | None]]
-) -> tuple[str, str]:
-    """The subject and body of one hold email, in a business owner's words. `rows` is each
-    number's `(reason, date, agent name)`: the release date, or for `released` the day it
-    was released. No provider name (D-679) and no phone number."""
+) -> Email:
+    """One hold email, in a business owner's words. `rows` is each number's `(reason, date,
+    agent name)`: the release date, or for `released` the day it was released. No provider
+    name (D-679) and no phone number."""
     reason = rows[0][0]
-    days = get_settings().number_hold_after_negative_days
+    closed = reason == "account_closed"
+    why = _why(reason, days=get_settings().number_hold_after_negative_days)
     plural = len(rows) > 1
-    dated = [f"{_which(agent)}: {ist_day(at)}." for _r, at, agent in rows if at is not None]
+    numbers = "numbers" if plural else "number"
+    dates = [at for _r, at, _a in rows if at is not None]
+    facts = [(_which(agent), f"{ist_day(at)}.") for _r, at, agent in rows if at is not None]
     if event == NOTICE_RELEASED:
-        subject = "We have given up your phone number" + ("s" if plural else "")
         lines = [
-            f"Because {_why(reason, days=days)}, we have given up "
+            f"Because {why}, we have given up "
             + ("these phone numbers" if plural else "this phone number")
-            + f" of {business}:",
-            "",
-            *dated,
-            "",
+            + f" of {business}.",
             "A number we give up goes back to the phone company, and anyone can take it. We "
             "cannot get it back. No rent is charged for it any more.",
         ]
-        if reason != "account_closed":
-            lines += [
-                "",
-                "Once your credit is above zero you can get a new number from the Phone "
-                "numbers page.",
-            ]
-        return subject, "\n".join(lines)
+        if not closed:
+            lines.append("Once your credit is above zero you can get a new number.")
+        return product_email(
+            subject=f"We released your phone {numbers}",
+            preheader=lines[0],
+            heading=f"Your {numbers} " + ("were" if plural else "was") + " released",
+            lines=lines,
+            facts=facts,
+            cta=None if closed else "Open phone numbers",
+            url=None if closed else f"{CONSOLE_BASE}/c/{slug}/phone-number",
+            reason=account_reason(business),
+        )
     lead = (
-        f"Because {_why(reason, days=days)}, calls to the phone "
-        + ("numbers" if plural else "number")
-        + f" {business} rents through us have stopped: nobody answers "
-        + ("them" if plural else "it")
-        + ", and no rent is charged."
+        f"Because {why}, calls to the phone {numbers} {business} rents through us have "
+        f"stopped: nobody answers {'them' if plural else 'it'}, and no rent is charged."
     )
     if event == NOTICE_REMINDER:
-        subject = "Your phone number will be given up soon"
-        lines = ["This is a reminder. " + lead]
+        subject = (
+            f"Your {numbers} will be released "
+            + ("from" if plural else "on")
+            + f" {owner_text.ist_day(min(dates))}"
+            if dates
+            else f"Your {numbers} will be released soon"
+        )
+        heading = f"Your {numbers} will be released"
+        lead = "This is a reminder. " + lead
     else:
-        subject = "Calls to your phone number have stopped"
-        lines = [lead]
-    lines += [
-        "",
-        "We will give up " + ("each number" if plural else "the number") + " on this date:",
-        "",
-        *dated,
-        "",
-        "A number we give up goes back to the phone company, and anyone can take it. We "
-        "cannot get it back.",
-        "",
-        *_keep(reason, slug),
-    ]
-    return subject, "\n".join(lines)
+        subject = heading = f"Calls to your {numbers} have stopped"
+    return product_email(
+        subject=subject,
+        preheader=f"You can still keep your {numbers}. Here is how, and by when.",
+        heading=heading,
+        lines=[
+            lead,
+            f"We will give up {'each number' if plural else 'the number'} on the date below. It "
+            "goes back to the phone company then, and anyone can take it. We cannot get it "
+            "back.",
+            (
+                "To keep a number, ask us to reopen your account before that date: reply to "
+                "this email. Reopening puts each number back on the agent it was on."
+            )
+            if closed
+            else (
+                "To keep a number, add credit so your balance is back to zero or more before "
+                "that date. Calls start again straight away, on the same agent as before."
+            ),
+        ],
+        facts=facts,
+        cta=None if closed else "Add credit",
+        url=None if closed else f"{CONSOLE_BASE}/c/{slug}/credits",
+        reason=account_reason(business),
+    )
 
 
 async def notify_number_hold(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -427,14 +430,7 @@ async def notify_number_hold(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         )
         return "no_channel"
     dates = [(str(r[0]), r[2] if event == NOTICE_RELEASED else r[1], r[3]) for r in rows]
-    subject, body = compose(event=event, business=str(org[0]), slug=str(org[1]), rows=dates)
-    email = from_text(
-        subject=subject,
-        preheader=subject,
-        heading=subject,
-        text=body,
-        cta="Add credit" if event != NOTICE_RELEASED else None,
-    )
+    email = compose(event=event, business=str(org[0]), slug=str(org[1]), rows=dates)
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:

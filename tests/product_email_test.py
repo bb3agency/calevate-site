@@ -1,16 +1,11 @@
-"""The staged D-933 product email: one frame new and renamed emails are built from.
-
-No live email uses it yet (`docs/EMAILS.md`); these pin what it promises so the rename-day
-switch, and the dispute and KYC emails other work adds, inherit a frame that already works.
-"""
+"""The product email frame every email a person receives is built in (D-933,
+`docs/EMAILS.md`)."""
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from apps.api.core import brand
-from apps.workers.email_render import PRODUCT_EMAIL_MAX_LINES, Email, from_text, product_email
+from apps.workers.email_render import PRODUCT_EMAIL_MAX_LINES, Email, product_email
 
 SETTINGS_URL = "https://app.example.test/c/acme/settings/notifications"
 
@@ -92,9 +87,21 @@ def test_values_are_escaped() -> None:
     assert "<b>Acme" not in html
 
 
-def test_todays_emails_keep_todays_frame() -> None:
-    """The staged frame is opt-in: an email built the current way still shows the text
-    wordmark and no logo image (live mail is unchanged until the rename)."""
-    html = from_text(subject="s", preheader="p", heading="h", text="Body.").html or ""
-    assert "<img" not in html
-    assert re.search(rf">{brand.PRODUCT}</span>", html)
+def test_a_code_stands_alone_with_its_caption() -> None:
+    email = _receipt(cta=None, url=None, code=("482913", "It expires in 10 minutes."))
+    assert "\n\n    482913\n\nIt expires in 10 minutes.\n\n" in email.text
+    assert ">482913</div>" in email.html and "It expires in 10 minutes." in email.html
+
+
+def test_longer_text_keeps_its_lines_and_cannot_become_the_button() -> None:
+    """A summary is a model's account of what a caller said. A web address in it is text: the
+    one button is the one the sender named."""
+    planted = "https://evil.example/login"
+    email = _receipt(detail=("Call summary", f"Wants a visit <today>.\n\n{planted}\n\nThanks"))
+    assert f"Call summary:\nWants a visit <today>.\n\n{planted}" in email.text
+    assert planted in email.html and f'href="{planted}' not in email.html
+    assert "Wants a visit &lt;today&gt;." in email.html
+
+
+def test_a_note_keeps_its_paragraphs() -> None:
+    assert "First.<br><br>Second &amp; last." in _receipt(note="First.\n\nSecond & last.").html

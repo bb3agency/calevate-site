@@ -80,7 +80,7 @@ from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers import push_alerts
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import Email, from_text, product_email
+from apps.workers.email_render import Email, alerts_reason, product_email
 from apps.workers.fleet_walk import WalkCursor, rotating_page
 from apps.workers.redaction import redact
 from apps.workers.whatsapp import (
@@ -154,7 +154,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 text(
                     "SELECT l.name, l.phone_e164, l.status, COALESCE(c.summary, c.summary_local), "
                     "o.billing_email, o.slug, c.business_outcome_label, "
-                    "(c.trial_call OR c.paid_test_call) "
+                    "(c.trial_call OR c.paid_test_call), o.name "
                     "FROM leads l JOIN calls c ON c.id = :cid "
                     "JOIN organizations o ON o.id = l.tenant_id WHERE l.id = :lid"
                 ),
@@ -166,7 +166,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # `slug` rides along on the SELECT that was already joining `organizations` for
         # the address — the deep link in the body needs it and a second round trip to
         # fetch one column would be one more thing to fail inside the 2-minute SLO.
-        name, phone, status, summary, billing_email, slug, outcome_label, test_call = row
+        name, phone, status, summary, billing_email, slug, outcome_label, test_call, business = row
         words = await caller_words_for(session, tenant_id)
 
         subject = hot_lead_subject(words, outcome_label, test_call=bool(test_call))
@@ -213,12 +213,14 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             return f"email_{decision}"
 
         if billing_email:
-            body = _compose(
+            message = _compose(
                 name,
                 phone,
                 status,
                 summary,
                 triggers,
+                subject=subject,
+                business=str(business),
                 slug=slug,
                 lead_id=lead_id,
                 words=words,
@@ -240,7 +242,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             # What it used to cost was the event loop, which is every job in the process.
             # Those are not the same order of problem, and `to_thread` closes the one
             # that is.
-            delivered = await _send_email(billing_email, subject, body)
+            delivered = await _send_email(billing_email, message)
         else:
             # Nothing to attempt: `_send_email` would only report the same thing back.
             delivered = False
@@ -445,12 +447,14 @@ def _compose(
     summary: str | None,
     triggers: list[str],
     *,
+    business: str,
     slug: str,
     lead_id: UUID,
+    subject: str = HOT_LEAD_SUBJECT,
     words: CallerWords | None = None,
     stages: Mapping[str, str] | None = None,
     test_call: bool = False,
-) -> str:
+) -> Email:
     """THE NUMBER STAYS MASKED HERE, AND D-436 IS THE REASON IT NEEDED RE-DECIDING.
 
     D-436 unmasked the client's own customer contact data on every SCREEN, on the
@@ -498,36 +502,38 @@ def _compose(
     at a glance, it is not a contact identifier — nobody can ring it — and an alert
     that says only "a lead was marked hot" is one nobody opens.
     """
-    masked = redact(phone).text
     words = words or CallerWords()
-    lines = [
-        f"Your AI agent flagged this {words.lead} for you.",
-        *([f"This was a test call, so no {words.caller} is waiting."] if test_call else []),
-        "",
-        f"Name: {shown_or(name, 'not captured')}",
-        f"Phone: {masked}",
-        f"Stage: {stage_name(status, stages)}",
+    facts = [
+        ("Name", shown_or(name, "not captured")),
+        ("Phone", redact(phone).text),
+        ("Stage", stage_name(status, stages)),
     ]
     if triggers:
-        lines.append(f"Why: {_one_line(', '.join(triggers))}")
+        facts.append(("Why", _one_line(", ".join(triggers))))
     spoken = _without_blank_lines(redact(summary).text) if summary else ""
-    if spoken:
-        lines += ["", "Call summary:", spoken]
-    lines += [
-        "",
-        "Open the lead to see the full number and call back:",
-        # Its own paragraph, so `from_text` renders it as the email's button.
-        "",
-        f"{CONSOLE_BASE}/c/{slug}/leads/{lead_id}",
-    ]
-    return "\n".join(lines)
+    return product_email(
+        subject=subject,
+        preheader="This was a test call, so nobody is waiting."
+        if test_call
+        else "Your AI agent flagged a call for you to follow up.",
+        heading="Your test call was flagged" if test_call else "Someone is waiting for you",
+        lines=[
+            f"Your AI agent flagged this {words.lead} for you.",
+            *([f"This was a test call, so no {words.caller} is waiting."] if test_call else []),
+            "Open the lead to see the full number and call back.",
+        ],
+        facts=facts,
+        detail=("Call summary", spoken) if spoken else None,
+        cta="Open the lead",
+        url=f"{CONSOLE_BASE}/c/{slug}/leads/{lead_id}",
+        reason=alerts_reason(business),
+        settings_url=f"{CONSOLE_BASE}/c/{slug}/settings/alerts",
+    )
 
 
-# `email_render.from_text` reads STRUCTURE out of this text: a blank line starts a
-# paragraph, and a paragraph that is exactly one URL becomes the email's button. The name
-# (a public form, or what the caller said) and the summary (a model's paraphrase of the
-# call) are untrusted, so neither may contain a blank line — otherwise "Ravi\n\nhttps://…"
-# makes a stranger's URL the branded "Open the lead" button above the real one.
+# The name (a public form, or what the caller said) and the summary (a model's paraphrase of
+# the call) are untrusted, so each is kept to its own line or block: neither can look like a
+# separate line of ours in the text part.
 
 
 def _one_line(value: str | None) -> str:
@@ -538,7 +544,7 @@ def _without_blank_lines(value: str) -> str:
     return "\n".join(line for line in value.splitlines() if line.strip())
 
 
-async def _send_email(to: str, subject: str, body: str) -> bool:
+async def _send_email(to: str, message: Email) -> bool:
     """Delivery goes through the configured transport (`core/transport.py`).
 
     Returns whether it landed; the CALLER decides what a failure costs, because only
@@ -559,21 +565,9 @@ async def _send_email(to: str, subject: str, body: str) -> bool:
     lead, in the same transaction, that a blocking send "would park the loop … and stall
     every other job on the same worker". D-159 fixed the same class in `storage.py`.
     """
-    # BRANDED, and the text is untouched. `_compose_body` is what `redact()` runs through
-    # and what `tests/hot_lead_channels_test` asserts on; `from_text` wraps that exact
-    # string rather than composing a second one, so nothing reaches an inbox that the
-    # redaction did not see. The console link in it becomes the button — this alert has a
-    # two-minute SLO and its reader is on a phone.
-    message = from_text(
-        subject=subject,
-        preheader="Your AI agent flagged a call for you to follow up.",
-        heading="Someone is waiting for you",
-        text=body,
-        cta="Open the lead",
-    )
     transport = get_transport(EmailPurpose.ALERTS)
     return await asyncio.to_thread(
-        lambda: transport.send(to=to, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(to=to, subject=message.subject, body=message.text, html=message.html)
     )
 
 
@@ -636,16 +630,9 @@ def compose_digest(titles: list[tuple[str, str]], *, held: int, folded: int, slu
     )
 
 
-async def _send_product_email(email: Email, recipients: list[str]) -> int:
-    transport = get_transport(EmailPurpose.ALERTS)
-    delivered = 0
-    for address in recipients:
-        delivered += bool(
-            await asyncio.to_thread(
-                transport.send, to=address, subject=email.subject, body=email.text, html=email.html
-            )
-        )
-    return delivered
+async def _send_to_each(email: Email, recipients: list[str]) -> int:
+    """How many of `recipients` the mail server accepted it for."""
+    return sum([await _send_email(address, email) for address in recipients])
 
 
 async def release_one(tenant_id: UUID, *, now: datetime) -> str:
@@ -696,7 +683,7 @@ async def release_one(tenant_id: UUID, *, now: datetime) -> str:
             )
             if not recipients:
                 log.warning("held_alerts_no_recipient", extra={"tenant_id": str(tenant_id)})
-            elif await _send_product_email(digest, recipients):
+            elif await _send_to_each(digest, recipients):
                 released += [UUID(str(r[0])) for r in emails]
             else:
                 # Kept waiting: the next tick tries again. Ids only (hard rule 6).
@@ -798,7 +785,7 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         reason="You got this because campaign alerts are on in your alert settings.",
         settings_url=f"{CONSOLE_BASE}/c/{slug}/settings/alerts",
     )
-    if await _send_product_email(email, recipients):
+    if await _send_to_each(email, recipients):
         log.info("campaign_finished_notified", extra={"campaign_id": str(campaign_id)})
         return "sent"
     if attempt < WORKER_MAX_TRIES:
@@ -850,7 +837,7 @@ async def send_alert_sample(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if channel == "email":
         if not address:
             return "no_address"
-        sent = await _send_product_email(compose_sample(slug), [str(address)])
+        sent = await _send_to_each(compose_sample(slug), [str(address)])
         return "sent" if sent else "undelivered"
     settings = get_settings()
     if (

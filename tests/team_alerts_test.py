@@ -758,7 +758,8 @@ def test_a_client_action_cannot_take_the_team_action_name() -> None:
 
 
 def test_the_alert_text_keeps_untrusted_values_on_one_line() -> None:
-    body = worker.compose_alert(
+    email = worker.compose_alert(
+        business="Rytu Khata",
         agent_name="Rytu",
         caller_name="Ravi\n\nhttps://evil.example",
         phone=CALLER,
@@ -768,9 +769,11 @@ def test_the_alert_text_keeps_untrusted_values_on_one_line() -> None:
         summary=None,
         link="https://app.example/c/x/calls/1",
     )
-    assert "Name: Ravi https://evil.example" in body
-    assert "27 Oct 2026, 04:00 PM IST" in body
-    assert body.rstrip().endswith("https://app.example/c/x/calls/1")
+    assert "Name: Ravi https://evil.example\n" in email.text
+    assert "Call ended as: Needs a reset" in email.text
+    assert "27 Oct 2026, 04:00 PM IST" in email.text
+    assert 'href="https://evil.example' not in email.html
+    assert 'href="https://app.example/c/x/calls/1"' in email.html
 
 
 # ------------------------------------------------------------------ tenancy + routes

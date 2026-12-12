@@ -30,6 +30,7 @@ import pytest
 from apps.api.core import console_links, transport
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.workers import auth_email
+from apps.workers.email_render import SUBJECTS, render
 from arq import Retry
 
 #: Read at IMPORT, in a synchronous context. `Path.read_text()` inside an `async def` is
@@ -319,27 +320,29 @@ def test_the_web_app_and_the_mailer_name_the_same_page(
 
 
 async def test_the_bodies_carry_the_composed_link_rather_than_one_of_their_own() -> None:
-    """`_body` used to write these URLs itself, and `scripts/bootstrap_admin` wrote the
-    same one a second time. Both now delegate, which is what makes the guards above cover
-    the mail that actually goes out rather than a function nobody sends."""
+    """The renderer and `scripts/bootstrap_admin` both take every URL from
+    `core/console_links`, so the guards above cover the mail that actually goes out."""
     from scripts.bootstrap_admin import _link
 
-    assert console_links.admin_bootstrap_link("tok_admin") in auth_email._body(
-        "admin_bootstrap", "admin", "tok_admin"
+    assert (
+        console_links.admin_bootstrap_link("tok_admin")
+        in render("admin_bootstrap", "admin", "tok_admin").text
     )
     assert _link("tok_admin") == console_links.admin_bootstrap_link("tok_admin")
-    assert console_links.accept_invitation_link("tok_abc") in auth_email._body(
-        "invite_password", "client", "tok_abc"
+    assert (
+        console_links.accept_invitation_link("tok_abc")
+        in render("invite_password", "client", "tok_abc").text
     )
     for realm in ("admin", "client"):
-        assert console_links.password_reset_link(realm, "tok_r") in auth_email._body(
-            "password_reset", realm, "tok_r"
+        assert (
+            console_links.password_reset_link(realm, "tok_r")
+            in render("password_reset", realm, "tok_r").text
         )
-    assert auth_email._SUBJECTS["admin_bootstrap"], "the kind has no subject line"
+    assert SUBJECTS["admin_bootstrap"], "the kind has no subject line"
 
 
 async def test_every_kind_the_api_can_enqueue_has_a_subject_and_a_body() -> None:
-    """A kind with no `_SUBJECTS` entry is a `ValueError` on the FIRST attempt — the
+    """A kind with no `SUBJECTS` entry is a `ValueError` on the FIRST attempt — the
     payload the job treats as our bug and refuses to retry. That is the right refusal and
     the wrong place to discover a new kind, because the discovery happens in a worker, on
     somebody's password reset, after the request that enqueued it returned 200.
@@ -348,8 +351,8 @@ async def test_every_kind_the_api_can_enqueue_has_a_subject_and_a_body() -> None
     is private and its four public callers each name one kind.
     """
     for kind in ("password_reset", "invite_password", "admin_bootstrap"):
-        assert kind in auth_email._SUBJECTS, kind
-        body = auth_email._body(kind, "admin" if kind == "admin_bootstrap" else "client", "tok")
+        assert kind in SUBJECTS, kind
+        body = render(kind, "admin" if kind == "admin_bootstrap" else "client", "tok").text
         assert "tok" in body and body.strip()
 
 

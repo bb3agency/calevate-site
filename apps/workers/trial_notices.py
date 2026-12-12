@@ -58,7 +58,7 @@ from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.trials import _DIRECTORY, close_if_minutes_used
 
@@ -89,6 +89,7 @@ _STAMP: Final[dict[Notice, str]] = {
 @dataclass(frozen=True, slots=True)
 class Recipient:
     billing_email: str | None
+    business: str
     slug: str
     prepaid: bool
     #: Not yet paid, so the trial is the test-calls-only kind (D-697,
@@ -100,12 +101,12 @@ def _days(count: int) -> str:
     return f"{count} day" if count == 1 else f"{count} days"
 
 
-def _after_the_trial(*, prepaid: bool, ends: str) -> str:
+def _after_the_trial(*, prepaid: bool) -> str:
     if prepaid:
         return (
             "When the trial ends, calls are paid from your calling credit. If there is no "
             "credit then, your agents stop making outgoing calls and stop answering incoming "
-            f"ones, so add credit before {ends} to keep them going."
+            "ones, so add credit before then to keep them going."
         )
     return (
         "When the trial ends, your calls are billed on your monthly invoice as usual. "
@@ -113,10 +114,11 @@ def _after_the_trial(*, prepaid: bool, ends: str) -> str:
     )
 
 
-def _link(*, prepaid: bool, slug: str) -> list[str]:
+def _button(*, prepaid: bool, slug: str) -> tuple[str, str]:
+    """(label, link): credit for an account that pays from it, the dashboard otherwise."""
     if prepaid:
-        return ["", "Add credit here:", "", f"{CONSOLE_BASE}/c/{slug}/billing?tab=credits"]
-    return ["", "Your dashboard:", "", f"{CONSOLE_BASE}/c/{slug}"]
+        return "Add credit", f"{CONSOLE_BASE}/c/{slug}/billing?tab=credits"
+    return "Open your dashboard", f"{CONSOLE_BASE}/c/{slug}"
 
 
 def _go_live(*, prepaid: bool) -> str:
@@ -139,13 +141,12 @@ def _free_minutes(trial: TrialState) -> str | None:
 
 
 def compose_started(
-    *, trial: TrialState, prepaid: bool, slug: str, restricted: bool = False
-) -> str:
+    *, trial: TrialState, prepaid: bool, business: str, slug: str, restricted: bool = False
+) -> Email:
     """The start email, in a business owner's words. No figure, no vendor name.
 
     `restricted` is an account that has not paid: its trial is test calls only, so telling
-    it an empty balance "does not stop your agents making or answering calls" promised
-    calls it cannot take.
+    it an empty balance "does not stop your agents" promised calls it cannot take.
     """
     ends = ist_moment(trial.ends_at)
     if restricted:
@@ -156,42 +157,45 @@ def compose_started(
             else ends
         )
         lines = [
-            f"Your free trial has started. It runs for {_days(trial.days)}, until {until}.",
-            "",
-            "During the trial you can hear your agents for yourself: place test calls from "
-            "your dashboard, and they are on us.",
-            "",
-            f"{_go_live(prepaid=prepaid)} When the trial ends, test calls stop.",
-            *_link(prepaid=prepaid, slug=slug),
+            f"It runs for {_days(trial.days)}, until {until}.",
+            "Place test calls from your dashboard to hear your agents for yourself. They are "
+            "on us. When the trial ends, test calls stop.",
+            _go_live(prepaid=prepaid),
         ]
-        return "\n".join(lines)
-    lines = [
-        f"Your free trial has started. It runs for {_days(trial.days)}, until {ends}.",
-        "",
-        "Until then, calls are on us: nothing is taken from your calling credit, and an "
-        "empty balance does not stop your agents making or answering calls. Every call "
-        "still shows in your usage, so you can see what the trial is doing for you.",
-        "",
-        _after_the_trial(prepaid=prepaid, ends=ends),
-        *_link(prepaid=prepaid, slug=slug),
-    ]
-    return "\n".join(lines)
+        preheader = "Place test calls from your dashboard. They are on us."
+    else:
+        lines = [
+            f"It runs for {_days(trial.days)}, until {ends}.",
+            "Until then, calls are on us: nothing is taken from your calling credit, and an "
+            "empty balance does not stop your agents making or answering calls. Every call "
+            "still shows in your usage.",
+            _after_the_trial(prepaid=prepaid),
+        ]
+        preheader = "Calls are on us until your trial ends."
+    cta, url = _button(prepaid=prepaid, slug=slug)
+    return product_email(
+        subject="Your free trial has started",
+        preheader=preheader,
+        heading="Your trial has started",
+        lines=lines,
+        cta=cta,
+        url=url,
+        reason=account_reason(business),
+    )
 
 
-def compose_ending(*, trial: TrialState, prepaid: bool, slug: str, restricted: bool = False) -> str:
-    """The ending email, sent about a day before `ends_at`."""
+def compose_ending(
+    *, trial: TrialState, prepaid: bool, business: str, slug: str, restricted: bool = False
+) -> Email:
+    """The ending email, sent about a day before `ends_at`. Not "tomorrow": a notice sent
+    just after midnight can be for a trial that ends the same day."""
     ends = ist_moment(trial.ends_at)
+    sooner = ""
     if restricted:
         minutes = _free_minutes(trial)
         sooner = f", or sooner if your {minutes} of test calls run out first" if minutes else ""
-        lines = [
-            f"Your free trial ends at {ends}{sooner}.",
-            "",
-            f"After that, test calls stop. {_go_live(prepaid=prepaid)}",
-            *_link(prepaid=prepaid, slug=slug),
-        ]
-        return "\n".join(lines)
-    if prepaid:
+        after = f"After that, test calls stop. {_go_live(prepaid=prepaid)}"
+    elif prepaid:
         after = (
             "After that, calls are paid from your calling credit. If there is no credit "
             "then, your agents stop making outgoing calls and stop answering incoming ones. "
@@ -202,34 +206,22 @@ def compose_ending(*, trial: TrialState, prepaid: bool, slug: str, restricted: b
             "After that, your calls are billed on your monthly invoice as usual. There is "
             "nothing you need to do."
         )
-    lines = [
-        f"Your free trial ends at {ends}.",
-        "",
-        after,
-        *_link(prepaid=prepaid, slug=slug),
-    ]
-    return "\n".join(lines)
-
-
-_COPY: Final[dict[Notice, tuple[str, str, str]]] = {
-    # subject, heading, preheader
-    "start": (
-        "Your free trial has started",
-        "Your free trial has started",
-        "Calls are on us until your trial ends.",
-    ),
-    "ending": (
-        "Your free trial ends in about a day",
-        "Your free trial ends soon",
-        "Here is what happens to your calls when it ends.",
-    ),
-}
+    cta, url = _button(prepaid=prepaid, slug=slug)
+    return product_email(
+        subject="Your free trial ends in about a day",
+        preheader="Here is what happens to your calls when it ends.",
+        heading="Your trial ends soon",
+        lines=[f"Your free trial ends at {ends}{sooner}.", after],
+        cta=cta,
+        url=url,
+        reason=account_reason(business),
+    )
 
 
 async def _recipient(session: AsyncSession, tenant_id: UUID) -> Recipient | None:
     row = (
         await session.execute(
-            text("SELECT billing_email, slug FROM organizations WHERE id = :tid"),
+            text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
             {"tid": tenant_id},
         )
     ).first()
@@ -238,6 +230,7 @@ async def _recipient(session: AsyncSession, tenant_id: UUID) -> Recipient | None
     tier = await plan_tier_of(session, tenant_id)
     return Recipient(
         billing_email=str(row[0]) if row[0] else None,
+        business=str(row[2]),
         slug=str(row[1]),
         prepaid=tier in PREPAID_TIERS,
         restricted=not await has_paid(session, tenant_id=tenant_id),
@@ -269,21 +262,13 @@ async def _release(tenant_id: UUID, *, trial_id: UUID, notice: Notice) -> None:
         )
 
 
-async def _send(*, recipient: Recipient, notice: Notice, body: str) -> bool:
-    assert recipient.billing_email is not None
-    subject, heading, preheader = _COPY[notice]
-    message = from_text(
-        subject=subject,
-        preheader=preheader,
-        heading=heading,
-        text=body,
-        cta="Add credit" if recipient.prepaid else "Open your dashboard",
-    )
+async def _send(address: str, message: Email) -> bool:
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
-    address = recipient.billing_email
     # Off the event loop: the SMTP transport is synchronous (`wallet_alerts`' reason).
     return await asyncio.to_thread(
-        lambda: transport.send(to=address, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(
+            to=address, subject=message.subject, body=message.text, html=message.html
+        )
     )
 
 
@@ -292,33 +277,36 @@ def _no_address(tenant_id: UUID, notice: Notice) -> None:
     log.warning("trial_notice_no_address", extra={"tenant_id": str(tenant_id), "notice": notice})
 
 
-#: The minutes-used email: subject, heading, preheader.
-MINUTES_USED_COPY: Final = (
-    "Your free test minutes are used",
-    "Your free test minutes are used",
-    "Here is how to keep going.",
-)
-
-
-def compose_minutes_used(*, trial: TrialState, prepaid: bool, slug: str, restricted: bool) -> str:
+def compose_minutes_used(
+    *, trial: TrialState, prepaid: bool, business: str, slug: str, restricted: bool
+) -> Email:
     """The email when a trial's free minutes run out before its end date. No figure beyond
     the minutes the client was given, no vendor name."""
     minutes = _free_minutes(trial) or "free minutes"
-    lines = [
-        f"You have used the {minutes} of test calls in your free trial, so the trial has ended."
-    ]
     if restricted:
-        lines += ["", f"To keep going: {_go_live(prepaid=prepaid)}"]
+        after = f"To keep going: {_go_live(prepaid=prepaid)}"
     elif prepaid:
-        lines += [
-            "",
+        after = (
             "Your calls carry on, paid from your calling credit. If there is no credit, your "
-            "agents stop making and answering calls, so add credit to keep them going.",
-        ]
+            "agents stop making and answering calls, so add credit to keep them going."
+        )
     else:
-        lines += ["", "Your calls carry on and are billed on your monthly invoice as usual."]
-    lines += ["", "If you would like to talk it through first, contact us."]
-    return "\n".join([*lines, *_link(prepaid=prepaid, slug=slug)])
+        after = "Your calls carry on and are billed on your monthly invoice as usual."
+    cta, url = _button(prepaid=prepaid, slug=slug)
+    return product_email(
+        subject="Your free test minutes are used",
+        preheader="Here is how to keep going.",
+        heading="Your test minutes are used",
+        lines=[
+            f"You have used the {minutes} of test calls in your free trial, so the trial has "
+            "ended.",
+            after,
+            "If you would like to talk it through first, contact us.",
+        ],
+        cta=cta,
+        url=url,
+        reason=account_reason(business),
+    )
 
 
 async def notify_trial_minutes_used(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -342,25 +330,14 @@ async def notify_trial_minutes_used(ctx: dict[str, Any], payload: dict[str, Any]
             "trial_notice_no_address", extra={"tenant_id": str(tenant_id), "notice": "minutes"}
         )
         return "no_billing_email"
-    subject, heading, preheader = MINUTES_USED_COPY
-    body = compose_minutes_used(
+    message = compose_minutes_used(
         trial=trial,
         prepaid=recipient.prepaid,
+        business=recipient.business,
         slug=recipient.slug,
         restricted=recipient.restricted,
     )
-    message = from_text(
-        subject=subject,
-        preheader=preheader,
-        heading=heading,
-        text=body,
-        cta="Add credit" if recipient.prepaid else "Open your dashboard",
-    )
-    transport = get_transport(EmailPurpose.NOTIFICATIONS)
-    address = recipient.billing_email
-    delivered = await asyncio.to_thread(
-        lambda: transport.send(to=address, subject=subject, body=message.text, html=message.html)
-    )
+    delivered = await _send(recipient.billing_email, message)
     if not delivered:
         log.warning(
             "trial_notice_send_failed",
@@ -392,13 +369,14 @@ async def notify_trial_started(ctx: dict[str, Any], payload: dict[str, Any]) -> 
         if not await _claim(session, trial_id=trial_id, notice="start", at=now):
             return "already_sent"
 
-    body = compose_started(
+    message = compose_started(
         trial=trial,
         prepaid=recipient.prepaid,
+        business=recipient.business,
         slug=recipient.slug,
         restricted=recipient.restricted,
     )
-    if not await _send(recipient=recipient, notice="start", body=body):
+    if not await _send(recipient.billing_email, message):
         await _release(tenant_id, trial_id=trial_id, notice="start")
         log.warning(
             "trial_notice_send_failed",
@@ -435,13 +413,14 @@ async def notify_ending_if_due(tenant_id: UUID, *, now: datetime) -> EndingOutco
         if not await _claim(session, trial_id=trial.id, notice="ending", at=now):
             return "already_sent"
 
-    body = compose_ending(
+    message = compose_ending(
         trial=trial,
         prepaid=recipient.prepaid,
+        business=recipient.business,
         slug=recipient.slug,
         restricted=recipient.restricted,
     )
-    if not await _send(recipient=recipient, notice="ending", body=body):
+    if not await _send(recipient.billing_email, message):
         # Released, so the next hourly tick inside the window tries again.
         await _release(tenant_id, trial_id=trial.id, notice="ending")
         log.warning(

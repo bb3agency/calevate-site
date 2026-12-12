@@ -22,11 +22,12 @@ COMPOSERS: tuple[str, ...] = (
     "apps/api/core/alert_email.py",
     "apps/api/core/email_layout.py",
     "apps/api/healer/notices.py",
+    "apps/api/kb/insights.py",
     "apps/workers/email_render.py",
 )
 
 _NAME = re.compile(r"WHYB Voice")
-_DOMAIN = re.compile(r"whyb\.tech", re.IGNORECASE)
+_DOMAIN = re.compile(r"whybvoice\.com", re.IGNORECASE)
 
 
 def _email_modules() -> list[str]:

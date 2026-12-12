@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from typing import Any
 from uuid import UUID
@@ -658,8 +659,7 @@ async def test_the_alert_email_masks_the_number_and_links_to_the_screen_that_doe
 
 
 # A hostile value for a free-text field the alert carries: a blank line, then a URL on a
-# line of its own. `email_render.from_text` turns a paragraph that is exactly one URL into
-# the email's button, so this is the shape that would decide where that button points.
+# line of its own: the shape that would pass for a line, or a link, of ours.
 _PLANTED_URL = "https://whyb-verify.example/login"
 _HOSTILE = f"Ravi\n\n{_PLANTED_URL}\n\nThank you"
 
@@ -701,15 +701,25 @@ async def test_text_a_caller_controls_cannot_become_the_alert_button(
     assert f'href="{_PLANTED_URL}' not in html, "a planted URL became a link in our email"
     lead_url = f"{notifications.CONSOLE_BASE}/c/{slug}/leads/{payload['lead_id']}"
     assert f'href="{lead_url}"' in html, "the alert's one button must open the lead"
-    assert html.count("href=") == 1, "the alert renders exactly one link: the lead's"
+    settings = f"{notifications.CONSOLE_BASE}/c/{slug}/settings/alerts"
+    assert re.findall(r'href="([^"]+)"', html) == [lead_url, settings], (
+        "the alert links to the lead and to the alert settings, and nowhere else"
+    )
 
 
 def test_the_alert_names_the_agent_not_a_receptionist() -> None:
     """A lead turns hot on an outbound campaign call as often as on an answered one, and an
     agent that only calls out is no receptionist."""
     body = notifications._compose(
-        "Ravi", CALLER_TEST_E164, "hot", None, [], slug="acme", lead_id=uuid.uuid4()
-    )
-    assert body.startswith("Your AI agent flagged")
+        "Ravi",
+        CALLER_TEST_E164,
+        "hot",
+        None,
+        [],
+        business="Acme",
+        slug="acme",
+        lead_id=uuid.uuid4(),
+    ).text
+    assert "\n\nYour AI agent flagged" in body
     assert "receptionist" not in body.lower()
     assert "receptionist" not in notifications.HOT_LEAD_SUBJECT.lower()

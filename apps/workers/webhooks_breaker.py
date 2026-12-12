@@ -26,13 +26,15 @@ from whyb_shared.backoff import ladder_delay_s
 from apps.api.announcements import service as announcements
 from apps.api.announcements.schemas import AnnouncementIn
 from apps.api.core.alerting import alert
+from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_day
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.integrations import breaker
 from apps.workers.account_closure import account_recipients
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -87,23 +89,24 @@ def destination_words(kind: str, url: str | None) -> str:
     return f"your address at {host}" if host else "your webhook address"
 
 
-def compose(*, business: str, destination: str, since: datetime | None) -> tuple[str, str]:
-    """(subject, body). What stopped, that nothing is lost, and the one button."""
-    subject = f"We paused sending to {destination}"
-    started = f" since {since.astimezone(UTC).strftime('%d %b %Y')}" if since is not None else ""
-    body = "\n".join(
-        [
-            f"Every delivery from {business} to {destination} has failed{started}, so we "
-            "have paused it.",
-            "",
-            "Nothing is lost. We keep every new lead and call result for it, and send them "
-            "in order when you resume.",
-            "",
-            "Fix the destination, then open Integrations and press Resume. You can send a "
-            "test first to check it works.",
-        ]
+def compose(*, business: str, destination: str, since: datetime | None, slug: str) -> Email:
+    """What stopped, that nothing is lost, and the one button."""
+    started = f" since {ist_day(since)}" if since is not None else ""
+    return product_email(
+        subject=f"We paused sending to {destination}",
+        preheader="Nothing is lost. Resume it when it works again.",
+        heading=f"We paused sending to {destination}",
+        lines=[
+            f"Every delivery from {business} to {destination} has failed{started}, so we have "
+            "paused it.",
+            "Nothing is lost. We keep every new lead and call result for it, and send them in "
+            "order when you resume.",
+            "Fix the destination, then press Resume. You can send a test first to check it works.",
+        ],
+        cta="Open Integrations",
+        url=f"{CONSOLE_BASE}/c/{slug}/integrations",
+        reason=account_reason(business),
     )
-    return subject, body
 
 
 async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -127,14 +130,14 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
         kind, url, since, _paused_at, business, slug = row
         recipients = await account_recipients(session, tenant_id=tenant_id)
     destination = destination_words(str(kind), url)
-    subject, body = compose(business=str(business), destination=destination, since=since)
+    email = compose(business=str(business), destination=destination, since=since, slug=str(slug))
 
     if attempt == 1:
         async with admin_session() as session:
             await announcements.create(
                 session,
                 AnnouncementIn(
-                    message=f"{subject}. Nothing is lost: resume it on Integrations.",
+                    message=f"{email.subject}. Nothing is lost: resume it on Integrations.",
                     link_url=f"/c/{slug}/integrations",
                     link_label="Open Integrations",
                     tone="warning",
@@ -145,7 +148,6 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
                 admin_user_id=None,
             )
 
-    email = from_text(subject=subject, preheader=subject, heading=subject, text=body)
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = [
         address

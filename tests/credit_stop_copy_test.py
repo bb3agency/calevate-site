@@ -134,10 +134,11 @@ def _python_credit_copy() -> dict[str, str]:
     Imported rather than parsed: a constant that no longer exists fails the collection,
     which is the loud version of a guard silently scanning a renamed name.
     """
+    from apps.api.billing.service import WALLET_LEVEL_EMPTY, WALLET_LEVEL_LOW
     from apps.api.compliance.service import NO_CREDITS_REASON
     from apps.api.crm.attention import BLOCK_REMEDIES, INBOUND_STOPPED_DETAIL
     from apps.api.legal.readiness import ROW_COPY
-    from apps.workers.wallet_alerts import WALLET_LEVEL_EMPTY, WALLET_LEVEL_LOW, compose
+    from apps.workers.wallet_alerts import compose
 
     return {
         "compliance.service.NO_CREDITS_REASON": NO_CREDITS_REASON,
@@ -145,11 +146,19 @@ def _python_credit_copy() -> dict[str, str]:
         "crm.attention.INBOUND_STOPPED_DETAIL": INBOUND_STOPPED_DETAIL,
         "legal.readiness.ROW_COPY['no_credits']": ROW_COPY["no_credits"].next_step,
         "workers.wallet_alerts.compose(empty)": compose(
-            level=WALLET_LEVEL_EMPTY, balance_inr=Decimal("0"), minutes_left=(), slug="clinic"
-        ),
+            level=WALLET_LEVEL_EMPTY,
+            balance_inr=Decimal("0"),
+            minutes_left=(),
+            business="Sri Clinic",
+            slug="clinic",
+        ).text,
         "workers.wallet_alerts.compose(low)": compose(
-            level=WALLET_LEVEL_LOW, balance_inr=Decimal("150"), minutes_left=(), slug="clinic"
-        ),
+            level=WALLET_LEVEL_LOW,
+            balance_inr=Decimal("150"),
+            minutes_left=(),
+            business="Sri Clinic",
+            slug="clinic",
+        ).text,
     }
 
 

@@ -254,9 +254,16 @@ async def test_resume_refuses_a_deactivated_endpoint() -> None:
 
 def test_the_notice_names_the_host_never_the_address() -> None:
     words = webhooks_breaker.destination_words("webhook", "https://crm.example/in?key=SECRET")
-    subject, body = webhooks_breaker.compose(business="Ravi Motors", destination=words, since=None)
-    assert "crm.example" in subject and "SECRET" not in subject + body
-    assert "Resume" in body
+    email = webhooks_breaker.compose(
+        business="Ravi Motors",
+        destination=words,
+        since=datetime(2026, 11, 6, 18, 30, tzinfo=UTC),
+        slug="ravi",
+    )
+    assert "crm.example" in email.subject
+    assert "SECRET" not in email.subject + email.text + email.html
+    assert "since 7 Nov 2026" in email.text, "the IST day"
+    assert "Resume" in email.text and "/c/ravi/integrations" in email.text
     assert webhooks_breaker.destination_words("google_sheets", None) == "your Google Sheet"
 
 

@@ -44,11 +44,11 @@ from apps.api.billing.platform_fee import (
 )
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import ist_moment, month_words
+from apps.api.core.owner_text import ist_day, ist_moment, month_words
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, billing_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -72,44 +72,48 @@ _STAMP: Final[dict[Notice, str]] = {
     "paused": "paused_notice_sent_at",
 }
 
-_SUBJECT: Final[dict[Notice, str]] = {
-    "issued": "Your monthly platform fee is due",
-    "reminder": "Reminder: your monthly platform fee is unpaid",
-    "paused": "Outgoing calls are paused: your platform fee is unpaid",
-}
 
-
-def compose(notice: Notice, *, charge: FeeCharge, slug: str) -> str:
-    """The email body, in a business owner's words. Incoming calls are always named as
+def compose(notice: Notice, *, charge: FeeCharge, business: str, slug: str) -> Email:
+    """The email, in a business owner's words. Incoming calls are always named as
     unaffected, because that is the first thing an owner worries about."""
     amount = display_inr(charge.amount_inr)
     pause = ist_moment(charge.grace_ends_at)
     month = month_words(charge.period)
+    facts = [("Amount", amount), ("Month", month)]
     if notice == "issued":
-        opening = (
-            f"Your platform fee for {month} is {amount}. It is paid separately "
-            "from your calling credit, which it never touches."
-        )
-        after = f"Please pay it by {pause}. After that, outgoing calls pause until it is paid."
+        subject = f"Your platform fee for {month} is due"
+        heading = "Platform fee due"
+        lines = [
+            f"Please pay {amount} by {pause}. After that, outgoing calls pause until it is paid.",
+            "It is paid separately from your calling credit, which it never touches.",
+        ]
+        facts.append(("Pay by", pause))
     elif notice == "reminder":
-        opening = f"Your platform fee for {month} ({amount}) is still unpaid."
-        after = f"Outgoing calls pause at {pause} unless it is paid before then."
+        subject = f"Reminder: platform fee due {ist_day(charge.grace_ends_at)}"
+        heading = "Platform fee still unpaid"
+        lines = [
+            f"Your platform fee for {month} is still unpaid. Outgoing calls pause at {pause} "
+            f"unless you pay {amount} before then."
+        ]
+        facts.append(("Pay by", pause))
     else:
-        opening = (
-            f"Your platform fee for {month} ({amount}) is unpaid, so outgoing calls are paused."
-        )
-        after = "They resume as soon as the fee is paid."
-    lines = [
-        opening,
-        "",
-        after,
-        "Incoming calls keep being answered either way.",
-        "",
-        "Pay it here:",
-        "",
-        f"{CONSOLE_BASE}/c/{slug}/billing",
-    ]
-    return "\n".join(lines)
+        subject = "Outgoing calls paused: platform fee unpaid"
+        heading = "Outgoing calls are paused"
+        lines = [
+            f"Your platform fee for {month} ({amount}) is unpaid, so outgoing calls are "
+            "paused. They resume as soon as it is paid."
+        ]
+    lines.append("Incoming calls keep being answered either way.")
+    return product_email(
+        subject=subject,
+        preheader=lines[0],
+        heading=heading,
+        lines=lines,
+        facts=facts,
+        cta="Pay now",
+        url=f"{CONSOLE_BASE}/c/{slug}/billing",
+        reason=billing_reason(business),
+    )
 
 
 def notice_due(charge: FeeCharge, *, now: datetime) -> Notice | None:
@@ -149,19 +153,13 @@ async def _release(tenant_id: UUID, *, charge_id: UUID, notice: Notice) -> None:
         )
 
 
-async def _send(*, address: str, notice: Notice, body: str) -> bool:
-    subject = _SUBJECT[notice]
-    message = from_text(
-        subject=subject,
-        preheader="Paid separately from your calling credit.",
-        heading=subject,
-        text=body,
-        cta="Pay the fee",
-    )
+async def _send(address: str, message: Email) -> bool:
     transport = get_transport(EmailPurpose.BILLING)
     # Off the event loop: the SMTP transport is synchronous (`wallet_alerts`' reason).
     return await asyncio.to_thread(
-        lambda: transport.send(to=address, subject=subject, body=message.text, html=message.html)
+        lambda: transport.send(
+            to=address, subject=message.subject, body=message.text, html=message.html
+        )
     )
 
 
@@ -182,7 +180,7 @@ async def settle_tenant(tenant_id: UUID, *, amount_inr: Decimal, now: datetime) 
         )
         row = (
             await session.execute(
-                text("SELECT billing_email, slug FROM organizations WHERE id = :tid"),
+                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
@@ -195,7 +193,7 @@ async def settle_tenant(tenant_id: UUID, *, amount_inr: Decimal, now: datetime) 
     if row is None:
         return "nothing"
     address = str(row[0]) if row[0] else None
-    slug = str(row[1])
+    slug, business = str(row[1]), str(row[2])
     due = [(charge, notice) for charge in charges if (notice := notice_due(charge, now=now))]
     if not due:
         return "exempt" if exempt else "issued" if issued else "nothing"
@@ -207,9 +205,7 @@ async def settle_tenant(tenant_id: UUID, *, amount_inr: Decimal, now: datetime) 
     charge, notice = due[-1]
     if not await _claim(tenant_id, charge_id=charge.id, notice=notice, at=now):
         return "issued" if issued else "nothing"
-    if not await _send(
-        address=address, notice=notice, body=compose(notice, charge=charge, slug=slug)
-    ):
+    if not await _send(address, compose(notice, charge=charge, business=business, slug=slug)):
         await _release(tenant_id, charge_id=charge.id, notice=notice)
         log.warning(
             "platform_fee_notice_send_failed",

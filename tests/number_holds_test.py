@@ -93,13 +93,14 @@ def test_the_reminder_goes_three_days_before_at_nine_and_only_on_a_long_hold() -
 
 
 def test_the_hold_email_names_the_agent_and_the_ist_day_and_no_number_or_provider() -> None:
-    subject, body = jobs.compose(
+    email = jobs.compose(
         event=holds.NOTICE_HELD,
         business="Sri Clinic",
         slug="sri-clinic",
         rows=[("wallet_negative", datetime(2026, 11, 6, 18, 30, tzinfo=UTC), "Anjali")],
     )
-    assert subject == "Calls to your phone number have stopped"
+    body = email.text
+    assert email.subject == "Calls to your number have stopped"
     assert "The number your agent Anjali answers: Saturday 7 November 2026." in body
     assert "/c/sri-clinic/credits" in body
     assert "below zero for 7 days" in body
@@ -108,7 +109,7 @@ def test_the_hold_email_names_the_agent_and_the_ist_day_and_no_number_or_provide
 
 
 def test_the_closed_account_email_asks_for_a_reopening_not_a_top_up() -> None:
-    _subject, body = jobs.compose(
+    email = jobs.compose(
         event=holds.NOTICE_REMINDER,
         business="Sri Clinic",
         slug="sri-clinic",
@@ -117,7 +118,9 @@ def test_the_closed_account_email_asks_for_a_reopening_not_a_top_up() -> None:
             ("account_closed", _ist(2026, 11, 9), "Ravi"),
         ],
     )
-    assert body.startswith("This is a reminder.")
+    body = email.text
+    assert email.subject == "Your numbers will be released from 7 Nov 2026"
+    assert "This is a reminder." in body
     assert "reopen your account" in body and "/credits" not in body
     assert "Your number with no agent on it: Saturday 7 November 2026." in body
 

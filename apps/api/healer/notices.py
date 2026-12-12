@@ -34,15 +34,12 @@ class Notice:
     your_part: str
     must_act: bool
 
-    def as_text(self, *, link: str) -> str:
-        return "\n\n".join(
-            (
-                f"What happened: {self.what_happened}",
-                f"What we did: {self.what_we_did}",
-                f"What you need to do: {self.your_part}",
-                "See the details:",
-                link,
-            )
+    def lines(self) -> tuple[str, str, str]:
+        """The email's three lines, in the order the dashboard asks them."""
+        return (
+            f"What happened: {self.what_happened}",
+            f"What we did: {self.what_we_did}",
+            f"What you need to do: {self.your_part}",
         )
 
 

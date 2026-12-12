@@ -77,6 +77,7 @@ from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.calling_window import IST
 
 from apps.api.core.alerting import alert
+from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.redis import get_redis
@@ -85,7 +86,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb.insights import insights_for_agent, render_digest
 from apps.api.kb.patterns import CallContentLeakError
 from apps.api.quality.sampling import ist_week_start
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -166,7 +167,7 @@ _LIVE_AGENTS_SQL = (
 #: (`workers/notifications.py`); a second address column for a second kind of mail would be
 #: a second answer to "where do we write to this client".
 _RECIPIENT_SQL = (
-    "SELECT a.name, o.billing_email FROM agents a "
+    "SELECT a.name, o.billing_email, o.name, o.slug FROM agents a "
     "JOIN organizations o ON o.id = a.tenant_id "
     "WHERE a.id = :aid AND a.status = 'live'"
 )
@@ -339,7 +340,7 @@ async def _digest_one(target: _Target, *, since: datetime, until: datetime) -> s
             ).first()
             if recipient is None:
                 return "skipped"
-            agent_name, billing_email = recipient
+            agent_name, billing_email, business, slug = recipient
             if not billing_email:
                 return "skipped"
 
@@ -364,7 +365,9 @@ async def _digest_one(target: _Target, *, since: datetime, until: datetime) -> s
             # A re-run of this week's tick (arq retries a deploy's cancellation from the
             # top of the ordering) reaching an agent whose digest already went.
             return "skipped"
-        delivered = await _send(str(billing_email), body)
+        delivered = await _send(
+            str(billing_email), compose_digest(body, business=str(business), slug=str(slug))
+        )
         if not delivered:
             await _release_week(target.agent_id, since)
     except CallContentLeakError:
@@ -407,23 +410,31 @@ async def _digest_one(target: _Target, *, since: datetime, until: datetime) -> s
     return "sent" if delivered else "failed"
 
 
-async def _send(to: str, body: str) -> bool:
-    """Off the event loop, for `notifications._send_email`'s reason: the SMTP transport is
-    synchronous socket I/O on a timeout budget, and awaiting it inline would park every
-    other job in this worker — including the 30-second campaign dispatch tick that hard
-    rule 5's DNC deadline is defined against."""
-    # BRANDED, and the text is untouched — `render_digest` is the guarded composer and
-    # `assert_text_carries_no_call_content` has already run over exactly this string. An
-    # HTML twin built from `insights` would carry the same client data past that check.
-    message = from_text(
+def compose_digest(body: str, *, business: str, slug: str) -> Email:
+    """The digest in the product frame. `body` is `render_digest`'s text, which
+    `assert_text_carries_no_call_content` has already checked: it is shown as it stands, and
+    every other word here is fixed, so nothing about a call gets in past that check."""
+    title, _, rest = body.partition("\n")
+    return product_email(
         subject=DIGEST_SUBJECT,
         preheader="A week of what your callers asked, and what your agent could not answer.",
-        heading=DIGEST_SUBJECT,
-        text=body,
+        heading="What your callers asked",
+        lines=["Here is what callers asked this week, and the details your agent often missed."],
+        detail=(title, rest.strip()),
+        cta="Add answers",
+        url=f"{CONSOLE_BASE}/c/{slug}/knowledge",
+        reason=account_reason(business),
     )
+
+
+async def _send(to: str, message: Email) -> bool:
+    """Off the event loop, for `notifications._send_email`'s reason: the SMTP transport is
+    synchronous socket I/O on a timeout budget, and awaiting it inline would park every
+    other job in this worker, including the 30-second campaign dispatch tick that hard
+    rule 5's DNC deadline is defined against."""
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     return await asyncio.to_thread(
-        lambda: transport.send(to=to, subject=DIGEST_SUBJECT, body=message.text, html=message.html)
+        lambda: transport.send(to=to, subject=message.subject, body=message.text, html=message.html)
     )
 
 
@@ -434,5 +445,6 @@ __all__ = [
     "DIGEST_WEEKDAY",
     "KB_DIGEST_MAX_AGENTS",
     "closed_week",
+    "compose_digest",
     "send_agent_knowledge_digests",
 ]

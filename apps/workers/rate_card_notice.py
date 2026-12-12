@@ -67,14 +67,13 @@ from apps.api.billing.list_rates import card_at
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.service import plan_tier_of
 from apps.api.core.alerting import alert
-from apps.api.core.brand import PRODUCT
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers.auth_email import CONSOLE_BASE
-from apps.workers.email_render import from_text
+from apps.workers.email_render import Email, billing_reason, product_email
 
 log = get_logger(__name__)
 
@@ -99,10 +98,6 @@ FANOUT_BUDGET: Final = 2000
 #: thirty days out.
 RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0)
 
-SUBJECT: Final = f"Your {PRODUCT} calling rates are changing"
-HEADING: Final = "New calling rates from {date}"
-PREHEADER: Final = "Credit you have already bought is not affected."
-
 #: Every live tenant that has a wallet, with the address of record. Ordered by id so a
 #: budget that truncates truncates the same way twice and an operator comparing two ticks
 #: is comparing the same list. The wallet filter is in SQL, ahead of the LIMIT: filtered
@@ -115,7 +110,7 @@ _WALLET_TENANTS = (
     "ORDER BY id LIMIT :limit"
 )
 
-_ORG = "SELECT billing_email, slug FROM organizations WHERE id = :tid"
+_ORG = "SELECT billing_email, slug, name FROM organizations WHERE id = :tid"
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,10 +141,10 @@ def pack_rates(cells: dict[str, dict[VoiceTier, Decimal]]) -> tuple[PackRates, .
     )
 
 
-def compose(*, starts_on: str, rungs: Sequence[PackRates], slug: str) -> str:
-    """The email body, in a business owner's words.
+def compose(*, starts_on: str, rungs: Sequence[PackRates], business: str, slug: str) -> Email:
+    """The email, in a business owner's words.
 
-    **THE SECOND PARAGRAPH IS THE ONE THAT MATTERS**, and it is the one that stops the
+    **THE SECOND LINE IS THE ONE THAT MATTERS**, and it is the one that stops the
     support call: a client who reads "your rates are going up" assumes the credit sitting in
     their account just lost value. It has not, and it cannot — every purchase froze its own
     rates when it was made — so the mail says so before it lists anything.
@@ -157,27 +152,29 @@ def compose(*, starts_on: str, rungs: Sequence[PackRates], slug: str) -> str:
     Nothing here is a code, an identifier or our vocabulary: no "tier", no "pack id", no
     "lot", no vendor name. The reader runs a clinic, not a billing system.
     """
-    lines = [
-        f"From {starts_on}, the per-minute rates for new calling credit are changing.",
-        "",
-        "Credit you have already bought is NOT affected. Every top-up keeps the rates it "
-        "was bought at for as long as that credit lasts, so nothing you have already paid "
-        "for changes price. The new rates below apply only to credit you buy on or after "
-        f"{starts_on}.",
-        "",
-        "The new rates:",
-    ]
-    for rung in rungs:
-        priced = ", ".join(f"{display_inr(rate)}/min on {label}" for label, rate in rung.rates)
-        lines.append(f"  {display_inr(rung.amount_inr)} of credit — {priced}")
-    lines += [
-        "",
-        f"If you want to buy credit at today's rates, you can do so any time before {starts_on}:",
-        # Its own paragraph, so `from_text` renders it as the email's button.
-        "",
-        f"{CONSOLE_BASE}/c/{slug}/credits",
-    ]
-    return "\n".join(lines)
+    return product_email(
+        subject=f"Your calling rates change on {starts_on}",
+        preheader="Credit you have already bought is not affected.",
+        heading="Your rates are changing",
+        lines=[
+            f"From {starts_on}, the per-minute rates for new calling credit are changing.",
+            "Credit you have already bought is NOT affected. Every top-up keeps the rates it "
+            "was bought at for as long as that credit lasts, so nothing you have already paid "
+            "for changes price.",
+            f"The rates below apply only to credit you buy on or after {starts_on}. You can "
+            "buy credit at today's rates any time before then.",
+        ],
+        facts=[
+            (
+                f"{display_inr(rung.amount_inr)} of credit",
+                ", ".join(f"{display_inr(rate)}/min on {label}" for label, rate in rung.rates),
+            )
+            for rung in rungs
+        ],
+        cta="See your credit",
+        url=f"{CONSOLE_BASE}/c/{slug}/credits",
+        reason=billing_reason(business),
+    )
 
 
 def _starts_on(effective_from: datetime) -> str:
@@ -271,7 +268,7 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         # the per-cell catalogue fallback, so what the client is quoted is what a purchase
         # made that morning will actually freeze onto its lot.
         cells = await card_at(session, at=effective_from)
-    billing_email, slug = row
+    billing_email, slug, business = row
     if not billing_email:
         # NOT a retry: the row will be just as empty in five minutes, and burning the ladder
         # to discover that hides the real problem — a client whose prices are changing has
@@ -281,24 +278,21 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         return "no_billing_email"
 
     starts_on = _starts_on(effective_from)
-    body = compose(
+    message = compose(
         starts_on=starts_on,
         rungs=pack_rates({pack: dict(voices) for pack, voices in cells.items()}),
+        business=str(business),
         slug=str(slug),
-    )
-    message = from_text(
-        subject=SUBJECT,
-        preheader=PREHEADER,
-        heading=HEADING.format(date=starts_on),
-        text=body,
-        cta="View credit",
     )
     transport = get_transport(EmailPurpose.BILLING)
     # OFF THE EVENT LOOP (D-159's class): the SMTP transport is synchronous socket I/O on a
     # timeout budget, and awaiting it inline stalls every other job on this worker.
     delivered = await asyncio.to_thread(
         lambda: transport.send(
-            to=str(billing_email), subject=SUBJECT, body=message.text, html=message.html
+            to=str(billing_email),
+            subject=message.subject,
+            body=message.text,
+            html=message.html,
         )
     )
     if not delivered:

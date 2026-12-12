@@ -143,7 +143,9 @@ def test_the_body_says_the_date_the_rates_and_that_bought_credit_is_untouched() 
             for pack in PACK_CATALOGUE
         }
     )
-    body = compose(starts_on="1 December 2026", rungs=rungs, slug="clinic")
+    email = compose(starts_on="1 December 2026", rungs=rungs, business="Sri Clinic", slug="clinic")
+    body = email.text
+    assert email.subject == "Your calling rates change on 1 December 2026"
     assert "1 December 2026" in body
     assert "already bought is NOT affected" in body
     assert "keeps the rates it was bought at" in body
@@ -163,7 +165,9 @@ def test_the_body_names_no_vendor_and_no_internal_vocabulary() -> None:
             for pack in PACK_CATALOGUE
         }
     )
-    body = compose(starts_on="1 December 2026", rungs=rungs, slug="clinic").lower()
+    body = compose(
+        starts_on="1 December 2026", rungs=rungs, business="Sri Clinic", slug="clinic"
+    ).text.lower()
     for forbidden in ("sarvam", "cartesia", "lot", "tier", "pack_id", "self_serve", "ledger"):
         assert forbidden not in body
 
