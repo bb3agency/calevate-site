@@ -1,8 +1,53 @@
-# Rename map: Calevate → new name, and the new Udyam registration
+# Rename map: Calevate → WHYB voice, and the new Udyam registration
 
-Prepared 29 Oct 2026 at commit `1746978e` (tag `checkpoint-pre-rename-2026-10-29`). Counts are
-`git grep -i calevate` over the tracked tree on that commit. Nothing here has been changed
-yet; this is the map to work from once the name and the registration details are known.
+**Decided (founder, 12 Dec 2026). These answer §1.**
+
+| Item | Value |
+|---|---|
+| Product name | **WHYB Voice**, capitals exactly so |
+| Tagline | We Help Your Business |
+| Said aloud | letter by letter: W-H-Y-B |
+| Domain | `whybvoice.com` |
+| Mailbox | one, `support@whybvoice.com`, for every sender, reply and legal contact |
+| Enterprise | sole proprietorship, not registered for GST; enterprise name to be WHYB Voice. Udyam number and date to come (`MANUAL-TASKS.md` A4) |
+| Phone, city (Guntur), grievance officer | unchanged |
+| Scope | everywhere, internal names included: only test accounts exist |
+| Vendor KYC | all done in the WHYB Voice name |
+
+Because only test accounts exist, no dual-read period or dual-sent header is needed. The keys in
+§2C marked NEVER still stay.
+
+**Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables
+(branch `thin/drop`), then the rename, branched from whatever is pushed by then. Set up Plivo
+applications, client sub-accounts and the Pipecat Cloud agent and secret set
+(`calevate-voice-worker`, `calevate-voice-worker-secrets`) only after the rename: our code finds
+them by name.
+
+**The logo:** the Calevate artwork has the word drawn into it, so it is retired. Until the new
+image arrives, `wordmark.png`, `lockup.png` and both full logos are replaced by a placeholder of
+the same size and shape (720 × 240 and about 2172 × 724). The symbol-only files carry no name.
+
+**Umesh's own steps are in one list: `docs/rebrand/MANUAL-TASKS.md`.** It replaces §3 as the list
+to work from.
+
+**Recounted 12 Dec 2026 at `274fb673c`** (release 0.12.0 work): 11,661 occurrences in 2,372 files;
+`inventory.tsv` and `INVENTORY.md` are from that commit. Added since October and not covered by
+the tables below:
+
+| Area | Where | What to do |
+|---|---|---|
+| The installable phone app and its alerts | `apps/web/public/manifest.webmanifest`, `apps/web/public/sw.js:16` | visible name; people who installed it may keep the old name until they reinstall |
+| Our WhatsApp messages to business owners | `apps/api/notifications/owner_whatsapp_templates.json` | name, template ids and button address, then Meta approval |
+| The callers' privacy sheet a client gives out | `spoken_lines.json:218-220`, in English, Telugu and Hindi | visible name in all three |
+| Our own call loop | `apps/voice-worker`, `compose.voice.yml` (`calevate-voice`), host `voice.whybvoice.com` | internal names, plus one more host to set up |
+| Plivo | `calevate-calls`, `calevate-hold-*`, `calevate-<client id>` (`engine/carriers.py:533`, `carrier_hold.py:46`, `plivo_subaccounts.py:37`, `campaigns/new_number_papers.py:74`) | found BY NAME: rename before the first number or client sub-account exists, or read both names |
+| New key labels | `calevate/call-claim/v2`, `calevate/call-claim-numbers/v2`, `calevate/engine-callback-secret/v1`, `calevate/number-line-type/v1` | treat as §2C's cryptographic labels: keep |
+| Automatic deploy | `infra/autodeploy/systemd/calevate-autodeploy.*`, `infra/privileged/sbin/calevate-predeploy-backup` | with the other units in the maintenance window |
+| Webhook headers clients build against | `X-Calevate-Signature` (`integrations/service.py:258`), `Calevate-Version` | rename outright: no client has built against them |
+
+The rest of this file was prepared 29 Oct 2026 at commit `1746978e` (tag
+`checkpoint-pre-rename-2026-10-29`). Its counts are from that commit; re-run
+`scripts/rebrand_inventory.sh` on the day.
 
 **The size of it:** 7,774 occurrences in 1,632 files, 590 distinct internal names. The work
 splits into four kinds, each changed differently (§2).
