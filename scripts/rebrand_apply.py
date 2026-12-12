@@ -36,8 +36,9 @@ KEEP = re.compile(
     r"|calevate-(?:call-recordings|db-backups|pip-uploads)"
     r"|outpero-vs-calevate-[0-9-]*"
     r"|(?:docs/research/[^`\n]*?/)Calevate[^`\n/]*"
-    r"|project(?: |: |=)[`'\"]?calevate\b"
+    r"|project calevate-prod"
     r"|Project name here: `calevate`"
+    r"|project\n`calevate` so the new code"
 )
 
 RULES: list[tuple[re.Pattern[str], str]] = [
