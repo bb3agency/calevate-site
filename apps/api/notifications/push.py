@@ -359,7 +359,9 @@ def unavailable() -> ProblemError:
         kind="business_rule",
         code="push_unavailable",
         title="Phone alerts are not switched on yet",
-        detail="WHYB Voice has not finished setting up phone alerts. Email and the bell still work.",
+        detail=(
+            "WHYB Voice has not finished setting up phone alerts. Email and the bell still work."
+        ),
         remediation="Try again later.",
     )
 

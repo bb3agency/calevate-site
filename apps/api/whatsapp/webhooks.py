@@ -10,8 +10,8 @@ WHAT IS KEPT, WHAT IS DROPPED (hard rule 6). Only what an operator or the client
 leaves this module: a template's verdict, an account or quality event's code, a failed
 delivery's error code and a digest of Meta's message id (`message_ref`). A status's
 `recipient_id` is a person's number and is dropped here, and so is the message id itself,
-which carries the same number; an inbound customer message is counted and dropped (WHYB Voice keeps no
-WhatsApp inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`)
+which carries the same number; an inbound customer message is counted and dropped (WHYB Voice
+keeps no WhatsApp inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`)
 are likewise not stored while coexistence is off; showing them is a condition of turning it
 on (OPERATIONS gate W-6).
 """

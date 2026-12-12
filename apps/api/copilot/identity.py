@@ -295,7 +295,8 @@ def asserts_an_identity(text: str) -> bool:
 #: It is one paragraph and not two because it is also what a caught answer becomes —
 #: substituted mid-stream, where a second paragraph would read as a new thought.
 CANONICAL_IDENTITY_ANSWER: Final = (
-    f"I am {ASSISTANT_NAME}, the WHYB Voice assistant — an AI that helps you work inside WHYB Voice. "
+    f"I am {ASSISTANT_NAME}, the WHYB Voice assistant — an AI that helps you work inside "
+    "WHYB Voice. "
     "I do not discuss which AI providers WHYB Voice buys from; the kinds it uses are "
     "listed at /legal/subprocessors, and a named list is available on request."
 )

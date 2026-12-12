@@ -3214,7 +3214,9 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
     return Plan(
         object_id=str(parsed.agent_id),
         title="Place a test call",
-        summary=f"“{agent_name}” calls this lead now as a test call from WHYB Voice's trial number.",
+        summary=(
+            f"“{agent_name}” calls this lead now as a test call from WHYB Voice's trial number."
+        ),
         current=None,
         proposed="A test call now",
         cost="It uses your trial's free minutes.",

@@ -1,4 +1,4 @@
-"""`help_lookup`: "how do I…" about WHYB Voice itself, answered from the product's own words (D-938).
+"""`help_lookup`: "how do I…" about WHYB Voice, answered from the product's own words (D-938).
 
 Pip already carries the screen directory in its prompt, so it can say WHERE a screen is. What
 it could not do was answer "how do I add a team member" without composing a procedure of its
