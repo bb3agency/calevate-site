@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+import re
+import struct
+from pathlib import Path
+
 import pytest
 from apps.api.core import brand
 from apps.workers.email_render import PRODUCT_EMAIL_MAX_LINES, Email, product_email
@@ -105,3 +109,12 @@ def test_longer_text_keeps_its_lines_and_cannot_become_the_button() -> None:
 
 def test_a_note_keeps_its_paragraphs() -> None:
     assert "First.<br><br>Second &amp; last." in _receipt(note="First.\n\nSecond & last.").html
+
+
+def test_the_logo_keeps_its_shape() -> None:
+    """FAILS IF: the size written into the mail is not the artwork's shape, which stretches it."""
+    tag = re.search(r'<img [^>]*width="(\d+)" height="(\d+)"', _receipt().html)
+    assert tag is not None
+    logo = Path(__file__).parents[1] / "apps/web/public" / brand.LOGO_URL.split(".com/")[1]
+    width, height = struct.unpack(">II", logo.read_bytes()[16:24])
+    assert int(tag[1]) / int(tag[2]) == pytest.approx(width / height, rel=0.01)

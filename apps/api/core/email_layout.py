@@ -78,10 +78,11 @@ def shell(
     )
     if logo_url:
         # Width and height attributes as well as style: Outlook's Word engine ignores CSS
-        # sizing on images, and an unsized image renders at its file's full pixel width.
+        # sizing on images, and an unsized image renders at its file's full pixel width. The
+        # artwork is 3:1.
         # The alt text is the product name, so a client that blocks images still says who
         # wrote to them.
-        masthead = f'<img src="{escape(logo_url, quote=True)}" width="140" height="32" alt="{escape(brand.PRODUCT, quote=True)}" style="display:block;border:0;outline:none;text-decoration:none;width:140px;height:32px;font-family:{brand.FONT_STACK};font-size:19px;font-weight:600;color:{brand.TEXT};">'
+        masthead = f'<img src="{escape(logo_url, quote=True)}" width="144" height="48" alt="{escape(brand.PRODUCT, quote=True)}" style="display:block;border:0;outline:none;text-decoration:none;width:144px;height:48px;font-family:{brand.FONT_STACK};font-size:19px;font-weight:600;color:{brand.TEXT};">'
     else:
         masthead = (
             f'<span style="font-family:{brand.FONT_STACK};font-size:19px;font-weight:600;letter-spacing:-0.3px;color:{brand.TEXT};">{escape(brand.PRODUCT)}</span>\n'
