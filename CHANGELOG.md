@@ -102,6 +102,9 @@ recordings and call results are copied; the deploy refuses until then.
   leaves the waiting lists. A gift trial never schedules a paying client's data for erasure.
 - **Identity checks.** A certificate cannot change while it is being approved, and a company is
   never verified as a sole proprietor.
+- **Pip answers as the screens are.** It names the sidebar's own screens, says how this account gets a
+  number or more calls at once, knows of complaints and landlines, and its activity log gives a
+  refusal in the owner's words.
 - **Deploying.** The check that nothing is left on ThinnestAI runs with the migrations, and
   `runbooks/engine-switch.md` section 9 gives the order: 0.11.0 first, then this release.
 
