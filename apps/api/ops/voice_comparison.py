@@ -41,6 +41,7 @@ from whyb_shared.spoken_style import placed_call_opening, style_for
 
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, list_hosted_voices
 from apps.api.billing.plans import IST
+from apps.api.core.brand import SPOKEN_PRODUCT
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -159,8 +160,8 @@ def default_sentences(language: str | None = None) -> list[str]:
     if style is None:
         return []
     lines: list[str] = [
-        placed_call_opening(language, business="WHYB Voice"),
-        placed_call_opening(language, business="WHYB Voice", introduced=True),
+        placed_call_opening(language, business=SPOKEN_PRODUCT),
+        placed_call_opening(language, business=SPOKEN_PRODUCT, introduced=True),
     ]
     for exchange in style.prompt_examples:
         lines.extend(turn.text for turn in exchange if turn.speaker == "agent")

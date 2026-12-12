@@ -276,6 +276,9 @@ def _iter_stacktraces(event: dict[str, Any]) -> list[dict[str, Any]]:
 # with a leading underscore so it cannot collide with a domain kwarg, and popped by
 # `traced_job` before the real job function ever sees it.
 TRACE_KWARG = "_whyb_traceparent"
+#: What a job queued by a release before D-1127 carries. A deferred job outlives a deploy, and a
+#: keyword the wrapper does not take off reaches the job, which fails on it.
+_OLD_TRACE_KWARG = "_calevate_traceparent"
 
 # Attributes we are willing to ship. Ids, counts, durations and enums — nothing else
 # (CLAUDE.md hard rule 6: "log ids"). Adding a key here is the reviewable act.
@@ -657,7 +660,8 @@ def traced_job(function: Any) -> Any:
 
     @functools.wraps(function)
     async def wrapper(ctx: dict[str, Any], *args: Any, **kwargs: Any) -> Any:
-        traceparent = kwargs.pop(TRACE_KWARG, None)
+        queued_before_rename = kwargs.pop(_OLD_TRACE_KWARG, None)
+        traceparent = kwargs.pop(TRACE_KWARG, None) or queued_before_rename
         tracer = _tracer
         if tracer is None:
             return await function(ctx, *args, **kwargs)

@@ -129,6 +129,22 @@ docker run --rm -v calevate_redis-data:/from:ro -v whyb_redis-data:/to alpine sh
 
 Use the volume name step 1 printed if it differs. The old volume is not touched.
 
+Our own keys start with `calevate:`, and the new release reads `whyb:`: counters, day ledgers, sweep
+positions and the records that stop a webhook being handled twice. Rename them in the copy, so none
+of that starts again from nothing (a rename keeps each key's expiry; queued jobs carry no prefix).
+
+```sh
+docker run -d --name whyb-redis-rename -v whyb_redis-data:/data redis:7.4.11-alpine@sha256:d9436322172a5b482c187bf1f363d3c4fea086fcca6b9c8a94de8f0f39ed3193 redis-server --appendonly yes --maxmemory-policy noeviction && sleep 3
+docker exec whyb-redis-rename redis-cli INFO keyspace
+docker exec whyb-redis-rename redis-cli EVAL "local n=0 for _,k in ipairs(redis.call('KEYS','calevate:*')) do redis.call('RENAME',k,'whyb:'..string.sub(k,10)) n=n+1 end return n" 0
+docker exec whyb-redis-rename redis-cli --scan --pattern 'calevate:*' | wc -l
+docker stop whyb-redis-rename && docker rm whyb-redis-rename
+```
+
+`INFO keyspace` must list the databases step 1's `REDIS_URL` uses; for one other than `db0`, add
+`-n <number>` to the three `redis-cli` lines after it. The scan must print 0. `--appendonly yes` matters: production keeps
+its data in the append-only file, and a Redis started without it would read an older snapshot.
+
 ## 8. The code, the root-owned pieces, nginx
 
 ```sh

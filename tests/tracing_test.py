@@ -179,6 +179,10 @@ async def test_a_job_still_runs_when_the_consumer_has_tracing_off() -> None:
         return f"ran:{value}"
 
     assert await probe({}, 7, **{TRACE_KWARG: "00-" + "a" * 32 + "-" + "b" * 16 + "-01"}) == "ran:7"
+    # Queued by a release before D-1127 and run by this one.
+    assert await probe({}, 8, _calevate_traceparent="00-" + "a" * 32 + "-" + "b" * 16 + "-01") == (
+        "ran:8"
+    )
 
 
 async def test_the_trace_survives_an_http_hop_and_reaches_the_database(spans: Any) -> None:
