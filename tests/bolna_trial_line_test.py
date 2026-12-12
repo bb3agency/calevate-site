@@ -24,6 +24,7 @@ from apps.api.campaigns.platform_line_answer import (
     line_message,
 )
 from apps.api.core.alerting import alert_scope
+from apps.api.core.brand import SPOKEN_PRODUCT
 from apps.api.core.errors import ProblemError
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.settings import get_settings
@@ -111,7 +112,7 @@ async def test_switched_on_the_agent_carries_the_floor_and_answers_every_test_nu
     assert TRUTHFUL_ANSWER_MARKER in prompt and CONFIDENTIALITY_MARKER in prompt
     assert agent["agent_welcome_message"] == line_message()
     assert says_ai(line_message()), "the line says it is an AI before anything else"
-    assert "WHYB Voice" in line_message() and "Bolna" not in line_message()
+    assert SPOKEN_PRODUCT in line_message() and "Bolna" not in line_message()
     # It asks us nothing and reports nothing: its calls are no client's.
     assert "ingest_source_config" not in agent and "webhook_url" not in agent
     rules = agent["tasks"][0]["task_config"]

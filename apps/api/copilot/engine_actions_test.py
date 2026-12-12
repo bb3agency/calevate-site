@@ -103,6 +103,8 @@ async def test_a_call_pip_places_goes_out_where_the_agent_is(
 
     for module in ("compliance.service", "crm.one_call", "crm.lead_dial"):
         monkeypatch.setattr(f"apps.api.{module}.check_dispatch", allows)
+    # The line count is account-wide, so calls other tests left live would decide this one.
+    monkeypatch.setattr("apps.api.agents.service.outbound_line_pool", lambda: 10**6)
     done = await _approve(
         account,
         "call_place",
