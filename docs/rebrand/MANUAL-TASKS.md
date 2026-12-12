@@ -51,6 +51,9 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
 - [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
       contact on every legal page (support, grievance, security, data protection). It replaces
       `calevate.voice@gmail.com`.
+      Umesh reads it in Gmail (12 Dec 2026): Cloudflare Email Routing forwards it, set up after B1.
+      Then set Gmail to send as `support@whybvoice.com`, so replies do not show the Gmail address.
+      Test both ways: a mail in, and a reply out.
 - [ ] **B4. Resend**: add `whybvoice.com`, add its SPF, DKIM and DMARC records in Cloudflare, wait for
       Verified.
 - [ ] **B5. Google Cloud**: verify `whybvoice.com` in Search Console; OAuth branding (name, logo, home
